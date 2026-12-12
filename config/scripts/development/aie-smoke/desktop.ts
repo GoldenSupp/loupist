@@ -1,10 +1,10 @@
 import { app } from 'electron'
-import { unlinkSync, writeFileSync } from 'node:fs'
+import { lstatSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { withholdSafeStorage } from '../../../../src/main/host/safe-storage-availability'
 import { acquireSingleInstanceLock } from '../../../../src/main/startup/profile-startup/single-instance-lock'
 import product from '../../../../src/shared/app-lifecycle/identity/aie-product.json'
-import { aieProfilePath } from '../../../../src/shared/app-lifecycle/identity/aie-profile'
+import { aieProfilePathSync } from '../../../../src/shared/app-lifecycle/identity/aie-profile'
 import { getRuntimeMetadataPath } from '../../../../src/shared/remote-runtime/bootstrap/runtime-bootstrap'
 import { appData, home, logs, profile, requireSmoke, temp, verifySmokeProcess } from './contract'
 
@@ -16,7 +16,8 @@ function start(): void {
       !app.isReady() &&
       app.getPath('home') === home &&
       app.getPath('appData') === appData &&
-      aieProfilePath(appData, 'dev', process.env.LOUPIST_AIE_USER_DATA_PATH) === profile
+      aieProfilePathSync(lstatSync, appData, 'dev', process.env.LOUPIST_AIE_USER_DATA_PATH) ===
+        profile
   )
   withholdSafeStorage('Offline AIE smoke')
   app.setName(`${product.nativeName} Dev`)
