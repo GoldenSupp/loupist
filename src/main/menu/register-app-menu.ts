@@ -1,4 +1,5 @@
-import { BrowserWindow, Menu, app } from 'electron'
+import product from '../../shared/app-lifecycle/identity/aie-product.json'
+import { BrowserWindow, Menu } from 'electron'
 import { getEffectiveKeybindingsForAction } from '../../shared/keybindings/effective'
 import type { KeybindingActionId, KeybindingOverrides } from '../../shared/keybindings/types'
 import type { UpdateCheckOptions } from '../../shared/updater/update-status-types'
@@ -104,12 +105,12 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
   }
 
   const featureTourItem: Electron.MenuItemConstructorOptions = {
-    label: translateMain('menu.exploreOrca', 'Explore Orca'),
+    label: translateMain('menu.exploreOrca', 'Explore Loupist'),
     click: (_menuItem, window) => onOpenFeatureTour(window)
   }
 
   const setupGuideItem: Electron.MenuItemConstructorOptions = {
-    label: translateMain('menu.gettingStarted', 'Getting Started with Orca'),
+    label: translateMain('menu.gettingStarted', 'Getting Started with Loupist'),
     click: (_menuItem, window) => onOpenSetupGuide(window)
   }
 
@@ -119,19 +120,19 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
   }
 
   const macAppMenu: Electron.MenuItemConstructorOptions = {
-    label: options.appMenuLabel ?? app.name,
+    label: options.appMenuLabel ?? product.name,
     submenu: [
-      labeledAppMenuRole('about', 'menu.about', 'About Orca'),
+      labeledAppMenuRole('about', 'menu.about', 'About Loupist'),
       checkForUpdatesItem,
       settingsItem,
       { type: 'separator' },
       labeledAppMenuRole('services', 'menu.services', 'Services'),
       { type: 'separator' },
-      labeledAppMenuRole('hide', 'menu.hide', 'Hide Orca'),
+      labeledAppMenuRole('hide', 'menu.hide', 'Hide Loupist'),
       labeledAppMenuRole('hideOthers', 'menu.hideOthers', 'Hide Others'),
       labeledAppMenuRole('unhide', 'menu.unhide', 'Show All'),
       { type: 'separator' },
-      ...createAppMenuQuitItems(options, options.appMenuLabel ?? app.name)
+      ...createAppMenuQuitItems(options, options.appMenuLabel ?? product.name)
     ]
   }
 
@@ -283,7 +284,7 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
         ? []
         : ([
             { type: 'separator' },
-            labeledAppMenuRole('about', 'menu.about', 'About Orca'),
+            labeledAppMenuRole('about', 'menu.about', 'About Loupist'),
             checkForUpdatesItem
           ] satisfies Electron.MenuItemConstructorOptions[]))
     ]

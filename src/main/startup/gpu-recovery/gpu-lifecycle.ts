@@ -1,3 +1,4 @@
+import product from '../../../shared/app-lifecycle/identity/aie-product.json'
 import { app, type BrowserWindow } from 'electron'
 import type { CrashReportBreadcrumbData } from '../../../shared/crash-reporting/crash-reporting'
 import { relaunchAppIfPossible } from '../quit/app-relaunch'
@@ -82,7 +83,7 @@ export function createGpuCrashDiagnosticsRecorder(): LazyGpuCrashDiagnosticsReco
 export function updateGpuAccelerationAboutPanel(): void {
   app.setAboutPanelOptions(
     createGpuAccelerationAboutPanelOptions({
-      appName: app.name,
+      appName: product.name,
       appVersion: app.getVersion(),
       platform: process.platform,
       gpuFallbackActive: state.gpuFallbackActiveThisLaunch,

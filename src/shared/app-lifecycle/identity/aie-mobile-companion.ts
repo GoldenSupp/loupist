@@ -1,7 +1,7 @@
 import product from './aie-product.json'
 
 export const mobileCompanionEnabled = product.mobileCompanionEnabled
-export const mobileUnavailable = 'Mobile companion access is disabled in Loupist AIE.'
+export const mobileUnavailable = `Mobile companion access is disabled in ${product.name}.`
 
 // Desktop and web clients use the same socket transport and delegation protocol.
 export function pairingScopeEnabled(scope: string | undefined): boolean {

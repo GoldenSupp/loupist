@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 
 if (!product.globalCliEnabled) {
-  throw new Error('Global CLI registration is unavailable for Loupist AIE')
+  throw new Error(`Global CLI registration is unavailable for ${product.name}`)
 }
 
 const scriptDir = import.meta.dirname

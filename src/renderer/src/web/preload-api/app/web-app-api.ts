@@ -1,3 +1,4 @@
+import product from '../../../../../shared/app-lifecycle/identity/aie-product.json'
 import type { PreloadApi } from '../../../../../preload/api-types'
 import { sanitizeWebRuntimeWorkspaceSession } from '../workspaces/web-workspace-session'
 import { sessionStorageKeyForHost } from '../workspaces/web-workspace-session-api'
@@ -16,7 +17,7 @@ export function createWebAppApi(): Partial<PreloadApi> {
         Promise.reject(new Error('Administrator restart requires the Windows desktop app.')),
       getIdentity: () =>
         Promise.resolve({
-          name: 'Orca',
+          name: product.name,
           isDev: false,
           devLabel: null,
           devBranch: null,

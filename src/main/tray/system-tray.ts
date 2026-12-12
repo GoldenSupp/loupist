@@ -1,3 +1,4 @@
+import product from '../../shared/app-lifecycle/identity/aie-product.json'
 import { Menu, Tray, nativeTheme, type NativeImage } from 'electron'
 import { isLinuxTrayHostRegistered } from './linux-tray-host'
 import { deferAppKitSceneMutation } from '../window/desktop-integration/appkit-scene-mutation'
@@ -60,9 +61,9 @@ let nativeThemeUpdatedListener: (() => void) | null = null
 // Per-worktree tooltips distinguish concurrent dev instances.
 function baseTooltip(): string {
   if (!devIndicator) {
-    return 'Orca'
+    return product.name
   }
-  return devIndicator.label ? `Orca DEV (${devIndicator.label})` : 'Orca DEV'
+  return devIndicator.label ? `${product.name} DEV (${devIndicator.label})` : `${product.name} DEV`
 }
 
 // Downscale the app image for Windows' 16px notification-area slot.
@@ -96,7 +97,7 @@ function applyTrayImage(): void {
         tray.setToolTip(
           devIndicator
             ? `${baseTooltip()} - ${translateMain('tray.activityWaitingSuffix', 'activity waiting')}`
-            : translateMain('tray.activityWaiting', 'Orca - activity waiting')
+            : translateMain('tray.activityWaiting', 'Loupist - activity waiting')
         )
         return
       } catch (error) {

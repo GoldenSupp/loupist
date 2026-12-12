@@ -34,14 +34,14 @@ export function aieProfilePath(appData: string, kind: ProfileKind, requested?: s
     !isAbsolute(root) ||
     (!worktree && (parts.length !== 1 || parts[0] !== name))
   ) {
-    throw new Error('Refusing a profile outside the Loupist AIE namespace')
+    throw new Error(`Refusing a profile outside the ${product.name} namespace`)
   }
   let entry = appData
   for (const part of parts) {
     entry = join(entry, part)
     const stat = lstatSync(entry, { throwIfNoEntry: false })
     if (stat && !stat.isDirectory()) {
-      throw new Error('Refusing a linked or invalid Loupist AIE profile')
+      throw new Error(`Refusing a linked or invalid ${product.name} profile`)
     }
   }
   return resolve(root)

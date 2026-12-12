@@ -19,7 +19,7 @@ function start(): void {
       aieProfilePath(appData, 'dev', process.env.LOUPIST_AIE_USER_DATA_PATH) === profile
   )
   withholdSafeStorage('Offline AIE smoke')
-  app.setName(`${product.name} Dev`)
+  app.setName(`${product.nativeName} Dev`)
   app.setPath('temp', temp)
   app.setPath('userData', profile)
   app.setPath('sessionData', profile)

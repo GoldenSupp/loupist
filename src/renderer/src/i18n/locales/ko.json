@@ -22,9 +22,9 @@
       "delayedDescription": "이 작업이 완료될 때까지 이후 저장이 지연될 수 있습니다."
     },
     "recoverableError": {
-      "rootTitle": "Orca에 렌더러 오류가 발생했습니다.",
-      "rootDescription": "앱 셸에서 렌더링을 완료할 수 없습니다. 다시 마운트해 보거나 오류가 지속되면 Orca를 다시 시작하세요.",
-      "webTitle": "Orca 웹에 렌더러 오류가 발생했습니다.",
+      "rootTitle": "Loupist에 렌더러 오류가 발생했습니다.",
+      "rootDescription": "앱 셸에서 렌더링을 완료할 수 없습니다. 다시 마운트해 보거나 오류가 지속되면 Loupist를 다시 시작하세요.",
+      "webTitle": "Loupist 웹에 렌더러 오류가 발생했습니다.",
       "webDescription": "웹 클라이언트를 다시 시도하거나 페어링된 런타임에 다시 연결하세요."
     }
   },
@@ -156,7 +156,7 @@
     "appearance": {
       "language": {
         "title": "언어",
-        "description": "Orca 인터페이스에서 사용되는 언어를 선택합니다.",
+        "description": "Loupist 인터페이스에서 사용되는 언어를 선택합니다.",
         "system": "시스템",
         "english": "English",
         "chinese": "中文（简体）",
@@ -195,7 +195,7 @@
         "copilotToggleDescription": "GitHub Copilot CLI 계정의 남은 AI 크레딧을 표시합니다."
       },
       "menuBarIcon": {
-        "description": "macOS 메뉴 바에 Orca 바로가기 및 활동 표시기를 유지합니다.",
+        "description": "macOS 메뉴 바에 Loupist 바로가기 및 활동 표시기를 유지합니다.",
         "keyword": {
           "menuBar": "메뉴바",
           "statusItem": "상태 항목",
@@ -1495,7 +1495,7 @@
         "title": "탭"
       },
       "about": {
-        "title": "Orca 업데이트",
+        "title": "Loupist 업데이트",
         "version": "Orca {{version}}"
       },
       "inlineBlameTitle": "인라인 Git blame",
@@ -2199,8 +2199,8 @@
   "menu": {
     "checkForUpdates": "업데이트 확인...",
     "settings": "설정",
-    "exploreOrca": "Orca 둘러보기",
-    "gettingStarted": "Orca 시작하기",
+    "exploreOrca": "Loupist 둘러보기",
+    "gettingStarted": "Loupist 시작하기",
     "reportCrash": "크래시 신고...",
     "file": "파일",
     "exit": "종료",
@@ -2228,10 +2228,10 @@
     "copy": "복사",
     "selectAll": "모두 선택",
     "quitAndStopAllSessions": "완전히 종료...",
-    "quitAndStopAllSessionsTooltip": "실행 중인 에이전트를 포함한 모든 터미널 세션도 중지합니다. 일반 종료는 세션을 계속 실행해 두어 다음 실행 시 Orca가 다시 연결합니다.",
-    "about": "Orca 정보",
+    "quitAndStopAllSessionsTooltip": "실행 중인 에이전트를 포함한 모든 터미널 세션도 중지합니다. 일반 종료는 세션을 계속 실행해 두어 다음 실행 시 Loupist가 다시 연결합니다.",
+    "about": "Loupist 정보",
     "cut": "잘라내기",
-    "hide": "Orca 숨기기",
+    "hide": "Loupist 숨기기",
     "hideOthers": "기타 숨기기",
     "minimize": "최소화",
     "redo": "다시 실행",
@@ -2242,12 +2242,12 @@
     "zoom": "확대/축소"
   },
   "tray": {
-    "openOrca": "Orca 열기",
+    "openOrca": "Loupist 열기",
     "quit": "종료",
     "minimizeNotice": {
-      "body": "Orca가 시스템 트레이에서 계속 실행 중입니다"
+      "body": "Loupist가 시스템 트레이에서 계속 실행 중입니다"
     },
-    "activityWaiting": "Orca - 활동 대기 중",
+    "activityWaiting": "Loupist - 활동 대기 중",
     "activityWaitingSuffix": "활동 대기 중"
   },
   "worktreeJumpPalette": {
@@ -3015,7 +3015,7 @@
       "blocked": {
         "notification": {
           "fallback": {
-            "de50bef680": "macOS가 Orca 알림을 차단하고 있습니다"
+            "de50bef680": "macOS가 Loupist 알림을 차단하고 있습니다"
           }
         }
       },
@@ -3933,7 +3933,7 @@
       "Landing": {
         "f9eaa9e12d": "프로젝트 추가",
         "6ca6ff404e": "Orca",
-        "520304a067": "Orca 로고",
+        "520304a067": "Loupist 로고",
         "c1cf168479": "숨기기",
         "00cee697c1": "GitHub 계정을 연결하려면 터미널에서 \"gh auth login\"을 실행하세요.",
         "9f96d018b7": "GitHub CLI가 인증되지 않았습니다.",
@@ -9361,7 +9361,7 @@
           "5f5142a62a": "이전 아이콘"
         },
         "AppearancePane": {
-          "b707773a0d": "활성화하면 창을 닫아도 Orca가 종료되지 않고 시스템 트레이에서 계속 실행됩니다. Linux에서 시스템 트레이 호스트를 확인할 수 없으면 대신 창을 최소화합니다.",
+          "b707773a0d": "활성화하면 창을 닫아도 Loupist가 종료되지 않고 시스템 트레이에서 계속 실행됩니다. Linux에서 시스템 트레이 호스트를 확인할 수 없으면 대신 창을 최소화합니다.",
           "0cd9b8228f": "Dock 및 창 전환기에 표시된 앱 아이콘을 선택합니다.",
           "61d842eca0": "사이드바에 Orca Mobile 바로가기를 표시합니다. 도구 상자에서는 계속 사용할 수 있습니다.",
           "dc29f3cc0d": "사이드바",
@@ -9832,7 +9832,7 @@
         },
         "GeneralUpdateSettingsSection": {
           "02dc082e70": "업데이트 다운로드를 시작할 수 없습니다.",
-          "ceb579abaf": "앱 업데이트를 확인하고 최신 Orca 버전을 설치하세요.",
+          "ceb579abaf": "앱 업데이트를 확인하고 최신 Loupist 버전을 설치하세요.",
           "6d27bd46e3": "업데이트 확인",
           "externallyManagedVersionAvailable": "{{version}} 버전을 사용할 수 있습니다. Orca에서 직접 설치할 수 없으므로 시스템 패키지 관리자를 통해 업데이트하세요."
         },
@@ -10084,7 +10084,7 @@
           "2a42dd8d6f": "알림음 볼륨",
           "4aa5085cd7": "사용자 지정:",
           "c258cb96dc": "알림 소리 선택",
-          "2a2033c388": "데스크톱 알림이 전달될 때 Orca가 재생하는 알림음을 선택합니다.",
+          "2a2033c388": "데스크톱 알림이 전달될 때 Loupist가 재생하는 알림음을 선택합니다.",
           "b6fc369244": "백그라운드 터미널에서 벨 문자가 출력됩니다.",
           "e4b5e909ff": "꺼져 있으면 사이드바 필터 메뉴의 숨기기 스위치로 숨긴 워크스페이스는 읽지 않음 점을 표시하지 않고 이 컴퓨터나 휴대폰으로 알림을 보내지 않습니다.",
           "55f901a59b": "코딩 에이전트가 작업을 마치고 유휴 상태가 됩니다.",
@@ -10092,11 +10092,11 @@
           "0fadad17ce": "알림음을 재생할 수 없습니다.",
           "406feb0aa6": "테스트 알림이 전달되지 않았습니다.",
           "6fc3781729": "알림이 비활성화되었습니다.",
-          "4676a95bc3": "Orca에 대한 데스크톱 알림 설정을 확인하세요.",
+          "4676a95bc3": "Loupist에 대한 데스크톱 알림 설정을 확인하세요.",
           "0cb93240b8": "시스템이 알림을 표시하지 않았습니다.",
           "145227ca2b": "설정 열기",
           "d3d54e0915": "테스트 알림이 전송되었습니다.",
-          "115437bc35": "macOS 배너가 나타나지 않으면 Orca에 대한 알림 허용을 활성화합니다.",
+          "115437bc35": "macOS 배너가 나타나지 않으면 Loupist에 대한 알림 허용을 활성화합니다.",
           "7f45542625": "테스트 알림이 요청되었습니다.",
           "98d70fb261": "사용자 지정 알림 소리를 재생할 수 없습니다.",
           "c83b05a055": "이 시스템에서는 알림이 지원되지 않습니다.",
@@ -11427,7 +11427,7 @@
             "51f957ce39": "이름",
             "36e006efc1": "앱",
             "bed343b03e": "제목 표시줄",
-            "18b4c4c30b": "제목 표시줄에 Orca를 표시합니다.",
+            "18b4c4c30b": "제목 표시줄에 Loupist를 표시합니다.",
             "c1bca1885a": "파일 탐색기",
             "9f2df826ac": "무시됨",
             "08c86bf58e": "gitignore",
@@ -11439,7 +11439,7 @@
             "8b36fb3f64": "타이포그래피",
             "a0e09aed9c": "서체",
             "24094af355": "폰트",
-            "07c7c38fac": "Orca 인터페이스에서 사용되는 글꼴을 선택합니다.",
+            "07c7c38fac": "Loupist 인터페이스에서 사용되는 글꼴을 선택합니다.",
             "0c83659f48": "단축키",
             "0952091186": "배율",
             "3ae5de6101": "확대",
@@ -11447,7 +11447,7 @@
             "3a9b69d734": "시스템",
             "44d873fd18": "라이트",
             "262fe1d24f": "다크",
-            "0709c794f7": "Orca가 앱 창에 표시되는 방식을 선택합니다.",
+            "0709c794f7": "Loupist가 앱 창에 표시되는 방식을 선택합니다.",
             "71e06350b4": "테마",
             "dc02c8759d": "워크스페이스",
             "43cfba3b95": "서버",
@@ -11501,7 +11501,7 @@
               "tintDescription": "왼쪽 사이드바를 기본값으로 두거나 색조를 적용합니다. 터미널을 따르려면 라이트 또는 다크 테마로 터미널에 맞춤을 선택하세요.",
               "0a5d3677f0": "왼쪽 사이드바 모양"
             },
-            "4d5b9427b5": "활성화하면 창을 닫아도 Orca가 종료되지 않고 시스템 트레이에서 계속 실행됩니다. Linux에서 시스템 트레이 호스트를 확인할 수 없으면 대신 창을 최소화합니다.",
+            "4d5b9427b5": "활성화하면 창을 닫아도 Loupist가 종료되지 않고 시스템 트레이에서 계속 실행됩니다. Linux에서 시스템 트레이 호스트를 확인할 수 없으면 대신 창을 최소화합니다.",
             "workspaceCardLayout": {
               "description": "워크스페이스 카드는 컴팩트 또는 상세 레이아웃을 사용할 수 있습니다.",
               "compact": "컴팩트",
@@ -11969,7 +11969,7 @@
             "c9d8c1ce66": "릴리스 노트",
             "9e86ccd05c": "버전",
             "f89a94773c": "업데이트",
-            "79ff46776e": "앱 업데이트를 확인하고 최신 Orca 버전을 설치하세요.",
+            "79ff46776e": "앱 업데이트를 확인하고 최신 Loupist 버전을 설치하세요.",
             "baa263d6d8": "에이전트",
             "bda108e66c": "스킬",
             "244e3fb4c8": "에이전트가 Orca CLI를 사용하도록 Orca 스킬을 설치하세요.",
@@ -12381,11 +12381,11 @@
             "57e34a31cd": "wav",
             "5362074f19": "mp3",
             "6e08f78315": "오디오",
-            "c718793e95": "Orca가 데스크톱 알림을 위해 재생하는 내장, 시스템 또는 로컬 오디오 파일을 선택합니다.",
+            "c718793e95": "Loupist가 데스크톱 알림을 위해 재생하는 내장, 시스템 또는 로컬 오디오 파일을 선택합니다.",
             "4ada6bfde9": "필터링",
             "fa60d8e4ab": "억제",
             "a4c3b29a3c": "집중된",
-            "7247b97a31": "Orca가 활성 워크트리에 집중할 때 알림을 보내지 마세요.",
+            "7247b97a31": "Loupist가 활성 워크트리에 집중할 때 알림을 보내지 마세요.",
             "a2ab73b325": "주목",
             "ae0487f8fd": "벨",
             "c638ae989d": "터미널",
@@ -12398,7 +12398,7 @@
             "adbc3a0fcf": "네이티브",
             "72539aede4": "시스템",
             "51ae2183e1": "데스크톱",
-            "0534c76311": "Orca 데스크톱 알림용 마스터 스위치입니다.",
+            "0534c76311": "Loupist 데스크톱 알림용 마스터 스위치입니다.",
             "machines": "머신",
             "machinesDescription": "이 컴퓨터에 알림을 표시할 수 있는 컴퓨터를 선택합니다. SSH 컴퓨터나 페어링된 서버 등이 해당됩니다.",
             "host": "호스트",
@@ -15274,9 +15274,9 @@
           "settings": {
             "copy": {
               "macFailureTitle": "macOS에서 알림을 표시하지 않았습니다",
-              "macFailureDescription": "시스템 설정에서 Orca의 알림 허용을 켜세요.",
+              "macFailureDescription": "시스템 설정에서 Loupist의 알림 허용을 켜세요.",
               "windowsFailureTitle": "Windows에서 알림을 표시하지 않았습니다",
-              "windowsFailureDescription": "Windows 설정에서 Orca 알림을 켜세요."
+              "windowsFailureDescription": "Windows 설정에서 Loupist 알림을 켜세요."
             }
           }
         },
@@ -17276,7 +17276,7 @@
         "NotificationStep": {
           "3bede04483": "테스트 알림 보내기",
           "dc897423e1": "알림 소리 선택",
-          "0fe570690c": "데스크톱 알림이 전달된 후 Orca가 재생하는 경고를 선택합니다.",
+          "0fe570690c": "데스크톱 알림이 전달된 후 Loupist가 재생하는 경고를 선택합니다.",
           "0af746e41f": "소리를 선택하세요",
           "e52aacf380": "알림 설정 로드 중…",
           "3cd5374e22": "알림 설정이 아직 로드 중입니다.",
@@ -17286,18 +17286,18 @@
           "56b836215c": "알림 권한을 확인하는 중…",
           "fd84d3e9b8": "알림이 활성화되었습니다",
           "4f7bce5644": "에이전트가 완료되거나 터미널에 주의가 필요할 때 macOS가 알려 줍니다.",
-          "95d99b52fa": "Orca 알림 허용",
+          "95d99b52fa": "Loupist 알림 허용",
           "4f6a1da718": "시스템 설정 열기",
-          "90b5d2e363": "macOS가 Orca 알림을 전달하지 않고 있습니다"
+          "90b5d2e363": "macOS가 Loupist 알림을 전달하지 않고 있습니다"
         },
         "OnboardingFlow": {
-          "1b5e182e9f": "Orca에 오신 것을 환영합니다",
+          "1b5e182e9f": "Loupist에 오신 것을 환영합니다",
           "adaa0aa627": "온보딩 단계 {{value0}}: {{value1}}로 이동",
           "a249f81538": "Orca",
-          "277ba45540": "Orca 온보딩",
+          "277ba45540": "Loupist 온보딩",
           "97c42cda00": "GitHub CLI를 설치하여 다음을 수행합니다.",
           "ae3b00ca82": "GitHub 작업 설정",
-          "ff92d15436": "에이전트 작업이 완료되거나 도움이 필요할 때 Orca가 알려 드립니다.",
+          "ff92d15436": "에이전트 작업이 완료되거나 도움이 필요할 때 Loupist가 알려 드립니다.",
           "b054332836": "알림 설정",
           "f396db9f20": "집처럼 느껴지도록 하세요",
           "198b148b3c": "기본 에이전트를 선택하세요",
@@ -17377,7 +17377,7 @@
             "permission": {
               "card": {
                 "f696515944": "macOS 대화 상자에서 허용을 클릭하세요.",
-                "721d2bedb6": "시스템 설정에서 Orca에 대한 알림 허용을 켜세요."
+                "721d2bedb6": "시스템 설정에서 Loupist에 대한 알림 허용을 켜세요."
               }
             }
           }
@@ -21576,7 +21576,7 @@
         "dashboard": {
           "popout": {
             "window": {
-              "title": "Orca 에이전트 대시보드"
+              "title": "Loupist 에이전트 대시보드"
             }
           }
         }
@@ -21629,7 +21629,7 @@
           "subtitle": "채팅 UI 에이전트를 선택하세요. 채팅을 지원하지 않는 에이전트는 터미널에서 열립니다."
         },
         "agentTerminal": {
-          "subtitle": "Orca는 모든 CLI 에이전트와 함께 작동합니다. 가장 자주 사용할 에이전트를 선택하세요."
+          "subtitle": "Loupist는 모든 CLI 에이전트와 함께 작동합니다. 가장 자주 사용할 에이전트를 선택하세요."
         }
       },
       "skipConfirmation": {
@@ -25609,7 +25609,7 @@
   },
   "dashboardPopout": {
     "recoverableError": {
-      "title": "Orca 대시보드에서 오류가 발생했습니다.",
+      "title": "Loupist 대시보드에서 오류가 발생했습니다.",
       "description": "대시보드 렌더링을 완료하지 못했습니다. 다시 시도해 다시 마운트하거나 다시 열어 보세요."
     },
     "bucket": {
@@ -26334,8 +26334,8 @@
       "title": "{{worktree}}에서 벨이 울림"
     },
     "test": {
-      "title": "Orca 알림이 켜져 있습니다",
-      "body": "Orca에서 보낸 테스트 알림입니다."
+      "title": "Loupist 알림이 켜져 있습니다",
+      "body": "Loupist에서 보낸 테스트 알림입니다."
     },
     "workspaceFallback": "워크스페이스",
     "agentTool": {
@@ -26348,11 +26348,11 @@
       "body": "코딩 에이전트가 작업을 마쳤습니다."
     },
     "permissionProbe": {
-      "body": "에이전트가 작업을 마치거나 터미널에서 확인이 필요하면 Orca가 알려 드립니다."
+      "body": "에이전트가 작업을 마치거나 터미널에서 확인이 필요하면 Loupist가 알려 드립니다."
     },
     "startupRegistration": {
-      "title": "Orca 알림을 받을 준비가 되었습니다",
-      "body": "알림을 허용하면 에이전트가 작업을 마치거나 터미널에서 확인이 필요할 때 Orca가 알려 드립니다."
+      "title": "Loupist 알림을 받을 준비가 되었습니다",
+      "body": "알림을 허용하면 에이전트가 작업을 마치거나 터미널에서 확인이 필요할 때 Loupist가 알려 드립니다."
     }
   },
   "sidebar": {
@@ -28989,15 +28989,15 @@
     },
     "recoveryNotApplied": {
       "quitButton": "종료",
-      "title": "Orca가 이 프로필 복구를 완료하지 못했습니다",
-      "message": "Orca가 선택한 프로필 상태를 적용할 수 없습니다.",
-      "reopenDetail": "Orca를 다시 열어 다시 선택하세요."
+      "title": "Loupist가 이 프로필 복구를 완료하지 못했습니다",
+      "message": "Loupist가 선택한 프로필 상태를 적용할 수 없습니다.",
+      "reopenDetail": "Loupist를 다시 열어 다시 선택하세요."
     },
     "writeFailure": {
       "title": "저장이 중지됨",
-      "message": "Orca가 이 프로필 저장을 중지했습니다.",
-      "indeterminateDetail": "Orca가 가장 최근 변경 내용이 저장되었는지 확인할 수 없습니다. Orca를 다시 시작할 때까지 새 변경 내용은 저장되지 않습니다.",
-      "safeDetail": "이 시점 이전에 저장된 변경 내용은 안전합니다. Orca를 다시 시작할 때까지 새 변경 내용은 저장되지 않습니다.",
+      "message": "Loupist가 이 프로필 저장을 중지했습니다.",
+      "indeterminateDetail": "Loupist가 가장 최근 변경 내용이 저장되었는지 확인할 수 없습니다. Loupist를 다시 시작할 때까지 새 변경 내용은 저장되지 않습니다.",
+      "safeDetail": "이 시점 이전에 저장된 변경 내용은 안전합니다. Loupist를 다시 시작할 때까지 새 변경 내용은 저장되지 않습니다.",
       "okButton": "확인"
     },
     "section": {
@@ -29269,8 +29269,8 @@
     },
     "dialog": {
       "importCookies": "쿠키 가져오기",
-      "spaceTitle": "Orca 저장 공간 (베타)",
-      "dashboardTitle": "Orca 에이전트 대시보드",
+      "spaceTitle": "Loupist 저장 공간 (베타)",
+      "dashboardTitle": "Loupist 에이전트 대시보드",
       "cookieFiles": "쿠키 파일",
       "allFiles": "모든 파일",
       "importPetBundle": ".codex-pet 번들 선택",

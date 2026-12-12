@@ -52,7 +52,7 @@ export const desktopEnv = {
 
 export function requireSmoke(condition: unknown): asserts condition {
   if (!condition) {
-    throw new Error('Refusing an unverified Loupist AIE smoke launch')
+    throw new Error(`Refusing an unverified ${product.name} smoke launch`)
   }
 }
 

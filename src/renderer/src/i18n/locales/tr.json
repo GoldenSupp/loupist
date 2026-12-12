@@ -326,9 +326,9 @@
       "delayedDescription": "Bu işlem tamamlanana kadar sonraki kaydetme işlemleri gecikebilir."
     },
     "recoverableError": {
-      "rootTitle": "Orca bir render hatasıyla karşılaştı.",
-      "rootDescription": "Uygulama kabuğu oluşturmayı tamamlayamadı. Yeniden bağlamak için tekrar deneyin veya hata devam ederse Orca'yı yeniden başlatın.",
-      "webTitle": "Orca web bir render hatasıyla karşılaştı.",
+      "rootTitle": "Loupist bir render hatasıyla karşılaştı.",
+      "rootDescription": "Uygulama kabuğu oluşturmayı tamamlayamadı. Yeniden bağlamak için tekrar deneyin veya hata devam ederse Loupist'yı yeniden başlatın.",
+      "webTitle": "Loupist web bir render hatasıyla karşılaştı.",
       "webDescription": "Web istemcisini yeniden deneyin veya eşlenen çalışma zamanına yeniden bağlanın."
     }
   },
@@ -1137,7 +1137,7 @@
     "appearance": {
       "language": {
         "title": "Dil",
-        "description": "Orca arayüzünde kullanılan dili seçin.",
+        "description": "Loupist arayüzünde kullanılan dili seçin.",
         "system": "Sistem",
         "english": "English",
         "chinese": "中文（简体）",
@@ -1176,7 +1176,7 @@
         "deepseekToggleDescription": "DeepSeek API ön ödemeli bakiyesini gösterin."
       },
       "menuBarIcon": {
-        "description": "macOS menü çubuğunda bir Orca kısayolu ve etkinlik göstergesi tutun.",
+        "description": "macOS menü çubuğunda bir Loupist kısayolu ve etkinlik göstergesi tutun.",
         "keyword": {
           "menuBar": "menü çubuğu",
           "statusItem": "durum öğesi",
@@ -2078,7 +2078,7 @@
         "skillTitle": "Ajanlar için Orca becerisi"
       },
       "about": {
-        "title": "Orca Güncellemeleri",
+        "title": "Loupist Güncellemeleri",
         "version": "Orca {{version}}"
       },
       "inlineBlameTitle": "Satır içinde Git blame",
@@ -3180,8 +3180,8 @@
   "menu": {
     "checkForUpdates": "Güncellemeleri Kontrol Et...",
     "settings": "Ayarlar",
-    "exploreOrca": "Orca'yı Keşfet",
-    "gettingStarted": "Orca ile Başlarken",
+    "exploreOrca": "Loupist'yı Keşfet",
+    "gettingStarted": "Loupist ile Başlarken",
     "reportCrash": "Çökme Bildir...",
     "file": "Dosya",
     "exit": "Çıkış",
@@ -3209,10 +3209,10 @@
     "copy": "Kopyala",
     "selectAll": "Tümünü Seç",
     "quitAndStopAllSessions": "Tamamen çık…",
-    "quitAndStopAllSessionsTooltip": "Çalışan ajanlar da dahil olmak üzere tüm terminal oturumlarını da durdurur. Çık komutu bunları çalışır durumda tutar; böylece Orca bir sonraki açılışta yeniden bağlanır.",
-    "about": "Orca hakkında",
+    "quitAndStopAllSessionsTooltip": "Çalışan ajanlar da dahil olmak üzere tüm terminal oturumlarını da durdurur. Çık komutu bunları çalışır durumda tutar; böylece Loupist bir sonraki açılışta yeniden bağlanır.",
+    "about": "Loupist hakkında",
     "cut": "Kes",
-    "hide": "Orca’yı gizle",
+    "hide": "Loupist’yı gizle",
     "hideOthers": "Diğerlerini gizle",
     "minimize": "Simge durumuna küçült",
     "redo": "Yinele",
@@ -3223,12 +3223,12 @@
     "zoom": "Pencereyi büyüt"
   },
   "tray": {
-    "openOrca": "Orca'yı Aç",
+    "openOrca": "Loupist'yı Aç",
     "quit": "Çıkış",
     "minimizeNotice": {
-      "body": "Orca sistem tepsisinde çalışmaya devam ediyor"
+      "body": "Loupist sistem tepsisinde çalışmaya devam ediyor"
     },
-    "activityWaiting": "Orca - etkinlik bekleniyor",
+    "activityWaiting": "Loupist - etkinlik bekleniyor",
     "activityWaitingSuffix": "etkinlik bekleniyor"
   },
   "worktreeJumpPalette": {
@@ -3996,7 +3996,7 @@
       "blocked": {
         "notification": {
           "fallback": {
-            "de50bef680": "macOS, Orca bildirimlerini engelliyor"
+            "de50bef680": "macOS, Loupist bildirimlerini engelliyor"
           }
         }
       },
@@ -4914,7 +4914,7 @@
       "Landing": {
         "f9eaa9e12d": "Proje ekle",
         "6ca6ff404e": "ORCA",
-        "520304a067": "Orca logosu",
+        "520304a067": "Loupist logosu",
         "c1cf168479": "Gizle",
         "00cee697c1": "GitHub hesabınızı bağlamak için bir terminalde \"gh auth login\" komutunu çalıştırın.",
         "9f96d018b7": "GitHub CLI kimlik doğrulaması yapılmamış",
@@ -10375,7 +10375,7 @@
           "5f5142a62a": "Önceki simge"
         },
         "AppearancePane": {
-          "b707773a0d": "Etkinleştirildiğinde, pencereyi kapatmak Orca'dan çıkmak yerine onu sistem tepsisinde çalışır durumda tutar. Linux’ta sistem tepsisi sunucusu doğrulanamazsa pencere bunun yerine simge durumuna küçültülür.",
+          "b707773a0d": "Etkinleştirildiğinde, pencereyi kapatmak Loupist'dan çıkmak yerine onu sistem tepsisinde çalışır durumda tutar. Linux’ta sistem tepsisi sunucusu doğrulanamazsa pencere bunun yerine simge durumuna küçültülür.",
           "0cd9b8228f": "Dock ve pencere değiştiricide gösterilen uygulama simgesini seçin.",
           "61d842eca0": "Orca Mobile kısayolunu kenar çubuğunda gösterin. Araç kutusundan erişilebilir olmaya devam eder.",
           "dc29f3cc0d": "Kenar Çubuğu",
@@ -10846,7 +10846,7 @@
         },
         "GeneralUpdateSettingsSection": {
           "02dc082e70": "Güncelleme indirmesi başlatılamadı.",
-          "ceb579abaf": "Uygulama güncellemelerini kontrol edin ve daha yeni bir Orca sürümü yükleyin.",
+          "ceb579abaf": "Uygulama güncellemelerini kontrol edin ve daha yeni bir Loupist sürümü yükleyin.",
           "6d27bd46e3": "Güncellemeleri Kontrol Et",
           "externallyManagedVersionAvailable": "{{version}} sürümü kullanılabilir. Orca bu sürümü kendi başına yükleyemediği için sistem paket yöneticisini kullanarak güncelleyin."
         },
@@ -11137,7 +11137,7 @@
           "2a42dd8d6f": "Bildirim sesi düzeyi",
           "4aa5085cd7": "Özel:",
           "c258cb96dc": "Bildirim sesini seçin",
-          "2a2033c388": "Orca'nın masaüstü bildirimi teslim edildiğinde çalacağı uyarı sesini seçin.",
+          "2a2033c388": "Loupist'nın masaüstü bildirimi teslim edildiğinde çalacağı uyarı sesini seçin.",
           "b6fc369244": "Arka plandaki bir terminal zil karakteri yayınlar.",
           "e4b5e909ff": "Kapalı olduğunda, kenar çubuğunun Filtreler menüsündeki Gizle anahtarıyla gizlenen çalışma alanlarında okunmamış göstergesi görünmez; bu bilgisayara veya telefonunuza bildirim gönderilmez.",
           "55f901a59b": "Bir kodlama ajanı işini bitirip boşa geçer.",
@@ -11145,11 +11145,11 @@
           "0fadad17ce": "Bildirim sesi çalınamadı",
           "406feb0aa6": "Test bildirimi teslim edilemedi",
           "6fc3781729": "Bildirimler devre dışı",
-          "4676a95bc3": "Orca için masaüstü bildirim ayarlarınızı kontrol edin.",
+          "4676a95bc3": "Loupist için masaüstü bildirim ayarlarınızı kontrol edin.",
           "0cb93240b8": "Sistem bildirimi göstermedi",
           "145227ca2b": "Ayarları Aç",
           "d3d54e0915": "Test bildirimi gönderildi",
-          "115437bc35": "macOS banner'ı görünmediyse Orca için bildirimlere izin ver seçeneğini etkinleştirin.",
+          "115437bc35": "macOS banner'ı görünmediyse Loupist için bildirimlere izin ver seçeneğini etkinleştirin.",
           "7f45542625": "Test bildirimi istendi",
           "98d70fb261": "Özel bildirim sesi çalınamadı",
           "c83b05a055": "Bu sistemde bildirimler desteklenmiyor",
@@ -12462,7 +12462,7 @@
         },
         "appearance": {
           "search": {
-            "4d5b9427b5": "Etkinleştirildiğinde, pencereyi kapatmak Orca'nın çıkmak yerine sistem tepsisinde çalışmaya devam etmesini sağlar. Linux’ta sistem tepsisi sunucusu doğrulanamazsa pencere bunun yerine simge durumuna küçültülür.",
+            "4d5b9427b5": "Etkinleştirildiğinde, pencereyi kapatmak Loupist'nın çıkmak yerine sistem tepsisinde çalışmaya devam etmesini sağlar. Linux’ta sistem tepsisi sunucusu doğrulanamazsa pencere bunun yerine simge durumuna küçültülür.",
             "468448bba4": "suluboya",
             "f586abfa35": "mavi",
             "651f35b2c6": "değiştirici",
@@ -12491,7 +12491,7 @@
             "51f957ce39": "ad",
             "36e006efc1": "uygulama",
             "bed343b03e": "başlık çubuğu",
-            "18b4c4c30b": "Başlık çubuğunda Orca'yı gösterin.",
+            "18b4c4c30b": "Başlık çubuğunda Loupist'yı gösterin.",
             "c1bca1885a": "dosya gezgini",
             "9f2df826ac": "yok sayıldı",
             "08c86bf58e": "gitignore",
@@ -12503,7 +12503,7 @@
             "8b36fb3f64": "tipografi",
             "a0e09aed9c": "yazı tipi",
             "24094af355": "yazı tipi",
-            "07c7c38fac": "Orca arayüzü tarafından kullanılan yazı tipini seçin.",
+            "07c7c38fac": "Loupist arayüzü tarafından kullanılan yazı tipini seçin.",
             "0c83659f48": "kısayol",
             "0952091186": "ölçek",
             "3ae5de6101": "yakınlaştırma",
@@ -12511,7 +12511,7 @@
             "3a9b69d734": "sistem",
             "44d873fd18": "açık",
             "262fe1d24f": "koyu",
-            "0709c794f7": "Orca'nın uygulama penceresinde nasıl göründüğünü seçin.",
+            "0709c794f7": "Loupist'nın uygulama penceresinde nasıl göründüğünü seçin.",
             "71e06350b4": "Tema",
             "dc02c8759d": "çalışma alanı",
             "43cfba3b95": "sunucu",
@@ -13036,7 +13036,7 @@
             "c9d8c1ce66": "sürüm notları",
             "9e86ccd05c": "sürüm",
             "f89a94773c": "güncelle",
-            "79ff46776e": "Uygulama güncellemelerini denetleyin ve daha yeni bir Orca sürümü yükleyin.",
+            "79ff46776e": "Uygulama güncellemelerini denetleyin ve daha yeni bir Loupist sürümü yükleyin.",
             "baa263d6d8": "ajanlar",
             "bda108e66c": "beceri",
             "244e3fb4c8": "Ajanların Orca CLI'yi kullanmayı bilmesi için Orca becerisini yükleyin.",
@@ -13444,11 +13444,11 @@
             "57e34a31cd": "wav",
             "5362074f19": "mp3",
             "6e08f78315": "ses",
-            "c718793e95": "Orca'nın masaüstü bildirimleri için çalacağı yerleşik, sistem veya yerel ses dosyasını seçin.",
+            "c718793e95": "Loupist'nın masaüstü bildirimleri için çalacağı yerleşik, sistem veya yerel ses dosyasını seçin.",
             "4ada6bfde9": "filtreleme",
             "fa60d8e4ab": "bastır",
             "a4c3b29a3c": "odaklanmış",
-            "7247b97a31": "Orca etkin worktree'ye odaklanmışken bildirim göndermekten kaçının.",
+            "7247b97a31": "Loupist etkin worktree'ye odaklanmışken bildirim göndermekten kaçının.",
             "a2ab73b325": "dikkat",
             "ae0487f8fd": "zil",
             "c638ae989d": "terminal",
@@ -13461,7 +13461,7 @@
             "adbc3a0fcf": "yerel",
             "72539aede4": "sistem",
             "51ae2183e1": "masaüstü",
-            "0534c76311": "Orca masaüstü bildirimleri için ana anahtar.",
+            "0534c76311": "Loupist masaüstü bildirimleri için ana anahtar.",
             "machines": "Makineler",
             "machinesDescription": "SSH makineleri veya eşleştirilmiş sunucular gibi hangi makinelerin bu bilgisayarda bildirim gösterebileceğini seçin.",
             "host": "sunucu",
@@ -15968,9 +15968,9 @@
           "settings": {
             "copy": {
               "macFailureTitle": "macOS'te bildirim gösterilemedi",
-              "macFailureDescription": "System Settings bölümünde Orca için Allow notifications seçeneğini etkinleştirin.",
+              "macFailureDescription": "System Settings bölümünde Loupist için Allow notifications seçeneğini etkinleştirin.",
               "windowsFailureTitle": "Windows'ta bildirim gösterilemedi",
-              "windowsFailureDescription": "Windows Settings bölümünde Orca için bildirimleri etkinleştirin."
+              "windowsFailureDescription": "Windows Settings bölümünde Loupist için bildirimleri etkinleştirin."
             }
           }
         },
@@ -18272,7 +18272,7 @@
         "NotificationStep": {
           "3bede04483": "Test Bildirimi Gönder",
           "dc897423e1": "Bildirim sesi seç",
-          "0fe570690c": "Orca'nın masaüstü bildirimi gönderildikten sonra çalacağı sesi seçin.",
+          "0fe570690c": "Loupist'nın masaüstü bildirimi gönderildikten sonra çalacağı sesi seçin.",
           "0af746e41f": "Bir ses seçin",
           "e52aacf380": "Bildirim ayarları yükleniyor…",
           "3cd5374e22": "Bildirim ayarları hâlâ yükleniyor",
@@ -18282,18 +18282,18 @@
           "56b836215c": "Bildirim izni kontrol ediliyor…",
           "fd84d3e9b8": "Bildirimler etkin",
           "4f7bce5644": "Ajanlar bittiğinde veya terminaller dikkat gerektirdiğinde macOS sizi uyaracak.",
-          "95d99b52fa": "Orca için bildirimlere izin ver",
+          "95d99b52fa": "Loupist için bildirimlere izin ver",
           "4f6a1da718": "Sistem Ayarları'nı Aç",
-          "90b5d2e363": "macOS, Orca bildirimlerini iletmiyor"
+          "90b5d2e363": "macOS, Loupist bildirimlerini iletmiyor"
         },
         "OnboardingFlow": {
-          "1b5e182e9f": "Orca'ya Hoş Geldiniz",
+          "1b5e182e9f": "Loupist'ya Hoş Geldiniz",
           "adaa0aa627": "Onboarding adımı {{value0}}'a git: {{value1}}",
           "a249f81538": "Orca",
-          "277ba45540": "Orca onboarding",
+          "277ba45540": "Loupist onboarding",
           "97c42cda00": "Şunlar için GitHub CLI'yi kurun:",
           "ae3b00ca82": "GitHub görevlerini ayarla",
-          "ff92d15436": "Orca, ajanlar işlerini bitirdiğinde veya yardıma ihtiyaç duyduğunda size bildirim gönderecek.",
+          "ff92d15436": "Loupist, ajanlar işlerini bitirdiğinde veya yardıma ihtiyaç duyduğunda size bildirim gönderecek.",
           "b054332836": "Bildirimleri ayarla",
           "f396db9f20": "Kendi evinizdeymiş gibi hissettirin",
           "198b148b3c": "Varsayılan ajanınızı seçin",
@@ -18373,7 +18373,7 @@
             "permission": {
               "card": {
                 "f696515944": "macOS diyalogunda İzin Ver'e tıklayın.",
-                "721d2bedb6": "Sistem Ayarları'nda Orca için Bildirimlere İzin Ver'i açın."
+                "721d2bedb6": "Sistem Ayarları'nda Loupist için Bildirimlere İzin Ver'i açın."
               }
             }
           }
@@ -22557,7 +22557,7 @@
         "dashboard": {
           "popout": {
             "window": {
-              "title": "Orca Ajan Panosu"
+              "title": "Loupist Ajan Panosu"
             }
           }
         }
@@ -22610,7 +22610,7 @@
           "subtitle": "Sohbet arayüzünü destekleyen bir ajan seçin. Sohbeti desteklemeyen ajanlar terminalde açılır."
         },
         "agentTerminal": {
-          "subtitle": "Orca tüm CLI ajanlarıyla çalışır. En sık kullanacağınız ajanı seçin."
+          "subtitle": "Loupist tüm CLI ajanlarıyla çalışır. En sık kullanacağınız ajanı seçin."
         }
       },
       "skipConfirmation": {
@@ -26590,7 +26590,7 @@
   },
   "dashboardPopout": {
     "recoverableError": {
-      "title": "Orca panosunda bir hata oluştu.",
+      "title": "Loupist panosunda bir hata oluştu.",
       "description": "Pano işlenmeyi tamamlayamadı. Yeniden yüklemek için tekrar deneyin veya yeniden açın."
     },
     "bucket": {
@@ -27278,8 +27278,8 @@
       "title": "{{worktree}} içinde zil çaldı"
     },
     "test": {
-      "title": "Orca bildirimleri açık",
-      "body": "Bu, Orca'dan gelen bir test bildirimidir."
+      "title": "Loupist bildirimleri açık",
+      "body": "Bu, Loupist'dan gelen bir test bildirimidir."
     },
     "workspaceFallback": "çalışma alanı",
     "agentTool": {
@@ -27292,11 +27292,11 @@
       "body": "Bir kodlama ajanı çalışmasını tamamladı."
     },
     "permissionProbe": {
-      "body": "Orca, ajanlar işini bitirdiğinde veya terminallerle ilgilenmeniz gerektiğinde sizi uyaracak."
+      "body": "Loupist, ajanlar işini bitirdiğinde veya terminallerle ilgilenmeniz gerektiğinde sizi uyaracak."
     },
     "startupRegistration": {
-      "title": "Orca size bildirim göndermeye hazır",
-      "body": "Ajanlar işini bitirdiğinde veya terminallerle ilgilenmeniz gerektiğinde Orca'nın sizi uyarabilmesi için bildirimlere izin verin."
+      "title": "Loupist size bildirim göndermeye hazır",
+      "body": "Ajanlar işini bitirdiğinde veya terminallerle ilgilenmeniz gerektiğinde Loupist'nın sizi uyarabilmesi için bildirimlere izin verin."
     }
   },
   "sessionSearch": {
@@ -29074,15 +29074,15 @@
     },
     "recoveryNotApplied": {
       "quitButton": "Çık",
-      "title": "Orca'da bu profilin kurtarılması tamamlanamadı",
-      "message": "Seçilen profil durumu Orca'da uygulanamadı.",
-      "reopenDetail": "Yeniden seçim yapmak için Orca'yı tekrar açın."
+      "title": "Loupist'da bu profilin kurtarılması tamamlanamadı",
+      "message": "Seçilen profil durumu Loupist'da uygulanamadı.",
+      "reopenDetail": "Yeniden seçim yapmak için Loupist'yı tekrar açın."
     },
     "writeFailure": {
       "title": "Kaydetme durduruldu",
-      "message": "Orca bu profili kaydetmeyi durdurdu.",
-      "indeterminateDetail": "Son değişikliğinizin kaydedilip kaydedilmediği doğrulanamadı. Orca'yı yeniden başlatana kadar yeni değişiklikler kaydedilmeyecek.",
-      "safeDetail": "Bu noktadan önce kaydedilen değişiklikler güvende. Orca'yı yeniden başlatana kadar yeni değişiklikler kaydedilmeyecek.",
+      "message": "Loupist bu profili kaydetmeyi durdurdu.",
+      "indeterminateDetail": "Son değişikliğinizin kaydedilip kaydedilmediği doğrulanamadı. Loupist'yı yeniden başlatana kadar yeni değişiklikler kaydedilmeyecek.",
+      "safeDetail": "Bu noktadan önce kaydedilen değişiklikler güvende. Loupist'yı yeniden başlatana kadar yeni değişiklikler kaydedilmeyecek.",
       "okButton": "Tamam"
     },
     "section": {
@@ -29148,7 +29148,7 @@
       "allFiles": "Tüm Dosyalar",
       "audio": "Ses",
       "cookieFiles": "Çerez Dosyaları",
-      "dashboardTitle": "Orca Ajan Panosu",
+      "dashboardTitle": "Loupist Ajan Panosu",
       "images": "Görseller",
       "importCookies": "Çerezleri İçe Aktar",
       "importPetBundle": "Bir .codex-pet paketi seçin",
@@ -29157,7 +29157,7 @@
       "petImage": "Evcil hayvan görseli",
       "pickPet": "Evcil hayvan seçin",
       "repoIconImages": "Repo simgesi görselleri",
-      "spaceTitle": "Orca Space Beta",
+      "spaceTitle": "Loupist Space Beta",
       "warpThemeYaml": "Warp teması YAML dosyası",
       "importGhosttyConfig": "Ghostty yapılandırmasını içe aktar",
       "importKittyConfig": "Kitty yapılandırmasını içe aktar",

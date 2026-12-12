@@ -22,9 +22,9 @@
       "delayedDescription": "在此操作完成前，后续保存可能会延迟"
     },
     "recoverableError": {
-      "rootTitle": "Orca 遇到渲染器错误",
-      "rootDescription": "应用 shell 无法完成渲染，重试以重新挂载，如果错误仍然存在，请重新启动 Orca",
-      "webTitle": "Orca Web 遇到渲染器错误",
+      "rootTitle": "Loupist 遇到渲染器错误",
+      "rootDescription": "应用 shell 无法完成渲染，重试以重新挂载，如果错误仍然存在，请重新启动 Loupist",
+      "webTitle": "Loupist Web 遇到渲染器错误",
       "webDescription": "重试 Web 客户端或重新连接到配对的运行时"
     }
   },
@@ -156,7 +156,7 @@
     "appearance": {
       "language": {
         "title": "语言",
-        "description": "选择 Orca 界面使用的语言",
+        "description": "选择 Loupist 界面使用的语言",
         "system": "系统",
         "english": "English",
         "chinese": "中文（简体）",
@@ -195,7 +195,7 @@
         "copilotToggleDescription": "显示你的 GitHub Copilot CLI 账户剩余的 AI 额度"
       },
       "menuBarIcon": {
-        "description": "在 macOS 菜单栏中保留 Orca 快捷方式和活动指示器",
+        "description": "在 macOS 菜单栏中保留 Loupist 快捷方式和活动指示器",
         "keyword": {
           "menuBar": "菜单栏",
           "statusItem": "状态项",
@@ -1087,7 +1087,7 @@
         "title": "标签页"
       },
       "about": {
-        "title": "Orca 更新",
+        "title": "Loupist 更新",
         "version": "Orca {{version}}"
       },
       "inlineBlameTitle": "行内 Git blame",
@@ -2199,8 +2199,8 @@
   "menu": {
     "checkForUpdates": "检查更新...",
     "settings": "设置",
-    "exploreOrca": "探索 Orca",
-    "gettingStarted": "Orca 入门",
+    "exploreOrca": "探索 Loupist",
+    "gettingStarted": "Loupist 入门",
     "reportCrash": "报告崩溃...",
     "file": "文件",
     "exit": "退出",
@@ -2228,10 +2228,10 @@
     "copy": "复制",
     "selectAll": "全选",
     "quitAndStopAllSessions": "完全退出...",
-    "quitAndStopAllSessionsTooltip": "同时停止所有终端会话，包括正在运行的智能体。普通退出会保留这些会话，以便 Orca 下次启动时重新连接",
-    "about": "关于 Orca",
+    "quitAndStopAllSessionsTooltip": "同时停止所有终端会话，包括正在运行的智能体。普通退出会保留这些会话，以便 Loupist 下次启动时重新连接",
+    "about": "关于 Loupist",
     "cut": "剪切",
-    "hide": "隐藏 Orca",
+    "hide": "隐藏 Loupist",
     "hideOthers": "隐藏其他",
     "minimize": "最小化",
     "redo": "重做",
@@ -2242,12 +2242,12 @@
     "zoom": "缩放"
   },
   "tray": {
-    "openOrca": "打开 Orca",
+    "openOrca": "打开 Loupist",
     "quit": "退出",
     "minimizeNotice": {
-      "body": "Orca 仍在系统托盘中运行"
+      "body": "Loupist 仍在系统托盘中运行"
     },
-    "activityWaiting": "Orca - 活动等待中",
+    "activityWaiting": "Loupist - 活动等待中",
     "activityWaitingSuffix": "有待处理活动"
   },
   "worktreeJumpPalette": {
@@ -3008,7 +3008,7 @@
       "blocked": {
         "notification": {
           "fallback": {
-            "de50bef680": "macOS 正在阻止 Orca 通知"
+            "de50bef680": "macOS 正在阻止 Loupist 通知"
           }
         }
       },
@@ -3933,7 +3933,7 @@
       "Landing": {
         "f9eaa9e12d": "添加项目",
         "6ca6ff404e": "ORCA",
-        "520304a067": "Orca 标志",
+        "520304a067": "Loupist 标志",
         "c1cf168479": "隐藏",
         "00cee697c1": "在终端中运行\"gh auth login\"以连接你的 GitHub 账户",
         "9f96d018b7": "GitHub CLI 未经过身份验证",
@@ -9380,7 +9380,7 @@
             "ba1d9a0607": "边栏色调",
             "tintOpacityRange": "0 到 {{max}}"
           },
-          "b707773a0d": "启用后，关闭窗口会让 Orca 继续在系统托盘中运行，而不是退出。在 Linux 上，若无法确认系统托盘服务可用，则改为普通的窗口最小化。",
+          "b707773a0d": "启用后，关闭窗口会让 Loupist 继续在系统托盘中运行，而不是退出。在 Linux 上，若无法确认系统托盘服务可用，则改为普通的窗口最小化。",
           "interfaceTitle": "界面",
           "terminalTitle": "终端",
           "windowSidebarSummary": "侧边栏、状态栏和文件浏览器",
@@ -9832,7 +9832,7 @@
         },
         "GeneralUpdateSettingsSection": {
           "02dc082e70": "无法开始更新下载",
-          "ceb579abaf": "检查应用程序更新并安装较新的 Orca 版本",
+          "ceb579abaf": "检查应用程序更新并安装较新的 Loupist 版本",
           "6d27bd46e3": "检查更新",
           "externallyManagedVersionAvailable": "版本 {{version}} 已可用。Orca 无法自行安装此版本，请通过系统软件包管理器更新"
         },
@@ -10084,7 +10084,7 @@
           "2a42dd8d6f": "通知音量",
           "4aa5085cd7": "风俗：",
           "c258cb96dc": "选择通知声音",
-          "2a2033c388": "选择发送桌面通知时 Orca 播放的警报",
+          "2a2033c388": "选择发送桌面通知时 Loupist 播放的警报",
           "b6fc369244": "后台终端发出响铃字符",
           "e4b5e909ff": "关闭时，被侧边栏“筛选条件”菜单中的隐藏开关隐藏的工作区不显示未读圆点，也不会向这台电脑或你的手机发送通知",
           "55f901a59b": "编码智能体完成并变得空闲",
@@ -10092,11 +10092,11 @@
           "0fadad17ce": "无法播放通知声音",
           "406feb0aa6": "测试通知未送达",
           "6fc3781729": "通知已禁用",
-          "4676a95bc3": "检查 Orca 的桌面通知设置",
+          "4676a95bc3": "检查 Loupist 的桌面通知设置",
           "0cb93240b8": "系统没有显示通知",
           "145227ca2b": "打开设置",
           "d3d54e0915": "已发送测试通知",
-          "115437bc35": "如果没有出现 macOS 横幅，请启用 Orca 的允许通知",
+          "115437bc35": "如果没有出现 macOS 横幅，请启用 Loupist 的允许通知",
           "7f45542625": "要求测试通知",
           "98d70fb261": "自定义通知声音无法播放",
           "c83b05a055": "该系统不支持通知",
@@ -11427,7 +11427,7 @@
             "51f957ce39": "名称",
             "36e006efc1": "应用程序",
             "bed343b03e": "标题栏",
-            "18b4c4c30b": "在标题栏中显示 Orca",
+            "18b4c4c30b": "在标题栏中显示 Loupist",
             "c1bca1885a": "文件浏览器",
             "9f2df826ac": "被忽略",
             "08c86bf58e": "吉蒂诺尔",
@@ -11439,7 +11439,7 @@
             "8b36fb3f64": "版式",
             "a0e09aed9c": "字体",
             "24094af355": "字体",
-            "07c7c38fac": "选择 Orca 界面使用的字体",
+            "07c7c38fac": "选择 Loupist 界面使用的字体",
             "0c83659f48": "捷径",
             "0952091186": "比例",
             "3ae5de6101": "缩放",
@@ -11447,7 +11447,7 @@
             "3a9b69d734": "系统",
             "44d873fd18": "浅色",
             "262fe1d24f": "深色",
-            "0709c794f7": "选择 Orca 在应用程序窗口中的外观",
+            "0709c794f7": "选择 Loupist 在应用程序窗口中的外观",
             "71e06350b4": "主题",
             "dc02c8759d": "工作区",
             "43cfba3b95": "服务器",
@@ -11512,7 +11512,7 @@
               "detailed": "详细",
               "fc7c945fd9": "工作区卡片布局"
             },
-            "4d5b9427b5": "启用后，关闭窗口会让 Orca 继续在系统托盘中运行，而不是退出。在 Linux 上，若无法确认系统托盘服务可用，则改为普通的窗口最小化。",
+            "4d5b9427b5": "启用后，关闭窗口会让 Loupist 继续在系统托盘中运行，而不是退出。在 Linux 上，若无法确认系统托盘服务可用，则改为普通的窗口最小化。",
             "showPinnedWorktreesInGroups": {
               "title": "也在原来的列表中显示已固定的工作树",
               "description": "已固定的工作树会保留在已固定分组中，同时也显示在全部、项目、状态和 PR 中",
@@ -11969,7 +11969,7 @@
             "c9d8c1ce66": "发行说明",
             "9e86ccd05c": "版本",
             "f89a94773c": "更新",
-            "79ff46776e": "检查应用程序更新并安装较新的 Orca 版本",
+            "79ff46776e": "检查应用程序更新并安装较新的 Loupist 版本",
             "baa263d6d8": "智能体",
             "bda108e66c": "技能",
             "244e3fb4c8": "安装 Orca 技能，以便智能体知道如何使用 Orca CLI",
@@ -12381,11 +12381,11 @@
             "57e34a31cd": "声音",
             "5362074f19": "mp3",
             "6e08f78315": "音频",
-            "c718793e95": "选择 Orca 为桌面通知播放的内置、系统或本地音频文件",
+            "c718793e95": "选择 Loupist 为桌面通知播放的内置、系统或本地音频文件",
             "4ada6bfde9": "搜索",
             "fa60d8e4ab": "压制",
             "a4c3b29a3c": "聚焦",
-            "7247b97a31": "当 Orca 聚焦于活动工作树时，避免发出通知",
+            "7247b97a31": "当 Loupist 聚焦于活动工作树时，避免发出通知",
             "a2ab73b325": "注意力",
             "ae0487f8fd": "钟",
             "c638ae989d": "终端",
@@ -12398,7 +12398,7 @@
             "adbc3a0fcf": "原生",
             "72539aede4": "系统",
             "51ae2183e1": "桌面",
-            "0534c76311": "Orca 桌面通知的主开关",
+            "0534c76311": "Loupist 桌面通知的主开关",
             "machines": "机器",
             "machinesDescription": "选择哪些机器可以在此电脑上显示通知，例如 SSH 机器或已配对的服务器",
             "host": "主机",
@@ -15275,9 +15275,9 @@
           "settings": {
             "copy": {
               "macFailureTitle": "macOS 未显示通知",
-              "macFailureDescription": "请在系统设置中为 Orca 开启“允许通知”",
+              "macFailureDescription": "请在系统设置中为 Loupist 开启“允许通知”",
               "windowsFailureTitle": "Windows 未显示通知",
-              "windowsFailureDescription": "请在 Windows 设置中为 Orca 开启通知"
+              "windowsFailureDescription": "请在 Windows 设置中为 Loupist 开启通知"
             }
           }
         },
@@ -17276,7 +17276,7 @@
         "NotificationStep": {
           "3bede04483": "发送测试通知",
           "dc897423e1": "选择通知声音",
-          "0fe570690c": "选择发送桌面通知后 Orca 播放的警报",
+          "0fe570690c": "选择发送桌面通知后 Loupist 播放的警报",
           "0af746e41f": "选择声音",
           "e52aacf380": "正在加载通知设置...",
           "3cd5374e22": "通知设置仍在加载中",
@@ -17286,18 +17286,18 @@
           "56b836215c": "正在检查通知权限…",
           "fd84d3e9b8": "通知已启用",
           "4f7bce5644": "当智能体完成或终端需要处理时，macOS 会提醒你",
-          "95d99b52fa": "允许 Orca 发送通知",
+          "95d99b52fa": "允许 Loupist 发送通知",
           "4f6a1da718": "打开系统设置",
-          "90b5d2e363": "macOS 未送达 Orca 的通知"
+          "90b5d2e363": "macOS 未送达 Loupist 的通知"
         },
         "OnboardingFlow": {
-          "1b5e182e9f": "欢迎使用 Orca",
+          "1b5e182e9f": "欢迎使用 Loupist",
           "adaa0aa627": "前往入门步骤 {{value0}}：{{value1}}",
           "a249f81538": "Orca",
-          "277ba45540": "Orca 入门引导",
+          "277ba45540": "Loupist 入门引导",
           "97c42cda00": "安装 GitHub CLI 以：",
           "ae3b00ca82": "设置 GitHub 任务",
-          "ff92d15436": "Orca 会在智能体完成工作或需要帮助时通知你",
+          "ff92d15436": "Loupist 会在智能体完成工作或需要帮助时通知你",
           "b054332836": "设置通知",
           "f396db9f20": "让这里有家的感觉",
           "198b148b3c": "选择默认智能体",
@@ -17377,7 +17377,7 @@
             "permission": {
               "card": {
                 "f696515944": "在 macOS 对话框中点按允许",
-                "721d2bedb6": "在系统设置中为 Orca 开启允许通知"
+                "721d2bedb6": "在系统设置中为 Loupist 开启允许通知"
               }
             }
           }
@@ -21576,7 +21576,7 @@
         "dashboard": {
           "popout": {
             "window": {
-              "title": "Orca 智能体仪表板"
+              "title": "Loupist 智能体仪表板"
             }
           }
         }
@@ -24351,7 +24351,7 @@
           "subtitle": "选择一个聊天界面智能体，不支持聊天的智能体会改在终端中打开"
         },
         "agentTerminal": {
-          "subtitle": "Orca 支持所有 CLI 智能体，选择你最常用的那个"
+          "subtitle": "Loupist 支持所有 CLI 智能体，选择你最常用的那个"
         }
       },
       "skipConfirmation": {
@@ -25609,7 +25609,7 @@
   },
   "dashboardPopout": {
     "recoverableError": {
-      "title": "Orca 看板遇到错误",
+      "title": "Loupist 看板遇到错误",
       "description": "看板未能完成渲染，请重试以重新挂载，或重新打开"
     },
     "bucket": {
@@ -26334,8 +26334,8 @@
       "title": "{{worktree}} 中的终端响铃"
     },
     "test": {
-      "title": "Orca 通知已开启",
-      "body": "这是一条来自 Orca 的测试通知"
+      "title": "Loupist 通知已开启",
+      "body": "这是一条来自 Loupist 的测试通知"
     },
     "workspaceFallback": "工作区",
     "agentTool": {
@@ -26348,11 +26348,11 @@
       "body": "一个编程智能体已完成工作"
     },
     "permissionProbe": {
-      "body": "当智能体完成工作或终端需要关注时，Orca 会提醒你"
+      "body": "当智能体完成工作或终端需要关注时，Loupist 会提醒你"
     },
     "startupRegistration": {
-      "title": "Orca 已准备好向你发送通知",
-      "body": "允许通知后，当智能体完成工作或终端需要关注时，Orca 会提醒你"
+      "title": "Loupist 已准备好向你发送通知",
+      "body": "允许通知后，当智能体完成工作或终端需要关注时，Loupist 会提醒你"
     }
   },
   "sidebar": {
@@ -29060,15 +29060,15 @@
     },
     "recoveryNotApplied": {
       "quitButton": "退出",
-      "title": "Orca 无法完成此配置文件的恢复",
-      "message": "Orca 无法应用所选的配置文件状态",
-      "reopenDetail": "重新打开 Orca 以再次选择"
+      "title": "Loupist 无法完成此配置文件的恢复",
+      "message": "Loupist 无法应用所选的配置文件状态",
+      "reopenDetail": "重新打开 Loupist 以再次选择"
     },
     "writeFailure": {
       "title": "已停止保存",
-      "message": "Orca 已停止保存此配置文件",
-      "indeterminateDetail": "Orca 无法确认你最近的更改是否已保存。在重新启动 Orca 之前，新的更改将不会被保存",
-      "safeDetail": "此前保存的更改是安全的。在重新启动 Orca 之前，新的更改将不会被保存",
+      "message": "Loupist 已停止保存此配置文件",
+      "indeterminateDetail": "Loupist 无法确认你最近的更改是否已保存。在重新启动 Loupist 之前，新的更改将不会被保存",
+      "safeDetail": "此前保存的更改是安全的。在重新启动 Loupist 之前，新的更改将不会被保存",
       "okButton": "确定"
     },
     "section": {
@@ -29190,8 +29190,8 @@
     },
     "dialog": {
       "importCookies": "导入 Cookie",
-      "spaceTitle": "Orca 空间测试版",
-      "dashboardTitle": "Orca 智能体仪表盘",
+      "spaceTitle": "Loupist 空间测试版",
+      "dashboardTitle": "Loupist 智能体仪表盘",
       "cookieFiles": "Cookie 文件",
       "allFiles": "所有文件",
       "importPetBundle": "选择 .codex-pet 包",

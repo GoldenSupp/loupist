@@ -7,7 +7,7 @@ export function createAieDisabledEntry(): string {
     return ''
   }
   return `${createInheritedOrcaIdentityDropBanner()}try {
-  process.stderr.write('Loupist AIE native launch is unavailable pending isolation checks\\n')
+  process.stderr.write(${JSON.stringify(`${product.name} native launch is unavailable pending isolation checks\n`)})
 } finally {
   process.exit(1)
 }

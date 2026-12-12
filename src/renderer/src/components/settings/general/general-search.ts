@@ -190,7 +190,7 @@ export const getGeneralUpdateSearchEntries = createLocalizedCatalog(() => [
     title: translate('auto.components.settings.general.search.0504f69ba0', 'Check for updates'),
     description: translate(
       'auto.components.settings.general.search.79ff46776e',
-      'Check for app updates and install a newer Orca version.'
+      'Check for app updates and install a newer Loupist version.'
     ),
     keywords: [
       ...translateSearchKeyword('settings.general.search.keywords.about', 'about'),
@@ -252,7 +252,7 @@ export const getGeneralDestinationSearchEntries = createLocalizedCatalog(() => [
 /** The card's own name and its old About name; a match on these shows every update row. */
 export const getGeneralUpdatesTitleSearchEntries = createLocalizedCatalog(() => [
   {
-    title: translate('settings.general.about.title', 'Orca Updates'),
+    title: translate('settings.general.about.title', 'Loupist Updates'),
     keywords: [
       ...translateSearchKeyword('settings.general.search.keywords.about', 'about'),
       ...translateSearchKeyword('settings.general.search.keywords.aboutTitle', 'About'),

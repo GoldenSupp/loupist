@@ -533,8 +533,8 @@
       "title": "Sinal sonoro em {{worktree}}"
     },
     "test": {
-      "title": "As notificações do Orca estão ativadas",
-      "body": "Esta é uma notificação de teste do Orca."
+      "title": "As notificações do Loupist estão ativadas",
+      "body": "Esta é uma notificação de teste do Loupist."
     },
     "workspaceFallback": "espaço de trabalho",
     "agentTool": {
@@ -547,18 +547,18 @@
       "body": "Um agente de programação terminou o trabalho."
     },
     "permissionProbe": {
-      "body": "O Orca avisará você quando os agentes terminarem ou os terminais precisarem de atenção."
+      "body": "O Loupist avisará você quando os agentes terminarem ou os terminais precisarem de atenção."
     },
     "startupRegistration": {
-      "title": "O Orca está pronto para enviar notificações",
-      "body": "Permita as notificações para que o Orca avise você quando os agentes terminarem ou os terminais precisarem de atenção."
+      "title": "O Loupist está pronto para enviar notificações",
+      "body": "Permita as notificações para que o Loupist avise você quando os agentes terminarem ou os terminais precisarem de atenção."
     }
   },
   "app": {
     "recoverableError": {
-      "rootTitle": "O Orca encontrou um erro de renderização.",
-      "rootDescription": "O shell do aplicativo não conseguiu concluir a renderização. Tente novamente para remontá-lo, ou reinicie o Orca se o erro persistir.",
-      "webTitle": "O Orca Web encontrou um erro de renderização.",
+      "rootTitle": "O Loupist encontrou um erro de renderização.",
+      "rootDescription": "O shell do aplicativo não conseguiu concluir a renderização. Tente novamente para remontá-lo, ou reinicie o Loupist se o erro persistir.",
+      "webTitle": "O Loupist Web encontrou um erro de renderização.",
       "webDescription": "Tente novamente no cliente web ou reconecte-se ao runtime pareado."
     },
     "saving": {
@@ -836,12 +836,12 @@
     }
   },
   "tray": {
-    "openOrca": "Abrir Orca",
+    "openOrca": "Abrir Loupist",
     "quit": "Sair",
     "minimizeNotice": {
-      "body": "O Orca continua em execução na bandeja do sistema"
+      "body": "O Loupist continua em execução na bandeja do sistema"
     },
-    "activityWaiting": "Orca - atividade em espera",
+    "activityWaiting": "Loupist - atividade em espera",
     "activityWaitingSuffix": "atividade em espera"
   },
   "dashboard": {
@@ -1136,8 +1136,8 @@
   "menu": {
     "checkForUpdates": "Verificar Atualizações...",
     "settings": "Configurações",
-    "exploreOrca": "Explorar o Orca",
-    "gettingStarted": "Primeiros Passos com o Orca",
+    "exploreOrca": "Explorar o Loupist",
+    "gettingStarted": "Primeiros Passos com o Loupist",
     "reportCrash": "Relatar Falha...",
     "file": "Arquivo",
     "exit": "Sair",
@@ -1165,10 +1165,10 @@
     "selectAll": "Selecionar Tudo",
     "quitApp": "Sair do {{appName}}",
     "quitAndStopAllSessions": "Sair Completamente...",
-    "quitAndStopAllSessionsTooltip": "Também encerra todas as sessões de terminal, incluindo agentes em execução. Sair normalmente as mantém em execução para que o Orca se reconecte na próxima abertura.",
-    "about": "Sobre o Orca",
+    "quitAndStopAllSessionsTooltip": "Também encerra todas as sessões de terminal, incluindo agentes em execução. Sair normalmente as mantém em execução para que o Loupist se reconecte na próxima abertura.",
+    "about": "Sobre o Loupist",
     "cut": "Recortar",
-    "hide": "Ocultar Orca",
+    "hide": "Ocultar Loupist",
     "hideOthers": "Ocultar Outros",
     "minimize": "Minimizar",
     "redo": "Refazer",
@@ -1297,7 +1297,7 @@
   },
   "dashboardPopout": {
     "recoverableError": {
-      "title": "O painel do Orca encontrou um erro.",
+      "title": "O painel do Loupist encontrou um erro.",
       "description": "O painel não conseguiu concluir a renderização. Tente novamente para remontá-lo, ou reabra-o."
     },
     "bucket": {
@@ -1994,7 +1994,7 @@
     "appearance": {
       "language": {
         "title": "Idioma",
-        "description": "Escolha o idioma usado pela interface do Orca.",
+        "description": "Escolha o idioma usado pela interface do Loupist.",
         "system": "Sistema",
         "english": "Inglês",
         "chinese": "中文（简体）",
@@ -2033,7 +2033,7 @@
         "deepseekToggleDescription": "Mostra o saldo pré-pago da API DeepSeek."
       },
       "menuBarIcon": {
-        "description": "Mantém um atalho do Orca e um indicador de atividade na barra de menus do macOS.",
+        "description": "Mantém um atalho do Loupist e um indicador de atividade na barra de menus do macOS.",
         "keyword": {
           "menuBar": "barra de menus",
           "statusItem": "item de status",
@@ -2835,7 +2835,7 @@
         }
       },
       "about": {
-        "title": "Atualizações do Orca",
+        "title": "Atualizações do Loupist",
         "version": "Orca {{version}}"
       },
       "confirmations": {
@@ -4429,7 +4429,7 @@
         "dashboard": {
           "popout": {
             "window": {
-              "title": "Painel de Agentes do Orca"
+              "title": "Painel de Agentes do Loupist"
             }
           }
         }
@@ -5228,7 +5228,7 @@
       "blocked": {
         "notification": {
           "fallback": {
-            "de50bef680": "O macOS está bloqueando as notificações do Orca"
+            "de50bef680": "O macOS está bloqueando as notificações do Loupist"
           }
         }
       },
@@ -5692,7 +5692,7 @@
         "NotificationStep": {
           "3bede04483": "Enviar Notificação de Teste",
           "dc897423e1": "Escolher som de notificação",
-          "0fe570690c": "Escolha o alerta que o Orca reproduz após uma notificação de desktop ser entregue.",
+          "0fe570690c": "Escolha o alerta que o Loupist reproduz após uma notificação de desktop ser entregue.",
           "0af746e41f": "Escolher um som",
           "e52aacf380": "Carregando configurações de notificação…",
           "3cd5374e22": "As configurações de notificação ainda estão carregando",
@@ -5702,18 +5702,18 @@
           "56b836215c": "Verificando permissão de notificação…",
           "fd84d3e9b8": "As notificações estão ativadas",
           "4f7bce5644": "O macOS vai avisá-lo quando os agentes terminarem ou os terminais precisarem de atenção.",
-          "95d99b52fa": "Permitir notificações para o Orca",
+          "95d99b52fa": "Permitir notificações para o Loupist",
           "4f6a1da718": "Abrir Configurações do Sistema",
-          "90b5d2e363": "O macOS não está entregando as notificações do Orca"
+          "90b5d2e363": "O macOS não está entregando as notificações do Loupist"
         },
         "OnboardingFlow": {
-          "1b5e182e9f": "Bem-vindo ao Orca",
+          "1b5e182e9f": "Bem-vindo ao Loupist",
           "adaa0aa627": "Ir para a etapa {{value0}} da introdução: {{value1}}",
           "a249f81538": "Orca",
-          "277ba45540": "Introdução do Orca",
+          "277ba45540": "Introdução do Loupist",
           "97c42cda00": "Instale a CLI do GitHub para:",
           "ae3b00ca82": "Configurar tarefas do GitHub",
-          "ff92d15436": "O Orca vai avisá-lo quando os agentes terminarem ou precisarem de ajuda.",
+          "ff92d15436": "O Loupist vai avisá-lo quando os agentes terminarem ou precisarem de ajuda.",
           "b054332836": "Configurar notificações",
           "f396db9f20": "Deixe com a sua cara",
           "198b148b3c": "Escolha seu agente padrão",
@@ -5793,7 +5793,7 @@
             "permission": {
               "card": {
                 "f696515944": "Clique em Permitir na caixa de diálogo do macOS.",
-                "721d2bedb6": "Ative Permitir notificações para o Orca nas Configurações do Sistema."
+                "721d2bedb6": "Ative Permitir notificações para o Loupist nas Configurações do Sistema."
               }
             }
           }
@@ -6810,7 +6810,7 @@
             "c9d8c1ce66": "notas de versão",
             "9e86ccd05c": "versão",
             "f89a94773c": "atualização",
-            "79ff46776e": "Verifica atualizações do app e instala uma versão mais recente do Orca.",
+            "79ff46776e": "Verifica atualizações do app e instala uma versão mais recente do Loupist.",
             "baa263d6d8": "agentes",
             "bda108e66c": "skill",
             "244e3fb4c8": "Instala a skill do Orca para que os agentes saibam usar a CLI do Orca.",
@@ -7099,7 +7099,7 @@
         },
         "appearance": {
           "search": {
-            "4d5b9427b5": "Quando ativado, fechar a janela mantém o Orca em execução na bandeja do sistema em vez de encerrá-lo. No Linux, se não for possível confirmar um host da bandeja do sistema, a janela será minimizada.",
+            "4d5b9427b5": "Quando ativado, fechar a janela mantém o Loupist em execução na bandeja do sistema em vez de encerrá-lo. No Linux, se não for possível confirmar um host da bandeja do sistema, a janela será minimizada.",
             "468448bba4": "aquarela",
             "f586abfa35": "azul",
             "651f35b2c6": "alternador",
@@ -7128,7 +7128,7 @@
             "51f957ce39": "nome",
             "36e006efc1": "app",
             "bed343b03e": "barra de título",
-            "18b4c4c30b": "Mostra o Orca na barra de título.",
+            "18b4c4c30b": "Mostra o Loupist na barra de título.",
             "c1bca1885a": "explorador de arquivos",
             "9f2df826ac": "ignorado",
             "08c86bf58e": "gitignore",
@@ -7140,7 +7140,7 @@
             "8b36fb3f64": "tipografia",
             "a0e09aed9c": "tipo de letra",
             "24094af355": "fonte",
-            "07c7c38fac": "Escolha a fonte usada pela interface do Orca.",
+            "07c7c38fac": "Escolha a fonte usada pela interface do Loupist.",
             "0c83659f48": "atalho",
             "0952091186": "escala",
             "3ae5de6101": "zoom",
@@ -7148,7 +7148,7 @@
             "3a9b69d734": "sistema",
             "44d873fd18": "claro",
             "262fe1d24f": "escuro",
-            "0709c794f7": "Escolha a aparência do Orca na janela do aplicativo.",
+            "0709c794f7": "Escolha a aparência do Loupist na janela do aplicativo.",
             "71e06350b4": "Tema",
             "dc02c8759d": "espaço de trabalho",
             "43cfba3b95": "servidor",
@@ -8433,7 +8433,7 @@
           }
         },
         "AppearancePane": {
-          "b707773a0d": "Quando ativado, fechar a janela mantém o Orca em execução na bandeja do sistema em vez de encerrá-lo. No Linux, se não for possível confirmar um host da bandeja do sistema, a janela será minimizada.",
+          "b707773a0d": "Quando ativado, fechar a janela mantém o Loupist em execução na bandeja do sistema em vez de encerrá-lo. No Linux, se não for possível confirmar um host da bandeja do sistema, a janela será minimizada.",
           "0cd9b8228f": "Escolha o ícone do app exibido no Dock e no alternador de janelas.",
           "61d842eca0": "Mostra o atalho do Orca Mobile na barra lateral. Ele continua disponível na Caixa de Ferramentas.",
           "dc29f3cc0d": "Barra Lateral",
@@ -8822,11 +8822,11 @@
             "57e34a31cd": "wav",
             "5362074f19": "mp3",
             "6e08f78315": "áudio",
-            "c718793e95": "Escolha o arquivo de áudio integrado, do sistema ou local que o Orca reproduz para notificações de desktop.",
+            "c718793e95": "Escolha o arquivo de áudio integrado, do sistema ou local que o Loupist reproduz para notificações de desktop.",
             "4ada6bfde9": "filtragem",
             "fa60d8e4ab": "suprimir",
             "a4c3b29a3c": "em foco",
-            "7247b97a31": "Evita notificar quando o Orca está em foco na worktree ativa.",
+            "7247b97a31": "Evita notificar quando o Loupist está em foco na worktree ativa.",
             "a2ab73b325": "atenção",
             "ae0487f8fd": "sino",
             "c638ae989d": "terminal",
@@ -8839,7 +8839,7 @@
             "adbc3a0fcf": "nativo",
             "72539aede4": "sistema",
             "51ae2183e1": "desktop",
-            "0534c76311": "Interruptor principal das notificações de desktop do Orca.",
+            "0534c76311": "Interruptor principal das notificações de desktop do Loupist.",
             "machines": "Máquinas",
             "machinesDescription": "Escolha quais máquinas podem mostrar notificações neste computador, como máquinas SSH ou servidores pareados.",
             "host": "host",
@@ -9414,18 +9414,18 @@
           "2a42dd8d6f": "Volume do som de notificação",
           "4aa5085cd7": "Personalizado:",
           "c258cb96dc": "Escolher som de notificação",
-          "2a2033c388": "Escolha o alerta que o Orca reproduz quando uma notificação de desktop é entregue.",
+          "2a2033c388": "Escolha o alerta que o Loupist reproduz quando uma notificação de desktop é entregue.",
           "b6fc369244": "Um terminal em segundo plano emite um caractere de sino.",
           "55f901a59b": "Um agente de código termina e fica inativo.",
           "deff6d30da": "Notificações nativas do sistema para eventos em segundo plano.",
           "0fadad17ce": "Não foi possível reproduzir o som de notificação",
           "406feb0aa6": "A notificação de teste não foi entregue",
           "6fc3781729": "As notificações estão desativadas",
-          "4676a95bc3": "Verifique as configurações de notificação de desktop do Orca.",
+          "4676a95bc3": "Verifique as configurações de notificação de desktop do Loupist.",
           "0cb93240b8": "O sistema não exibiu a notificação",
           "145227ca2b": "Abrir Configurações",
           "d3d54e0915": "Notificação de teste enviada",
-          "115437bc35": "Se nenhum banner do macOS apareceu, ative Permitir notificações para o Orca.",
+          "115437bc35": "Se nenhum banner do macOS apareceu, ative Permitir notificações para o Loupist.",
           "7f45542625": "Notificação de teste solicitada",
           "98d70fb261": "Não foi possível reproduzir o som de notificação personalizado",
           "c83b05a055": "As notificações não são suportadas neste sistema",
@@ -10010,7 +10010,7 @@
         },
         "GeneralUpdateSettingsSection": {
           "02dc082e70": "Não foi possível iniciar o download da atualização.",
-          "ceb579abaf": "Verifica atualizações do app e instala uma versão mais recente do Orca.",
+          "ceb579abaf": "Verifica atualizações do app e instala uma versão mais recente do Loupist.",
           "6d27bd46e3": "Verificar Atualizações",
           "externallyManagedVersionAvailable": "A versão {{version}} está disponível. Atualize o Orca pelo gerenciador de pacotes do sistema. O Orca não pode instalar essa versão por conta própria."
         },
@@ -12532,9 +12532,9 @@
           "settings": {
             "copy": {
               "macFailureTitle": "O macOS não exibiu a notificação",
-              "macFailureDescription": "Ative Permitir notificações para o Orca nas Configurações do Sistema.",
+              "macFailureDescription": "Ative Permitir notificações para o Loupist nas Configurações do Sistema.",
               "windowsFailureTitle": "O Windows não exibiu a notificação",
-              "windowsFailureDescription": "Ative as notificações para o Orca nas Configurações do Windows."
+              "windowsFailureDescription": "Ative as notificações para o Loupist nas Configurações do Windows."
             }
           }
         },
@@ -22594,7 +22594,7 @@
       "Landing": {
         "f9eaa9e12d": "Adicionar projeto",
         "6ca6ff404e": "ORCA",
-        "520304a067": "Logo do Orca",
+        "520304a067": "Logo do Loupist",
         "c1cf168479": "Ocultar",
         "00cee697c1": "Execute \"gh auth login\" em um terminal para conectar sua conta do GitHub.",
         "9f96d018b7": "A CLI do GitHub não está autenticada",
@@ -23790,7 +23790,7 @@
           "subtitle": "Escolha um agente com interface de chat. Agentes sem suporte a chat abrem em um terminal."
         },
         "agentTerminal": {
-          "subtitle": "O Orca funciona com todos os agentes de CLI. Escolha o que você mais usará."
+          "subtitle": "O Loupist funciona com todos os agentes de CLI. Escolha o que você mais usará."
         }
       },
       "skipConfirmation": {
@@ -29527,15 +29527,15 @@
     },
     "recoveryNotApplied": {
       "quitButton": "Sair",
-      "title": "O Orca não conseguiu concluir a recuperação deste perfil",
-      "message": "O Orca não conseguiu aplicar o estado de perfil selecionado.",
-      "reopenDetail": "Abra o Orca novamente para escolher de novo."
+      "title": "O Loupist não conseguiu concluir a recuperação deste perfil",
+      "message": "O Loupist não conseguiu aplicar o estado de perfil selecionado.",
+      "reopenDetail": "Abra o Loupist novamente para escolher de novo."
     },
     "writeFailure": {
       "title": "O salvamento parou",
-      "message": "O Orca parou de salvar este perfil.",
-      "indeterminateDetail": "O Orca não conseguiu confirmar se sua alteração mais recente foi salva. Novas alterações não serão salvas até você reiniciar o Orca.",
-      "safeDetail": "As alterações salvas antes deste ponto estão seguras. Novas alterações não serão salvas até você reiniciar o Orca.",
+      "message": "O Loupist parou de salvar este perfil.",
+      "indeterminateDetail": "O Loupist não conseguiu confirmar se sua alteração mais recente foi salva. Novas alterações não serão salvas até você reiniciar o Loupist.",
+      "safeDetail": "As alterações salvas antes deste ponto estão seguras. Novas alterações não serão salvas até você reiniciar o Loupist.",
       "okButton": "OK"
     },
     "section": {
@@ -29715,8 +29715,8 @@
     },
     "dialog": {
       "importCookies": "Importar Cookies",
-      "spaceTitle": "Espaço Orca Beta",
-      "dashboardTitle": "Painel de agentes do Orca",
+      "spaceTitle": "Espaço Loupist Beta",
+      "dashboardTitle": "Painel de agentes do Loupist",
       "cookieFiles": "Arquivos de cookies",
       "allFiles": "Todos os arquivos",
       "importPetBundle": "Selecionar um pacote .codex-pet",

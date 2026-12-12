@@ -82,7 +82,7 @@ export async function reclaimDevWorktreeProfiles({
   report = console.log
 } = {}) {
   if (apply && !product.nativeLaunchEnabled) {
-    throw new Error('Profile deletion is disabled for Loupist AIE')
+    throw new Error(`Profile deletion is disabled for ${product.name}`)
   }
   const { commonDirectory, worktrees } = repository ?? (await localRepositoryWorktrees(repoRoot))
   const liveWorktrees = await Promise.all(worktrees.map(canonical))

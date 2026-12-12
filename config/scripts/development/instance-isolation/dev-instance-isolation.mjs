@@ -85,7 +85,7 @@ export function dropInheritedDevInstanceEnv(env, repoRoot) {
   const inheritedRoot = env.ORCA_DEV_REPO_ROOT
   for (const key of Object.keys(env)) {
     if (/^ORCA_E2E_/i.test(key)) {
-      throw new Error('Refusing inherited E2E configuration for Loupist AIE')
+      throw new Error(`Refusing inherited E2E configuration for ${product.name}`)
     }
     if (/^LOUPIST_AIE_/i.test(key)) {
       delete env[key]
@@ -140,7 +140,7 @@ export function resolveDevProfile({
   for (const entry of entries) {
     const stat = lstatSync(entry, { throwIfNoEntry: false })
     if (stat && !stat.isDirectory()) {
-      throw new Error('Refusing a linked or invalid Loupist AIE profile')
+      throw new Error(`Refusing a linked or invalid ${product.name} profile`)
     }
   }
   return { kind, userDataPath }

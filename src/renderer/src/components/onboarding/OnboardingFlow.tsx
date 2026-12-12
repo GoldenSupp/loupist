@@ -1,3 +1,4 @@
+import product from '../../../../shared/app-lifecycle/identity/aie-product.json'
 import { OnboardingLanguageSwitcher } from './OnboardingLanguageSwitcher'
 import { useOnboardingLanguageOffer } from './use-onboarding-language-offer'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -141,7 +142,10 @@ export default function OnboardingFlow({
         <section
           ref={flow.setLifecycleRootRef}
           role="dialog"
-          aria-label={t('auto.components.onboarding.OnboardingFlow.277ba45540', 'Orca onboarding')}
+          aria-label={t(
+            'auto.components.onboarding.OnboardingFlow.277ba45540',
+            'Loupist onboarding'
+          )}
           aria-modal="true"
           data-onboarding-modal
           data-agent-surface-treatment={showTreatment || undefined}
@@ -164,7 +168,7 @@ export default function OnboardingFlow({
                   aria-hidden="true"
                   className="h-7 w-auto shrink-0 invert dark:invert-0"
                 />
-                <span>{t('auto.components.onboarding.OnboardingFlow.a249f81538', 'Orca')}</span>
+                <span>{product.name}</span>
               </div>
               <OnboardingLanguageSwitcher
                 offer={languageOffer}
@@ -194,7 +198,7 @@ export default function OnboardingFlow({
             >
               {stepIndex === 0 && !showTreatment && (
                 <div className="mb-2 text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-                  {t('auto.components.onboarding.OnboardingFlow.1b5e182e9f', 'Welcome to Orca')}
+                  {t('auto.components.onboarding.OnboardingFlow.1b5e182e9f', 'Welcome to Loupist')}
                 </div>
               )}
               <h1

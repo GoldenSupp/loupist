@@ -3,7 +3,7 @@ import path from 'node:path'
 import type { AppIdentity } from '../../../shared/app-lifecycle/identity/app-identity'
 import product from '../../../shared/app-lifecycle/identity/aie-product.json'
 
-const BASE_APP_NAME = product.name
+const NATIVE_APP_NAME = product.nativeName
 const BASE_APP_USER_MODEL_ID = product.id
 const MAX_LABEL_LENGTH = 80
 
@@ -57,8 +57,8 @@ export function getDevInstanceIdentity(
 ): DevInstanceIdentity {
   if (!isDev) {
     return {
-      name: BASE_APP_NAME,
-      appName: BASE_APP_NAME,
+      name: product.name,
+      appName: NATIVE_APP_NAME,
       isDev: false,
       devLabel: null,
       devBranch: null,
@@ -77,12 +77,12 @@ export function getDevInstanceIdentity(
     cleanEnvValue(path.basename(repoRoot ?? process.cwd()))
   const devLabel = cleanEnvValue(env.ORCA_DEV_INSTANCE_LABEL) ?? formatLabel(branch, worktreeName)
   const dockTitle =
-    cleanEnvValue(env.ORCA_DEV_DOCK_TITLE) ?? `${BASE_APP_NAME}: ${branch ?? devLabel ?? 'dev'}`
+    cleanEnvValue(env.ORCA_DEV_DOCK_TITLE) ?? `${product.name}: ${branch ?? devLabel ?? 'dev'}`
 
   return {
     name: dockTitle,
     // Share one dev Keychain key; branch identity remains in the display name.
-    appName: `${BASE_APP_NAME} Dev`,
+    appName: `${NATIVE_APP_NAME} Dev`,
     isDev: true,
     devLabel,
     devBranch: branch,

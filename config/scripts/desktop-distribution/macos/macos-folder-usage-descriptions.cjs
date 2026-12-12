@@ -1,14 +1,12 @@
+const product = require('../../../../src/shared/app-lifecycle/identity/aie-product.json')
 const { readdirSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { execFileSync } = require('node:child_process')
 
 const MACOS_FOLDER_USAGE_DESCRIPTIONS = {
-  NSDesktopFolderUsageDescription:
-    "Orca allows terminal tools to access the user's Desktop folder when requested.",
-  NSDocumentsFolderUsageDescription:
-    "Orca allows terminal tools to access the user's Documents folder when requested.",
-  NSDownloadsFolderUsageDescription:
-    "Orca allows terminal tools to access the user's Downloads folder when requested."
+  NSDesktopFolderUsageDescription: `${product.name} allows terminal tools to access the user's Desktop folder when requested.`,
+  NSDocumentsFolderUsageDescription: `${product.name} allows terminal tools to access the user's Documents folder when requested.`,
+  NSDownloadsFolderUsageDescription: `${product.name} allows terminal tools to access the user's Downloads folder when requested.`
 }
 
 function applyMacHelperFolderUsageDescriptions(appPath, productFilename, run = execFileSync) {

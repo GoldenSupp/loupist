@@ -46,7 +46,7 @@ export function getOrcaCloudAuthConfig(
   if (!product.hostedServicesEnabled) {
     return {
       configured: false,
-      setupMessage: 'Cloud sign-in is unavailable in this local Loupist AIE build.'
+      setupMessage: `Cloud sign-in is unavailable in this local ${product.name} build.`
     }
   }
   // Packaged managed builds pin first-party endpoints so local env vars cannot spoof orca-cloud.

@@ -122,7 +122,7 @@ export function createOrFocusDashboardPopout(
     ...(savedBounds ? { x: savedBounds.x, y: savedBounds.y } : {}),
     minWidth: MIN_WIDTH,
     minHeight: MIN_HEIGHT,
-    title: translateMain('native.dialog.dashboardTitle', 'Orca Agent Dashboard'),
+    title: translateMain('native.dialog.dashboardTitle', 'Loupist Agent Dashboard'),
     show: false,
     autoHideMenuBar: true,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#0a0a0a' : '#ffffff',
@@ -222,7 +222,7 @@ export function createOrFocusDashboardPopout(
   })
   const updateTitle = (): void => {
     if (!window.isDestroyed()) {
-      window.setTitle(translateMain('native.dialog.dashboardTitle', 'Orca Agent Dashboard'))
+      window.setTitle(translateMain('native.dialog.dashboardTitle', 'Loupist Agent Dashboard'))
     }
   }
   mainI18n.on('languageChanged', updateTitle)

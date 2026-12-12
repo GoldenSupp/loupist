@@ -10,7 +10,7 @@ export type RegisteredUpdaterService = {
   applyAutomaticUpdatesSetting: () => void
 }
 
-const unavailable = 'Updates are unavailable in this local Loupist AIE build.'
+const unavailable = `Updates are unavailable in this local ${product.name} build.`
 
 let registered: RegisteredUpdaterService | null = null
 

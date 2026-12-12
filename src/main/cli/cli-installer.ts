@@ -37,7 +37,7 @@ export function unsupportedCliRegistration(
       : 'launch_mode_unavailable',
     detail: product.globalCliEnabled
       ? 'CLI registration is not implemented on this platform.'
-      : 'Global CLI registration is unavailable in this local Loupist AIE build.'
+      : `Global CLI registration is unavailable in this local ${product.name} build.`
   }
 }
 

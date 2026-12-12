@@ -1,4 +1,5 @@
 import './aie-launch-check.mjs'
+import product from '../../../../src/shared/app-lifecycle/identity/aie-product.json' with { type: 'json' }
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
@@ -115,8 +116,8 @@ function formatDevInstanceLabel(branch, worktreeName) {
   return branch || worktreeName || null
 }
 
-function createDockTitle(branch, label) {
-  return `Loupist AIE: ${branch || label || 'dev'}`
+function createDockTitle(name, branch, label) {
+  return `${name}: ${branch || label || 'dev'}`
 }
 
 function seedDevInstanceIdentityEnv() {
@@ -127,7 +128,7 @@ function seedDevInstanceIdentityEnv() {
   const worktreeName = process.env.ORCA_DEV_WORKTREE_NAME || path.basename(repoRoot)
   const label = process.env.ORCA_DEV_INSTANCE_LABEL || formatDevInstanceLabel(branch, worktreeName)
   const identitySeed = process.env.ORCA_DEV_INSTANCE_KEY || repoRoot
-  const dockTitle = process.env.ORCA_DEV_DOCK_TITLE || createDockTitle(branch, label)
+  const override = process.env.ORCA_DEV_DOCK_TITLE
 
   process.env.ORCA_DEV_REPO_ROOT = canonicalizeFilesystemPath(
     process.env.ORCA_DEV_REPO_ROOT || repoRoot
@@ -143,7 +144,9 @@ function seedDevInstanceIdentityEnv() {
     // Seed stable per-worktree identity for window/Dock/automation labels without Git calls from Electron.
     process.env.ORCA_DEV_INSTANCE_LABEL ||= label
   }
-  process.env.ORCA_DEV_DOCK_TITLE ||= dockTitle
+  process.env.ORCA_DEV_DOCK_TITLE ||= createDockTitle(product.name, branch, label)
+  // The unsigned bundle path and its cache key retain the native identity.
+  return override || createDockTitle(product.nativeName, branch, label)
 }
 
 function setPlistValue(plistPath, key, value) {
@@ -159,7 +162,7 @@ function sanitizeMacAppBundleName(value) {
       .join('')
       .replace(/\s+/g, ' ')
       .trim()
-      .slice(0, 120) || 'Loupist AIE'
+      .slice(0, 120) || product.nativeName
   )
 }
 
@@ -185,7 +188,7 @@ function pruneStaleDevBundles(distDir) {
   }
 }
 
-function prepareMacDevElectronApp() {
+function prepareMacDevElectronApp(title) {
   if (process.platform !== 'darwin') {
     return
   }
@@ -201,7 +204,6 @@ function prepareMacDevElectronApp() {
     electronVersion = JSON.parse(readFileSync(electronPackagePath, 'utf8')).version ?? null
   } catch {}
 
-  const title = process.env.ORCA_DEV_DOCK_TITLE || 'Loupist AIE: dev'
   const identityKey = process.env.ORCA_DEV_INSTANCE_KEY || repoRoot
   // v11 stabilizes Info.plist/cdhash; ignored stale marker fields permit schema narrowing without another bump.
   const bundleLayoutVersion = 'stable-cdhash-dock-name-from-bundle-dir-v11'
@@ -448,7 +450,7 @@ function getElectronExecutable() {
   return path.join(repoRoot, 'node_modules', '.bin', 'electron')
 }
 
-seedDevInstanceIdentityEnv()
+const bundleTitle = seedDevInstanceIdentityEnv()
 const devProfile = resolveDevProfile({
   repoRoot,
   instanceKey: process.env.ORCA_DEV_INSTANCE_KEY,
@@ -469,7 +471,7 @@ if (process.env.ORCA_SKIP_DEV_CLI_PREPARE !== '1') {
 
 prepareStandaloneDevMenuBar(useStableElectronName && !isHelpOrVersion)
 if (!useStableElectronName && process.env.ORCA_SKIP_DEV_ELECTRON_APP_PREPARE !== '1') {
-  prepareMacDevElectronApp()
+  prepareMacDevElectronApp(bundleTitle)
 }
 
 // Inject fake CLI to test Ctrl+C tree teardown without real electron-vite dependency.

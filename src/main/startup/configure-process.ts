@@ -205,7 +205,7 @@ export function patchPackagedProcessPath(): void {
 
 export function configureDevUserDataPath(isDev: boolean): void {
   if (Object.keys(process.env).some((key) => /^ORCA_E2E_/i.test(key))) {
-    throw new Error('Refusing inherited E2E configuration for Loupist AIE')
+    throw new Error('Refusing inherited E2E configuration for Loupist')
   }
 
   const profile = aieProfilePath(

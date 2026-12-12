@@ -1,5 +1,6 @@
 {
-  "name": "Loupist AIE",
+  "name": "Loupist",
+  "nativeName": "Loupist AIE",
   "id": "ai.loupist.aie",
   "slug": "loupist-aie",
   "runtimeMetadataFile": "loupist-aie-runtime.json",

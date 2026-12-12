@@ -2,5 +2,5 @@ import product from '../../../../src/shared/app-lifecycle/identity/aie-product.j
 
 // Stop before profile preparation, executable discovery, helper builds or registration.
 if (!product.nativeLaunchEnabled) {
-  throw new Error('Loupist AIE native launch is unavailable pending isolation checks')
+  throw new Error(`${product.name} native launch is unavailable pending isolation checks`)
 }

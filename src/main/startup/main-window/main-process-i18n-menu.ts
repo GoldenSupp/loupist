@@ -1,4 +1,5 @@
-import { app, BrowserWindow } from 'electron'
+import product from '../../../shared/app-lifecycle/identity/aie-product.json'
+import { BrowserWindow } from 'electron'
 import { setMainUiLanguage } from '../../i18n/main-i18n'
 import {
   registerAppMenu,
@@ -30,7 +31,7 @@ export async function initializeMainProcessI18nAndMenu(): Promise<void> {
   await setMainUiLanguage(settingsSource.getSettings().uiLanguage)
   logStartupMilestone('i18n-ready')
   registerAppMenu({
-    appMenuLabel: state.devInstanceIdentity?.name ?? app.name,
+    appMenuLabel: state.devInstanceIdentity?.name ?? product.name,
     ...getAppMenuQuitHandlers(),
     onCheckForUpdates: (options) => {
       runUserInitiatedUpdateCheck(options)

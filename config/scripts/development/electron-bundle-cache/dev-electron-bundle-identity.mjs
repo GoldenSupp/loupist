@@ -12,7 +12,7 @@ export const DEV_BUNDLE_DISPLAY_NAME = `${product.name} Dev`
 export function getDevBundlePlistPatches() {
   return [
     { key: 'CFBundleIdentifier', value: DEV_BUNDLE_ID },
-    { key: 'CFBundleName', value: DEV_BUNDLE_DISPLAY_NAME },
+    { key: 'CFBundleName', value: `${product.nativeName} Dev` },
     { key: 'CFBundleDisplayName', value: DEV_BUNDLE_DISPLAY_NAME }
   ]
 }
