@@ -725,6 +725,7 @@
     "aiVault.searchSessions",
     "aiVault.searchStatus",
     "aiVault.setSearchEnabled",
+    "aie.execution",
     "artifacts.delete",
     "artifacts.getPublishedLink",
     "artifacts.list",

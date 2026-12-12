@@ -19,6 +19,7 @@ export const HOST_OPERATION_OWNERSHIP = {
   agentSessionAttachment: 'host',
   agentTeams: 'host',
   aiVault: 'host',
+  aie: 'host',
   artifacts: 'host',
   automation: 'host',
   bots: 'host',

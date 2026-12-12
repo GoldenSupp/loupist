@@ -40,7 +40,7 @@ export type WorkerQueuePendingCall<TRequest, TResponse> = {
   timeoutMs: number
   deadlineAt?: number
   resolve: (value: TResponse) => void
-  reject: (error: Error) => void
+  reject: (error: unknown) => void
   timer: NodeJS.Timeout | null
   signal?: AbortSignal
   owner?: WorkerThreadRequestOwner
@@ -48,5 +48,7 @@ export type WorkerQueuePendingCall<TRequest, TResponse> = {
   abortWhileQueuedOnly?: boolean
   /** Send only if this exact worker instance is still live; never spawn a replacement. */
   targetWorker?: WorkerRequestTransport
+  /** Check live authority synchronously before sending. A throw rejects just this call. */
+  beforeDispatch?: () => void
   cleanupAbort: () => void
 }

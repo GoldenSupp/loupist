@@ -13,6 +13,7 @@ import {
 } from './registered-worktree-root-probes'
 import {
   isDescendantOrEqual,
+  isWithinRootsAsync,
   normalizeExistingPath
 } from '../../../filesystem/local-file-io/filesystem-path-containment'
 import {
@@ -169,13 +170,9 @@ export function registerWorktreeRootsForRepo(
   if (!owner) {
     return
   }
-  const listed = new Set<string>()
-  for (let i = 0; i < worktreeRoots.length; i += 1) {
-    listed.add(resolveRegisteredRootPath(worktreeRoots[i]))
-  }
-  owner.listed = listed
+  owner.listed = new Set(worktreeRoots.map(resolveRegisteredRootPath))
   owner.listedWslDistro = listing.wslDistro
-  pruneCoveredRecoveredRoots(owner.recovered, listed)
+  pruneCoveredRecoveredRoots(owner.recovered, owner.listed)
   owner.dirty = false
   advanceOwner(owner)
   refreshRegisteredWorktreeRoots()
@@ -258,18 +255,11 @@ export async function resolveRegisteredWorktreePath(
 
 function refreshRegisteredWorktreeRoots(): void {
   registeredWorktreeRoots.clear()
+  const add = (root: string) => registeredWorktreeRoots.add(root)
   for (const owner of registeredOwners.values()) {
-    if (owner.listed) {
-      for (const root of owner.listed) {
-        registeredWorktreeRoots.add(root)
-      }
-    }
-    for (const root of owner.recovered) {
-      registeredWorktreeRoots.add(root)
-    }
-    for (const root of owner.aliases) {
-      registeredWorktreeRoots.add(root)
-    }
+    owner.listed?.forEach(add)
+    owner.recovered.forEach(add)
+    owner.aliases.forEach(add)
   }
 }
 
@@ -281,6 +271,18 @@ export function isRegisteredWorktreePath(targetPath: string, store: Store): bool
     }
   }
   return false
+}
+
+export async function isRegisteredWorktreePathAsync(targetPath: string, store: Store) {
+  synchronizeOwners(store)
+  const revision = revisionSequence
+  const matches = await isWithinRootsAsync(targetPath, [...registeredWorktreeRoots])
+  if (registryStore !== store) {
+    return false
+  }
+  // A relist or ownership change during the identity check invalidates this snapshot.
+  synchronizeOwners(store)
+  return matches && revision === revisionSequence
 }
 
 export async function isPathAllowedByCanonicalRegisteredRoot(
