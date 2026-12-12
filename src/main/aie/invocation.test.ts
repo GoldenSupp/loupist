@@ -14,7 +14,7 @@ import { execute, type ExecutionHost } from './invocation'
 import { spawnWorkerThread } from '../worker-threads/worker-thread-spawn'
 import { ReceiptClient } from './receipt-client'
 import { Receipts, type Run } from './receipts'
-import { verifyTurn } from './turns'
+import { verifyTurn, verifyTurnInterrupt } from './turns'
 
 const target = {
   version: 1,
@@ -354,6 +354,25 @@ test('a refused interrupt stays distinguishable from a lost reply through replay
   expect(await send(stop)).toEqual(receipt)
   publish()
   expect(await send({ ...target, action: 'results', runId })).not.toHaveProperty('result')
+})
+
+test('an ambiguous Claude interrupt stays pending across replay without a second handoff', async () => {
+  const { send, settings, host, publish, stops } = fixture()
+  settings.agent = 'claude'
+  await send({ ...call, agent: 'claude' })
+  publish(true)
+  const { runId, revision } = await send(show)
+  host.interrupt = async (run, reserve) => {
+    await reserve(await verifyTurn(run, (await host.observe(run))!))
+    stops.push(run.binding.turnId)
+    return verifyTurnInterrupt(run.agent, run.binding.turnId, { cancelled: false, refusal: {} })
+  }
+  const stop = { ...target, action: 'cancel', runId, requestId: 'stop', revision } as const
+  await expect(send(stop)).rejects.toThrow('unverified')
+  const replay = await send(stop)
+  expect(replay).toMatchObject({ status: 'cancel_requested', revision: revision + 1 })
+  expect(replay).not.toHaveProperty('stopRefused')
+  expect(stops).toEqual(['native-turn'])
 })
 
 test('a fence change during stop reservation records refusal without interrupting', async () => {

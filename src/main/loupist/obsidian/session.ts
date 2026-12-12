@@ -31,6 +31,7 @@ export type ResolveSessionObsidian = (
   signal: AbortSignal
   // Reverify owner, source selection, server identity and vault scope on each read.
   verifiedGrants(): readonly Readonly<{ scope: Scope; route: VaultRoute }>[]
+  disconnect?: ObsidianHost['disconnect']
   store?: RuntimeStore
   confirm?: ObsidianHost['confirm']
 } | null>
@@ -162,6 +163,7 @@ export async function bindObsidianSession(
     const registration = registerObsidianTool(server, {
       signal,
       routes,
+      disconnect: (route) => binding.disconnect?.(route),
       async authorize(route) {
         const required = [name]
         for (const item of route ? [route] : routes()) {

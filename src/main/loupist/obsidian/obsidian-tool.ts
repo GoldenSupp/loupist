@@ -7,6 +7,7 @@ export type ObsidianHost = {
   // Immutable, session-owned route objects. Replace and abort on revocation or scope changes.
   routes(): readonly VaultRoute[]
   authorize?(route?: VaultRoute): Promise<void>
+  disconnect?(route: VaultRoute): void
   signal?: AbortSignal
   confirm(route: VaultRoute, request: { action: 'connect' }, signal: AbortSignal): Promise<boolean>
 }
@@ -80,24 +81,29 @@ export function registerObsidianTool(server: Pick<McpServer, 'registerTool'>, ho
       await host.authorize?.()
       requireVault(!cancelled.aborted && !host.signal?.aborted, 'revoked')
       const current = host.routes()
-      const choices = routes
-        .filter((item) => !item.signal.aborted && current.includes(item))
-        .map((item) => {
-          let available = item.kind !== 'new-vault'
-          try {
-            validateScope(item)
-          } catch {
-            available = false
-          }
-          return { ...describe(item), connected: connected(item), available }
-        })
-      return { data: { choices }, signal: cancelled }
+      const included = routes.filter((item) => !item.signal.aborted && current.includes(item))
+      const signal = AbortSignal.any([
+        cancelled,
+        ...(host.signal ? [host.signal] : []),
+        ...included.map((item) => item.signal)
+      ])
+      const choices = included.map((item) => {
+        let available = item.kind !== 'new-vault'
+        try {
+          validateScope(item)
+        } catch {
+          available = false
+        }
+        return { ...describe(item), connected: connected(item), available }
+      })
+      return { data: { choices }, signal }
     }
     const matches = routes.filter((item) => item.id === input.route)
     const route = matches[0]
     requireVault(matches.length === 1 && route, 'choose_route')
     if (input.action === 'disconnect') {
       disconnect(route.source)
+      host.disconnect?.(route)
       return { data: { status: 'disconnected' }, signal: cancelled }
     }
     const session = sessions.get(route.source)

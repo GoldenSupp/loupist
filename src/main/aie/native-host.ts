@@ -14,7 +14,7 @@ import {
 import { key, owner, requireThat } from './contract'
 import { profileReceipts } from './receipt-client'
 import { execute, type ExecutionHost } from './invocation'
-import { verifyTurn } from './turns'
+import { verifyTurn, verifyTurnInterrupt } from './turns'
 
 function caller(ctx: RpcContext) {
   ctx.signal?.throwIfAborted()
@@ -249,8 +249,7 @@ export async function executeNative(ctx: RpcContext, request: ExecutionRequest) 
           return 'refused'
         }
         const outcome = await host.mutations.interruptTurn(sessionId, host.currentWork, turnId)
-        requireThat(!outcome.cancelled || outcome.turnId === turnId, 'unverified')
-        return outcome.cancelled ? 'requested' : 'refused'
+        return verifyTurnInterrupt(run.agent, turnId, outcome)
       })
     }
   }

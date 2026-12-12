@@ -15,7 +15,8 @@ import {
 import { structuredAgentSessionSendTurn } from '../../shared/structured-agent-session-send-turn'
 import { mintAgentSessionOperationId } from '../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import type { Call } from '../../shared/rpc-contract/aie-execution-params'
-import { key, parseResult } from './contract'
+import type { AgentSessionCancelOutcome } from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter-stop'
+import { key, parseResult, requireThat } from './contract'
 import type { Run } from './receipts'
 
 export function prepareTurn(call: Call, runId: string, epoch: string, fence: number) {
@@ -50,6 +51,20 @@ export function prepareTurn(call: Call, runId: string, epoch: string, fence: num
       commandFingerprint: mutation.envelope.payloadFingerprint
     }
   }
+}
+
+export function verifyTurnInterrupt(
+  agent: string,
+  turnId: string,
+  outcome: AgentSessionCancelOutcome
+): 'requested' | 'refused' {
+  if (outcome.cancelled) {
+    requireThat(outcome.turnId === turnId, 'unverified')
+    return 'requested'
+  }
+  // Claude also returns a refusal for unanswered interrupts, even with a diagnostic.
+  requireThat(agent !== 'claude' || outcome.refusal?.turnNotRunning === true, 'unverified')
+  return 'refused'
 }
 
 export type TurnObservation = {
