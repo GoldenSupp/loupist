@@ -7,6 +7,10 @@ import { Input } from '../ui/input'
 import { CandidateSummary, CatalogReference } from './CatalogReference'
 import type { InvestmentModel } from './investment-context'
 
+function loadAssetCatalog() {
+  return import('../../../../shared/asset-catalog')
+}
+
 function Candidates({
   query,
   choose,
@@ -22,7 +26,7 @@ function Candidates({
   const [catalog, setCatalog] = useState<{ searchAssetCatalog: typeof searchAssetCatalog } | null>()
   useEffect(() => {
     let active = true
-    void import('../../../../shared/asset-catalog').then(
+    void loadAssetCatalog().then(
       (loaded) => {
         if (active) {
           setCatalog(loaded)
@@ -77,7 +81,8 @@ function Candidates({
               key={candidate.figi}
               ref={index === 0 ? focusFirst : undefined}
               variant="ghost-inset"
-              className="h-auto w-full justify-start px-2 py-2 text-left whitespace-normal"
+              size="menu"
+              className="h-auto w-full justify-start text-left whitespace-normal"
               onClick={() => choose(candidate)}
               onKeyDown={(event) => {
                 if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
