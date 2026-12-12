@@ -1,4 +1,5 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { waitForPromiseWithSignal } from '../../../shared/concurrency/abort-signal-reason'
 import { structure, citation } from './evidence'
 import { z } from 'zod'
 import { accessVault, requireVault, validateScope, VaultError, type VaultRoute } from './vault'
@@ -70,6 +71,17 @@ export function registerObsidianTool(server: Pick<McpServer, 'registerTool'>, ho
   }
 
   const schema = inputSchema()
+  async function untilRevoked<T>(signal: AbortSignal, pending: Promise<T>) {
+    try {
+      const result = await waitForPromiseWithSignal(pending, signal)
+      requireVault(!signal.aborted, 'revoked')
+      return result
+    } catch (error) {
+      requireVault(!signal.aborted, 'revoked')
+      throw error
+    }
+  }
+
   async function run(input: z.infer<typeof schema>, cancelled: AbortSignal) {
     const routes = host.routes().filter((item) => !item.signal.aborted)
     for (const [source, session] of sessions) {
@@ -78,8 +90,15 @@ export function registerObsidianTool(server: Pick<McpServer, 'registerTool'>, ho
       }
     }
     if (input.action === 'discover') {
-      await host.authorize?.()
-      requireVault(!cancelled.aborted && !host.signal?.aborted, 'revoked')
+      const discovery = AbortSignal.any([
+        cancelled,
+        ...(host.signal ? [host.signal] : []),
+        ...routes.map((route) => route.signal)
+      ])
+      if (host.authorize) {
+        await untilRevoked(discovery, host.authorize())
+      }
+      requireVault(!discovery.aborted, 'revoked')
       const current = host.routes()
       const included = routes.filter((item) => !item.signal.aborted && current.includes(item))
       const signal = AbortSignal.any([
@@ -121,6 +140,7 @@ export function registerObsidianTool(server: Pick<McpServer, 'registerTool'>, ho
       cancelled,
       ...(host.signal ? [host.signal] : [])
     ])
+    const authorize = () => untilRevoked(signal, host.authorize?.(route) ?? Promise.resolve())
     const check = () => {
       requireVault(host.routes().includes(route) && !signal.aborted, 'revoked')
       validateScope(route)
@@ -131,23 +151,26 @@ export function registerObsidianTool(server: Pick<McpServer, 'registerTool'>, ho
       const next: Session = session ?? { route, controller, pending: signal }
       sessions.set(route.source, next)
       try {
-        await host.authorize?.(route)
+        await authorize()
         check()
         if (next.pending) {
-          const accepted = await host.confirm(route, { action: 'connect' }, signal)
+          const accepted = await untilRevoked(
+            signal,
+            host.confirm(route, { action: 'connect' }, signal)
+          )
           check()
           requireVault(accepted === true, 'declined')
-          await host.authorize?.(route)
+          await authorize()
           check()
         }
-        const vault = await accessVault(route, check, signal)
-        const { notes } = await vault.list()
+        const vault = await untilRevoked(signal, accessVault(route, check, signal))
+        const { notes } = await untilRevoked(signal, vault.list())
         check()
         if (route.kind === 'mcp') {
           requireVault(notes.length > 0, 'cannot_verify_folder')
-          await vault.read(notes[0])
+          await untilRevoked(signal, vault.read(notes[0]))
         }
-        await host.authorize?.(route)
+        await authorize()
         check()
         next.pending = undefined
         return { data: { ...description, status: 'connected' }, signal }
@@ -157,7 +180,7 @@ export function registerObsidianTool(server: Pick<McpServer, 'registerTool'>, ho
         }
       }
     }
-    await host.authorize?.(route)
+    await authorize()
     check()
     if (input.action === 'search') {
       requireVault(input.query, 'query_required')
@@ -170,11 +193,11 @@ export function registerObsidianTool(server: Pick<McpServer, 'registerTool'>, ho
           : 'read_only'
       )
     }
-    const vault = await accessVault(route, check, signal)
+    const vault = await untilRevoked(signal, accessVault(route, check, signal))
     if (input.action === 'read') {
       requireVault(input.name, 'name_required')
-      const text = await vault.read(input.name)
-      await host.authorize?.(route)
+      const text = await untilRevoked(signal, vault.read(input.name))
+      await authorize()
       check()
       const lines = text.split(/\r?\n/)
       const start = input.line ?? 1
@@ -191,7 +214,7 @@ export function registerObsidianTool(server: Pick<McpServer, 'registerTool'>, ho
         }
       }
     }
-    const { notes, folders, limited, marker } = await vault.list()
+    const { notes, folders, limited, marker } = await untilRevoked(signal, vault.list())
     check()
     if (input.action === 'search') {
       const query = input.query?.toLowerCase()
@@ -199,7 +222,7 @@ export function registerObsidianTool(server: Pick<McpServer, 'registerTool'>, ho
       const hits: ReturnType<typeof citation>[] = []
       let searched = 0
       for (const name of notes.slice(0, 20)) {
-        const text = await vault.read(name)
+        const text = await untilRevoked(signal, vault.read(name))
         check()
         searched++
         const index = text.split(/\r?\n/).findIndex((line) => line.toLowerCase().includes(query))
@@ -210,17 +233,17 @@ export function registerObsidianTool(server: Pick<McpServer, 'registerTool'>, ho
           break
         }
       }
-      await host.authorize?.(route)
+      await authorize()
       check()
       return { signal, data: { hits, searched, limited: limited || notes.length > searched } }
     }
     requireVault(input.action === 'inspect')
     const sample: ({ name: string } & ReturnType<typeof structure>)[] = []
     for (const name of notes.slice(0, 3)) {
-      sample.push({ name, ...structure(await vault.read(name)) })
+      sample.push({ name, ...structure(await untilRevoked(signal, vault.read(name))) })
       check()
     }
-    await host.authorize?.(route)
+    await authorize()
     check()
     return {
       signal,

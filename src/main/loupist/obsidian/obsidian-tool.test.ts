@@ -302,10 +302,11 @@ test('disconnect via an alias discards a delayed sample even after reconnect', a
       await release.promise
     }
   }
-  const pending = run('inspect', 'files')
+  const revoked = expect(run('inspect', 'files')).rejects.toThrow('revoked')
   await sampled.promise
   try {
     await run('disconnect', 'alias')
+    await revoked
     for (const id of ['files', 'alias']) {
       await expect(run('inspect', id)).rejects.toThrow('connect_first')
     }
@@ -313,7 +314,6 @@ test('disconnect via an alias discards a delayed sample even after reconnect', a
   } finally {
     release.resolve()
   }
-  await expect(pending).rejects.toThrow('revoked')
   expect((await run('inspect', 'files')).sample[0].name).toBe('Note.md')
 })
 

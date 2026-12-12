@@ -2,6 +2,7 @@
 
 import { toolFreeSession, type ReadOnlySessionMode } from '../../../bots/bot-look-around-policy'
 import { sessionToolSources } from '../../../loupist/obsidian/session-launch'
+import { sessionMcpLaunchResolver } from '../../../mcp-servers/session-mcp-launch-guard'
 import { sessionMcpLaunchRead } from '../../../mcp-servers/session-mcp-launch-read'
 import { SessionMcpTools } from '../../../mcp-servers/session-mcp-tools'
 import {
@@ -68,8 +69,10 @@ export type StructuredAgentLaunchSources = {
     launchDirectory: string,
     /** The launch's agent runs under the terminal daemon, so its tools may reach a daemon front. */
     relays: boolean,
-    spawnToken?: string
+    spawnToken?: string,
+    current?: () => boolean
   ) => Promise<SessionMcpTools>
+  toolScope?: Pick<StructuredAgentAdapterContext['deps'], 'hostId' | 'stateDirectory'>
   /** A bot's linked-skills folder and the projects in it, scanned for this launch; absent: none. */
   resolveLinkedSkills?: (record: AgentSessionRecord) => Promise<LinkedSkills>
   /** A bot's own skill folders (skills/<name> in its home), for an agent to load directly; absent: none. */
@@ -179,6 +182,7 @@ async function composedPart<L>(
 > {
   const read = spawnToken === undefined
   const record = admittedRecord(definition, sources.store, identity.sessionId)
+  const resolveTools = sessionMcpLaunchResolver(sources, record, SessionMcpTools.none, spawnToken)
   const launchEnv = once(() => sources.resolveAgentLaunchEnv?.(definition.agent) ?? {})
   const launchDirectory = once(() => resolveAgentSessionLaunchDirectory(sources, record))
   // The launch after one refused its daemon front gets its tools at the app's own address.
@@ -218,16 +222,9 @@ async function composedPart<L>(
             : linkedSkills)())
     })(),
     // A read-only session gets none: Look around keeps every tool off.
-    toolServers: once(async (relays: boolean = false) => {
-      const cwd = await launchDirectory()
-      const tools =
-        readOnly || !sources.resolveToolServers
-          ? SessionMcpTools.none
-          : await sources.resolveToolServers(record, cwd, relays && mayFront, spawnToken)
-      // An agent given a daemon start's tool front may only run under that start.
-      pin(tools.front)
-      return tools
-    }),
+    toolServers: once(async (relays: boolean = false) =>
+      resolveTools(await launchDirectory(), relays && mayFront, !!readOnly, pin)
+    ),
     linkedSkills: once(async () =>
       toolFree
         ? NO_LINKED_SKILLS
@@ -343,6 +340,7 @@ export function structuredAgentLaunchSources(
       ? { resolveInstructions: deps.resolveSessionInstructions }
       : {}),
     ...(deps.readOnlySession ? { readOnlySession: deps.readOnlySession } : {}),
+    toolScope: deps,
     ...sessionToolSources(context),
     ...(deps.prepareSessionLaunch ? { prepareLaunch: deps.prepareSessionLaunch } : {}),
     ...(deps.resolveSessionLinkedSkills

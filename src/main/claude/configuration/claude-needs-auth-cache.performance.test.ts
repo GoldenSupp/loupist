@@ -16,7 +16,10 @@ import { changeBotToolEntries } from '../../bots/bot-tools-file'
 import { withTerminalMcpServers } from '../../mcp-servers/terminal/terminal-mcp-launch'
 import { SessionMcpTools } from '../../mcp-servers/session-mcp-tools'
 import { agentSessionRecordFixture } from '../../native-chat/testing/agent-session-record-test-fixture'
-import { createClaudeStructuredLaunchResolver } from '../../runtime/agent-session/launch/structured-agent-launch-composition.test-support'
+import {
+  createClaudeStructuredLaunchResolver,
+  TEST_SPAWN_TOKEN
+} from '../../runtime/agent-session/launch/structured-agent-launch-composition.test-support'
 import { clearWslHomeCache } from '../../wsl/discovery/wsl-home-cache'
 import { forgetClaudeNeedsAuth } from './claude-needs-auth-cache'
 
@@ -243,6 +246,13 @@ describe('STA-25020: Claude needs-auth cache launch performance', () => {
       sessionId: 'sess-perf-1',
       accountHome: { variable: 'CLAUDE_CONFIG_DIR', path: claudeDir }
     })
+    record.lease = {
+      ...record.lease,
+      runtimeFence: record.lease.runtimeFence + 1,
+      claimStatus: 'reserved',
+      handoffStage: 'new-owner-proving',
+      reservedSpawnToken: TEST_SPAWN_TOKEN
+    }
     const tools = await SessionMcpTools.for(
       relay,
       { bot: null, agent: 'claude' },

@@ -62,8 +62,13 @@ export function verifyTurnInterrupt(
     requireThat(outcome.turnId === turnId, 'unverified')
     return 'requested'
   }
-  // Claude also returns a refusal for unanswered interrupts, even with a diagnostic.
-  requireThat(agent !== 'claude' || outcome.refusal?.turnNotRunning === true, 'unverified')
+  // An SDK diagnostic alone cannot distinguish a refusal from a lost reply.
+  requireThat(
+    agent !== 'claude' ||
+      outcome.refusal?.turnNotRunning === true ||
+      outcome.refusal?.rejectedTurnId === turnId,
+    'unverified'
+  )
   return 'refused'
 }
 

@@ -231,7 +231,7 @@ export function botStructuredSessionWiring(deps: {
       }
     },
     // Every session: a bot's own tools in its home, and the host's MCP servers where they're on.
-    resolveSessionToolServers: async (record, launchDirectory, relays, spawnToken) => {
+    resolveSessionToolServers: async (record, launchDirectory, relays, spawnToken, current) => {
       const bot = botOfRecord(record)
       const { tools, launched } = await sessionMcpLaunchTools(bot, record, launchDirectory, {
         relays,
@@ -239,7 +239,7 @@ export function botStructuredSessionWiring(deps: {
         isHostMcpEnabled: () => botOfRecord(record)?.hostMcpServers === true,
         ...(bot ? { workspaceKey: getBotMcpWorkspaceKey(bot, deps.store()) } : {})
       })
-      if (sessionMcpLaunchRead.getStore() === record.sessionId) {
+      if (sessionMcpLaunchRead.getStore() === record.sessionId || current?.() === false) {
         return tools
       }
       verification.remember(launched, spawnToken)

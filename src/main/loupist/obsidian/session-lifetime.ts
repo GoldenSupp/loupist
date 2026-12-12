@@ -1,7 +1,6 @@
-import type { ResolveSessionObsidian } from './session'
+import type { ObsidianScope } from './session'
 import { requireVault, type VaultRoute } from './vault'
 
-type Binding = NonNullable<Awaited<ReturnType<ResolveSessionObsidian>>>
 type OwnerLifetime = {
   sessionEnded: AbortSignal
   workspaceChanged: AbortSignal
@@ -10,9 +9,9 @@ type OwnerLifetime = {
 
 // One lifetime per resolver invocation. All routes for one selected source share its signal.
 export function createObsidianSessionLifetime(
-  scope: Binding['scope'],
+  scope: ObsidianScope,
   owner: OwnerLifetime,
-  verify: Binding['verifiedGrants']
+  verify: () => readonly Readonly<{ scope: ObsidianScope; route: VaultRoute }>[]
 ) {
   const signal = AbortSignal.any([
     owner.sessionEnded,

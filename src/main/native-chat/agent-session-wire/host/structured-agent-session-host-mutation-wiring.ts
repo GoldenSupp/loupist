@@ -131,7 +131,8 @@ export function structuredAgentSessionMutationDelegates(
       sessionId: string,
       currentWork: Parameters<typeof interruptStructuredSessionTurn>[0]['currentWork'],
       turnId?: string,
-      acknowledgedTurnId?: string
+      acknowledgedTurnId?: string,
+      options?: { captureRefusal: boolean }
     ) => {
       const { sessions, deps } = context()
       return interruptStructuredSessionTurn({
@@ -140,7 +141,8 @@ export function structuredAgentSessionMutationDelegates(
         currentWork,
         sessionId,
         turnId,
-        acknowledgedTurnId
+        acknowledgedTurnId,
+        captureRefusal: options?.captureRefusal
       })
     },
     respondToPrompt: (

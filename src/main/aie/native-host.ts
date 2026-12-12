@@ -248,7 +248,13 @@ export async function executeNative(ctx: RpcContext, request: ExecutionRequest) 
           // The stop is durable but we have not called the adapter.
           return 'refused'
         }
-        const outcome = await host.mutations.interruptTurn(sessionId, host.currentWork, turnId)
+        const outcome = await host.mutations.interruptTurn(
+          sessionId,
+          host.currentWork,
+          turnId,
+          undefined,
+          { captureRefusal: run.agent === 'claude' }
+        )
         return verifyTurnInterrupt(run.agent, turnId, outcome)
       })
     }

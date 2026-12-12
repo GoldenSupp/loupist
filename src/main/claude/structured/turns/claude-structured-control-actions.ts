@@ -1,4 +1,5 @@
 import type { PermissionResult } from '@anthropic-ai/claude-agent-sdk'
+import { isKeptClaudeInterruptRefusal } from '../../relay/claude-kept-agent-query'
 import { claudeRelayOpenWork } from '../../relay/claude-relay-markers'
 import type { AgentChildWorkStopAcknowledgement } from '../../../../shared/agent-status/child-work/agent-child-work-stop-targets'
 import type { ClaudePromptClaim } from '../permissions/claude-prompt-registry'
@@ -39,16 +40,17 @@ async function interruptMarkingOpenCards<T>(
 
 /** Turn-only interrupt via the Agent SDK query's own interrupt(), keeping queued sends and the process. */
 export async function interruptClaudeTurnOnly(
-  request: { sessionId: string; turnId: string; fence: number },
+  request: { sessionId: string; turnId: string; fence: number; captureRefusal?: boolean },
   sessions: Map<string, ClaudeSession>,
   timeoutMs?: number
 ): Promise<AgentSessionCancelOutcome> {
+  const { turnId, captureRefusal } = request
   const session = sessions.get(request.sessionId)
   if (!session || session.fence !== request.fence) {
     return { cancelled: false, refusal: { turnNotRunning: true } }
   }
   const liveTurnId = session.translator?.currentTurnId ?? null
-  if (liveTurnId !== request.turnId && session.translator?.commandTurnId !== request.turnId) {
+  if (liveTurnId !== turnId && session.translator?.commandTurnId !== turnId) {
     return { cancelled: false, refusal: { turnNotRunning: true } }
   }
   const boundedTimeoutMs = Math.min(timeoutMs ?? CLAUDE_STOP_GRACE_MS, CLAUDE_STOP_GRACE_MS)
@@ -56,11 +58,18 @@ export async function interruptClaudeTurnOnly(
     await interruptMarkingOpenCards(session, () =>
       session.connection.interrupt({ timeoutMs: boundedTimeoutMs })
     )
-    return { cancelled: true, turnId: request.turnId }
+    return { cancelled: true, turnId }
   } catch (error) {
-    if (error instanceof ClaudeControlRequestError) {
+    const rejected = captureRefusal && isKeptClaudeInterruptRefusal(error)
+    if (error instanceof ClaudeControlRequestError || rejected) {
       const detail = providerDiagnosticOf(error)
-      return { cancelled: false, refusal: detail ? { detail } : {} }
+      return {
+        cancelled: false,
+        refusal: {
+          ...(detail ? { detail } : {}),
+          ...(rejected ? { rejectedTurnId: turnId } : {})
+        }
+      }
     }
     throw error
   }

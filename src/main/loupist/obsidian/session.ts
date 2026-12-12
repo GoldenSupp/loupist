@@ -1,17 +1,19 @@
 import { resolve } from 'node:path'
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { waitForPromiseWithSignal } from '../../../shared/concurrency/abort-signal-reason'
 import type { AgentSessionRecord } from '../../../shared/agent-session/lifecycle/agent-session-record'
 import { agentSessionLeaseAdmitsWriter } from '../../../shared/agent-session/lifecycle/leases/agent-session-lease-adjudication'
 import { isNativeLocalLocation } from '../../../shared/execution-host/execution-host'
 import { isWithinRootsAsync } from '../../filesystem/local-file-io/filesystem-path-containment'
+import type { SessionMcpTools } from '../../mcp-servers/session-mcp-tools'
 import type { StructuredAgentAdapterContext } from '../../runtime/agent-session/installation/structured-agent-runtime-registration-types'
 import type { RuntimeStore } from '../../runtime/construction/runtime-store-contract'
 import { assertWslBridgePathOnline } from '../../wsl/host-lifecycle/wsl-bridge-offline'
 import { realpathAcrossWslDriveMount } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
-import { registerObsidianTool, type ObsidianHost } from './obsidian-tool'
-import { pinLocalFolder, requireVault, type VaultRoute } from './vault'
+import { registerObsidianTool } from './obsidian-tool'
+import { bindObsidianOwner, type ObsidianLaunchAuthority } from './session-owner'
+import { pinLocalFolder, requireVault } from './vault'
 
-type Scope = Readonly<{
+export type ObsidianScope = Readonly<{
   hostId: string
   stateDirectory: string
   sessionId: string
@@ -22,19 +24,10 @@ type Scope = Readonly<{
 
 // Main process only. A dedicated authenticated server and grant objects belong to one launch.
 export type ResolveSessionObsidian = (
-  scope: Scope,
-  delivered: readonly string[]
-) => Promise<{
-  scope: Scope
-  name: string
-  server: Pick<McpServer, 'registerTool'>
-  signal: AbortSignal
-  // Reverify owner, source selection, server identity and vault scope on each read.
-  verifiedGrants(): readonly Readonly<{ scope: Scope; route: VaultRoute }>[]
-  disconnect?: ObsidianHost['disconnect']
-  store?: RuntimeStore
-  confirm?: ObsidianHost['confirm']
-} | null>
+  scope: ObsidianScope,
+  delivered: readonly string[],
+  launch: Readonly<{ offer: SessionMcpTools; spawnToken: string; ended: AbortSignal }>
+) => Promise<ObsidianLaunchAuthority | null>
 
 async function allowedFolder(store: RuntimeStore, directory: string) {
   const { getAllowedRoots } = await import('../../ipc/filesystem/access/filesystem-allowed-roots')
@@ -61,22 +54,57 @@ export async function authorizeObsidianFolder(store: RuntimeStore, selected: str
   return folder
 }
 
-const registered = new WeakSet<object>()
+export type ObsidianSessionContext = {
+  deps: Pick<
+    StructuredAgentAdapterContext['deps'],
+    | 'hostId'
+    | 'stateDirectory'
+    | 'resolveSessionObsidian'
+    | 'resolveSessionToolServers'
+    | 'launchTools'
+    | 'isBotHome'
+    | 'readOnlySession'
+    | 'sessionMembershipCurrent'
+  >
+  store: Pick<
+    StructuredAgentAdapterContext['store'],
+    | 'hostId'
+    | 'readOnly'
+    | 'isSessionUnreadable'
+    | 'requireWritableRecord'
+    | 'isSessionExplicitlyClosed'
+    | 'onRecordsChanged'
+  >
+}
 
 export async function bindObsidianSession(
-  { deps, store }: Pick<StructuredAgentAdapterContext, 'deps' | 'store'>,
+  { deps, store }: ObsidianSessionContext,
   record: AgentSessionRecord,
-  spawnToken: string,
-  names: ReadonlySet<string>,
-  stillDelivered: () => boolean
+  {
+    spawnToken,
+    names,
+    stillDelivered,
+    replaced,
+    offer,
+    resolveSessionObsidian
+  }: {
+    spawnToken: string
+    names: ReadonlySet<string>
+    stillDelivered: () => boolean
+    replaced: AbortSignal
+    offer: SessionMcpTools
+    resolveSessionObsidian: ResolveSessionObsidian
+  }
 ): Promise<'registered' | 'unavailable'> {
+  const retired = new AbortController()
+  const ended = AbortSignal.any([retired.signal, replaced])
+  let installed = false
   try {
     const { sessionId, provider, location } = record
     const { workspaceId, workspaceKind } = location
-    const { hostId, stateDirectory, resolveSessionObsidian, launchTools } = deps
+    const { hostId, stateDirectory, launchTools } = deps
     if (
       !names.size ||
-      !resolveSessionObsidian ||
       !launchTools?.hostChanges ||
       !launchTools.verifyHostServers ||
       !spawnToken ||
@@ -85,6 +113,7 @@ export async function bindObsidianSession(
     ) {
       return 'unavailable'
     }
+    const { hostChanges, verifyHostServers } = launchTools
     const scope = Object.freeze({
       hostId,
       stateDirectory,
@@ -98,7 +127,9 @@ export async function bindObsidianSession(
       const current = store.requireWritableRecord(sessionId)
       const { lease } = current
       requireVault(
-        store.hostId === scope.hostId &&
+        !ended.aborted &&
+          !store.isSessionExplicitlyClosed(sessionId) &&
+          store.hostId === scope.hostId &&
           !store.readOnly &&
           !store.isSessionUnreadable(sessionId) &&
           !sessionId.startsWith('bot-group-') &&
@@ -124,18 +155,50 @@ export async function bindObsidianSession(
       )
     }
     check(false)
-    const binding = await resolveSessionObsidian(scope, [...names])
+    const unsubscribe = store.onRecordsChanged((ids, tabsChanged) => {
+      if (tabsChanged || ids.includes(sessionId)) {
+        try {
+          check(false)
+        } catch {
+          retired.abort()
+        }
+      }
+    })
+    ended.addEventListener('abort', unsubscribe, { once: true })
+    const launch = Object.freeze({ offer, spawnToken, ended })
+    const owner = await waitForPromiseWithSignal(
+      resolveSessionObsidian(scope, [...names], launch),
+      ended
+    )
     check(false)
-    if (
-      !binding ||
-      binding.scope !== scope ||
-      !names.has(binding.name) ||
-      binding.signal.aborted ||
-      registered.has(binding.server)
-    ) {
+    const binding = owner && bindObsidianOwner(owner, scope, names, launch)
+    if (!binding || binding.signal.aborted) {
       return 'unavailable'
     }
-    const { signal, name, server } = binding
+    const { name, server } = binding
+    const signal = binding.signal
+    const verify = async (required: string[]) => {
+      try {
+        const changes = await waitForPromiseWithSignal(hostChanges(sessionId), signal)
+        requireVault(
+          !signal.aborted &&
+            changes &&
+            required.every((serverName) => !changes.has(serverName)) &&
+            (await waitForPromiseWithSignal(
+              verifyHostServers(sessionId, spawnToken, required),
+              signal
+            )) === true &&
+            !signal.aborted,
+          'unavailable'
+        )
+      } catch (error) {
+        retired.abort()
+        throw error
+      }
+    }
+    await verify([name])
+    check(false)
+    requireVault(!signal.aborted, 'unavailable')
 
     const routes = () => {
       check(true)
@@ -153,8 +216,6 @@ export async function bindObsidianSession(
               typeof route.client.callTool === 'function',
             'unavailable'
           )
-        } else {
-          requireVault(binding.store, 'unavailable')
         }
         return route
       })
@@ -163,7 +224,7 @@ export async function bindObsidianSession(
     const registration = registerObsidianTool(server, {
       signal,
       routes,
-      disconnect: (route) => binding.disconnect?.(route),
+      disconnect: binding.disconnect,
       async authorize(route) {
         const required = [name]
         for (const item of route ? [route] : routes()) {
@@ -171,32 +232,37 @@ export async function bindObsidianSession(
             required.push(item.server)
           }
         }
-        const changes = await launchTools.hostChanges?.(sessionId)
-        requireVault(
-          changes &&
-            required.every((serverName) => !changes.has(serverName)) &&
-            (await launchTools.verifyHostServers?.(sessionId, spawnToken, required)) === true,
-          'unavailable'
-        )
+        await verify(required)
         if (!route) {
           return
         }
         requireVault(routes().includes(route) && !route.signal.aborted, 'revoked')
         if (route.kind !== 'mcp') {
-          requireVault(binding.store, 'unavailable')
           const folder = await authorizeObsidianFolder(binding.store, route.directory)
           requireVault(folder.identity === route.identity, 'folder_changed')
         }
       },
-      async confirm(route, request, cancelled) {
-        requireVault(binding.confirm, 'unavailable')
-        return binding.confirm(route, request, cancelled)
-      }
+      confirm: binding.confirm
     })
-    registered.add(server)
-    signal.addEventListener('abort', () => registration.remove(), { once: true })
+    if (signal.aborted) {
+      registration.remove()
+      return 'unavailable'
+    }
+    signal.addEventListener(
+      'abort',
+      () => {
+        retired.abort()
+        registration.remove()
+      },
+      { once: true }
+    )
+    installed = true
     return 'registered'
   } catch {
     return 'unavailable'
+  } finally {
+    if (!installed) {
+      retired.abort()
+    }
   }
 }

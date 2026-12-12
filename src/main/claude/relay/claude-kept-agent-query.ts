@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import type { Query } from '@anthropic-ai/claude-agent-sdk'
 import {
   CLAUDE_DEFAULT_REQUEST_TIMEOUT_MS,
+  ClaudeControlRequestError,
   ClaudeControlRequestTimeoutError,
   QUERY_CLOSED_MESSAGE,
   type ClaudeControlQuery
@@ -10,12 +11,21 @@ import {
 type ControlAnswer = { subtype?: unknown; response?: unknown; error?: unknown }
 type ControlRequest = Record<string, unknown> & { subtype: string }
 type PendingControl = {
+  subtype: string
   resolve: (answer: ControlAnswer) => void
   reject: (error: Error) => void
   timer: ReturnType<typeof setTimeout>
 }
 
 const MAX_PENDING_CONTROL_REQUESTS = 256
+
+// Keep the raw error unchanged. The SDK wrapper passes query closure text through verbatim.
+const interruptRefusals = new WeakSet<Error>()
+
+export function isKeptClaudeInterruptRefusal(error: unknown): boolean {
+  const reply = error instanceof ClaudeControlRequestError ? error.cause : error
+  return reply instanceof Error && interruptRefusals.has(reply)
+}
 
 class ClaudeControlTransportError extends Error {
   readonly errorClass = 'ClaudeControlTransport'
@@ -212,7 +222,15 @@ export class ClaudeKeptAgentQuery extends ClaudeKeptAgentControlMethods {
     if (answer.subtype === 'success') {
       waiter?.resolve(answer)
     } else if (waiter) {
-      waiter.reject(new Error(typeof answer.error === 'string' ? answer.error : 'request failed'))
+      const error = new Error(typeof answer.error === 'string' ? answer.error : 'request failed')
+      if (
+        waiter.subtype === 'interrupt' &&
+        answer.subtype === 'error' &&
+        typeof answer.error === 'string'
+      ) {
+        interruptRefusals.add(error)
+      }
+      waiter.reject(error)
     }
     return true
   }
@@ -264,7 +282,7 @@ export class ClaudeKeptAgentQuery extends ClaudeKeptAgentControlMethods {
         this.takePending(id)?.reject(new ClaudeControlRequestTimeoutError(subtype))
       }, timeoutMs)
       timer.unref?.()
-      this.pending.set(id, { resolve, reject, timer })
+      this.pending.set(id, { subtype, resolve, reject, timer })
 
       const failWrite = (error: unknown): void => {
         this.writesInFlight--

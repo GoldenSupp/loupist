@@ -35,7 +35,13 @@ export type AgentSessionStopOutcome = {
 export type AgentSessionCancelOutcome = {
   cancelled: boolean
   stop?: AgentSessionStopOutcome
-  refusal?: { detail?: ProviderDiagnostic; turnNotRunning?: true; turnMayOpen?: true }
+  refusal?: {
+    detail?: ProviderDiagnostic
+    turnNotRunning?: true
+    turnMayOpen?: true
+    /** The turn targeted by an explicitly rejected interrupt request. */
+    rejectedTurnId?: string
+  }
   turnId?: string
 }
 
@@ -74,6 +80,8 @@ export type StructuredAgentSessionAdapterStop = {
     sessionId: string
     turnId: string
     fence: number
+    /** Request evidence of a matched provider refusal for a durable stop receipt. */
+    captureRefusal?: boolean
   }): Promise<AgentSessionCancelOutcome>
   /** Wait for in-flight work or grace expiry measured from interrupt issuance. */
   awaitStoppedRequestEnd?(sessionId: string, stoppedAt: number): Promise<void>

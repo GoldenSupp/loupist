@@ -195,7 +195,7 @@ export function codexStructuredLaunchPart(
       ...codexArgsMcpServerNames(args)
     ])
     // A front only the skipped host servers needed isn't this launch's: it may share a server.
-    if (offered.front !== null && !tools.usesRelay) {
+    if (offered.front !== null && !tools.usesRelay && offered.canPublish(record.sessionId)) {
       pinProviderRelayFront(record.sessionId, null)
     }
     const threadConfig = basis.readOnly

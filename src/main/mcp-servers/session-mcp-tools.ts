@@ -2,6 +2,7 @@
 // A server with saved headers or Orca's own sign-in becomes Orca's relay address plus a token, so no
 // saved value reaches the CLI's argv, env or config, and so does a command server Orca runs once for
 // every session. A bot's token also names the bot to the runtime.
+import { sessionMcpLaunchRead } from './session-mcp-launch-read'
 import { BotFailureError } from '../../shared/bots/bot-failure-copy'
 import type { BotToolServer } from '../../shared/bot-tools'
 import {
@@ -32,6 +33,9 @@ export type SessionHostMcpServers = {
 
 const relayed = (server: BotToolServer): server is BotToolServer & { credential: string } =>
   'url' in server && server.credential !== undefined
+
+type Launch = { sessionId: string; current: () => boolean }
+const launches = new WeakMap<SessionMcpTools, Launch>()
 
 /** A session's servers ready for its CLI; only `SessionMcpTools.for` (or the empty singletons) makes one, so no saved value slips through. */
 export class SessionMcpTools {
@@ -71,6 +75,48 @@ export class SessionMcpTools {
     /** True only when the non-bot host MCP config file and `.orca` directory are absent (`ENOENT`). */
     readonly hostMcpConfigAbsent: boolean = false
   ) {}
+
+  // Even the shared empty offers need a distinct launch identity.
+  forLaunch(sessionId: string, current: () => boolean): SessionMcpTools {
+    const tools =
+      this === SessionMcpTools.none || this === SessionMcpTools.noneWithAbsentHostConfig
+        ? new SessionMcpTools([], {}, {}, false, new Set(), null, null, this.hostMcpConfigAbsent)
+        : this
+    const prior = launches.get(tools)
+    if (prior?.sessionId === sessionId && prior.current === current) {
+      return tools
+    }
+    if (prior) {
+      throw new Error('MCP offer already belongs to a launch')
+    }
+    launches.set(tools, { sessionId, current })
+    return tools
+  }
+
+  // A conversation copy cannot publish, even if its result escapes the async read context.
+  forLaunchRead(sessionId: string): SessionMcpTools {
+    return new SessionMcpTools(
+      this.servers,
+      this.env,
+      this.commandEnv,
+      this.relayed,
+      this.hostNames,
+      this.front,
+      this.botId,
+      this.hostMcpConfigAbsent
+    ).forLaunch(sessionId, () => false)
+  }
+
+  canPublish(sessionId: string): boolean {
+    return sessionMcpLaunchRead.getStore() !== sessionId && this.currentFor(sessionId)
+  }
+
+  currentFor(sessionId?: string): boolean {
+    const launch = launches.get(this)
+    return (
+      !launch || ((sessionId === undefined || sessionId === launch.sessionId) && launch.current())
+    )
+  }
 
   /**
    * A bot's launch always gets its token, whichever agent runs it: its tools present it to the
@@ -210,18 +256,20 @@ export class SessionMcpTools {
       const { [MCP_TOKEN_ENV]: _dropped, ...rest } = record
       return rest
     }
-    return {
-      tools: new SessionMcpTools(
-        nextServers,
-        stripMcpToken(this.env),
-        stripMcpToken(this.commandEnv),
-        nextRelayed,
-        new Set([...this.hostNames].filter((name) => !skipped.has(name))),
-        this.front,
-        this.botId
-      ),
-      skipped: [...skipped]
+    const tools = new SessionMcpTools(
+      nextServers,
+      stripMcpToken(this.env),
+      stripMcpToken(this.commandEnv),
+      nextRelayed,
+      new Set([...this.hostNames].filter((name) => !skipped.has(name))),
+      this.front,
+      this.botId
+    )
+    const launch = launches.get(this)
+    if (launch) {
+      launches.set(tools, launch)
     }
+    return { tools, skipped: [...skipped] }
   }
 }
 

@@ -12,7 +12,19 @@ import type { SessionMcpTools } from './session-mcp-tools'
 import { agentOwnMcpConfig } from './agent-own-mcp-server-names'
 import { SIGN_IN_NEEDED } from '../bots/tool-relay/bot-tool-relay-sign-in-answer'
 
-const delivered = new BoundedMap<string, ReadonlySet<string>>({ maxEntries: 2_000 })
+const inFlight = new BoundedMap<string, object>({ maxEntries: 2_000 })
+const refused = new WeakSet<SessionMcpTools>()
+const bindings = new WeakMap<ReadonlySet<string>, AbortController>()
+function withdraw(receipt?: ReadonlySet<string>) {
+  if (receipt) {
+    bindings.get(receipt)?.abort()
+    bindings.delete(receipt)
+  }
+}
+const delivered = new BoundedMap<string, ReadonlySet<string>>({
+  maxEntries: 2_000,
+  onEvict: withdraw
+})
 /** Chats whose agent ignores a session's servers: no host-list edit is theirs. */
 const ignoring = new BoundedMap<string, true>({ maxEntries: 2_000 })
 
@@ -35,7 +47,9 @@ export function noteSessionIgnoresHostMcp(sessionId: string, ignores: boolean): 
     return
   }
   if (ignores) {
+    inFlight.delete(sessionId)
     ignoring.set(sessionId, true)
+    withdraw(delivered.peek(sessionId))
   } else {
     ignoring.delete(sessionId)
   }
@@ -53,16 +67,53 @@ export async function deliverHostMcpServers(
   ownNames: () => Promise<
     | readonly string[]
     | { own: readonly string[]; bridged?: readonly string[]; excluded?: readonly string[] }
-  >
+  >,
+  hostOff?: boolean
 ): Promise<SessionMcpTools> {
   const readOnly = sessionMcpLaunchRead.getStore() === sessionId
-  if (tools.hostNames.size === 0) {
-    if (!readOnly) {
-      delivered.set(sessionId, tools.hostNames)
-    }
-    return tools
+  const excludedTools = () => tools.beside(tools.hostNames).tools
+  if (refused.has(tools) || (!readOnly && !tools.currentFor())) {
+    return excludedTools()
   }
-  const read = await ownNames()
+  // Consume the original offer even on a wrong-session attempt, managed refusal or config error.
+  const bind = readOnly ? undefined : takeObsidianBinding(tools)
+  const offer = hostOff ? excludedTools() : tools
+  const attempt = {}
+  const current = () => tools.currentFor(sessionId) && inFlight.peek(sessionId) === attempt
+  if (!readOnly) {
+    if (!tools.currentFor(sessionId)) {
+      return excludedTools()
+    }
+    inFlight.set(sessionId, attempt)
+    if (hostOff === true) {
+      if (tools.hostNames.size) {
+        refused.add(tools)
+      }
+      ignoring.set(sessionId, true)
+    } else if (hostOff === false) {
+      ignoring.delete(sessionId)
+    }
+    withdraw(delivered.peek(sessionId))
+    if (!current()) {
+      return excludedTools()
+    }
+  }
+  if (offer.hostNames.size === 0) {
+    if (!readOnly) {
+      inFlight.delete(sessionId)
+      delivered.set(sessionId, offer.hostNames)
+    }
+    return offer
+  }
+  let read
+  try {
+    read = await ownNames()
+  } catch (error) {
+    if (!readOnly && current()) {
+      inFlight.delete(sessionId)
+    }
+    throw error
+  }
   const own = 'own' in read ? read.own : read
   const ownSet = new Set(own)
   const excluded = 'own' in read ? (read.excluded ?? []) : []
@@ -72,10 +123,10 @@ export async function deliverHostMcpServers(
   const bridged =
     'own' in read
       ? (read.bridged ?? []).filter(
-          (name) => tools.hostNames.has(name) && !ownSet.has(name) && !excludedSet.has(name)
+          (name) => offer.hostNames.has(name) && !ownSet.has(name) && !excludedSet.has(name)
         )
       : []
-  const { tools: kept, skipped } = tools.beside([...own, ...bridged, ...excluded])
+  const { tools: kept, skipped } = offer.beside([...own, ...bridged, ...excluded])
   const shadowed = skipped.filter((name) => ownSet.has(name))
   if (shadowed.length > 0) {
     console.warn(
@@ -85,13 +136,25 @@ export async function deliverHostMcpServers(
   if (readOnly) {
     return kept
   }
+  if (!current()) {
+    return excludedTools()
+  }
+  inFlight.delete(sessionId)
   const receipt = new Set([...kept.hostNames, ...bridged])
   delivered.set(sessionId, receipt)
-  const bind = takeObsidianBinding(tools)
-  if (bind) {
-    await bind(sessionId, kept.hostNames, () => sessionHostMcpDelivered(sessionId) === receipt)
+  if (bind && tools.currentFor(sessionId) && delivered.peek(sessionId) === receipt) {
+    const replaced = new AbortController()
+    bindings.set(receipt, replaced)
+    await bind(
+      sessionId,
+      kept.hostNames,
+      () => tools.currentFor(sessionId) && sessionHostMcpDelivered(sessionId) === receipt,
+      replaced.signal
+    )
   }
-  return kept
+  return tools.currentFor(sessionId) && delivered.peek(sessionId) === receipt
+    ? kept
+    : excludedTools()
 }
 
 /** The delivered host server names for `sessionId` without refreshing LRU order. */
@@ -184,16 +247,20 @@ export async function deliverHostMcpServersBesideConfig(
   }
 ): Promise<SessionMcpTools> {
   const tools = await basis.toolServers(launch.relays === true)
-  noteSessionIgnoresHostMcp(basis.record.sessionId, launch.hostOff === true)
-  const offered = launch.hostOff ? tools.beside(tools.hostNames).tools : tools
-  return deliverHostMcpServers(basis.record.sessionId, agent, offered, async () => {
-    const config = await agentOwnMcpConfig(agent, launch.env, launch.cwd)
-    return {
-      own: [...(launch.also ?? []), ...config.names],
-      bridged: launch.directBridged ? [] : config.bridged,
-      ...(launch.directBridged
-        ? { excluded: [...config.disabledBridged, ...config.restrictedBridged] }
-        : {})
-    }
-  })
+  return deliverHostMcpServers(
+    basis.record.sessionId,
+    agent,
+    tools,
+    async () => {
+      const config = await agentOwnMcpConfig(agent, launch.env, launch.cwd)
+      return {
+        own: [...(launch.also ?? []), ...config.names],
+        bridged: launch.directBridged ? [] : config.bridged,
+        ...(launch.directBridged
+          ? { excluded: [...config.disabledBridged, ...config.restrictedBridged] }
+          : {})
+      }
+    },
+    launch.hostOff === true
+  )
 }
