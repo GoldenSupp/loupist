@@ -2,6 +2,22 @@
   "schemaVersion": 3,
   "skills": [
     {
+      "name": "aie-execution",
+      "sourcePath": "skills/aie-execution",
+      "packageDigest": "3121d7b4563c420171bad4fd7da1905eadf61a9f0918da74c51196d18d6fd23a",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 378,
+          "executable": false,
+          "classification": "text",
+          "exactSha256": "a1f760a6b297472222613ae51824e7d7269f66e3d35f63389452efa0a3fe8a3a",
+          "textNormalizedSha256": "a1f760a6b297472222613ae51824e7d7269f66e3d35f63389452efa0a3fe8a3a",
+          "identitySha256": "a1f760a6b297472222613ae51824e7d7269f66e3d35f63389452efa0a3fe8a3a"
+        }
+      ]
+    },
+    {
       "name": "jira-tickets",
       "sourcePath": "skills/jira-tickets",
       "packageDigest": "4b6de414b46818864a26006bb2d8f247d6ace24f521ffeaadb864e427382edf0",
@@ -30,6 +46,22 @@
           "exactSha256": "6c915c7fab93d7291bddedb19d9f8cb86db8868dfc37166cbcb41d2b7de1a9fe",
           "textNormalizedSha256": "6c915c7fab93d7291bddedb19d9f8cb86db8868dfc37166cbcb41d2b7de1a9fe",
           "identitySha256": "6c915c7fab93d7291bddedb19d9f8cb86db8868dfc37166cbcb41d2b7de1a9fe"
+        }
+      ]
+    },
+    {
+      "name": "loupist-obsidian",
+      "sourcePath": "skills/loupist-obsidian",
+      "packageDigest": "d12cf34418acd4a86fbcc4cecd8a1c90bbf46db6c3ab8be2b86cdc0e9ab1dd71",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 412,
+          "executable": false,
+          "classification": "text",
+          "exactSha256": "75f187d418a2b7ecdbeb4f3d1c8116193a0bcc4583e27dd88c9a56ee27c2f874",
+          "textNormalizedSha256": "75f187d418a2b7ecdbeb4f3d1c8116193a0bcc4583e27dd88c9a56ee27c2f874",
+          "identitySha256": "75f187d418a2b7ecdbeb4f3d1c8116193a0bcc4583e27dd88c9a56ee27c2f874"
         }
       ]
     },

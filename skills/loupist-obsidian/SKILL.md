@@ -1,6 +1,6 @@
 ---
 name: loupist-obsidian
-description: Use on request to connect, initialize, search or cite an Obsidian vault or a selected local Markdown folder in Loupist.
+description: Use on request to connect to, inspect, search or cite an Obsidian vault or a selected local Markdown folder in Loupist.
 ---
 
 # Obsidian
