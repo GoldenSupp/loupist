@@ -18,9 +18,13 @@ import { resolveLinkOpenSidePlacement } from '@/lib/links/placement/adjacent-lin
 import { cancelPendingBotThreadOpen } from '@/lib/agent-session/open/bot-thread-open-lifecycle'
 import { cancelPendingChatOpen } from '@/lib/agent-session/open/chat-open-intent'
 import { clearClientHostedBrowserRowSelection } from '@/runtime/browser/client-hosting/client-hosted-browser-row-state'
-import { isPersonWorkspaceKey } from '../../../../shared/workspace/identity/person-workspace-key'
+import { isOwnWorkspaceKey } from '@/lib/workspace/ownership/own-workspace-entries'
+import {
+  selectFolderWorkspaces,
+  selectWorktreesByRepo
+} from '@/store/workspaces/catalog/workspace-record-fields'
 import { parseWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
-import { isStructuredTab } from '../../../../shared/agent-session/view/structured-agent-session-tab'
+import { investmentSessionTabs, type SessionScope } from './investment-sessions'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
 import {
   createInvestmentState,
@@ -45,7 +49,7 @@ function bookFor(scope: InvestmentScope) {
   return book
 }
 
-export type Context = InvestmentScope & {
+export type Context = SessionScope & {
   title: string
   workspaceName: string
   hostName: string
@@ -53,7 +57,7 @@ export type Context = InvestmentScope & {
 
 function activeHost(state: AppState) {
   const id = state.activeWorktreeId
-  return id && !isPersonWorkspaceKey(id)
+  return id && isOwnWorkspaceKey(id)
     ? (state.activeWorkspaceExecutionHostId ?? recordedWorkspaceOwner(state, id))
     : null
 }
@@ -111,6 +115,7 @@ function resolveContext(
       ...base,
       kind: 'bot' as const,
       owner: bot.agent.id,
+      agent: bot.agent,
       title: bot.agent.name,
       workspaceName: bot.agent.name
     }
@@ -118,9 +123,13 @@ function resolveContext(
   const parsed = parseWorkspaceKey(id)
   const folder =
     parsed?.type === 'folder'
-      ? findIndexedFolderWorkspaceOwner(state.folderWorkspaces, parsed.folderWorkspaceId, host)
+      ? findIndexedFolderWorkspaceOwner(
+          selectFolderWorkspaces(state),
+          parsed.folderWorkspaceId,
+          host
+        )
       : null
-  const worktree = findIndexedWorktreeOwnerForHost(state.worktreesByRepo, id, host)
+  const worktree = findIndexedWorktreeOwnerForHost(selectWorktreesByRepo(state), id, host)
   if ((!folder && !worktree) || (folder && folder.botOwner)) {
     return null
   }
@@ -157,23 +166,6 @@ function matches(state: AppState, scope: Context) {
   return !!live && workspaceKey(live) === workspaceKey(scope)
 }
 
-function sessionTabs(state: AppState, scope: Context) {
-  const tabs = state.unifiedTabsByWorktree[scope.workspace] ?? []
-  const unique = new Map<string, (typeof tabs)[number]>()
-  for (const tab of tabs) {
-    if (
-      !isStructuredTab(tab) ||
-      tab.worktreeId !== scope.workspace ||
-      !tab.entityId ||
-      (tab.executionHostId ?? recordedWorkspaceOwner(state, scope.workspace)) !== scope.host
-    ) {
-      continue
-    }
-    unique.set(tab.entityId, tab)
-  }
-  return [...unique.values()]
-}
-
 export function useInvestment(scope: Context) {
   const book = bookFor(scope)
   const key = workspaceKey(scope)
@@ -181,7 +173,7 @@ export function useInvestment(scope: Context) {
   const workspace = useStore(book, (s) => s.workspaces.get(key) ?? emptyWorkspace)
   const assets = useStore(book, (s) => s.assets)
   const active = useAppStore((state) => selectActiveTabForWorktree(state, scope.workspace))
-  const tabs = useAppStore(useShallow((state) => sessionTabs(state, scope)))
+  const tabs = useAppStore(useShallow((state) => investmentSessionTabs(state, scope)))
   const sessions: Session[] = tabs.map((tab) => ({
     id: tab.entityId,
     label: [tab.customLabel ?? tab.label, tab.agentSessionAgent, tab.entityId.slice(-8)]
@@ -226,40 +218,22 @@ export function useInvestment(scope: Context) {
     state.activateTab(tab.id, { worktreeId: id })
     state.focusGroup(id, tab.groupId)
   }
-  function returnTo(session: string) {
+  function target(session: string) {
     const state = useAppStore.getState()
-    if (!matches(state, scope)) {
-      return
-    }
-    const tab = sessionTabs(state, scope).find((item) => item.entityId === session)
+    return matches(state, scope)
+      ? investmentSessionTabs(state, scope).find((item) => item.entityId === session)
+      : undefined
+  }
+  function returnTo(session: string) {
+    const tab = target(session)
     if (tab) {
+      const state = useAppStore.getState()
       state.activateTab(tab.id, { worktreeId: scope.workspace })
       state.focusGroup(scope.workspace, tab.groupId)
     }
   }
-  function canAppend(session: string): boolean {
-    const state = useAppStore.getState()
-    if (
-      !matches(state, scope) ||
-      !sessionTabs(state, scope).some((item) => item.entityId === session)
-    ) {
-      return false
-    }
-    // Orca's composer draft key is a session id. Refuse a collision, including a mirrored chat on another host.
-    for (const [id, bucket] of Object.entries(state.unifiedTabsByWorktree)) {
-      if (
-        bucket.some(
-          (tab) =>
-            isStructuredTab(tab) &&
-            tab.entityId === session &&
-            (id !== scope.workspace ||
-              (tab.executionHostId ?? recordedWorkspaceOwner(state, id)) !== scope.host)
-        )
-      ) {
-        return false
-      }
-    }
-    return true
+  function canUseSession(session: string) {
+    return !!target(session)
   }
   return {
     scope,
@@ -272,7 +246,7 @@ export function useInvestment(scope: Context) {
     assets,
     open,
     returnTo,
-    canAppend
+    canUseSession
   }
 }
 export type InvestmentModel = ReturnType<typeof useInvestment>

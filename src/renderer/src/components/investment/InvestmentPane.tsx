@@ -307,7 +307,8 @@ function Knowledge({ model, view }: { model: InvestmentModel; view: KnowledgeVie
   return (
     <section className="space-y-4">
       <h2 className="font-medium">
-        {t('investment.criteria', 'View definition')} · v{history.length}
+        {t('investment.criteria', 'View definition')} ·{' '}
+        {t('investment.version', 'v{{number}}', { number: history.length })}
       </h2>
       {field?.enabled ? (
         <>

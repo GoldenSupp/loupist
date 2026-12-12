@@ -1,5 +1,6 @@
 {
   "investment": {
+    "version": "v{{number}}",
     "invest": "투자",
     "setup": "투자 구성",
     "watch": "관심 자산",

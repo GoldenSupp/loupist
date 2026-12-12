@@ -91,7 +91,7 @@ export function ChatDraft({
   }
   function append() {
     if (
-      !model.canAppend(session.id) ||
+      !model.canUseSession(session.id) ||
       !addQuoteToWorkspaceChat(
         model.scope.workspace,
         { kind: 'structured-session', sessionId: session.id },
@@ -197,6 +197,9 @@ export function Cite({ model, citation }: { model: InvestmentModel; citation: Ci
                 size="toolbar"
                 variant="outline"
                 onClick={() => {
+                  if (!model.canUseSession(session.id)) {
+                    return
+                  }
                   model.actions.cite(session.id, { citation: captured })
                   model.actions.begin(session.id)
                   model.open('setup', viewLabels(t).setup)

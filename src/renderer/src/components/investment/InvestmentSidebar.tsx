@@ -40,7 +40,8 @@ export default function InvestmentSidebar({ kind, onOpen }: Props) {
 
 function Section({ scope, onOpen }: { scope: Context; onOpen: () => void }) {
   const t = useTranslate()
-  const { current, active, sessions, actions, open } = useInvestment(scope)
+  const model = useInvestment(scope)
+  const { current, active, sessions, actions, open } = model
   const labels = viewLabels(t)
   const views: InvestmentView[] = [
     'setup',
@@ -74,6 +75,9 @@ function Section({ scope, onOpen }: { scope: Context; onOpen: () => void }) {
                 variant="ghost-inset"
                 className="w-full justify-start"
                 onClick={() => {
+                  if (!model.canUseSession(chat.id)) {
+                    return
+                  }
                   actions.begin(chat.id)
                   show('setup')
                 }}

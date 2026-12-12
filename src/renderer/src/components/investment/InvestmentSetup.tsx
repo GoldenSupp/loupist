@@ -34,6 +34,9 @@ export function InvestmentSetup({ model }: { model: InvestmentModel }) {
   const [picking, setPicking] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const begin = (id: string | null) => {
+    if (id !== null && !model.canUseSession(id)) {
+      return
+    }
     setPicking(false)
     actions.begin(id)
   }
@@ -295,7 +298,7 @@ function DesignEditor({ model, draft }: { model: InvestmentModel; draft: Design 
                   {index
                     ? t('investment.proposed', 'Proposed')
                     : t('investment.current', 'Current')}{' '}
-                  · v{history.length + index}
+                  · {t('investment.version', 'v{{number}}', { number: history.length + index })}
                 </h3>
                 <p>{summary(t, config)}</p>
                 {knowledgeViews.map((view) => (

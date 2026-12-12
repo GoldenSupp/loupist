@@ -1,5 +1,6 @@
 {
   "investment": {
+    "version": "v{{number}}",
     "invest": "Investing",
     "setup": "Investment setup",
     "watch": "Watchlist",
