@@ -69,7 +69,14 @@ export function classifyRuntimeLongPoll(request: RpcRequest): RuntimeLongPollCla
   if (request.method === 'terminal.wait') {
     return 'wait'
   }
-  if (request.method === 'agent.wait') {
+  if (
+    request.method === 'agent.wait' ||
+    (request.method === 'aie.execution' &&
+      typeof request.params === 'object' &&
+      request.params !== null &&
+      'action' in request.params &&
+      request.params.action === 'wait')
+  ) {
     return 'agent-wait'
   }
   // Prompt submission waits for lifecycle verification; keep the socket alive.

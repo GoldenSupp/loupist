@@ -1,0 +1,220 @@
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { hardenExistingSecureFile } from '../../shared/secure-storage/secure-file'
+import { structuredAgentSessionPayloadFingerprint } from '../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
+import type { ExecutionRequest } from '../../shared/rpc-contract/aie-execution-params'
+import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
+import { readCallerStoreInstallationId } from '../runtime/hosts/platform-probe/host-descriptor'
+import { admissionFence } from '../runtime/agent-conversations/agent-conversation-wait-verdict'
+import { observeStructuredSend } from '../native-chat/agent-session-wire/delivery/structured-agent-session-send-observation'
+import { sendAgentTurn } from '../runtime/orchestration/turn-delivery/send-agent-turn'
+import { resolveLineageRunningSession } from '../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
+import type { RpcContext } from '../runtime/rpc/core'
+import { rpcCallerOperationKey } from '../runtime/rpc/callers/rpc-caller-identity'
+import {
+  requireInstalledStructuredHost,
+  requireStructuredSessionHost
+} from '../runtime/rpc/methods/structured-sessions/creation/structured-agent-session-gate'
+import { key, owner, requireThat } from './contract'
+import { Receipts } from './receipts'
+import { execute, type ExecutionHost } from './invocation'
+
+function caller(ctx: RpcContext) {
+  ctx.signal?.throwIfAborted()
+  const { caller, callerScope } = ctx
+  requireThat(
+    !ctx.plugin &&
+      caller &&
+      ((caller.kind === 'local-cli' && (!callerScope || callerScope.kind === 'owner')) ||
+        (caller.kind === 'paired-device' &&
+          caller.agent &&
+          callerScope?.kind === 'runtime-paired' &&
+          ctx.clientKind === 'runtime' &&
+          ctx.pairedDeviceId === caller.deviceId &&
+          ctx.authenticatedCallerFingerprint)),
+    'denied'
+  )
+  return key(
+    'caller',
+    caller.kind,
+    rpcCallerOperationKey(caller),
+    ctx.authenticatedCallerFingerprint
+  )
+}
+
+async function workspaceProject(ctx: RpcContext, workspaceId: string) {
+  const workspace = await ctx.runtime.resolveTerminalWorkspaceLaunchScope(
+    'id:' + workspaceId,
+    undefined,
+    { readOnly: true }
+  )
+  requireThat(workspace.id === workspaceId && !workspace.connectionId, 'denied')
+  const { repo, folderWorkspace } = workspace
+  return () => {
+    const catalog = ctx.runtime.requireStore()
+    if (folderWorkspace) {
+      const current = catalog.getFolderWorkspace?.(folderWorkspace.id)
+      requireThat(
+        current &&
+          !current.isArchived &&
+          !current.connectionId &&
+          current.folderPath === folderWorkspace.folderPath &&
+          (!current.executionHostId || current.executionHostId === 'local'),
+        'denied'
+      )
+      return current.projectId ?? current.projectGroupId
+    }
+    requireThat(repo && catalog.getRepoForHost?.(repo.id, 'local')?.path === repo.path, 'denied')
+    const setups = catalog
+      .getProjectHostSetups?.()
+      .filter((s) => s.hostId === 'local' && s.repoId === repo.id && s.path === repo.path)
+    requireThat(setups?.length === 1 && setups[0]?.setupState === 'ready', 'unavailable')
+    return setups[0].projectId
+  }
+}
+
+export async function executeNative(ctx: RpcContext, request: ExecutionRequest) {
+  const { sessionId, workspaceId } = request
+  const identity = caller(ctx)
+  requireThat(!sessionId.startsWith('bot-group-'), 'denied')
+  const host = await requireInstalledStructuredHost(ctx, sessionId)
+  const store = host.deps.store
+  requireThat(store.getConversation(sessionId)?.location.workspaceId === workspaceId, 'denied')
+  const directory = ctx.runtime.requireStore().getProfileStorageDirectory?.()
+  requireThat(directory, 'unavailable')
+  const hostId = await readCallerStoreInstallationId(
+    ctx.runtime.getRuntimeId(),
+    getCanonicalUserDataPath()
+  )
+  requireThat(hostId, 'unavailable')
+  const currentProject = await workspaceProject(ctx, workspaceId)
+  const projectId = currentProject()
+  requireThat(projectId, 'denied')
+  const principal = {
+    hostId,
+    workspaceId,
+    projectId,
+    viewerId: key('viewer', directory, identity),
+    callerKey: identity
+  }
+  const callerKey = 'aie:' + key('operation', owner(principal))
+  const check = () => {
+    requireThat(
+      caller(ctx) === identity &&
+        directory === ctx.runtime.requireStore().getProfileStorageDirectory?.() &&
+        currentProject() === projectId &&
+        host === requireStructuredSessionHost(ctx, sessionId) &&
+        !store.isSessionUnreadable(sessionId) &&
+        !store.readOnly &&
+        host.deps.sessionMembershipCurrent?.(sessionId) !== false,
+      'denied'
+    )
+    const active = resolveLineageRunningSession({ getRecord: store.getConversation }, sessionId)
+    requireThat(
+      active.kind === 'here' &&
+        active.sessionId === sessionId &&
+        active.record.location.workspaceId === workspaceId,
+      'stale'
+    )
+    const record = store.requireWritableRecord(sessionId)
+    requireThat(
+      record.provider === active.record.provider &&
+        record.provider === host.sessionAgent(sessionId) &&
+        host.deps.agents.capabilities(record.provider),
+      'unavailable'
+    )
+    return { agent: record.provider, fence: record.lease.runtimeFence }
+  }
+  check()
+  const port: ExecutionHost = {
+    principal,
+    sessionId,
+    check,
+    epoch: async () => {
+      check()
+      return (await (await host.journalReads(sessionId)).cursor()).epoch
+    },
+    submit: async ({ chat }, body, admitting) => {
+      const result = await sendAgentTurn({
+        kind: 'structured-session',
+        host,
+        sessionId,
+        callerKey,
+        admissionOnly: true,
+        turn: {
+          body,
+          operationId: chat.operationId,
+          expectedRuntimeFence: chat.fence,
+          expectedEpoch: chat.epoch,
+          delivery: 'queue',
+          beforeRun: admitting,
+          admitting
+        }
+      })
+      if (result.kind === 'refused') {
+        return [
+          'agent_session_operation_unknown',
+          'agent_session_ownership_unknown',
+          'agent_session_journal_unreadable',
+          'agent_session_owner_restart_failed'
+        ].includes(result.refusal.code)
+          ? 'unknown'
+          : 'failed'
+      }
+      requireThat(
+        result.clientMessageId === chat.operationId &&
+          result.commandFingerprint === chat.commandFingerprint,
+        'mismatch'
+      )
+      return result.kind === 'queued' ? 'queued' : 'submitted'
+    },
+    observe: async ({ chat }) => {
+      check()
+      if (await admissionFence(store, chat, callerKey, ctx.signal)) {
+        return null
+      }
+      return observeStructuredSend(
+        host,
+        { sessionId, clientMessageId: chat.operationId },
+        { throughAnchoredTurns: true, withoutToolOutput: true },
+        { signal: ctx.signal }
+      )
+    },
+    wait: async ({ chat }, timeoutMs) => {
+      const { watchAgentSend } =
+        await import('../runtime/agent-conversations/agent-conversation-wait')
+      await watchAgentSend(host, chat, callerKey, timeoutMs, ctx.signal)
+      check()
+    },
+    cancel: async (run, turnId, operationId) => {
+      const fence = check().fence
+      requireThat(fence === run.binding?.fence, 'stale')
+      await host.cancel(
+        { callerKey },
+        {
+          turnId,
+          envelope: {
+            sessionId,
+            clientOperationId: operationId,
+            expectedRuntimeFence: fence,
+            payloadFingerprint: structuredAgentSessionPayloadFingerprint({
+              method: 'agentSession.cancel',
+              sessionId,
+              fields: { turnId }
+            })
+          }
+        }
+      )
+    }
+  }
+  const base = join(directory, 'aie')
+  mkdirSync(base, { recursive: true, mode: 0o700 })
+  const path = join(base, 'execution-v1.sqlite')
+  const receipts = new Receipts(path)
+  try {
+    hardenExistingSecureFile(path)
+    return await execute(port, receipts, request)
+  } finally {
+    receipts.close()
+  }
+}
