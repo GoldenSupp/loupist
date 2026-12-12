@@ -1,11 +1,19 @@
+# Loupist
+
+Loupist is a local desktop fork of Orca. Keep upstream credit, license notices and compatibility identifiers intact. Treat `upstream` as read-only history. There is no default publication target. Keep work local unless a destination and action are explicitly authorized.
+
+Check `git status -sb` and `git rev-parse HEAD` against the assigned worktree and base. Parallel branches may have different starting commits and files. Read any nested `AGENTS.md` files that apply before editing.
+
 # Never steal focus
 
 - Run tests and agent-launched apps with `ORCA_BACKGROUND_LAUNCH=1`. Never show, focus or activate windows on the user's desktop; use CDP screenshots of hidden renderers.
 
 # Checks
 
-- Gate: `pnpm check:changed` runs format, lint, typecheck and the tests your change affects. Run it once when done. Never `--no-verify`.
-- **While iterating**: run only what you touched: `pnpm test <file.test.ts> --maxWorkers=2`, `pnpm tc:node|tc:web|tc:cli`, `pnpm exec oxlint <files>`, `pnpm exec oxfmt --write <files>`. Transitive tests and the full suite are CI's job ([details](.github/CONTRIBUTING.md#targeting-local-tests)).
+- Run `pnpm check:changed --base=<verified-commit>` once when done. It selects format, lint, typechecks and tests by path. [Verify the base first](.github/CONTRIBUTING.md#local-checks). An invalid ref can silently fall back to upstream history. Never `--no-verify`.
+- While iterating, run only what you touched. Use `pnpm test <file.test.ts> --maxWorkers=2`, one of `pnpm tc:node`, `pnpm tc:web` or `pnpm tc:cli`, `pnpm exec oxlint <files>` or `pnpm exec oxfmt --write <files>`. Leave transitive tests and the full suite to CI. See [scoped examples](.github/CONTRIBUTING.md#targeting-local-tests).
+- For changes under `crates/aie-knowledge/` on branches that contain it, also run the [Cargo checks](.github/CONTRIBUTING.md#rust-knowledge-store). The gate does not run them.
+- Edit generator inputs and use the matching scripts in [package.json](package.json), e.g. `pnpm generate:rpc-params-catalog` followed by `pnpm verify:rpc-params-catalog`. Review the generated diff.
 
 # Repo Rules
 
@@ -21,7 +29,8 @@ All UI work — layout, color, typography, spacing, component selection, UX beha
 - Never steal monitor focus or reveal test windows: no `show()`, `showInactive()`, `bringToFront()`, `app.focus()`, or OS activation. Use CDP screenshots of hidden renderers.
 - Keep native-focus and visible-window tests paused on the user's desktop; run them on an isolated display or CI.
 - Rebuild modified launch-policy code before running an app (stale build wrappers are not safe).
-- Use the `$electron` skill and Playwright CDP for rendered Orca UI checks. Do not use computer-use for Orca UI validation.
+- [Loupist launch gates](src/shared/app-lifecycle/identity/aie-product.json) currently disable native launch, global CLI registration, updates, hosted services and the mobile companion. Keep profiles, sockets and credentials isolated from Orca and other Loupist installs. Use only disposable test profiles and synthetic data. Never assume a relay or phone is available.
+- Defer native checks while launch is blocked. Once permitted, use the `$electron` skill and Playwright CDP for rendered Loupist UI checks. Do not use computer-use for UI validation.
 - Rendered UI E2E checks need an explicit, reproducible viewport and state.
 - Screenshot presentational components without Electron: `pnpm fixtures:shot <id>` ([fixtures](docs/agents-md-refs/component-fixtures.md)).
 - Screenshots/GIFs: dev build with seeded data, fixtures or mockups only; never real data.
