@@ -1,0 +1,120 @@
+import {
+  requestFor,
+  responseJobs,
+  validateJob,
+  type OpenFigiTransport,
+  type NormalizedQuery
+} from './openfigi'
+import { freshMs, missMs, fromProvider, type AssetLookup } from './evidence'
+import type { AssetStore, CacheKey, Update } from './store'
+
+export type Item = { query: NormalizedQuery; key: CacheKey; expected: number; local: AssetLookup }
+export type Check = { signal: AbortSignal; verify: () => void }
+
+export class OpenFigiRefresh {
+  private readonly cooldown = new Map<string, number>()
+
+  constructor(
+    private readonly store: AssetStore,
+    private readonly transport: OpenFigiTransport | undefined,
+    private readonly now: () => number
+  ) {}
+
+  async fetch(items: Item[], check: Check, atomic: boolean): Promise<AssetLookup[]> {
+    const queries = items.map((i) => i.query)
+    const request = requestFor(queries)
+    const fallback = ({ local }: Item) =>
+      local.status === 'candidates' ? local.evidence : local.lastKnown
+    const failed = (
+      reason: Extract<AssetLookup, { status: 'pending' }>['reason'],
+      retryAt?: number
+    ) =>
+      items.map((item): AssetLookup => ({
+        status: 'pending',
+        reason,
+        retryAt,
+        lastKnown: fallback(item)
+      }))
+    const { transport } = this
+    if (!transport) {
+      return failed('offline')
+    }
+    const until = this.cooldown.get(request.url)
+    if (until && until > this.now()) {
+      return failed('rate-limit', until)
+    }
+    const signal = AbortSignal.any([check.signal, AbortSignal.timeout(20_000)])
+    check.verify()
+    let response: Awaited<ReturnType<OpenFigiTransport>>
+    try {
+      response = await transport(request, signal)
+      signal.throwIfAborted()
+    } catch {
+      check.verify()
+      return failed('transport')
+    }
+    check.verify()
+    const at = this.now()
+    if (response.status === 429) {
+      const delay = response.retryAfterMs
+      const retryAt = Math.max(
+        this.cooldown.get(request.url) ?? 0,
+        at + (delay !== undefined && Number.isFinite(delay) && delay >= 0 ? delay : 60_000)
+      )
+      this.cooldown.set(request.url, retryAt)
+      return failed('rate-limit', retryAt)
+    }
+    if (response.status !== 200) {
+      return failed('transport')
+    }
+    const jobs = responseJobs(response.body, queries)
+    const outcomes = items.map((item, i) => validateJob(item.query, jobs[i]))
+    const update = (item: Item, i: number, kind: 'candidates' | 'miss'): Update => ({
+      query: item.key.query,
+      expected: item.expected,
+      observation: {
+        kind,
+        raw: JSON.stringify(jobs[i]),
+        at,
+        until: at + (kind === 'miss' ? missMs : freshMs)
+      }
+    })
+    const persist = (updates: Update[]) => {
+      check.verify()
+      return this.store.request({ op: 'append', scope: items[0].key.scope, updates }, check.signal)
+    }
+    if (atomic) {
+      const complete = outcomes.filter((result) => result?.kind === 'candidates')
+      if (complete.length !== items.length || complete.some((result) => result.partial)) {
+        return failed('incomplete-snapshot')
+      }
+      const { rows } = await persist(items.map((item, i) => update(item, i, 'candidates')))
+      if (rows.length !== items.length) {
+        return items.map(() => ({ status: 'pending', reason: 'superseded' }))
+      }
+      return rows.map((row, i) => fromProvider(complete[i], at, row.revision))
+    }
+    return Promise.all(
+      items.map(async (item, i): Promise<AssetLookup> => {
+        const result = outcomes[i]
+        const lastKnown = fallback(item)
+        if (!result) {
+          return { status: 'pending', reason: 'invalid-response', lastKnown }
+        }
+        if (
+          result.kind === 'candidates' &&
+          (result.damaged || (result.partial && lastKnown && !lastKnown.partial))
+        ) {
+          return fromProvider(result, at, null)
+        }
+        const {
+          rows: [row]
+        } = await persist([update(item, i, result.kind)])
+        if (!row) {
+          return { status: 'pending', reason: 'superseded' }
+        }
+        return fromProvider(result, at, row.revision, lastKnown)
+      })
+    )
+  }
+}

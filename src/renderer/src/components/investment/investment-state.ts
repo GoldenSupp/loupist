@@ -1,4 +1,5 @@
 import { createStore } from 'zustand/vanilla'
+import type { CatalogAsset } from '../../../../shared/asset-catalog'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 
@@ -40,7 +41,7 @@ export type Design = {
   references: Reference[]
   review?: { revision: number; proposal: Configuration }
 }
-export type Asset = { name: string; market: string; currency: string }
+export type Asset = { name: string; market: string; currency: string; candidate?: CatalogAsset }
 export type Workspace = {
   selected: string | null
   editing: boolean

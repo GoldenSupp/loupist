@@ -4,7 +4,8 @@ Open Investing under the active project or standalone bot. Setup can start from 
 
 ## State boundaries
 
-- A viewer, execution host and project or bot own the applied definition history and manual watchlist in one renderer. A folder or repository without a project uses its own identity. A workspace and its instance isolate pinned definitions, input and session drafts. Direct edits have a separate draft.
+- A viewer, execution host and project or bot own the applied definition history and watchlist in one renderer. A folder or repository without a project uses its own identity. A workspace and its instance isolate pinned definitions, input and session drafts. Direct edits have a separate draft.
+- Watchlist search uses only the local OpenFIGI catalog. Selecting a candidate keeps the user's original fields. Adding a row always creates a new row ID. The candidate conveys no ownership or trading venue. Only the public reference enters the chat preview, and appending it requires a separate action.
 - Normal workspace tabs carry the investment view identity. Reloading the renderer loses investment content. Existing Orca chat drafts follow Orca's own lifetime after explicit append.
 - Applying a preview checks the draft and base revision. Only reviewed definitions become visible to sibling workspaces. Disabling a view retains the prior definition. Chat questions, excerpts, references and portfolio statements stay private to the draft.
 - A local citation identifies a definition and revision. External references require a matching live session grant. Aborting it drops affected references and pending reviews while preserving authored text. No service currently supplies these grants.
