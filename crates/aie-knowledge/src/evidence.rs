@@ -199,7 +199,7 @@ impl Session<'_> {
         Ok(epoch)
     }
 
-    fn resolve(&self, pin: &Pin) -> Result<String> {
+    pub(crate) fn resolve(&self, pin: &Pin) -> Result<String> {
         if self.current_grant(pin)? != pin.grant_epoch {
             return Err(Error::Denied);
         }
@@ -236,14 +236,18 @@ impl Session<'_> {
         Ok(selected.to_owned())
     }
 
+    pub(crate) fn resolve_shared(&self, pin: &mut Pin) -> Result<String> {
+        pin.grant_epoch = self.current_grant(pin)?;
+        self.read_acquisition(pin)
+    }
+
     /// Project only the in-memory copy of a published revision onto the reader's grants.
     pub(crate) fn authorize_shared_pins(&self, pins: &mut [Pin]) -> Result<()> {
         if pins.len() > MAX_PINS {
             return Err(Error::Invalid);
         }
         for pin in pins {
-            pin.grant_epoch = self.current_grant(pin)?;
-            self.read_acquisition(pin)?;
+            self.resolve_shared(pin)?;
         }
         Ok(())
     }

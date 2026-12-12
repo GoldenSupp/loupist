@@ -18,3 +18,32 @@ One local SQLite file belongs to the host's private profile. The host opens it w
 5. Retry a lost response with the identical mutation or retrieve `receipt` under the original principal. Reusing a request ID with changed input conflicts. Use `resolve` to open pinned evidence. A rollback to revision zero clears configuration. All rollbacks append a reviewed successor and leave permissions and tombstones untouched.
 
 The v1 fingerprint is SHA-256 over compact UTF-8 JSON of `["aie.knowledge.v1", domain, input]` in the declared Rust field order. Text and line endings are preserved. Hosts should forward the returned digest unchanged. The SQLite application ID identifies the compatible schema family. Only additive migrations may preserve it.
+
+## Optional identities and observations
+
+Schema 2 adds empty tables. These operations work in blank and off scopes without enabling any definition, jobs or provider. Only a trusted host acting for a user may register a record. The host must establish authorship, permission to retain the full capture, the complete original record boundary and the user's intended operation before constructing `VerifiedOriginal`. The library checks the exact selected UTF-8 bytes and decodes one strict typed v1 JSON record. It cannot establish origin from shape or hashes. Keep excerpts, transformed data and ambiguous mappings as references outside this API.
+
+- Allocate global asset IDs in the host's identity map as 32 lowercase hexadecimal digits. Keep allocation and reuse decisions off tool channels. `register_asset` binds an immutable identity digest to each host and ID. Every scope registers its own authorized original. A label or ticker never chooses an ID. `asset_candidates` returns authorized exact spelling matches in stable ID order, including multiple candidates. Timestamps filter identifier and listing validity. Register the issuer before its securities and securities before their listings. Security links preserve the supplied relation and underlying ID. Link paths are limited to eight edges.
+- `review_identity` records a user-reviewed merge or split for a pair of the same kind. `identity_history` keeps both originals and the decisions accessible under current grants. No operation redirects IDs, coalesces evidence or modifies another scope.
+- `record_observation` accepts a caller-selected stream and expected revision. Use zero for a new witness. A correction appends to the expected head, requires a new original, preserves all measurement dimensions and cannot move publication backward. Use separate streams for contrary witnesses. Exact retries return the existing revision. One selected record cannot count twice via another route or surrounding whitespace.
+- Times are UTC microseconds since the Unix epoch. Validity and effective periods include the start and exclude the end. `observation_as_of` selects by effective instant and inclusive local recording cutoff. `observation_history` returns the authorized prefix through that cutoff. The store orders recording times strictly within a stream. Every contributing original and asset dependency must still resolve. A revoked or deleted correction blocks the affected result without falling back to an older reading.
+
+An observation preserves decimal text and a fractional digit count. A leading minus is allowed. Exponents, JSON numeric amounts and mismatched scales are rejected. The limit is 128 digits. Supply `"nonMonetary"` or an explicit three-letter uppercase currency code. Units and dimensions carry no implicit conversions.
+
+```json
+{
+  "version": 1,
+  "measurement": {
+    "assetId": "105b062aeb6142f2917d0824b082b094",
+    "metric": "cost",
+    "startUs": 100,
+    "endUs": 200,
+    "basis": "survey",
+    "measurementScope": "main site",
+    "unit": "per box",
+    "denomination": { "currency": "EUR" }
+  },
+  "value": { "value": "10.5000", "scale": 4 },
+  "complete": true
+}
+```

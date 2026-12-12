@@ -46,6 +46,9 @@ impl Store {
             (0x41494531, 1..) => (),
             _ => return Err(Error::Unsupported),
         }
+        if version < 2 {
+            tx.execute_batch(include_str!("../migrations/0002.sql"))?;
+        }
         tx.commit()?;
         Ok(Self { db })
     }

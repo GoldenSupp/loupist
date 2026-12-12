@@ -3,6 +3,7 @@ use rusqlite::Connection;
 use serde_json::json;
 use tempfile::TempDir;
 
+mod assets;
 mod evidence;
 mod recovery;
 

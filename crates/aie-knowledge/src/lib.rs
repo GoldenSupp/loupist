@@ -3,13 +3,21 @@
 //! Local AIE setup store. The host supplies authenticated context, grants, the private
 //! database path, verified source bindings and user decisions outside request JSON.
 
+mod assets;
 mod config;
 mod evidence;
+mod identity_review;
+mod observations;
+mod records;
 mod scope;
 mod store;
 
+pub use assets::*;
 pub use config::*;
 pub use evidence::{ObjectRef, Pin, Selection};
+pub use identity_review::{IdentityDecision, IdentityReview, ReviewEntry};
+pub use observations::*;
+pub use records::{Original, VerifiedOriginal};
 pub use scope::{Actor, Context, Owner, Scope};
 pub use store::Store;
 
