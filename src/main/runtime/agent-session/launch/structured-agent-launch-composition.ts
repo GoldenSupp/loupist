@@ -1,6 +1,7 @@
 // Compose shared admission, cwd, environment, visuals and child sealing; agent parts add only agent-specific inputs and never set cwd/sealed env.
 
 import { toolFreeSession, type ReadOnlySessionMode } from '../../../bots/bot-look-around-policy'
+import { sessionToolSources } from '../../../loupist/obsidian/session-launch'
 import { SessionMcpTools } from '../../../mcp-servers/session-mcp-tools'
 import {
   pinProviderRelayFront,
@@ -345,9 +346,7 @@ export function structuredAgentLaunchSources(
       ? { resolveInstructions: deps.resolveSessionInstructions }
       : {}),
     ...(deps.readOnlySession ? { readOnlySession: deps.readOnlySession } : {}),
-    ...(deps.resolveSessionToolServers
-      ? { resolveToolServers: deps.resolveSessionToolServers }
-      : {}),
+    ...sessionToolSources(context),
     ...(deps.prepareSessionLaunch ? { prepareLaunch: deps.prepareSessionLaunch } : {}),
     ...(deps.resolveSessionLinkedSkills
       ? { resolveLinkedSkills: deps.resolveSessionLinkedSkills }

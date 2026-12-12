@@ -6,6 +6,7 @@ import type {
 } from '../../shared/agent-session/options/protocol/agent-session-mcp'
 import { BoundedMap } from '../../shared/collections/bounded-map'
 import { ORCA_MCP_SOURCE } from '../../shared/agent-session/view/agent-session-mcp-server-presentation'
+import { takeObsidianBinding } from '../loupist/obsidian/session-launch'
 import type { SessionMcpTools } from './session-mcp-tools'
 import { agentOwnMcpConfig } from './agent-own-mcp-server-names'
 import { SIGN_IN_NEEDED } from '../bots/tool-relay/bot-tool-relay-sign-in-answer'
@@ -74,7 +75,12 @@ export async function deliverHostMcpServers(
       `[mcp-servers] ${agent}'s own settings already have ${shadowed.join(', ')}; this session uses those instead of Orca's`
     )
   }
-  delivered.set(sessionId, new Set([...kept.hostNames, ...bridged]))
+  const receipt = new Set([...kept.hostNames, ...bridged])
+  delivered.set(sessionId, receipt)
+  const bind = takeObsidianBinding(tools)
+  if (bind) {
+    await bind(sessionId, kept.hostNames, () => sessionHostMcpDelivered(sessionId) === receipt)
+  }
   return kept
 }
 
