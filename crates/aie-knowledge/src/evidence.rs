@@ -1,0 +1,235 @@
+use crate::{digest, fingerprint, id, json, scope::Session, Context, Error, Result, Scope, Store};
+use rusqlite::{
+    params, OptionalExtension,
+    TransactionBehavior::{Deferred, Immediate},
+};
+use serde::{Deserialize, Serialize};
+
+const MAX_BYTES: usize = 256 * 1024;
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ObjectRef {
+    pub source_id: String,
+    pub object_id: String,
+    pub revision: String,
+    pub representation: String,
+}
+
+impl ObjectRef {
+    fn key(&self, host: &str) -> Result<String> {
+        for part in [
+            host,
+            &self.source_id,
+            &self.object_id,
+            &self.revision,
+            &self.representation,
+        ] {
+            id(part)?;
+        }
+        json(&(host, self))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Selection {
+    pub start: u32,
+    pub end: u32,
+}
+
+impl Selection {
+    fn select(self, bytes: &[u8]) -> Result<&str> {
+        if bytes.len() > MAX_BYTES || self.start >= self.end {
+            return Err(Error::Invalid);
+        }
+        std::str::from_utf8(bytes)
+            .ok()
+            .and_then(|s| s.get(self.start as usize..self.end as usize))
+            .ok_or(Error::Invalid)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Pin {
+    pub object: ObjectRef,
+    pub route_id: String,
+    pub binding: String,
+    pub grant_epoch: i64,
+    pub digest: String,
+    pub selection: Selection,
+    pub selected_digest: String,
+}
+
+impl Store {
+    /// The host verifies source equivalence before binding. None unlinks just this route.
+    pub fn bind_route(&mut self, scope: &Scope, route: &str, source: Option<&str>) -> Result<()> {
+        id(route)?;
+        if let Some(source) = source {
+            id(source)?;
+        }
+        self.db.execute(
+            "INSERT INTO binding (scope,route,generation,source) VALUES (?1,?2,1,?3)
+             ON CONFLICT(scope,route) DO UPDATE SET generation=generation+1, source=?3
+             WHERE source IS NOT ?3",
+            params![scope.key()?, route, source],
+        )?;
+        Ok(())
+    }
+
+    /// Host-only grant for this viewer, route and verified source.
+    pub fn set_route_access(
+        &mut self,
+        ctx: &Context,
+        route: &str,
+        source: &str,
+        enabled: bool,
+    ) -> Result<()> {
+        id(route)?;
+        id(source)?;
+        self.transaction(ctx, Immediate, |s| {
+            let generation: i64 =
+                s.db.query_row(
+                    "SELECT generation FROM binding WHERE scope=? AND route=? AND source=?",
+                    params![s.scope, route, source],
+                    |row| row.get(0),
+                )
+                .optional()?
+                .ok_or(Error::Denied)?;
+            s.db.execute(
+                "INSERT INTO route_access (scope,route,viewer,generation,scope_epoch,epoch,enabled)
+                 VALUES (?1,?2,?3,?4,?5,1,?6)
+                 ON CONFLICT(scope,route,viewer) DO UPDATE SET
+                 generation=?4, scope_epoch=?5, epoch=epoch+1, enabled=?6
+                 WHERE generation!=?4 OR scope_epoch!=?5 OR enabled!=?6",
+                params![s.scope, route, ctx.viewer_id, generation, s.epoch, enabled],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// Host-only capture of explicitly permitted, bounded local UTF-8 bytes.
+    pub fn capture(
+        &mut self,
+        ctx: &Context,
+        route: &str,
+        object: ObjectRef,
+        bytes: &[u8],
+        selection: Selection,
+    ) -> Result<Pin> {
+        self.transaction(ctx, Immediate, |s| {
+            let key = object.key(&ctx.scope.host_id)?;
+            let (binding, grant_epoch) = s.route(route, &object.source_id)?;
+            let selected_digest = digest(selection.select(bytes)?.as_bytes());
+            let hash = digest(bytes);
+            s.db.execute(
+                "INSERT INTO passage (object_key,digest,payload) VALUES (?,?,?)
+                 ON CONFLICT(object_key) DO NOTHING",
+                params![key, hash, bytes],
+            )?;
+            let (prior, gone): (String, bool) = s.db.query_row(
+                "SELECT digest, payload IS NULL FROM passage WHERE object_key=?",
+                [&key],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )?;
+            if gone {
+                return Err(Error::Unavailable);
+            }
+            if prior != hash {
+                return Err(Error::Divergent);
+            }
+            s.db.execute(
+                "INSERT INTO acquisition (scope,route,viewer,epoch,object_key)
+                 VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING",
+                params![s.scope, route, ctx.viewer_id, grant_epoch, key],
+            )?;
+            Ok(Pin {
+                object,
+                route_id: route.to_owned(),
+                binding,
+                grant_epoch,
+                digest: hash,
+                selection,
+                selected_digest,
+            })
+        })
+    }
+
+    /// Owner deletion affects every route to this immutable representation on the host.
+    pub fn remove_passage(&mut self, host: &str, object: &ObjectRef) -> Result<()> {
+        self.db.execute(
+            "UPDATE passage SET payload=NULL WHERE object_key=?",
+            [object.key(host)?],
+        )?;
+        Ok(())
+    }
+
+    pub fn resolve(&mut self, ctx: &Context, pin: &Pin) -> Result<String> {
+        self.transaction(ctx, Deferred, |s| s.resolve(pin))
+    }
+}
+
+impl Session<'_> {
+    fn route(&self, route: &str, source: &str) -> Result<(String, i64)> {
+        id(route)?;
+        let (generation, epoch): (i64, i64) = self
+            .db
+            .query_row(
+                "SELECT b.generation, a.epoch FROM route_access a
+             JOIN binding b USING(scope,route,generation)
+             WHERE scope=? AND route=? AND b.source=? AND a.viewer=?
+             AND a.scope_epoch=? AND a.enabled=1",
+                params![self.scope, route, source, self.ctx.viewer_id, self.epoch],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()?
+            .ok_or(Error::Denied)?;
+        let binding = fingerprint("binding", (&self.scope, route, generation, source))?;
+        Ok((binding, epoch))
+    }
+
+    fn resolve(&self, pin: &Pin) -> Result<String> {
+        let key = pin.object.key(&self.ctx.scope.host_id)?;
+        let (binding, epoch) = self.route(&pin.route_id, &pin.object.source_id)?;
+        if binding != pin.binding || epoch != pin.grant_epoch {
+            return Err(Error::Denied);
+        }
+        let bytes: Vec<u8> = self
+            .db
+            .query_row(
+                "SELECT payload FROM acquisition JOIN passage USING(object_key)
+             WHERE scope=? AND route=? AND viewer=? AND epoch=? AND object_key=?
+             AND digest=? AND payload IS NOT NULL",
+                params![
+                    self.scope,
+                    pin.route_id,
+                    self.ctx.viewer_id,
+                    pin.grant_epoch,
+                    key,
+                    pin.digest
+                ],
+                |row| row.get(0),
+            )
+            .optional()?
+            .ok_or(Error::Unavailable)?;
+        if digest(&bytes) != pin.digest {
+            return Err(Error::Unavailable);
+        }
+        let selected = pin.selection.select(&bytes)?;
+        if digest(selected.as_bytes()) != pin.selected_digest {
+            return Err(Error::Unavailable);
+        }
+        Ok(selected.to_owned())
+    }
+
+    pub(crate) fn check_pins(&self, pins: &[Pin]) -> Result<()> {
+        if pins.len() > 16 {
+            return Err(Error::Invalid);
+        }
+        for pin in pins {
+            self.resolve(pin)?;
+        }
+        Ok(())
+    }
+}
