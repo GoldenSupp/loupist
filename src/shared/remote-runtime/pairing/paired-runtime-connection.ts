@@ -1,3 +1,4 @@
+import { requirePairingScope } from '../../app-lifecycle/identity/aie-mobile-companion'
 import type {
   PairedE2EEAuthCredential,
   PairedE2EEDeviceKeyCredential,
@@ -23,6 +24,7 @@ type OfferConnectionFields = Pick<
 export function pairedRuntimeConnectionFromOffer(
   offer: OfferConnectionFields
 ): PairedRuntimeConnection {
+  requirePairingScope(offer.scope ?? 'runtime')
   return {
     endpoint: offer.endpoint,
     hostPublicKeyB64: offer.publicKeyB64,

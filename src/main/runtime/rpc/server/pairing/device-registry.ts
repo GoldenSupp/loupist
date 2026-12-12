@@ -1,3 +1,8 @@
+import {
+  mobileCompanionEnabled,
+  pairingScopeEnabled,
+  requirePairingScope
+} from '../../../../../shared/app-lifecycle/identity/aie-mobile-companion'
 // Per-device revocable tokens isolate compromises; persist with hardened metadata-style permissions.
 import type { DeviceScope } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { mintTokenDevice } from './device-credential'
@@ -60,6 +65,7 @@ export class DeviceRegistry extends DeviceRegistrySightings {
     grants: readonly RuntimeDeviceGrant[],
     options: PendingOfferOptions
   ): TokenDeviceEntry {
+    requirePairingScope(scope)
     const entry = mintTokenDevice(name, scope, pairingReach, grants, options)
     const nextDevices = [...existingDevices, entry]
     // Credentials become valid only after durable persistence.
@@ -76,6 +82,7 @@ export class DeviceRegistry extends DeviceRegistrySightings {
     grants: readonly RuntimeDeviceGrant[] = [],
     options: PendingOfferOptions = {}
   ): TokenDeviceEntry {
+    requirePairingScope(scope)
     // Never show a QR for an offer an admin removed on disk.
     this.adoptExternalEdits({ fresh: true })
     // Relay-bound rows leave through the caller's discard, which queues the cloud revoke first.
@@ -125,6 +132,7 @@ export class DeviceRegistry extends DeviceRegistrySightings {
     grants: readonly RuntimeDeviceGrant[] = [],
     options: PendingOfferOptions = {}
   ): TokenDeviceEntry {
+    requirePairingScope(scope)
     // Authentication marks seen before child sync, so pending runtime offers cannot have children.
     const pending = new Set<DeviceEntry>(this.listPendingDevices(scope, options.createdByDeviceId))
     this.dropSessionTokens([...pending].map((d) => d.deviceId))
@@ -138,6 +146,7 @@ export class DeviceRegistry extends DeviceRegistrySightings {
     phones: readonly DelegatedPhone[],
     origin?: string
   ): DelegatedMobileDeviceEntry[] {
+    for (const phone of phones) requirePairingScope(phone.scope ?? 'mobile')
     // Plan over the file as it is: an unchanged child removed on disk would skip the save's merge.
     this.adoptExternalEdits({ fresh: true })
     const plan = planDelegatedMobileDevices(
@@ -202,6 +211,7 @@ export class DeviceRegistry extends DeviceRegistrySightings {
 
   setPushRegistration(deviceId: string, registration: MobilePushRegistration | null): boolean {
     return (
+      mobileCompanionEnabled &&
       this.getDevice(deviceId)?.scope === 'mobile' &&
       this.replaceRow(deviceId, (device) => withPushRegistration(device, registration))
     )
@@ -241,7 +251,9 @@ export class DeviceRegistry extends DeviceRegistrySightings {
     if (options.fresh) {
       this.adoptExternalEdits({ fresh: true })
     }
-    return this.devices
+    return mobileCompanionEnabled
+      ? this.devices
+      : this.devices.filter((device) => pairingScopeEnabled(device.scope))
   }
 
   validateToken(token: string): DeviceEntry | null {

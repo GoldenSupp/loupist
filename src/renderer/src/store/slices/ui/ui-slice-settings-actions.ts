@@ -1,3 +1,4 @@
+import { mobileCompanionEnabled } from '../../../../../shared/app-lifecycle/identity/aie-mobile-companion'
 import type { UISlice, UISliceGet, UISliceSet } from './ui-slice-contract'
 import { isSettingsNavigationTarget } from '../../../components/settings/navigation/settings-navigation-types'
 import { isFloatingWorkspaceInSettings } from '../../../../../shared/settings/floating-workspace-cohort'
@@ -27,7 +28,10 @@ export function createUiSettingsActions(set: UISliceSet, get: UISliceGet): Parti
         return
       }
       // New profiles never get this section, so a link to it falls back to the default section.
-      if (target.pane === 'floating-workspace' && !isFloatingWorkspaceInSettings(get().settings)) {
+      if (
+        (target.pane === 'mobile' && !mobileCompanionEnabled) ||
+        (target.pane === 'floating-workspace' && !isFloatingWorkspaceInSettings(get().settings))
+      ) {
         set({ settingsNavigationTarget: null })
         return
       }

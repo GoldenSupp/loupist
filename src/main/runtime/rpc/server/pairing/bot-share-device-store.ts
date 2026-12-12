@@ -1,3 +1,7 @@
+import {
+  pairingScopeEnabled,
+  requirePairingScope
+} from '../../../../../shared/app-lifecycle/identity/aie-mobile-companion'
 // Devices of teammates the owner shared one bot with: each signs in with its own device key and reaches
 // that bot's chats only. Kept apart from the device registry, which reads an unknown scope as a phone,
 // so an older build never sees these rows and refuses them.
@@ -134,6 +138,7 @@ export class BotShareDeviceStore {
     match: (device: BotShareDevice) => boolean,
     input: Omit<BotShareDevice, 'deviceId' | 'pairedAt'>
   ): Promise<{ device: BotShareDevice; added: boolean }> {
+    requirePairingScope(input.scope)
     let found: BotShareDevice | undefined
     let added: BotShareDevice | undefined
     await this.save((devices) => {
@@ -187,6 +192,7 @@ export class BotShareDeviceStore {
    *  leftover row (a revoke that failed or raced an accept) refuses every frame and reconnect. */
   private signsIn(device: BotShareDevice): boolean {
     return (
+      pairingScopeEnabled(device.scope) &&
       (device.parentDeviceId === undefined || this.get(device.parentDeviceId) !== null) &&
       this.granted(device)
     )

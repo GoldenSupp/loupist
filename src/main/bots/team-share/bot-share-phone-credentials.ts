@@ -1,3 +1,4 @@
+import { mobileCompanionEnabled } from '../../../shared/app-lifecycle/identity/aie-mobile-companion'
 // A teammate's phone's share credential on Orca Cloud: installed by hash before the phone gets its
 // grant, and removed when the phone loses its key. A removal the cloud didn't take waits in an outbox
 // and is tried again, as Relay credential revokes are; a hello that drops the share removes it too.
@@ -30,6 +31,7 @@ export async function installBotSharePhoneCredential(
   phone: BotSharePhoneCredential,
   credentialHash: string
 ): Promise<boolean> {
+  if (!mobileCompanionEnabled) return false
   const sent = cloud
     ? await cloud.call(
         shareDevicePath(phone.botId, phone.shareId, phone.deviceId),
@@ -73,6 +75,7 @@ export class BotSharePhoneCredentialOutbox {
 
   /** Queues the removal durably, then tries it at once. */
   async remove(phone: BotSharePhoneCredential): Promise<void> {
+    if (!mobileCompanionEnabled) return
     await this.load()
     await this.save((items) =>
       items.some((item) => item.deviceId === phone.deviceId) ? null : [...items, phone]
@@ -82,6 +85,7 @@ export class BotSharePhoneCredentialOutbox {
 
   /** Every queued removal the cloud has now taken is gone from the outbox. */
   drain(): Promise<void> {
+    if (!mobileCompanionEnabled) return Promise.resolve()
     if (this.draining) {
       this.drainAgain = true
       return this.draining

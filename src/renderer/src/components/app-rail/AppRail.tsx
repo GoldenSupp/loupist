@@ -1,3 +1,4 @@
+import { mobileCompanionEnabled } from '../../../../shared/app-lifecycle/identity/aie-mobile-companion'
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   Blocks,
@@ -272,7 +273,8 @@ export function AppRail({
   const shownDestinationSet = new Set<AppRailDestinationId>(shownDestinations)
   // Every page but Workspaces, in rail order, shown or not.
   const customizeRows: AppRailCustomizeRow[] = APP_RAIL_DESTINATION_IDS.filter(
-    (id) => id !== 'plugins' || !isWebClientLocation()
+    (id) =>
+      (id !== 'mobile' || mobileCompanionEnabled) && (id !== 'plugins' || !isWebClientLocation())
   ).map((id) => ({
     id,
     label: destinationLabel(id),

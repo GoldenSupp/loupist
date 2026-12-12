@@ -1,3 +1,7 @@
+import {
+  mobileCompanionEnabled,
+  requirePairingScope
+} from '../../../shared/app-lifecycle/identity/aie-mobile-companion'
 // This computer's phones and the agents shared with its account: a phone asks here for its own key to
 // one, which this computer asks the agent's host for over its own link. A phone unpaired here loses
 // those keys: each is ended on its host, retried until the host has.
@@ -88,6 +92,7 @@ export class SharedBotPhoneGrants {
     phoneDeviceId: string,
     params: SharedBotsPhoneProvisionParams
   ): Promise<SharedBotPhoneGrant> {
+    requirePairingScope('mobile')
     const entry = this.paired().find((candidate) => candidate.shareId === params.shareId)
     const hostKey = entry && sharedBotHostKey(entry)
     const origin = this.deps.origin()
@@ -154,6 +159,7 @@ export class SharedBotPhoneGrants {
 
   /** Ends each removed phone's key on the share's host while it is reached; kept for the next try. */
   async endRemoved(shareId: string): Promise<void> {
+    if (!mobileCompanionEnabled) return
     const entry = this.deps.store.get(shareId)
     const removed = entry?.phones.filter((phone) => phone.removed) ?? []
     if (!entry || removed.length === 0 || (await this.deps.reach(entry)) !== 'live') {

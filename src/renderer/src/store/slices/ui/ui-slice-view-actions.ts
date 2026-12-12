@@ -1,3 +1,4 @@
+import { mobileCompanionEnabled } from '../../../../../shared/app-lifecycle/identity/aie-mobile-companion'
 import type { UISlice, UISliceGet, UISliceSet } from './ui-slice-contract'
 import { rewindHistoryIndexPastView } from './workspace-navigation-history'
 import { isAutomationsHistoryEntry } from './automations-page-location'
@@ -135,12 +136,14 @@ export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<U
         activeView: state.previousViewBeforeArtifacts,
         worktreeNavHistoryIndex: rewindHistoryIndexPastView(state, 'artifacts')
       })),
-    openMobilePage: () =>
+    openMobilePage: () => {
+      if (!mobileCompanionEnabled) return
       set((state) => ({
         activeView: 'mobile',
         previousViewBeforeMobile:
           state.activeView === 'mobile' ? state.previousViewBeforeMobile : state.activeView
-      })),
+      }))
+    },
     closeMobilePage: () =>
       set((state) => ({
         activeView: state.previousViewBeforeMobile

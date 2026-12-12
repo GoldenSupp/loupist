@@ -1,3 +1,4 @@
+import { mobileCompanionEnabled } from '../../shared/app-lifecycle/identity/aie-mobile-companion'
 import { usesLegacyE2EE } from '../runtime/rpc/server/pairing/device-sighting'
 import { app, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
 import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
@@ -162,6 +163,7 @@ export function registerMobileHandlers(
   )
 
   ipc.handle('mobile:listDevices', () => {
+    if (!mobileCompanionEnabled) return { devices: [] }
     const registry = rpcServer.getDeviceRegistry()
     if (!registry) {
       return { devices: [] }
@@ -198,6 +200,7 @@ export function registerMobileHandlers(
   })
 
   ipc.handle('mobile:revokeDevice', async (_event, args: { deviceId: string }) => {
+    if (!mobileCompanionEnabled) return { revoked: false }
     const registry = rpcServer.getDeviceRegistry()
     if (!registry) {
       return { revoked: false }
@@ -230,12 +233,13 @@ export function registerMobileHandlers(
   })
 
   ipc.handle('mobile:getWindowsFirewallStatus', (_event, args?: { address?: string }) => {
+    if (!mobileCompanionEnabled) return { supported: false }
     const port = getWebSocketPort(rpcServer.getWebSocketEndpoint())
     return inspectWindowsMobileFirewall(port, args?.address, firewallEnvironment)
   })
 
   ipc.handle('mobile:repairWindowsFirewall', (event: IpcMainInvokeEvent) => {
-    if (!isWindowRenderer(event)) {
+    if (!mobileCompanionEnabled || !isWindowRenderer(event)) {
       return { ok: false as const, reason: 'unsupported' as const }
     }
     // Firewall repair derives privileged inputs from runtime state, never renderer payloads.
@@ -244,7 +248,11 @@ export function registerMobileHandlers(
   })
 
   ipc.handle('mobile:openWindowsNetworkSettings', async (event: IpcMainInvokeEvent) => {
-    if (!isWindowRenderer(event) || firewallEnvironment.platform !== 'win32') {
+    if (
+      !mobileCompanionEnabled ||
+      !isWindowRenderer(event) ||
+      firewallEnvironment.platform !== 'win32'
+    ) {
       return false
     }
     const openSettings =
@@ -256,7 +264,8 @@ export function registerMobileHandlers(
 
   ipc.handle(
     'mobile:getRelayStatus',
-    (): MobileRelayStatusDetail => dependencies.getRelayStatus?.() ?? { status: 'offline' }
+    (): MobileRelayStatusDetail =>
+      (mobileCompanionEnabled && dependencies.getRelayStatus?.()) || { status: 'offline' }
   )
 
   if (ipc === ipcMain) {

@@ -1,3 +1,4 @@
+import { mobileCompanionEnabled } from '../../../../../shared/app-lifecycle/identity/aie-mobile-companion'
 import { useAppStore } from '@/store'
 import { SharedLinksSettingsPane } from '../bots/SharedLinksSettingsPane'
 import { SessionHistorySettingsPane } from '../session-history/SessionHistorySettingsPane'
@@ -31,10 +32,7 @@ export function renderOrcaAccountSettingsSection(
       title={t('auto.components.settings.orcaAccount.title', 'Orca Account')}
       description={
         serverName === null
-          ? t(
-              'auto.components.settings.orcaAccount.description',
-              'Share work instantly and reach your desktop from Orca Mobile wherever you are.'
-            )
+          ? t('aie.settings.account.description', 'Manage your account and sharing preferences.')
           : t(
               'components.settings.orcaAccount.server.sectionDescription',
               'The Orca account {{host}} runs as, for its bots’ Slack, GitHub, Linear and webhooks.',
@@ -153,7 +151,7 @@ export function renderMobileSettingsSection(
 ): React.JSX.Element | null {
   const { model, navigation, view } = context
   const serverName = getSettingsHostServerName(model, t)
-  return model.showDesktopOnlySettings ? (
+  return mobileCompanionEnabled && model.showDesktopOnlySettings ? (
     <SettingsSection
       id="mobile"
       title={t('auto.components.settings.Settings.c40dadaac8', 'Mobile')}

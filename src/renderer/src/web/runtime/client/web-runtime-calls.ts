@@ -1,3 +1,4 @@
+import { checkCompanionRequest } from '../../../../../shared/app-lifecycle/identity/aie-mobile-companion'
 import {
   RuntimeConnectionChangedBeforeSendError,
   unwrapRuntimeRpcResult
@@ -45,6 +46,7 @@ export async function callRuntimeEnvelope<TResult = unknown>(
   timeoutMs?: number,
   responseTimeoutMs?: number
 ): Promise<RuntimeRpcResponse<TResult>> {
+  checkCompanionRequest(method, params)
   const environment = requireActiveEnvironment()
   if (manuallyDisconnectedEnvironmentIds.has(environment.id)) {
     return manuallyDisconnectedResponse(environment)
@@ -172,6 +174,7 @@ export async function callEnvironmentEnvelope<TResult = unknown>(
   forceStatusProbe?: true,
   callOptions?: { signal?: AbortSignal; onDispatched?: () => void; responseTimeoutMs?: number }
 ): Promise<RuntimeRpcResponse<TResult>> {
+  checkCompanionRequest(method, params)
   const environment = resolveEnvironment(selector)
   const assertPairing = () => assertEnvironmentPairing(selector, expectedEnvironmentPairingRevision)
   assertPairing()

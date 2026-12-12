@@ -1,3 +1,4 @@
+import { pairingScopeEnabled } from '../../app-lifecycle/identity/aie-mobile-companion'
 import {
   getPairingConnectionDependency,
   resolveEnvironmentFromStore
@@ -130,7 +131,7 @@ function saveEnvironmentFromPairingCode(
 
 export function parseRemotePairingCode(userDataPath: string, pairingCode: string): PairingOffer {
   const offer = parsePairingCode(pairingCode)
-  if (!offer) {
+  if (!offer || !pairingScopeEnabled(offer.scope ?? 'runtime')) {
     throw remoteServerPairingStoreError('invalidPairingCode')
   }
   // Why the key, not the address: a loopback or LAN address proves nothing either way.

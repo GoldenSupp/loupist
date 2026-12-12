@@ -6,6 +6,7 @@
   "profileLockFile": "loupist-aie.lock",
   "nativeLaunchEnabled": false,
   "globalCliEnabled": false,
+  "mobileCompanionEnabled": false,
   "updatesEnabled": false,
   "hostedServicesEnabled": false
 }

@@ -1,3 +1,4 @@
+import { mobileCompanionEnabled } from '../../../../../shared/app-lifecycle/identity/aie-mobile-companion'
 import type { z } from 'zod'
 import { createNotificationStreamFilter } from './notification-stream-policy'
 import { defineStreamingMethod, defineMethod, type RpcContext } from '../../core'
@@ -132,7 +133,7 @@ export const NOTIFICATION_METHODS = [
     params: NotificationRegisterPushParams,
     // Register only the transport-proven revocable mobile device; CLI/in-process callers have no device identity.
     handler: async (params, { runtime, clientKind, pairedDeviceId }) => {
-      if (clientKind !== 'mobile' || !pairedDeviceId) {
+      if (!mobileCompanionEnabled || clientKind !== 'mobile' || !pairedDeviceId) {
         return { registered: false, reason: 'not_mobile' }
       }
       // The paired identity is spread last so no parameter can ever override it.
@@ -145,7 +146,7 @@ export const NOTIFICATION_METHODS = [
     share: 'not-shared',
     params: null,
     handler: async (_params, { runtime, clientKind, pairedDeviceId }) => {
-      if (clientKind !== 'mobile' || !pairedDeviceId) {
+      if (!mobileCompanionEnabled || clientKind !== 'mobile' || !pairedDeviceId) {
         return { accepted: false, reason: 'not_registered' }
       }
       return await runtime.testMobilePushDevice(pairedDeviceId)
@@ -158,7 +159,7 @@ export const NOTIFICATION_METHODS = [
     params: null,
     // Durable gateway deletion lets unregister succeed even while the gateway is offline.
     handler: async (_params, { runtime, clientKind, pairedDeviceId }) => {
-      if (clientKind !== 'mobile' || !pairedDeviceId) {
+      if (!mobileCompanionEnabled || clientKind !== 'mobile' || !pairedDeviceId) {
         return { unregistered: false }
       }
       return await runtime.unregisterMobilePushDevice(pairedDeviceId)

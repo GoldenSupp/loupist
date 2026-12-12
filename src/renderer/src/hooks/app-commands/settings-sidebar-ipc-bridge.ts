@@ -1,3 +1,4 @@
+import { mobileCompanionEnabled } from '../../../../shared/app-lifecycle/identity/aie-mobile-companion'
 import { canShowRightSidebarForView } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
 import { tryFocusActiveBrowserAddressBar } from '@/components/browser-pane/assemble-chrome/address-bar/focus-active-browser-address-bar'
 import { runBuiltInOrReplacement } from '@/lib/plugins/commands/plugin-command-replacements'
@@ -31,7 +32,7 @@ export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): voi
       useAppStore.getState().openSettingsPage()
     })
   )
-  registerMobilePairingIpcBridge(unsubs)
+  if (mobileCompanionEnabled) registerMobilePairingIpcBridge(unsubs)
 
   const unsubscribeOpenSkillShare = window.api.ui.onOpenSkillShare?.((shareId) => {
     useAppStore.getState().openSkillShare(shareId)
@@ -90,16 +91,20 @@ export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): voi
         {
           id: 'unpaired-device-auth-failure',
           description: translate(
-            'auto.hooks.useIpcEvents.11992d0337',
-            'If this was your phone or another Orca client, re-pair it from Settings → Mobile.'
+            'aie.pairing.repair',
+            'If this was your client, pair it again in Settings → Remote Orca Servers.'
           ),
           // Why: main emits this recovery path once per session, so it must remain visible until acted on or dismissed.
           duration: Infinity,
           action: {
-            label: translate('auto.hooks.useIpcEvents.6573cfe955', 'Open Mobile Settings'),
+            label: translate('aie.pairing.openServers', 'Open server settings'),
             onClick: () => {
               const store = useAppStore.getState()
-              store.openSettingsTarget({ pane: 'mobile', repoId: null })
+              store.openSettingsTarget({
+                pane: 'servers',
+                sectionId: 'share-computer',
+                repoId: null
+              })
               store.openSettingsPage()
             }
           }
@@ -110,6 +115,7 @@ export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): voi
 
   unsubs.push(
     subscribeToDesktopPairingNotifications(window.api.mobile, (notification) => {
+      if (!mobileCompanionEnabled && notification.scope === 'mobile') return
       const store = useAppStore.getState()
       showDesktopPairingNotificationToast(notification, {
         openSettingsPage: store.openSettingsPage,

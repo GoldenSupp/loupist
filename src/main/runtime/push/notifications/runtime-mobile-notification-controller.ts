@@ -1,3 +1,4 @@
+import { mobileCompanionEnabled } from '../../../../shared/app-lifecycle/identity/aie-mobile-companion'
 import { agentSessionExecutionLocationsEqual } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import {
   NotificationAttentionReadFrontiers,
@@ -118,7 +119,7 @@ export class RuntimeMobileNotificationController {
   }
 
   setPushRegistrar(registrar: MobilePushRegistrar | null): void {
-    this.pushRegistrar = registrar
+    this.pushRegistrar = mobileCompanionEnabled ? registrar : null
   }
 
   async registerPushDevice(input: MobilePushRegisterInput): Promise<MobilePushRegisterResult> {

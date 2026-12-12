@@ -22,7 +22,7 @@ export function formatServeServiceInstall(result: Record<string, unknown>): stri
   }
   const cli = resolveInvokedCliCommand()
   lines.push(
-    `The service prints no pairing link. While it runs, pair a client with \`${cli} pair\`, or a phone with \`${cli} pair --mobile\`.`
+    `The service prints no pairing link. While it runs, pair a client with \`${cli} pair\`.`
   )
   return lines.join('\n')
 }

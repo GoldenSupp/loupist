@@ -1,3 +1,4 @@
+import { mobileCompanionEnabled } from '../../../shared/app-lifecycle/identity/aie-mobile-companion'
 import type { MobileRelayPairingProvider } from '../rpc/server/runtime-rpc-pairing-types'
 import type { DesktopRelayService } from './desktop-relay-service'
 
@@ -67,6 +68,7 @@ export function createDesktopRelayServiceInstaller(
     }
   }
   const ensure = (): Promise<boolean> => {
+    if (!mobileCompanionEnabled) return Promise.resolve(false)
     if (installed) {
       return Promise.resolve(true)
     }

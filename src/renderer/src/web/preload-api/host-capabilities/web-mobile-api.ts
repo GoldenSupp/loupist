@@ -1,3 +1,7 @@
+import {
+  mobileCompanionEnabled,
+  requirePairingScope
+} from '../../../../../shared/app-lifecycle/identity/aie-mobile-companion'
 import { translate } from '@/i18n/i18n'
 import { encodePairingQrDataUrl } from '@/lib/remote-pairing/pairing-qr-data-url'
 import type { PreloadApi } from '../../../../../preload/api-types'
@@ -20,6 +24,7 @@ function isRefusedBrowser(error: unknown): boolean {
 }
 
 const getPairingQR: MobileApi['getPairingQR'] = async (args) => {
+  requirePairingScope('mobile')
   let offer: PairedDesktopMobileOfferResult
   try {
     // The server advertises the address it listens on; a browser cannot pick another.
@@ -61,6 +66,7 @@ const getPairingQR: MobileApi['getPairingQR'] = async (args) => {
 
 // Only the phones this browser paired: the server lists a caller's own.
 const listDevices: MobileApi['listDevices'] = async () => {
+  if (!mobileCompanionEnabled) return { devices: [] }
   try {
     const { devices } = await callRuntimeResult<PairedDesktopListMobileResult>(
       PAIRED_DESKTOP_LIST_MOBILE_METHOD
@@ -72,6 +78,7 @@ const listDevices: MobileApi['listDevices'] = async () => {
 }
 
 const revokeDevice: MobileApi['revokeDevice'] = async ({ deviceId }) => {
+  requirePairingScope('mobile')
   const { status } = await callRuntimeResult<PairedDesktopRevokeMobileResult>(
     PAIRED_DESKTOP_REVOKE_MOBILE_METHOD,
     { deviceId }

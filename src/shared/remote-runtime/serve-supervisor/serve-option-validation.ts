@@ -1,3 +1,7 @@
+import {
+  mobileCompanionEnabled,
+  mobileUnavailable
+} from '../../app-lifecycle/identity/aie-mobile-companion'
 import { levenshtein } from '../../text/edit-distance'
 
 export type ServeOptionValidationInput = {
@@ -13,6 +17,7 @@ export type ServeOptionValidationInput = {
 }
 
 export function getServeOptionValidationError(options: ServeOptionValidationInput): string | null {
+  if (options.mobilePairing && !mobileCompanionEnabled) return mobileUnavailable
   if (options.noPairing && options.mobilePairing) {
     return 'Use either --mobile-pairing or --no-pairing, not both.'
   }

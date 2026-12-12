@@ -1,3 +1,4 @@
+import { mobileCompanionEnabled } from '../../../../shared/app-lifecycle/identity/aie-mobile-companion'
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
 
 export type PairedMobileDevice = {
@@ -83,6 +84,7 @@ export function replacePairedMobileDevices(devices: readonly PairedMobileDevice[
 export function refreshPairedMobileDevices({
   force = false
 }: RefreshPairedMobileDevicesOptions = {}): Promise<readonly PairedMobileDevice[]> {
+  if (!mobileCompanionEnabled) return Promise.resolve([])
   if (activeRequest && !force) {
     return activeRequest.promise
   }
@@ -202,7 +204,13 @@ export function usePairedMobileDevices({
   )
 
   useEffect(() => {
-    if (!enabled || !refreshOnMount || currentSnapshot.loaded || currentSnapshot.loading) {
+    if (
+      !mobileCompanionEnabled ||
+      !enabled ||
+      !refreshOnMount ||
+      currentSnapshot.loaded ||
+      currentSnapshot.loading
+    ) {
       return
     }
     void refreshPairedMobileDevices().catch(() => {
@@ -212,7 +220,7 @@ export function usePairedMobileDevices({
 
   // Register recovery while mounted because loaded-gated effects cannot retry failed loads without looping.
   useEffect(() => {
-    if (!enabled) {
+    if (!mobileCompanionEnabled || !enabled) {
       return
     }
     return addRecoveryConsumer()

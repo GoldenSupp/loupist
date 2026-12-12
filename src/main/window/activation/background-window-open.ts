@@ -1,3 +1,4 @@
+import { mobileCompanionEnabled } from '../../../shared/app-lifecycle/identity/aie-mobile-companion'
 // Registered by the desktop main process; orcad has no window to open and leaves it unset.
 let openWindowInBackground: (() => void) | null = null
 let openMobilePairingUi: ((environmentId?: string) => boolean) | null = null
@@ -24,7 +25,7 @@ export function dispatchMobilePairingUiOpen(
   environmentId: string | undefined,
   focusWindow: () => void
 ): boolean {
-  if (!win || win.isDestroyed() || win.webContents.isDestroyed()) {
+  if (!mobileCompanionEnabled || !win || win.isDestroyed() || win.webContents.isDestroyed()) {
     return false
   }
   pendingOpenMobilePairing = { webContentsId: win.webContents.id, environmentId }
@@ -59,5 +60,5 @@ export function requestBackgroundWindowOpen(): boolean {
 
 /** Opens Settings > Mobile in the desktop window (never returns credentials); false without a desktop. */
 export function requestMobilePairingUiOpen(environmentId?: string): boolean {
-  return openMobilePairingUi ? openMobilePairingUi(environmentId) : false
+  return mobileCompanionEnabled && openMobilePairingUi ? openMobilePairingUi(environmentId) : false
 }

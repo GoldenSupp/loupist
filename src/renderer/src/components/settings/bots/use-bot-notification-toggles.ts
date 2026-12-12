@@ -1,3 +1,4 @@
+import { mobileCompanionEnabled } from '../../../../../shared/app-lifecycle/identity/aie-mobile-companion'
 import { useTranslate } from '@/i18n/use-translate'
 import { useBotHostLabel } from '@/components/bots/use-bot-host-label'
 import type { Bot, BotNotifications } from '../../../../../shared/bot-types'
@@ -8,11 +9,10 @@ export type BotNotificationToggle = {
   description: string
 }
 
-/** The bot's three notification switches with their descriptions, in order. */
 export function useBotNotificationToggles(bot: Bot): BotNotificationToggle[] {
   const t = useTranslate()
   const host = useBotHostLabel(bot.hostId)
-  return [
+  const toggles: BotNotificationToggle[] = [
     {
       key: 'needsPermission',
       label: t('settings.bots.notifyNeedsPermission', 'Needs permission'),
@@ -43,4 +43,7 @@ export function useBotNotificationToggles(bot: Bot): BotNotificationToggle[] {
         : t('settings.bots.notifyCouldNotFinishDescription', 'An automation run or worker fails.')
     }
   ]
+  return host && !mobileCompanionEnabled
+    ? toggles.filter((toggle) => toggle.key !== 'couldNotFinish')
+    : toggles
 }

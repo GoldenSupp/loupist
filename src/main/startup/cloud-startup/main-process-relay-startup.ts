@@ -1,3 +1,4 @@
+import { mobileCompanionEnabled } from '../../../shared/app-lifecycle/identity/aie-mobile-companion'
 import { app, powerMonitor } from 'electron'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 import type { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'
@@ -11,7 +12,7 @@ import { isMainProcessCloudFenced } from './main-process-connector-startup'
  * reach it without a direct path. Register before proxy readiness; the install waits for it.
  */
 export function startMainProcessRelayService(runtimeRpc: OrcaRuntimeRpcServer): void {
-  if (isMainProcessCloudFenced()) {
+  if (!mobileCompanionEnabled || isMainProcessCloudFenced()) {
     return
   }
   state.core.relayHost = installRelayHost({

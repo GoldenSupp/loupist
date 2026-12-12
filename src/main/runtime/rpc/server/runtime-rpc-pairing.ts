@@ -1,4 +1,9 @@
 import {
+  mobileCompanionEnabled,
+  pairingScopeEnabled,
+  requirePairingScope
+} from '../../../../shared/app-lifecycle/identity/aie-mobile-companion'
+import {
   isTestRelayRuntimeDevice,
   runtimeRelayPairingTestSwitchOn
 } from '../../../../shared/remote-runtime/pairing/runtime-relay-endpoint'
@@ -58,9 +63,9 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
   isRelayClientDevice(deviceId: string): boolean {
     const device = this.deviceRegistry?.getDevice(deviceId)
     return (
-      device?.scope === 'mobile' ||
+      (mobileCompanionEnabled && device?.scope === 'mobile') ||
       isTestRelayRuntimeDevice(device) ||
-      (this.botShareDevices?.get(deviceId) ?? null) !== null
+      pairingScopeEnabled(this.botShareDevices?.get(deviceId)?.scope)
     )
   }
 
@@ -87,10 +92,12 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
   /** Binds a phone or share device to its Relay credential, in whichever store holds it. */
   async setRelayDeviceBinding(deviceId: string, binding: RelayDeviceBinding): Promise<boolean> {
     const share = this.botShareDevices?.get(deviceId) ?? null
+    if (share && !pairingScopeEnabled(share.scope)) return false
     const phone = share ? null : this.deviceRegistry?.getDevice(deviceId)
     const current =
       share ??
-      (phone?.scope === 'mobile' &&
+      (mobileCompanionEnabled &&
+      phone?.scope === 'mobile' &&
       this.deviceRegistry?.getMobilePairingConnectionMode(deviceId) !== 'local-only'
         ? phone
         : null) ??
@@ -268,6 +275,7 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
         webClientUrl: string | null
         offerExpiresAt: number | null
       } {
+    requirePairingScope(args.scope ?? 'runtime')
     const prerequisites = this.validatePairingOfferPrerequisites(args)
     if (!prerequisites.available) {
       return prerequisites

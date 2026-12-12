@@ -1,3 +1,4 @@
+import { mobileCompanionEnabled } from '../../../../../../shared/app-lifecycle/identity/aie-mobile-companion'
 import { FolderInput, TerminalSquare, Trash2 } from 'lucide-react'
 import {
   ORCAD_HOST_NEWER_DEFERRAL_CODE,
@@ -188,7 +189,7 @@ export function WslHostRow({
               onCheckedChange={(enabled) => onConnectOnLaunchChange?.(enabled)}
             />
           )}
-          {desktopSignedIn && !unavailableLabel && ready ? (
+          {mobileCompanionEnabled && desktopSignedIn && !unavailableLabel && ready ? (
             <WslHostOrcaAccountNotice environmentId={environment.id} ready={ready} />
           ) : null}
           {/* Why: the overflow item alone went unfound (#53572); a running move's line speaks instead. */}

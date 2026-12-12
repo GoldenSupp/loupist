@@ -1,3 +1,7 @@
+import {
+  mobileCompanionEnabled,
+  requirePairingScope
+} from '../../../../shared/app-lifecycle/identity/aie-mobile-companion'
 import type { MobilePairingConnectionMode } from '../../../../shared/remote-runtime/pairing/mobile-pairing-connection-mode'
 import { withTestRelayInvite } from './pairing/runtime-relay-test-invite'
 import { NETWORK_EXPOSURE_FAILED_GUIDANCE } from './pairing/network/network-exposure-guidance'
@@ -43,7 +47,7 @@ export class RuntimeRpcMobilePairing extends RuntimeRpcBotShareOffers {
     device: DeviceEntry
   ): RpcContext['delegatedPhoneServerOffers'] {
     // Only a phone a paired desktop relays here; its own pairings chain to that row.
-    if (device.scope !== 'mobile' || !device.parentDeviceId) {
+    if (!mobileCompanionEnabled || device.scope !== 'mobile' || !device.parentDeviceId) {
       return undefined
     }
     return { create: (params) => createDelegatedPhoneServerOffer(this, device, params) }
@@ -55,7 +59,7 @@ export class RuntimeRpcMobilePairing extends RuntimeRpcBotShareOffers {
   ): RpcContext['pairedDesktopMobileOffers'] {
     // A top-level runtime pairing, a browser's included: the phone's scope is narrower than the
     // caller's and goes when the caller is revoked. Never a phone, session-only key or relayed child.
-    if (!mayMintDelegatedDevices(device)) {
+    if (!mobileCompanionEnabled || !mayMintDelegatedDevices(device)) {
       return undefined
     }
     const originClientInstanceId = authenticatedSocket
@@ -83,6 +87,7 @@ export class RuntimeRpcMobilePairing extends RuntimeRpcBotShareOffers {
     // 'as-bound': advertise only what the listener answers now and never widen it.
     exposure?: 'widen' | 'as-bound'
   }): Promise<MobilePairingOffer> {
+    requirePairingScope('mobile')
     // Network pairing opts into LAN exposure: widen before advertising QR endpoints; failed widening stays unavailable on loopback (STA-2370).
     try {
       if (args.exposure !== 'as-bound') {

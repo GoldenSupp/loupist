@@ -1,3 +1,4 @@
+import { pairingScopeEnabled } from '../../../../../shared/app-lifecycle/identity/aie-mobile-companion'
 import type { DeviceScope } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import type { MobilePairingConnectionMode } from '../../../../../shared/remote-runtime/pairing/mobile-pairing-connection-mode'
 import type { MobilePushRegistration } from '../../../../../shared/notifications/mobile-push-contract'
@@ -185,7 +186,7 @@ function withPairedParent(
   devices: readonly DeviceEntry[],
   ancestors = new Set<string>()
 ): DeviceEntry | null {
-  if (ancestors.has(device.deviceId)) {
+  if (!pairingScopeEnabled(device.scope) || ancestors.has(device.deviceId)) {
     return null
   }
   ancestors.add(device.deviceId)
