@@ -1,13 +1,13 @@
 # Component Fixtures
 
-Render one renderer component in isolation and screenshot it headlessly in about a second, without booting Electron. Use it as the fast verify loop for presentational UI changes. Use the `$electron` skill when the change depends on real app state, IPC, terminals, or window chrome.
+Render one renderer component in isolation and screenshot it headlessly in about a second, without booting Electron. Use it as the fast verify loop for presentational UI changes. For app state, IPC, terminals or window chrome, follow the [native launch restrictions](../../AGENTS.md#electron-ui-validation).
 
 ## Writing a fixture
 
 Put a `*.fixture.tsx` file next to the component. Each named export built with `defineFixture` is one fixture:
 
 ```tsx
-import { defineFixture } from '../../component-fixtures/component-fixture'
+import { defineFixture } from '../../../../component-fixtures/component-fixture'
 import { DeleteWorktreeDirtyChangeHint } from './DeleteWorktreeDirtyChangeHint'
 
 export const dirty = defineFixture({
@@ -23,7 +23,7 @@ Optional fields:
 - `interact(frame)`: runs after first paint, for example clicking a trigger so an open popover is captured. Content portaled to `<body>` (popovers, menus, dialogs) is included in the screenshot.
 - `width`: frame width in CSS pixels. The height always fits the content.
 
-Fixture ids are the file path under `src/renderer/src/` with `components/` and `.fixture.tsx` removed, followed by the export name. For example, `sidebar/DeleteWorktreeDirtyChangeHint:dirty`.
+Fixture ids are the file path under `src/renderer/src/` with `components/` and `.fixture.tsx` removed, followed by the export name. For example, `sidebar/workspace-actions/deletion/DeleteWorktreeDirtyChangeHint:dirty`.
 
 Every fixture renders inside `I18nProvider`, `TooltipProvider`, and the theme class. `window.api` is the web client's preload bridge (`installWebPreloadApi`) with no runtime paired. Calls that need a runtime reject, and namespaces without a web implementation return the web fallback defaults. The web-client flag is cleared, so components render their desktop branches.
 
@@ -32,8 +32,8 @@ Fixtures are dev-only. They load through `import.meta.glob` in the fixture explo
 ## Screenshots
 
 ```bash
-pnpm fixtures:shot sidebar/DeleteWorktreeDirtyChangeHint:dirty   # one fixture
-pnpm fixtures:shot sidebar/DeleteWorktreeDirtyChangeHint --theme both   # every fixture in a file, both themes
+pnpm fixtures:shot sidebar/workspace-actions/deletion/DeleteWorktreeDirtyChangeHint:dirty   # one fixture
+pnpm fixtures:shot sidebar/workspace-actions/deletion/DeleteWorktreeDirtyChangeHint --theme both   # every fixture in a file, both themes
 pnpm fixtures:shot 'ui/*' --scale 2   # glob, at 2x
 pnpm fixtures:shot --list
 pnpm fixtures:shot --stop
@@ -47,7 +47,7 @@ Chromium resolution order: `ORCA_FIXTURES_BROWSER` (an executable path), then th
 
 ## Browsing
 
-`pnpm dev:fixtures` serves the explorer for humans. Open `/fixtures` for the index, or `/fixtures?id=sidebar/DeleteWorktreeDirtyChangeHint:dirty&theme=light` for a single fixture.
+`pnpm dev:fixtures` serves the explorer for humans. Open `/fixtures` for the index, or `/fixtures?id=sidebar/workspace-actions/deletion/DeleteWorktreeDirtyChangeHint:dirty&theme=light` for a single fixture.
 
 ## MCP
 

@@ -12,17 +12,13 @@
 
 ## Linked Issue
 
-_If you do not have one and are an outside contributor, your PR **will** be ignored. Refs is not sufficient. Link an actual issue_
-<!-- Link the issue this PR addresses, there should ALWAYS be one (for outside contributors) -->
-<!-- SPECIAL CASE: If you are a maintainer (member of stablyai org) AVOID opening needless issues. Only attach pre-existing ones -->
-
-Fixes #
+<!-- Link the agreed issue in the confirmed destination. Outside contributors must link an issue. Maintainers can cite existing issues without opening new ones. -->
 
 ## Visual Proof
 
 <!-- REQUIRED for UI / behavior changes. Please attach a BEFORE and AFTER that can easily be tabbed/switched. Use videos for when appropriate over screenshots -->
 <!-- If there is truly no visual or interaction change, write exactly: `N/A` and briefly say why. -->
-<!-- For attachments NEVER add directly to the PR files (do not commit to files), use `gh image` extension or drag + drop (works for any attachment) -->
+<!-- Keep evidence out of the commit. Share only in the authorized review destination. -->
 
 ## Testing
 
@@ -30,7 +26,7 @@ Fixes #
 
 - [ ] I manually tested these changes locally
 - [ ] Automated tests added/updated, or explained why not below
-- [ ] Every added test fails without this change and avoids the [test anti-patterns](https://github.com/stablyai/orca/blob/main/docs/agents-md-refs/test-antipatterns.md)
+- [ ] Every added test fails without this change and avoids the anti-patterns in `docs/agents-md-refs/test-antipatterns.md`
 
 ## Performance
 
@@ -53,7 +49,6 @@ None, because
 
 ## AI Disclosure
 
-<!-- DO NOT FILL IN IF YOU ARE STABLYAI TEAM MEMBER (INTERNAL CONTRIBUTOR), IGNORE SECTION: -->
 <!-- Which AI model if anyone was used, please state the details -->
 
 ## Review
@@ -75,4 +70,5 @@ Ensure no issues in: Security, Cross-platform support (Linux, Windows, Mac), Rem
 - [ ] Screenshots/GIFs/videos use seeded data, fixtures or mockups only
 - [ ] Self-reviewed for correctness, security, and performance
 - [ ] Cross-platform, SSH/remote, and path/shortcut impact considered (or N/A)
-- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` pass (or CI will cover; local preferred)
+- [ ] Recorded the verified base, head, `pnpm check:changed --base=<base>` result and any additional checks or gaps
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build` pass or are covered by confirmed CI. List pending checks above.

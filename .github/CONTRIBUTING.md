@@ -1,22 +1,14 @@
-# Contributing to Orca
+# Contributing to Loupist
 
-Thanks for contributing to Orca.
+Loupist is a local fork of [Orca](https://github.com/stablyai/orca). Preserve its [MIT license](../LICENSE) and attribution. The upstream remote supplies history only. No fork publication target is configured.
 
-Found a security vulnerability? Do not open a public issue or PR; report it privately as described in [`SECURITY.md`](https://github.com/stablyai/orca/blob/main/.github/SECURITY.md).
+Keep vulnerabilities private. Confirm the reporting channel with the fork maintainer. [SECURITY.md](SECURITY.md) describes the upstream policy.
 
 ## Local Setup
 
-Install Node 24, the pnpm version in `packageManager` in [`package.json`](https://github.com/stablyai/orca/blob/main/package.json), and the Bun version in [`config/.bun-version`](https://github.com/stablyai/orca/blob/main/config/.bun-version). `pnpm install` compiles native modules, so you also need a C++ toolchain and Python 3 (Xcode Command Line Tools on macOS, Visual Studio Build Tools on Windows, `build-essential` and Electron's libraries on Linux).
+Install Node 24, the pnpm version in `packageManager` in [`package.json`](../package.json), and the Bun version in [`config/.bun-version`](../config/.bun-version). `pnpm install` compiles native modules, so you also need a C++ toolchain and Python 3 (Xcode Command Line Tools on macOS, Visual Studio Build Tools on Windows, `build-essential` and Electron's libraries on Linux).
 
-```bash
-pnpm install
-pnpm -C mobile install --frozen-lockfile   # mobile/ has its own lockfile; build and lint need it
-pnpm dev
-```
-
-`pnpm dev` in a linked Git worktree uses its own profile and ports, so instances in different worktrees run side by side.
-
-See [`docs/development.md`](https://github.com/stablyai/orca/blob/main/docs/development.md) for per-OS packages, Corepack and Windows notes, dev profiles and seeding, cross-architecture and Linux (Docker) builds, and troubleshooting.
+Use `pnpm install --frozen-lockfile` for a fresh setup. Only checks and builds that use the independent mobile workspace need `pnpm -C mobile install --frozen-lockfile`. See [development prerequisites and launch restrictions](../docs/development.md). Set `ORCA_BACKGROUND_LAUNCH=1` for tests and agent runs.
 
 ## Branch Naming
 
@@ -25,49 +17,70 @@ Use a clear, descriptive branch name that reflects the change, such as `fix/ctrl
 ## Code Guidelines
 
 - Keep changes scoped to a clear user-facing improvement, bug fix, or refactor.
-- Orca targets macOS, Linux, and Windows. Guard platform-specific code with runtime checks, use `CmdOrCtrl` in Electron menu accelerators, show `⌘`/`⇧` labels on macOS and `Ctrl+`/`Shift+` elsewhere, and build paths with `path.join`. See [cross-platform support](https://github.com/stablyai/orca/blob/main/docs/agents-md-refs/cross-platform-support.md).
-- Orca must work against local repositories, remote servers, and SSH worktrees. Do not assume a process, file, credential, shell, or network path exists only on the local machine.
+- Loupist targets macOS, Linux, and Windows. Guard platform-specific code with runtime checks, use `CmdOrCtrl` in Electron menu accelerators, show `⌘`/`⇧` labels on macOS and `Ctrl+`/`Shift+` elsewhere, and build paths with `path.join`. See [cross-platform support](../docs/agents-md-refs/cross-platform-support.md).
+- Loupist must work against local repositories, remote servers, and SSH worktrees. Do not assume a process, file, credential, shell, or network path exists only on the local machine.
 - Keep generic behavior provider-neutral across CLI agents, integrations, and git providers; guard integration-specific logic behind explicit checks.
 - Follow existing architecture, avoid unnecessary work in hot paths, clean up owned resources, and use concrete module names.
-- For UI work, follow [`docs/STYLEGUIDE.md`](https://github.com/stablyai/orca/blob/main/docs/STYLEGUIDE.md) and verify behavior across platforms, light/dark mode, and SSH latency.
+- For UI work, follow [`docs/STYLEGUIDE.md`](../docs/STYLEGUIDE.md) and verify behavior across platforms, light/dark mode, and SSH latency.
 
 ### Type Declarations: Prefer `.ts` Over `.d.ts`
 
 Put project-owned types in `.ts` files. `.d.ts` is reserved for ambient shims (e.g., `env.d.ts`). `skipLibCheck: true` applies to our own `.d.ts` files too, so an unresolved type reference there silently becomes `any`. CI enforces this for `src/preload/` and `src/shared/`.
 
-## Checks Before Opening a PR
+## Local Checks
 
-Run the same checks CI runs, after the `mobile/` install above:
+Choose the base for this topic. For a stacked branch use its parent branch or the assigned starting SHA. The following Bash example assumes the topic started on `aie-desktop-base`. Replace that ref as needed. Compare the printed merge base to the expected commit before continuing.
 
 ```bash
-pnpm lint
-pnpm typecheck
-pnpm test
-pnpm build
+base=$(git merge-base aie-desktop-base HEAD) && echo "$base"
 ```
 
-For faster repeat typechecks use `pnpm tc` (or `pnpm tc:node`, `pnpm tc:web`, `pnpm tc:cli`); run `pnpm tc:node` after editing shared tests.
+If the commit matches, review the scope and run the gate once before handoff.
 
-Tests are the exception: add one only for logic where a silent regression is costly (parsers, security boundaries, data integrity, concurrency invariants), never for UI behavior or wiring; see [test anti-patterns](https://github.com/stablyai/orca/blob/main/docs/agents-md-refs/test-antipatterns.md). If your change affects UI or interaction behavior, verify it on the platforms it could impact.
+```bash
+git diff --stat "$base" --
+git status --short
+pnpm check:changed --base="${base:?}"
+```
+
+The gate includes commits since the merge base, staged and unstaged changes and non-ignored untracked files. Check the reported base and file count. An unresolved ref falls through to `ORCA_CODE_QUALITY_BASE`, `origin/main`, then `main`. Using `HEAD` misses committed work.
+
+For iteration, choose `pnpm tc:node` (including shared tests), `pnpm tc:web` or `pnpm tc:cli`. Full CI coverage still includes `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build`. Report any checks that could not run.
+
+Tests are the exception: add one only for logic where a silent regression is costly (parsers, security boundaries, data integrity, concurrency invariants), never for UI behavior or wiring; see [test anti-patterns](../docs/agents-md-refs/test-antipatterns.md). If your change affects UI or interaction behavior, verify it on the platforms it could impact.
 
 ### Targeting Local Tests
 
-Use `pnpm test`, not raw `vitest`: only it keeps the transform cache that makes repeat runs fast.
+Use `pnpm test` to keep the transform cache. The last example uses the verified [base](#local-checks) above.
 
 ```bash
 pnpm test src/shared/automations/scheduling/automation-cron-input-validation.test.ts --maxWorkers=2
 pnpm test:changed src/main/runtime --maxWorkers=2   # staged, unstaged, and untracked changes
-pnpm test --changed=origin/main --maxWorkers=2      # also commits since the merge base
+pnpm test --changed="${base:?}" --maxWorkers=2     # also includes committed work
 ```
 
 Affected tests follow Vitest's static import graph, so run suites explicitly for dynamic imports, fixtures, or subprocess inputs. Local affected tests do not replace CI. If a file passes alone but fails after others, add `// @orca-isolated-worker` to it.
 
+### Rust Knowledge Store
+
+The knowledge store is branch-specific. For store changes, run these additional checks from a repository root containing `crates/aie-knowledge/Cargo.toml`. `check:changed` runs no Cargo checks. [`pnpm lint:rust` and `pnpm test:rust`](../config/scripts/native-build/rust-clippy.mjs) discover only `native/*/Cargo.toml`, and [native Rust CI](workflows/rust-native.yml) omits `crates/` from its path filters.
+
+Use a private temporary directory with no symlinks in its path. On macOS, a symlink in `TMPDIR` can cause `Storage` failures because SQLite opens the database with `SQLITE_OPEN_NOFOLLOW`. Set `TMPDIR` to the physical path for the test run.
+
+```bash
+cargo fmt --manifest-path crates/aie-knowledge/Cargo.toml --check
+cargo clippy --manifest-path crates/aie-knowledge/Cargo.toml --locked --all-targets -- -D warnings
+cargo test --manifest-path crates/aie-knowledge/Cargo.toml --locked
+```
+
 ## Pull Requests
 
-Fill in every section of [`.github/pull_request_template.md`](https://github.com/stablyai/orca/blob/main/.github/pull_request_template.md): an ELI5, what changed and why, a linked issue (required for outside contributors), a before and after (screenshots or videos) for any UI or behavior change (only if there is truly no visual or interaction change, write exactly `N/A` and briefly say why), how you tested it, the risk, its performance impact (one line such as `None, because …` is fine when nothing gets slower or heavier), and under Review a short summary from your AI coding agent covering cross-platform, SSH/remote, agent and integration compatibility, performance, UI quality, and security. Keep each PR small and focused on one topic.
+Keep reviews local until the destination and action are authorized. Include the base, head, checks and outstanding gaps.
 
-Version bumps, tags, and releases are maintainer-managed. Do not include release version changes unless a maintainer asks. Maintainers cut releases with the [Cut Release](https://github.com/stablyai/orca/actions/workflows/release-cut.yml) workflow.
+Fill in every section of [`.github/pull_request_template.md`](pull_request_template.md): an ELI5, what changed and why, a linked issue (required for outside contributors), a before and after (screenshots or videos) for any UI or behavior change (only if there is truly no visual or interaction change, write exactly `N/A` and briefly say why), how you tested it, the risk, its performance impact (one line such as `None, because …` is fine when nothing gets slower or heavier), and under Review a short summary from your AI coding agent covering cross-platform, SSH/remote, agent and integration compatibility, performance, UI quality, and security. Keep each PR small and focused on one topic.
+
+Version bumps, tags, and releases are maintainer-managed. Do not include release version changes unless a maintainer asks.
 
 ## Getting Help
 
-Ask questions on [Discord](https://discord.gg/fzjDKHxv8Q), or open an [issue](https://github.com/stablyai/orca/issues/new/choose) for bugs and feature requests.
+Bring fork questions and bug reports to the fork maintainer. Keep private details out of upstream channels.
