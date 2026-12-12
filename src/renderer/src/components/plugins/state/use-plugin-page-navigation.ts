@@ -23,7 +23,8 @@ function belongsToFieldOrDialog(target: EventTarget | null): boolean {
 export type PluginPageNavigation = {
   openKey: string | null
   previousKey: string | null
-  open: (pluginKey: string, options?: { replace?: boolean }) => void
+  fromInstallLink: boolean
+  open: (pluginKey: string, options?: { replace?: boolean; fromInstallLink?: boolean }) => void
   back: () => void
   toCatalog: () => void
   /** Removes a deleted plugin from page history; stable across renders. */
@@ -37,9 +38,10 @@ export type PluginPageNavigation = {
 export function usePluginPageNavigation(
   onNavigate?: (pluginKey: string | null) => void
 ): PluginPageNavigation {
-  const [history, setHistory] = useState<string[]>([])
+  const [history, setHistory] = useState<{ pluginKey: string; fromInstallLink: boolean }[]>([])
   const historyRef = useRef(history)
-  const openKey = history.at(-1) ?? null
+  const current = history.at(-1)
+  const openKey = current?.pluginKey ?? null
   const [returnKey, setReturnKey] = useState<string | null>(null)
 
   useEffect(() => {
@@ -55,13 +57,13 @@ export function usePluginPageNavigation(
 
   const open = useCallback<PluginPageNavigation['open']>(
     (pluginKey, options) => {
-      if (historyRef.current.at(-1) === pluginKey) {
+      if (historyRef.current.at(-1)?.pluginKey === pluginKey) {
         return
       }
       onNavigate?.(pluginKey)
       historyRef.current = [
         ...(options?.replace ? historyRef.current.slice(0, -1) : historyRef.current),
-        pluginKey
+        { pluginKey, fromInstallLink: options?.fromInstallLink === true }
       ]
       setHistory(historyRef.current)
     },
@@ -70,15 +72,15 @@ export function usePluginPageNavigation(
   const back = useCallback(() => {
     const previous = historyRef.current
     historyRef.current = previous.slice(0, -1)
-    onNavigate?.(historyRef.current.at(-1) ?? null)
+    onNavigate?.(historyRef.current.at(-1)?.pluginKey ?? null)
     if (historyRef.current.length === 0) {
-      setReturnKey(previous[0] ?? null)
+      setReturnKey(previous[0]?.pluginKey ?? null)
     }
     setHistory(historyRef.current)
   }, [onNavigate])
   const toCatalog = useCallback(() => {
     onNavigate?.(null)
-    setReturnKey(historyRef.current[0] ?? null)
+    setReturnKey(historyRef.current[0]?.pluginKey ?? null)
     historyRef.current = []
     setHistory([])
   }, [onNavigate])
@@ -102,16 +104,24 @@ export function usePluginPageNavigation(
 
   const leave = useCallback(
     (pluginKey: string) => {
-      const previousKey = historyRef.current.at(-1)
-      historyRef.current = historyRef.current.filter((key) => key !== pluginKey)
-      if (previousKey !== historyRef.current.at(-1)) {
-        onNavigate?.(historyRef.current.at(-1) ?? null)
+      const previousKey = historyRef.current.at(-1)?.pluginKey
+      historyRef.current = historyRef.current.filter((entry) => entry.pluginKey !== pluginKey)
+      if (previousKey !== historyRef.current.at(-1)?.pluginKey) {
+        onNavigate?.(historyRef.current.at(-1)?.pluginKey ?? null)
       }
       setHistory(historyRef.current)
     },
     [onNavigate]
   )
-  return { openKey, previousKey: history.at(-2) ?? null, open, back, toCatalog, leave }
+  return {
+    openKey,
+    fromInstallLink: current?.fromInstallLink ?? false,
+    previousKey: history.at(-2)?.pluginKey ?? null,
+    open,
+    back,
+    toCatalog,
+    leave
+  }
 }
 
 /** The version plugins are gated against, for "Needs Orca X" checks; null until known. Why not

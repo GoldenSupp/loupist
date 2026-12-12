@@ -1,5 +1,6 @@
 // `orca bot connectors`: per service, the tool a bot uses, who it acts as, whether it is signed in on
 // this computer, and whether Orca Cloud wakes it there; with the workspaces it is in, as refs.
+import product from '../app-lifecycle/identity/aie-product.json'
 import { botLinearWorkspaces, botSlackApps, type Bot } from '../bot-types'
 import { CONNECTOR_OFFER_NAMES, type ConnectorOfferSource } from './bot-connector-offer'
 import type { GoogleAccountView, GoogleServiceReadiness } from '../google/google-connect-types'
@@ -23,6 +24,8 @@ export type BotConnectorService = {
   gap?: string
   /** Connected to Orca Cloud, which wakes the bot there. */
   wakes: boolean
+  /** Absent on older hosts, which support setup even if the bot has no saved link. */
+  relayUnavailable?: true
   /** A link the owner opens to approve what the bot's app newly needs. */
   approveUrl?: string
   /** Which accounts and services work, when that is more than signed in or not. */
@@ -62,6 +65,7 @@ export type LocalSignIns = {
   gh?: 'signed-in' | 'signed-out' | 'missing'
   server?: string | null
   cloudFailure?: string
+  relayConfigured?: boolean
   linear: boolean
   google?: readonly GoogleAccountView[]
   googleApp?: boolean
@@ -156,11 +160,14 @@ export function botConnectorServices(
   local: LocalSignIns,
   cloud?: readonly CloudSource[]
 ): BotConnectorService[] {
+  const relayEnabled =
+    cloud !== undefined || (local.relayConfigured ?? product.hostedServicesEnabled)
+  const relay = relayEnabled ? {} : { relayUnavailable: true as const }
   const hasApp = botSlackApps(bot).length > 0
   const cloudSlack = cloud?.find((entry) => entry.source === 'slack')
   // A created app whose install Slack refused or nobody finished is not connected.
   const slack = cloudSlack !== undefined
-  const slackUnknown = hasApp && cloud === undefined
+  const slackUnknown = relayEnabled && hasApp && cloud === undefined
   return [
     {
       source: 'github',
@@ -177,15 +184,21 @@ export function botConnectorServices(
                   ? ghSignedOutGap(local.server ?? null)
                   : GH_UNREAD
           }),
-      wakes: bot.github !== null
+      ...relay,
+      wakes: relayEnabled && bot.github !== null
     },
     {
       source: 'linear',
       tool: 'orca linear',
       actsAs: 'owner',
       signedIn: local.linear,
-      ...(local.linear ? {} : { gap: LINEAR_NO_KEY }),
-      wakes: botLinearWorkspaces(bot).length > 0
+      ...(local.linear
+        ? {}
+        : {
+            gap: relayEnabled ? LINEAR_NO_KEY : 'Add a Linear API key in Settings › Integrations.'
+          }),
+      ...relay,
+      wakes: relayEnabled && botLinearWorkspaces(bot).length > 0
     },
     {
       source: 'slack',
@@ -196,11 +209,13 @@ export function botConnectorServices(
       ...(slack
         ? {}
         : {
-            gap: slackUnknown
-              ? (local.cloudFailure ?? 'Try again.')
-              : hasApp
-                ? SLACK_NOT_INSTALLED
-                : SLACK_NO_APP
+            gap: !relayEnabled
+              ? 'Slack bot events require a hosted relay, which is unavailable on this host.'
+              : slackUnknown
+                ? (local.cloudFailure ?? 'Try again.')
+                : hasApp
+                  ? SLACK_NOT_INSTALLED
+                  : SLACK_NO_APP
           }),
       wakes: slack,
       ...(cloudSlack?.approveUrl ? { approveUrl: cloudSlack.approveUrl } : {})
@@ -236,7 +251,9 @@ function serviceLines(service: BotConnectorService, botName: string): string[] {
       ? null
       : service.wakes
         ? `  Connected: Orca wakes ${botName} on @mentions and watched events here.`
-        : `  Not connected for wakes: \`orca bot connectors --offer ${service.source}\` to be @mentioned or to watch.`
+        : service.relayUnavailable
+          ? '  Bot events are unavailable because this host has no event relay.'
+          : `  Not connected for wakes: \`orca bot connectors --offer ${service.source}\` to be @mentioned or to watch.`
   return [
     `${name}: \`${service.tool}\`, ${as}. ${state}`,
     ...(service.detail ? [`  ${service.detail}`] : []),

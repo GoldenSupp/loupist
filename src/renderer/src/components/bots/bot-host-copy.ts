@@ -1,5 +1,14 @@
 // Connector setup copy that names the bot's computer: a paired server by name, else this computer.
 import { translate } from '@/i18n/i18n'
+import type { Translate } from '@/i18n/use-translate'
+
+export function botConnectorUpdateMessage(t: Translate, host: string, name: string): string {
+  return t(
+    'bots.host.notice.updateNeeded',
+    'Update Orca on {{host}} to set up {{name}}’s connectors from here.',
+    { host, name }
+  )
+}
 
 /** A server's page couldn't open in its own session, where the return reaches the server. */
 export const CONNECT_NOT_ROUTED = 'not_routed'

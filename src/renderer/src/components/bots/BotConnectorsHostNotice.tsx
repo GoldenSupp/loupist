@@ -25,6 +25,7 @@ import { orcaCloudNeedsSignIn } from '../../../../shared/bots/host-orca-sign-in'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { OrcaAccountServerStatus } from '../../../../shared/orca-account-server-sign-in'
 import { joinSentences } from '../../../../shared/text/sentence-joining'
+import { botConnectorUpdateMessage } from './bot-host-copy'
 import { useBotHostLabel } from './use-bot-host-label'
 import { BotHostSignInBlocked, useBotHostSignInFromHere } from './bot-host-sign-in-from-here'
 import { openBotConnectorsTab } from './bot-settings-open'
@@ -313,15 +314,7 @@ function ServerNotice({
   const body = ((): React.JSX.Element => {
     switch (state.kind) {
       case 'update-needed':
-        return (
-          <p>
-            {t(
-              'bots.host.notice.updateNeeded',
-              'Update Orca on {{host}} to set up {{name}}’s connectors from here.',
-              { host, name }
-            )}
-          </p>
-        )
+        return <p>{botConnectorUpdateMessage(t, host, name)}</p>
       case 'unread':
       case 'unconfigured':
         // What a sign-in from here waits on, and (unread) Try again.

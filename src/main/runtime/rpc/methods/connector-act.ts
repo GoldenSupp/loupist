@@ -160,7 +160,9 @@ export async function actAsBot(
     }
     throw new ConnectorActError(
       'connector_not_connected',
-      "Orca isn't connected to Orca Cloud: sign in to Orca Cloud and connect a bot to Slack, Linear or GitHub, then try again."
+      cloud
+        ? "Orca isn't connected to Orca Cloud: sign in to Orca Cloud and connect a bot to Slack, Linear or GitHub, then try again."
+        : 'Connector actions and workspace listings are unavailable because this host has no event relay.'
     )
   }
   if (!features.has('actions' satisfies ConnectorCloudFeature)) {

@@ -21834,8 +21834,6 @@
           "filter": "Plugin filter",
           "all": "All",
           "installed": "Installed",
-          "searchLabel": "Search plugins",
-          "searchPlaceholder": "Search plugins",
           "updates": "Updates",
           "clearSearch": "Clear search",
           "notInstalled": "Not installed"
@@ -30727,13 +30725,13 @@
       "addWorkspace": "Add workspace",
       "finishInBrowser": "Finish in your browser",
       "tab": "Connectors",
-      "emptyNote": "Let people reach {{name}} in Slack, GitHub and Linear, and let it work in your Google and other apps.",
       "add": "Add",
       "needYou_one": "{{count}} needs you",
       "needYou_other": "{{count}} need you",
       "addAnotherServer": "Add another server",
       "telegram": "Chat with the bot from Telegram groups, forum topics, and direct messages.",
-      "lark": "Chat with the bot from Feishu or Lark groups and direct messages."
+      "lark": "Chat with the bot from Feishu or Lark groups and direct messages.",
+      "addAppsNote": "Choose which apps {{name}} can use on this host."
     },
     "files": {
       "tab": "Files"
@@ -32801,7 +32799,12 @@
       },
       "setUpNamed": "Set up {{name}}",
       "setUp": "Set up",
-      "couldNotConnect": "Couldn’t connect {{app}}"
+      "couldNotConnect": "Couldn’t connect {{app}}",
+      "unknownEventRelay": "This host hasn’t reported its event relay status. Setup for incoming webhooks and Slack, Discord, GitHub and Linear events is unavailable.",
+      "noEventRelay": "This host has no relay for incoming webhooks or Slack, Discord, GitHub and Linear events. Direct tools depend on the bot’s agent and host.",
+      "setupUnavailable": "Setup unavailable on this host",
+      "hostRelayUnavailable": "Event relay unavailable on this host",
+      "hostRelayUnknown": "Event relay status unknown on this host"
     },
     "panel": {
       "idle": "Idle",
@@ -34099,7 +34102,11 @@
       "t0f9f5503": "GitHub's own VS Code themes: Light Default, Dark Default, Dark Dimmed and the high-contrast variants.",
       "t0b4f7e19": "Unofficial ports of VS Code's default color themes: Dark Modern, Light Modern, Dark+ and Light+.",
       "tc86eed7d": "A reviewed starter lifecycle for disposable Multipass workspaces."
-    }
+    },
+    "searchOrPaste": "Search or paste a public plugin link or ID",
+    "pasteLoading": "Wait for plugins to load, then paste again.",
+    "pasteUnavailable": "No unique public plugin found. Check the link and refresh the catalogs.",
+    "manualUpdates": "AIE supports manual plugin updates only."
   },
   "checks": {
     "gitlabAllowedFailure": "Allowed to fail",

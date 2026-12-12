@@ -21817,8 +21817,6 @@
           "filter": "Plugin-Filter",
           "all": "Alle",
           "installed": "Installiert",
-          "searchLabel": "Plugins suchen",
-          "searchPlaceholder": "Plugins, Kategorien oder Herausgeber suchen",
           "updates": "Updates",
           "clearSearch": "Suche leeren",
           "notInstalled": "Nicht installiert"
@@ -30223,7 +30221,6 @@
       "addWorkspace": "Arbeitsbereich hinzufügen",
       "finishInBrowser": "In deinem Browser abschließen",
       "tab": "Konnektoren",
-      "emptyNote": "Lass Leute {{name}} in Slack, GitHub und Linear erreichen und lass den Bot in deinen Google- und anderen Apps arbeiten.",
       "add": "Hinzufügen",
       "needYou_one": "{{count}} braucht dich",
       "needYou_other": "{{count}} brauchen dich",

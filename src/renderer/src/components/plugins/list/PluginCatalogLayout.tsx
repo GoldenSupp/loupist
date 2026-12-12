@@ -1,3 +1,4 @@
+import { toast } from 'sonner'
 import { Search, X } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '../../ui/button'
@@ -11,6 +12,8 @@ type PluginCatalogLayoutProps = {
   onFilterChange: (filter: PluginCatalogFilter) => void
   search: string
   onSearchChange: (search: string) => void
+  loading: boolean
+  onPastePlugin: (value: string) => boolean
   installedCount: number
   updateCount: number
   toolbar?: React.ReactNode
@@ -29,6 +32,8 @@ export function PluginCatalogLayout({
   onFilterChange,
   search,
   onSearchChange,
+  onPastePlugin,
+  loading,
   installedCount,
   updateCount,
   toolbar,
@@ -36,6 +41,7 @@ export function PluginCatalogLayout({
   children
 }: PluginCatalogLayoutProps): React.JSX.Element {
   const t = useTranslate()
+  const searchLabel = t('plugins.searchOrPaste', 'Search or paste a public plugin link or ID')
   return (
     <section
       aria-label={t('auto.components.pluginCatalog.PluginCatalogLayout.title', 'Plugins')}
@@ -83,14 +89,31 @@ export function PluginCatalogLayout({
           <Input
             value={search}
             className="pl-9"
-            aria-label={t(
-              'auto.components.pluginCatalog.PluginCatalogLayout.searchLabel',
-              'Search plugins'
-            )}
-            placeholder={t(
-              'auto.components.pluginCatalog.PluginCatalogLayout.searchPlaceholder',
-              'Search plugins'
-            )}
+            aria-label={searchLabel}
+            placeholder={searchLabel}
+            onPaste={(event) => {
+              const value = event.clipboardData.getData('text/plain')
+              if (!loading && onPastePlugin(value)) {
+                event.preventDefault()
+                return
+              }
+              // Leave other text, including private and developer IDs, to normal search.
+              if (!/^\s*(?:orca|loupist-aie):/i.test(value)) {
+                return
+              }
+              event.preventDefault()
+              if (loading) {
+                toast.info(t('plugins.pasteLoading', 'Wait for plugins to load, then paste again.'))
+              } else {
+                toast.error(
+                  t(
+                    'plugins.pasteUnavailable',
+                    'No unique public plugin found. Check the link and refresh the catalogs.'
+                  ),
+                  { id: 'plugin-paste-unavailable' }
+                )
+              }
+            }}
             onChange={(event) => onSearchChange(event.target.value)}
           />
           {search ? (

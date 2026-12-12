@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
 import type { Bot } from '../../../../../shared/bot-types'
 import { COMPOSIO_PAGES } from '../../../../../shared/composio/composio-apps'
 import { composioAppName } from '../../../../../shared/composio/composio-curated-apps'
@@ -117,7 +118,7 @@ export function BotAppsCatalog({
     direct.some((row) => row.app.category === category)
   )
   const custom = useCustomApps(
-    !webhooks || !state.available(webhooks) ? 'off' : webhooksAdded ? 'added' : 'available'
+    webhooksAdded ? 'added' : webhooks && state.available(webhooks) ? 'available' : 'off'
   )
 
   const connectComposio = (app: ComposioPick, attempt: number): void => {
@@ -254,7 +255,7 @@ export function BotAppsCatalog({
           ? onAdd(picked.connector.id)
           : setStep({ kind: 'mcp', app: picked.app })
       }
-      onAnother={onAdd}
+      onAnother={'connector' in row && state.available(row.connector) ? onAdd : null}
       onManage={manage}
     />
   )
@@ -329,6 +330,19 @@ export function BotAppsCatalog({
       }
       listRef={listRef}
     >
+      {!state.relayConfigured ? (
+        <p className="px-2 py-2 text-xs text-muted-foreground">
+          {bot.hostId !== LOCAL_EXECUTION_HOST_ID
+            ? t(
+                'bots.apps.unknownEventRelay',
+                'This host hasn’t reported its event relay status. Setup for incoming webhooks and Slack, Discord, GitHub and Linear events is unavailable.'
+              )
+            : t(
+                'bots.apps.noEventRelay',
+                'This host has no relay for incoming webhooks or Slack, Discord, GitHub and Linear events. Direct tools depend on the bot’s agent and host.'
+              )}
+        </p>
+      ) : null}
       <BotAppsList
         bot={bot}
         view={view}

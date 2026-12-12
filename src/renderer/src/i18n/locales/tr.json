@@ -21820,8 +21820,6 @@
           "filter": "Eklenti filtresi",
           "all": "Tümü",
           "installed": "Yüklü",
-          "searchLabel": "Eklentileri ara",
-          "searchPlaceholder": "Eklentileri, kategorileri veya yayıncıları ara",
           "updates": "Güncellemeler",
           "clearSearch": "Aramayı temizle",
           "notInstalled": "Yüklü değil"
@@ -30130,7 +30128,6 @@
       "addOrg": "Kuruluş ekle",
       "addWorkspace": "Çalışma alanı ekle",
       "finishInBrowser": "İşlemi tarayıcınızda tamamlayın",
-      "emptyNote": "Kullanıcıların Slack, GitHub ve Linear üzerinden {{name}} botuna ulaşmasına ve botun Google uygulamalarınızla diğer uygulamalarınızda çalışmasına izin verin.",
       "add": "Ekle",
       "addAnotherServer": "Başka bir sunucu ekle",
       "telegram": "Telegram gruplarından, forum konularından ve doğrudan mesajlardan botla sohbet edin.",

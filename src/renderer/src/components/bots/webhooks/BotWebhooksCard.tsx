@@ -9,6 +9,7 @@ import { formatUiRelativeTime } from '@/i18n/relative-time-format'
 import { useNow } from '@/lib/window-activity/use-now'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { WebhookSummary } from '../../../../../shared/rpc-contract/webhooks-params'
+import { botRelaySetupReason, useBotEventRelayConfigured } from '../bot-connectors'
 import { BotConnectorRowFrame } from '../BotConnectorRow'
 import type { BotConnectorTitle } from '../bot-connector-titles'
 import { BotHowToAsk, HOW_TO_ASK_ESCAPED } from '../BotHowToAsk'
@@ -61,6 +62,7 @@ export function BotWebhooksCard({
   const read = useBotWebhooks(botTarget(bot), bot.id)
   const now = useNow(WEBHOOK_AGO_TICK_MS)
   const signedOut = useOrcaCloudSignedOut(bot.hostId)
+  const relayConfigured = useBotEventRelayConfigured(bot.hostId)
   // Without webhooks on the cloud or this Orca, or with none made yet, there is no row.
   if (read.status !== 'ready' || read.value.length === 0) {
     return null
@@ -78,30 +80,38 @@ export function BotWebhooksCard({
     <BotConnectorRowFrame
       icon={<Webhook className="size-4" />}
       name={title ?? t('bots.webhooks.name', 'Webhooks')}
-      description={face.description}
-      status={face.status}
+      description={relayConfigured ? face.description : botRelaySetupReason(bot.hostId, t)}
+      status={relayConfigured ? face.status : null}
       // Hooks are paused and deleted one by one inside, so the menu stays empty.
       actions={{}}
     >
-      <BotConnectorSection title={t('bots.webhooks.howToCall', 'How to call')}>
-        <p className="mb-4 text-xs leading-5 text-muted-foreground">
-          <BotHowToAsk
-            text={t(
-              'bots.webhooks.howToCallText',
-              'Any tool or script can POST to a hook’s URL. Each hook starts one automation, and its results go wherever that automation sends them. To add one, tell {{bot}} <code>Set up a webhook that…</code>',
-              { bot: bot.name, ...HOW_TO_ASK_ESCAPED }
-            )}
-          />
-        </p>
-      </BotConnectorSection>
+      {relayConfigured ? (
+        <BotConnectorSection title={t('bots.webhooks.howToCall', 'How to call')}>
+          <p className="mb-4 text-xs leading-5 text-muted-foreground">
+            <BotHowToAsk
+              text={t(
+                'bots.webhooks.howToCallText',
+                'Any tool or script can POST to a hook’s URL. Each hook starts one automation, and its results go wherever that automation sends them. To add one, tell {{bot}} <code>Set up a webhook that…</code>',
+                { bot: bot.name, ...HOW_TO_ASK_ESCAPED }
+              )}
+            />
+          </p>
+        </BotConnectorSection>
+      ) : null}
       <BotConnectorSection
         title={t('bots.webhooks.hooks', 'Hooks')}
         count={hooks.length}
         action={
-          <Button variant="ghost" size="xs" onClick={() => askBotInChat(bot, webhookSetUpDraft())}>
-            <Plus />
-            {t('bots.webhooks.addInChat', 'Add in chat')}
-          </Button>
+          relayConfigured ? (
+            <Button
+              variant="ghost"
+              size="xs"
+              onClick={() => askBotInChat(bot, webhookSetUpDraft())}
+            >
+              <Plus />
+              {t('bots.webhooks.addInChat', 'Add in chat')}
+            </Button>
+          ) : null
         }
       >
         {hooks.map((hook) => (

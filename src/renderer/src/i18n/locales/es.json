@@ -21139,8 +21139,6 @@
           "filter": "Filtro de plugins",
           "all": "Todos",
           "installed": "Instalados",
-          "searchLabel": "Buscar plugins",
-          "searchPlaceholder": "Buscar plugins",
           "updates": "Actualizaciones",
           "clearSearch": "Borrar búsqueda",
           "notInstalled": "No instalado"
@@ -30919,7 +30917,6 @@
       "addWorkspace": "Agregar espacio de trabajo",
       "finishInBrowser": "Termina en tu navegador",
       "tab": "Conectores",
-      "emptyNote": "Permite que otras personas se comuniquen con {{name}} por Slack, GitHub y Linear y que el bot use tu cuenta de Google y otras apps.",
       "add": "Agregar",
       "needYou_one": "{{count}} te necesita",
       "needYou_other": "{{count}} te necesitan",

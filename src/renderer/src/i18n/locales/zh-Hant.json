@@ -21820,8 +21820,6 @@
           "filter": "外掛篩選器",
           "all": "全部",
           "installed": "已安裝",
-          "searchLabel": "搜尋外掛",
-          "searchPlaceholder": "搜尋外掛、分類或發布者",
           "updates": "更新",
           "clearSearch": "清除搜尋",
           "notInstalled": "未安裝"
@@ -30282,7 +30280,6 @@
       "addWorkspace": "新增工作區",
       "finishInBrowser": "請在瀏覽器中完成",
       "tab": "連接器",
-      "emptyNote": "讓大家在 Slack、GitHub 和 Linear 中聯絡 {{name}}，並讓它使用你的 Google 服務和其他應用程式。",
       "add": "新增",
       "needYou_other": "{{count}} 個需要你",
       "needYou_one": "{{count}} 個需要你",

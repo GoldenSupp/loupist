@@ -7,7 +7,11 @@ import {
   type BotConnectorEntry,
   useBotConnectorInventory
 } from '@/components/bots/bot-connector-entries'
-import { ACCOUNT_CONNECTORS, useBotConnectorAvailable } from '@/components/bots/bot-connectors'
+import {
+  ACCOUNT_CONNECTORS,
+  useBotConnectorAvailability,
+  useBotEventRelayConfigured
+} from '@/components/bots/bot-connectors'
 import {
   BotComposioAppRow,
   BotComposioProblemRow
@@ -23,6 +27,10 @@ import { BotLinearCard } from '@/components/bots/linear/BotLinearCard'
 import { BotSlackCard } from '@/components/bots/slack/BotSlackCard'
 import { BotWebhooksCard } from '@/components/bots/webhooks/BotWebhooksCard'
 import { BotCloudSignInNotice } from '@/components/bots/BotCloudSignInNotice'
+import { useBotHostHas, useBotHostVerified } from '@/lib/bot-host-status'
+import { useBotHostLabel } from '@/components/bots/use-bot-host-label'
+import { BOTS_CONNECTORS_RUNTIME_CAPABILITY } from '../../../../../shared/bot-runtime-capabilities'
+import { botConnectorUpdateMessage } from '@/components/bots/bot-host-copy'
 import { BotConnectorsHostNotice } from '@/components/bots/BotConnectorsHostNotice'
 import {
   BotConnectorPageShown,
@@ -33,6 +41,19 @@ import {
 } from '@/components/bots/bot-connector-page'
 import { useTranslate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../../shared/bot-types'
+
+// A verified older host can explain the update without reading its account.
+function ConnectorUpdateNotice({ bot }: { bot: Bot }): React.JSX.Element | null {
+  const t = useTranslate()
+  const host = useBotHostLabel(bot.hostId)
+  const verified = useBotHostVerified(bot.hostId)
+  const hasSetup = useBotHostHas(bot.hostId, BOTS_CONNECTORS_RUNTIME_CAPABILITY)
+  return host && verified && !hasSetup ? (
+    <div role="status" className="flex flex-col gap-1.5 px-2 py-1.5 text-xs text-muted-foreground">
+      <p>{botConnectorUpdateMessage(t, host, bot.name)}</p>
+    </div>
+  ) : null
+}
 
 /** One connector's row in the list, which opens its own page in the list's place. */
 function BotConnectorEntryRow({
@@ -101,7 +122,7 @@ export function BotNoConnectors({ bot }: { bot: Bot }): React.JSX.Element {
 
 function NoConnectors({ bot, onAdd }: { bot: Bot; onAdd: (() => void) | null }): React.JSX.Element {
   const t = useTranslate()
-  const available = useBotConnectorAvailable(bot.hostId)
+  const { available } = useBotConnectorAvailability(bot.hostId)
   return (
     <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
       <div className="flex gap-2">
@@ -110,11 +131,9 @@ function NoConnectors({ bot, onAdd }: { bot: Bot; onAdd: (() => void) | null }):
         ))}
       </div>
       <p className="max-w-64 text-xs leading-5 text-muted-foreground">
-        {t(
-          'bots.connectors.emptyNote',
-          'Let people reach {{name}} in Slack, GitHub and Linear, and let it work in your Google and other apps.',
-          { name: bot.name }
-        )}
+        {t('bots.connectors.addAppsNote', 'Choose which apps {{name}} can use on this host.', {
+          name: bot.name
+        })}
       </p>
       {onAdd ? (
         <Button size="sm" onClick={onAdd}>
@@ -185,6 +204,12 @@ export function BotConnectorsSection({
 }): React.JSX.Element {
   const t = useTranslate()
   const webhooks = useWebhooksConnector(bot)
+  const relayConfigured = useBotEventRelayConfigured(bot.hostId)
+  const hostNotice = relayConfigured ? (
+    <BotConnectorsHostNotice bot={bot} />
+  ) : (
+    <ConnectorUpdateNotice bot={bot} />
+  )
   const inventory = useBotConnectorInventory(bot, 'apps')
   const entries = inventory.entries.filter(
     (entry) => entry.kind !== 'webhooks' || webhooks === 'added'
@@ -217,7 +242,7 @@ export function BotConnectorsSection({
       trigger={(open) =>
         entries.length === 0 ? (
           <section className="flex flex-col gap-0.5">
-            <BotConnectorsHostNotice bot={bot} />
+            {hostNotice}
             <NoConnectors bot={bot} onAdd={readOnly ? null : open} />
           </section>
         ) : (
@@ -228,8 +253,10 @@ export function BotConnectorsSection({
               page={page}
               notices={
                 <>
-                  <BotCloudSignInNotice bot={bot} webhooks={webhooks === 'added'} />
-                  <BotConnectorsHostNotice bot={bot} />
+                  {relayConfigured ? (
+                    <BotCloudSignInNotice bot={bot} webhooks={webhooks === 'added'} />
+                  ) : null}
+                  {hostNotice}
                 </>
               }
             >

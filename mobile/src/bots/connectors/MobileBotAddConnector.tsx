@@ -2,6 +2,7 @@
 // and the category filter in the bar under the thumb, as Tasks has them. Lists what the phone can add: Orca's
 // connectors, the apps Add to <bot> lists, Composio's apps, then Add by URL. A tap adds; one already on the bot
 // says Added and opens its page.
+import { botEventRelayUnavailable } from '../../../../src/shared/bots/bot-event-relay'
 import { BOT_CONNECTOR_NAMES } from '../../../../src/shared/bots/bot-templates'
 import {
   BOT_APP_CATEGORIES,
@@ -260,18 +261,33 @@ export function MobileBotAddConnector(props: {
             >
               {shown.map((option) => {
                 const { name, line, icon } = copy[option.id]
+                const unavailable = botEventRelayUnavailable(option.id)
                 return (
                   <ListRow
                     emphasis="content"
                     key={option.id}
                     leading={icon}
                     title={name}
-                    subtitle={line}
+                    subtitle={
+                      unavailable
+                        ? t('bots.apps.relayUnavailable', 'Event relay unavailable in AIE')
+                        : line
+                    }
                     subtitleLines={1}
                     value={option.added ? addedValue : undefined}
-                    navigates
-                    disabled={props.disabled && !(option.added && !option.addAnother)}
-                    onPress={option.added ? (option.addAnother ?? option.manage) : option.add}
+                    navigates={!unavailable || option.added}
+                    disabled={
+                      unavailable
+                        ? !option.added
+                        : props.disabled && !(option.added && !option.addAnother)
+                    }
+                    onPress={
+                      unavailable
+                        ? option.manage
+                        : option.added
+                          ? (option.addAnother ?? option.manage)
+                          : option.add
+                    }
                   />
                 )
               })}

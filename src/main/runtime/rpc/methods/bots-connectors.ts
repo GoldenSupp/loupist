@@ -81,6 +81,7 @@ export const BOT_CONNECTORS_METHOD = defineMethod({
         bot,
         {
           gh,
+          relayConfigured: runtime.getConnectorCloud() !== null,
           server: orcaSignInServer(runtime),
           cloudFailure:
             capabilities instanceof Error

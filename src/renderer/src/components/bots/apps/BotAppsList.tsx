@@ -87,7 +87,12 @@ export function BotAppsList({
         : direct.filter(
             (row) =>
               (view === 'all' || row.app.category === view) &&
-              matchesAppQuery(query, row.name, directAppLine(row.app))
+              matchesAppQuery(
+                query,
+                row.name,
+                row.app.route === 'mcp' ? row.app.id : row.app.connector,
+                directAppLine(row.app)
+              )
           )
     const customHits =
       view === 'all' || view === 'custom'

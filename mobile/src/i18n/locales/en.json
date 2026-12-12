@@ -8153,7 +8153,8 @@
       "added": "Added",
       "filter": "Filter",
       "filterActive": "Filter, {{filter}}",
-      "all": "All apps"
+      "all": "All apps",
+      "relayUnavailable": "Event relay unavailable in AIE"
     },
     "connectors": {
       "back": "Back to Connectors",
