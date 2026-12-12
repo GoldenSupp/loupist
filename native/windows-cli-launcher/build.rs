@@ -24,14 +24,26 @@ fn main() {
     let (major, minor, patch) = numeric_version_parts(&version);
 
     let mut resource = winresource::WindowsResource::new();
-    resource.set("ProductName", "Orca");
-    resource.set("FileDescription", "Orca CLI Launcher");
+    // Direct Cargo checks supply the version only. Packaged targets set their own filename.
+    let filename = env::var("ORCA_LAUNCHER_FILENAME").unwrap_or_else(|_| "orca.exe".into());
+    if filename == "loupist-aie.exe" {
+        resource.set("ProductName", "Loupist AIE");
+        resource.set("FileDescription", "Loupist AIE CLI Launcher");
+        resource.set_manifest(
+            &include_str!("app.manifest")
+                .replace("StablyAI.Orca.CliLauncher", "ai.loupist.aie.CliLauncher")
+                .replace("Orca CLI Launcher", "Loupist AIE CLI Launcher"),
+        );
+    } else {
+        resource.set("ProductName", "Orca");
+        resource.set("FileDescription", "Orca CLI Launcher");
+        resource.set_manifest_file("app.manifest");
+    }
     resource.set("CompanyName", "Stably AI");
     resource.set(
         "LegalCopyright",
         "Copyright (C) Stably AI. All rights reserved.",
     );
-    let filename = env::var("ORCA_LAUNCHER_FILENAME").unwrap_or_else(|_| "orca.exe".into());
     resource.set("InternalName", &filename);
     resource.set("OriginalFilename", &filename);
     resource.set("FileVersion", &format!("{major}.{minor}.{patch}.0"));
@@ -44,7 +56,6 @@ fn main() {
         winresource::VersionInfo::PRODUCTVERSION,
         (major << 48) | (minor << 32) | (patch << 16),
     );
-    resource.set_manifest_file("app.manifest");
     if let Ok(icon) = env::var("ORCA_LAUNCHER_ICON") {
         resource.set_icon(&icon);
     }

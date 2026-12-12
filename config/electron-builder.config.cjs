@@ -106,7 +106,7 @@ const {
 const { assertNotDarkBuild } = require('./dark-build-switches.cjs')
 const {
   applyWindowsInstallerArchiveFilter,
-  getWindowsInstallerArtifactName
+  isWindowsArm64Build
 } = require('./windows-package-architecture.cjs')
 
 applyWindowsInstallerArchiveFilter()
@@ -180,6 +180,37 @@ const extraMetadata = buildElectronBuilderExtraMetadata({
 })
 const product = require('../src/shared/app-lifecycle/identity/aie-product.json')
 const appId = product.id
+const { windowsDesktopLauncher } = require('./windows-desktop-launcher.cjs')
+const { files: windowsLauncherFiles } = windowsDesktopLauncher(product)
+
+// Missing extraResources can be warnings, and a reused output directory can retain another CLI.
+function assertWindowsLauncherLayout(appDir, productFilename) {
+  const resources = join(appDir, 'resources')
+  const bin = join(resources, 'bin')
+  for (const dir of [appDir, resources, bin]) {
+    if (!lstatSync(dir).isDirectory()) {
+      throw new Error(`Expected a Windows package directory: ${dir}`)
+    }
+  }
+  if (
+    productFilename !== product.nativeName ||
+    !lstatSync(join(appDir, `${product.nativeName}.exe`)).isFile()
+  ) {
+    throw new Error('Unexpected Windows desktop executable')
+  }
+  for (const { to } of windowsLauncherFiles) {
+    const path = join(resources, to)
+    if (!lstatSync(path).isFile()) {
+      throw new Error(`Expected a regular Windows launcher: ${path}`)
+    }
+  }
+  for (const dir of [appDir, bin]) {
+    if (readdirSync(dir).some((name) => /^(orca|loupist)\.(exe|cmd)$/i.test(name))) {
+      throw new Error(`Unexpected legacy executable in Windows package: ${dir}`)
+    }
+  }
+}
+
 const featureWallResources = {
   from: 'resources/onboarding/feature-wall',
   to: 'onboarding/feature-wall'
@@ -292,7 +323,9 @@ const rpmElectronRuntimeDependencies = [
   '(mesa-libgbm or libgbm1)'
 ]
 
-// Mirror OS document extensions: CJS packager cannot import TS; keep startup/os-opened-documents.ts and NSIS hooks aligned.
+const desktopProtocols = [{ name: product.name, schemes: [product.slug] }]
+
+// Mirror OS document extensions: CJS packager cannot import TS; keep startup/os-opened-documents.ts aligned.
 const MARKDOWN_FILE_EXTENSIONS = ['md', 'markdown', 'mdx']
 const TABULAR_FILE_EXTENSIONS = ['csv', 'tsv']
 
@@ -329,7 +362,6 @@ module.exports = {
   appId,
   // electron-builder also uses productName for install paths and CFBundleName.
   productName: product.nativeName,
-  protocols: [{ name: product.name, schemes: [product.slug] }],
   releaseInfo: createUpdateManifestReleaseInfo(),
   toolsets: { appimage: '1.0.3' },
   // Temporary while on SignPath quota: omit the INTEGRITY/ELECTRONASAR resource from Orca.exe
@@ -409,7 +441,7 @@ module.exports = {
     '!resources/plugins/launch/**',
     // extraResources/afterPack copy pruned runtime deps to resources/node_modules; exclude node_modules from app.asar so CI does not duplicate unpruned deps.
     '!node_modules{,/**/*}',
-    // CLI shim belongs beside resources/bin/orca.exe; unpacking source creates a second .cmd without its executable (#7351).
+    // CLI shim belongs beside resources/bin/loupist-aie.exe; unpacking source creates a second .cmd without its executable (#7351).
     '!resources/win32{,/**/*}',
     // Platform CLI launchers/scripts and ripgrep licenses ship via extraResources, not app.asar.
     '!resources/darwin{,/**/*}',
@@ -577,6 +609,7 @@ module.exports = {
   },
   afterPack: async (context) => {
     if (context.electronPlatformName === 'win32') {
+      assertWindowsLauncherLayout(context.appOutDir, context.packager.appInfo.productFilename)
       packageWindowsWerHelper(context.appOutDir, context.packager.appInfo.productFilename)
     }
     const resourcesDir =
@@ -848,7 +881,7 @@ module.exports = {
     })
   },
   win: {
-    executableName: 'Orca',
+    executableName: product.nativeName,
     // SignPath signs Windows installers after packaging, so set release publisherName explicitly.
     // Unsigned dev channels omit it or updater signature checks reject dev updates and return to stable.
     // Sign hook signs nothing: it relays transient NSIS uninstaller files to CI SignPath; unset relay env leaves local/dev builds inert.
@@ -861,14 +894,7 @@ module.exports = {
       ...commonExtraResources,
       ...createPlatformRustHelperResources('win32'),
       ...windowsRuntimeResources,
-      {
-        from: 'resources/win32/bin/orca.cmd',
-        to: 'bin/orca.cmd'
-      },
-      {
-        from: 'native/windows-cli-launcher/.build/orca.exe',
-        to: 'bin/orca.exe'
-      },
+      ...windowsLauncherFiles,
       {
         from: 'native/windows-cli-launcher/.build/orca-administrator-restart.exe',
         to: 'bin/orca-administrator-restart.exe'
@@ -891,15 +917,20 @@ module.exports = {
     ]
   },
   nsis: {
-    artifactName: getWindowsInstallerArtifactName(),
-    shortcutName: product.name,
-    uninstallDisplayName: product.name,
-    createDesktopShortcut: 'always',
-    // One NSIS include hosts update-guarded daemon cleanup and additive markdown Open With registration.
-    // Avoid fileAssociations: it would steal default .md ownership; see the include’s header.
-    include: resolve(__dirname, 'nsis', 'orca-installer-hooks.nsh')
+    artifactName: isWindowsArm64Build()
+      ? 'loupist-aie-windows-setup-arm64.${ext}'
+      : 'loupist-aie-windows-setup.${ext}',
+    shortcutName: product.nativeName,
+    uninstallDisplayName: product.nativeName,
+    createDesktopShortcut: false,
+    createStartMenuShortcut: false,
+    runAfterFinish: false,
+    deleteAppDataOnUninstall: false,
+    // The stock template trusts prior uninstall commands and recursively removes the selected directory.
+    include: resolve(__dirname, 'nsis', 'loupist-aie-disabled.nsh')
   },
   mac: {
+    protocols: desktopProtocols,
     // Alternate rank preserves Finder’s default; one entry per extension because app-builder globs the value as a string.
     fileAssociations: [
       ...MARKDOWN_FILE_EXTENSIONS.map((ext) => ({
@@ -1009,6 +1040,7 @@ module.exports = {
     format: 'ULFO'
   },
   linux: {
+    protocols: desktopProtocols,
     // No document MIME types: registering a handler for a subtype no other app claims (like text/markdown on stock GNOME)
     // makes Orca the double-click default because GLib picks the first registered handler before parent-type defaults (#33916).
     // The loupist-aie:// scheme still registers via `protocols`.
