@@ -1,4 +1,6 @@
 // orca skills loads detection outside Electron; exclude integration-client dependencies.
+import { macLocalBuild } from '../startup/mac-local-build'
+import { structuredAgentCommandPlan } from '../../shared/agent-launch/startup/tui-agent-launch-command-override'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import {
@@ -79,7 +81,9 @@ function overrideProbeCommands(
   const platform = runtime === 'wsl' ? 'linux' : process.platform
   const supported = commands.filter((command) => !isDetectionUnsupportedInRuntime(command, runtime))
   for (const id of new Set(supported.map((command) => command.id))) {
-    const token = overrideExecutableToken(overrides[id], platform)
+    const token = macLocalBuild
+      ? structuredAgentCommandPlan(overrides[id] ?? '', platform)?.program
+      : overrideExecutableToken(overrides[id], platform)
     if (!token) {
       continue
     }
@@ -100,6 +104,22 @@ function overrideProbeCommands(
   return probes
 }
 
+async function findLocalPrograms(commands: readonly string[]): Promise<Set<string>> {
+  const { resolveExecutableCommandAsync, withCliCommandLookupPass } =
+    await import('../../shared/shell/command-resolution/node-cli-command-async-resolution.js')
+  return withCliCommandLookupPass(async () => {
+    const found = new Set<string>()
+    await Promise.all(
+      commands.map(async (cmd) => {
+        if (await resolveExecutableCommandAsync(cmd)) {
+          found.add(cmd)
+        }
+      })
+    )
+    return found
+  })
+}
+
 export async function detectInstalledAgents(
   context?: PreflightRuntimeContext,
   options?: InstalledAgentDetectionOptions
@@ -108,16 +128,21 @@ export async function detectInstalledAgents(
   const commands = activeDetectionCommands(options)
   // Why: a CLI outside PATH (e.g. agy in a custom install dir) is reachable only through its override.
   const overrides = overrideProbeCommands(commands, options?.agentCmdOverrides, runtime)
+  const stock = macLocalBuild
+    ? commands.filter(({ id }) => !options?.agentCmdOverrides?.[id]?.trim())
+    : commands
   const probeCommands = [
     ...new Set([
-      ...getTuiAgentDetectionProbeCommands(commands, runtime),
-      ...[...overrides.values()].map((probe) => probe.command)
+      ...getTuiAgentDetectionProbeCommands(stock, runtime),
+      ...[...overrides.values()].flatMap((probe) => [probe.command, ...probe.requiredCommands])
     ])
   ]
-  const found = await detectAgentCommandsOnHost(probeCommands, { context })
-  const detected = resolveDetectedTuiAgentIds(commands, found, runtime)
+  const found = macLocalBuild
+    ? await findLocalPrograms(probeCommands)
+    : await detectAgentCommandsOnHost(probeCommands, { context })
+  const detected = resolveDetectedTuiAgentIds(stock, found, runtime)
   // Orca's own copies live on this host, not in a WSL guest; terminals get their folders on PATH.
-  if (runtime !== 'wsl') {
+  if (!macLocalBuild && runtime !== 'wsl') {
     const enabled = new Set(commands.map((command) => command.id))
     for (const id of await readInstalledManagedAgents()) {
       if (isTuiAgent(id) && enabled.has(id) && !detected.includes(id)) {

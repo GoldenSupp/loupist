@@ -70,17 +70,26 @@ fn populated_v2_upgrade_is_atomic_and_never_promotes_a_legacy_claim() {
          CREATE INDEX asset_lookup ON observation(stream);",
     )
     .unwrap();
-    assert!(matches!(
-        Store::open(dir.path().join("store.db")),
-        Err(Error::Storage)
-    ));
+    let path = dir.path().join("store.db");
+    let unchanged = std::fs::read(&path).unwrap();
+    assert!(matches!(Store::open(&path), Err(Error::Unsupported)));
+    assert_eq!(std::fs::read(&path).unwrap(), unchanged);
+    db.execute_batch("DROP INDEX asset_lookup; ANALYZE;")
+        .unwrap();
+
+    // A shared reader allows the valid migration to run but prevents commit.
+    db.execute_batch("BEGIN; SELECT * FROM asset_identity;")
+        .unwrap();
+    let unchanged = std::fs::read(&path).unwrap();
+    assert!(matches!(Store::open(&path), Err(Error::Storage)));
+    db.execute_batch("ROLLBACK;").unwrap();
+    assert_eq!(std::fs::read(&path).unwrap(), unchanged);
     assert_eq!(
         db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
         2
     );
     assert!(db.prepare("SELECT * FROM asset_record").is_err());
-    db.execute_batch("DROP INDEX asset_lookup;").unwrap();
     let mut store = reopen(&dir);
     assert_eq!(
         db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))

@@ -1,5 +1,7 @@
 // Reading the host's MCP server list for a launch: each server's agent and workspace switches, and
 // the servers a new session gets. Read only, so a launch never writes the list.
+import { macLocalBuild } from '../startup/mac-local-build'
+import { macLocalToolRefusal } from './mac-local-tools'
 import { createHash } from 'node:crypto'
 import { lstat, stat } from 'node:fs/promises'
 import { dirname } from 'node:path'
@@ -182,7 +184,12 @@ async function launchEntries(
   // Read only: a launch never writes the list, even to give an entry edited outside Orca its id.
   const snapshot = await read(folder)
   const all = botToolEntries(snapshot)
-  return { snapshot, all, on: all.filter(({ extras }) => isOnForLaunch(extras, agent, workspace)) }
+  const on = all.filter(({ extras }) => isOnForLaunch(extras, agent, workspace))
+  if (macLocalBuild) {
+    const refusals = await Promise.all(on.map(macLocalToolRefusal))
+    return { snapshot, all, on: on.filter((_, i) => !refusals[i]) }
+  }
+  return { snapshot, all, on }
 }
 
 /** A server a launch gets, with its id (null for an entry edited outside Orca that has none yet). */

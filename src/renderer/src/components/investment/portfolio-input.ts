@@ -35,7 +35,16 @@ export function canDisplayPortfolio(
 export function ownsPortfolioSession(
   state: Parameters<typeof investmentSessionTabs>[0],
   scope: SessionScope,
-  { current, signal, agent }: Pick<PortfolioReport, 'current' | 'signal' | 'agent'>
+  {
+    current,
+    signal,
+    agent
+  }: Pick<PortfolioReport, 'signal' | 'agent'> & {
+    current: Pick<
+      PortfolioScope,
+      'viewer' | 'host' | 'kind' | 'owner' | 'workspace' | 'instance' | 'sessionId'
+    >
+  }
 ): boolean {
   if (
     signal.aborted ||

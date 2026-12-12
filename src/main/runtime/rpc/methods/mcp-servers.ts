@@ -1,7 +1,10 @@
 // mcpServers.*: the host's own MCP server list, for any of the user's clients. Every change tells
 // the other clients to re-read.
-import { join } from 'node:path'
+import { macLocalBuild } from '../../../startup/mac-local-build'
+import { sessionMcpServerList } from './mcp-server-list'
+import { requireMacLocalTools } from '../../../mcp-servers/mac-local-tools'
 import type { McpServer } from '../../../../shared/mcp-servers/mcp-servers'
+import { join } from 'node:path'
 import {
   McpServerAdd,
   McpServerAgentFilesAllow,
@@ -29,7 +32,6 @@ import {
 import { resolveBotToolInput } from '../../../bots/bot-tool-details'
 import { MCP_HOST_LIST_RELAY_OWNER } from '../../../bots/tool-relay/bot-tool-relay'
 import {
-  readMcpHostList,
   setMcpAgentFileAllowed,
   mcpServerDetails,
   removeMcpServer,
@@ -41,7 +43,6 @@ import {
 import { mcpServerProblemTargets } from '../../../mcp-servers/mcp-host-list-launch'
 import { addMcpServers } from '../../../mcp-servers/mcp-host-list-add'
 import { mcpHostListFolder } from '../../../mcp-servers/mcp-host-list-folder'
-import { withMcpAgentProblems } from '../../../mcp-servers/mcp-agent-problems'
 import { mcpServerConnection } from '../../../mcp-servers/mcp-server-connection'
 import { sharedMcpProcesses } from '../../../mcp-servers/shared-process/shared-mcp-processes'
 import { defineMethod, type RpcContext, notShared } from '../core'
@@ -83,7 +84,9 @@ export async function onHost<T>(
       announcedEpoch = now
       context.runtime.notifyMcpServersChanged()
       // A shared server removed, unshared or edited stops now, not on its next request.
-      void sharedMcpProcesses.reconcile(folder).catch(() => {})
+      if (!macLocalBuild) {
+        void sharedMcpProcesses.reconcile(folder).catch(() => {})
+      }
     }
   }
 }
@@ -97,7 +100,7 @@ export const MCP_SERVER_METHODS = [
     params: McpServersList,
     handler: (_params, context) =>
       onHost(context, async () => {
-        const list = withMcpAgentProblems(await readMcpHostList())
+        const list = await sessionMcpServerList()
         const projectBoundBotHomeKeys = listProjectBoundBotHomeKeys(context.runtime)
         return projectBoundBotHomeKeys.length > 0 ? { ...list, projectBoundBotHomeKeys } : list
       })
@@ -114,6 +117,9 @@ export const MCP_SERVER_METHODS = [
             'config' in params
               ? [resolveBotToolInput(params.config)]
               : mcpServersOfPaste(params.source, params.name)
+          if (macLocalBuild) {
+            await requireMacLocalTools(given)
+          }
           // A name the user gave is refused when taken; a paste's own names move to a free one.
           const nameGiven = 'config' in params || (params.name !== undefined && given.length === 1)
           const servers = await addMcpServers(given, {

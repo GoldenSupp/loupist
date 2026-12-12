@@ -65,12 +65,14 @@ impl Store {
     /// Host administration only. Revocation retains the generation across re-grants.
     pub fn set_access(&mut self, scope: &Scope, viewer: &str, enabled: bool) -> Result<()> {
         id(viewer)?;
-        self.db.execute(
+        let tx = self.begin(TransactionBehavior::Immediate)?;
+        tx.execute(
             "INSERT INTO scope_access (scope,viewer,epoch,enabled) VALUES (?1,?2,1,?3)
              ON CONFLICT(scope,viewer) DO UPDATE SET enabled=?3, epoch=epoch+1
              WHERE enabled != ?3",
             params![scope.key()?, viewer, enabled],
         )?;
+        tx.commit()?;
         Ok(())
     }
 
@@ -89,7 +91,7 @@ impl Store {
         ] {
             id(part).map_err(|_| Error::Denied)?;
         }
-        let tx = self.db.transaction_with_behavior(mode)?;
+        let tx = self.begin(mode)?;
         let epoch = tx
             .query_row(
                 "SELECT epoch FROM scope_access WHERE scope=? AND viewer=? AND enabled=1",

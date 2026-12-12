@@ -9,6 +9,7 @@ import type { StructuredAgentAdapterContext } from '../../runtime/agent-session/
 import type { RuntimeStore } from '../../runtime/construction/runtime-store-contract'
 import { assertWslBridgePathOnline } from '../../wsl/host-lifecycle/wsl-bridge-offline'
 import { realpathAcrossWslDriveMount } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
+import { desktopOwnerCheck } from './desktop-issuer'
 import { registerObsidianTool } from './obsidian-tool'
 import { bindObsidianOwner, type ObsidianLaunchAuthority } from './session-owner'
 import { pinLocalFolder, requireVault } from './vault'
@@ -177,6 +178,7 @@ export async function bindObsidianSession(
     }
     const { name, server } = binding
     const signal = binding.signal
+    const desktop = owner && desktopOwnerCheck(owner)
     const verify = async (required: string[]) => {
       try {
         const changes = await waitForPromiseWithSignal(hostChanges(sessionId), signal)
@@ -184,10 +186,12 @@ export async function bindObsidianSession(
           !signal.aborted &&
             changes &&
             required.every((serverName) => !changes.has(serverName)) &&
-            (await waitForPromiseWithSignal(
-              verifyHostServers(sessionId, spawnToken, required),
-              signal
-            )) === true &&
+            (desktop
+              ? required.length === 1 && required[0] === name && desktop()
+              : (await waitForPromiseWithSignal(
+                  verifyHostServers(sessionId, spawnToken, required),
+                  signal
+                )) === true) &&
             !signal.aborted,
           'unavailable'
         )

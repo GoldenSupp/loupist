@@ -8,7 +8,7 @@ import {
   type NormalizedQuery,
   type OpenFigiTransport
 } from './openfigi'
-import { localLookup, revision, type AssetLookup, type AssetRevision } from './evidence'
+import { freshMs, localLookup, revision, type AssetLookup, type AssetRevision } from './evidence'
 
 export { normalizeAssetQuery } from './openfigi'
 export type {
@@ -36,6 +36,7 @@ export type AssetCacheOptions = {
   ) => boolean
   /** POST exactly once, without redirects, and honor the abort signal. No transport means offline. */
   transport?: OpenFigiTransport
+  /** Signed, safe integer milliseconds since the Unix epoch with room for a full day of freshness. */
   now?: () => number
 }
 
@@ -61,7 +62,14 @@ export class AssetCache {
 
   constructor(private readonly options: AssetCacheOptions) {
     this.store = new AssetStore(options.worker)
-    this.now = options.now ?? Date.now
+    const now = options.now ?? Date.now
+    this.now = () => {
+      const at = now()
+      if (!Number.isSafeInteger(at) || at > Number.MAX_SAFE_INTEGER - freshMs) {
+        throw new RangeError('Invalid asset cache clock')
+      }
+      return at
+    }
     this.provider = new OpenFigiRefresh(this.store, options.transport, this.now)
   }
 

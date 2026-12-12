@@ -2,6 +2,14 @@
 
 One local SQLite file belongs to the host's private profile. The host opens it with `Store::open` and invokes one Rust method per operation. Keep the connection on the owning host. No RPC, CLI, renderer, provider, network, or scheduling code runs here.
 
+## Opening an existing store
+
+The writer checks the AIE1 header and exact schema inside each transaction. Only an empty unmarked file or a verified version 1 or 2 can initialize or migrate at open. The same immediate transaction verifies the resulting version 3 layout before commit. If migration fails, preserve the file and its SQLite sidecars. Retry after resolving the cause. A rollback to an earlier configuration revision never downgrades SQLite.
+
+The reviewed version 4 compatibility case adds only a nullable `config.annotation TEXT` column to schema 3. Existing annotations stay on their original rows. The writer never installs that extension. Each supported layout uses the v1 fingerprint with domain `schema` over the `type, name, tbl_name, sql` rows of `main.sqlite_schema`, sorted by type and name. It includes exact SQL text and excludes data, root page numbers and the exact `sqlite_stat1` and `sqlite_stat4` table definitions created by SQLite.
+
+An unrecognized version or layout returns `Error::Unsupported` on open or the next transaction of an existing handle. Keep the database intact and use a compatible build. Never reset, replace, or lower its version. This deliberately narrows the previous family-wide assumption. Even another additive change requires review of its semantics and a preservation test before enabling writes. Host provisioning must verify version 3 or the reviewed version 4 layout under the grant write lock after native open. If the service becomes unavailable, stop delivery and retire active grants. Reconcile permissions before resuming, including any revocation that failed to persist.
+
 ## Host boundary
 
 - Resolve the host and project or standalone bot from the authenticated route. Supply `Context` from the host, including workspace, viewer, session, actor and caller key. The host must authorize the caller for the operation and destination before entering the store. A supplied vault ID cannot authorize a source.

@@ -7,8 +7,8 @@ import type {
   PluginActivationState,
   PluginConsentLists
 } from '../../shared/plugins/approval/plugin-consent-state'
+import { discoverForRefresh } from './discovery/plugin-refresh-discovery'
 import {
-  discoverPlugins,
   getPluginsDataDir,
   getUserPluginsDir,
   type DiscoveredPlugin,
@@ -179,14 +179,9 @@ export class PluginService {
     if (!enabled) {
       this.panels.revokeAll()
     }
-    const next = enabled
-      ? await discoverPlugins({
-          pluginsDir: getUserPluginsDir(this.options.userDataPath),
-          devPluginPaths: devPaths,
-          hostVersion: this.options.hostVersion,
-          requiredPluginKeys: consentLists.requiredPlugins
-        })
-      : []
+    const { next, bundleFailure } = enabled
+      ? await discoverForRefresh(this.options, devPaths, consentLists)
+      : { next: [], bundleFailure: undefined }
     if (this.disposed) {
       return
     }
@@ -203,12 +198,15 @@ export class PluginService {
       return
     }
     this.housekeeping.sync({
-      enabled,
+      enabled: enabled && !this.options.readBundledDataOnly,
       devPaths,
       reapIdle: () => this.workerController.reapIdle(),
       refresh: () => void this.refresh()
     })
     this.notifyChanged(false)
+    if (bundleFailure) {
+      throw bundleFailure
+    }
   }
 
   getDiscovered(): readonly DiscoveredPlugin[] {

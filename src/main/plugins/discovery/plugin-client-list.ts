@@ -16,7 +16,7 @@ import type { PluginService } from '../plugin-service'
 async function discoveredForClients(
   pluginService: PluginService
 ): Promise<readonly DiscoveredPlugin[]> {
-  if (pluginService.options.isPluginSystemEnabled()) {
+  if (pluginService.options.readBundledDataOnly || pluginService.options.isPluginSystemEnabled()) {
     return pluginService.getDiscovered()
   }
   return discoverPlugins({
@@ -35,6 +35,9 @@ export async function listPluginsForClients(
   pluginService: PluginService
 ): Promise<PluginHostListEntry[]> {
   await pluginService.whenReady()
+  if (pluginService.options.readBundledDataOnly) {
+    return buildPluginList(pluginService, { version: 1, plugins: {} })
+  }
   const lock = await readPluginLockfile(getUserPluginsDir(pluginService.options.userDataPath))
   return buildPluginList(pluginService, lock, await discoveredForClients(pluginService))
 }

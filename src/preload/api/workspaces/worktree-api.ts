@@ -214,6 +214,11 @@ export type FolderWorkspacesApi = {
   list: () => Promise<FolderWorkspace[]>
   get: (args: { folderWorkspaceId: string }) => Promise<FolderWorkspace | null>
   getPathStatus: (args: FolderWorkspacePathStatusRequest) => Promise<FolderWorkspacePathStatus>
+  createForProject: (args: {
+    projectGroupId: string
+    projectId: string
+    setupId: string
+  }) => Promise<'created' | 'cancelled' | 'unavailable'>
   create: (args: FolderWorkspaceCreateInput) => Promise<FolderWorkspaceCreateResult>
   update: (args: {
     folderWorkspaceId: string

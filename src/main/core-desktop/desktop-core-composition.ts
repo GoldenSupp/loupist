@@ -32,6 +32,7 @@ import {
 } from '../startup/runtime-startup/main-process-runtime-service'
 import { createRuntimeAutomationService } from '../automations/runtime-automation-service'
 import { createRendererShutdownCheckpointService } from './renderer-shutdown-checkpoint-service'
+import { initializeMacLocalPlugins } from '../startup/plugin-startup/mac-local-plugins'
 import { initializeMainProcessPlugins } from '../startup/plugin-startup/main-process-plugins'
 import { prepareWorktreeRemovalsForStore } from '../workspaces/removal/worktree-removal-records-load'
 import {
@@ -260,8 +261,10 @@ export async function composeDesktopCore(
     userDataPath: paths.userData,
     isPackaged: paths.isPackaged
   })
-  // Provider maintenance also installs hooks and syncs files outside the local profile.
-  if (!macLocalBuild) {
+  if (macLocalBuild) {
+    await initializeMacLocalPlugins(core, store)
+  } else {
+    // Provider maintenance also installs hooks and syncs files outside the local profile.
     installFirstWorkRenameHookSubscription(firstWorkRenameDeps(store, runtime))
     installAgentTurnWorktreeActivity()
     await initializeMainProcessPlugins(core, store)

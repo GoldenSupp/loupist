@@ -3,7 +3,7 @@ use crate::{
     DraftPut, Error, Operation, Pin, Preview, Proposal, Receipt, Result, Settings, State,
 };
 use rusqlite::{
-    params, Connection, OpenFlags, OptionalExtension,
+    params, Connection, OpenFlags, OptionalExtension, Transaction, TransactionBehavior,
     TransactionBehavior::{Deferred, Immediate},
 };
 use std::path::Path;
@@ -14,7 +14,50 @@ enum RevisionUse {
 }
 
 pub struct Store {
-    pub(crate) db: Connection,
+    db: Connection,
+}
+
+const AIE1: i64 = 0x41494531;
+
+fn header(db: &Connection) -> Result<(i64, i64)> {
+    Ok((
+        db.query_row("PRAGMA main.application_id", [], |r| r.get(0))?,
+        db.query_row("PRAGMA main.user_version", [], |r| r.get(0))?,
+    ))
+}
+
+fn require_compatible(db: &Connection, header: (i64, i64)) -> Result<()> {
+    let expected = match header {
+        (AIE1, 1) => "2846bc12a96411bdd1512283a08bd576906c246a80d931c24474f83677f0348a",
+        (AIE1, 2) => "b9f7dc21d515d8c1810ee294aaeebae33c411b8c1c65fac22217b944289caec0",
+        (AIE1, 3) => "5f4cf744c50c7cd179193bc05acd0241be6da4e93acd6381060613de5f68ea6d",
+        // The reviewed v4 layout adds only nullable config.annotation TEXT to v3.
+        (AIE1, 4) => "8fe3e49e2f640d0b90d39f415a2b8da9f5895550696f4d6ff8b955f615a5ec74",
+        _ => return Err(Error::Unsupported),
+    };
+    // One extra row beyond the largest supported layout (36 objects) forces a mismatch.
+    let mut stmt = db.prepare(
+        "SELECT type,name,tbl_name,sql FROM main.sqlite_schema
+         WHERE NOT (type='table' AND name=tbl_name AND (
+            (name='sqlite_stat1' AND sql IS 'CREATE TABLE sqlite_stat1(tbl,idx,stat)') OR
+            (name='sqlite_stat4' AND sql IS 'CREATE TABLE sqlite_stat4(tbl,idx,neq,nlt,ndlt,sample)')
+         ))
+         ORDER BY type,name LIMIT 37",
+    )?;
+    let schema = stmt
+        .query_map([], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+                r.get::<_, Option<String>>(3)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    if fingerprint("schema", schema)? != expected {
+        return Err(Error::Unsupported);
+    }
+    Ok(())
 }
 
 impl Store {
@@ -31,9 +74,7 @@ impl Store {
              PRAGMA trusted_schema=OFF; PRAGMA secure_delete=ON;",
         )?;
         let tx = db.transaction_with_behavior(Immediate)?;
-        let app: i64 = tx.query_row("PRAGMA application_id", [], |r| r.get(0))?;
-        let version: i64 = tx.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-        // AIE1 marks the compatibility family. Later additive migrations keep it.
+        let (app, version) = header(&tx)?;
         match (app, version) {
             (0, 0)
                 if !tx.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_schema)", [], |r| {
@@ -41,19 +82,33 @@ impl Store {
                 })? =>
             {
                 tx.execute_batch(include_str!("../migrations/0001.sql"))?;
-                tx.pragma_update(None, "application_id", 0x41494531)?;
+                tx.pragma_update(None, "application_id", AIE1)?;
             }
-            (0x41494531, 1..) => (),
-            _ => return Err(Error::Unsupported),
+            _ => require_compatible(&tx, (app, version))?,
         }
         if version < 2 {
             tx.execute_batch(include_str!("../migrations/0002.sql"))?;
         }
         if version < 3 {
             tx.execute_batch(include_str!("../migrations/0003.sql"))?;
+            if header(&tx)? != (AIE1, 3) {
+                return Err(Error::Unsupported);
+            }
+            require_compatible(&tx, (AIE1, 3))?;
         }
         tx.commit()?;
         Ok(Self { db })
+    }
+
+    pub(crate) fn begin(&mut self, mode: TransactionBehavior) -> Result<Transaction<'_>> {
+        let tx = self.db.transaction_with_behavior(mode)?;
+        // A newer owner may have migrated the file since this handle opened.
+        let (app, version) = header(&tx)?;
+        if version < 3 {
+            return Err(Error::Unsupported);
+        }
+        require_compatible(&tx, (app, version))?;
+        Ok(tx)
     }
 
     pub fn config(&mut self, ctx: &Context) -> Result<Config> {
@@ -249,7 +304,7 @@ impl Session<'_> {
         Ok(doc)
     }
 
-    fn current(&self) -> Result<Config> {
+    pub(crate) fn current(&self) -> Result<Config> {
         let revision = self.head()?;
         let state = match self.document(revision, RevisionUse::SharedHead) {
             Ok(document) => State::Available(document),

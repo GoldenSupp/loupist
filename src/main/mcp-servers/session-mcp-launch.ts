@@ -10,6 +10,7 @@ import {
   botToolsEpoch,
   type BotLaunchedTools
 } from '../bots/bot-tools-revision'
+import { macLocalBuild } from '../startup/mac-local-build'
 import { onMcpHostListSignInChanged } from './mcp-host-list-sign-in'
 import { botToolRelay, type BotToolRelay } from '../bots/tool-relay/bot-tool-relay'
 import {
@@ -90,7 +91,7 @@ async function hostServersFor(
 /**
  * The session's servers. `bot` is the bot whose home the session runs in, or null. `launched` is
  * what the session's next turns compare against to pick up a change to the servers it got; null
- * when the host list couldn't be read.
+ * when there is no tool source to track or the host list couldn't be read.
  */
 export async function sessionMcpLaunchTools(
   bot: Pick<Bot, 'id' | 'hostMcpServers'> | null,
@@ -108,6 +109,10 @@ export async function sessionMcpLaunchTools(
     workspaceKey?: string | null
   } = {}
 ): Promise<{ tools: SessionMcpTools; launched: SessionLaunchedTools | null }> {
+  // A Mac bot cannot use the relay. Keep its identity without consulting either tool list.
+  if (macLocalBuild && bot) {
+    return { tools: SessionMcpTools.emptyForBot(bot.id), launched: null }
+  }
   const relay = deps.relay ?? botToolRelay
   // Only an agent the terminal daemon runs may outlive the app, so only its tools reach a front.
   const keep =

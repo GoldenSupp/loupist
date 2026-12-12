@@ -1,3 +1,4 @@
+import type { HoldingControl, HoldingStatus } from '../../../shared/automations/holding-rule'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import { ipcRenderer } from 'electron'
 import type { ExternalAutomationManagerResult } from './automation-api'
@@ -10,6 +11,8 @@ import type {
 import type { AutomationsChangedPayload } from '../../../shared/remote-runtime/session-graph/runtime-client-events'
 
 export const automationsApi = {
+  holdingRule: (input: HoldingControl): Promise<HoldingStatus | null> =>
+    ipcRenderer.invoke('automations:holdingRule', input),
   listExternalManagerForOwner: (
     request: ScopedExternalManagerListRequest
   ): Promise<ExternalAutomationManagerResult> =>

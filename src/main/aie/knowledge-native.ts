@@ -13,6 +13,8 @@ import {
   type Identity
 } from './knowledge-boundary'
 import type { KnowledgeNative } from './knowledge-host'
+import type { WorldCommand } from './graph/world'
+import type { AuthorNativeCommand } from './world/operation'
 
 type Action = Call['action'] | 'preview' | 'confirm'
 type Options = {
@@ -123,9 +125,13 @@ export async function openKnowledgeNative(options: Options) {
   const session = randomUUID()
   let state: 'active' | 'disposing' | 'closed' = 'active'
 
-  function exchange(command: object): unknown {
+  function exchange(command: object, revoked?: Int32Array): unknown {
     try {
-      return decode(dispatch(JSON.stringify({ session, command })))
+      const bytes = JSON.stringify({ session, command })
+      if (revoked && Buffer.byteLength(bytes) > 131072) {
+        return unavailable()
+      }
+      return decode(revoked ? dispatch(bytes, revoked) : dispatch(bytes))
     } catch (error) {
       if (error instanceof KnowledgeFailure) {
         throw error
@@ -139,6 +145,20 @@ export async function openKnowledgeNative(options: Options) {
       return unavailable()
     }
     return exchange(command)
+  }
+
+  function guarded(command: WorldCommand | AuthorNativeCommand, revoked: Int32Array) {
+    const actor = command.op === 'world' ? command.current.identity : command.identity
+    if (
+      state !== 'active' ||
+      command.version !== 1 ||
+      actor.actor !== 'user' ||
+      !isDeepStrictEqual(options.current(), actor) ||
+      Atomics.load(revoked, 0) !== 0
+    ) {
+      return unavailable()
+    }
+    return exchange(command, revoked)
   }
 
   function close() {
@@ -272,6 +292,15 @@ export async function openKnowledgeNative(options: Options) {
     return unavailable()
   }
   return {
+    get active() {
+      return state === 'active'
+    },
+    world(command: WorldCommand, revoked: Int32Array) {
+      return command.op === 'world' ? guarded(command, revoked) : unavailable()
+    },
+    author(command: AuthorNativeCommand, revoked: Int32Array) {
+      return command.op === 'author' ? guarded(command, revoked) : unavailable()
+    },
     get native() {
       if (state !== 'active') {
         return unavailable()

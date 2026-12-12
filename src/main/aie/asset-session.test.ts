@@ -1,0 +1,186 @@
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { Worker } from 'node:worker_threads'
+import { build } from 'esbuild'
+import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { createAssetProfile } from './asset-session'
+
+let root: string
+const scope = 'a'.repeat(64)
+const entry = { name: ' SHOP ', market: '', currency: '' }
+
+beforeAll(async () => {
+  root = await mkdtemp(join(tmpdir(), 'assets-'))
+  await build({
+    entryPoints: [join(__dirname, 'asset-cache/asset-cache-worker-entry.ts')],
+    outfile: join(root, 'worker.cjs'),
+    platform: 'node',
+    format: 'cjs',
+    bundle: true,
+    logLevel: 'silent'
+  })
+})
+
+afterAll(async () => {
+  await rm(root, { recursive: true, force: true })
+})
+
+function open(directory: string, key = scope) {
+  const controller = new AbortController()
+  const profile = createAssetProfile(
+    directory,
+    () => new Worker(join(root, 'worker.cjs'), { workerData: { directory } })
+  )
+  const session = profile.connect({
+    scope: key,
+    signal: controller.signal,
+    current: () => !controller.signal.aborted,
+    close: () => controller.abort()
+  })!
+  return {
+    revoke: session.close,
+    close: profile.close,
+    request: (command: object) => session.request({ grantId: session.grantId, ...command })
+  }
+}
+
+it('binds an explicit listing once, separately from a manual namesake, across reopen', async () => {
+  const directory = await mkdtemp(join(root, 'profile-'))
+  const first = open(directory)
+  try {
+    const found = await first.request({ action: 'search', query: 'SHOP' })
+    if (found?.action !== 'matches') {
+      throw new Error('No matches')
+    }
+    expect(found.matches.map((match) => match.candidate.figi)).toEqual([
+      'BBG008HBD923',
+      'BBG004DW5NB8'
+    ])
+    const token = found.matches[1].token
+    expect(await first.request({ action: 'save', entry, token })).toMatchObject({ action: 'list' })
+    expect(await first.request({ action: 'save', entry, token })).toMatchObject({
+      action: 'changed'
+    })
+    await first.request({ action: 'save', entry })
+  } finally {
+    await first.close()
+  }
+  const other = open(directory, 'b'.repeat(64))
+  try {
+    expect(await other.request({ action: 'read' })).toMatchObject({ entries: [] })
+  } finally {
+    await other.close()
+  }
+  const reopened = open(directory)
+  try {
+    const result = await reopened.request({ action: 'read' })
+    if (result?.action !== 'list') {
+      throw new Error('No saved entries')
+    }
+    expect(result.entries).toMatchObject([
+      {
+        asset: {
+          ...entry,
+          candidate: { figi: 'BBG004DW5NB8', exchCode: 'CN', shareClassFIGI: 'BBG004DW5NC7' }
+        }
+      },
+      { asset: entry, status: 'manual' }
+    ])
+    expect(result.entries[1].asset.candidate).toBeUndefined()
+  } finally {
+    await reopened.close()
+  }
+})
+
+it('withdraws pending work and refuses a forged scope or a revoked grant', async () => {
+  const directory = await mkdtemp(join(root, 'profile-'))
+  const session = open(directory)
+  try {
+    expect(await session.request({ action: 'save', entry, scope })).toBeNull()
+    const pending = session.request({ action: 'save', entry })
+    session.revoke()
+    expect(await pending).toBeNull()
+    expect(await session.request({ action: 'read' })).toBeNull()
+  } finally {
+    await session.close()
+  }
+  const check = open(directory)
+  try {
+    expect(await check.request({ action: 'read' })).toMatchObject({ entries: [] })
+  } finally {
+    await check.close()
+  }
+})
+
+it('does not replace an unknown or damaged watchlist with an empty book', async () => {
+  const directory = await mkdtemp(join(root, 'profile-'))
+  const path = join(directory, 'aie-watchlists', `${scope}.json`)
+  const session = open(directory)
+  try {
+    await session.request({ action: 'save', entry })
+    const saved = await readFile(path, 'utf8')
+    expect(JSON.parse(saved).formatVersion).toBe(1)
+    for (const text of [
+      saved.replace('"formatVersion":1', '"formatVersion":2'),
+      saved.slice(0, -1),
+      '{}'
+    ]) {
+      await writeFile(path, text)
+      expect(await session.request({ action: 'read' })).toMatchObject({ action: 'unavailable' })
+      expect(await session.request({ action: 'save', entry })).toMatchObject({
+        action: 'unavailable'
+      })
+      expect(await readFile(path, 'utf8')).toBe(text)
+    }
+  } finally {
+    await session.close()
+  }
+})
+
+it('binds reuse to the saved revision and rejects withdrawal before another save', async () => {
+  const directory = await mkdtemp(join(root, 'reuse-'))
+  const session = open(directory)
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-12T06:00:00Z'))
+  try {
+    const found = await session.request({ action: 'search', query: 'SHOP' })
+    if (found?.action !== 'matches') {
+      throw new Error('No matches')
+    }
+    const saved = await session.request({ action: 'save', entry, token: found.matches[1].token })
+    if (saved?.action !== 'list' || !saved.entries[0].selection) {
+      throw new Error('Missing saved selection')
+    }
+    const { id, selection } = saved.entries[0]
+    expect(selection).toMatchObject({
+      id: 'BBG004DW5NB8',
+      source: 'openfigi',
+      market: 'CN',
+      scope,
+      currency: null,
+      unit: null,
+      stale: false
+    })
+    const reuse = { action: 'reuse', id, revision: selection.revision }
+    const wrong = await session.request({ ...reuse, revision: '0'.repeat(64) })
+    expect(wrong?.action === 'list' && !wrong.reused).toBe(true)
+    const fresh = await session.request(reuse)
+    if (fresh?.action !== 'list' || !fresh.reused) {
+      throw new Error('Reference no longer matches')
+    }
+    clock.mockReturnValue(Date.parse('2026-12-14T06:00:00Z'))
+    const stale = await session.request(reuse)
+    expect(stale?.action === 'list' && !stale.reused && stale.entries[0].selection?.stale).toBe(
+      true
+    )
+    clock.mockReturnValue(Date.parse('2026-12-12T06:00:00Z'))
+    await session.request({ action: 'remove', id })
+    expect(
+      await session.request({ action: 'save', entry, token: fresh.reused.token })
+    ).toMatchObject({ action: 'changed' })
+    expect(await session.request({ action: 'read' })).toMatchObject({ entries: [] })
+  } finally {
+    clock.mockRestore()
+    await session.close()
+  }
+})

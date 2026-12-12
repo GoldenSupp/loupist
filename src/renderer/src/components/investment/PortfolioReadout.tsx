@@ -1,4 +1,4 @@
-import { useRef, useSyncExternalStore } from 'react'
+import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import type { Holding, PortfolioView } from '../../../../shared/portfolio/portfolio'
@@ -6,17 +6,22 @@ import { Badge } from '../ui/badge'
 import type { InvestmentModel } from './investment-context'
 import { ConversationHolding, useConversationHolding } from './ConversationHolding'
 import type { ConversationPortfolio } from '../../../../shared/portfolio/conversation'
+import { usePanePortfolio } from './portfolio-source'
 import { canDisplayPortfolio, type PortfolioInput, type PortfolioReport } from './portfolio-input'
 
 export function PortfolioReadout({
-  input,
+  input: provided,
+  paneTabId,
   model,
   target
 }: {
   input?: PortfolioInput | null
+  paneTabId?: string
   model: InvestmentModel
   target: string | null
 }) {
+  const scoped = usePanePortfolio(paneTabId)
+  const input = provided ?? scoped
   return input && 'getSnapshot' in input ? (
     <ConversationReadout key={input.current.grantId} source={input} model={model} target={target} />
   ) : (
@@ -37,6 +42,12 @@ function ConversationReadout({
   const status = useRef<HTMLParagraphElement>(null)
   const result = useConversationHolding(model, source, target)
   const session = model.sessions.find((item) => item.id === source.current.sessionId)
+  const reviewingManual = source.current.sourceId === 'local-entry' && !!result?.proposal
+  useLayoutEffect(() => {
+    if (reviewingManual) {
+      status.current?.focus()
+    }
+  }, [reviewingManual])
   if (!result || !session) {
     return <Report model={model} target={target} />
   }
@@ -45,7 +56,8 @@ function ConversationReadout({
     current: source.current,
     agent: source.agent,
     signal: source.signal,
-    sourceLabel: '',
+    sourceLabel:
+      source.current.sourceId === 'local-entry' ? t('investment.manualSource', 'Manual entry') : '',
     view
   }
   return (
@@ -116,7 +128,7 @@ function Report({
         <p className="text-settings-detail text-muted-foreground">
           {t(
             'investment.portfolioHelp',
-            'Prepare a chat draft without an account. Holdings, balances and unrealized gains cannot be read or saved here.'
+            'You can prepare a chat draft without an account. Brokerage balances, prices and gains are unavailable.'
           )}
         </p>
       </>
@@ -131,8 +143,10 @@ function Report({
     return <p>{t('investment.hiddenPortfolio', 'Portfolio hidden for this conversation.')}</p>
   }
 
-  const origin =
-    scope.origin === 'conversation'
+  const saved = scope.origin === 'conversation' && scope.sourceId === 'saved-manual'
+  const origin = saved
+    ? t('investment.savedOrigin', 'Entered by you')
+    : scope.origin === 'conversation'
       ? t('investment.conversationSource', 'Conversation')
       : t('investment.toolSource', 'Tool report')
   const label = input.sourceLabel.trim()
@@ -178,11 +192,15 @@ function Report({
             <bdi>{showLabel ? label : origin}</bdi>
           </h2>
           <Badge variant="secondary">
-            {scope.mode === 'paper'
-              ? t('investment.paperMode', 'Paper mode')
-              : t('investment.liveMode', 'Live mode')}
+            {saved
+              ? t('investment.localSaved', 'Saved locally')
+              : scope.mode === 'paper'
+                ? t('investment.paperMode', 'Paper mode')
+                : t('investment.liveMode', 'Live mode')}
           </Badge>
-          <Badge variant="outline">{t('investment.readOnly', 'Read-only')}</Badge>
+          {!saved && scope.sourceId !== 'local-entry' && (
+            <Badge variant="outline">{t('investment.readOnly', 'Read-only')}</Badge>
+          )}
         </div>
         <p className="text-xs text-muted-foreground">
           {showLabel && <>{origin} · </>}

@@ -1,0 +1,120 @@
+import { z } from 'zod'
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import type { WorldFact, WorldProposal } from '../../../shared/world-editor'
+import type { WorldProcessingState } from '../../../shared/world-processing'
+import { key, requireThat } from '../contract'
+import type { Identity } from '../knowledge-boundary'
+import { processingDigest, processingRevision, route } from '../processing/contract'
+import type { ProcessingSnapshot } from '../processing/settings'
+import { label, source, exactPassage } from './fields'
+
+const digest = lazyZodSchema(() => z.string().regex(/^[a-f0-9]{64}$/))
+const labels = lazyZodSchema(() => z.strictObject({ from: label, relation: label, to: label }))
+
+export const processingBody = lazyZodSchema(() =>
+  z.discriminatedUnion('op', [
+    z.strictObject({ op: z.literal('state') }),
+    z.strictObject({ op: z.literal('configure'), preference: route.nullable(), revision: digest }),
+    z.strictObject({ op: z.literal('discard'), proposalId: z.uuidv4() }),
+    z.strictObject({ op: z.literal('cancel'), requestId: z.uuidv4() }),
+    z.strictObject({
+      op: z.literal('run'),
+      title: label,
+      previousRevisionId: digest.optional(),
+      request: z
+        .strictObject({
+          requestId: z.uuidv4(),
+          revision: digest,
+          source,
+          start: z.int().nonnegative(),
+          end: z.int().positive()
+        })
+        .refine(exactPassage)
+    })
+  ])
+)
+
+export const proposalTrace = lazyZodSchema(() =>
+  z.strictObject({
+    proposalId: z.uuidv4(),
+    requestId: z.uuidv4(),
+    runId: z.uuidv4(),
+    revision: digest,
+    route,
+    labels,
+    head: digest,
+    sourceRevision: digest
+  })
+)
+
+export const review = lazyZodSchema(() =>
+  z.strictObject({ proposalId: z.uuidv4(), trace: proposalTrace.optional() })
+)
+export type Review = z.infer<typeof review>
+export type Trace = z.infer<typeof proposalTrace>
+
+type Source = Pick<WorldFact, 'title' | 'source' | 'start' | 'end'> & {
+  previousRevisionId?: string
+}
+
+export function sourceRevision({ title, source, start, end, previousRevisionId }: Source) {
+  return key('world.input', title, source, start, end, previousRevisionId ?? null)
+}
+
+export function parseProposal(text: string) {
+  requireThat(Buffer.byteLength(text) <= 2048, 'invalid')
+  const input: unknown = JSON.parse(text)
+  requireThat(JSON.stringify(input) === text, 'invalid')
+  return labels.parse(input)
+}
+
+export function describeProposal(proposed: Trace, fact: WorldFact): WorldProposal {
+  const { from, relation, to } = proposed.labels
+  return {
+    ...proposed.route,
+    from,
+    relation,
+    to,
+    runId: proposed.runId,
+    edited: from !== fact.from || relation !== fact.relation || to !== fact.to
+  }
+}
+
+export function checkCompletion(state: WorldProcessingState, proposed: Trace) {
+  requireThat(
+    state.status === 'completed' &&
+      state.requestId === proposed.requestId &&
+      state.runId === proposed.runId &&
+      state.revision === proposed.revision &&
+      state.preference?.provider === proposed.route.provider &&
+      state.preference.model === proposed.route.model,
+    'stale'
+  )
+}
+
+export function verifyProposal(
+  actor: Identity,
+  snapshot: ProcessingSnapshot,
+  proposed: Trace,
+  fact: Source,
+  head: string
+) {
+  const { preference, last } = snapshot
+  const { requestId, revision, runId } = proposed
+  const request = { requestId, revision, source: fact.source, start: fact.start, end: fact.end }
+  requireThat(
+    proposed.head === head &&
+      proposed.sourceRevision === sourceRevision(fact) &&
+      preference &&
+      preference.configuration === snapshot.configuration &&
+      preference.route.provider === proposed.route.provider &&
+      preference.route.model === proposed.route.model &&
+      processingRevision(snapshot, preference.stamp) === revision &&
+      last?.status === 'completed' &&
+      last.requestId === requestId &&
+      last.runId === runId &&
+      last.digest === processingDigest(actor, request, proposed.route, runId) &&
+      last.proposal === key('processing.proposal', proposed.labels),
+    'stale'
+  )
+}

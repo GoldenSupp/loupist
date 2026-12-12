@@ -1,3 +1,4 @@
+import type { ValidDiscoveredPlugin } from './discovery/plugin-discovery'
 import type { PluginWorkerFactory } from './workers/worker-supervision/plugin-worker-startup'
 import type { KeybindingOverrides } from '../../shared/keybindings/types'
 import type {
@@ -26,6 +27,7 @@ export type PluginServiceOptions = {
   hostEntryPath?: string
   /** Where this release's bundled plugins live; absent where nothing is shipped. */
   bundledPluginRoot?: string
+  readBundledDataOnly?: () => Promise<ValidDiscoveredPlugin[]>
   workerFactory?: PluginWorkerFactory
   maxActiveWorkers?: number
   idleReapMs?: number

@@ -21,6 +21,7 @@ import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire
 import { recordProcessGoneCrash } from './main-window/main-window-lifecycle-flags'
 import { isGpuFallbackCrashCandidate } from '../crash-reporting/recovery/gpu-crash-fallback-decision'
 import { mainProcessState as state } from './main-process-state'
+import { macLocalBuild } from './mac-local-build'
 import { noteGpuProcessGone } from '../diagnostics/gpu-process-activity'
 import { isNativeUpdateInstallUnderWay } from '../updater/updater-service-slot'
 import { initializeMainProcessObservers, startUsageBackend } from './main-process-observers'
@@ -262,6 +263,10 @@ export async function initializeReadyRuntimeServices(): Promise<void> {
     await refuseRealtimeSchedulingUnderZeroRtTime()
   }
   await codexRolloutReady
+  if (macLocalBuild) {
+    const { registerDesktopKnowledge } = await import('../aie/desktop-knowledge')
+    await registerDesktopKnowledge(state)
+  }
   await composeDesktopCore(state.core, {
     store,
     paths: {
@@ -272,6 +277,10 @@ export async function initializeReadyRuntimeServices(): Promise<void> {
     native: desktopCoreNative(store),
     registerCleanup: (cleanup) => app.once('will-quit', cleanup)
   })
+  if (macLocalBuild) {
+    const { registerDesktopAssets } = await import('../aie/desktop-assets')
+    registerDesktopAssets(state)
+  }
   // Offer a restart once the bundle on disk stops matching this process, before a lazy chunk fails.
   startInstalledBundleReplacedWatch(WORKTREE_TRASH_SWEEP_FALLBACK_MS)
 }

@@ -5,6 +5,8 @@ use rusqlite::{
 };
 use serde::{Deserialize, Serialize};
 
+mod author;
+
 const MAX_BYTES: usize = 256 * 1024;
 const MAX_PINS: usize = 16;
 
@@ -70,12 +72,14 @@ impl Store {
         if let Some(source) = source {
             id(source)?;
         }
-        self.db.execute(
+        let tx = self.begin(Immediate)?;
+        tx.execute(
             "INSERT INTO binding (scope,route,generation,source) VALUES (?1,?2,1,?3)
              ON CONFLICT(scope,route) DO UPDATE SET generation=generation+1, source=?3
              WHERE source IS NOT ?3",
             params![scope.key()?, route, source],
         )?;
+        tx.commit()?;
         Ok(())
     }
 
@@ -159,11 +163,13 @@ impl Store {
 
     /// Owner deletion affects every route to this immutable representation on the host.
     pub fn remove_passage(&mut self, host: &str, object: &ObjectRef) -> Result<()> {
-        self.db.execute(
+        let tx = self.begin(Immediate)?;
+        tx.execute(
             "INSERT INTO passage (object_key,digest,payload) VALUES (?, '', NULL)
              ON CONFLICT(object_key) DO UPDATE SET payload=NULL",
             [object.key(host)?],
         )?;
+        tx.commit()?;
         Ok(())
     }
 

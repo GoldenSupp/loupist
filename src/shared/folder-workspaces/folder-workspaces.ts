@@ -94,6 +94,9 @@ export function normalizeFolderWorkspaces(
       id: raw.id,
       projectGroupId: raw.projectGroupId,
       ...(projectId ? { projectId } : {}),
+      ...(typeof raw.localProjectBinding === 'string'
+        ? { localProjectBinding: raw.localProjectBinding }
+        : {}),
       ...(Array.isArray(raw.taskFolderMembers) ? { taskFolderMembers: raw.taskFolderMembers } : {}),
       ...(Array.isArray(raw.taskFolderExtraRoots)
         ? { taskFolderExtraRoots: raw.taskFolderExtraRoots }

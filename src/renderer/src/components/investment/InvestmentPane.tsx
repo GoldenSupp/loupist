@@ -19,8 +19,13 @@ import {
 } from './investment-state'
 import { viewLabels } from './investment-labels'
 import { PortfolioReadout } from './PortfolioReadout'
+import { SavedPortfolio } from './SavedPortfolio'
+import { PaperPortfolio, type PaperPane } from './PaperPortfolio'
 import type { PortfolioInput } from './portfolio-input'
 import { InvestmentSetup } from './InvestmentSetup'
+import { PrivateKnowledgeSetup } from './PrivateKnowledgeSetup'
+import { WorldEditor } from './world-editor/WorldEditor'
+import { PublishedGraph } from './knowledge-graph/PublishedGraph'
 import { Watchlist } from './Watchlist'
 import { ChatDraft, Cite, CitationText, SessionChoices } from './SessionChoices'
 
@@ -30,8 +35,12 @@ export default function InvestmentPane({
   workspaceId,
   entityId,
   isFocused,
+  paneTabId,
+  paper,
   portfolio
 }: {
+  paneTabId?: string
+  paper?: PaperPane
   workspaceId: string
   entityId: string
   isFocused: boolean
@@ -53,6 +62,8 @@ export default function InvestmentPane({
       scope={scope}
       view={view}
       isFocused={isFocused}
+      paneTabId={isFocused ? paneTabId : undefined}
+      paper={paper}
       portfolio={portfolio}
     />
   )
@@ -62,8 +73,12 @@ function Surface({
   scope,
   view,
   isFocused,
+  paneTabId,
+  paper,
   portfolio
 }: {
+  paneTabId?: string
+  paper?: PaperPane
   scope: Context
   view: InvestmentView
   isFocused: boolean
@@ -75,7 +90,10 @@ function Surface({
   const wasReviewing = useRef(false)
   const { workspace, actions, current } = model
   const title =
-    view === 'custom' && current?.custom.enabled ? current.customName : viewLabels(t)[view]
+    view === 'custom' && current?.custom.enabled && current.customName
+      ? current.customName
+      : viewLabels(t)[view]
+  const workspaceName = scope.workspaceName === scope.title ? null : scope.workspaceName
   const pin = workspace.pinned
   const stage =
     view === 'setup' && workspace.editing
@@ -109,19 +127,13 @@ function Surface({
       <div className="mx-auto flex max-w-3xl flex-col gap-6 p-4 wrap-anywhere @md:p-8">
         <header className="space-y-1">
           <p className="text-xs text-muted-foreground">
-            {[
-              scope.hostName,
-              scope.title,
-              scope.workspaceName === scope.title ? null : scope.workspaceName
-            ]
-              .filter(Boolean)
-              .join(' · ')}
+            {[scope.hostName, scope.title, workspaceName].filter(Boolean).join(' · ')}
           </p>
           <h1 className="text-lg font-semibold">{title}</h1>
           <p className="text-xs text-muted-foreground">
             {t(
-              'investment.windowOnly',
-              'Investment changes stay in this window until reload. Chat drafts follow your chat settings.'
+              'investment.viewStorage',
+              'Private view settings persist in this profile. Direct designs and temporary watchlists stay in this window until reload.'
             )}
           </p>
         </header>
@@ -140,22 +152,34 @@ function Surface({
           </aside>
         )}
         {view === 'setup' ? (
-          <InvestmentSetup model={model} />
+          <InvestmentSetup model={model}>
+            {paper && scope.host === 'local' && (
+              <PrivateKnowledgeSetup model={model} pane={paper} />
+            )}
+          </InvestmentSetup>
         ) : view === 'watch' ? (
           <Watchlist model={model} />
         ) : view === 'portfolio' ? (
-          <Portfolio model={model} input={portfolio} />
+          <Portfolio model={model} input={portfolio} paper={paper} />
         ) : (
-          <Knowledge view={view} model={model} />
+          <Knowledge view={view} model={model} paneTabId={paneTabId} />
         )}
       </div>
     </section>
   )
 }
 
-function Portfolio({ model, input }: { model: InvestmentModel; input?: PortfolioInput | null }) {
+function Portfolio({
+  model,
+  input,
+  paper
+}: {
+  model: InvestmentModel
+  input?: PortfolioInput | null
+  paper?: PaperPane
+}) {
   const t = useTranslate()
-  const [route, setRoute] = useState<'record' | 'connect' | null>(null)
+  const [route, setRoute] = useState<'record' | 'connect' | 'paper' | 'saved' | null>(null)
   const [target, setTarget] = useState<string | null>(null)
   const session = model.sessions.find((item) => item.id === target)
   const statement = model.workspace.statements.get(session?.id ?? '') ?? ''
@@ -169,37 +193,87 @@ function Portfolio({ model, input }: { model: InvestmentModel; input?: Portfolio
     <section
       className="min-w-0 space-y-4"
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && !event.nativeEvent.isComposing && route) {
+        if (
+          event.key === 'Escape' &&
+          !event.defaultPrevented &&
+          !event.nativeEvent.isComposing &&
+          event.nativeEvent.keyCode !== 229 &&
+          !event.repeat &&
+          route &&
+          route !== 'paper'
+        ) {
           event.stopPropagation()
           event.preventDefault()
           cancel()
         }
       }}
     >
-      <PortfolioReadout input={input} model={model} target={target} />
+      {route === 'saved' ? (
+        paper && !input && model.scope.host === 'local' ? (
+          <SavedPortfolio model={model} pane={paper} cancel={cancel} />
+        ) : (
+          <Button variant="ghost" size="sm" onClick={cancel}>
+            {t('investment.close', 'Close')}
+          </Button>
+        )
+      ) : (
+        route !== 'paper' && <PortfolioReadout input={input} model={model} target={target} />
+      )}
       <div className="flex flex-wrap gap-2">
-        {(['record', 'connect'] as const).map((key) => (
+        {!input && paper && model.scope.host === 'local' && !route && (
+          <Button type="button" size="sm" ref={trigger} onClick={() => setRoute('saved')}>
+            {t('investment.savedOpen', 'Open saved holdings')}
+          </Button>
+        )}
+        {route !== 'saved' && !input && paper && model.scope.host === 'local' && (
           <Button
-            key={key}
-            size="sm"
+            type="button"
             variant="outline"
-            ref={key === route ? trigger : undefined}
-            aria-pressed={key === route}
+            size="sm"
+            ref={route === 'paper' ? trigger : undefined}
+            aria-pressed={route === 'paper'}
             onClick={() => {
-              setRoute(key)
-              setTarget(null)
+              if (route !== 'paper') {
+                setTarget(null)
+                setRoute('paper')
+              }
             }}
           >
-            {key === 'record'
-              ? t('investment.record', 'Describe holdings in chat')
-              : t('investment.connect', 'Ask about connecting')}
+            {t('investment.localPaper', 'Enter a paper holding')}
           </Button>
-        ))}
+        )}
+        {route !== 'saved' &&
+          route !== 'paper' &&
+          (['record', 'connect'] as const).map((key) => (
+            <Button
+              key={key}
+              size="sm"
+              variant="outline"
+              ref={key === route ? trigger : undefined}
+              aria-pressed={key === route}
+              onClick={() => {
+                setRoute(key)
+                setTarget(null)
+              }}
+            >
+              {key === 'record'
+                ? t('investment.record', 'Describe holdings in chat')
+                : t('investment.connect', 'Ask about connecting')}
+            </Button>
+          ))}
       </div>
-      {route && !session && (
+      {route === 'paper' && (!paper || input) && (
+        <Button variant="ghost" size="sm" onClick={cancel}>
+          {t('investment.close', 'Close')}
+        </Button>
+      )}
+      {route === 'paper' && paper && !input && (
+        <PaperPortfolio pane={paper} model={model} cancel={cancel} />
+      )}
+      {route && route !== 'paper' && route !== 'saved' && !session && (
         <SessionChoices sessions={model.sessions} choose={setTarget} cancel={cancel} />
       )}
-      {route && session && (
+      {route && route !== 'paper' && route !== 'saved' && session && (
         <>
           <p className="text-xs text-muted-foreground">{session.label}</p>
           {route === 'record' && (
@@ -243,7 +317,15 @@ function Portfolio({ model, input }: { model: InvestmentModel; input?: Portfolio
   )
 }
 
-function Knowledge({ model, view }: { model: InvestmentModel; view: KnowledgeView }) {
+function Knowledge({
+  model,
+  view,
+  paneTabId
+}: {
+  model: InvestmentModel
+  view: KnowledgeView
+  paneTabId?: string
+}) {
   const t = useTranslate()
   const { current, history, actions } = model
   const labels = viewLabels(t)
@@ -252,7 +334,7 @@ function Knowledge({ model, view }: { model: InvestmentModel; view: KnowledgeVie
     sourceId: model.scope.owner,
     objectId: view,
     source: model.scope.title,
-    object: view === 'custom' ? (current?.customName ?? labels.custom) : labels[view],
+    object: view === 'custom' ? current?.customName || labels.custom : labels[view],
     revision: `v${history.length}`,
     location: t('investment.criteria', 'View definition'),
     excerpt: field?.text ?? ''
@@ -261,7 +343,9 @@ function Knowledge({ model, view }: { model: InvestmentModel; view: KnowledgeVie
     <section className="space-y-4">
       <h2 className="font-medium">
         {t('investment.criteria', 'View definition')} ·{' '}
-        {t('investment.version', 'v{{number}}', { number: history.length })}
+        {t('investment.version', 'v{{number}}', {
+          number: field?.text ? history.length : model.registered?.revision || history.length
+        })}
       </h2>
       {field?.enabled ? (
         <>
@@ -281,20 +365,33 @@ function Knowledge({ model, view }: { model: InvestmentModel; view: KnowledgeVie
               <Cite model={model} citation={citation} />
             </div>
           )}
-          <p className="text-settings-detail text-muted-foreground">
-            {t(
-              'investment.knowledgeUnavailable',
-              'Source records and search are unavailable. Edit the definition in Investment setup.'
-            )}
-          </p>
+          {view === 'custom' && (
+            <p className="text-settings-detail text-muted-foreground">
+              {t(
+                'investment.knowledgeUnavailable',
+                'Source records and search are unavailable. Edit the definition in Investment setup.'
+              )}
+            </p>
+          )}
         </>
-      ) : (
+      ) : view === 'custom' ? (
         <p>
           {t(
             'investment.viewDisabled',
             'This view is off. You can re-enable it in Investment setup.'
           )}
         </p>
+      ) : null}
+      {view !== 'custom' && field?.enabled && model.scope.host === 'local' && (
+        <WorldEditor key={view} view={view} model={model} paneTabId={paneTabId} />
+      )}
+      {view !== 'custom' && (
+        <PublishedGraph
+          key={JSON.stringify([view, paneTabId, history.length])}
+          model={model}
+          view={view}
+          paneTabId={paneTabId}
+        />
       )}
       <Button variant="outline" size="sm" onClick={() => model.open('setup', labels.setup)}>
         {labels.setup}

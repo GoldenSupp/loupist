@@ -42,6 +42,7 @@ export function migrateFolderWorkspaceToWorktreeMeta(args: {
     id,
     projectGroupId: _projectGroupId,
     projectId: _projectId,
+    localProjectBinding: _localProjectBinding,
     taskFolderExtraRoots: _taskFolderExtraRoots,
     name,
     folderPath,

@@ -122,7 +122,7 @@ export function createKnowledgeHost(profile: KnowledgeProfile) {
       requireThat(value, 'denied')
       const permissions = live().permissions
       try {
-        if (action === 'apply') {
+        if (['stage', 'display', 'confirm', 'apply'].includes(action)) {
           const { creator, input } = access.binding
           const { vaultId, worldRef, lensRef } = input
           const refs = { vaultId, worldRef, lensRef }

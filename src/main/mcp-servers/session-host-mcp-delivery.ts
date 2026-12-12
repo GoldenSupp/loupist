@@ -6,6 +6,7 @@ import type {
 } from '../../shared/agent-session/options/protocol/agent-session-mcp'
 import { BoundedMap } from '../../shared/collections/bounded-map'
 import { ORCA_MCP_SOURCE } from '../../shared/agent-session/view/agent-session-mcp-server-presentation'
+import { takeDesktopLaunch } from '../loupist/obsidian/desktop-launch'
 import { takeObsidianBinding } from '../loupist/obsidian/session-launch'
 import { sessionMcpLaunchRead } from './session-mcp-launch-read'
 import type { SessionMcpTools } from './session-mcp-tools'
@@ -77,6 +78,7 @@ export async function deliverHostMcpServers(
   }
   // Consume the original offer even on a wrong-session attempt, managed refusal or config error.
   const bind = readOnly ? undefined : takeObsidianBinding(tools)
+  const publish = readOnly ? undefined : takeDesktopLaunch(tools)
   const offer = hostOff ? excludedTools() : tools
   const attempt = {}
   const current = () => tools.currentFor(sessionId) && inFlight.peek(sessionId) === attempt
@@ -102,6 +104,10 @@ export async function deliverHostMcpServers(
     if (!readOnly) {
       inFlight.delete(sessionId)
       delivered.set(sessionId, offer.hostNames)
+      const desktop = !hostOff && !ignoring.peek(sessionId) && publish?.()
+      if (desktop) {
+        bindings.set(offer.hostNames, desktop)
+      }
     }
     return offer
   }

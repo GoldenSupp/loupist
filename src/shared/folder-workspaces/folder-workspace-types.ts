@@ -17,8 +17,10 @@ import type {
 export type FolderWorkspace = {
   id: string
   projectGroupId: string
-  /** Optional owning Project ID when this folder workspace is a multi-repo TaskFolder. */
+  /** Explicit project or multi-repo TaskFolder membership. */
   projectId?: string
+  /** Versioned native confirmation for this folder. A project id alone grants nothing. */
+  localProjectBinding?: string
   /** Materialized member checkouts when this workspace spans multiple project repos/folders. */
   taskFolderMembers?: TaskFolderMemberCheckout[]
   /** Extra sandbox root paths outside folderPath required by attached members. */

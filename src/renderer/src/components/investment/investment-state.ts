@@ -1,5 +1,6 @@
 import { createStore } from 'zustand/vanilla'
 import type { CatalogAsset } from '../../../../shared/asset-catalog'
+import type { DecimalProvenance } from '../../../../shared/lens-perspective'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 
@@ -25,6 +26,7 @@ export type Citation = {
   revision: string
   location: string
   excerpt: string
+  provenance?: DecimalProvenance
 }
 export type SourceGrant = {
   id: string

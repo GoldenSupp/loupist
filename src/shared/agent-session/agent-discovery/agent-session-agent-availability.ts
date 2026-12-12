@@ -24,7 +24,12 @@ export type AgentSessionAgentAvailability = (
   | { agent: string; state: 'available' }
   | { agent: string; state: 'refused'; reason?: string }
   | { agent: string; state: 'unknown' }
-) & { chatProgram?: AgentSessionChatProgram }
+) & {
+  chatProgram?: AgentSessionChatProgram
+  /** Host observations for display only. Launch always resolves again in its own environment. */
+  executable?: string
+  account?: 'sign-in-required' | 'unverified'
+}
 
 export type AgentSessionAvailabilityFrame = {
   type: 'availability'
@@ -39,6 +44,14 @@ const rowSchema = lazyZodSchema(() =>
     // A state this build does not know claims nothing.
     state: openEnum(['available', 'refused', 'unknown'] as const, 'unknown'),
     reason: z.string().max(64).optional(),
+    executable: z
+      .string()
+      .min(1)
+      .max(4096)
+      .regex(/^[^\0\r\n]+$/)
+      .optional()
+      .catch(undefined),
+    account: z.enum(['sign-in-required', 'unverified']).optional().catch(undefined),
     chatProgram: openEnum(['available', 'installable', 'missing', 'unknown'] as const, 'unknown')
       .optional()
       .catch(undefined)
@@ -61,10 +74,12 @@ export function decodeAgentSessionAvailabilityFrame(
     if (!parsed.success || byAgent.has(parsed.data.agent)) {
       continue
     }
-    const { agent, state, reason, chatProgram } = parsed.data
+    const { agent, state, reason, chatProgram, executable, account } = parsed.data
     const program = !chatProgram
       ? {}
       : {
+          ...(chatProgram === 'available' && executable ? { executable } : {}),
+          ...(account ? { account } : {}),
           chatProgram:
             chatProgram === 'installable' && managedRuntimeRetired(agent) ? 'missing' : chatProgram
         }

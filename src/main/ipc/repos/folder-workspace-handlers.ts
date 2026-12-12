@@ -53,6 +53,11 @@ export function registerFolderWorkspaceHandlers(
     return getFolderWorkspacePathStatus(store, args)
   })
 
+  ipcMain.handle('folderWorkspaces:createForProject', async (event, input: unknown) => {
+    const { createProjectFolder } = await import('./create-project-folder')
+    return createProjectFolder(mainWindow, store, runtime, event, input)
+  })
+
   ipcMain.handle('folderWorkspaces:create', async (_event, rawArgs: unknown) => {
     const args = parseProjectGroupIpcArgs(
       FolderWorkspaceCreateArgs,

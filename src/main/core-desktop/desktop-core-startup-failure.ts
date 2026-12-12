@@ -1,4 +1,6 @@
 import type { DesktopCore } from './desktop-core'
+import { shutdownDesktopAssets } from '../aie/desktop-assets-lifetime'
+import { shutdownDesktopKnowledge } from '../aie/desktop-knowledge-lifetime'
 import type { Store } from '../persistence/loading-store/store'
 import { worktreeRemovalLifetime } from '../workspaces/removal/worktree-removal-lifetime'
 
@@ -15,6 +17,8 @@ export async function closeDesktopCoreAfterStartupFailure(
   profile: DesktopCoreProfile
 ): Promise<void> {
   try {
+    const knowledgeShutdown = shutdownDesktopKnowledge()
+    const assetShutdown = shutdownDesktopAssets()
     const checkpoint = core.checkpointProfile(profile.store, () => core.runtime?.flushPaneGrids())
     const removalStopping = worktreeRemovalLifetime.close().then(
       () => true,
@@ -26,7 +30,12 @@ export async function closeDesktopCoreAfterStartupFailure(
         return false
       }
     )
-    const [removalStopped] = await Promise.all([removalStopping, checkpoint.catch(() => {})])
+    const [removalStopped] = await Promise.all([
+      removalStopping,
+      checkpoint.catch(() => {}),
+      knowledgeShutdown,
+      assetShutdown
+    ])
     try {
       await profile.store?.flushFinalOrThrowAsync()
     } finally {

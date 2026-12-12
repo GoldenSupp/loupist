@@ -3,6 +3,7 @@ import type { SessionMcpTools } from '../../mcp-servers/session-mcp-tools'
 import type { RuntimeStore } from '../../runtime/construction/runtime-store-contract'
 import type { ObsidianHost } from './obsidian-tool'
 import type { ObsidianScope, ResolveSessionObsidian } from './session'
+import { desktopOwnerCheck } from './desktop-issuer'
 import { createObsidianSessionLifetime } from './session-lifetime'
 import { requireVault, type VaultRoute } from './vault'
 
@@ -45,7 +46,7 @@ export function bindObsidianOwner(
     expected.workspaceId !== scope.workspaceId ||
     expected.fence !== scope.fence ||
     !delivered.has(owner.name) ||
-    !owner.offer.hostNames.has(owner.name) ||
+    (!owner.offer.hostNames.has(owner.name) && !desktopOwnerCheck(owner)?.()) ||
     owner.offer.botId !== null ||
     !Object.isFrozen(owner) ||
     !Object.isFrozen(expected)

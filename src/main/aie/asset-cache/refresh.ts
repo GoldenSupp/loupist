@@ -40,7 +40,7 @@ export class OpenFigiRefresh {
       return failed('offline')
     }
     const until = this.cooldown.get(request.url)
-    if (until && until > this.now()) {
+    if (until !== undefined && until > this.now()) {
       return failed('rate-limit', until)
     }
     const signal = AbortSignal.any([check.signal, AbortSignal.timeout(20_000)])
@@ -58,7 +58,7 @@ export class OpenFigiRefresh {
     if (response.status === 429) {
       const delay = response.retryAfterMs
       const retryAt = Math.max(
-        this.cooldown.get(request.url) ?? 0,
+        this.cooldown.get(request.url) ?? at,
         at + (delay !== undefined && Number.isFinite(delay) && delay >= 0 ? delay : 60_000)
       )
       this.cooldown.set(request.url, retryAt)

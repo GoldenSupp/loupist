@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { afterEach, expect, test } from 'vitest'
 import { key } from './contract'
 import { createKnowledgeSetup } from './knowledge-adapter'
-import type { Identity, KnowledgeHost } from './knowledge-boundary'
+import { KnowledgeReceipts } from './knowledge-receipts'
+import { binding, decision, type Identity, type KnowledgeHost } from './knowledge-boundary'
 import { createKnowledgeResolution, type KnowledgeDefinition } from './knowledge-resolution'
 import { Receipts } from './receipts'
 
@@ -83,6 +84,7 @@ function fixture() {
     })
   }
   return {
+    path,
     grant,
     resolver: open(),
     get store() {
@@ -290,4 +292,55 @@ test('the adapter requires new consent for changed references and rechecks acces
     headRevision: 1
   })
   expect(confirmations).toHaveLength(1)
+})
+
+test('legacy adoption retains a pending decision and its immutable source versions under current grants', () => {
+  const f = fixture()
+  f.resolver.remember(creator, refs, value)
+  const resolved = f.resolver.resolve(creator, input)
+  if (!resolved) {
+    throw new Error('missing fixture')
+  }
+  const link = binding.parse({
+    version: 1,
+    creator,
+    input,
+    draftRevision: 1,
+    fingerprint: resolved.fingerprint,
+    documentHash: key('knowledge.document', resolved.document)
+  })
+  const stage = new KnowledgeReceipts(f.store)
+  stage.reserve(link)
+  stage.attach(link, 'draft')
+  const offered = decision.parse({
+    user,
+    bindingHash: key('knowledge.binding', link),
+    apply: {
+      version: 1,
+      requestId: 'apply',
+      draftId: 'draft',
+      base: 0,
+      previewHash: 'f'.repeat(64)
+    },
+    draftRevision: 1,
+    reviewHash: 'd'.repeat(64),
+    state: 'offered'
+  })
+  stage.offer(offered)
+  const pending = stage.transition(offered, 'pending')
+  f.store.transaction((db) => db.exec('PRAGMA application_id=0; PRAGMA user_version=0'))
+  f.grant.enabled = false
+  const next = f.reopen()
+  expect(next.recover({ identity: user, binding: link })).toBeUndefined()
+  f.grant.enabled = true
+  expect(next.recover({ identity: user, binding: link })).toEqual(value)
+  const ledger = new KnowledgeReceipts(f.store)
+  expect(ledger.read(user, 'draft')).toEqual({ link, current: pending })
+  expect(() => ledger.offer(offered)).toThrow('conflict')
+  f.store.transaction((db) =>
+    db
+      .prepare('UPDATE knowledge_resolution_versions SET digest=? WHERE digest=?')
+      .run('e'.repeat(64), privatePin.selectedDigest)
+  )
+  expect(() => new Receipts(f.path).close()).toThrow()
 })

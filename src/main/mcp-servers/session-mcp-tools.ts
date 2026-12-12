@@ -37,7 +37,7 @@ const relayed = (server: BotToolServer): server is BotToolServer & { credential:
 type Launch = { sessionId: string; current: () => boolean }
 const launches = new WeakMap<SessionMcpTools, Launch>()
 
-/** A session's servers ready for its CLI; only `SessionMcpTools.for` (or the empty singletons) makes one, so no saved value slips through. */
+/** Only the factories below can construct an offer for the session's CLI. */
 export class SessionMcpTools {
   static readonly none = new SessionMcpTools([], {}, {}, false, new Set(), null, null, false)
   /** Non-bot launch whose host MCP config file and `.orca` directory are absent (`ENOENT`). */
@@ -51,6 +51,14 @@ export class SessionMcpTools {
     null,
     true
   )
+
+  static emptyForBot(botId: string): SessionMcpTools {
+    if (!botId) {
+      throw new Error('Missing bot identity')
+    }
+    return new SessionMcpTools([], {}, {}, false, new Set(), null, botId)
+  }
+
   // A private member makes the type nominal: a plain object with the same fields isn't one.
   declare private readonly nominal: true
 
@@ -119,7 +127,7 @@ export class SessionMcpTools {
   }
 
   /**
-   * A bot's launch always gets its token, whichever agent runs it: its tools present it to the
+   * A relay-backed bot always gets its token. The bot's tools present it to the
    * relay, and the `orca` calls the session makes name the bot by it. Any other session gets the
    * host's token, which names no bot, and only when one of its servers goes through the relay. On
    * a shared name the bot's own server wins over the host list's. A terminal's launch (`terminal`)

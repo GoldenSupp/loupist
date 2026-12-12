@@ -1,0 +1,48 @@
+import { lstat, readFile, realpath } from 'node:fs/promises'
+import { join } from 'node:path'
+import { app } from 'electron'
+import { id } from '../../shared/rpc-contract/aie-execution-params'
+import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
+import type { mainProcessState } from '../startup/main-process-state'
+import { requireThat } from './contract'
+
+export async function desktopKnowledgeResources(state: typeof mainProcessState) {
+  const active = state.activeOrcaProfile
+  const directory = state.store?.getProfileStorageDirectory()
+  const profileId = active?.profile.id
+  requireThat(
+    active &&
+      directory &&
+      profileId &&
+      id.safeParse(profileId).success &&
+      active.profile.kind === 'local' &&
+      !active.profile.cloud &&
+      active.index.activeProfileId === profileId &&
+      active.profileDirectory === directory &&
+      directory === join(getCanonicalUserDataPath(), 'profiles', profileId) &&
+      (await realpath(directory)) === directory,
+    'denied'
+  )
+  const resources = process.resourcesPath
+  const archive = join(resources, 'app.asar')
+  const addonPath = join(resources, 'aie', 'knowledge.node')
+  const file = await lstat(addonPath)
+  requireThat(
+    app.getAppPath() === archive &&
+      file.isFile() &&
+      file.nlink === 1 &&
+      (file.mode & 0o022) === 0 &&
+      (await realpath(addonPath)) === addonPath,
+    'unavailable'
+  )
+  const metadata: unknown = JSON.parse(await readFile(join(archive, 'package.json'), 'utf8'))
+  requireThat(
+    metadata &&
+      typeof metadata === 'object' &&
+      'loupistKnowledgeSha256' in metadata &&
+      typeof metadata.loupistKnowledgeSha256 === 'string' &&
+      /^[a-f0-9]{64}$/.test(metadata.loupistKnowledgeSha256),
+    'unavailable'
+  )
+  return { profileId, directory, addonPath, addonSha256: metadata.loupistKnowledgeSha256 }
+}

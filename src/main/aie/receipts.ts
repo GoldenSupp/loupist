@@ -3,6 +3,8 @@ import Database from '../sqlite/sync-database'
 import { id, resultSchema, time } from '../../shared/rpc-contract/aie-execution-params'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { key, requireThat, resultValues } from './contract'
+import { initializeExecution } from './execution-format'
+import { checkDatabasePath } from './sqlite-format'
 import { pending, type ReceiptRequest, type Decision } from './receipt-operations'
 
 const text = lazyZodSchema(() => z.string().min(1))
@@ -58,27 +60,10 @@ export class Receipts {
   private readonly db: Database
 
   constructor(path: string) {
+    checkDatabasePath(path)
     this.db = new Database(path)
     try {
-      this.db.exec(`
-        PRAGMA busy_timeout=5000;
-        PRAGMA synchronous=FULL;
-        CREATE TABLE IF NOT EXISTS runs(
-          owner TEXT NOT NULL, request TEXT NOT NULL, run TEXT NOT NULL,
-          stop TEXT, receipt TEXT NOT NULL,
-          PRIMARY KEY(owner,request), UNIQUE(owner,run), UNIQUE(owner,stop)
-        );
-        CREATE TABLE IF NOT EXISTS rule_state(rule TEXT PRIMARY KEY, state TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS occurrences(
-          request TEXT PRIMARY KEY NOT NULL, rule TEXT NOT NULL, seq INTEGER NOT NULL,
-          reason TEXT NOT NULL, run TEXT
-        );
-        CREATE TABLE IF NOT EXISTS activations(
-          run TEXT PRIMARY KEY, rule TEXT NOT NULL, target TEXT NOT NULL,
-          state TEXT NOT NULL CHECK (state IN ('unknown','running','settled'))
-        );
-        CREATE INDEX IF NOT EXISTS active_targets ON activations(target,state);
-      `)
+      initializeExecution(this.db, (input) => runReceipt.parse(input))
     } catch (error) {
       this.db.close()
       throw error

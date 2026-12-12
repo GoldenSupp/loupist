@@ -3,6 +3,10 @@ use aie_knowledge_boundary::{Access, Boundary, Failure, Host, Reply, Request, Re
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::HashMap;
+use std::sync::atomic::AtomicI32;
+
+mod author;
+mod world;
 
 #[derive(Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -37,6 +41,29 @@ enum Kind {
 enum Role {
     Agent,
     User,
+}
+
+impl Identity {
+    fn context(&self) -> Context {
+        let p = &self.principal;
+        Context {
+            scope: Scope {
+                host_id: p.host_id.clone(),
+                owner: match self.owner_kind {
+                    Kind::Project => Owner::Project(p.project_id.clone()),
+                    Kind::StandaloneBot => Owner::StandaloneBot(p.project_id.clone()),
+                },
+            },
+            viewer_id: p.viewer_id.clone(),
+            workspace_id: self.store_workspace_id.clone(),
+            session_id: self.session_id.clone(),
+            caller_key: p.caller_key.clone(),
+            actor: match self.actor {
+                Role::User => Actor::User,
+                Role::Agent => Actor::Agent,
+            },
+        }
+    }
 }
 
 enum Permit<'a> {
@@ -76,23 +103,7 @@ impl Host for Authorized<'_> {
                     && a.preview_hash == b.preview_hash => {}
             _ => return None,
         }
-        Some(Context {
-            scope: Scope {
-                host_id: p.host_id.clone(),
-                owner: match i.owner_kind {
-                    Kind::Project => Owner::Project(p.project_id.clone()),
-                    Kind::StandaloneBot => Owner::StandaloneBot(p.project_id.clone()),
-                },
-            },
-            viewer_id: p.viewer_id.clone(),
-            workspace_id: i.store_workspace_id.clone(),
-            session_id: i.session_id.clone(),
-            caller_key: p.caller_key.clone(),
-            actor: match i.actor {
-                Role::User => Actor::User,
-                Role::Agent => Actor::Agent,
-            },
-        })
+        Some(i.context())
     }
 
     fn resolve(&self, _: &Context, _: &Stage) -> Option<Document> {
@@ -138,6 +149,8 @@ enum Command {
     Release {
         slot: String,
     },
+    Author(Box<author::Request>),
+    World(Box<world::Request>),
     Count {},
     Close {},
 }
@@ -152,9 +165,16 @@ fn encode(value: impl serde::Serialize) -> Result<Value, Failure> {
     serde_json::to_value(value).map_err(|_| Failure::Unavailable)
 }
 
-pub fn dispatch(owner: &mut Option<Session>, msg: Message) -> Result<Value, Failure> {
+pub fn dispatch(
+    owner: &mut Option<Session>,
+    msg: Message,
+    revoked: Option<&AtomicI32>,
+) -> Result<Value, Failure> {
     use Command::*;
     let Message { session, command } = msg;
+    if matches!(command, Author(_) | World(_)) != revoked.is_some() {
+        return Err(Failure::Denied);
+    }
     if let Open { path } = command {
         if owner.is_some() || session.len() != 36 || !std::path::Path::new(&path).is_absolute() {
             return Err(Failure::Unavailable);
@@ -238,6 +258,8 @@ pub fn dispatch(owner: &mut Option<Session>, msg: Message) -> Result<Value, Fail
             reviews.remove(&slot);
             Ok(Value::Null)
         }
+        Author(request) => request.run(store, revoked.ok_or(Failure::Denied)?),
+        World(request) => request.run(store, revoked.ok_or(Failure::Denied)?),
         Count {} => Ok(json!(reviews.len())),
     }
 }

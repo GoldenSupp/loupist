@@ -1,5 +1,9 @@
 // Share/cache this host's agent health independently of readers. Probe each registration in server home; launches recheck in their workspace.
 
+import { LOCAL_ACCOUNT_SETTINGS, localAccount, type AccountSettings } from './mac-local-account'
+import { macLocalBuild } from '../../../startup/mac-local-build'
+import { isRunnableCommandAsync } from '../../../../shared/shell/command-resolution/cli-fs-reads'
+import { isAgentSessionPreSpawnError } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import { homedir } from 'node:os'
 import { posix, win32 } from 'node:path'
 import type { AgentSessionAgentAvailability } from '../../../../shared/agent-session/agent-discovery/agent-session-agent-availability'
@@ -52,7 +56,59 @@ const HOST_LOCATION: AgentSessionExecutionLocation = {
   workspaceKind: 'folder'
 }
 
-type HealthRuntime = Parameters<typeof observeStructuredAgentLaunch>[2]
+type HealthRuntime = {
+  requireStore(): { getSettings(): LaunchEnvironmentSettings & AccountSettings }
+}
+
+/** Never start a CLI, install a release or probe a login while painting the picker. */
+async function localProgram(
+  { definition: { agent }, chatProgram, supportsLocation }: StructuredAgentRuntimeMetadata,
+  runtime: HealthRuntime
+): Promise<AgentSessionAgentAvailability> {
+  if (!supportsLocation(HOST_LOCATION)) {
+    return { agent, state: 'refused', reason: 'agent', chatProgram: 'unknown' }
+  }
+  if (!chatProgram || chatProgram.onlyHostAlternative?.()) {
+    return { agent, state: 'unknown', chatProgram: 'unknown' }
+  }
+  try {
+    const settings = runtime.requireStore().getSettings()
+    const env = await resolveHostStructuredAgentLaunchEnvironment(agent, settings, true)
+    const { command } = await chatProgram.resolve(env, settings)
+    if (!posix.isAbsolute(command) || !(await isRunnableCommandAsync(process.platform, command))) {
+      return { agent, state: 'refused', reason: 'cliMissing', chatProgram: 'missing' }
+    }
+    const account = localAccount(agent, settings)
+    return {
+      agent,
+      executable: command,
+      chatProgram: 'available',
+      account,
+      ...(account === 'sign-in-required'
+        ? { state: 'refused', reason: 'sign-in-required' }
+        : { state: 'unknown' })
+    }
+  } catch (error) {
+    if (
+      isAgentSessionPreSpawnError(error) &&
+      (error.reason === 'cliMissing' ||
+        error.reason === 'agentCommandNotRunnable' ||
+        error.reason === 'runtimeNotInstalled')
+    ) {
+      return { agent, state: 'refused', reason: error.reason, chatProgram: 'missing' }
+    }
+    return { agent, state: 'unknown', chatProgram: 'unknown' }
+  }
+}
+
+export function localChatPrograms(runtime: HealthRuntime, onlyAgent?: string) {
+  const entries = STRUCTURED_AGENT_RUNTIME_METADATA.filter(
+    (entry) => !onlyAgent || entry.definition.agent === onlyAgent
+  )
+  return withCliCommandLookupPass(() =>
+    Promise.all(entries.map((entry) => localProgram(entry, runtime)))
+  )
+}
 
 async function observeHostAgent(
   { definition: { agent }, supportsLocation, chatProgram }: StructuredAgentRuntimeMetadata,
@@ -133,6 +189,9 @@ export async function structuredAgentChatProgramNeedsInstall(
   agent: string,
   runtime: HealthRuntime
 ): Promise<boolean> {
+  if (macLocalBuild) {
+    return false
+  }
   const metadata = structuredAgentRuntimeMetadata(agent)
   return Boolean(
     metadata?.chatProgram?.installable &&
@@ -144,6 +203,9 @@ async function isChatProgramAvailableOnHost(
   metadata: StructuredAgentRuntimeMetadata,
   runtime: HealthRuntime
 ): Promise<boolean> {
+  if (macLocalBuild) {
+    return (await localProgram(metadata, runtime)).chatProgram === 'available'
+  }
   if (!metadata.supportsLocation(HOST_LOCATION)) {
     return false
   }
@@ -211,10 +273,13 @@ export function installStructuredAgentAvailability(
   const derive = (capture = true): void => {
     const mine = ++pass
     // Explicit Refresh already captured; first use and settings changes need fresh facts.
-    void (capture ? recaptureHostShellEnvironment() : Promise.resolve())
+    void (capture && !macLocalBuild ? recaptureHostShellEnvironment() : Promise.resolve())
       .catch(() => undefined)
-      .then(() =>
-        withCliCommandLookupPass(() =>
+      .then(() => {
+        if (macLocalBuild) {
+          return localChatPrograms(runtime)
+        }
+        return withCliCommandLookupPass(() =>
           Promise.all(
             STRUCTURED_AGENT_RUNTIME_METADATA.map(
               async (agent): Promise<AgentSessionAgentAvailability> => ({
@@ -224,7 +289,7 @@ export function installStructuredAgentAvailability(
             )
           )
         )
-      )
+      })
       .then((agents) => {
         // A newer pass supersedes this one, so nothing is owed after it.
         if (mine === pass) {
@@ -234,7 +299,10 @@ export function installStructuredAgentAvailability(
       })
   }
   store?.onSettingsChanged?.((updates) => {
-    if (HEALTH_SETTINGS.some((key) => key in updates)) {
+    if (
+      HEALTH_SETTINGS.some((key) => key in updates) ||
+      (macLocalBuild && LOCAL_ACCOUNT_SETTINGS.some((key) => key in updates))
+    ) {
       derive()
     }
   })

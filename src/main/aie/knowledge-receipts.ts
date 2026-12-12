@@ -1,3 +1,8 @@
+import type Database from '../sqlite/sync-database'
+import type { SqliteRow as Row } from '../sqlite/sqlite-statement'
+import { id } from '../../shared/rpc-contract/aie-execution-params'
+import { verifyRetainedBinding } from './knowledge-resolution'
+import { checkFormat } from './sqlite-format'
 import { key, owner, requireThat } from './contract'
 import { binding, decision, type Binding, type Decision, type Identity } from './knowledge-boundary'
 import type { Receipts } from './receipts'
@@ -21,24 +26,75 @@ function creatorKey(creator: Identity) {
   return key('knowledge.creator', audience(creator), owner(creator.principal), creator.actor)
 }
 
+function parseStage(row: Row, scope: string) {
+  requireThat(typeof row.binding === 'string', 'corrupt')
+  const link = binding.parse(JSON.parse(row.binding))
+  requireThat(
+    audience(link.creator) === scope &&
+      creatorKey(link.creator) === row.owner &&
+      link.input.requestId === row.request &&
+      JSON.stringify(link) === row.binding,
+    'corrupt'
+  )
+  return link
+}
+
+function parseDecision(row: Row, link: Binding, scope: string, draftId: string) {
+  requireThat(typeof row.decision === 'string', 'corrupt')
+  const current = decision.parse(JSON.parse(row.decision))
+  const { user, apply, draftRevision, receipt } = current
+  requireThat(
+    user.actor === 'user' &&
+      audience(user) === scope &&
+      current.bindingHash === key('knowledge.binding', link) &&
+      draftRevision === link.draftRevision &&
+      apply.draftId === draftId &&
+      apply.base === link.input.base &&
+      apply.requestId === row.application &&
+      (current.state === 'committed') === !!receipt &&
+      (!receipt ||
+        (receipt.requestId === apply.requestId &&
+          receipt.draftId === draftId &&
+          receipt.draftRevision === draftRevision &&
+          receipt.revision === apply.base + 1)) &&
+      JSON.stringify(current) === row.decision,
+    'corrupt'
+  )
+  return current
+}
+
+export function verifyStages(db: Database, retained: boolean) {
+  const stages = db.prepare('SELECT owner,request,audience,draft,binding FROM knowledge_stages')
+  for (const row of stages.iterate()) {
+    checkFormat(
+      typeof row.audience === 'string' && (row.draft === null || id.safeParse(row.draft).success)
+    )
+    const link = parseStage(row, row.audience)
+    if (retained) {
+      verifyRetainedBinding(db, link)
+    }
+  }
+  const history = db.prepare(`SELECT d.*,s.owner,s.request,s.binding,
+    (SELECT max(seq) FROM knowledge_decisions WHERE audience=d.audience AND draft=d.draft) AS latest
+    FROM knowledge_decisions d LEFT JOIN knowledge_stages s USING(audience,draft)`)
+  for (const row of history.iterate()) {
+    checkFormat(
+      typeof row.seq === 'number' &&
+        row.seq > 0 &&
+        typeof row.audience === 'string' &&
+        typeof row.draft === 'string'
+    )
+    const link = parseStage(row, row.audience)
+    const { state } = parseDecision(row, link, row.audience, row.draft)
+    checkFormat(row.latest === row.seq || (state !== 'pending' && state !== 'committed'))
+  }
+}
+
 export class KnowledgeReceipts {
   private readonly store: Receipts
 
   constructor(store: Receipts) {
     this.store = store
-    store.transaction((db) =>
-      db.exec(`
-      CREATE TABLE IF NOT EXISTS knowledge_stages(
-        owner TEXT NOT NULL, request TEXT NOT NULL, audience TEXT NOT NULL, draft TEXT,
-        binding TEXT NOT NULL, PRIMARY KEY(owner, request), UNIQUE(audience, draft)
-      );
-      CREATE TABLE IF NOT EXISTS knowledge_decisions(
-        seq INTEGER PRIMARY KEY, application TEXT NOT NULL UNIQUE, audience TEXT NOT NULL,
-        draft TEXT NOT NULL, decision TEXT NOT NULL
-      );
-      CREATE INDEX IF NOT EXISTS knowledge_history ON knowledge_decisions(audience, draft, seq);
-    `)
-    )
   }
 
   reserve(link: Binding) {
@@ -77,31 +133,12 @@ export class KnowledgeReceipts {
         .prepare('SELECT owner,request,binding FROM knowledge_stages WHERE audience=? AND draft=?')
         .get(scope, draftId)
       requireThat(row, 'denied')
-      const link = binding.parse(JSON.parse(String(row.binding)))
-      requireThat(
-        audience(link.creator) === scope &&
-          creatorKey(link.creator) === row.owner &&
-          link.input.requestId === row.request,
-        'corrupt'
-      )
+      const link = parseStage(row, scope)
       const last = db
         .prepare(`SELECT application,decision FROM knowledge_decisions
         WHERE audience=? AND draft=? ORDER BY seq DESC LIMIT 1`)
         .get(scope, draftId)
-      const current = last && decision.parse(JSON.parse(String(last.decision)))
-      if (current) {
-        requireThat(
-          current.user.actor === 'user' &&
-            audience(current.user) === scope &&
-            current.bindingHash === key('knowledge.binding', link) &&
-            current.draftRevision === link.draftRevision &&
-            current.apply.draftId === draftId &&
-            current.apply.base === link.input.base &&
-            current.apply.requestId === last.application &&
-            (current.state === 'committed') === !!current.receipt,
-          'corrupt'
-        )
-      }
+      const current = last && parseDecision(last, link, scope, draftId)
       return { link, current }
     })
   }

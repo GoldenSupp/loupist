@@ -25,6 +25,7 @@ import {
 } from '@/store/workspaces/catalog/workspace-record-fields'
 import { parseWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { investmentSessionTabs, type SessionScope } from './investment-sessions'
+import { activeViews, useRegisteredViews } from './registered-views'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
 import {
   createInvestmentState,
@@ -170,6 +171,7 @@ export function useInvestment(scope: Context) {
   const book = bookFor(scope)
   const key = workspaceKey(scope)
   const history = useStore(book, (s) => s.history)
+  const registered = useRegisteredViews(scope)
   const workspace = useStore(book, (s) => s.workspaces.get(key) ?? emptyWorkspace)
   const assets = useStore(book, (s) => s.assets)
   const active = useAppStore((state) => selectActiveTabForWorktree(state, scope.workspace))
@@ -240,7 +242,8 @@ export function useInvestment(scope: Context) {
     actions,
     workspace,
     history,
-    current: history.at(-1),
+    registered,
+    current: activeViews(history.at(-1), registered),
     sessions,
     active,
     assets,

@@ -10,6 +10,16 @@ Open Investing under the active project or standalone bot. Setup can start from 
 - Applying a preview checks the draft and base revision. Only reviewed definitions become visible to sibling workspaces. Disabling a view retains the prior definition. Chat questions, excerpts, references and portfolio statements stay private to the draft.
 - A local citation identifies a definition and revision. External references require a matching live session grant. Aborting it drops affected references and pending reviews while preserving authored text. No service currently supplies these grants.
 
+## Private paper holdings
+
+Open Portfolio to the side of your local chat. Select **Enter a paper holding**, then allow review for the visible conversation. The desktop host checks the signed-in or local profile, session record, open chat tab, project or standalone bot Home, and membership. Both the work starter and the tab holder must be the owner. Private actions require an owner-only creation record on the conversation root or an explicit owner starter on the matching worker dispatch. Conflicting or unknown records block access. Ordinary project chats can lack a record and still work as chats. It reads no transcript. Enter a current quantity as decimal text. Review is separate from confirmation. A correction targets the selected row ID. Repeating a name creates another row. Refresh reads confirmed positions only.
+
+This account-free book lives only while the selected split and grant remain active. Leaving the panel, changing the chat, hiding the document, host replacement or losing access ends the session and clears its entries. Reopening starts an empty book with a new grant. Holding revisions and review IDs exist only in memory. No broker, execution, valuation, external import, knowledge write, chat append or disk save is part of this flow. Remote, WSL, teammate, group, project-bound bot, ambiguous or unverified sessions cannot open a book. The independent chat draft actions remain available without a book.
+
+## First private knowledge configuration
+
+In Setup, with a local chat visible beside it, enter World and Lens field labels and choose the conversation for review. Only the two labels are proposed. This needs its own single-use owner check and the desktop knowledge host's separate consent, draft and publication decisions. A paper session grants no knowledge access. If review is interrupted, the result may be unknown and a private draft may remain. An unavailable host leaves window-local editing and drafts usable. The host supports a new local project or standalone bot with blank configuration. No private values are imported into views, chat or the watchlist.
+
 ## Integration dependencies
 
 ### #132

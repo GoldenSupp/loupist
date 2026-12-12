@@ -1,274 +1,118 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { ChevronRight } from 'lucide-react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
-import type { CatalogAsset, searchAssetCatalog } from '../../../../shared/asset-catalog'
 import { Button } from '../ui/button'
-import { Input } from '../ui/input'
-import { CandidateSummary, CatalogReference } from './CatalogReference'
+import { SecuritySurface } from '../ui/security-surface'
 import type { InvestmentModel } from './investment-context'
-
-function loadAssetCatalog() {
-  return import('../../../../shared/asset-catalog')
-}
-
-function Candidates({
-  query,
-  choose,
-  back,
-  focusFirst
-}: {
-  query: string
-  choose: (candidate: CatalogAsset) => void
-  back: () => void
-  focusFirst?: (button: HTMLButtonElement | null) => void
-}) {
-  const t = useTranslate()
-  const [catalog, setCatalog] = useState<{ searchAssetCatalog: typeof searchAssetCatalog } | null>()
-  useEffect(() => {
-    let active = true
-    void loadAssetCatalog().then(
-      (loaded) => {
-        if (active) {
-          setCatalog(loaded)
-        }
-      },
-      () => {
-        if (active) {
-          setCatalog(null)
-        }
-      }
-    )
-    return () => {
-      active = false
-    }
-  }, [])
-  const results = useMemo(() => {
-    if (!catalog) {
-      return catalog
-    }
-    try {
-      return catalog.searchAssetCatalog(query, 12)
-    } catch {
-      return null
-    }
-  }, [catalog, query])
-  return (
-    <div className="min-w-0 space-y-1">
-      <p role="status" className="text-xs text-muted-foreground">
-        {results?.length ? (
-          <span className="sr-only">
-            {t('investment.candidateCount', 'Showing {{number}} local matches', {
-              number: results.length
-            })}
-          </span>
-        ) : results === null ? (
-          t(
-            'investment.catalogUnavailable',
-            'Local catalog unavailable. You can still add your entry.'
-          )
-        ) : (
-          results?.length === 0 &&
-          t(
-            'investment.catalogEmpty',
-            'No local matches. Try another name or add your entry as written.'
-          )
-        )}
-      </p>
-      {!!results?.length && (
-        <div className="scrollbar-sleek max-h-64 overflow-y-auto rounded-md border p-1">
-          {results.map((candidate, index) => (
-            <Button
-              key={candidate.figi}
-              ref={index === 0 ? focusFirst : undefined}
-              variant="ghost-inset"
-              size="menu"
-              className="h-auto w-full justify-start text-left whitespace-normal"
-              onClick={() => choose(candidate)}
-              onKeyDown={(event) => {
-                if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                  event.preventDefault()
-                  const next =
-                    event.key === 'ArrowDown'
-                      ? event.currentTarget.nextElementSibling
-                      : event.currentTarget.previousElementSibling
-                  if (next instanceof HTMLButtonElement) {
-                    next.focus()
-                  } else if (event.key === 'ArrowUp') {
-                    back()
-                  }
-                }
-              }}
-            >
-              <CandidateSummary candidate={candidate} />
-            </Button>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
+import { SessionChoices } from './SessionChoices'
+import { WatchEditor } from './WatchEditor'
+import { connectWatch } from './watch-target'
+import type { WatchState } from './watch-session'
 
 export function Watchlist({ model }: { model: InvestmentModel }) {
   const t = useTranslate()
-  const {
-    assets,
-    actions,
-    workspace: { asset }
-  } = model
-  const [search, setSearch] = useState<'closed' | 'open' | 'navigate'>('closed')
-  const name = useRef<HTMLInputElement>(null)
-  const resultsId = useId()
-  const query = asset.name.trim()
-  const showResults = search !== 'closed' && !!query && !asset.candidate
-  const fields = {
-    name: t('investment.asset', 'Asset or symbol'),
-    market: t('investment.market', 'Listing market'),
-    currency: t('investment.currency', 'Currency')
-  }
-  function focusName() {
-    name.current?.focus()
-  }
-  function focusFirst(button: HTMLButtonElement | null) {
-    if (button && document.activeElement === name.current) {
-      button.focus()
-      setSearch('open')
+  const [state, setState] = useState<WatchState | 'choose' | null>(null)
+  const stop = useRef<(() => void) | undefined>(undefined)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const api =
+    model.scope.host === 'local' && Object.hasOwn(window.api ?? {}, 'assets')
+      ? window.api.assets
+      : undefined
+  const saved = state && typeof state === 'object' ? state : undefined
+  const sessions = model.sessions.filter(
+    ({ id }) => model.scope.kind === 'project' || id === model.scope.agent?.chatSessionId
+  )
+  useLayoutEffect(() => {
+    function clear() {
+      stop.current?.()
+      stop.current = undefined
     }
+    window.addEventListener('pagehide', clear)
+    return () => {
+      window.removeEventListener('pagehide', clear)
+      clear()
+    }
+  }, [])
+  function close() {
+    stop.current?.()
+    stop.current = undefined
+    setState(null)
+    trigger.current?.focus()
   }
-  function select(candidate?: CatalogAsset) {
-    actions.update({ asset: { ...asset, candidate } })
-    setSearch('closed')
-    focusName()
-  }
-  function add() {
-    actions.addAsset()
-    setSearch('closed')
-    focusName()
-  }
+  const switching = state === 'choose' || state === 'opening'
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 wrap-anywhere">
       <p className="text-settings-detail text-muted-foreground">
         {t(
           'investment.watchHelp',
           'Search OpenFIGI offline or add a name as written. The watchlist keeps duplicates and does not track holdings or prices.'
         )}
       </p>
-      <div
-        className="space-y-3"
-        onKeyDown={(event) => {
-          if (event.key === 'Escape' && (showResults || asset.candidate)) {
-            event.stopPropagation()
-            event.preventDefault()
-            select()
-          }
-        }}
-      >
-        <div className="flex flex-wrap items-end gap-2">
-          {(['name', 'market', 'currency'] as const).map((field) => (
-            <label key={field} className="grid min-w-24 flex-1 gap-1 text-xs">
-              {fields[field]}
-              <Input
-                ref={field === 'name' ? name : undefined}
-                required={field === 'name'}
-                aria-controls={field === 'name' && showResults ? resultsId : undefined}
-                autoComplete="off"
-                value={asset[field]}
-                onChange={(event) => {
-                  const value = event.target.value
-                  if (field === 'name') {
-                    setSearch('open')
-                    actions.update({ asset: { ...asset, name: value, candidate: undefined } })
-                  } else {
-                    actions.update({ asset: { ...asset, [field]: value } })
-                  }
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault()
-                    if (!event.repeat && query) {
-                      add()
-                    }
-                  } else if (
-                    field === 'name' &&
-                    event.key === 'ArrowDown' &&
-                    query &&
-                    !asset.candidate
-                  ) {
-                    event.preventDefault()
-                    setSearch('navigate')
-                  }
-                }}
-              />
-            </label>
-          ))}
-          <Button disabled={!query} size="sm" onClick={add}>
-            {asset.candidate
-              ? t('investment.addReference', 'Add with reference')
-              : t('investment.add', 'Add as written')}
-          </Button>
-        </div>
-        {asset.candidate ? (
-          <div className="space-y-2">
-            <CatalogReference
-              key={asset.candidate.figi}
-              candidate={asset.candidate}
-              model={model}
-            />
-            <Button variant="ghost" size="toolbar" onClick={() => select()}>
-              {t('investment.clearReference', 'Clear reference')}
-            </Button>
-          </div>
-        ) : (
-          query && (
-            <div className="space-y-1">
+      <SecuritySurface>
+        <section className="min-w-0 space-y-2">
+          <h2 className="font-medium">
+            {saved
+              ? t('investment.savedWatch', 'Saved on this device · {{name}}', {
+                  name: sessions.find((item) => item.id === saved.session.sessionId)?.label ?? ''
+                })
+              : t('investment.temporaryWatch', 'Temporary list · this window only')}
+          </h2>
+          {api && (
+            <>
+              {!saved && (
+                <p className="text-settings-detail text-muted-foreground">
+                  {t(
+                    'investment.savedHelp',
+                    'To save or reopen a list, choose a local chat visible beside this panel. Temporary entries stay separate.'
+                  )}
+                </p>
+              )}
               <Button
-                size="toolbar"
-                variant="ghost"
-                className="group"
-                aria-expanded={showResults}
-                aria-controls={resultsId}
-                onClick={() => setSearch(showResults ? 'closed' : 'open')}
+                ref={trigger}
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  if (saved || switching) {
+                    close()
+                  } else {
+                    setState('choose')
+                  }
+                }}
               >
-                <ChevronRight className="size-3.5 group-aria-expanded:rotate-90" />
-                {t('investment.catalogMatches', 'Local OpenFIGI candidates')}
+                {saved
+                  ? t('investment.closeSaved', 'Close saved list')
+                  : switching
+                    ? t('investment.cancel', 'Cancel')
+                    : t('investment.openSaved', 'Open saved list')}
               </Button>
-              <div id={resultsId}>
-                {showResults && (
-                  <Candidates
-                    query={query}
-                    choose={select}
-                    back={focusName}
-                    focusFirst={search === 'navigate' ? focusFirst : undefined}
-                  />
-                )}
-              </div>
-            </div>
-          )
-        )}
-      </div>
-      {!assets.length && <p>{t('investment.emptyWatch', 'No assets on this list.')}</p>}
-      <ul className="divide-y">
-        {assets.map(({ id, asset: item }) => (
-          <li key={id} className="space-y-2 py-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <p className="font-medium whitespace-pre-wrap">{item.name}</p>
-                {(!item.candidate || item.market || item.currency) && (
-                  <p className="text-xs whitespace-pre-wrap text-muted-foreground">
-                    {[
-                      item.market || t('investment.unknownMarket', 'Market unspecified'),
-                      item.currency || t('investment.unknownCurrency', 'Currency unspecified')
-                    ].join(' · ')}
-                  </p>
-                )}
-              </div>
-              <Button size="toolbar" variant="ghost" onClick={() => actions.removeAsset(id)}>
-                {t('investment.unwatch', 'Remove')}
-              </Button>
-            </div>
-            {item.candidate && <CatalogReference candidate={item.candidate} model={model} />}
-          </li>
-        ))}
-      </ul>
+              {state === 'choose' && (
+                <SessionChoices
+                  sessions={sessions}
+                  choose={(id) => {
+                    trigger.current?.focus()
+                    stop.current?.()
+                    stop.current = connectWatch(model, api, id, setState)
+                  }}
+                  cancel={close}
+                />
+              )}
+              {state === 'opening' && (
+                <p role="status">{t('investment.watchOpening', 'Opening saved list…')}</p>
+              )}
+              {state === 'denied' && (
+                <p role="alert">
+                  {t(
+                    'investment.watchDenied',
+                    'Saved list unavailable or access ended. Check the visible chat and try again.'
+                  )}
+                </p>
+              )}
+            </>
+          )}
+        </section>
+      </SecuritySurface>
+      {!switching && (
+        <WatchEditor key={saved ? 'saved' : 'temporary'} model={model} saved={saved} />
+      )}
     </div>
   )
 }

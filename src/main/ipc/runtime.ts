@@ -1,5 +1,10 @@
 import type { RendererStatusPublication } from '../../shared/agent-status/renderer-status-publication'
 import { BrowserWindow, ipcMain } from 'electron'
+import { getTrustedUIRendererWebContents } from './ui'
+import {
+  registerProjectOwnerSource,
+  type ProjectOwnerSource
+} from '../aie/portfolio/project-owner-source'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type {
   RuntimeRendererSyncWindowGraph,
@@ -26,12 +31,24 @@ import { warmGitBashAvailabilityWithin } from '../pty/shell-startup/git-bash'
 import { MACHINE_NAME_PUBLISH_WAIT_MS } from '../runtime/hosts/platform-probe/runtime-machine-name'
 import { WindowAgentSenderDeltaEncoder } from '../../shared/orchestration/mailbox/agent-sender-publication-delta'
 
-export function registerRuntimeHandlers(runtime: OrcaRuntimeService): void {
+export function registerRuntimeHandlers(
+  runtime: OrcaRuntimeService,
+  owner?: Pick<ProjectOwnerSource, 'store' | 'account'>
+): void {
   void ensureBundledMobileWebBundleCheckedAsync().catch(() => {})
   const terminalFitHandlers = createRuntimeTerminalFitHandlers(runtime)
   const senderDeltaEncoder = new WindowAgentSenderDeltaEncoder()
   const trackedSenderWindowIds = new Set<number>()
   const desktopSenders = new DesktopRuntimeSenderLifecycle(runtime)
+  if (owner) {
+    registerProjectOwnerSource(runtime, {
+      ...owner,
+      currentConnection: (id) => {
+        const sender = getTrustedUIRendererWebContents()
+        return !!sender && desktopSenders.connectionIdFor(sender) === id
+      }
+    })
+  }
   ipcMain.removeHandler('runtime:syncWindowGraph')
   ipcMain.removeHandler('runtime:getStatus')
   ipcMain.removeHandler('runtime:call')

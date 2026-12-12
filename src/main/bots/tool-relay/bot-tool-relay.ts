@@ -1,6 +1,7 @@
 // Orca's loopback relay for bots' HTTP tools: a bot's agent sends each call to 127.0.0.1 with its own
 // token, and Orca adds the tool's saved headers or its own sign-in's token and streams it to the
 // real server and back. A host list command server Orca runs once is reached through it too.
+import { macLocalBuild } from '../../startup/mac-local-build'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { resolve } from 'node:path'
 import { BoundedMap } from '../../../shared/collections/bounded-map'
@@ -70,14 +71,12 @@ export class BotToolRelay {
     /** A chat's launch, whose agent may outlive this app: it gets a daemon-held front when it can. */
     options: { keepFor?: ToolRelayKeep; hostRevocationGeneration?: number } = {}
   ): Promise<RelayGrantAnswer> {
+    if (macLocalBuild) {
+      return Promise.reject(new Error('Tool relay unavailable on the local Mac desktop'))
+    }
     const origin = async () => `http://127.0.0.1:${await this.listen()}`
-    return this.kept.grant(
-      owner,
-      folders,
-      origin,
-      options.keepFor,
-      options.hostRevocationGeneration
-    )
+    const { keepFor, hostRevocationGeneration } = options
+    return this.kept.grant(owner, folders, origin, keepFor, hostRevocationGeneration)
   }
 
   /** The bot a token was granted to; null once revoked, or for one no kept agent carries. */
@@ -124,6 +123,9 @@ export class BotToolRelay {
   }
 
   private listen(): Promise<number> {
+    if (macLocalBuild) {
+      return Promise.reject(new Error('Tool relay unavailable on the local Mac desktop'))
+    }
     this.listening ??= new Promise<number>((resolveListening, reject) => {
       const server = createServer((req, res) => {
         void this.handle(req, res)

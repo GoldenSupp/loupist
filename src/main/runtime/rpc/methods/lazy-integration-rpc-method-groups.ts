@@ -1,12 +1,37 @@
+import { macLocalBuild } from '../../../startup/mac-local-build'
 import { prefixRpcMethodGroup, type LazyRpcMethodGroup } from '../lazy-rpc-method-group'
+
+const relayPrefixes = ['webhooks.', 'bots.connect', 'bots.tools.', 'bots.composio.']
+const localMcpMethods = new Set([
+  'mcpServers.list',
+  'mcpServers.previewPaste',
+  'mcpServers.add',
+  'mcpServers.remove',
+  'mcpServers.setAgentEnabled',
+  'mcpServers.setWorkspaces',
+  'mcpServers.connect'
+])
 
 export const LAZY_INTEGRATION_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
   prefixRpcMethodGroup(
     ['bots.', 'botShare.', 'sharedBots.', 'mcpServers.', 'webhooks.'],
-    async () => (await import('./bot-rpc-methods')).BOT_RPC_METHODS,
+    async () => {
+      const { BOT_RPC_METHODS } = await import('./bot-rpc-methods')
+      if (!macLocalBuild) {
+        return BOT_RPC_METHODS
+      }
+      return BOT_RPC_METHODS.filter(({ name }) =>
+        name.startsWith('mcpServers.')
+          ? localMcpMethods.has(name)
+          : !relayPrefixes.some((prefix) => name.startsWith(prefix))
+      )
+    },
     { exactNames: ['worktree.releaseBotHome'] }
   ),
   prefixRpcMethodGroup(['connector.'], async () => {
+    if (macLocalBuild) {
+      return []
+    }
     const [{ CONNECTOR_METHODS }, { CONNECTOR_SLACK_MIRROR_METHODS }] = await Promise.all([
       import('./connectors/connector'),
       import('./connectors/connector-slack-mirror')

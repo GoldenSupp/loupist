@@ -3,7 +3,9 @@ import { chmod, lstat, mkdir, open } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { parentPort, workerData } from 'node:worker_threads'
 import { hardenWindowsCredentialPath } from '../../../shared/secure-storage/windows-credential-file-io'
-import Database, { type SqliteStatement } from '../../sqlite/sync-database'
+import Database from '../../sqlite/sync-database'
+import { checkDatabasePath } from '../sqlite-format'
+import { decode, initializeCache } from './format'
 import type { Operation, Reply, Request, Stored } from './store'
 
 async function secure(path: string, directory: boolean) {
@@ -28,6 +30,7 @@ async function connect(directory: string) {
   await mkdir(folder, { recursive: true, mode: 0o700 })
   await secure(folder, true)
   const path = join(folder, 'openfigi-v3.sqlite')
+  checkDatabasePath(path)
   try {
     const file = await open(path, 'wx', 0o600)
     await file.close()
@@ -39,43 +42,12 @@ async function connect(directory: string) {
   await secure(path, false)
   const db = new Database(path, { fileMustExist: true })
   try {
-    db.exec(`
-      PRAGMA busy_timeout=5000;
-      CREATE TABLE IF NOT EXISTS observations (
-        scope TEXT NOT NULL, revision INTEGER NOT NULL, query TEXT NOT NULL, kind TEXT NOT NULL,
-        at INTEGER NOT NULL, until INTEGER NOT NULL, raw TEXT, PRIMARY KEY(scope,revision)
-      ) STRICT;
-      CREATE TABLE IF NOT EXISTS evicted_heads (
-        scope TEXT NOT NULL, digest BLOB NOT NULL, revision INTEGER NOT NULL, at INTEGER NOT NULL,
-        PRIMARY KEY(scope,digest)
-      ) STRICT, WITHOUT ROWID;
-      CREATE INDEX IF NOT EXISTS lookup ON observations(scope,query,revision DESC);
-      CREATE INDEX IF NOT EXISTS misses ON observations(scope,revision DESC) WHERE kind='miss';
-    `)
+    initializeCache(db)
     return db
   } catch (error) {
     db.close()
     throw error
   }
-}
-
-function decode({
-  revision,
-  kind,
-  at,
-  until,
-  raw
-}: ReturnType<SqliteStatement['all']>[number]): Stored {
-  if (
-    typeof revision !== 'number' ||
-    typeof at !== 'number' ||
-    typeof until !== 'number' ||
-    (kind !== 'candidates' && kind !== 'miss' && kind !== 'invalidated') ||
-    (raw !== null && typeof raw !== 'string')
-  ) {
-    throw new Error('Corrupt observation')
-  }
-  return { revision, kind, at, until, raw }
 }
 
 function digest(query: string) {

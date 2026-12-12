@@ -30,24 +30,21 @@ fn unsupported_persisted_definition_is_retained_and_blocks_a_pending_decision() 
 }
 
 #[test]
-fn failure_at_receipt_insert_restores_confirmation_draft_and_head_then_retry_is_exact() {
+fn failed_commit_restores_confirmation_draft_and_head_then_retry_is_exact() {
     let (dir, mut store, user) = fixture();
     store
         .put_draft(&user, &put("d", 0, edit("個", vec![])))
         .unwrap();
     let request = review(&mut store, &user, "d");
     store.confirm(&user, &request).unwrap();
-    sql(&dir)
-        .execute_batch(
-            "CREATE TRIGGER fail_receipt BEFORE INSERT ON receipt
-         BEGIN SELECT RAISE(ABORT,'simulated write failure'); END;",
-        )
+    // A shared reader blocks commit after the receipt insert on a valid schema.
+    let reader = sql(&dir);
+    reader
+        .execute_batch("BEGIN; SELECT * FROM receipt;")
         .unwrap();
     assert_eq!(store.apply(&user, &request), Err(Error::Storage));
+    reader.execute_batch("ROLLBACK;").unwrap();
     drop(store);
-    sql(&dir)
-        .execute_batch("DROP TRIGGER fail_receipt")
-        .unwrap();
     let mut store = reopen(&dir);
     assert_eq!(store.config(&user).unwrap().revision, 0);
     assert!(store.draft(&user, "d").unwrap().is_some());
@@ -136,7 +133,11 @@ fn rollback_and_off_are_reviewed_successors_even_after_an_additive_migration() {
         .unwrap();
     drop(store);
     sql(&dir)
-        .execute_batch("ALTER TABLE config ADD COLUMN annotation TEXT; PRAGMA user_version=4;")
+        .execute_batch(
+            "ALTER TABLE config ADD COLUMN annotation TEXT;
+             UPDATE config SET annotation='future metadata' WHERE revision=1;
+             PRAGMA user_version=4;",
+        )
         .unwrap();
     let mut store = reopen(&dir);
     let restore = review(&mut store, &user, "restore");
@@ -177,4 +178,122 @@ fn rollback_and_off_are_reviewed_successors_even_after_an_additive_migration() {
         edges,
         [(0, 1, None), (1, 2, None), (2, 3, Some(1)), (3, 4, Some(0))]
     );
+    drop(store);
+    sql(&dir).execute_batch("ANALYZE;").unwrap();
+    assert_eq!(reopen(&dir).config(&user).unwrap(), head);
+    let retained: (i64, String) = sql(&dir)
+        .query_row(
+            "SELECT user_version,annotation FROM pragma_user_version,config WHERE revision=1",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(retained, (4, "future metadata".into()));
+}
+
+#[test]
+fn missing_confirmation_blocks_open_before_any_migration() {
+    let scripts = [
+        include_str!("../../migrations/0001.sql"),
+        include_str!("../../migrations/0002.sql"),
+        include_str!("../../migrations/0003.sql"),
+    ];
+    for version in 1..=3 {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("store.db");
+        let db = sql(&dir);
+        for script in &scripts[..version] {
+            db.execute_batch(script).unwrap();
+        }
+        db.execute_batch(
+            "PRAGMA application_id=0x41494531;
+             INSERT INTO scope_access VALUES ('old','alice',9,1);
+             DROP TABLE confirmation;",
+        )
+        .unwrap();
+        let before = std::fs::read(&path).unwrap();
+        assert!(matches!(Store::open(&path), Err(Error::Unsupported)));
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+    }
+}
+
+#[test]
+fn changed_layout_blocks_grants_and_existing_access_without_running_triggers() {
+    let (dir, mut store, user) = fixture();
+    let path = dir.path().join("store.db");
+    let db = sql(&dir);
+    db.execute_batch("ANALYZE;").unwrap();
+    assert_eq!(store.config(&user).unwrap().revision, 0);
+    for change in [
+        "CREATE TRIGGER audit AFTER INSERT ON scope_access
+         BEGIN UPDATE scope_access SET enabled=0; END;",
+        "DROP TRIGGER audit; DROP TABLE confirmation;",
+    ] {
+        db.execute_batch(change).unwrap();
+        let before = std::fs::read(&path).unwrap();
+        assert_eq!(
+            store.set_access(&user.scope, "bob", true),
+            Err(Error::Unsupported)
+        );
+        assert_eq!(store.config(&user), Err(Error::Unsupported));
+        assert!(matches!(Store::open(&path), Err(Error::Unsupported)));
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+    }
+}
+
+#[test]
+fn an_unrecognized_upgrade_fences_existing_and_new_handles_without_rewriting_the_file() {
+    let (dir, mut store, user) = fixture();
+    publish(&mut store, &user, &put("first", 0, edit("one", vec![])));
+    let path = dir.path().join("store.db");
+    let db = sql(&dir);
+    db.execute_batch(
+        "ALTER TABLE config ADD COLUMN annotation TEXT;
+         UPDATE config SET annotation='preserve me';
+         PRAGMA user_version=4;",
+    )
+    .unwrap();
+    let mut compatible = reopen(&dir);
+    // The version changes without a schema cookie change.
+    db.execute_batch("PRAGMA user_version=99;").unwrap();
+    let before = std::fs::read(&path).unwrap();
+    assert_eq!(
+        compatible.set_access(&user.scope, "alice", false),
+        Err(Error::Unsupported)
+    );
+    assert!(matches!(Store::open(&path), Err(Error::Unsupported)));
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+
+    db.execute_batch(
+        "PRAGMA user_version=4;
+         ALTER TABLE config ADD COLUMN private_data BLOB;
+         UPDATE config SET private_data=x'00ff';
+         CREATE TABLE future_policy (writer INTEGER NOT NULL);
+         INSERT INTO future_policy VALUES (9);",
+    )
+    .unwrap();
+    let before = std::fs::read(&path).unwrap();
+    let input = put("next", 1, edit("two", vec![]));
+    assert_eq!(compatible.put_draft(&user, &input), Err(Error::Unsupported));
+    assert_eq!(
+        store.bind_route(&user.scope, "new", Some("source")),
+        Err(Error::Unsupported)
+    );
+    let object = ObjectRef {
+        source_id: "source".into(),
+        object_id: "one".into(),
+        revision: "1".into(),
+        representation: "json".into(),
+    };
+    assert_eq!(
+        store.remove_passage("local", &object),
+        Err(Error::Unsupported)
+    );
+    drop(compatible);
+    drop(store);
+    drop(db);
+    for _ in 0..2 {
+        assert!(matches!(Store::open(&path), Err(Error::Unsupported)));
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+    }
 }

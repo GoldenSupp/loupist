@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { afterEach, expect, test } from 'vitest'
 import { createKnowledgeSetup } from './knowledge-adapter'
 import { KnowledgeFailure, type KnowledgeHost, type Decision } from './knowledge-boundary'
+import { createKnowledgeResolution } from './knowledge-resolution'
+import { KnowledgeReceipts } from './knowledge-receipts'
 import { Receipts } from './receipts'
 
 const agent = {
@@ -162,6 +164,9 @@ function fixture() {
   return {
     state,
     host,
+    get store() {
+      return store
+    },
     adapter: createKnowledgeSetup(store, host),
     reopen() {
       store.close()
@@ -283,5 +288,52 @@ test.each(['lost-confirm', 'mixed-confirm', 'lost-apply'])(
     expect(await replay.recover(user, draftId)).toEqual({ committedRevision: 1, headRevision: 3 })
     expect(state.head).toBe(3)
     expect(state.confirmations).toHaveLength(1)
+  }
+)
+
+test.each(['lost-confirm', 'lost-apply'])(
+  '%s stays pending when an independent definition shares its references',
+  async (failure) => {
+    const f = fixture()
+    await f.adapter.port.stage(agent, input)
+    f.state.failure = failure
+    await expect(f.adapter.requestDecision(user, draftId)).rejects.toThrow('unavailable')
+    const creator = f.host.authenticate(agent)
+    const reviewer = f.host.authenticate(user)
+    if (!creator || !reviewer) {
+      throw new Error('missing fixture')
+    }
+    const read = () => new KnowledgeReceipts(f.store).read(reviewer, draftId)
+    const original = read()
+    expect(original.current?.state).toBe('pending')
+    const source = {
+      sourceId: 'catalog',
+      objectId: 'world',
+      revision: 'one',
+      representation: 'data',
+      digest: 'b'.repeat(64)
+    }
+    const retained = createKnowledgeResolution(f.store, {
+      canRetain: () => true,
+      canUse: () => true
+    })
+    const { vaultId, worldRef, lensRef } = input
+    retained.remember(
+      creator,
+      { vaultId, worldRef, lensRef },
+      {
+        world: source,
+        lens: { ...source, objectId: 'lens' },
+        document: { settings: 'off', pins: [] }
+      }
+    )
+    expect(retained.recover({ identity: reviewer, binding: original.link })).toBeUndefined()
+    f.state.failure = ''
+    const head = f.state.head
+    const next = f.reopen()
+    await expect(next.recover(user, draftId)).rejects.toThrow('conflict')
+    expect(f.state.head).toBe(head)
+    expect(read()).toEqual(original)
+    expect(f.state.confirmations).toHaveLength(1)
   }
 )

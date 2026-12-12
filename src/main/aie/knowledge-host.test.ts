@@ -3,7 +3,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, test } from 'vitest'
 import { type Decision, type Identity, KnowledgeFailure } from './knowledge-boundary'
+import { createProfileKnowledge } from './knowledge-client'
 import { createKnowledgeHost, type KnowledgeNative, type KnowledgeProfile } from './knowledge-host'
+import type { Answer, DispatchKnowledge, KnowledgeSession, Prompt } from './knowledge-operations'
 import { KnowledgeReceipts } from './knowledge-receipts'
 import { Receipts } from './receipts'
 
@@ -183,6 +185,8 @@ function fixture() {
     host,
     state,
     session,
+    reservations: () =>
+      receipts.transaction((db) => db.prepare('SELECT count(*) n FROM knowledge_stages').get()?.n),
     decision: () => new KnowledgeReceipts(receipts).read(reviewer, draftId).current,
     async stage() {
       expect(await host.port.stage(agent, input)).toEqual({ draftId })
@@ -195,6 +199,18 @@ function fixture() {
     }
   }
 }
+
+test('withdrawing retention after registration leaves no stage reservation or new offer', async () => {
+  const { host, session, stage, decision, reservations } = fixture()
+  session.permissions.canRetain = () => false
+  await expect(host.port.stage(agent, input)).rejects.toThrow('denied')
+  expect(reservations()).toBe(0)
+  session.permissions.canRetain = () => true
+  await stage()
+  session.permissions.canRetain = () => false
+  await expect(host.requestDecision(draftId)).rejects.toThrow('denied')
+  expect(decision()).toBeUndefined()
+})
 
 test('claimed identity cannot replace the live profile, account or native binding', async () => {
   const { host, session, state } = fixture()
@@ -254,6 +270,85 @@ test.each(['priorRestricted', 'edited'] as const)(
     expect(shown).toBe(false)
     expect(state.confirmed).toEqual([])
     expect(state.held).toBe(0)
+  }
+)
+
+test.each(['generation', 'use'] as const)(
+  'presenter cleanup revoking %s withholds a durable decision and its notification',
+  async (withdraw) => {
+    const { host, session, stage, state, decision } = fixture()
+    await stage()
+    const auth = new AbortController()
+    const lifetime = new AbortController()
+    const live: KnowledgeSession = {
+      profileId: 'profile',
+      identity: reviewer,
+      signal: auth.signal,
+      permissions: {
+        ...session.permissions,
+        canRead: () => true,
+        canWrite: () => true,
+        canRepair: () => true
+      },
+      consent: {
+        ready: async () => {},
+        async decide({ requestId }, signal) {
+          signal.addEventListener('abort', () => {
+            if (withdraw === 'generation') {
+              auth.abort()
+            } else {
+              state.permitted = false
+            }
+          })
+          return { requestId, choice: 'approve' }
+        }
+      }
+    }
+    const ready = Promise.withResolvers<() => Prompt>()
+    const answer = Promise.withResolvers<Answer>()
+    session.consent = (display) => {
+      ready.resolve(display)
+      return answer.promise
+    }
+    let pending: ReturnType<typeof host.requestDecision>
+    const dispatch: DispatchKnowledge = async (_ticket, turn, _signal, check) => {
+      switch (turn.kind) {
+        case 'begin':
+          session.permissions = {
+            ...session.permissions,
+            canUse: (request) => check({ kind: 'use', request }),
+            authorize: (...args) => check({ kind: 'authorize', args })
+          }
+          pending = host.requestDecision(draftId)
+          await Promise.race([ready.promise, pending])
+          return { kind: 'invited' }
+        case 'display':
+          return { kind: 'display', prompt: (await ready.promise)() }
+        case 'answer':
+          answer.resolve(turn.answer)
+          return { kind: 'decision', value: await pending }
+        case 'cancel':
+          throw new Error('denied')
+      }
+    }
+    const notifications: number[] = []
+    const profile = createProfileKnowledge(
+      {
+        profileId: live.profileId,
+        addonPath: 'fixture.node',
+        addonSha256: '0'.repeat(64),
+        current: () => live,
+        invalidate: (_scope, head) => notifications.push(head)
+      },
+      lifetime.signal,
+      dispatch,
+      () => lifetime.signal
+    )
+    await expect(profile.bind(user).requestDecision(draftId)).rejects.toThrow('denied')
+    expect(decision()?.state).toBe('committed')
+    expect(state.confirmed).toHaveLength(1)
+    expect(state.held).toBe(0)
+    expect(notifications).toEqual([])
   }
 )
 

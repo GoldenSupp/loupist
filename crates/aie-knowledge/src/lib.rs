@@ -13,6 +13,7 @@ mod observations;
 mod records;
 mod scope;
 mod store;
+pub mod world;
 
 pub use assets::*;
 pub use config::*;

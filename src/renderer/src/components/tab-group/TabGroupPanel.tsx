@@ -1,7 +1,7 @@
 import { PaneCard } from './panel/PaneCard'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
-import { PortfolioSource } from '../investment/portfolio-source'
-import { Suspense, useCallback, useContext, useMemo, useState } from 'react'
+import { usePanePortfolio } from '../investment/portfolio-source'
+import { Suspense, useCallback, useMemo, useState } from 'react'
 import { useDroppable } from '@dnd-kit/core'
 import { useAppStore } from '../../store/index'
 import type { AppState } from '../../store/types'
@@ -146,7 +146,6 @@ export default function TabGroupPanel({
   isTabDragActive?: boolean
   hoveredTabInsertion?: HoveredTabInsertion | null
 }): React.JSX.Element {
-  const portfolio = useContext(PortfolioSource)
   const [selectBodyState] = useState(createTabGroupBodyStateSelector)
   const {
     activeTabId,
@@ -155,6 +154,7 @@ export default function TabGroupPanel({
     activeTabIsStructured,
     showsSplitLanding
   } = useAppStore((state) => selectBodyState(state, worktreeId, groupId))
+  const portfolio = usePanePortfolio(isFocused ? activeTabId : null)
   // Keep the strip mounted only while visible or while its quick-command dialog is open.
   const quickCommandEditorOpen = useIsQuickCommandEditorOpen(worktreeId)
   // A bot's page chrome sits in the top-right strip, the one that spacing flag marks, so splits show it once.
@@ -292,7 +292,13 @@ export default function TabGroupPanel({
               <Suspense fallback={null}>
                 <InvestmentPane
                   key={activeTabId}
-                  portfolio={isFocused && portfolio?.paneTabId === activeTabId ? portfolio : null}
+                  paneTabId={activeTabId ?? undefined}
+                  paper={
+                    isFocused && activeTabId && window.api?.portfolio
+                      ? { api: window.api.portfolio, paneTabId: activeTabId }
+                      : undefined
+                  }
+                  portfolio={portfolio}
                   workspaceId={worktreeId}
                   entityId={activeTabEntityId}
                   isFocused={isFocused}

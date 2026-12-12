@@ -21,6 +21,7 @@ import {
   type KnowledgeHost
 } from './knowledge-boundary'
 import { KnowledgeReceipts } from './knowledge-receipts'
+import { verifyRetainedBinding } from './knowledge-resolution'
 import { setupDraft, type KnowledgeSetupPort } from './knowledge-setup'
 import type { Receipts } from './receipts'
 
@@ -69,6 +70,8 @@ export function createKnowledgeSetup(store: Receipts, host: KnowledgeHost) {
         host.authorize(structuredClone(access), action, revision) === true,
       'denied'
     )
+    const bindingState = store.transaction((db) => verifyRetainedBinding(db, access.binding))
+    requireThat(bindingState !== 'conflict', 'conflict')
   }
 
   function call(access: Access, request: Call) {
@@ -104,6 +107,7 @@ export function createKnowledgeSetup(store: Receipts, host: KnowledgeHost) {
         const scoped = { ...access, draftId }
         if (saved === null) {
           verifyDraft(link, draftId, call(scoped, { action: 'draft', version: 1, draftId }))
+          check(scoped, 'stage')
           ledger.attach(link, draftId)
         } else {
           requireThat(saved === draftId, 'conflict')
@@ -170,6 +174,7 @@ export function createKnowledgeSetup(store: Receipts, host: KnowledgeHost) {
         error instanceof KnowledgeFailure &&
         ['stale', 'conflict', 'unconfirmed'].includes(error.message)
       ) {
+        check(scoped, 'apply')
         ledger.transition(pending, 'retired')
       }
       throw error

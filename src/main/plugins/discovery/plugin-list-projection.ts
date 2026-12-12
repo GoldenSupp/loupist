@@ -185,7 +185,8 @@ export async function buildPluginList(
         path !== undefined && plugin.manifest.manifestVersion === 2
           ? { icon: pluginInstalledImageUrl(plugin.pluginKey, plugin.contentHash ?? 'dev', slot) }
           : {}
-      const bundled = lockEntry?.source.kind === 'bundled'
+      const bundled =
+        Boolean(service.options.readBundledDataOnly) || lockEntry?.source.kind === 'bundled'
       const managedByTeams =
         lockEntry?.source.kind === 'marketplace'
           ? service.options.getCatalogManagingTeams?.(lockEntry.source.marketplace)

@@ -1,5 +1,8 @@
 import type { CodexAppServerServerRequest } from '../../app-server/codex-app-server-connection-types'
-import { disposeCodexServerRequest } from '../prompts/codex-server-request-disposition'
+import {
+  CODEX_DYNAMIC_TOOL_CALL_METHOD,
+  disposeCodexServerRequest
+} from '../prompts/codex-server-request-disposition'
 import type { CodexJournalTranslationAdmission } from '../journal/codex-structured-journal-contracts'
 import * as codexRewind from '../threads/codex-structured-rewind'
 import type { CodexSession, CodexStructuredSessionEvent } from './codex-structured-session-state'
@@ -67,22 +70,37 @@ export function deliverCodexServerRequest(
   if (!session) {
     return { accepted: true }
   }
-  const disposition = disposeCodexServerRequest(
-    session.prompts,
-    session.connection,
-    request,
-    session.readOnly ?? null
-  )
+  const setup =
+    request.method === CODEX_DYNAMIC_TOOL_CALL_METHOD &&
+    !session.readOnly &&
+    !session.ephemeral &&
+    session.setup?.accepts(request.params)
+      ? session.setup
+      : undefined
+  const disposition = setup
+    ? ({ kind: 'setup' } as const)
+    : disposeCodexServerRequest(
+        session.prompts,
+        session.connection,
+        request,
+        session.readOnly ?? null
+      )
   const threadId = readCodexThreadId(request.params) ?? session.threadId
-  if (disposition.kind === 'responded') {
+  if (disposition.kind !== 'prompt') {
     const admission = emit(session, {
       type: 'server-request',
       sessionId,
       threadId,
       method: request.method,
-      params: request.params
+      params: setup ? { type: 'private-view-request' } : request.params
     })
+    if (setup && admission.accepted) {
+      setup.dispatch(sessionId, session, request)
+    }
     if (!admission.accepted) {
+      if (setup) {
+        session.connection.respond(request.id, { success: false, contentItems: [] })
+      }
       void session.forceCloseUnexpected?.(
         new Error(
           `Codex server request ${request.method} could not be durably recorded (${admission.reason})`

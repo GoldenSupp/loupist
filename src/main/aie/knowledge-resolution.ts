@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import type Database from '../sqlite/sync-database'
+import { checkFormat } from './sqlite-format'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { time } from '../../shared/rpc-contract/aie-execution-params'
 import { key } from './contract'
@@ -8,6 +10,7 @@ import {
   KnowledgeFailure,
   resolution,
   type Access,
+  type Binding,
   type Identity,
   type KnowledgeHost
 } from './knowledge-boundary'
@@ -99,6 +102,62 @@ function versions(creator: Identity, refs: References, value: KnowledgeDefinitio
   return entries
 }
 
+export function verifyResolutions(db: Database) {
+  const hash = (input: unknown) => typeof input === 'string' && /^[0-9a-f]{64}$/.test(input)
+  const retained = db.prepare('SELECT address, fingerprint, body FROM knowledge_resolutions')
+  const slots = db.prepare('SELECT slot, digest FROM knowledge_resolution_versions')
+  const required = new Set<string>()
+  for (const row of retained.iterate()) {
+    checkFormat(hash(row.address) && typeof row.body === 'string')
+    const value = definition.parse(JSON.parse(row.body))
+    checkFormat(
+      JSON.stringify(value) === row.body &&
+        key('knowledge.resolution', row.address, value) === row.fingerprint
+    )
+    for (const source of [value.world, value.lens]) {
+      required.add(key('knowledge.source', source))
+      required.add(source.digest)
+    }
+    for (const pin of value.document.pins) {
+      required.add(pin.digest)
+      required.add(pin.selectedDigest)
+    }
+  }
+  const retainedDigests = new Set<string>()
+  for (const row of slots.iterate()) {
+    checkFormat(hash(row.slot) && typeof row.digest === 'string' && required.has(row.digest))
+    retainedDigests.add(row.digest)
+  }
+  checkFormat(required.size === retainedDigests.size)
+}
+
+// Only a persisted stage supplies the identity and source references needed to derive the slots.
+export function verifyRetainedBinding(db: Database, link: Binding) {
+  const {
+    creator,
+    input: { vaultId, worldRef, lensRef }
+  } = link
+  const refs = { vaultId, worldRef, lensRef }
+  const slot = address(creator, refs)
+  const row = db
+    .prepare('SELECT fingerprint,body FROM knowledge_resolutions WHERE address=?')
+    .get(slot)
+  if (!row) {
+    return 'absent'
+  }
+  const value = definition.parse(JSON.parse(String(row.body)))
+  const get = db.prepare('SELECT digest FROM knowledge_resolution_versions WHERE slot=?')
+  checkFormat(
+    row.fingerprint === key('knowledge.resolution', slot, value) &&
+      versions(creator, refs, value).every(([name, digest]) => get.get(name)?.digest === digest)
+  )
+  // A standalone resolver can use the same address. Preserve both histories on disagreement.
+  return row.fingerprint === link.fingerprint &&
+    key('knowledge.document', project(value, link.fingerprint).document) === link.documentHash
+    ? 'matching'
+    : 'conflict'
+}
+
 function project(value: KnowledgeDefinition, fingerprint: string) {
   const { settings, pins } = value.document
   return resolution.parse({
@@ -116,19 +175,22 @@ function project(value: KnowledgeDefinition, fingerprint: string) {
   })
 }
 
+export function parseKnowledgeRecord(
+  creator: Identity,
+  refs: References,
+  value: KnowledgeDefinition
+) {
+  const parsed = z
+    .strictObject({ creator: identity, refs: references, value: definition })
+    .safeParse({ creator, refs, value })
+  if (!parsed.success) {
+    throw new KnowledgeFailure('invalid')
+  }
+  return parsed.data
+}
+
 // Host only. The permission check must verify current identity, both sources and every private pin.
 export function createKnowledgeResolution(store: Receipts, policy: KnowledgeResolutionPolicy) {
-  store.transaction((db) =>
-    db.exec(`
-    CREATE TABLE IF NOT EXISTS knowledge_resolutions(
-      address TEXT PRIMARY KEY NOT NULL, fingerprint TEXT NOT NULL, body TEXT NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS knowledge_resolution_versions(
-      slot TEXT PRIMARY KEY NOT NULL, digest TEXT NOT NULL
-    );
-  `)
-  )
-
   function allowed(request: PermissionRequest) {
     try {
       if (request.operation === 'remember') {
@@ -144,13 +206,7 @@ export function createKnowledgeResolution(store: Receipts, policy: KnowledgeReso
   }
 
   function remember(creator: Identity, refs: References, value: KnowledgeDefinition) {
-    const parsed = z
-      .strictObject({ creator: identity, refs: references, value: definition })
-      .safeParse({ creator, refs, value })
-    if (!parsed.success) {
-      throw new KnowledgeFailure('invalid')
-    }
-    const record = parsed.data
+    const record = parseKnowledgeRecord(creator, refs, value)
     if (!allowed({ ...record, operation: 'remember', current: record.creator })) {
       throw new KnowledgeFailure('denied')
     }

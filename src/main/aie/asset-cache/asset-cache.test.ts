@@ -1,9 +1,11 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { build } from 'esbuild'
 import { afterAll, afterEach, beforeAll, expect, it } from 'vitest'
+import Database from '../../sqlite/sync-database'
+import { initializeCache } from './format'
 import { AssetCache, type AssetGrant, type MappingQuery, type OpenFigiTransport } from './index'
 
 let root: string
@@ -288,7 +290,8 @@ it('prevents non-read grants from using their action as a batch lookup mode', as
 })
 
 it('keeps an evicted decision newer than late lookups, atomic snapshots and the catalog after reopen', async () => {
-  const worker = await profile()
+  const directory = await mkdtemp(join(root, 'fences-'))
+  const worker = () => new Worker(join(root, 'worker.cjs'), { workerData: { directory } })
   const options = { worker, authorize: () => true, now: () => Date.UTC(2026, 11, 12, 9) }
   const seed: MappingQuery = { kind: 'ticker', value: '005930', exchCode: 'KS' }
   const other = { ...query, exchCode: 'XX' }
@@ -333,6 +336,9 @@ it('keeps an evicted decision newer than late lookups, atomic snapshots and the 
   expect(await late).toMatchObject({ reason: 'superseded' })
   expect(await snapshot).toMatchObject([{ reason: 'superseded' }, { reason: 'superseded' }])
   await cache.close()
+  const legacy = new Database(join(directory, 'aie-asset-cache', 'openfigi-v3.sqlite'))
+  legacy.exec('PRAGMA application_id=0; PRAGMA user_version=0')
+  legacy.close()
   cache = new AssetCache(options)
   expect(await cache.lookup(grant, query)).toMatchObject({ status: 'pending' })
   expect(await cache.lookup(grant, other)).toMatchObject({ status: 'pending' })
@@ -347,4 +353,103 @@ it('keeps an evicted decision newer than late lookups, atomic snapshots and the 
   expect(await cache.lookup(grant, { ...seed, value: '005935' })).toMatchObject({
     evidence: { source: 'catalog', stale: false }
   })
+})
+
+it('adopts a populated R1 store atomically and retains its stale history across retry', async () => {
+  const directory = await mkdtemp(join(root, 'old-'))
+  const folder = join(directory, 'aie-asset-cache')
+  await mkdir(folder)
+  const path = join(folder, 'openfigi-v3.sqlite')
+  const db = new Database(path)
+  db.exec(`CREATE TABLE observations (
+    scope TEXT NOT NULL, revision INTEGER NOT NULL, query TEXT NOT NULL, kind TEXT NOT NULL,
+    at INTEGER NOT NULL, until INTEGER NOT NULL, raw TEXT, PRIMARY KEY(scope,revision)
+  ) STRICT;
+  CREATE INDEX lookup ON observations(scope,query,revision DESC);`)
+  const encoded = JSON.stringify({ ...query, includeUnlistedEquities: false })
+  const put = db.prepare('INSERT INTO observations VALUES(?,?,?,?,?,?,?)')
+  put.run('a', 1, encoded, 'candidates', start, start, JSON.stringify({ data: [row] }))
+  put.run(
+    'a',
+    2,
+    encoded,
+    'miss',
+    start,
+    start + 300000,
+    JSON.stringify({ warning: 'No identifier found.' })
+  )
+  const bytes = await readFile(path)
+  db.exec(`PRAGMA max_page_count=${Number(db.pragma('page_count', { simple: true })) + 1}`)
+  expect(() => initializeCache(db)).toThrow()
+  db.close()
+  expect((await readFile(path)).equals(bytes)).toBe(true)
+  const options = {
+    worker: () => new Worker(join(root, 'worker.cjs'), { workerData: { directory } }),
+    authorize: () => true,
+    now: () => start
+  }
+  cache = new AssetCache(options)
+  expect(await cache.lookup(grant, query)).toMatchObject({
+    status: 'miss',
+    lastKnown: { stale: true, revision: 1 }
+  })
+  await cache.close()
+  cache = new AssetCache({ ...options, now: () => start + 300001 })
+  expect(await cache.lookup(grant, query)).toMatchObject({
+    status: 'candidates',
+    evidence: { stale: true, revision: 1 }
+  })
+  expect(await cache.history(grant, query)).toMatchObject([
+    { revision: 2, kind: 'miss' },
+    { revision: 1, kind: 'candidates' }
+  ])
+  await cache.close()
+  const stored = new Database(path)
+  expect(stored.pragma('application_id', { simple: true })).toBe(0x41494546)
+  expect(stored.pragma('user_version', { simple: true })).toBe(1)
+  stored.exec('DROP TABLE evicted_heads')
+  stored.close()
+  const damaged = await readFile(path)
+  cache = new AssetCache(options)
+  await expect(cache.lookup(grant, query)).rejects.toThrow('Asset cache unavailable')
+  expect((await readFile(path)).equals(damaged)).toBe(true)
+})
+
+it.each([
+  'PRAGMA application_id=0x41494546; PRAGMA user_version=2',
+  'PRAGMA application_id=0x41494552; PRAGMA user_version=1',
+  'CREATE TABLE assets(name TEXT)',
+  'CREATE TABLE observations(scope TEXT,revision INTEGER)',
+  "INSERT INTO observations VALUES('a',1,'{}','miss',0,300000,'{}')"
+])('does not claim unsupported cache data (%#)', async (sql) => {
+  const dir = await mkdtemp(join(root, 'bad-'))
+  const path = join(dir, 'test.db')
+  const db = new Database(path)
+  if (sql.startsWith('INSERT')) {
+    initializeCache(db)
+    db.exec('PRAGMA application_id=0; PRAGMA user_version=0')
+  }
+  db.exec(sql)
+  const before = await readFile(path)
+  expect(() => initializeCache(db)).toThrow()
+  db.close()
+  expect((await readFile(path)).equals(before)).toBe(true)
+})
+
+it('preserves pre-epoch invalidations and rejects clocks that cannot represent a full TTL', async () => {
+  const worker = await profile()
+  let now = -1
+  const options = { worker, authorize: () => true, now: () => now }
+  cache = new AssetCache(options)
+  await cache.invalidate(grant, query)
+  for (now of [Number.NaN, 0.5, Number.MAX_SAFE_INTEGER, Number.MIN_SAFE_INTEGER - 1]) {
+    await expect(cache.invalidate(grant, query)).rejects.toThrow('Invalid asset cache clock')
+  }
+  await cache.close()
+  now = 0
+  cache = new AssetCache(options)
+  expect(await cache.history(grant, query)).toMatchObject([
+    { revision: 1, kind: 'invalidated', asOf: -1, expiresAt: -1 }
+  ])
+  expect(await cache.lookup(grant, query)).toEqual({ status: 'pending', reason: 'uncached' })
 })

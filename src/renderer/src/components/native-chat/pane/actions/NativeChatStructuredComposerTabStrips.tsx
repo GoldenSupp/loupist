@@ -3,6 +3,7 @@ import type { StructuredAgentSessionThreadGoal } from '../../session/goals/use-s
 import type { NativeChatImageRuntimeContext } from '../../media/images/native-chat-image-runtime-context'
 import { NativeChatTextAttachments } from '../../media/text/NativeChatTextAttachments'
 import type { NativeChatStructuredComposerTransport } from '../../composer/submit/native-chat-structured-composer-transport'
+import { LocalNotes } from '../../mcp/LocalNotes'
 import { NativeChatMcpTray } from '../../mcp/NativeChatMcpTray'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 
@@ -22,6 +23,25 @@ export function NativeChatStructuredComposerTabStrips(props: {
   return (
     <>
       <NativeChatStructuredGoalStrip {...props} sessionId={props.transport.sessionId} />
+      {mcpPanel?.isOpen &&
+      props.isVisible &&
+      !props.transport.sessionPending &&
+      props.target.kind === 'local' &&
+      props.transport.worktreeId?.startsWith('folder:') &&
+      window.api?.localNotes ? (
+        <LocalNotes
+          key={JSON.stringify([
+            props.transport.sessionId,
+            props.transport.worktreeId,
+            mcpPanel.agent,
+            mcpPanel.opens
+          ])}
+          api={window.api.localNotes}
+          sessionId={props.transport.sessionId}
+          agent={mcpPanel.agent}
+          workspaceId={props.transport.worktreeId}
+        />
+      ) : null}
       {mcpPanel?.isOpen && !props.transport.sessionPending ? (
         <NativeChatMcpTray
           sessionId={props.transport.sessionId}

@@ -40,7 +40,7 @@ export const signal = lazyZodSchema(() =>
 export type Rule = z.infer<typeof rule>
 export type Signal = z.infer<typeof signal>
 type Target = z.infer<typeof destination>
-const ruleState = lazyZodSchema(() =>
+export const ruleState = lazyZodSchema(() =>
   z.strictObject({
     seq: time,
     at: time,
@@ -79,11 +79,11 @@ export type EventHost = {
   agent?: Handoff
 }
 
-function ruleKey(p: Principal, r: Rule) {
+export function ruleKey(p: Principal, r: Rule) {
   return key('rule', owner(p), r.ruleId, r.revision, r.source, r.signal, r.version, r.generation)
 }
 
-function targetKey(p: Principal, target: Target) {
+export function targetKey(p: Principal, target: Target) {
   return key('target', owner(p), target)
 }
 
@@ -110,9 +110,10 @@ export function reconcileActivation(
 }
 
 // Only the authenticated signal owner can supply delivery mode and resolve a stored rule.
-export async function evaluate(
+export function reserveActivations(
   store: Receipts,
-  host: EventHost,
+  host: Pick<EventHost, 'resolve' | 'active' | 'now'>,
+  supports: (target: Target) => boolean,
   p: Principal,
   ruleId: string,
   input: Signal
@@ -203,7 +204,7 @@ export async function evaluate(
     let fresh = false
     const rows = attempts.map(({ target, requestId }) => {
       const base = { requestId, target }
-      if (!host.active(p, r, target) || !host[target.kind]) {
+      if (!host.active(p, r, target) || !supports(target)) {
         return { ...base, reason: 'denied' }
       }
       if (suppressed) {
@@ -243,6 +244,21 @@ export async function evaluate(
     }
     return commit(rows)
   })
+  return { actions, decisions, rule: r }
+}
+
+export async function evaluate(
+  store: Receipts,
+  host: EventHost,
+  p: Principal,
+  ruleId: string,
+  input: Signal
+) {
+  const {
+    actions,
+    decisions,
+    rule: r
+  } = reserveActivations(store, host, (target) => !!host[target.kind], p, ruleId, input)
   for (const a of actions) {
     const handoff = host[a.target.kind]
     requireThat(

@@ -18,25 +18,38 @@ import type { InvestmentModel } from './investment-context'
 import { viewEntity } from './investment-state'
 import { ownsPortfolioSession } from './portfolio-input'
 
-function inScope(model: InvestmentModel, source: ConversationPortfolio, target: string | null) {
+type ConversationBinding = Pick<
+  ConversationPortfolio,
+  'paneTabId' | 'sessionTabId' | 'agent' | 'signal'
+> & {
+  current: Parameters<typeof ownsPortfolioSession>[2]['current']
+}
+
+export function inPortfolioSplit(
+  model: InvestmentModel,
+  source: ConversationBinding,
+  target: string | null,
+  view: 'portfolio' | 'setup' | 'world' | 'lens' = 'portfolio'
+) {
   const state = useAppStore.getState()
   const { scope } = model
   const { workspace, host } = scope
   const { current, paneTabId, sessionTabId } = source
   const pane = selectFrontTab(state)
+  const auth = state.orcaProfileAuthStatus
   if (
     source.signal.aborted ||
+    auth?.managedGate?.blocked ||
+    auth?.credentialError ||
+    auth?.state === 'reconnect-required' ||
     !pane ||
     pane.id !== paneTabId ||
     pane.contentType !== 'investment' ||
-    pane.entityId !== viewEntity(scope, 'portfolio') ||
+    pane.entityId !== viewEntity(scope, view) ||
     pane.worktreeId !== workspace ||
     pane.executionHostId !== host ||
     state.activeGroupIdByWorktree[workspace] !== pane.groupId ||
     (target !== null && target !== current.sessionId) ||
-    current.origin !== 'conversation' ||
-    current.accountId !== null ||
-    current.mode !== 'paper' ||
     !ownsPortfolioSession(state, scope, source) ||
     !model.canUseSession(current.sessionId) ||
     botOfHomeWorkspace(readBotGroups(), workspace) ||
@@ -60,6 +73,16 @@ function inScope(model: InvestmentModel, source: ConversationPortfolio, target: 
     leaves.has(chat.groupId) &&
     state.groupsByWorktree[workspace]?.find((group) => group.id === chat.groupId)?.activeTabId ===
       chat.id
+  )
+}
+
+function inScope(model: InvestmentModel, source: ConversationPortfolio, target: string | null) {
+  const { current } = source
+  return (
+    current.origin === 'conversation' &&
+    current.accountId === null &&
+    current.mode === 'paper' &&
+    inPortfolioSplit(model, source, target)
   )
 }
 
@@ -140,7 +163,9 @@ export function ConversationHolding({
       }
       event.preventDefault()
       event.stopPropagation()
-      decide('discard')
+      if (!event.repeat) {
+        decide('discard')
+      }
     }
     pane.addEventListener('keydown', onKeyDown)
     return () => pane.removeEventListener('keydown', onKeyDown)

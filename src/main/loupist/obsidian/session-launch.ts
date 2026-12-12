@@ -1,3 +1,4 @@
+import { stageDesktopLaunch } from './desktop-launch'
 import { sessionMcpLaunchGuard } from '../../mcp-servers/session-mcp-launch-guard'
 import { sessionMcpLaunchRead } from '../../mcp-servers/session-mcp-launch-read'
 import type { SessionMcpTools } from '../../mcp-servers/session-mcp-tools'
@@ -72,6 +73,9 @@ export function sessionToolSources(
       }
       const registered = takeOwner(tools)
       const resolver = context.deps.resolveSessionObsidian ?? registered
+      if (!resolver && !tools.hostNames.size) {
+        stageDesktopLaunch(context, record, cwd, spawnToken, tools, isCurrent)
+      }
       if (!tools.botId && tools.hostNames.size && resolver) {
         pending.set(tools, async (sessionId, names, current, replaced) => {
           if (sessionId !== record.sessionId || !names.size || !current()) {

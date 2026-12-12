@@ -1,3 +1,4 @@
+import { macLocalBuild } from '../../../startup/mac-local-build'
 import { buildConfiguredProxyEnv } from '../../../../shared/network/network-proxy'
 import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
 import { resolveTuiAgentLaunchEnv } from '../../../../shared/agent-launch/choices/tui-agent-launch-defaults'
@@ -45,7 +46,8 @@ export function structuredAgentLaunchEnv(
   accountEnv: Readonly<Record<string, string>>,
   platform: NodeJS.Platform = process.platform
 ): Record<string, string> {
-  const agentEnv = isTuiAgent(agent) ? resolveTuiAgentLaunchEnv(agent, settings) : {}
+  const agentEnv =
+    !macLocalBuild && isTuiAgent(agent) ? resolveTuiAgentLaunchEnv(agent, settings) : {}
   const scopedAccountEnv = scopeHostAccountLaunchEnv(agent, accountEnv)
   return overlayEnvironmentVariables(
     overlayEnvironmentVariables(

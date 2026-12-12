@@ -1,3 +1,4 @@
+import type { HoldingControl, HoldingStatus } from '../../../shared/automations/holding-rule'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import type { ExternalAutomationManager } from '../../../shared/automations/external/external-automation'
 import type { AutomationOwnerRef } from '../../../shared/automations/ownership/automation-owner-ref'
@@ -16,6 +17,7 @@ export type ExternalAutomationManagerResult = {
 
 // Automation CRUD uses runtime RPC; this IPC API handles desktop-only calls.
 export type AutomationsApi = {
+  holdingRule: (input: HoldingControl) => Promise<HoldingStatus | null>
   listExternalManagerForOwner: (
     request: ScopedExternalManagerListRequest
   ) => Promise<ExternalAutomationManagerResult>

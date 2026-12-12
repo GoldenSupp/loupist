@@ -1,3 +1,5 @@
+import { pluginExecutionProfile } from '../../../shared/plugins/contributions/plugin-execution-profile'
+import type { ValidDiscoveredPlugin } from '../discovery/plugin-discovery'
 import { readFile, realpath, stat } from 'node:fs/promises'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { z } from 'zod'
@@ -114,6 +116,31 @@ async function resolveBundlePath(root: string, path: string): Promise<string> {
     throw new Error('bundled plugin path escapes the resource root')
   }
   return resolvedPath
+}
+
+/** Read release data in place without publishing or retiring anything in the profile. */
+export async function readBundledDataPlugins(
+  root: string,
+  hostVersion: string
+): Promise<ValidDiscoveredPlugin[]> {
+  const index = await readBundledPluginIndex(root)
+  const plugins: ValidDiscoveredPlugin[] = []
+  for (const { pluginKey, path, contentHash } of index.plugins) {
+    const rootDir = await resolveBundlePath(root, path)
+    const inspected = await inspectPluginInstallTree({
+      rootDir,
+      hostVersion,
+      identity: { pluginKey }
+    })
+    if (!inspected.ok || inspected.contentHash !== contentHash) {
+      throw new Error(`Cannot verify bundled plugin ${pluginKey}`)
+    }
+    const { manifest, consentFingerprint } = inspected
+    if (pluginExecutionProfile(manifest) === 'data') {
+      plugins.push({ pluginKey, rootDir, manifest, contentHash, consentFingerprint, isDev: false })
+    }
+  }
+  return plugins
 }
 
 async function bundledInstallIsIntact(

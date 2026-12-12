@@ -116,12 +116,27 @@ type SessionAccess = {
 }
 
 export type CatalogOwner = {
+  launchSources?: (
+    host: StructuredAgentSessionHost
+  ) => StructuredAgentModelCatalogContext | undefined
   environment: StructuredAgentModelCatalogContext['environment']
   modelCatalog?: AgentModelCatalogService
   attach: (access: SessionAccess) => () => void
   stop: () => Promise<void>
 }
 let ownerSlot: { pending: Promise<CatalogOwner>; retired: boolean } | null = null
+
+/** A sessionless launch may only share the currently attached host's saved inputs. */
+export async function attachedCatalogLaunch(host: StructuredAgentSessionHost) {
+  const slot = ownerSlot
+  if (!slot) {
+    return undefined
+  }
+  const owner = await slot.pending
+  return ownerSlot === slot && !slot.retired && owner.modelCatalog === host.deps.modelCatalog
+    ? owner.launchSources?.(host)
+    : undefined
+}
 
 /** Catalog demand and legitimate host installation share one generation, without opening a journal. */
 export function ensureStructuredAgentModelCatalogOwner(
@@ -178,6 +193,8 @@ async function constructCatalogOwner(
     return {
       environment,
       modelCatalog,
+      launchSources: (host) =>
+        !stopped && access?.host === host ? { deps, environment } : undefined,
       attach(next) {
         if (stopped) {
           throw new Error('catalog runtime stopped before host attachment')
