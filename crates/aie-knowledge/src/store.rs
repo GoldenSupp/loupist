@@ -157,14 +157,24 @@ impl Store {
         self.transaction(ctx, Immediate, |s| {
             let digest = s.apply_fingerprint(input)?;
             if let Some(receipt) = s.replay(&input.request_id, &digest)? {
-                return Ok(receipt);
+                return Ok(Ok(receipt));
             }
-            let draft = s.reviewed(input)?;
-            let consumed = s.db.execute(
-                "DELETE FROM confirmation WHERE scope=? AND audience=? AND id=? AND fingerprint=?",
-                params![s.scope, s.audience, draft.draft_id, digest],
-            )?;
-            if consumed != 1 {
+            let consume = || {
+                s.db.execute(
+                    "DELETE FROM confirmation WHERE scope=? AND audience=? AND id=? AND fingerprint=?",
+                    params![s.scope, s.audience, input.draft_id, digest],
+                )
+            };
+            let draft = match s.reviewed(input) {
+                Ok(draft) => draft,
+                Err(error @ (Error::ReviewConflict | Error::HeadConflict)) => {
+                    // Commit retirement before surfacing the conflict, even if visibility later returns.
+                    consume()?;
+                    return Ok(Err(error));
+                }
+                Err(error) => return Err(error),
+            };
+            if consume()? != 1 {
                 return Err(Error::Unconfirmed);
             }
             let revision = draft.base + 1;
@@ -193,7 +203,8 @@ impl Store {
                 &draft,
                 revision,
             )
-        })
+            .map(Ok)
+        })?
     }
 }
 

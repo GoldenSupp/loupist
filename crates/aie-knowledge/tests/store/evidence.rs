@@ -23,6 +23,40 @@ fn capture(store: &mut Store, user: &Context, route: &str) -> Pin {
 }
 
 #[test]
+fn stale_approval_stays_retired_when_the_same_restricted_review_returns() {
+    let (dir, mut store, user) = fixture();
+    let pin = capture(&mut store, &user, "local");
+    publish(&mut store, &user, &put("first", 0, edit("One", vec![pin])));
+    let restrict = |store: &mut Store| {
+        store
+            .set_route_access(&user, "local", "source", false)
+            .unwrap();
+    };
+    restrict(&mut store);
+    let off = Proposal::Edit(Document {
+        settings: Settings::Off,
+        pins: vec![],
+    });
+    store.put_draft(&user, &put("off", 1, off)).unwrap();
+    let pending = review(&mut store, &user, "off");
+    store.confirm(&user, &pending).unwrap();
+
+    capture(&mut store, &user, "local");
+    assert_eq!(store.apply(&user, &pending), Err(Error::ReviewConflict));
+    restrict(&mut store);
+    drop(store);
+
+    let mut store = reopen(&dir);
+    assert_eq!(store.apply(&user, &pending), Err(Error::Unconfirmed));
+    assert_eq!(store.config(&user).unwrap().revision, 1);
+    assert_eq!(store.receipt(&user, &pending.request_id).unwrap(), None);
+    let mut fresh = review(&mut store, &user, "off");
+    fresh.request_id = "fresh".into();
+    store.confirm(&user, &fresh).unwrap();
+    assert_eq!(store.apply(&user, &fresh).unwrap().revision, 2);
+}
+
+#[test]
 fn owner_deletion_fences_late_captures_before_and_after_first_delivery() {
     let (dir, mut store, user) = fixture();
     store
