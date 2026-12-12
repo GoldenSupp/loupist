@@ -55,6 +55,7 @@ export async function bindObsidianSession(
       !names.size ||
       !resolveSessionObsidian ||
       !launchTools?.hostChanges ||
+      !launchTools.verifyHostServers ||
       !spawnToken ||
       !hostId ||
       !stateDirectory
@@ -140,15 +141,24 @@ export async function bindObsidianSession(
       signal,
       routes,
       async authorize(route) {
+        const required = [name]
+        for (const item of route ? [route] : routes()) {
+          if (item.kind === 'mcp' && !item.signal.aborted) {
+            required.push(item.server)
+          }
+        }
         const changes = await launchTools.hostChanges?.(sessionId)
-        requireVault(changes && !changes.has(name), 'unavailable')
+        requireVault(
+          changes &&
+            required.every((serverName) => !changes.has(serverName)) &&
+            (await launchTools.verifyHostServers?.(sessionId, spawnToken, required)) === true,
+          'unavailable'
+        )
         if (!route) {
           return
         }
         requireVault(routes().includes(route) && !route.signal.aborted, 'revoked')
-        if (route.kind === 'mcp') {
-          requireVault(!changes.has(route.server), 'unavailable')
-        } else {
+        if (route.kind !== 'mcp') {
           requireVault(binding.store, 'unavailable')
           const folder = await authorizeObsidianFolder(binding.store, route.directory)
           requireVault(folder.identity === route.identity, 'folder_changed')

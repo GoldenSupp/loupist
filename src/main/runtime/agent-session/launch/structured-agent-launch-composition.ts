@@ -2,6 +2,7 @@
 
 import { toolFreeSession, type ReadOnlySessionMode } from '../../../bots/bot-look-around-policy'
 import { sessionToolSources } from '../../../loupist/obsidian/session-launch'
+import { sessionMcpLaunchRead } from '../../../mcp-servers/session-mcp-launch-read'
 import { SessionMcpTools } from '../../../mcp-servers/session-mcp-tools'
 import {
   pinProviderRelayFront,
@@ -309,13 +310,9 @@ export function composeStructuredLaunchRead<L>(
   part: StructuredAgentLaunchPartResolver<L>
 ): StructuredAgentLaunchReader<L> {
   return async (identity) => {
-    const { launch, cwd, env, inheritedEnvToDelete } = await composedPart(
-      definition,
-      sources,
-      part,
-      identity,
-      undefined,
-      undefined
+    const { launch, cwd, env, inheritedEnvToDelete } = await sessionMcpLaunchRead.run(
+      identity.sessionId,
+      () => composedPart(definition, sources, part, identity, undefined, undefined)
     )
     admittedRecord(definition, sources.store, identity.sessionId)
     return { ...launch, cwd, env, envToDelete: [...inheritedEnvToDelete] }

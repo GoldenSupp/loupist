@@ -1,5 +1,5 @@
 import { constants } from 'node:fs'
-import { mkdir, opendir } from 'node:fs/promises'
+import { opendir } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, normalize, sep } from 'node:path'
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import type { AgentSessionMcpServer } from '../../../shared/agent-session/options/protocol/agent-session-mcp'
@@ -24,6 +24,7 @@ export function safeName(name: string): boolean {
   return (
     name.length > 0 &&
     name.length <= 240 &&
+    Buffer.from(name).toString() === name &&
     name === name.trim() &&
     !name.startsWith('.') &&
     !name.endsWith('.') &&
@@ -78,6 +79,7 @@ export function validateScope(route: VaultRoute) {
 export async function pinLocalFolder(directory: string) {
   requireVault(
     isAbsolute(directory) &&
+      Buffer.from(directory).toString() === directory &&
       normalize(directory) === directory &&
       dirname(directory) !== directory &&
       !/^[\\/]{2}/.test(directory) &&
@@ -126,42 +128,6 @@ async function localRead(route: Local, name: string, check: () => void) {
     return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
   } finally {
     await handle.close()
-  }
-}
-
-export async function createOnly(
-  route: VaultRoute,
-  name: string,
-  content: string,
-  check: () => void
-) {
-  requireVault(route.kind !== 'mcp')
-  requireVault(
-    route.kind === 'new-vault' ? name === route.name : route.allowCreate === true && isNote(name)
-  )
-  const path = await checkedPath(route, name, check)
-  check()
-  try {
-    if (route.kind === 'new-vault') {
-      await mkdir(path, { mode: 0o700 })
-    } else {
-      const handle = await open(path, 'wx', 0o600)
-      try {
-        await checkedPath(route, name, check)
-        await handle.writeFile(content)
-      } finally {
-        await handle.close()
-      }
-    }
-    return 'created'
-  } catch (error) {
-    if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) {
-      throw error
-    }
-    if (route.kind === 'local' && (await localRead(route, name, check)) === content) {
-      return 'unchanged'
-    }
-    throw new VaultError('conflict')
   }
 }
 

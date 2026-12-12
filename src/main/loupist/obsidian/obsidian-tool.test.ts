@@ -131,13 +131,14 @@ test('no implicit selection, scoped sample omits property values, links and note
   await mkdir(join(directory, '.obsidian'))
   await writeFile(join(directory, '.private.md'), 'never searchable')
   await expect(run('read', 'files', { name: 'Note.md' })).rejects.toThrow('connect_first')
+  await expect(run('inspect', 'files')).rejects.toThrow('connect_first')
+  await run('connect', 'files')
   const result = await run('inspect', 'files')
   expect(result.folders).toEqual(['Child/'])
   expect(result.sample).toEqual([
     { name: 'Note.md', properties: ['tags', 'owner'], tags: ['equity', '연구'], wikilinks: 1 }
   ])
   expect(JSON.stringify(result)).not.toMatch(/Secret|HIDDEN|private|Revenue|\.obsidian|\/tmp\//)
-  await run('connect', 'files')
   expect((await run('search', 'files', { query: 'never searchable' })).hits).toHaveLength(0)
   await expect(run('preview', 'files', { name: 'New.md', content: 'new' })).rejects.toThrow(
     'read_only'
@@ -185,7 +186,7 @@ test('unknown tools, mismatched responses and revocation mid-read fail closed', 
   const { route, state, controller } = plugin()
   routes.push(route)
   state.supported = false
-  await expect(run('inspect', 'plugin')).rejects.toThrow('unsupported_tools')
+  await expect(run('connect', 'plugin')).rejects.toThrow('unsupported_tools')
   state.supported = true
   await run('connect', 'plugin')
   state.wrongPath = true
@@ -226,39 +227,55 @@ test('denies traversal, alternate streams, links, hidden files and a replaced sc
   await expect(run('read', 'files', { name: 'Note.md' })).rejects.toThrow('folder_changed')
 })
 
-test('exact preview, one use, explicit host decision, no-clobber retries and conflicts', async () => {
+test('even an opted-in grant cannot publish, replace a note or leave a partial file', async () => {
   const { run, directory, routes, local, host } = await fixture()
   routes.push({ ...local, allowCreate: true })
-  await run('connect', 'files')
-  const draft = { name: 'New.md', content: 'Approved' }
-  const plan = () => run('preview', 'files', draft)
-  const create = (preview: string) => run('create', 'files', { preview })
-  const first = await plan()
+  host.confirm = async () => true
+  expect((await run('connect', 'files')).access).toBe('read-only')
+  for (const name of ['New.md', 'Note.md']) {
+    await expect(run('preview', 'files', { name, content: 'draft' })).rejects.toThrow(
+      'creation_unavailable'
+    )
+  }
+  await expect(
+    run('create', 'files', { preview: '9982dd65-ed6d-4922-a6bf-76904c89b970' })
+  ).rejects.toThrow('creation_unavailable')
   expect(await readdir(directory)).toEqual(['Note.md'])
-  await expect(create(first.preview)).rejects.toThrow('declined')
-  host.confirm = async (_, req) =>
-    req.action === 'create' && req.name === 'New.md' && req.content === 'Approved'
-  await expect(create(first.preview)).rejects.toThrow('preview_required')
-  const second = await plan()
-  expect((await create(second.preview)).status).toBe('created')
-  expect((await create((await plan()).preview)).status).toBe('unchanged')
-  const preview = await plan()
-  await writeFile(join(directory, 'New.md'), 'someone else')
-  await expect(create(preview.preview)).rejects.toThrow('conflict')
-  expect(await readFile(join(directory, 'New.md'), 'utf8')).toBe('someone else')
+  expect(await readFile(join(directory, 'Note.md'), 'utf8')).toBe(text)
 })
 
-test('revocation during confirmation prevents creation', async () => {
-  const { run, directory, routes, local, controller, host } = await fixture()
-  routes.push({ ...local, allowCreate: true })
+test('invalid UTF-16 cannot alias a different Markdown filename', async () => {
+  const { run, directory, routes, local } = await fixture()
+  routes.push(local)
+  await writeFile(join(directory, 'Test\ufffd.md'), 'other note')
   await run('connect', 'files')
-  const { preview } = await run('preview', 'files', { name: 'New.md', content: 'draft' })
-  host.confirm = async () => {
-    controller.abort()
-    return true
+  for (const name of ['Test\ud800.md', 'Test\udfff.md']) {
+    await expect(run('read', 'files', { name })).rejects.toThrow('outside_scope')
   }
-  await expect(run('create', 'files', { preview })).rejects.toThrow('revoked')
-  expect(await readdir(directory)).toEqual(['Note.md'])
+  expect((await run('read', 'files', { name: 'Test\ufffd.md' })).excerpt).toBe('other note')
+})
+
+test('only one connection decision per source, released on decline', async () => {
+  const { run, routes, local, host } = await fixture()
+  routes.push(local, { ...local, id: 'alternate' })
+  const prompt = Promise.withResolvers<void>()
+  const decision = Promise.withResolvers<boolean>()
+  host.confirm = async () => {
+    prompt.resolve()
+    return decision.promise
+  }
+  const first = run('connect', 'files')
+  await prompt.promise
+  host.confirm = async () => true
+  try {
+    for (const id of ['files', 'alternate']) {
+      await expect(run('connect', id)).rejects.toThrow('confirmation_pending')
+    }
+  } finally {
+    decision.resolve(false)
+  }
+  await expect(first).rejects.toThrow('declined')
+  expect((await run('connect', 'alternate')).status).toBe('connected')
 })
 
 test('disconnect during setup cancels an outstanding approval', async () => {
@@ -272,16 +289,44 @@ test('disconnect during setup cancels an outstanding approval', async () => {
   await expect(run('read', 'files', { name: 'Note.md' })).rejects.toThrow('connect_first')
 })
 
+test('disconnect via an alias discards a delayed sample even after reconnect', async () => {
+  const { routes, local, host, run } = await fixture()
+  routes.push(local, { ...local, id: 'alias', signal: new AbortController().signal })
+  await run('connect', 'files')
+  const sampled = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  let checks = 0
+  host.authorize = async () => {
+    if (++checks === 2) {
+      sampled.resolve()
+      await release.promise
+    }
+  }
+  const pending = run('inspect', 'files')
+  await sampled.promise
+  try {
+    await run('disconnect', 'alias')
+    for (const id of ['files', 'alias']) {
+      await expect(run('inspect', id)).rejects.toThrow('connect_first')
+    }
+    await run('connect', 'files')
+  } finally {
+    release.resolve()
+  }
+  await expect(pending).rejects.toThrow('revoked')
+  expect((await run('inspect', 'files')).sample[0].name).toBe('Note.md')
+})
+
 test('sampling and literal search report truncation and cap disclosure', async () => {
   const { routes, local, run, directory } = await fixture()
   routes.push(local)
   for (let i = 0; i < 24; i++) {
     await writeFile(join(directory, `${i}.md`), 'literal .*')
   }
+  await run('connect', 'files')
   const sample = await run('inspect', 'files')
   expect(sample.sample).toHaveLength(3)
   expect(sample.limited).toBe(true)
-  await run('connect', 'files')
   const result = await run('search', 'files', { query: '.*' })
   expect(result.hits).toHaveLength(8)
   expect(result.limited).toBe(true)
@@ -292,15 +337,18 @@ test('sampling and literal search report truncation and cap disclosure', async (
   })
 })
 
-test('new vault grant creates only the selected empty folder, never grants parent access', async () => {
+test('a new vault grant cannot list the parent or create a directory', async () => {
   const { run, directory, routes, local, host } = await fixture()
   routes.push({ ...local, kind: 'new-vault', folder: '', name: 'Selected' })
-  await expect(run('inspect', 'files')).rejects.toThrow('outside_scope')
-  const { preview } = await run('preview', 'files')
-  expect(await readdir(directory)).toEqual(['Note.md'])
   host.confirm = async () => true
-  expect((await run('create', 'files', { preview })).status).toBe('created')
-  expect(await readdir(join(directory, 'Selected'))).toEqual([])
-  const retry = await run('preview', 'files')
-  await expect(run('create', 'files', { preview: retry.preview })).rejects.toThrow('conflict')
+  expect((await run('discover')).choices[0]).toMatchObject({
+    available: false,
+    access: 'creation_unavailable'
+  })
+  await expect(run('inspect', 'files')).rejects.toThrow('outside_scope')
+  await expect(run('preview', 'files')).rejects.toThrow('creation_unavailable')
+  await expect(
+    run('create', 'files', { preview: '9982dd65-ed6d-4922-a6bf-76904c89b970' })
+  ).rejects.toThrow('creation_unavailable')
+  expect(await readdir(directory)).toEqual(['Note.md'])
 })

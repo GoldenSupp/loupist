@@ -15,6 +15,8 @@ import {
   sessionLaunchToolsOutdated,
   sessionMcpLaunchTools
 } from '../mcp-servers/session-mcp-launch'
+import { createSessionHostVerification } from '../mcp-servers/session-host-mcp-verification'
+import { sessionMcpLaunchRead } from '../mcp-servers/session-mcp-launch-read'
 import { sessionHostMcpDelivered } from '../mcp-servers/session-host-mcp-delivery'
 import { createBotTurnContext } from './bot-turn-context'
 import type { TurnEndedVerdict } from '../native-chat/agent-session-wire/structured-agent-session-turn-context'
@@ -111,6 +113,7 @@ export function botStructuredSessionWiring(deps: {
   /** The tools each chat's running agent launched with; a chat with none here never refreshes.
    *  Zero-server launches are tracked separately so they cannot evict warm chats with MCP tools. */
   const launchedTools = createSessionLaunchedToolsStore()
+  const verification = createSessionHostVerification(launchedTools.getWithServers)
   const launchedBotIds = new BoundedMap<string, string>({ maxEntries: 2_000 })
   const botKey = (id: string): string | undefined => {
     const bot = botById(launchedBotIds.get(id) ?? '')
@@ -236,6 +239,10 @@ export function botStructuredSessionWiring(deps: {
         isHostMcpEnabled: () => botOfRecord(record)?.hostMcpServers === true,
         ...(bot ? { workspaceKey: getBotMcpWorkspaceKey(bot, deps.store()) } : {})
       })
+      if (sessionMcpLaunchRead.getStore() === record.sessionId) {
+        return tools
+      }
+      verification.remember(launched, spawnToken)
       launchedTools.set(record.sessionId, launched)
       if (launched && bot) {
         launchedBotIds.set(record.sessionId, bot.id)
@@ -253,6 +260,7 @@ export function botStructuredSessionWiring(deps: {
         const l = launchedTools.get(id)
         return l !== undefined && sessionLaunchToolsOutdated(l)
       },
+      verifyHostServers: verification.verify,
       hostChanges: async (id) => {
         const l = launchedTools.getWithServers(id)
         return l ? sessionHostMcpChanges(l, sessionHostMcpDelivered(id), botKey(id)) : new Map()

@@ -320,6 +320,8 @@ export type StructuredAgentSessionHostDeps = {
     changed: (sessionId: string) => Promise<boolean>
     /** No I/O: whether Orca itself changed or signed in to the tools since launch. */
     outdated: (sessionId: string) => boolean
+    /** Positive verification against a fresh host list for this exact launch. */
+    verifyHostServers?: (id: string, token: string, names: readonly string[]) => Promise<boolean>
     /** The host-list servers the running chat got that Orca has since removed or changed. */
     hostChanges?: (sessionId: string) => Promise<ReadonlyMap<string, 'removed' | 'changed'>>
   }

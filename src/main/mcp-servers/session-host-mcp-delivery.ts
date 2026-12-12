@@ -7,6 +7,7 @@ import type {
 import { BoundedMap } from '../../shared/collections/bounded-map'
 import { ORCA_MCP_SOURCE } from '../../shared/agent-session/view/agent-session-mcp-server-presentation'
 import { takeObsidianBinding } from '../loupist/obsidian/session-launch'
+import { sessionMcpLaunchRead } from './session-mcp-launch-read'
 import type { SessionMcpTools } from './session-mcp-tools'
 import { agentOwnMcpConfig } from './agent-own-mcp-server-names'
 import { SIGN_IN_NEEDED } from '../bots/tool-relay/bot-tool-relay-sign-in-answer'
@@ -30,6 +31,9 @@ export function sessionHostMcpDelivered(
 /** The chat's agent takes none of the host list's servers this launch (managed settings refuse
  *  them, or it ignores a session's servers), so no edit to the list is the chat's. */
 export function noteSessionIgnoresHostMcp(sessionId: string, ignores: boolean): void {
+  if (sessionMcpLaunchRead.getStore() === sessionId) {
+    return
+  }
   if (ignores) {
     ignoring.set(sessionId, true)
   } else {
@@ -51,8 +55,11 @@ export async function deliverHostMcpServers(
     | { own: readonly string[]; bridged?: readonly string[]; excluded?: readonly string[] }
   >
 ): Promise<SessionMcpTools> {
+  const readOnly = sessionMcpLaunchRead.getStore() === sessionId
   if (tools.hostNames.size === 0) {
-    delivered.set(sessionId, tools.hostNames)
+    if (!readOnly) {
+      delivered.set(sessionId, tools.hostNames)
+    }
     return tools
   }
   const read = await ownNames()
@@ -74,6 +81,9 @@ export async function deliverHostMcpServers(
     console.warn(
       `[mcp-servers] ${agent}'s own settings already have ${shadowed.join(', ')}; this session uses those instead of Orca's`
     )
+  }
+  if (readOnly) {
+    return kept
   }
   const receipt = new Set([...kept.hostNames, ...bridged])
   delivered.set(sessionId, receipt)
