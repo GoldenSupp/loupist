@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import './aie-launch-check.mjs'
 
 import { spawnSync } from 'node:child_process'
 import { accessSync, constants, existsSync, realpathSync, statSync } from 'node:fs'
@@ -16,29 +17,22 @@ import {
 const scriptPath = realpathSync(import.meta.filename)
 const scriptDir = path.dirname(scriptPath)
 const repoRoot = path.resolve(scriptDir, '..', '..', '..', '..')
-const cliEntry =
-  process.env.ORCA_DEV_CLI_ENTRY_PATH ?? path.join(repoRoot, 'out', 'cli', 'index.js')
+const cliEntry = path.join(repoRoot, 'out', 'cli', 'index.js')
 
 // Why: a production `orca` launcher marks its hop with this; it means nothing to the dev CLI.
 delete process.env.ORCA_CLI_HANDOFF
 
 if (!existsSync(cliEntry)) {
-  console.error("orca-dev: CLI not built yet. Run 'pnpm run build:cli' first.")
+  console.error("loupist-aie-dev: CLI not built yet. Run 'pnpm run build:cli' first.")
   process.exit(1)
 }
 
 // Why: target the profile this checkout's `pnpm dev` uses (per-worktree in linked worktrees).
+const hadSessionCliCommand = Boolean(process.env.ORCA_CLI_COMMAND)
 process.env.ORCA_USER_DATA_PATH = resolveDevCliUserDataPath({ repoRoot })
 // Why: runtimes started by `orca-dev open`/`serve` export their owning checkout to sessions.
 process.env.ORCA_DEV_REPO_ROOT = canonicalizeFilesystemPath(repoRoot)
-const hadSessionCliCommand = Boolean(process.env.ORCA_CLI_COMMAND)
-// Why: in a session this is easy to mistake for the session's own CLI; stderr keeps stdout parseable.
-if (hadSessionCliCommand) {
-  console.error(
-    `orca-dev: running this checkout's dev build on profile ${sanitizeTerminalText(process.env.ORCA_USER_DATA_PATH)}, not this session's CLI (ORCA_CLI_COMMAND=${sanitizeTerminalText(process.env.ORCA_CLI_COMMAND)})`
-  )
-}
-// Why: custom dev profiles do not necessarily contain "orca-dev" in their path; carry explicit provenance into the CLI.
+process.env.LOUPIST_AIE_USER_DATA_PATH = process.env.ORCA_USER_DATA_PATH
 process.env.ORCA_DEV_CLI_INVOCATION = '1'
 
 const electronExecutable = getElectronExecutable()
@@ -78,15 +72,6 @@ if (result.signal) {
   process.kill(process.pid, result.signal)
 }
 process.exit(result.status ?? (result.error ? 1 : 0))
-
-function sanitizeTerminalText(value) {
-  return Array.from(value, (char) => {
-    const code = char.codePointAt(0)
-    return code < 0x20 || (code >= 0x7f && code <= 0x9f)
-      ? `\\x${code.toString(16).padStart(2, '0')}`
-      : char
-  }).join('')
-}
 
 function getElectronExecutable() {
   if (process.platform === 'win32') {

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { assertAieNativeLaunch } from '../shared/app-lifecycle/launch/aie-native-launch'
 import './runtime/app-launch/packaged-cli-interpreter'
 
 // The SSH bridge runs here, but ORCA_CLI_CWD carries the remote caller's directory.
@@ -12,6 +13,7 @@ export async function main(
   cwd = resolveInvocationCwd(),
   configureExecutable?: (commandPath: readonly string[]) => void
 ): Promise<void> {
+  assertAieNativeLaunch()
   if (argv[0] === 'mcp' && argv[1] === 'stdio-bridge') {
     const { runMcpStdioBridge } = await import('./mcp/mcp-stdio-bridge.js')
     await runMcpStdioBridge(argv.slice(2), cwd)
@@ -22,6 +24,7 @@ export async function main(
 }
 
 if (require.main === module) {
+  assertAieNativeLaunch()
   const argv = process.argv.slice(2)
   const cwd = resolveInvocationCwd()
   if (argv[0] === 'mcp' && argv[1] === 'stdio-bridge') {

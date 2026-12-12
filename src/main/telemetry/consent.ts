@@ -1,3 +1,4 @@
+import product from '../../shared/app-lifecycle/identity/aie-product.json'
 // Centralize runtime consent precedence. Environment/CI overrides never mutate persisted preference, so removing them restores user intent.
 
 import type { GlobalSettings } from '../../shared/settings/global-settings-types'
@@ -51,6 +52,7 @@ function isEnvVarTruthy(name: string): boolean {
 
 function resolveEnvOverride(): ConsentState | null {
   if (
+    !product.hostedServicesEnabled ||
     getActiveManagedPolicy()?.disableTelemetry === true ||
     getActiveTeamCapabilities()?.teamPolicy?.disableTelemetry === true
   ) {

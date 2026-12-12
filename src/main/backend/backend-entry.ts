@@ -1,3 +1,4 @@
+import '../startup/aie-launch-check'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import {

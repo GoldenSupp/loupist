@@ -1,3 +1,4 @@
+import product from '../../../shared/app-lifecycle/identity/aie-product.json'
 import { getOrcaPushGatewayUrl } from '../../orca-profiles/cloud-auth/profile-cloud-auth-config'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'
@@ -5,6 +6,9 @@ import { mainProcessState as state } from '../main-process-state'
 
 // Push authenticates by host keypair, so accountless hosts must register phones too; shared startup state supplies the runtime in both modes.
 export function startDesktopPushService(runtimeRpc: OrcaRuntimeRpcServer): void {
+  if (!product.hostedServicesEnabled) {
+    return
+  }
   const runtime: OrcaRuntimeService | null = state.core.runtime
   if (!runtime) {
     console.warn('[push] Background push startup skipped: runtime not started')

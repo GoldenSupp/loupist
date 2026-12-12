@@ -86,9 +86,7 @@ export const localBotHomeFilesystem: BotHomeFilesystem = {
 
 export type BotsRootPaths = ProfileStatePaths
 
-/** The hidden Bots project group's folder: `~/.orca/bots` for every profile a real setup runs on
- *  (desktop, shared dev, orcad's defaults, shared-home servers), `<userData>/bots` for any other
- *  data folder, so isolated runs never write into the real setup. */
+/** Keep bot projects inside the active AIE profile, including shared dev launches. */
 export function botsRootFolder(paths: BotsRootPaths = currentBotsRootPaths()): string {
   return join(profileStateRoot(paths), 'bots')
 }

@@ -1,12 +1,13 @@
 {
-  "name": "orca",
+  "name": "loupist-aie",
   "version": "1.4.214",
+  "private": true,
   "description": "Next-gen IDE for parallel agentic development",
   "homepage": "https://github.com/stablyai/orca",
   "author": "stablyai",
   "bin": {
-    "orca": "./out/cli/index.js",
-    "orca-dev": "./config/scripts/development/launch/orca-dev.mjs"
+    "loupist-aie": "./out/cli/index.js",
+    "loupist-aie-dev": "./config/scripts/development/launch/orca-dev.mjs"
   },
   "main": "./out/main/index.js",
   "scripts": {
@@ -39,7 +40,6 @@
     "lint:react-doctor:changed": "node config/scripts/static-analysis/react-doctor/lint-react-doctor-changed.mjs",
     "lint:rust": "node config/scripts/native-build/rust-clippy.mjs",
     "test:rust": "node config/scripts/native-build/rust-clippy.mjs --test",
-    "prepare": "husky",
     "test": "node config/scripts/workspace-package-build/build-workspace-packages.mjs && node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=node && node config/scripts/test-runtime/execution-policy/run-vitest.mjs run --config config/vitest.config.ts",
     "test:changed": "node config/scripts/workspace-package-build/build-workspace-packages.mjs && node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=node && node config/scripts/test-runtime/execution-policy/run-vitest.mjs run --config config/vitest.config.ts --changed=HEAD",
     "test:node": "pnpm run build:packages && node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=node && vitest run --config config/vitest.config.ts",
@@ -131,10 +131,10 @@
     "typecheck:tsc:web": "pnpm run build:packages && tsc --noEmit -p config/tsconfig.tc.web.json --composite false",
     "typecheck:tsc": "pnpm run build:packages && tsc --noEmit -p config/tsconfig.node.json --composite false && tsc --noEmit -p config/tsconfig.cli.json --composite false && tsc --noEmit -p config/tsconfig.tc.web.json --composite false && tsc --noEmit -p config/tsconfig.tc.bot-evals.json --composite false",
     "ensure:electron-runtime": "node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron",
-    "start": "pnpm run build:packages && pnpm run ensure:electron-runtime && node config/scripts/development/launch/run-electron-vite-preview.mjs",
-    "dev": "node config/scripts/workspace-package-build/build-workspace-packages.mjs && node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron && node config/scripts/development/launch/run-electron-vite-dev.mjs",
-    "dev-stable-name": "pnpm run build:packages && pnpm run ensure:electron-runtime && node config/scripts/development/launch/run-electron-vite-dev.mjs --stable-name",
-    "dev:fresh": "pnpm run build:packages && node config/scripts/development/profile-seeding/dev-fresh-profile.mjs",
+    "start": "node config/scripts/development/launch/aie-launch-check.mjs && pnpm run build:packages && pnpm run ensure:electron-runtime && node config/scripts/development/launch/run-electron-vite-preview.mjs",
+    "dev": "node config/scripts/development/launch/aie-launch-check.mjs && node config/scripts/workspace-package-build/build-workspace-packages.mjs && node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron && node config/scripts/development/launch/run-electron-vite-dev.mjs",
+    "dev-stable-name": "node config/scripts/development/launch/aie-launch-check.mjs && pnpm run build:packages && pnpm run ensure:electron-runtime && node config/scripts/development/launch/run-electron-vite-dev.mjs --stable-name",
+    "dev:fresh": "node config/scripts/development/launch/aie-launch-check.mjs && pnpm run build:packages && node config/scripts/development/profile-seeding/dev-fresh-profile.mjs",
     "dev:seed-profile": "node config/scripts/development/profile-seeding/dev-profile-seed.mjs",
     "dev:web": "vite --config vite.web.config.ts --host 127.0.0.1",
     "dev:fixtures": "vite --config config/vite.fixtures.config.ts",
@@ -168,7 +168,7 @@
     "i18n:reactive-translate": "node config/scripts/localization/reactive-translate/codemod-reactive-translate.mjs",
     "audit:translate-helpers": "node config/scripts/localization/reactive-translate/report-translate-helpers.mjs",
     "build:cli": "pnpm run build:packages && node config/scripts/cli-build/build-cli.mjs && pnpm run prepare:cli-output",
-    "prepare:cli-output": "node config/scripts/cli-build/verify-cli-bin.mjs --fix-executable --fix-package-json && node config/scripts/development/setup/install-dev-cli.mjs",
+    "prepare:cli-output": "node config/scripts/cli-build/verify-cli-bin.mjs --fix-executable --fix-package-json",
     "test:linux-cli-contract": "node config/scripts/runtime-verification/desktop-transport/run-linux-cli-launch-contract-docker.mjs --appimage dist/orca-linux.AppImage",
     "test:repro:skills-cli-runtime": "pnpm run build:cli && pnpm run build:electron-vite && pnpm run verify:built-skills-cli",
     "build:electron-vite": "pnpm run build:packages && node config/scripts/desktop-build/execution/run-electron-vite-build.mjs",

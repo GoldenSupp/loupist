@@ -46,8 +46,8 @@ export async function ensureDevLauncher(args: {
     mode: args.platform === 'win32' ? undefined : 0o755
   })
   if (args.commandName === DEV_COMMAND_NAME && args.platform !== 'win32') {
-    const aliasPath = join(dirname(launcherPath), 'orca')
-    // Why: dev PTYs prepend this dir to PATH, so keep a local `orca` alias with its own pinned ORCA_CLI_COMMAND.
+    const aliasPath = join(dirname(launcherPath), 'loupist-aie')
+    // Why: dev PTYs prepend this dir to PATH, so keep a local `loupist-aie` alias with its own pinned ORCA_CLI_COMMAND.
     const aliasContent = buildUnixCliLauncher(
       args.execPath,
       args.cliEntryPath,
@@ -98,10 +98,10 @@ ELECTRON=${quotePosixShellDoubleQuotedApostrophe(execPathValue)}
 CLI=${quotePosixShellDoubleQuotedApostrophe(cliEntryPath)}
 export ORCA_USER_DATA_PATH=${quotePosixShellDoubleQuotedApostrophe(userDataPath)}
 export ORCA_DEV_CLI_INVOCATION=1${cliCommandLine}
-if [ -z "\${ORCA_APP_EXECUTABLE:-}" ]; then
-  export ORCA_APP_EXECUTABLE="$ELECTRON"
-  export ORCA_APP_EXECUTABLE_NEEDS_APP_ROOT=1
-fi
+export LOUPIST_AIE_USER_DATA_PATH="$ORCA_USER_DATA_PATH"
+unset ORCA_OPEN_COMMAND ORCA_CLI_ELECTRON_EXECUTABLE
+export ORCA_APP_EXECUTABLE="$ELECTRON"
+export ORCA_APP_EXECUTABLE_NEEDS_APP_ROOT=1
 export ORCA_NODE_OPTIONS="\${NODE_OPTIONS-}"
 export ORCA_NODE_REPL_EXTERNAL_MODULE="\${NODE_REPL_EXTERNAL_MODULE-}"
 unset NODE_OPTIONS
@@ -121,10 +121,12 @@ set "ELECTRON=${escapeWindowsBatchValue(execPathValue)}"
 set "CLI=${escapeWindowsBatchValue(cliEntryPath)}"
 set "ORCA_USER_DATA_PATH=${escapeWindowsBatchValue(userDataPath)}"
 setlocal EnableDelayedExpansion
-if not defined ORCA_APP_EXECUTABLE (
-  set "ORCA_APP_EXECUTABLE=!ELECTRON!"
-  set "ORCA_APP_EXECUTABLE_NEEDS_APP_ROOT=1"
-)
+set "LOUPIST_AIE_USER_DATA_PATH=!ORCA_USER_DATA_PATH!"
+set "ORCA_DEV_CLI_INVOCATION=1"
+set "ORCA_OPEN_COMMAND="
+set "ORCA_CLI_ELECTRON_EXECUTABLE="
+set "ORCA_APP_EXECUTABLE=!ELECTRON!"
+set "ORCA_APP_EXECUTABLE_NEEDS_APP_ROOT=1"
 set "ORCA_NODE_OPTIONS=!NODE_OPTIONS!"
 set "ORCA_NODE_REPL_EXTERNAL_MODULE=!NODE_REPL_EXTERNAL_MODULE!"
 setlocal DisableDelayedExpansion

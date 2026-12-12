@@ -1,3 +1,4 @@
+import './aie-launch-check.mjs'
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
@@ -24,7 +25,6 @@ import {
   selectStaleDevBundleDirs,
   touchDevBundle
 } from '../electron-bundle-cache/dev-electron-bundle-cache.mjs'
-import { startDevStorageReclaim } from '../../worktree-storage/dev-storage-reclaim.mjs'
 import {
   announceDevInstance,
   canonicalizeFilesystemPath,
@@ -33,11 +33,6 @@ import {
   resolveDevProfile,
   writeWorktreeProfileMarker
 } from '../instance-isolation/dev-instance-isolation.mjs'
-import {
-  getDefaultSeedSource,
-  profileHasState,
-  seedDevProfile
-} from '../profile-seeding/dev-profile-seed.mjs'
 import {
   captureDevWebClientInputs,
   isDevWebClientFresh,
@@ -84,9 +79,9 @@ const requestedProfileMode = rawForwardedArgs.includes(SHARED_PROFILE_FLAG)
   : rawForwardedArgs.includes(WORKTREE_PROFILE_FLAG)
     ? 'worktree'
     : undefined
-// `--seed-profile` uses the default source; `--seed-profile=<dir>` or ORCA_DEV_SEED_PROFILE=<dir|1> pick one.
-const seedProfileRequest =
-  seedProfileArg?.slice(SEED_PROFILE_FLAG.length + 1) ?? process.env.ORCA_DEV_SEED_PROFILE ?? null
+if (seedProfileArg || process.env.ORCA_DEV_SEED_PROFILE !== undefined) {
+  throw new Error('AIE does not seed development profiles from another installation')
+}
 if (useStableElectronName) {
   process.env.ORCA_DEV_STABLE_NAME = '1'
 }
@@ -121,7 +116,7 @@ function formatDevInstanceLabel(branch, worktreeName) {
 }
 
 function createDockTitle(branch, label) {
-  return `Orca: ${branch || label || 'dev'}`
+  return `Loupist AIE: ${branch || label || 'dev'}`
 }
 
 function seedDevInstanceIdentityEnv() {
@@ -164,7 +159,7 @@ function sanitizeMacAppBundleName(value) {
       .join('')
       .replace(/\s+/g, ' ')
       .trim()
-      .slice(0, 120) || 'Orca'
+      .slice(0, 120) || 'Loupist AIE'
   )
 }
 
@@ -206,7 +201,7 @@ function prepareMacDevElectronApp() {
     electronVersion = JSON.parse(readFileSync(electronPackagePath, 'utf8')).version ?? null
   } catch {}
 
-  const title = process.env.ORCA_DEV_DOCK_TITLE || 'Orca: dev'
+  const title = process.env.ORCA_DEV_DOCK_TITLE || 'Loupist AIE: dev'
   const identityKey = process.env.ORCA_DEV_INSTANCE_KEY || repoRoot
   // v11 stabilizes Info.plist/cdhash; ignored stale marker fields permit schema narrowing without another bump.
   const bundleLayoutVersion = 'stable-cdhash-dock-name-from-bundle-dir-v11'
@@ -291,7 +286,7 @@ function prepareMacDevElectronApp() {
     existsSync(chromiumResourcePath)
   ) {
     console.warn(
-      `[orca-dev] Another dev instance is running from this bundle; reusing it instead of rebuilding. Quit the other instance (or delete ${distDir}) to force a rebuild.`
+      `[loupist-aie-dev] Another dev instance is running from this bundle; reusing it instead of rebuilding. Quit the other instance (or delete ${distDir}) to force a rebuild.`
     )
     process.env.ELECTRON_EXEC_PATH = executablePath
     return
@@ -343,7 +338,7 @@ function prepareMacDevElectronApp() {
     )
   } catch (error) {
     console.warn(
-      `[orca-dev] notification-status helper build failed (permission card falls back to probes): ${error?.message ?? error}`
+      `[loupist-aie-dev] notification-status helper build failed (permission card falls back to probes): ${error?.message ?? error}`
     )
   }
 
@@ -367,7 +362,7 @@ function prepareMacDevElectronApp() {
   } catch (error) {
     signed = false
     console.warn(
-      `[orca-dev] ad-hoc codesign failed (dev notifications will not deliver): ${error?.message ?? error}`
+      `[loupist-aie-dev] ad-hoc codesign failed (dev notifications will not deliver): ${error?.message ?? error}`
     )
   }
   // Write reuse marker only after signing: otherwise unsigned cache permanently loses notifications/stable Keychain identity; retry copying next launch instead.
@@ -424,7 +419,7 @@ function readGitCommonDir() {
   return value ? path.resolve(repoRoot, value) : null
 }
 
-async function prepareDevProfile({ kind, userDataPath }) {
+function prepareDevProfile({ kind, userDataPath }) {
   if (kind === 'worktree') {
     // Why: storage reclaim uses this marker to delete the profile once its worktree is removed.
     writeWorktreeProfileMarker(userDataPath, {
@@ -432,18 +427,6 @@ async function prepareDevProfile({ kind, userDataPath }) {
       instanceKey: process.env.ORCA_DEV_INSTANCE_KEY,
       gitCommonDir: readGitCommonDir()
     })
-  }
-  if (seedProfileRequest === null || profileHasState(userDataPath)) {
-    return
-  }
-  const sourceDir =
-    seedProfileRequest === '' || seedProfileRequest === '1'
-      ? getDefaultSeedSource()
-      : path.resolve(seedProfileRequest)
-  try {
-    await seedDevProfile({ sourceDir, targetDir: userDataPath })
-  } catch (error) {
-    console.error(`[orca-dev] Profile seed skipped: ${error.message}`)
   }
 }
 
@@ -455,7 +438,7 @@ function prepareDevCliWrapper(userDataPath) {
   })
 
   process.env.PATH = `${binDir}${path.delimiter}${process.env.PATH ?? ''}`
-  console.log(`[orca-dev] Prepared wrapper in ${binDir}`)
+  console.log(`[loupist-aie-dev] Prepared wrapper in ${binDir}`)
 }
 
 function getElectronExecutable() {
@@ -471,12 +454,13 @@ const devProfile = resolveDevProfile({
   instanceKey: process.env.ORCA_DEV_INSTANCE_KEY,
   mode: requestedProfileMode
 })
-// Why: Electron main reads this; without it main falls back to the shared orca-dev profile.
+// Why: Electron main reads this; without it main falls back to the shared loupist-aie-dev profile.
+process.env.LOUPIST_AIE_USER_DATA_PATH = devProfile.userDataPath
 process.env.ORCA_DEV_USER_DATA_PATH = devProfile.userDataPath
 // Why: ORCA_DEV_PROFILE is a launch input; clear it so an overridden mode does not leak into dev terminals.
 delete process.env.ORCA_DEV_PROFILE
 if (!isHelpOrVersion) {
-  await prepareDevProfile(devProfile)
+  prepareDevProfile(devProfile)
 }
 
 if (process.env.ORCA_SKIP_DEV_CLI_PREPARE !== '1') {
@@ -507,7 +491,7 @@ function prepareDevWebClient() {
   // Start fresh worktree immediately: pairing can use non-browser URLs while optional web bundle is unavailable.
   if (!existsSync(getDevWebClientIndexPath()) && process.env.ORCA_DEV_WEB_PREPARE !== '1') {
     console.error(
-      '[orca-dev] Web client bundle missing; skipping pairing web build. Run `pnpm run build:web` or set ORCA_DEV_WEB_PREPARE=1 when you need browser pairing.'
+      '[loupist-aie-dev] Web client bundle missing; skipping pairing web build. Run `pnpm run build:web` or set ORCA_DEV_WEB_PREPARE=1 when you need browser pairing.'
     )
     return
   }
@@ -515,7 +499,7 @@ function prepareDevWebClient() {
     return
   }
   const inputs = captureDevWebClientInputs(repoRoot)
-  console.error('[orca-dev] Building web client for pairing in the background...')
+  console.error('[loupist-aie-dev] Building web client for pairing in the background...')
   // Pairing reads out/web per request, so a stale bundle must not delay Electron startup.
   // Stage then swap, so an interrupted build never leaves out/web empty.
   const stagingDir = path.join(repoRoot, 'out', '.web-next')
@@ -544,14 +528,14 @@ function prepareDevWebClient() {
     // Priority is best effort; the build still runs at normal priority.
   }
   build.once('error', (error) => {
-    console.error(`[orca-dev] Web client build failed to start: ${error.message}`)
+    console.error(`[loupist-aie-dev] Web client build failed to start: ${error.message}`)
   })
   build.once('exit', (code, signal) => {
     webClientBuild = null
     if (code !== 0) {
       if (!isShuttingDown) {
         console.error(
-          `[orca-dev] Web client build failed (${signal ?? code}); pairing serves the previous bundle`
+          `[loupist-aie-dev] Web client build failed (${signal ?? code}); pairing serves the previous bundle`
         )
       }
       return
@@ -561,19 +545,21 @@ function prepareDevWebClient() {
       rmSync(outDir, { recursive: true, force: true })
       renameSync(stagingDir, outDir)
       recordDevWebClientInputs(repoRoot, inputs)
-      console.error('[orca-dev] Web client for pairing is ready')
+      console.error('[loupist-aie-dev] Web client for pairing is ready')
     } catch (error) {
-      console.error(`[orca-dev] Could not install the web client build: ${error.message}`)
+      console.error(`[loupist-aie-dev] Could not install the web client build: ${error.message}`)
     }
   })
 }
 
 if (!isHelpOrVersion && process.env.ORCA_DEV_INSTANCE_LABEL) {
-  console.error(`[orca-dev] Instance: ${process.env.ORCA_DEV_INSTANCE_LABEL}`)
+  console.error(`[loupist-aie-dev] Instance: ${process.env.ORCA_DEV_INSTANCE_LABEL}`)
 }
 // Log background-launch mode so automation’s focus-preserving behavior is visible.
 if (!isHelpOrVersion && process.env.ORCA_BACKGROUND_LAUNCH === '1') {
-  console.error('[orca-dev] Background launch: window stays off screen; automate through CDP')
+  console.error(
+    '[loupist-aie-dev] Background launch: window stays off screen; automate through CDP'
+  )
 }
 let forwardedExtras = []
 if (!isHelpOrVersion) {
@@ -596,9 +582,6 @@ let webClientBuild = null
 let isShuttingDown = false
 
 child.once('spawn', () => {
-  if (!isHelpOrVersion) {
-    startDevStorageReclaim({ repoRoot })
-  }
   prepareDevWebClient()
 })
 

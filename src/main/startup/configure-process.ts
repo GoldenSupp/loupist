@@ -1,3 +1,4 @@
+import { aieProfilePath } from '../../shared/app-lifecycle/identity/aie-profile'
 import { app } from 'electron'
 import { installBestEffortSocketTypeOfService } from '../network/best-effort-socket-type-of-service'
 import { guardExternalOpensInE2E } from './testing/e2e-external-open-guard'
@@ -220,17 +221,13 @@ export function configureDevUserDataPath(isDev: boolean): void {
     return
   }
 
-  if (!isDev) {
-    return
-  }
-  const overrideUserDataPath = process.env.ORCA_DEV_USER_DATA_PATH
-  if (overrideUserDataPath) {
-    // Why: run-electron-vite-dev.mjs resolves a per-worktree (or shared orca-dev) profile here; repros also pass isolated ones.
-    app.setPath('userData', overrideUserDataPath)
-    return
-  }
-  // Why: launches that bypass the dev runner still need a dev-only path, or they overwrite the packaged app's runtime pointer under userData and break the orca CLI.
-  app.setPath('userData', join(app.getPath('appData'), 'orca-dev'))
+  const profile = aieProfilePath(
+    app.getPath('appData'),
+    isDev ? 'dev' : 'desktop',
+    process.env.LOUPIST_AIE_USER_DATA_PATH
+  )
+  app.setPath('userData', profile)
+  app.setPath('sessionData', profile)
 }
 
 function areSameE2EHomePath(left: string, right: string): boolean {
@@ -252,6 +249,7 @@ export function configureOrcaUserDataPathEnv(): void {
     throw new Error(serveProfileRefusal)
   }
   // Canonicalize stale inherited profile overrides before CLI modules derive runtime-home paths.
+  process.env.LOUPIST_AIE_USER_DATA_PATH = userDataPath
   process.env.ORCA_USER_DATA_PATH = userDataPath
   // An Orca launched from another Orca terminal must own its CLI children.
   stampRuntimeSourceEnv(process.env, null)

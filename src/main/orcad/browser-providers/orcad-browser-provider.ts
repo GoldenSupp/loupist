@@ -1,7 +1,6 @@
 import { access, mkdir, open, realpath } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { homedir } from 'node:os'
-import { posix, win32 } from 'node:path'
 import {
   setRuntimeBrowserUnavailableCause,
   type RuntimeBrowserCommandsFactory,
@@ -20,7 +19,6 @@ import {
 import { openServeBundlePark } from '../../../shared/remote-runtime/serve-supervisor/serve-bundle-park'
 import { ORCAD_BROWSER_PARK_LABEL } from '../../../shared/remote-runtime/serve-supervisor/serve-bundle-coordination'
 import { errorMessage } from '../../../shared/errors/error-message'
-import { ORCA_SERVE_APPIMAGE_ENV } from '../../../shared/remote-runtime/serve-supervisor/orcad-server-launch-env'
 
 export type OrcadBrowserProvider = {
   kind: 'electron' | 'chromium'
@@ -83,30 +81,11 @@ export function installedElectronCandidates(
   homePath: string,
   environment: NodeJS.ProcessEnv
 ): string[] {
-  const joinPath = platform === 'win32' ? win32.join : posix.join
-  if (platform === 'darwin') {
-    return [
-      '/Applications/Orca.app/Contents/MacOS/Orca',
-      joinPath(homePath, 'Applications', 'Orca.app', 'Contents', 'MacOS', 'Orca')
-    ]
-  }
-  if (platform === 'win32') {
-    return [
-      ...(environment.LOCALAPPDATA
-        ? [joinPath(environment.LOCALAPPDATA, 'Programs', 'Orca', 'Orca.exe')]
-        : []),
-      ...(environment.ProgramFiles ? [joinPath(environment.ProgramFiles, 'Orca', 'Orca.exe')] : [])
-    ]
-  }
-  const servedAppImage = environment[ORCA_SERVE_APPIMAGE_ENV]
-  return [
-    joinPath(homePath, '.local', 'bin', 'orca-ide'),
-    '/usr/local/bin/orca-ide',
-    '/usr/bin/orca-ide',
-    '/opt/Orca/orca-ide',
-    // Last: hosts where an installer copy already works keep it.
-    ...(servedAppImage && posix.isAbsolute(servedAppImage) ? [servedAppImage] : [])
-  ]
+  // No AIE browser helper is provisioned. Never borrow a different installed app.
+  void platform
+  void homePath
+  void environment
+  return []
 }
 
 async function isScriptShim(path: string): Promise<boolean> {

@@ -135,26 +135,18 @@ describe('bot folder names', () => {
     expect(folder).toBe('a'.repeat(39))
   })
 
-  it.each(['Orca', 'orca-dev'])('keeps the %s profile on ~/.orca/bots', (profile) => {
-    const appData = join('home', 'me', 'Library', 'Application Support')
-    const home = join('home', 'me')
-    expect(botsRootFolder({ userData: join(appData, profile), appData, home })).toBe(
-      join('home', 'me', '.orca', 'bots')
-    )
-  })
-
-  it.each([
-    ['orcad under XDG_DATA_HOME', join('home', 'me', '.local', 'share', 'Orca')],
-    ['a shared-home server', join('home', 'me', '.orca-0a1b2c3d')]
-  ])('keeps %s on ~/.orca/bots', (_label, userData) => {
-    const paths = {
-      userData,
-      appData: join('home', 'me', '.config'),
-      home: join('home', 'me'),
-      xdgDataHome: join('home', 'me', '.local', 'share')
+  it.each(['loupist-aie', 'loupist-aie-dev', 'loupist-aie-server'])(
+    'keeps bots and connectors in the %s profile',
+    (profile) => {
+      const home = join('home', 'me')
+      const appData = join(home, 'Library', 'Application Support')
+      const userData = join(appData, profile)
+      expect(botsRootFolder({ userData, appData, home })).toBe(join(userData, 'bots'))
+      expect(connectorStateFolder('telegram', userData, { home, appData })).toBe(
+        join(userData, 'telegram')
+      )
     }
-    expect(botsRootFolder(paths)).toBe(join('home', 'me', '.orca', 'bots'))
-  })
+  )
 
   it('keeps an isolated data folder out of ~/.orca', () => {
     const paths = {
@@ -163,26 +155,6 @@ describe('bot folder names', () => {
       home: join('home', 'me')
     }
     expect(botsRootFolder(paths)).toBe(join('tmp', 'review617', 'profile', 'bots'))
-  })
-
-  it.each([
-    ['Orca desktop', join('home', 'me', 'Library', 'Application Support', 'Orca')],
-    ['orca-dev', join('home', 'me', 'Library', 'Application Support', 'orca-dev')],
-    ['default ~/.orca', join('home', 'me', '.orca')],
-    ['orcad under XDG_DATA_HOME', join('home', 'me', '.local', 'share', 'Orca')],
-    ['a shared-home server', join('home', 'me', '.orca-0a1b2c3d')]
-  ])('keeps connector folders for %s under ~/.orca', (_label, userData) => {
-    const envPaths = {
-      appData: join('home', 'me', 'Library', 'Application Support'),
-      home: join('home', 'me'),
-      xdgDataHome: join('home', 'me', '.local', 'share')
-    }
-    expect(connectorStateFolder('telegram', userData, envPaths)).toBe(
-      join('home', 'me', '.orca', 'telegram')
-    )
-    expect(connectorStateFolder('lark', userData, envPaths)).toBe(
-      join('home', 'me', '.orca', 'lark')
-    )
   })
 
   it('isolates connector folders under <userData> for non-standard profiles', () => {

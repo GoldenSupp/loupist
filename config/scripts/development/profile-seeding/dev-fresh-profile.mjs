@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import '../launch/aie-launch-check.mjs'
 // Isolate first-run onboarding from persisted dev profiles.
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'

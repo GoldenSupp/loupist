@@ -1,3 +1,4 @@
+import product from '../../../shared/app-lifecycle/identity/aie-product.json'
 import { join } from 'node:path'
 import { PluginImageCache } from '../../plugins/media/plugin-image-cache'
 import type { CatalogImageLoader } from '../../plugins/catalog/plugin-catalog-image-on-demand'
@@ -160,7 +161,8 @@ export async function initializeMainProcessPlugins(core: DesktopCore, store: Sto
   core.pluginAutoUpdater = pluginAutoUpdater
   core.pluginUpdateReviewNotices = { take: () => pluginAutoUpdater.takeReviewNotices() }
   // Why packaged only (like the safety list): dev and e2e runs must not update fixtures unasked.
-  const autoUpdateScheduled = app.isPackaged || process.env.ORCA_PLUGIN_AUTO_UPDATE === '1'
+  const autoUpdateScheduled =
+    product.updatesEnabled && (app.isPackaged || process.env.ORCA_PLUGIN_AUTO_UPDATE === '1')
   const syncPluginAutoUpdate = (runNow: boolean): void => {
     if (!autoUpdateScheduled) {
       return

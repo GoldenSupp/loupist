@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto'
 import path from 'node:path'
 import type { AppIdentity } from '../../../shared/app-lifecycle/identity/app-identity'
+import product from '../../../shared/app-lifecycle/identity/aie-product.json'
 
-const BASE_APP_NAME = 'Orca'
-const BASE_APP_USER_MODEL_ID = 'com.stablyai.orca'
+const BASE_APP_NAME = product.name
+const BASE_APP_USER_MODEL_ID = product.id
 const MAX_LABEL_LENGTH = 80
 
 export type DevInstanceIdentity = AppIdentity & {
@@ -44,7 +45,7 @@ function formatLabel(branch: string | null, worktreeName: string | null): string
 
 function createDevAppUserModelId(identityKey: string | null): string {
   if (!identityKey) {
-    return BASE_APP_USER_MODEL_ID
+    return `${BASE_APP_USER_MODEL_ID}.dev`
   }
   const hash = createHash('sha1').update(identityKey).digest('hex').slice(0, 10)
   return `${BASE_APP_USER_MODEL_ID}.dev.${hash}`

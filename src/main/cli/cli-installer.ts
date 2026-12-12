@@ -1,3 +1,4 @@
+import product from '../../shared/app-lifecycle/identity/aie-product.json'
 import { mkdir, unlink } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import type { CliInstallStatus } from '../../shared/cli/cli-install-types'
@@ -31,7 +32,7 @@ export class CliInstaller extends CliPathRegistration {
   }
 
   async getStatus(): Promise<CliInstallStatus> {
-    const defaultSpec = this.resolveInstallSpec()
+    const defaultSpec = product.globalCliEnabled ? this.resolveInstallSpec() : null
     if (!defaultSpec) {
       return {
         platform: this.platform,
@@ -44,8 +45,12 @@ export class CliInstaller extends CliPathRegistration {
         supported: false,
         state: 'unsupported',
         currentTarget: null,
-        unsupportedReason: 'platform_not_supported',
-        detail: 'CLI registration is not implemented on this platform.'
+        unsupportedReason: product.globalCliEnabled
+          ? 'platform_not_supported'
+          : 'launch_mode_unavailable',
+        detail: product.globalCliEnabled
+          ? 'CLI registration is not implemented on this platform.'
+          : 'Global CLI registration is unavailable in this local Loupist AIE build.'
       }
     }
 
@@ -104,6 +109,9 @@ export class CliInstaller extends CliPathRegistration {
   }
 
   async install(): Promise<CliInstallStatus> {
+    if (!product.globalCliEnabled) {
+      return this.getStatus()
+    }
     return this.runAppImageRegistrationOperation(() => this.installUnlocked())
   }
 
@@ -161,6 +169,9 @@ export class CliInstaller extends CliPathRegistration {
   }
 
   async remove(): Promise<CliInstallStatus> {
+    if (!product.globalCliEnabled) {
+      return this.getStatus()
+    }
     return this.runAppImageRegistrationOperation(() => this.removeUnlocked())
   }
 

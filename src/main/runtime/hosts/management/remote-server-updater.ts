@@ -1,3 +1,4 @@
+import product from '../../../../shared/app-lifecycle/identity/aie-product.json'
 import type {
   RemoteServerUpdateInstallMode,
   RemoteServerUpdateInstallOptions,
@@ -56,6 +57,9 @@ export function configureRemoteServerUpdater(
   installMode: RemoteServerUpdateInstallMode,
   advertisesCapability = true
 ): void {
+  if (!product.updatesEnabled) {
+    return
+  }
   adapter = next
   configuredInstallMode = installMode
   configured = advertisesCapability

@@ -1,3 +1,4 @@
+import product from '../../../shared/app-lifecycle/identity/aie-product.json'
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { isWslHostsInternalGateOpen } from '../../../shared/remote-runtime/wsl-hosts/wsl-host-internal-gate'
 import {
@@ -91,7 +92,11 @@ export class WslHostsPolicyLiveUpdater extends ReleaseAssetPolicyLiveUpdater<Wsl
 
 /** Fetches only where the launch environment opened the gate, even while a cached block closes it. */
 export function startWslHostsPolicyLiveUpdates(): void {
-  if (process.platform !== 'win32' || !isWslHostsInternalGateOpen(process.env)) {
+  if (
+    !product.updatesEnabled ||
+    process.platform !== 'win32' ||
+    !isWslHostsInternalGateOpen(process.env)
+  ) {
     return
   }
   const environment = getAppEnvironment()

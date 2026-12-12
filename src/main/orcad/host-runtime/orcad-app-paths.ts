@@ -1,3 +1,4 @@
+import { aieAppData, aieProfilePath } from '../../../shared/app-lifecycle/identity/aie-profile'
 // Return real Node-host paths or throw: plausible catch-all directories can be forked as executables.
 import { realpathSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
@@ -15,22 +16,7 @@ function env(name: string): string | null {
 }
 
 export function resolveUserDataPath(): string {
-  const explicit = env('ORCA_USER_DATA')
-  if (explicit) {
-    return explicit
-  }
-  const xdg = env('XDG_DATA_HOME')
-  return xdg ? join(xdg, 'Orca') : join(homedir(), '.orca')
-}
-
-function resolveAppDataPath(): string {
-  if (process.platform === 'darwin') {
-    return join(homedir(), 'Library', 'Application Support')
-  }
-  if (process.platform === 'win32') {
-    return env('APPDATA') ?? join(homedir(), 'AppData', 'Roaming')
-  }
-  return env('XDG_CONFIG_HOME') ?? join(homedir(), '.config')
+  return aieProfilePath(aieAppData(), 'server', process.env.LOUPIST_AIE_SERVER_DATA_PATH)
 }
 
 /** Resolve bundle siblings beside the real entry script; cwd and symlink locations can be unrelated. */
@@ -61,7 +47,7 @@ export function resolveOrcadPath(name: AppPathName): string {
     case 'temp':
       return tmpdir()
     case 'appData':
-      return resolveAppDataPath()
+      return aieAppData()
     // Keep headless state in one removable userData tree; service accounts may lack macOS Library.
     case 'logs':
       return join(resolveUserDataPath(), 'logs')

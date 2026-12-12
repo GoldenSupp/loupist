@@ -1,3 +1,4 @@
+import product from '../../shared/app-lifecycle/identity/aie-product.json'
 import type { UpdateStatus } from '../../shared/updater/update-status-types'
 import { memoizeSuccessfulLoad } from '../../shared/concurrency/memoize-successful-load'
 
@@ -9,15 +10,27 @@ export type RegisteredUpdaterService = {
   applyAutomaticUpdatesSetting: () => void
 }
 
+const unavailable = 'Updates are unavailable in this local Loupist AIE build.'
+
 let registered: RegisteredUpdaterService | null = null
 
 export function registerUpdaterService(service: RegisteredUpdaterService): void {
-  registered = service
+  if (product.updatesEnabled) {
+    registered = service
+  }
 }
 
-export const loadUpdaterService = memoizeSuccessfulLoad(() => import('./updater-service'))
+export const loadUpdaterService = memoizeSuccessfulLoad(async () => {
+  if (!product.updatesEnabled) {
+    throw new Error(unavailable)
+  }
+  return import('./updater-service')
+})
 
 export function getLoadedUpdateStatus(): UpdateStatus {
+  if (!product.updatesEnabled) {
+    return { state: 'error', message: unavailable, retryable: false }
+  }
   return registered ? registered.getUpdateStatus() : { state: 'idle' }
 }
 

@@ -6,8 +6,8 @@ import {
   shortDaemonSocketDir
 } from '../../../daemon/endpoint/publication/daemon-socket-endpoint-path'
 
-// MUST match createRuntimeTransportMetadata's o-${pid}-${suffix}.sock naming; unit tests enforce parity.
-export const RUNTIME_SOCKET_NAME_REGEX = /^o-(\d+)-[A-Za-z0-9_-]+\.sock$/
+// MUST match createRuntimeTransportMetadata's aie-${pid}-${suffix}.sock naming; unit tests enforce parity.
+export const RUNTIME_SOCKET_NAME_REGEX = /^aie-(\d+)-[A-Za-z0-9_-]+\.sock$/
 
 /** Dirs that can hold this userData's runtime sockets: itself and its relocated short dir. */
 export function runtimeSocketDirs(
@@ -66,12 +66,16 @@ export function createRuntimeTransportMetadata(
     return {
       kind: 'named-pipe',
       // Named pipes lack Unix chmod; use per-runtime suffixes to avoid stable, guessable endpoints.
-      endpoint: `\\\\.\\pipe\\orca-${pid}-${endpointSuffix}`
+      endpoint: `\\\\.\\pipe\\loupist-aie-${pid}-${endpointSuffix}`
     }
   }
   return {
     kind: 'unix',
     // Long userData paths overflow sun_path (EINVAL); relocate like the daemon socket.
-    endpoint: resolveDaemonUnixSocketPath(userDataPath, `o-${pid}-${endpointSuffix}.sock`, platform)
+    endpoint: resolveDaemonUnixSocketPath(
+      userDataPath,
+      `aie-${pid}-${endpointSuffix}.sock`,
+      platform
+    )
   }
 }

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import '../launch/aie-launch-check.mjs'
 // Seeds an empty dev profile with a slim copy of another Orca profile's durable configuration.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'

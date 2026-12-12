@@ -1,3 +1,4 @@
+import product from '../../shared/app-lifecycle/identity/aie-product.json'
 import { createHash } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
 import { chmod, mkdir, rename, rm } from 'node:fs/promises'
@@ -51,6 +52,9 @@ export function resolveBunAotTarget(
   platform: NodeJS.Platform = process.platform,
   arch: string = process.arch
 ): { platform: SupportedBunAotPlatform; arch: SupportedBunAotArch } | null {
+  if (!product.updatesEnabled) {
+    return null
+  }
   if (platform !== 'darwin' && platform !== 'linux' && platform !== 'win32') {
     return null
   }

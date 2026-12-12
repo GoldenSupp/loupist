@@ -1,0 +1,9 @@
+{
+  "name": "Loupist AIE",
+  "id": "ai.loupist.aie",
+  "slug": "loupist-aie",
+  "nativeLaunchEnabled": false,
+  "globalCliEnabled": false,
+  "updatesEnabled": false,
+  "hostedServicesEnabled": false
+}

@@ -2,8 +2,8 @@ import { isAbsolute } from 'node:path'
 import { accessSync, constants } from 'node:fs'
 import { RuntimeClientError } from '../connection/types'
 
-const electron = process.env.ORCA_CLI_ELECTRON_EXECUTABLE
-delete process.env.ORCA_CLI_ELECTRON_EXECUTABLE
+const electron = process.env.LOUPIST_AIE_CLI_ELECTRON_EXECUTABLE
+delete process.env.LOUPIST_AIE_CLI_ELECTRON_EXECUTABLE
 const packagedElectron =
   process.platform === 'darwin' && electron && isAbsolute(electron) ? electron : null
 

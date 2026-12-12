@@ -1,4 +1,5 @@
-import { writeFileSync, realpathSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
+import { aieProfilePath } from '../../../shared/app-lifecycle/identity/aie-profile'
 import { isAbsolute } from 'node:path'
 import { app, dialog } from 'electron'
 import {
@@ -111,7 +112,11 @@ function runRecoveryRequest(payload: string | undefined): ProfileStateRecoveryRe
         'Invalid profile-state recovery request.'
       )
     }
-    const userDataPath = realpathSync(parsed.data.userDataPath)
+    const userDataPath = aieProfilePath(
+      app.getPath('appData'),
+      app.isPackaged ? 'desktop' : 'dev',
+      parsed.data.userDataPath
+    )
     app.setPath('userData', userDataPath)
     process.env.ORCA_USER_DATA_PATH = userDataPath
     const maintenance = acquireProfileStateMaintenance(userDataPath)

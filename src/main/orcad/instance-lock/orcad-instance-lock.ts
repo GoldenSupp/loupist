@@ -50,7 +50,7 @@ import {
 } from './orcad-instance-lock-record'
 import { holdOrcadInstanceLock, type OrcadInstanceLock } from './orcad-instance-lock-hold'
 
-export const ORCAD_LOCK_FILE_NAME = 'orcad.lock'
+export const ORCAD_LOCK_FILE_NAME = 'loupist-aie.lock'
 // Allow old torn writes time to complete before treating garbled records as abandoned.
 const GARBLED_LOCK_GRACE_MS = 10_000
 

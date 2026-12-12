@@ -1,3 +1,4 @@
+import product from '../../../shared/app-lifecycle/identity/aie-product.json'
 import { link, readlink, rmdir, symlink, unlink, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import type { CliInstallStatus } from '../../../shared/cli/cli-install-types'
@@ -99,7 +100,12 @@ export class CliCommandInstallation extends CliCommandInspection {
   }
 
   protected async removeLegacyLinuxCommandIfManaged(launcherPath: string | null): Promise<void> {
-    if (this.platform !== 'linux' || this.commandPathOverride || !launcherPath) {
+    if (
+      product.slug !== LEGACY_LINUX_COMMAND_NAME ||
+      this.platform !== 'linux' ||
+      this.commandPathOverride ||
+      !launcherPath
+    ) {
       return
     }
 

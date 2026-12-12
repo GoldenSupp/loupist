@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Symlink orca-dev into /usr/local/bin after build:cli for global dev access.
+import '../launch/aie-launch-check.mjs'
+// Symlink loupist-aie-dev into /usr/local/bin after build:cli for global dev access.
 import { existsSync, lstatSync, readlinkSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
@@ -8,7 +9,9 @@ const scriptDir = import.meta.dirname
 const source = path.join(scriptDir, '../launch/orca-dev.mjs')
 
 const commandPath =
-  process.platform === 'darwin' || process.platform === 'linux' ? '/usr/local/bin/orca-dev' : null
+  process.platform === 'darwin' || process.platform === 'linux'
+    ? '/usr/local/bin/loupist-aie-dev'
+    : null
 
 if (!commandPath) {
   console.log('[orca-dev] Skipping global symlink (unsupported platform).')

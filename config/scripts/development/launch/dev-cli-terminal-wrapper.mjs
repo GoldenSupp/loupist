@@ -78,7 +78,7 @@ function buildPosixDevCliWrapper({ userDataPath, electronExecutable, cliPath, la
   const cliCommandLine = launcherPath
     ? `export ORCA_CLI_COMMAND=${quotePosixShell(launcherPath)}\n`
     : ''
-  return `#!/usr/bin/env bash\nexport ORCA_USER_DATA_PATH=${quotePosixShell(userDataPath)}\nexport ORCA_DEV_CLI_INVOCATION=1\n${cliCommandLine}export ORCA_APP_EXECUTABLE=${quotePosixShell(electronExecutable)}\nexport ORCA_APP_EXECUTABLE_NEEDS_APP_ROOT=1\nexec node ${quotePosixShell(cliPath)} "$@"\n`
+  return `#!/usr/bin/env bash\nexport LOUPIST_AIE_USER_DATA_PATH=${quotePosixShell(userDataPath)}\nexport ORCA_USER_DATA_PATH=${quotePosixShell(userDataPath)}\nexport ORCA_DEV_CLI_INVOCATION=1\n${cliCommandLine}export ORCA_APP_EXECUTABLE=${quotePosixShell(electronExecutable)}\nexport ORCA_APP_EXECUTABLE_NEEDS_APP_ROOT=1\nexec node ${quotePosixShell(cliPath)} "$@"\n`
 }
 
 function refreshStalePosixDevShim(content, launcherPath) {
@@ -109,7 +109,7 @@ function refreshStalePosixDevShim(content, launcherPath) {
 }
 
 export function ensurePosixDevCliReplayShim({ repoRoot, userDataPath, electronExecutable }) {
-  const shimPath = path.resolve(userDataPath, 'cli', 'bin', 'orca-dev')
+  const shimPath = path.resolve(userDataPath, 'cli', 'bin', 'loupist-aie-dev')
   if (!existsSync(shimPath)) {
     mkdirSync(path.dirname(shimPath), { recursive: true })
     const content = buildPosixDevCliWrapper({
@@ -144,24 +144,22 @@ export function prepareDevCliTerminalWrappers({
   }
 
   if (platform === 'win32') {
-    const wrapperContent = `@echo off\r\nset "ORCA_USER_DATA_PATH=${escapeWindowsBatchValue(userDataPath)}"\r\nset "ORCA_DEV_CLI_INVOCATION=1"\r\nset "ORCA_APP_EXECUTABLE=${escapeWindowsBatchValue(electronExecutable)}"\r\nset "ORCA_APP_EXECUTABLE_NEEDS_APP_ROOT=1"\r\nnode "${escapeWindowsBatchValue(cliPath)}" %*\r\n`
+    const wrapperContent = `@echo off\r\nsetlocal DisableDelayedExpansion\r\nset "ORCA_CLI_COMMAND=%~f0"\r\nset "LOUPIST_AIE_USER_DATA_PATH=${escapeWindowsBatchValue(userDataPath)}"\r\nset "ORCA_USER_DATA_PATH=${escapeWindowsBatchValue(userDataPath)}"\r\nset "ORCA_DEV_CLI_INVOCATION=1"\r\nset "ORCA_APP_EXECUTABLE=${escapeWindowsBatchValue(electronExecutable)}"\r\nset "ORCA_APP_EXECUTABLE_NEEDS_APP_ROOT=1"\r\nnode "${escapeWindowsBatchValue(cliPath)}" %*\r\n`
     for (const targetDir of targetDirs) {
-      for (const commandName of ['orca-dev.cmd', 'orca.cmd']) {
+      for (const commandName of ['loupist-aie-dev.cmd', 'loupist-aie.cmd']) {
         writeFileSync(path.join(targetDir, commandName), wrapperContent, 'utf8')
       }
     }
   } else {
     for (const targetDir of targetDirs) {
-      const isProfilePinnedDir = targetDir === userDataBinDir
-      for (const commandName of ['orca-dev', 'orca']) {
+      for (const commandName of ['loupist-aie-dev', 'loupist-aie']) {
         const wrapperPath = path.resolve(targetDir, commandName)
         const wrapperContent = buildPosixDevCliWrapper({
           userDataPath,
           electronExecutable,
           cliPath,
-          // Only `<profile>/cli/bin` shims are permanently pinned to one profile; checkout-local `out/bin`
-          // shims are rewritten per run and must not overwrite an inherited profile-pinned ORCA_CLI_COMMAND.
-          launcherPath: isProfilePinnedDir ? wrapperPath : undefined
+          // Never inherit a launcher path from another application.
+          launcherPath: wrapperPath
         })
         writeExecutableFileAtomically(wrapperPath, wrapperContent)
       }
