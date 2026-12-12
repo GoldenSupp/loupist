@@ -1,5 +1,6 @@
 import { createStore } from 'zustand/vanilla'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 
 export const knowledgeViews = ['world', 'lens', 'custom'] as const
 export type KnowledgeView = (typeof knowledgeViews)[number]
@@ -51,7 +52,7 @@ export type Workspace = {
 }
 type State = {
   history: Configuration[]
-  assets: Asset[]
+  assets: { id: string; asset: Asset }[]
   workspaces: ReadonlyMap<string, Workspace>
 }
 
@@ -274,11 +275,12 @@ export function workspaceActions(book: Book, scope: InvestmentScope) {
       if (!asset.name.trim()) {
         return
       }
-      book.setState((state) => ({ assets: [...state.assets, asset] }))
+      const entry = { id: createNonSecureContextUuid(), asset }
+      book.setState((state) => ({ assets: [...state.assets, entry] }))
       update({ asset: emptyWorkspace.asset })
     },
-    removeAsset(asset: Asset) {
-      book.setState((state) => ({ assets: state.assets.filter((item) => item !== asset) }))
+    removeAsset(id: string) {
+      book.setState((state) => ({ assets: state.assets.filter((item) => item.id !== id) }))
     }
   }
 }

@@ -292,13 +292,16 @@ function DesignEditor({ model, draft }: { model: InvestmentModel; draft: Design 
             </p>
           )}
           <div className="grid gap-4 @lg:grid-cols-2">
-            {[current, review.proposal].map((config, index) => (
-              <section key={index} className="min-w-0 space-y-3 rounded-lg border p-4">
+            {[
+              { role: 'current', config: current, version: history.length },
+              { role: 'proposed', config: review.proposal, version: history.length + 1 }
+            ].map(({ role, config, version }) => (
+              <section key={role} className="min-w-0 space-y-3 rounded-lg border p-4">
                 <h3 className="font-medium">
-                  {index
+                  {role === 'proposed'
                     ? t('investment.proposed', 'Proposed')
                     : t('investment.current', 'Current')}{' '}
-                  · {t('investment.version', 'v{{number}}', { number: history.length + index })}
+                  · {t('investment.version', 'v{{number}}', { number: version })}
                 </h3>
                 <p>{summary(t, config)}</p>
                 {knowledgeViews.map((view) => (

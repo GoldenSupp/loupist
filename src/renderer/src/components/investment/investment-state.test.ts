@@ -14,6 +14,21 @@ const project: InvestmentScope = {
   workspace: 'first'
 }
 
+it('removes only the selected watchlist entry even when the same asset is added repeatedly', () => {
+  const book = createInvestmentState()
+  const work = workspaceActions(book, project)
+  const asset = { name: 'ABC', market: 'X', currency: 'USD' }
+  for (let i = 0; i < 3; i++) {
+    work.update({ asset })
+    work.addAsset()
+  }
+  const [first, middle, last] = book.getState().assets
+  work.removeAsset(middle.id)
+  expect(book.getState().assets).toEqual([first, last])
+  work.removeAsset(first.id)
+  expect(book.getState().assets).toEqual([last])
+})
+
 it('publishes only reviewed definitions and rejects a sibling workspace’s stale proposal', () => {
   const book = createInvestmentState()
   const sibling = { ...project, workspace: 'second' }

@@ -187,8 +187,8 @@ function Watch({ model }: { model: InvestmentModel }) {
       </form>
       {!assets.length && <p>{t('investment.emptyWatch', 'No assets on this list.')}</p>}
       <ul className="divide-y">
-        {assets.map((item, index) => (
-          <li key={index} className="flex items-center justify-between gap-2 py-3">
+        {assets.map(({ id, asset: item }) => (
+          <li key={id} className="flex items-center justify-between gap-2 py-3">
             <div className="min-w-0">
               <p className="font-medium">{item.name}</p>
               <p className="text-xs text-muted-foreground">
@@ -198,7 +198,7 @@ function Watch({ model }: { model: InvestmentModel }) {
                 ].join(' · ')}
               </p>
             </div>
-            <Button size="toolbar" variant="ghost" onClick={() => actions.removeAsset(item)}>
+            <Button size="toolbar" variant="ghost" onClick={() => actions.removeAsset(id)}>
               {t('investment.unwatch', 'Remove')}
             </Button>
           </li>
