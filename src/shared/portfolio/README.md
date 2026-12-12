@@ -17,3 +17,11 @@ Keep the handle and approval operations private. Bind each callback to its origi
 ## Reading
 
 `read(scope, nowUs, maxAgeUs)` returns null on denied scope or invalid clock. Only `ready` exposes positions. Each row retains its own observation. Timestamps and ages use safe integer UTC epoch microseconds and microsecond durations. Send decimal text and its exact fractional digit count, up to 128 digits. Keep source units unchanged. A valuation is the reported total with its own currency and observation time, which can predate the holding. An updated row can carry an older valuation. Missing, unrecognized and expired values remain inspectable. Only `current` values are within the caller's age limit and recognized currency set, which defaults to empty. No price, FX, total or asset identity is inferred.
+
+## Cash and unrealized P&L
+
+Only `holding.isCash === true` identifies a cash balance. Preserve its exact `quantity`, `unit` and `currency` as supplied. An absent flag leaves the row unclassified. Never infer cash from a label, missing asset ID or currency. Distinguish rows by `positionId`, even for identical symbols.
+
+Optional `holding.unrealizedPnl` is the source-reported amount for this position, with the same exact signed decimal `amount`, `unit`, nullable `currency` and `observedUs` as a valuation. Its currency and observation time are independent of the valuation. Neither time may exceed the enclosing observation. Omission or null means missing. A reported zero retains its scale. Read `position.unrealizedPnlStatus` independently of `valuationStatus` using the same currency set and age limit. No gain, exchange rate, conversion or total is calculated.
+
+Show both fields in the exact review before explicit confirmation. A confirmed correction or tool upsert replaces the entire named row, so omitted optional fields do not carry forward. Other positions keep their original observations. A complete snapshot replaces all rows.

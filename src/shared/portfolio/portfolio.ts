@@ -11,13 +11,13 @@ export type HoldingReview = Readonly<{ scope: PortfolioScope; statement: Holding
 
 type Observation = Readonly<Pick<HoldingStatement, 'observedUs' | 'object'> & { revision: number }>
 type Position = Readonly<{ holding: Holding; observation: Observation }>
-type ValuationStatus = 'missing' | 'unknown-currency' | 'stale' | 'current'
+type AmountStatus = 'missing' | 'unknown-currency' | 'stale' | 'current'
 
 export type PortfolioView = {
   scope: PortfolioScope
   status: 'ready' | 'awaiting-confirmation' | 'awaiting-snapshot' | 'needs-snapshot'
   head: Observation | null
-  positions: (Position & { valuationStatus: ValuationStatus })[]
+  positions: (Position & { valuationStatus: AmountStatus; unrealizedPnlStatus: AmountStatus })[]
 }
 
 export type PortfolioResult =
@@ -29,13 +29,12 @@ export type PortfolioResult =
   | 'conflict'
   | 'needs-snapshot'
 
-function valuationStatus(
-  holding: Holding,
+function amountStatus(
+  value: Holding['valuation'] | undefined,
   nowUs: number,
   maxAgeUs: number,
   currencies: ReadonlySet<string>
-): ValuationStatus {
-  const value = holding.valuation
+): AmountStatus {
   if (!value) {
     return 'missing'
   }
@@ -256,7 +255,18 @@ export function createPortfolio(
         status === 'ready'
           ? Array.from(positions.values(), (position) => ({
               ...position,
-              valuationStatus: valuationStatus(position.holding, nowUs, maxAgeUs, currencies)
+              valuationStatus: amountStatus(
+                position.holding.valuation,
+                nowUs,
+                maxAgeUs,
+                currencies
+              ),
+              unrealizedPnlStatus: amountStatus(
+                position.holding.unrealizedPnl,
+                nowUs,
+                maxAgeUs,
+                currencies
+              )
             }))
           : []
     }

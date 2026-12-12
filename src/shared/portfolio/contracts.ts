@@ -69,9 +69,15 @@ function buildContracts() {
       currency,
       quantity: decimal,
       unit: text,
-      valuation: valuation.nullable()
+      valuation: valuation.nullable(),
+      unrealizedPnl: valuation.nullish(),
+      isCash: z.boolean().optional()
     })
     .readonly()
+
+  function validPnlTimes(rows: readonly z.infer<typeof holding>[], observedUs: number) {
+    return rows.every((row) => !row.unrealizedPnl || row.unrealizedPnl.observedUs <= observedUs)
+  }
 
   const observation = {
     object: z
@@ -90,6 +96,7 @@ function buildContracts() {
       intent: z.enum(['current', 'change', 'hypothetical', 'unclear']),
       holdings: z.array(holding).readonly()
     })
+    .refine(({ holdings, observedUs }) => validPnlTimes(holdings, observedUs))
     .readonly()
 
   const envelope = {
@@ -100,21 +107,25 @@ function buildContracts() {
     stream: id,
     revision: z.int().positive()
   }
-  const frame = z.discriminatedUnion('kind', [
-    z.strictObject({
-      ...envelope,
-      kind: z.literal('snapshot'),
-      complete: z.literal(true),
-      holdings: z.array(holding)
-    }),
-    z.strictObject({
-      ...envelope,
-      kind: z.literal('delta'),
-      baseRevision: z.int().nonnegative(),
-      upserts: z.array(holding),
-      removed: z.array(text)
-    })
-  ])
+  const frame = z
+    .discriminatedUnion('kind', [
+      z.strictObject({
+        ...envelope,
+        kind: z.literal('snapshot'),
+        complete: z.literal(true),
+        holdings: z.array(holding)
+      }),
+      z.strictObject({
+        ...envelope,
+        kind: z.literal('delta'),
+        baseRevision: z.int().nonnegative(),
+        upserts: z.array(holding),
+        removed: z.array(text)
+      })
+    ])
+    .refine((value) =>
+      validPnlTimes(value.kind === 'snapshot' ? value.holdings : value.upserts, value.observedUs)
+    )
   return { scope, statement, frame, time }
 }
 

@@ -19,6 +19,8 @@ import {
   type KnowledgeView
 } from './investment-state'
 import { viewLabels } from './investment-labels'
+import { PortfolioReadout } from './PortfolioReadout'
+import type { PortfolioInput } from './portfolio-input'
 import { InvestmentSetup } from './InvestmentSetup'
 import { ChatDraft, Cite, CitationText, SessionChoices } from './SessionChoices'
 
@@ -27,11 +29,13 @@ const views: InvestmentView[] = ['setup', 'watch', 'portfolio', ...knowledgeView
 export default function InvestmentPane({
   workspaceId,
   entityId,
-  isFocused
+  isFocused,
+  portfolio
 }: {
   workspaceId: string
   entityId: string
   isFocused: boolean
+  portfolio?: PortfolioInput | null
 }) {
   const t = useTranslate()
   const scope = useInvestmentContext()
@@ -43,17 +47,27 @@ export default function InvestmentPane({
       </p>
     )
   }
-  return <Surface key={workspaceKey(scope)} scope={scope} view={view} isFocused={isFocused} />
+  return (
+    <Surface
+      key={workspaceKey(scope)}
+      scope={scope}
+      view={view}
+      isFocused={isFocused}
+      portfolio={portfolio}
+    />
+  )
 }
 
 function Surface({
   scope,
   view,
-  isFocused
+  isFocused,
+  portfolio
 }: {
   scope: Context
   view: InvestmentView
   isFocused: boolean
+  portfolio?: PortfolioInput | null
 }) {
   const t = useTranslate()
   const model = useInvestment(scope)
@@ -119,7 +133,7 @@ function Surface({
         ) : view === 'watch' ? (
           <Watch model={model} />
         ) : view === 'portfolio' ? (
-          <Portfolio model={model} />
+          <Portfolio model={model} input={portfolio} />
         ) : (
           <Knowledge view={view} model={model} />
         )}
@@ -194,7 +208,7 @@ function Watch({ model }: { model: InvestmentModel }) {
   )
 }
 
-function Portfolio({ model }: { model: InvestmentModel }) {
+function Portfolio({ model, input }: { model: InvestmentModel; input?: PortfolioInput | null }) {
   const t = useTranslate()
   const [route, setRoute] = useState<'record' | 'connect' | null>(null)
   const [target, setTarget] = useState<string | null>(null)
@@ -208,7 +222,7 @@ function Portfolio({ model }: { model: InvestmentModel }) {
   }
   return (
     <section
-      className="space-y-4"
+      className="min-w-0 space-y-4"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.nativeEvent.isComposing && route) {
           event.stopPropagation()
@@ -217,13 +231,7 @@ function Portfolio({ model }: { model: InvestmentModel }) {
         }
       }}
     >
-      <h2 className="font-medium">{t('investment.noPortfolio', 'No portfolio connected')}</h2>
-      <p className="text-settings-detail text-muted-foreground">
-        {t(
-          'investment.portfolioHelp',
-          'Prepare a chat draft without an account. Holdings, balances and unrealized gains cannot be read or saved here.'
-        )}
-      </p>
+      <PortfolioReadout input={input} model={model} target={target} />
       <div className="flex flex-wrap gap-2">
         {(['record', 'connect'] as const).map((key) => (
           <Button
