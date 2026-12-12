@@ -72,11 +72,14 @@ export function deriveActiveSurfaceForWorktree(
   let activeTabType: WorkspaceVisibleTabType
 
   if (activeUnifiedTab) {
-    activeFileId = isEditorTabContentType(activeUnifiedTab.contentType)
-      ? activeUnifiedTab.entityId
-      : fileStillOpen
-        ? restoredFileId
-        : null
+    activeFileId =
+      activeUnifiedTab.contentType === 'investment'
+        ? null
+        : isEditorTabContentType(activeUnifiedTab.contentType)
+          ? activeUnifiedTab.entityId
+          : fileStillOpen
+            ? restoredFileId
+            : null
     activeBrowserTabId =
       activeUnifiedTab.contentType === 'browser'
         ? activeUnifiedTab.entityId

@@ -51,6 +51,12 @@ export function activateCyclableTab(store: AppStoreState, next: TypeCyclableTab)
   cancelPendingBotThreadOpen()
   cancelPendingChatOpen()
   const worktreeId = store.activeWorktreeId
+  const target = next.type === 'editor' && next.tabId ? store.getTab?.(next.tabId) : null
+  if (target?.contentType === 'investment' && target.worktreeId === worktreeId) {
+    store.activateTab(target.id, { worktreeId })
+    store.focusGroup(worktreeId, target.groupId)
+    return
+  }
   if (next.type === 'terminal') {
     store.setActiveTab(next.id)
     // Legacy terminal entity activation can choose another split copy; finish with exact unified ID.

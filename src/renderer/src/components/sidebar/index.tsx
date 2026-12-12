@@ -52,6 +52,8 @@ import { setWorkspaceListRegionPresent } from '@/components/app-rail/workspace-l
 import { SidebarModalHost } from './SidebarModalHost'
 import { isWorkspaceBoardAvailable } from '../../../../shared/settings/workspace-board-availability'
 
+const InvestmentSidebar = lazyWithRetry(() => import('../investment/InvestmentSidebar'))
+
 const SidebarBotsSection = lazyWithRetry(() =>
   import('@/components/bots/SidebarBotsSection').then((module) => ({
     default: module.SidebarBotsSection
@@ -225,15 +227,16 @@ function Sidebar({
   )
 
   const botsSection = botsShown ? (
-    <SidebarBotsSplit
-      key="bots"
-      projectsCollapsed={projectsCollapsed}
-      projectsFirst={projectsFirst}
-    >
+    <React.Fragment key="bots">
+      <SidebarBotsSplit projectsCollapsed={projectsCollapsed} projectsFirst={projectsFirst}>
+        <React.Suspense fallback={null}>
+          <SidebarBotsSection onOpenBot={closeWorkspaceBoard} reorderable />
+        </React.Suspense>
+      </SidebarBotsSplit>
       <React.Suspense fallback={null}>
-        <SidebarBotsSection onOpenBot={closeWorkspaceBoard} reorderable />
+        <InvestmentSidebar kind="bot" onOpen={closeWorkspaceBoard} />
       </React.Suspense>
-    </SidebarBotsSplit>
+    </React.Fragment>
   ) : null
   const projectsSection = (
     <React.Fragment key="projects">
@@ -297,6 +300,11 @@ function Sidebar({
               projectsCollapseTarget={projectsCollapseTarget}
             />
           </SidebarProjectsListSlot>
+          {projectsCollapsed ? null : (
+            <React.Suspense fallback={null}>
+              <InvestmentSidebar kind="project" onOpen={closeWorkspaceBoard} />
+            </React.Suspense>
+          )}
           {projectsCollapsed ? null : <WslMovedProjectsSection />}
           {projectsCollapsed ? null : <HiddenProjectsSection />}
         </>

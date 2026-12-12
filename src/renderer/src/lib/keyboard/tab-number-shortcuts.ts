@@ -126,6 +126,12 @@ function selectTabNumberTarget(
     return
   }
 
+  if (target.contentType === 'investment') {
+    store.activateTab(target.id, { worktreeId })
+    store.focusGroup(worktreeId, target.groupId)
+    return
+  }
+
   if (target.contentType === 'room') {
     store.activateTab(target.id, { worktreeId })
     store.setActiveTabType('agent-session', worktreeId)

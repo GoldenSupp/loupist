@@ -1,3 +1,4 @@
+import { InvestmentTab } from '../../investment/InvestmentTab'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { shallow } from 'zustand/shallow'
@@ -108,24 +109,23 @@ function TabBarItemRow({
     item.type === 'terminal' ? item.id : null,
     item.type === 'terminal' ? item.data.title : ''
   )
+  const labelled =
+    item.type === 'agent-session' ||
+    item.type === 'room' ||
+    item.type === 'simulator' ||
+    item.type === 'investment'
   const liveTabLabel = useLiveTabLabel(
-    item.type === 'agent-session' || item.type === 'room' || item.type === 'simulator'
-      ? item.unifiedTabId
-      : null,
-    item.type === 'agent-session' || item.type === 'room' || item.type === 'simulator'
-      ? item.data.label
-      : ''
+    labelled ? item.unifiedTabId : null,
+    labelled ? item.data.label : ''
   )
   const effectiveItem: TabBarItem =
     item.type === 'terminal' && liveTerminalTitle !== item.data.title
       ? { ...item, data: { ...item.data, title: liveTerminalTitle } }
       : item.type === 'agent-session' && liveTabLabel !== item.data.label
         ? { ...item, data: { ...item.data, label: liveTabLabel } }
-        : item.type === 'room' && liveTabLabel !== item.data.label
+        : labelled && item.type !== 'agent-session' && liveTabLabel !== item.data.label
           ? { ...item, data: { ...item.data, label: liveTabLabel } }
-          : item.type === 'simulator' && liveTabLabel !== item.data.label
-            ? { ...item, data: { ...item.data, label: liveTabLabel } }
-            : item
+          : item
   const chatNaming = useStructuredChatTabNaming(
     item.type === 'agent-session' ? item.data : undefined
   )
@@ -312,6 +312,9 @@ function TabBarItemRow({
         }
       />
     )
+  }
+  if (effectiveItem.type === 'investment') {
+    return <InvestmentTab {...sortableTabProps} item={effectiveItem.data} actions={actions} />
   }
   if (effectiveItem.type === 'room') {
     return (

@@ -94,6 +94,11 @@ export function useTabGroupActivationCommands({
       if (!item) {
         return
       }
+      if (item.contentType === 'investment') {
+        activateTab(item.id, { worktreeId })
+        focusGroup(worktreeId, groupId)
+        return
+      }
       focusGroup(worktreeId, groupId)
       activateTab(item.id)
       if (item.contentType === 'simulator') {

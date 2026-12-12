@@ -146,7 +146,7 @@ export type LayoutCommand =
       fileId?: string
       contentType: Exclude<
         TabContentType,
-        'terminal' | 'browser' | 'agent-session' | 'simulator' | 'room'
+        'terminal' | 'browser' | 'agent-session' | 'simulator' | 'room' | 'investment'
       >
       /** Present for edit-mode files, which are restored after restart. */
       file?: LayoutModel.LayoutEditorFile

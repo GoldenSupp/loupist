@@ -89,10 +89,14 @@ export function useTabBarItemProjection({
         .map((tab) => tab.id),
     [unifiedTabs, resolvedGroupId]
   )
-  const roomTabIds = useMemo(
+  const otherRecordlessIds = useMemo(
     () =>
       unifiedTabs
-        .filter((tab) => tab.groupId === resolvedGroupId && tab.contentType === 'room')
+        .filter(
+          (tab) =>
+            tab.groupId === resolvedGroupId &&
+            (tab.contentType === 'room' || tab.contentType === 'investment')
+        )
         .map((tab) => tab.id),
     [unifiedTabs, resolvedGroupId]
   )
@@ -108,7 +112,7 @@ export function useTabBarItemProjection({
         editorFileIds,
         browserTabIds,
         simulatorTabIds,
-        roomTabIds,
+        otherRecordlessIds,
         agentSessionTabIds,
         terminalMap,
         editorMap,
@@ -122,7 +126,7 @@ export function useTabBarItemProjection({
       editorFileIds,
       browserTabIds,
       simulatorTabIds,
-      roomTabIds,
+      otherRecordlessIds,
       agentSessionTabIds,
       terminalMap,
       editorMap,

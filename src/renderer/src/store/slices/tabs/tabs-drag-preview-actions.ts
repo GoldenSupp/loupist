@@ -75,20 +75,21 @@ function previewActiveSurfacePatch(
       activeTabTypeByWorktree: nextActiveTabTypeByWorktree('simulator')
     }
   }
+  const fileId = unifiedTab.contentType === 'investment' ? null : unifiedTab.entityId
   if (
     state.activeTabType === 'editor' &&
     state.activeTabTypeByWorktree[worktreeId] === 'editor' &&
-    state.activeFileId === unifiedTab.entityId &&
-    state.activeFileIdByWorktree[worktreeId] === unifiedTab.entityId
+    state.activeFileId === fileId &&
+    state.activeFileIdByWorktree[worktreeId] === fileId
   ) {
     return {}
   }
   return {
-    activeFileId: unifiedTab.entityId,
+    activeFileId: fileId,
     activeTabType: 'editor',
     activeFileIdByWorktree: {
       ...state.activeFileIdByWorktree,
-      [worktreeId]: unifiedTab.entityId
+      [worktreeId]: fileId
     },
     activeTabTypeByWorktree: nextActiveTabTypeByWorktree('editor')
   }
