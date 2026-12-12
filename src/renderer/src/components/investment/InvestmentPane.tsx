@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { Pin, PinOff } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '../ui/button'
-import { Input } from '../ui/input'
 import { Textarea } from '../ui/textarea'
 import {
   useInvestment,
@@ -22,6 +21,7 @@ import { viewLabels } from './investment-labels'
 import { PortfolioReadout } from './PortfolioReadout'
 import type { PortfolioInput } from './portfolio-input'
 import { InvestmentSetup } from './InvestmentSetup'
+import { Watchlist } from './Watchlist'
 import { ChatDraft, Cite, CitationText, SessionChoices } from './SessionChoices'
 
 const views: InvestmentView[] = ['setup', 'watch', 'portfolio', ...knowledgeViews]
@@ -142,7 +142,7 @@ function Surface({
         {view === 'setup' ? (
           <InvestmentSetup model={model} />
         ) : view === 'watch' ? (
-          <Watch model={model} />
+          <Watchlist model={model} />
         ) : view === 'portfolio' ? (
           <Portfolio model={model} input={portfolio} />
         ) : (
@@ -150,72 +150,6 @@ function Surface({
         )}
       </div>
     </section>
-  )
-}
-
-function Watch({ model }: { model: InvestmentModel }) {
-  const t = useTranslate()
-  const {
-    assets,
-    actions,
-    workspace: { asset }
-  } = model
-  const fields = {
-    name: t('investment.asset', 'Asset or symbol'),
-    market: t('investment.market', 'Listing market'),
-    currency: t('investment.currency', 'Currency')
-  }
-  return (
-    <div className="space-y-4">
-      <p className="text-settings-detail text-muted-foreground">
-        {t(
-          'investment.watchHelp',
-          'Add names as written. Listings are kept separate. Quotes and market data are unavailable.'
-        )}
-      </p>
-      <form
-        className="flex flex-wrap items-end gap-2"
-        onSubmit={(event) => {
-          event.preventDefault()
-          actions.addAsset()
-        }}
-      >
-        {(['name', 'market', 'currency'] as const).map((field) => (
-          <label key={field} className="grid min-w-24 flex-1 gap-1 text-xs">
-            {fields[field]}
-            <Input
-              required={field === 'name'}
-              value={asset[field]}
-              onChange={(event) =>
-                actions.update({ asset: { ...asset, [field]: event.target.value } })
-              }
-            />
-          </label>
-        ))}
-        <Button disabled={!asset.name.trim()} size="sm" type="submit">
-          {t('investment.add', 'Add')}
-        </Button>
-      </form>
-      {!assets.length && <p>{t('investment.emptyWatch', 'No assets on this list.')}</p>}
-      <ul className="divide-y">
-        {assets.map(({ id, asset: item }) => (
-          <li key={id} className="flex items-center justify-between gap-2 py-3">
-            <div className="min-w-0">
-              <p className="font-medium">{item.name}</p>
-              <p className="text-xs text-muted-foreground">
-                {[
-                  item.market || t('investment.unknownMarket', 'Market unspecified'),
-                  item.currency || t('investment.unknownCurrency', 'Currency unspecified')
-                ].join(' · ')}
-              </p>
-            </div>
-            <Button size="toolbar" variant="ghost" onClick={() => actions.removeAsset(id)}>
-              {t('investment.unwatch', 'Remove')}
-            </Button>
-          </li>
-        ))}
-      </ul>
-    </div>
   )
 }
 
