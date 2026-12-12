@@ -1,3 +1,4 @@
+import { macLocalBuild } from '../mac-local-build'
 import { app, type BrowserWindow } from 'electron'
 import { findBundledWebClientRoot } from '../../../shared/web-client/bundled-web-client-root'
 import {
@@ -218,6 +219,17 @@ export async function initializeMainProcessRuntimeLaunch(
   const shellPathHydration = state.windowsShellPathHydration
   if (!runtime || (process.platform === 'win32' && !shellPathHydration)) {
     throw new Error('Runtime and shell-path services must be initialized before launch')
+  }
+  if (macLocalBuild) {
+    if (state.isServeMode) {
+      throw new Error('The local Mac desktop cannot serve remote clients')
+    }
+    // The desktop owns the runtime and session journal. No companion, daemon, hook or RPC listeners.
+    beginChatJournalStartup(runtime, false)
+    app.on('activate', options.handleMacAppActivation)
+    await options.openMainWindow()
+    chatJournalHostServing()
+    return
   }
   let serveOptions: ServeOptions | null = null
   if (state.isServeMode) {

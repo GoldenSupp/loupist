@@ -11,6 +11,7 @@ import {
   getMacOsManagedPreferencesPaths,
   hasWindowsSubkey,
   LINUX_MANAGED_POLICY_PATH,
+  missingMacOsManagedPolicy,
   parseWindowsRegQueryOutput,
   WINDOWS_MANAGED_POLICY_REG_KEY,
   windowsNativeRegistryValuesToPolicyRecord
@@ -121,7 +122,7 @@ async function readMacOsManagedPolicy(
       }
     }
   }
-  return { status: 'none' }
+  return missingMacOsManagedPolicy(paths)
 }
 
 function trustedWindowsRegExePath(): string {

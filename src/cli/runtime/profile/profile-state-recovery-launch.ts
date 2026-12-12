@@ -1,4 +1,4 @@
-import { realpathSync } from 'node:fs'
+import { realpath } from 'node:fs/promises'
 import { runProcess } from '@orca/process-host'
 import {
   PROFILE_STATE_RECOVERY_FLAG,
@@ -24,14 +24,17 @@ export async function launchProfileStateRecovery(
   request: ProfileStateRecoveryRequest
 ): Promise<ProfileStateRollbackResult> {
   const executable = resolveForegroundOrcaExecutable()
-  const userDataPath = realpathSync(request.userDataPath)
+  const userDataPath = await realpath(request.userDataPath)
+  if (userDataPath !== request.userDataPath) {
+    throw new RuntimeClientError('runtime_error', 'Profile recovery root changed before launch.')
+  }
   const response = await runProcess({
     program: executable,
     args: [
       ...getExecutableAppArgs(executable),
       '--serve',
       PROFILE_STATE_RECOVERY_FLAG,
-      JSON.stringify({ ...request, userDataPath })
+      JSON.stringify({ ...request, userDataPath, cliParentPid: process.pid })
     ],
     cwd: resolveAppChildCwd(userDataPath),
     env: {

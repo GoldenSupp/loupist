@@ -36,6 +36,7 @@ export const profileStateRecoveryRequestSchema = lazyZodSchema(() =>
   z
     .object({
       userDataPath: z.string().min(1),
+      cliParentPid: z.number().int().positive().max(0x7fffffff).optional(),
       selector: selectorSchema,
       profileId: z
         .string()

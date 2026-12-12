@@ -29490,6 +29490,24 @@
       "publicationNeedsHardLinks": "This location must support hard links, and Orca needs permission to create them.",
       "publicationMoveData": "Close Orca and orcad before checking folder permissions or moving the complete Orca data directory to a writable local filesystem that supports hard links, such as APFS, NTFS, or ext4.",
       "publicationKeepFiles": "Keep the original directory and all recovery files."
+    },
+    "localStartupFailure": {
+      "newerSchema": "This profile needs a newer version of Loupist.",
+      "ambiguousAuthority": "The saved copies of this profile disagree.",
+      "recoveryRequired": "Loupist could not safely read this profile.",
+      "revisionConflict": "The profile changed while Loupist was opening it.",
+      "writerUnavailable": "Loupist could not start saving this profile.",
+      "publicationUnavailable": "Loupist could not safely save this profile in its current folder.",
+      "walShmUnsupported": "This folder does not support the files needed by the profile database.",
+      "title": "Loupist could not start",
+      "busy": "Another process is using this Loupist profile.",
+      "generic": "Loupist could not finish starting.",
+      "retryBackground": "Retry only in background QA mode with a compatible build.",
+      "reopenFinder": "Reopen Loupist from Finder with the version that saved this profile or a newer compatible version.",
+      "quitOther": "Quit the other process completely first.",
+      "quitAll": "Quit Loupist completely (Command-Q in any other open copy). Wait for all processes using this profile to stop.",
+      "locate": "In Finder, choose Go > Go to Folder and enter the path below.",
+      "preserve": "Before recovery, copy the entire folder, including hidden files. Keep the original intact and keep Finder and QA copies separate."
     }
   },
   "startupFailure": {

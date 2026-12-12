@@ -1,3 +1,6 @@
+import { macLocalBuild } from '../startup/mac-local-build'
+import { readIndexSnapshot } from '../orca-profiles/profile-index-reader'
+import { getOrcaProfileIndexPath } from '../orca-profiles/profile-storage-paths'
 // Connector tokens for the desktop's signed-in Orca account, fetched the way relay tokens are.
 import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
@@ -121,7 +124,10 @@ export function connectorAccountCloudCall(
       authConfig,
       ensureActiveOrcaProfile(userDataPath),
       userDataPath,
-      (session) => operation(session.accessToken, authConfig.apiBaseUrl, session)
+      async (session) => {
+        await assertConnectorLink(userDataPath, session)
+        return operation(session.accessToken, authConfig.apiBaseUrl, session)
+      }
     )
 }
 
@@ -233,8 +239,9 @@ async function mintConnectorToken(
   const machineId = await loadOrCreateHostInstallationId(userDataPath)
   const reset = await connectorHostKeyResetPending(userDataPath, account)
   const timed = withServerTime(fetchImpl)
-  const mint = (hostKey: ConnectorHostKey | null) =>
-    requestConnector(
+  const mint = async (hostKey: ConnectorHostKey | null) => {
+    await assertConnectorLink(userDataPath, session)
+    return requestConnector(
       {
         fetchImpl: timed.fetchImpl,
         url: authConfig.connectorTokenEndpoint,
@@ -253,6 +260,7 @@ async function mintConnectorToken(
       },
       ConnectorTokenResponse
     )
+  }
   // Only a server that advertises the proof accepts it; older ones answer 400 to the field.
   let hostKey =
     session.capabilities.flags[CONNECTOR_HOST_KEY_CAPABILITY] === true
@@ -278,4 +286,20 @@ async function mintConnectorToken(
     await setConnectorHostKeyResetPending(userDataPath, account, true)
   }
   return answer
+}
+
+async function assertConnectorLink(userDataPath: string, session: OrcaCloudSession): Promise<void> {
+  if (!macLocalBuild) {
+    return
+  }
+  const { primary } = await readIndexSnapshot(getOrcaProfileIndexPath(userDataPath))
+  const linked = primary?.profiles.find((profile) => profile.id === primary.activeProfileId)?.cloud
+  if (
+    !linked ||
+    !session.identity ||
+    linked.userId !== session.identity.userId ||
+    linked.cloudProfileId !== session.identity.cloudProfileId
+  ) {
+    throw new Error('Connector profile changed. Reconnect before continuing.')
+  }
 }

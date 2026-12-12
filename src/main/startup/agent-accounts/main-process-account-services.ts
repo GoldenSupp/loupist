@@ -1,3 +1,4 @@
+import { macLocalBuild } from '../mac-local-build'
 import { join } from 'node:path'
 import { getCanonicalUserDataPath } from '../../persistence/loading-store/user-data-path'
 import { installProviderAccountCatalogWarmup } from '../../providers/accounts/provider-account-catalog-warmup'
@@ -55,7 +56,7 @@ export async function initializeMainProcessAccountServices(
   let lastImportSetting = importSetting()
   store.onSettingsChanged(() => {
     const next = importSetting()
-    if (next !== lastImportSetting) {
+    if (!macLocalBuild && next !== lastImportSetting) {
       lastImportSetting = next
       services.codexRuntimeHome.importCodexHistoryInBackground({ settingChanged: true })
     }
@@ -65,24 +66,26 @@ export async function initializeMainProcessAccountServices(
   core.claudeAccounts = services.claudeAccounts
   core.orcaAccount = createDesktopOrcaAccountService(openExternal)
   const orcaAccount = core.orcaAccount
-  // A paired client may sign this host in too (D3); the desktop keeps its own window sign-in.
-  installOrcaServerSignIn(async () => {
-    const { OrcaServerSignIn } = await import('../../orca-profiles/orca-server-sign-in')
-    return new OrcaServerSignIn({ account: orcaAccount })
-  })
-  installGoogleConnect(async () => {
-    const { GoogleConnect } = await import('../../google/google-connect')
-    return new GoogleConnect({ openBrowser: openExternal })
-  })
-  setBotToolSignInBrowser(openExternal)
-  // Defer shared-home migration; compatibility launches re-arm non-destructive scans for new rollouts (#4444, #8612, #12480).
-  core.codexSessionMigration.scheduleInitialRun()
-  installProviderAccountCatalogWarmup(store)
-  await store.migrateLegacyOpenCodeGoApiKey({
-    has: hasOpenCodeGoApiKey,
-    read: readOpenCodeGoApiKey,
-    save: saveOpenCodeGoApiKey
-  })
+  if (!macLocalBuild) {
+    // A paired client may sign this host in too (D3); the desktop keeps its own window sign-in.
+    installOrcaServerSignIn(async () => {
+      const { OrcaServerSignIn } = await import('../../orca-profiles/orca-server-sign-in')
+      return new OrcaServerSignIn({ account: orcaAccount })
+    })
+    installGoogleConnect(async () => {
+      const { GoogleConnect } = await import('../../google/google-connect')
+      return new GoogleConnect({ openBrowser: openExternal })
+    })
+    setBotToolSignInBrowser(openExternal)
+    // Defer shared-home migration; compatibility launches re-arm non-destructive scans for new rollouts (#4444, #8612, #12480).
+    core.codexSessionMigration.scheduleInitialRun()
+    installProviderAccountCatalogWarmup(store)
+    await store.migrateLegacyOpenCodeGoApiKey({
+      has: hasOpenCodeGoApiKey,
+      read: readOpenCodeGoApiKey,
+      save: saveOpenCodeGoApiKey
+    })
+  }
   core.keybindings = new KeybindingService({
     homePath,
     getLegacyOverrides: () => store.getSettings().keybindings,

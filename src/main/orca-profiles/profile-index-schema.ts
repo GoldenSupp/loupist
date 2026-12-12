@@ -3,6 +3,8 @@ import {
   type OrcaProfileIndex,
   type OrcaProfileSummary
 } from '../../shared/orca-profiles/orca-profiles'
+import { macLocalBuild } from '../startup/mac-local-build'
+import { ProfileStateDatabaseOpenError } from '../persistence/profile-state/database/profile-state-database-errors'
 import { sliceAtCodeUnitLimit } from '../../shared/text/surrogate-safe-text-slice'
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -33,8 +35,26 @@ function isProfileSummary(value: unknown): value is OrcaProfileSummary {
   )
 }
 
+export function supportsProfileIndexVersion(raw: unknown): boolean {
+  if (!macLocalBuild || !isObject(raw) || !('schemaVersion' in raw)) {
+    return true
+  }
+  const version = raw.schemaVersion
+  if (
+    typeof version === 'number' &&
+    Number.isInteger(version) &&
+    version > ORCA_PROFILE_INDEX_SCHEMA_VERSION
+  ) {
+    throw new ProfileStateDatabaseOpenError(
+      'newer-schema',
+      'This profile index needs a newer version of Loupist. Reopen it with the version that saved it or later.'
+    )
+  }
+  return version === ORCA_PROFILE_INDEX_SCHEMA_VERSION
+}
+
 export function normalizeProfileIndex(raw: unknown): OrcaProfileIndex | null {
-  if (!isObject(raw) || !Array.isArray(raw.profiles)) {
+  if (!supportsProfileIndexVersion(raw) || !isObject(raw) || !Array.isArray(raw.profiles)) {
     return null
   }
   const profiles = raw.profiles.filter(isProfileSummary)

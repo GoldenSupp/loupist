@@ -1,3 +1,7 @@
+import {
+  PROFILE_STATE_DESKTOP_RECOVERY_FLAG,
+  PROFILE_STATE_RECOVERY_FLAG
+} from '../../../shared/orca-profiles/profile-state-recovery-command'
 import type { App } from 'electron'
 import { argvRequestsServeMode } from '../serve-launch/serve-mode-argv'
 import {
@@ -12,9 +16,15 @@ export const SINGLE_INSTANCE_LOCK_E2E_ENFORCE_ENV = 'ORCA_E2E_ENFORCE_SINGLE_INS
 export const SINGLE_INSTANCE_LOCK_BYPASS_MESSAGE =
   '[single-instance] ORCA_BYPASS_SINGLE_INSTANCE_LOCK=1 is set; bypassing the packaged macOS single-instance lock for diagnostics. Do not use this with another Loupist instance running for the same profile.'
 
+export function isProfileRecoveryLaunch(argv: readonly string[]): boolean {
+  return (
+    argv.includes(PROFILE_STATE_DESKTOP_RECOVERY_FLAG) || argv.includes(PROFILE_STATE_RECOVERY_FLAG)
+  )
+}
+
 // Supervisor duplicate serve launches must not activate desktop; recognize CLI-form argv too (#12677, #11935). Missing argv preserves activation.
 export function shouldActivateDesktopForSecondInstance(argv: readonly string[] = []): boolean {
-  return !argvRequestsServeMode(argv)
+  return !isProfileRecoveryLaunch(argv) && !argvRequestsServeMode(argv)
 }
 
 /** Duplicate mains clobber runtime/hook discovery files and leave stale_bootstrap after exit. Acquire after userData overrides so dev/packaged instances lock distinct profile namespaces. */
@@ -25,7 +35,11 @@ export function acquireSingleInstanceLock(
   if (!app.requestSingleInstanceLock()) {
     return false
   }
-  app.on('second-instance', (_event, argv) => onSecondInstance(argv))
+  app.on('second-instance', (_event, argv) => {
+    if (!isProfileRecoveryLaunch(argv)) {
+      onSecondInstance(argv)
+    }
+  })
   return true
 }
 

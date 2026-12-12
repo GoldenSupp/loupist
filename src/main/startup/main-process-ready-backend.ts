@@ -22,7 +22,7 @@ import { createBackendJiraImageReader } from '../jira/attachments/backend-image-
 import { handleElectronProxyLogin } from '../network/electron-proxy-credentials'
 import { installElectronProxyRequestGuard } from '../network/electron-proxy-request-guard'
 import { applyElectronProxySettings } from '../network/proxy-settings'
-import { ensureActiveOrcaProfile } from '../orca-profiles/profile-index-store'
+import { ensureActiveOrcaProfileAsync } from '../orca-profiles/profile-index-store'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
 import * as activation from '../window/activation/foreground-activation-policy'
 import { logStartupMilestone } from './diagnostics/startup-diagnostics'
@@ -85,7 +85,7 @@ export async function initializeBackendOwnedMainProcessReady(
     app.dock?.setBadge('')
   }
   updateGpuAccelerationAboutPanel()
-  const profile = ensureActiveOrcaProfile()
+  const profile = await ensureActiveOrcaProfileAsync()
   state.activeOrcaProfile = profile
   initializeBrowserClientHostId(profile.profileDirectory)
   const nativeSettings = createDetachedNativeSettingsProjection(app.getPath('home'))

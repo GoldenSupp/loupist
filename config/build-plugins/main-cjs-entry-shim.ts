@@ -1,4 +1,7 @@
+import { resolve } from 'node:path'
+import { buildSync } from 'esbuild'
 import type { Plugin } from 'vite'
+import { macLocalId } from '../../src/main/startup/mac-local-build'
 import product from '../../src/shared/app-lifecycle/identity/aie-product.json'
 import { createAieDisabledEntry } from './aie-launch-refusal'
 import { createInheritedOrcaIdentityDropBanner } from './inherited-orca-identity-banner'
@@ -65,15 +68,64 @@ export function createMainCompileCacheEnableBanner(): string {
  * loading the runtime bundle via `require('./main-runtime.js')` avoids retaining a second ~7.5 MiB
  * copy of the main bundle source in V8 heap.
  */
-export function createMainCjsEntryShimPlugin(): Plugin {
+export function createMainCjsEntryShimPlugin(
+  target: 'standard' | 'mac-local' = 'standard'
+): Plugin {
   return {
     name: 'orca-main-cjs-entry-shim',
-    generateBundle(_options, bundle) {
+    generateBundle(options, bundle) {
       const entry = bundle['index.js']
       if (!entry || entry.type !== 'chunk') {
         return
       }
       const disabledEntry = createAieDisabledEntry()
+      if (target === 'mac-local') {
+        if (
+          !disabledEntry ||
+          options.dir !== resolve('.cache/mac-local/out/main') ||
+          process.platform !== 'darwin'
+        ) {
+          throw new Error(
+            'Local Mac main requires the restricted product and a private build directory'
+          )
+        }
+        const bootstrap = buildSync({
+          entryPoints: [resolve('config/build-plugins/mac-local-bootstrap.ts')],
+          bundle: true,
+          platform: 'node',
+          target: 'node22',
+          format: 'iife',
+          globalName: 'macLocalBootstrap',
+          charset: 'ascii',
+          external: ['electron'],
+          write: false
+        }).outputFiles[0].text
+        const drop = createInheritedOrcaIdentityDropBanner()
+        this.emitFile({ type: 'asset', fileName: 'MAC_LOCAL_ONLY', source: `${macLocalId}\n` })
+        // Electron waits for top-level await in an ESM main, even though the desktop stays CJS.
+        this.emitFile({
+          type: 'asset',
+          fileName: 'mac-local.mjs',
+          source: `${drop}import { createRequire } from "node:module"
+await createRequire(import.meta.url)("./index.js")
+`
+        })
+        // Direct runtime loads must qualify before the first shared chunk, fatal logger or cache.
+        this.emitFile({
+          type: 'asset',
+          fileName: MAIN_RUNTIME_FILE_NAME,
+          source: `${drop}module.exports = (async () => {
+${bootstrap}
+await macLocalBootstrap.admitDesktop();
+${entry.code}
+})()
+`
+        })
+        entry.code = `${drop}module.exports = require('./${MAIN_RUNTIME_FILE_NAME}')\n`
+        entry.map = null
+        delete bundle['index.js.map']
+        return
+      }
       if (disabledEntry) {
         entry.code = disabledEntry
         entry.map = null

@@ -1,4 +1,4 @@
-import './startup/aie-launch-check'
+import './startup/aie-desktop-launch-check'
 import { app, clipboard, dialog, ipcMain, type BrowserWindow } from 'electron'
 import { isRoutedOrcaDeepLink } from './startup/open-routing/orca-deep-link-url'
 import { createMacAppActivationHandler } from './window/activation/macos-app-activation'
@@ -17,6 +17,7 @@ import {
 import { openMainWindow as openMainWindowController } from './startup/main-window/main-window-controller'
 import { mainProcessState as state } from './startup/main-process-state'
 import { runMainProcessPreflight } from './startup/main-process-preflight'
+import { quitAfterMacLocalStartupFailure } from './startup/main-process-preflight-failure'
 import { runWslHolderUninstallPreflight } from './startup/uninstall/wsl-holder-uninstall-preflight'
 import { runAgentHooksUninstallPreflight } from './startup/uninstall/agent-hooks-uninstall-preflight'
 import {
@@ -241,20 +242,20 @@ if (preflightReady) {
   void app.whenReady().then(async () => {
     try {
       await wslHostsGateReady
-      await initializeMainProcessReady({
-        openMainWindow,
-        handleMacAppActivation
-      })
+      await initializeMainProcessReady({ openMainWindow, handleMacAppActivation })
     } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error)
-      const message =
-        formatProfileStateStartupFailure(error) ?? `Orca could not finish starting: ${detail}`
       const failureClass = profileStateStartupFailureClass(error)
       if (failureClass !== undefined) {
         recordDurableCrashBreadcrumb('profile_state_startup_failed', {
           failure_class: failureClass
         })
       }
+      if (quitAfterMacLocalStartupFailure(error)) {
+        return
+      }
+      const detail = error instanceof Error ? error.message : String(error)
+      const message =
+        formatProfileStateStartupFailure(error) ?? `Orca could not finish starting: ${detail}`
       console.error(`[profile-state] ${message}`)
       if (!state.isServeMode && !isBackgroundLaunch()) {
         try {

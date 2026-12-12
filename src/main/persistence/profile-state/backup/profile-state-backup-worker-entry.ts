@@ -1,3 +1,4 @@
+import { recoverProfileInWorker } from '../recovery/profile-state-recovery-worker-job'
 import { parentPort, workerData } from 'node:worker_threads'
 import { writeProfileStateBackup } from './profile-state-backup-job'
 import { isRecord } from '../documents/profile-state-document-validation'
@@ -10,24 +11,30 @@ if (!parentPort) {
 }
 const port = parentPort
 const request: unknown = workerData
-if (
-  !isRecord(request) ||
-  typeof request.databasePath !== 'string' ||
-  typeof request.profileId !== 'string' ||
-  typeof request.targetPath !== 'string' ||
-  (request.temporaryPath !== undefined && typeof request.temporaryPath !== 'string')
-) {
-  throw new Error('Invalid profile state backup request')
-}
+if (isRecord(request) && request.kind === 'recovery') {
+  void recoverProfileInWorker(port, request.request)
+    .then((response) => port.postMessage(response))
+    .finally(() => port.close())
+} else {
+  if (
+    !isRecord(request) ||
+    typeof request.databasePath !== 'string' ||
+    typeof request.profileId !== 'string' ||
+    typeof request.targetPath !== 'string' ||
+    (request.temporaryPath !== undefined && typeof request.temporaryPath !== 'string')
+  ) {
+    throw new Error('Invalid profile state backup request')
+  }
 
-void writeProfileStateBackup({
-  databasePath: request.databasePath,
-  profileId: request.profileId,
-  targetPath: request.targetPath,
-  temporaryPath: request.temporaryPath
-})
-  .then(
-    () => port.postMessage({ ok: true }),
-    (error: unknown) => port.postMessage({ ok: false, error: String(error) })
-  )
-  .finally(() => port.close())
+  void writeProfileStateBackup({
+    databasePath: request.databasePath,
+    profileId: request.profileId,
+    targetPath: request.targetPath,
+    temporaryPath: request.temporaryPath
+  })
+    .then(
+      () => port.postMessage({ ok: true }),
+      (error: unknown) => port.postMessage({ ok: false, error: String(error) })
+    )
+    .finally(() => port.close())
+}

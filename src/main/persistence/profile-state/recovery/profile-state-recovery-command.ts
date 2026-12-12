@@ -6,11 +6,7 @@ import {
   type ProfileStateRollbackResult
 } from '../../../../shared/orca-profiles/profile-state-recovery-command'
 import { getActiveProfileStateLocation } from '../offline-access/profile-state-active-location'
-import {
-  profileStateJsonExportPath,
-  profileStateJsonExportPaths
-} from '../legacy-json/profile-state-export-path'
-import { profileStateDatabaseBackups } from '../backup/profile-state-backup-path'
+import { profileStateJsonExportPath } from '../legacy-json/profile-state-export-path'
 import { restoreProfileStateJsonExport } from '../legacy-json/profile-state-recovery'
 import { restoreProfileStateDatabaseBackup } from './profile-state-database-recovery'
 import { quarantineProfileStateDatabase } from './profile-state-database-quarantine'
@@ -38,31 +34,15 @@ import {
   writeHttp1CompatibilityMarker
 } from '../../../startup/network-compatibility/http1-compatibility-marker'
 
-export function getProfileStateExports(
-  userDataPath: string,
-  profileId?: string
-): ProfileStateExportsResult {
-  const location = getActiveProfileStateLocation(userDataPath, profileId)
-  if (location === undefined) {
-    throw new ProfileStateRecoveryCommandError(
-      'runtime_error',
-      'No active profile is available for recovery.'
-    )
-  }
-  return {
-    profileId: location.profileId,
-    dataFile: location.dataFile,
-    databaseFile: location.databaseFile,
-    exportPaths: profileStateJsonExportPaths(location.dataFile),
-    backups: profileStateDatabaseBackups(location.databaseFile)
-  }
-}
+import { getProfileStateExports } from './profile-state-recovery-exports'
+export { getProfileStateExports } from './profile-state-recovery-exports'
 
 export function rollbackProfileState(
   userDataPath: string,
   selector: ProfileStateRecoverySelector,
   maintenance: ProfileStateMaintenance,
-  profileId?: string
+  profileId?: string,
+  checkOwnership?: () => void
 ): ProfileStateRollbackResult {
   let result = getProfileStateExports(userDataPath, profileId)
   if (profileHasPendingProjectMove(result.profileId, userDataPath)) {
@@ -71,18 +51,28 @@ export function rollbackProfileState(
       'This profile has a pending project move. Resolve the move with both profiles preserved before restoring a single profile.'
     )
   }
+  checkOwnership?.()
   if (selector.kind === 'sqlite') {
-    return restoreDatabaseBackup(userDataPath, result, selector.backupId, maintenance)
+    return restoreDatabaseBackup(
+      userDataPath,
+      result,
+      selector.backupId,
+      maintenance,
+      checkOwnership
+    )
   }
   if (selector.kind === 'current-sqlite') {
-    return adoptCurrentDatabase(userDataPath, result, maintenance)
+    return adoptCurrentDatabase(userDataPath, result, maintenance, checkOwnership)
   }
   if (selector.kind === 'repair') {
     const repaired = repairProfileStateSections({
       maintenance,
       location: { ...result, userDataPath },
       approved: selector.sections,
-      beforeRepair: () => invalidateActiveProfileMarker(userDataPath, result.profileId)
+      beforeRepair: () => {
+        checkOwnership?.()
+        invalidateActiveProfileMarker(userDataPath, result.profileId)
+      }
     })
     syncHttp1CompatibilityMarkerFromDatabase(userDataPath, result)
     return {
@@ -119,6 +109,7 @@ export function rollbackProfileState(
     exportPath,
     profileId: result.profileId,
     ...(revision === null ? { reason: 'profile-state-adopt-current-json' } : {}),
+    checkOwnership,
     beforeRestore: () => invalidateActiveProfileMarker(userDataPath, result.profileId)
   })
   syncHttp1CompatibilityMarkerAfterRollback(userDataPath, result.dataFile, result.profileId)
@@ -164,7 +155,8 @@ function restoreDatabaseBackup(
   userDataPath: string,
   result: ProfileStateExportsResult,
   backupId: string,
-  maintenance: ProfileStateMaintenance
+  maintenance: ProfileStateMaintenance,
+  checkOwnership?: () => void
 ): ProfileStateRollbackResult {
   const backup = result.backups.find((entry) => entry.id === backupId)
   if (!backup) {
@@ -179,6 +171,7 @@ function restoreDatabaseBackup(
     dataFile: result.dataFile,
     backupPath: backup.path,
     profileId: result.profileId,
+    checkOwnership,
     beforeRestore: () => invalidateActiveProfileMarker(userDataPath, result.profileId)
   })
   syncHttp1CompatibilityMarkerFromDatabase(userDataPath, result)
@@ -197,7 +190,8 @@ function restoreDatabaseBackup(
 function adoptCurrentDatabase(
   userDataPath: string,
   result: ProfileStateExportsResult,
-  maintenance: ProfileStateMaintenance
+  maintenance: ProfileStateMaintenance,
+  checkOwnership?: () => void
 ): ProfileStateRollbackResult {
   maintenance.assertProfile(result.profileId, result.dataFile, result.databaseFile)
   const authority = new ProfileStateSqliteAuthority(result.databaseFile, result.profileId)
@@ -217,6 +211,7 @@ function adoptCurrentDatabase(
       'profile-state-adopt-current-sqlite',
       existsSync(result.dataFile) ? [result.dataFile] : []
     )
+    checkOwnership?.()
     invalidateActiveProfileMarker(userDataPath, result.profileId)
     // Unaccepted retained JSON would fail the compatibility export fence.
     const divergedJson = existsSync(result.dataFile) ? readFileSync(result.dataFile) : undefined

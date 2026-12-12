@@ -4,19 +4,24 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type * as FsPromises from 'node:fs/promises'
 
-const fault = vi.hoisted(
-  (): { hold: boolean; held: Promise<void>; failNext: boolean; writes: string[] } => ({
-    hold: false,
-    held: Promise.resolve(),
-    failNext: false,
-    writes: []
-  })
-)
+const fault = vi.hoisted(() => ({
+  hold: false,
+  held: Promise.resolve(),
+  failNext: false,
+  busyPart: '',
+  writes: new Array<string>()
+}))
 
 vi.mock('node:fs/promises', async (original) => {
   const fs = await original<typeof FsPromises>()
   return {
     ...fs,
+    rm: async (...args: Parameters<typeof fs.rm>) => {
+      if (args[0] === fault.busyPart) {
+        throw Object.assign(new Error('busy'), { code: 'EBUSY' })
+      }
+      return fs.rm(...args)
+    },
     appendFile: async (...args: Parameters<typeof fs.appendFile>) => {
       const text = Buffer.isBuffer(args[1]) ? args[1].toString('utf8') : String(args[1])
       if (fault.hold) {
@@ -25,6 +30,7 @@ vi.mock('node:fs/promises', async (original) => {
       }
       if (fault.failNext) {
         fault.failNext = false
+        await fs.appendFile(args[0], text.slice(0, 2))
         throw Object.assign(new Error('disk full'), { code: 'ENOSPC' })
       }
       fault.writes.push(text)
@@ -33,11 +39,18 @@ vi.mock('node:fs/promises', async (original) => {
   }
 })
 
+import { AGENT_SESSION_ATTACHMENT_PART_FILE } from './agent-session-attachment-references'
 import { AgentSessionAttachmentStore } from './agent-session-attachment-store'
 
 const roots: string[] = []
 afterEach(async () => {
-  Object.assign(fault, { hold: false, held: Promise.resolve(), failNext: false, writes: [] })
+  Object.assign(fault, {
+    hold: false,
+    held: Promise.resolve(),
+    failNext: false,
+    busyPart: '',
+    writes: []
+  })
   for (const root of roots.splice(0)) {
     await rm(root, { recursive: true, force: true })
   }
@@ -106,28 +119,50 @@ describe('AgentSessionAttachmentStore pipelined appends', () => {
     expect(await readFile(committed.path, 'utf8')).toBe('012345678')
   })
 
-  it('skips trailing queued writes after a disk error or mid-queue abort without corrupting state', async () => {
-    const { store, uploadId } = await createStore(4)
+  it('discards queued chunks when a partial append fails', async () => {
+    const { store, uploadId } = await createStore(6)
     const releaseErr = holdFirstAppend()
     fault.failNext = true
     const first = store.appendChunk({
       callerKey: 'c1',
       uploadId,
       offset: 0,
-      contentBase64: Buffer.from('ab').toString('base64')
+      contentBase64: Buffer.from('ABCD').toString('base64')
     })
     const second = store.appendChunk({
       callerKey: 'c1',
       uploadId,
-      offset: 2,
+      offset: 4,
       contentBase64: Buffer.from('cd').toString('base64')
     })
     releaseErr()
     await expect(first).rejects.toThrow('disk full')
-    await expect(second).rejects.toThrow('Attachment chunk offset is out of order')
+    await expect(second).rejects.toThrow('Attachment upload was not found')
     expect(fault.writes).toEqual([])
+    expect(store.isUploadInFlight(uploadId)).toBe(false)
+  })
 
-    // Aborting while a chunk is blocked skips queued writes and rejects all pending chunks as gone.
+  it('requires a fresh upload after a partial append to an existing prefix', async () => {
+    const { store, uploadId } = await createStore(6)
+    const failed = { callerKey: 'c1', uploadId }
+    await store.appendBytes(failed, 0, Buffer.from('xy'))
+    fault.failNext = true
+    fault.busyPart = join(store.rootDir, uploadId, AGENT_SESSION_ATTACHMENT_PART_FILE)
+    const append = () => store.appendBytes(failed, 2, Buffer.from('ABCD'))
+    await expect(append()).rejects.toMatchObject({ code: 'ENOSPC' })
+    expect(await readFile(fault.busyPart, 'utf8')).toBe('xyAB')
+    await expect(append()).rejects.toThrow('Attachment upload was not found')
+    await expect(store.commitUpload(failed)).rejects.toThrow('Attachment upload was not found')
+
+    const args = { callerKey: 'c1', name: 'a.txt', byteLength: 6 }
+    const fresh = { callerKey: args.callerKey, ...(await store.stageUpload(args)) }
+    await store.appendBytes(fresh, 0, Buffer.from('xyABCD'))
+    const committed = await store.commitUpload(fresh)
+    expect(await readFile(committed.path, 'utf8')).toBe('xyABCD')
+  })
+
+  it('skips queued writes and rejects all pending chunks on mid-queue abort', async () => {
+    const { store, uploadId } = await createStore(4)
     const releaseAbort = holdFirstAppend()
     const active = store.appendChunk({
       callerKey: 'c1',

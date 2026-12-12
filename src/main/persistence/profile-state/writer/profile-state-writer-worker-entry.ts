@@ -1,3 +1,4 @@
+import { assertSupportedProfileFormat } from '../recovery/profile-state-restore-format'
 import type Database from '../../../sqlite/sync-database'
 import { parentPort, workerData } from 'node:worker_threads'
 import { ProfileStateSqliteAuthority } from '../profile-state-sqlite-authority'
@@ -60,6 +61,7 @@ function scheduleIdleMemoryTrim(): void {
         if (Number(db.pragma('auto_vacuum', { simple: true })) === 2) {
           const freeBefore = Number(db.pragma('freelist_count', { simple: true }))
           if (freeBefore >= IDLE_RECLAIM_MIN_FREE_PAGES) {
+            assertSupportedProfileFormat(db)
             db.exec(`PRAGMA incremental_vacuum(${IDLE_RECLAIM_PAGES})`)
             const freeAfter = Number(db.pragma('freelist_count', { simple: true }))
             moreFree = freeAfter >= IDLE_RECLAIM_MIN_FREE_PAGES && freeAfter < freeBefore
@@ -115,6 +117,7 @@ function compactLegacyProfileStateOnClose(db: Database.Database | undefined): vo
       return
     }
     // One-time atomic conversion of legacy auto_vacuum=NONE files to INCREMENTAL on graceful close.
+    assertSupportedProfileFormat(db)
     db.exec('PRAGMA auto_vacuum = INCREMENTAL; VACUUM;')
   } catch {
     // Best-effort: SQLite rolls back VACUUM on failure without losing data.

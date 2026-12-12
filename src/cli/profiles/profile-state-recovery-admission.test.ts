@@ -8,9 +8,11 @@ import {
   writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import * as durableFileWrite from '../../main/filesystem/durable-file-write'
+import { join, resolve } from 'node:path'
+import { build } from 'esbuild'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as recovery from '../../main/persistence/profile-state/recovery/profile-state-recovery-worker'
+import { getRuntimeMetadataPath } from '../../shared/remote-runtime/bootstrap/runtime-bootstrap'
 import {
   acquireProfileStateMaintenance,
   acquireProfileStateRuntimeAdmission
@@ -40,6 +42,8 @@ const mocks = vi.hoisted(() => ({ root: vi.fn(), status: vi.fn() }))
 vi.mock('../runtime/client', () => {
   return {
     RuntimeClient: class {
+      constructor(readonly userDataPath: string) {}
+
       async getOfflineRuntimeAdmission() {
         const status = await mocks.status()
         return {
@@ -74,7 +78,48 @@ const liveState = {
   opaque: null
 }
 
+let bundleRoot: string
+let workerPath: string
+
+beforeAll(async () => {
+  bundleRoot = mkdtempSync(join(tmpdir(), 'orca-recovery-worker-'))
+  workerPath = join(bundleRoot, 'profile-state-backup-worker-entry.cjs')
+  await build({
+    entryPoints: [
+      resolve('src/main/persistence/profile-state/backup/profile-state-backup-worker-entry.ts')
+    ],
+    outfile: workerPath,
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    // Inject publication failures in the worker isolate that performs the durable rename.
+    banner: {
+      js: `{
+        const fs = require('node:fs')
+        const path = require('node:path')
+        const root = require('node:worker_threads').workerData.request.userDataPath
+        const rename = fs.renameSync
+        fs.renameSync = (from, to) => {
+          if (path.basename(to) === 'manifest.json' && fs.existsSync(path.join(root, 'fail-archive'))) {
+            throw new Error('injected archive failure')
+          }
+          if (to === path.join(root, 'profiles', '${profileId}', 'profile-state.db') && fs.existsSync(path.join(root, 'fail-restore'))) {
+            throw new Error('injected recovery publication failure')
+          }
+          return rename(from, to)
+        }
+      }`
+    }
+  })
+})
+
+afterAll(() => rmSync(bundleRoot, { recursive: true, force: true }))
+
 beforeEach(() => {
+  const run = recovery.runProfileStateRecoveryWorker
+  vi.spyOn(recovery, 'runProfileStateRecoveryWorker').mockImplementation((request, confirm) =>
+    run(request, confirm, workerPath)
+  )
   mocks.status.mockReset().mockResolvedValue({
     result: { app: { running: false }, runtime: { reachable: false } }
   })
@@ -141,6 +186,24 @@ function state(databasePath: string) {
 }
 
 describe('offline recovery excludes runtime admission', () => {
+  it('refuses incomplete runtime evidence appearing after the worker acquires maintenance', async () => {
+    const profile = await fixture()
+    const original = readFileSync(profile.databasePath)
+    mocks.status.mockImplementation(async () => {
+      expect(() => acquireProfileStateRuntimeAdmission(profile.root)).toThrow('in use')
+      writeFileSync(getRuntimeMetadataPath(profile.root), JSON.stringify({ pid: process.pid }))
+      return { result: { app: { running: false }, runtime: { reachable: false } } }
+    })
+    await expect(rollback(profile)).rejects.toMatchObject({ code: 'runtime_error' })
+    const actual = readFileSync(profile.databasePath)
+    expect(actual.length).toBe(original.length)
+    expect(actual.equals(original)).toBe(true)
+    expect(
+      readdirSync(profile.directory).some((name) => name.startsWith('profile-state-corrupt'))
+    ).toBe(false)
+    acquireProfileStateRuntimeAdmission(profile.root).release()
+  })
+
   it('exports the latest SQLite revision through CLI before handing authority to an older build', async () => {
     const profile = await fixture()
     const staleJson = JSON.stringify(backupState)
@@ -195,13 +258,7 @@ describe('offline recovery excludes runtime admission', () => {
         writeFileSync(entry.path, entry.content)
       }
       if (failArchive) {
-        const write = durableFileWrite.writeFileDurableSync
-        vi.spyOn(durableFileWrite, 'writeFileDurableSync').mockImplementation((...args) => {
-          if (args[1].endsWith('manifest.json')) {
-            throw new Error('injected archive failure')
-          }
-          write(...args)
-        })
+        writeFileSync(join(profile.root, 'fail-archive'), '')
         await expect(rollback(profile, 'latest-json')).rejects.toThrow('injected archive failure')
         for (const entry of retained) {
           expect(readFileSync(entry.path, 'utf8')).toBe(entry.content)
@@ -281,15 +338,8 @@ describe('offline recovery excludes runtime admission', () => {
   it('keeps startup blocked after failed durable publication and permits an explicit successful retry', async () => {
     const profile = await fixture()
     const backup = readFileSync(profile.backupPath)
-    const rename = durableFileWrite.renameDurableSync
-    const failure = vi
-      .spyOn(durableFileWrite, 'renameDurableSync')
-      .mockImplementation((from, to) => {
-        if (to === profile.databasePath) {
-          throw new Error('injected recovery publication failure')
-        }
-        rename(from, to)
-      })
+    const failure = join(profile.root, 'fail-restore')
+    writeFileSync(failure, '')
     await expect(rollback(profile)).rejects.toThrow('injected recovery publication failure')
     const admission = acquireProfileStateRuntimeAdmission(profile.root)
     try {
@@ -314,7 +364,7 @@ describe('offline recovery excludes runtime admission', () => {
       liveState
     )
 
-    failure.mockRestore()
+    rmSync(failure)
     await rollback(profile)
 
     expect(JSON.parse(state(profile.databasePath).json)).toEqual(backupState)

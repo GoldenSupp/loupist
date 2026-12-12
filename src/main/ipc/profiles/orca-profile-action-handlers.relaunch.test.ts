@@ -1,5 +1,9 @@
 import type { IpcMainInvokeEvent } from 'electron'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import {
+  createDefaultLocalOrcaProfile,
+  type OrcaProfileListState
+} from '../../../shared/orca-profiles/orca-profiles'
 import type { Store } from '../../persistence/loading-store/store'
 import type { OrcaAccountService } from '../../orca-profiles/orca-account-service'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
@@ -23,9 +27,23 @@ vi.mock('electron', () => ({
 vi.mock('../../i18n/main-i18n', () => ({
   translateMain: (_key: string, fallback: string) => fallback
 }))
+function currentIndex() {
+  const profiles = ['current', 'next'].map((id) => ({ ...createDefaultLocalOrcaProfile(1), id }))
+  return { schemaVersion: 1, activeProfileId: 'current', profiles }
+}
+
 vi.mock('../../orca-profiles/profile-index-store', () => ({
-  getOrcaProfileListState: () => ({ activeProfileId: 'current', profiles: [] }),
-  setActiveOrcaProfile: () => {}
+  ensureActiveOrcaProfileAsync: async () => ({ index: currentIndex() }),
+  setActiveOrcaProfile: (profileId: string, _path: string, expected: OrcaProfileListState) => {
+    const index = currentIndex()
+    if (
+      expected?.activeProfileId !== index.activeProfileId ||
+      JSON.stringify(expected.profiles) !== JSON.stringify(index.profiles)
+    ) {
+      throw new Error('The profile index changed. Reopen Loupist before continuing.')
+    }
+    return { activeProfileId: profileId, profiles: index.profiles }
+  }
 }))
 vi.mock('../../orca-profiles/managed-policy/managed-policy-state', () => ({
   isSignInRequiredByManagedPolicy: () => false

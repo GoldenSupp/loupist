@@ -50,7 +50,11 @@ vi.mock('../persistence/profile-state/startup/profile-state-startup-authority', 
   }
 }))
 vi.mock('../orca-profiles/profile-index-store', () => ({
-  ensureActiveOrcaProfile: () => ({ profile: { id: 'p1' }, dataFile: 'd', stateDatabaseFile: 's' })
+  ensureActiveOrcaProfileAsync: async () => ({
+    profile: { id: 'p1' },
+    dataFile: 'd',
+    stateDatabaseFile: 's'
+  })
 }))
 vi.mock('../orca-profiles/cloud-auth/initialize-team-capabilities', () => ({
   initializeTeamCapabilities: async () => undefined

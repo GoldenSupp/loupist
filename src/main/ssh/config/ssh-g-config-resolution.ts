@@ -3,6 +3,7 @@ import { runProcess } from '@orca/process-host'
 import { access, readdir, readFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join } from 'node:path'
 import { homedir, userInfo } from 'node:os'
+import { macLocalQa } from '../../startup/mac-local-build'
 import { resolveSshConfigHomePath } from './ssh-config-path-expansion'
 import { expandIdentityFileTokens } from './ssh-identity-file-tokens'
 
@@ -46,6 +47,9 @@ function passwdHomeSshConfigPath(): string {
 }
 
 export async function sshGArgsForHost(host: string): Promise<string[]> {
+  if (macLocalQa) {
+    throw new Error('SSH configuration lookup is disabled during local Mac QA')
+  }
   // OpenSSH uses passwd home, Node uses HOME. Pin an existing divergent picker config with -F; matching homes retain system config. Missing files cannot use -F (exit255).
   const homeConfigPath = join(homedir(), '.ssh', 'config')
   if (
@@ -75,6 +79,9 @@ const OTHER_GLOB_METACHARACTER = /[?[\]]/
 export async function siteConfigMayRestrictHostKeys(
   files: readonly string[] = SITE_SSH_CONFIG_FILES
 ): Promise<boolean> {
+  if (macLocalQa) {
+    return true
+  }
   const seen = new Set<string>()
   const pending = [...files]
   // Use one fixed SSHDIR base for all Includes, matching OpenSSH10.2p1. Multiple root directories would need per-root bases.
@@ -198,11 +205,14 @@ async function expandSiteInclude(pattern: string, baseDir: string): Promise<stri
 
 // Delegate Include/Match/wildcard resolution to OpenSSH rather than duplicate its rules.
 export async function resolveWithSshG(host: string): Promise<SshResolvedConfig | null> {
-  return runSshG(await sshGArgsForHost(host))
+  return macLocalQa ? null : runSshG(await sshGArgsForHost(host))
 }
 
 /** `ssh` with `-G` among `args`: prints the resolved config and exits, never connecting. */
 export async function runSshG(args: string[]): Promise<SshResolvedConfig | null> {
+  if (macLocalQa) {
+    return null
+  }
   // -- prevents option injection; process-host hides console windows and bounds this probe (#10488).
   try {
     const result = await runProcess({

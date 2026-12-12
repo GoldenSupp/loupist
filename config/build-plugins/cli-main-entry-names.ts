@@ -28,11 +28,10 @@ export const CLI_MAIN_ENTRY_NAMES = [
   'persistence/profile-state/database/profile-state-storage-classification',
   'persistence/profile-state/offline-access/profile-state-offline-settings',
   'persistence/profile-state/backup/profile-state-backup-path',
-  'persistence/profile-state/recovery/profile-state-database-recovery',
   'persistence/profile-state/documents/profile-state-domain-reader',
-  'persistence/profile-state/recovery/profile-state-recovery-command',
+  'persistence/profile-state/recovery/profile-state-recovery-list',
+  'persistence/profile-state/recovery/profile-state-recovery-worker',
   'persistence/profile-state/legacy-json/profile-state-export-path',
-  'persistence/profile-state/legacy-json/profile-state-recovery',
   'startup/network-compatibility/http1-compatibility-marker',
   // The CLI's own app environment, so main-process hook removers can resolve profile paths.
   'backend/node-service-environment',

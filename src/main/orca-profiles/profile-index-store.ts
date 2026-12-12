@@ -1,5 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { randomUUID } from 'node:crypto'
+import { existsSync, readFileSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { writeRollingFileBackup } from '../filesystem/rolling-file-backup'
 import {
@@ -7,15 +6,11 @@ import {
   fsyncFileSync
 } from '../../shared/secure-storage/secure-file'
 import {
-  createDefaultLocalOrcaProfile,
   DEFAULT_LOCAL_ORCA_PROFILE_ID,
-  DEFAULT_LOCAL_ORCA_PROFILE_NAME,
-  ORCA_PROFILE_INDEX_SCHEMA_VERSION,
   type CreateLocalOrcaProfileArgs,
   type CreateLocalOrcaProfileResult,
   type OrcaProfileIndex,
-  type OrcaProfileListState,
-  type OrcaProfileSummary
+  type OrcaProfileListState
 } from '../../shared/orca-profiles/orca-profiles'
 import {
   getOrcaProfileDataFile,
@@ -31,23 +26,25 @@ import { observeActiveTeamProfile } from './cloud-auth/active-team-capabilities'
 import { profileStateJsonExportPaths } from '../persistence/profile-state/legacy-json/profile-state-export-path'
 import { hasProfileStateAuthorityMarker } from '../persistence/profile-state/database/profile-state-authority-marker'
 import { profileStateDatabaseBackups } from '../persistence/profile-state/backup/profile-state-backup-path'
-import { normalizeProfileIndex, sanitizeProfileName } from './profile-index-schema'
+import { macLocalBuild } from '../startup/mac-local-build'
+import {
+  checkProfileIndexCopies,
+  observeProfileIndex,
+  recordIndexWrite,
+  parseIndexCopy,
+  readIndexSnapshot,
+  type IndexSnapshot
+} from './profile-index-reader'
+import { supportsProfileIndexVersion } from './profile-index-schema'
 
-export type ActiveOrcaProfileState = {
-  index: OrcaProfileIndex
-  profile: OrcaProfileSummary
-  dataFile: string
-  stateDatabaseFile: string
-  profileDirectory: string
-}
-
-function readProfileIndexFile(indexPath: string): OrcaProfileIndex | null {
-  try {
-    return normalizeProfileIndex(JSON.parse(readFileSync(indexPath, 'utf-8')))
-  } catch {
-    return null
-  }
-}
+import {
+  type ActiveOrcaProfileState,
+  getActiveProfile,
+  buildActiveOrcaProfileState,
+  createInitialProfileIndex,
+  createLocalProfile
+} from './profile-index-state'
+export type { ActiveOrcaProfileState } from './profile-index-state'
 
 type OwnedProfileIndexState = {
   indexPath: string
@@ -58,6 +55,7 @@ type OwnedProfileIndexState = {
 let owned: OwnedProfileIndexState | null = null
 
 export function ownProfileIndexInThisProcess(userDataPath: string): void {
+  observeProfileIndex(getOrcaProfileIndexPath(userDataPath))
   owned = {
     indexPath: getOrcaProfileIndexPath(userDataPath),
     index: null,
@@ -66,20 +64,39 @@ export function ownProfileIndexInThisProcess(userDataPath: string): void {
 }
 
 export function releaseProfileIndexInThisProcess(): void {
+  observeProfileIndex()
   owned = null
 }
 
 function getOwnedState(indexPath: string): OwnedProfileIndexState | null {
-  return owned !== null && owned.indexPath === indexPath ? owned : null
+  return owned?.indexPath === indexPath ? owned : null
+}
+
+function readIndexSnapshotSync(
+  indexPath: string,
+  expected?: OrcaProfileIndex | null,
+  allowDamaged = false
+): IndexSnapshot {
+  const copies: unknown[] = []
+  for (const file of [indexPath, `${indexPath}.bak`]) {
+    try {
+      copies.push(parseIndexCopy(readFileSync(file, 'utf8')))
+    } catch (error) {
+      if (macLocalBuild && (error as NodeJS.ErrnoException).code !== 'ENOENT') {
+        throw error
+      }
+      copies.push(undefined)
+    }
+  }
+  return checkProfileIndexCopies(indexPath, copies, expected, allowDamaged)
 }
 
 export function readProfileIndex(indexPath: string): OrcaProfileIndex | null {
   const ownedState = getOwnedState(indexPath)
-  if (ownedState?.index) {
+  if (!macLocalBuild && ownedState?.index) {
     return ownedState.index
   }
-  // Recover from backup rather than orphan other profiles by resetting a corrupt index.
-  const index = readProfileIndexFile(indexPath) ?? readProfileIndexFile(`${indexPath}.bak`)
+  const { index } = readIndexSnapshotSync(indexPath, ownedState?.index ?? undefined, !ownedState)
   if (ownedState && index) {
     ownedState.index = index
   }
@@ -94,13 +111,23 @@ function readExistingProfileIndex(indexPath: string): OrcaProfileIndex | null {
   return index
 }
 
-export function writeProfileIndex(indexPath: string, index: OrcaProfileIndex): void {
+export function writeProfileIndex(
+  indexPath: string,
+  index: OrcaProfileIndex,
+  expected?: OrcaProfileIndex | null
+): void {
   const ownedState = getOwnedState(indexPath)
+  if (!supportsProfileIndexVersion(index)) {
+    throw new Error('Invalid profile index version')
+  }
+  const { primary } = readIndexSnapshotSync(indexPath, ownedState?.index ?? expected)
+  let rotated = false
   mkdirSync(dirname(indexPath), { recursive: true })
   // Never replace the recovery backup with a corrupt primary index.
-  if (existsSync(indexPath) && readProfileIndexFile(indexPath)) {
+  if (primary) {
     try {
       writeRollingFileBackup(indexPath, `${indexPath}.bak`)
+      rotated = true
     } catch {
       // Backup failure must not block the primary write.
     }
@@ -109,6 +136,7 @@ export function writeProfileIndex(indexPath: string, index: OrcaProfileIndex): v
   writeFileSync(tmpPath, JSON.stringify(index, null, 2), 'utf-8')
   fsyncFileSync(tmpPath)
   renameSync(tmpPath, indexPath)
+  recordIndexWrite(indexPath, index, rotated)
   if (ownedState) {
     ownedState.index = index
   }
@@ -119,15 +147,6 @@ export function writeProfileIndex(indexPath: string, index: OrcaProfileIndex): v
   bestEffortFsyncDirectorySync(dirname(indexPath))
 }
 
-function createInitialProfileIndex(now = Date.now()): OrcaProfileIndex {
-  const profile = createDefaultLocalOrcaProfile(now)
-  return {
-    schemaVersion: ORCA_PROFILE_INDEX_SCHEMA_VERSION,
-    activeProfileId: profile.id,
-    profiles: [profile]
-  }
-}
-
 export function loadOrCreateProfileIndex(userDataPath: string): OrcaProfileIndex {
   const indexPath = getOrcaProfileIndexPath(userDataPath)
   const index = readExistingProfileIndex(indexPath)
@@ -135,37 +154,42 @@ export function loadOrCreateProfileIndex(userDataPath: string): OrcaProfileIndex
     return index
   }
   const nextIndex = createInitialProfileIndex()
-  writeProfileIndex(indexPath, nextIndex)
+  writeProfileIndex(indexPath, nextIndex, null)
   return nextIndex
 }
 
-function getActiveProfile(index: OrcaProfileIndex): OrcaProfileSummary {
-  return (
-    index.profiles.find((profile) => profile.id === index.activeProfileId) ??
-    index.profiles[0] ??
-    createDefaultLocalOrcaProfile(Date.now())
-  )
-}
-
-function buildActiveOrcaProfileState(
-  index: OrcaProfileIndex,
-  profile: OrcaProfileSummary,
-  userDataPath: string
-): ActiveOrcaProfileState {
-  return {
-    index,
-    profile,
-    dataFile: getOrcaProfileDataFile(profile.id, userDataPath),
-    stateDatabaseFile: getOrcaProfileStateDatabaseFile(profile.id, userDataPath),
-    profileDirectory: getOrcaProfileDirectory(profile.id, userDataPath)
+export async function ensureActiveOrcaProfileAsync(
+  userDataPath = getProfileUserDataPath()
+): Promise<ActiveOrcaProfileState> {
+  const indexPath = getOrcaProfileIndexPath(userDataPath)
+  const owner = getOwnedState(indexPath)
+  const snapshot = macLocalBuild ? await readIndexSnapshot(indexPath) : undefined
+  const index = snapshot?.index
+  const primary = snapshot?.primary
+  if (
+    owner !== getOwnedState(indexPath) ||
+    (macLocalBuild && owner?.index && JSON.stringify(owner.index) !== JSON.stringify(index))
+  ) {
+    throw new Error('The profile index changed. Reopen Loupist before continuing.')
   }
+  if (primary && owner?.ensuredProfileId === primary.activeProfileId) {
+    return buildActiveOrcaProfileState(primary, getActiveProfile(primary), userDataPath)
+  }
+  // First use can publish an index or migrate legacy files. Recheck immediately before that work.
+  return ensureActiveOrcaProfile(userDataPath, index)
 }
 
 export function ensureActiveOrcaProfile(
-  userDataPath = getProfileUserDataPath()
+  userDataPath = getProfileUserDataPath(),
+  expected?: OrcaProfileIndex | null
 ): ActiveOrcaProfileState {
   const indexPath = getOrcaProfileIndexPath(userDataPath)
   const ownedState = getOwnedState(indexPath)
+  const previous = readExistingProfileIndex(indexPath)
+  let index = previous
+  if (expected !== undefined && JSON.stringify(expected) !== JSON.stringify(index)) {
+    throw new Error('The profile index changed. Reopen Loupist before continuing.')
+  }
   if (
     ownedState?.index &&
     ownedState.ensuredProfileId !== null &&
@@ -177,7 +201,6 @@ export function ensureActiveOrcaProfile(
     }
   }
 
-  let index = readExistingProfileIndex(indexPath)
   let shouldWriteIndex = !existsSync(indexPath)
 
   if (!index) {
@@ -214,7 +237,7 @@ export function ensureActiveOrcaProfile(
   }
 
   if (shouldWriteIndex) {
-    writeProfileIndex(indexPath, index)
+    writeProfileIndex(indexPath, index, previous)
   }
 
   if (ownedState) {
@@ -243,29 +266,13 @@ export function createLocalOrcaProfile(
   userDataPath = getProfileUserDataPath()
 ): CreateLocalOrcaProfileResult {
   const index = loadOrCreateProfileIndex(userDataPath)
-  const now = Date.now()
-  const name = sanitizeProfileName(args.name)
-  const profile: OrcaProfileSummary = {
-    id: `local-${randomUUID()}`,
-    name,
-    avatar: {
-      kind: 'initials',
-      initials: (
-        name.match(/[A-Za-z0-9]/)?.[0] ?? DEFAULT_LOCAL_ORCA_PROFILE_NAME[0]
-      ).toUpperCase(),
-      color: 'neutral'
-    },
-    kind: 'local',
-    createdAt: now,
-    updatedAt: now,
-    lastOpenedAt: now
-  }
+  const profile = createLocalProfile(args)
   const nextIndex: OrcaProfileIndex = {
     ...index,
     profiles: [...index.profiles, profile]
   }
   mkdirSync(getOrcaProfileDirectory(profile.id, userDataPath), { recursive: true })
-  writeProfileIndex(getOrcaProfileIndexPath(userDataPath), nextIndex)
+  writeProfileIndex(getOrcaProfileIndexPath(userDataPath), nextIndex, index)
   return {
     activeProfileId: nextIndex.activeProfileId,
     profiles: nextIndex.profiles,
@@ -275,9 +282,18 @@ export function createLocalOrcaProfile(
 
 export function setActiveOrcaProfile(
   profileId: string,
-  userDataPath = getProfileUserDataPath()
+  userDataPath = getProfileUserDataPath(),
+  expected?: OrcaProfileListState
 ): OrcaProfileListState {
   const index = loadOrCreateProfileIndex(userDataPath)
+  if (
+    macLocalBuild &&
+    expected &&
+    (index.activeProfileId !== expected.activeProfileId ||
+      JSON.stringify(index.profiles) !== JSON.stringify(expected.profiles))
+  ) {
+    throw new Error('The profile index changed. Reopen Loupist before continuing.')
+  }
   const now = Date.now()
   let found = false
   const profiles = index.profiles.map((profile) => {
@@ -302,7 +318,7 @@ export function setActiveOrcaProfile(
   mkdirSync(getOrcaProfileDirectory(profileId, userDataPath), { recursive: true })
   // A sign-in still in flight belongs to the profile being left.
   supersedeCloudConnectAttempts()
-  writeProfileIndex(getOrcaProfileIndexPath(userDataPath), nextIndex)
+  writeProfileIndex(getOrcaProfileIndexPath(userDataPath), nextIndex, index)
   return {
     activeProfileId: nextIndex.activeProfileId,
     profiles: nextIndex.profiles

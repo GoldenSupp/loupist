@@ -1,15 +1,16 @@
+import { macLocalBuild, macLocalId, macLocalName } from '../mac-local-build'
 import { createHash } from 'node:crypto'
 import path from 'node:path'
 import type { AppIdentity } from '../../../shared/app-lifecycle/identity/app-identity'
 import product from '../../../shared/app-lifecycle/identity/aie-product.json'
 
-const NATIVE_APP_NAME = product.nativeName
-const BASE_APP_USER_MODEL_ID = product.id
+const NATIVE_APP_NAME = macLocalBuild ? macLocalName : product.nativeName
+const BASE_APP_USER_MODEL_ID = macLocalBuild ? macLocalId : product.id
 const MAX_LABEL_LENGTH = 80
 
 export type DevInstanceIdentity = AppIdentity & {
   appUserModelId: string
-  // Keep the macOS safeStorage Keychain name stable across dev branches and distinct from production.
+  // Applied after ready for packaged apps, before ready for dev Keychain isolation.
   appName: string
 }
 
@@ -58,7 +59,7 @@ export function getDevInstanceIdentity(
   if (!isDev) {
     return {
       name: product.name,
-      appName: NATIVE_APP_NAME,
+      appName: macLocalBuild ? product.name : NATIVE_APP_NAME,
       isDev: false,
       devLabel: null,
       devBranch: null,

@@ -1,3 +1,4 @@
+import { macLocalBuild } from '../../startup/mac-local-build'
 // Keep Electron imports out: both desktop and orcad bundle these account services.
 import { setAntigravityAccountSwitchingEnabled } from '../../antigravity/native-account-host'
 import { getClaudeAgentViewService } from '../../claude/agent-view/agent-view-service'
@@ -41,12 +42,14 @@ export function createProviderAccountServices(
   }
 ): ProviderAccountServices {
   const agentView = getClaudeAgentViewService()
-  void agentView.reconcile(store.getSettings())
+  if (!macLocalBuild) {
+    void agentView.reconcile(store.getSettings())
+  }
   const rateLimits = new RateLimitService()
   if (options.readingsFilePath) {
     rateLimits.setReadingsStore(new UsageReadingsStore(options.readingsFilePath))
   }
-  const accountSwitchingEnabled = () => true
+  const accountSwitchingEnabled = () => !macLocalBuild
   rateLimits.setLiveUsageAccountResolver(providerLiveUsageAccounts(() => store.getSettings()))
   rateLimits.setAccountUsageDeltasEnabled(accountSwitchingEnabled)
   setAntigravityAccountSwitchingEnabled(accountSwitchingEnabled)
@@ -59,6 +62,10 @@ export function createProviderAccountServices(
   )
   const claudeRuntimeAuth = new ClaudeRuntimeAuthService(store)
   const claudeAccounts = new ClaudeAccountService(store, rateLimits, claudeRuntimeAuth)
+  if (macLocalBuild) {
+    rateLimits.setProviderUsagePolicyResolver(() => 'disabled')
+    return { rateLimits, codexRuntimeHome, codexAccounts, claudeRuntimeAuth, claudeAccounts }
+  }
   // Chats' agents (a bot's too) keep the account they launched with: idle ones restart on the new one.
   claudeAccounts.onSelectionApplied((committed) => {
     void import('../../native-chat/agent-session-wire/host/structured-agent-session-account-switch')

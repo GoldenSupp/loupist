@@ -1,3 +1,5 @@
+import { argvRequestsServeMode } from '../serve-launch/serve-mode-argv'
+import { argvRequestsBackgroundOpen } from '../../../shared/app-lifecycle/launch/background-open-argv'
 import { writeFileSync, lstatSync } from 'node:fs'
 import { aieProfilePathSync } from '../../../shared/app-lifecycle/identity/aie-profile'
 import { isAbsolute } from 'node:path'
@@ -13,8 +15,7 @@ import {
   type ProfileStateRecoveryResponse
 } from '../../../shared/orca-profiles/profile-state-recovery-command'
 import { prepareEarlyMainUiLanguage, translateMain } from '../../i18n/main-i18n'
-import { acquireProfileStateMaintenance } from '../../persistence/profile-state/access/profile-state-access'
-import { rollbackProfileState } from '../../persistence/profile-state/recovery/profile-state-recovery-command'
+import { runProfileStateRecoveryWorker } from '../../persistence/profile-state/recovery/profile-state-recovery-worker'
 import { applyBackgroundActivationPolicy } from '../../window/activation/foreground-activation-policy'
 import { appImageAwareRelaunch } from '../quit/appimage-aware-relaunch'
 import { acquireSingleInstanceLock } from './single-instance-lock'
@@ -22,7 +23,18 @@ import { acquireSingleInstanceLock } from './single-instance-lock'
 /** The process owning both locks performs recovery before Electron can initialize a runtime. */
 export function runProfileStateRecoveryPreflight(argv: readonly string[] = process.argv): boolean {
   if (argv.includes(PROFILE_STATE_DESKTOP_RECOVERY_FLAG)) {
-    runDesktopRecovery(argv)
+    if (
+      argv.includes(PROFILE_STATE_RECOVERY_FLAG) ||
+      argvRequestsServeMode(argv) ||
+      argvRequestsBackgroundOpen(argv) ||
+      process.env.ORCA_BACKGROUND_LAUNCH === '1' ||
+      argv.indexOf(PROFILE_STATE_DESKTOP_RECOVERY_FLAG) !==
+        argv.lastIndexOf(PROFILE_STATE_DESKTOP_RECOVERY_FLAG)
+    ) {
+      app.exit(1)
+      return true
+    }
+    void runDesktopRecovery(argv)
     return true
   }
   const index = argv.indexOf(PROFILE_STATE_RECOVERY_FLAG)
@@ -31,10 +43,15 @@ export function runProfileStateRecoveryPreflight(argv: readonly string[] = proce
   }
   process.env.ORCA_BACKGROUND_LAUNCH = '1'
   applyBackgroundActivationPolicy()
+  void runCliRecovery(argv, index)
+  return true
+}
+
+async function runCliRecovery(argv: readonly string[], index: number): Promise<void> {
   const response =
     !argv.includes('--serve') || argv.lastIndexOf(PROFILE_STATE_RECOVERY_FLAG) !== index
       ? invalidLaunch()
-      : runRecoveryRequest(argv[index + 1])
+      : await runRecoveryRequest(argv[index + 1], true)
   let exitCode = response.ok ? 0 : 1
   try {
     writeFileSync(1, `${PROFILE_STATE_RECOVERY_RESULT_PREFIX}${JSON.stringify(response)}\n`)
@@ -43,7 +60,6 @@ export function runProfileStateRecoveryPreflight(argv: readonly string[] = proce
     exitCode = 1
   }
   app.exit(exitCode)
-  return true
 }
 
 export function profileStateDesktopRecoveryArgs(
@@ -57,14 +73,9 @@ export function profileStateDesktopRecoveryArgs(
   ]
 }
 
-function runDesktopRecovery(argv: readonly string[]): void {
+async function runDesktopRecovery(argv: readonly string[]): Promise<void> {
   const index = argv.indexOf(PROFILE_STATE_DESKTOP_RECOVERY_FLAG)
-  const response =
-    argv.lastIndexOf(PROFILE_STATE_DESKTOP_RECOVERY_FLAG) !== index ||
-    argv.includes(PROFILE_STATE_RECOVERY_FLAG) ||
-    argv.includes('--serve')
-      ? invalidLaunch()
-      : runRecoveryRequest(argv[index + 1])
+  const response = await runRecoveryRequest(argv[index + 1], false)
   if (response.ok) {
     // Why relaunch: ordinary startup must run in a process that never held maintenance.
     appImageAwareRelaunch({ args: stripRecoveryArgs(argv.slice(1)) })
@@ -97,7 +108,10 @@ function runDesktopRecovery(argv: readonly string[]): void {
     .finally(() => app.exit(1))
 }
 
-function runRecoveryRequest(payload: string | undefined): ProfileStateRecoveryResponse {
+async function runRecoveryRequest(
+  payload: string | undefined,
+  cli: boolean
+): Promise<ProfileStateRecoveryResponse> {
   try {
     let raw: unknown
     try {
@@ -106,7 +120,11 @@ function runRecoveryRequest(payload: string | undefined): ProfileStateRecoveryRe
       raw = undefined
     }
     const parsed = profileStateRecoveryRequestSchema.safeParse(raw)
-    if (!parsed.success || !isAbsolute(parsed.data.userDataPath)) {
+    if (
+      !parsed.success ||
+      !isAbsolute(parsed.data.userDataPath) ||
+      (cli ? parsed.data.cliParentPid !== process.ppid : parsed.data.cliParentPid !== undefined)
+    ) {
       throw new ProfileStateRecoveryCommandError(
         'invalid_argument',
         'Invalid profile-state recovery request.'
@@ -120,27 +138,21 @@ function runRecoveryRequest(payload: string | undefined): ProfileStateRecoveryRe
     )
     app.setPath('userData', userDataPath)
     process.env.ORCA_USER_DATA_PATH = userDataPath
-    const maintenance = acquireProfileStateMaintenance(userDataPath)
-    try {
-      // Force Electron's lock even when ordinary dev or diagnostic launches would bypass it.
-      if (!acquireSingleInstanceLock(app, () => {})) {
-        throw new ProfileStateRecoveryCommandError(
-          'runtime_error',
-          'Stop Loupist before profile-state rollback so no process can write the SQLite database.'
-        )
-      }
-      return {
-        ok: true,
-        result: rollbackProfileState(
-          userDataPath,
-          parsed.data.selector,
-          maintenance,
-          parsed.data.profileId
-        )
-      }
-    } finally {
-      maintenance.release()
+    if (!acquireSingleInstanceLock(app, () => {})) {
+      throw new ProfileStateRecoveryCommandError(
+        'runtime_error',
+        'Stop Loupist before profile-state rollback so no process can write the SQLite database.'
+      )
     }
+    const result = await runProfileStateRecoveryWorker(
+      { ...parsed.data, userDataPath },
+      async () => {
+        if (!app.hasSingleInstanceLock()) {
+          throw new Error('Profile recovery lost the single-instance lock.')
+        }
+      }
+    )
+    return { ok: true, result }
   } catch (error) {
     return {
       ok: false,

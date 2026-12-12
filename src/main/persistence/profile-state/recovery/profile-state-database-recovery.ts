@@ -1,3 +1,4 @@
+import { assertProfileRestoreSupported } from '../recovery/profile-state-restore-format'
 import { profileStateDatabaseFiles } from '../database/profile-state-storage-classification'
 import { existsSync, lstatSync, mkdirSync, rmSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -37,6 +38,7 @@ export type ProfileStateDatabaseRecoveryOptions = {
   profileId: string
   quarantineRoot?: string
   reason?: string
+  checkOwnership?: () => void
   beforeRestore?: () => void
 }
 
@@ -51,6 +53,7 @@ export function restoreProfileStateDatabaseBackup(
   options: ProfileStateDatabaseRecoveryOptions
 ): ProfileStateDatabaseRecovery {
   assertProfileStateMaintenance(options.maintenance, options)
+  assertProfileRestoreSupported(options.databasePath, options.profileId)
   const backups = profileStateDatabaseBackups(options.databasePath)
   if (!backups.some((backup) => backup.path === options.backupPath)) {
     throw new Error('Selected profile state database backup is not retained by this profile')
@@ -77,6 +80,7 @@ export function restoreProfileStateDatabaseBackup(
         : []),
       ...(existsSync(options.dataFile) ? [options.dataFile] : [])
     ]
+    options.checkOwnership?.()
     const quarantine = quarantineProfileStateDatabase(
       options.databasePath,
       options.profileId,
@@ -84,6 +88,7 @@ export function restoreProfileStateDatabaseBackup(
       options.reason ?? 'profile-state-database-rollback',
       recoveryFiles
     )
+    options.checkOwnership?.()
     options.beforeRestore?.()
     ensureProfileStateAuthorityMarker(options.databasePath)
 

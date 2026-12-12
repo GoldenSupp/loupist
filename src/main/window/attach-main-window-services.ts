@@ -1,3 +1,4 @@
+import { macLocalBuild } from '../startup/mac-local-build'
 import { ipcMain, nativeTheme, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
 
 // oxlint-disable-next-line no-restricted-imports -- application handlers installed here move with the IPC registry, not the native window
@@ -132,12 +133,14 @@ export async function attachMainWindowServices(
       }
     })
   })
-  void import('../opencode/status-hooks/hook-service').then(
-    ({ openCodeHookService, openCode2HookService }) => {
-      openCodeHookService.configDirGc.schedule(listLiveDaemonPtyIds)
-      openCode2HookService.configDirGc.schedule(listLiveDaemonPtyIds)
-    }
-  )
+  if (!macLocalBuild) {
+    void import('../opencode/status-hooks/hook-service').then(
+      ({ openCodeHookService, openCode2HookService }) => {
+        openCodeHookService.configDirGc.schedule(listLiveDaemonPtyIds)
+        openCode2HookService.configDirGc.schedule(listLiveDaemonPtyIds)
+      }
+    )
+  }
   const localPtyProviderStartupReady = options?.awaitLocalPtyProviderStartup?.()
   const hydrateLocalPty = (): Promise<void> =>
     import('../memory/hydrate-local-pty-registry').then(({ hydrateLocalPtyRegistryAtBoot }) =>

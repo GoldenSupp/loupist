@@ -1,5 +1,6 @@
 import { accessSync, constants, existsSync, statSync } from 'node:fs'
 import { posix, win32 } from 'node:path'
+import { macLocalQa } from '../../startup/mac-local-build'
 
 function systemSshPaths(platform: NodeJS.Platform): string[] {
   if (platform !== 'win32') {
@@ -38,6 +39,9 @@ function findSshOnPath(platform: NodeJS.Platform): string | null {
 }
 
 export function findSystemSsh(): string | null {
+  if (macLocalQa) {
+    return null
+  }
   if (process.env.ORCA_SYSTEM_SSH_PATH) {
     return process.env.ORCA_SYSTEM_SSH_PATH
   }

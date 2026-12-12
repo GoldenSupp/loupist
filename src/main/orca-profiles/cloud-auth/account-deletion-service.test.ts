@@ -31,12 +31,35 @@ vi.mock('../cloud-session/profile-cloud-session-owner', () => ({
 }))
 
 import { installFakeAppEnvironment } from '../../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
+import * as cloudAuth from './profile-cloud-auth-config'
 import {
   previewCurrentOrcaAccountDeletion,
   startCurrentOrcaAccountDeletion
 } from './account-deletion-service'
 
 const FIXED_NOW_MS = 1_700_000_000_000
+
+function mockConfiguredAuth(): void {
+  const origin = 'https://account-deletion.invalid'
+  vi.spyOn(cloudAuth, 'getOrcaCloudAuthConfig').mockReturnValue({
+    configured: true,
+    config: {
+      apiBaseUrl: origin,
+      authorizeEndpoint: origin,
+      sessionEndpoint: origin,
+      refreshEndpoint: origin,
+      capabilitiesEndpoint: origin,
+      profileEndpoint: origin,
+      orgEndpoint: origin,
+      logoutEndpoint: origin,
+      relayTokenEndpoint: origin,
+      connectorTokenEndpoint: origin,
+      relayDirectorUrl: origin,
+      clientId: 'test-client',
+      scope: 'openid'
+    }
+  })
+}
 
 function jsonReply(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -47,6 +70,7 @@ function jsonReply(status: number, body: unknown): Response {
 
 describe('account-deletion-service', () => {
   beforeEach(() => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected outbound request'))
     vi.useFakeTimers()
     vi.setSystemTime(FIXED_NOW_MS)
     installFakeAppEnvironment({ isPackaged: () => true })
@@ -75,11 +99,17 @@ describe('account-deletion-service', () => {
   })
 
   afterEach(() => {
-    vi.useRealTimers()
-    installFakeAppEnvironment()
+    try {
+      expect(globalThis.fetch).not.toHaveBeenCalled()
+    } finally {
+      vi.restoreAllMocks()
+      vi.useRealTimers()
+      installFakeAppEnvironment()
+    }
   })
 
   it('maps preview 200 (server team blocker shape), 429 rate-limited, and missing session reconnect-required', async () => {
+    mockConfiguredAuth()
     const okFetch = vi.fn<typeof fetch>(async () =>
       jsonReply(200, {
         email: 'jane@example.com',
@@ -117,6 +147,7 @@ describe('account-deletion-service', () => {
   })
 
   it('attaches stored refreshToken and maps 202 deleting and started_with_problem', async () => {
+    mockConfiguredAuth()
     const deletingFetch = vi.fn<typeof fetch>(async () => jsonReply(202, { status: 'deleting' }))
     await expect(
       startCurrentOrcaAccountDeletion('/tmp/orca', 'jane@example.com', 'usr_1', deletingFetch)
@@ -135,6 +166,7 @@ describe('account-deletion-service', () => {
   })
 
   it('maps 409 blocked, 409 already_frozen, and 401 invalid_grant without refresh retry', async () => {
+    mockConfiguredAuth()
     const blockedFetch = vi.fn<typeof fetch>(async () =>
       jsonReply(409, { error: 'blocked', blockerReason: 'team' })
     )
@@ -166,6 +198,7 @@ describe('account-deletion-service', () => {
   })
 
   it('refuses without posting when the active profile or session switches accounts after confirmation', async () => {
+    mockConfiguredAuth()
     state.profile = {
       ...state.profile!,
       cloud: {
@@ -201,6 +234,7 @@ describe('account-deletion-service', () => {
   })
 
   it('treats dropped responses and infrastructure 5xx as unknown_outcome while keeping auth upstream_error distinct', async () => {
+    mockConfiguredAuth()
     const droppedFetch = vi.fn<typeof fetch>(async () => {
       throw new Error('network_timeout')
     })
@@ -242,5 +276,15 @@ describe('account-deletion-service', () => {
       error: 'upstream_error',
       errorCode: 'upstream_error'
     })
+  })
+
+  it('keeps account deletion unconfigured by default without sending requests', async () => {
+    expect(cloudAuth.getOrcaCloudAuthConfig().configured).toBe(false)
+    await expect(previewCurrentOrcaAccountDeletion('/tmp/orca')).resolves.toEqual({
+      status: 'unconfigured'
+    })
+    await expect(
+      startCurrentOrcaAccountDeletion('/tmp/orca', 'jane@example.com', 'usr_1')
+    ).resolves.toEqual({ status: 'failed', error: 'unconfigured', errorCode: 'unconfigured' })
   })
 })

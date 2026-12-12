@@ -6,7 +6,15 @@ import { createHash } from 'node:crypto'
 import { chmodSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
-import { ORCAD_EXTERNAL_MODULES } from '../orcad-distribution/server-bundle/orcad-entry-build.mjs'
+import { build } from 'esbuild'
+import {
+  ORCAD_BUNDLE_PLUGINS,
+  ORCAD_CHILD_ENTRY_POINTS,
+  ORCAD_COMMONJS_MODULE_OPTIONS,
+  ORCAD_EXTERNAL_MODULES,
+  ORCAD_SERVER_BUILD_TARGET,
+  orcadChildOutputFilename
+} from '../orcad-distribution/server-bundle/orcad-entry-build.mjs'
 import { verifyNativeBinaryFormat } from '../native-build/native-binary-format.mjs'
 
 const ROOT = join(import.meta.dirname, '../../..')
@@ -75,8 +83,29 @@ if (!isWindows) {
 }
 verifyNativeBinaryFormat(cliBinPath, process.platform, process.arch)
 
+// Compiled Bun resolves recovery workers beside process.execPath, outside the virtual entry.
+const worker = ORCAD_CHILD_ENTRY_POINTS.backup
+const workerPath = join(outDir, orcadChildOutputFilename(worker))
+await build({
+  ...ORCAD_COMMONJS_MODULE_OPTIONS,
+  entryPoints: [join(ROOT, worker)],
+  bundle: true,
+  platform: 'node',
+  target: ORCAD_SERVER_BUILD_TARGET,
+  format: 'cjs',
+  outfile: workerPath,
+  external: ORCAD_EXTERNAL_MODULES,
+  plugins: ORCAD_BUNDLE_PLUGINS,
+  minify: true,
+  define: { ...ORCAD_COMMONJS_MODULE_OPTIONS.define, 'process.env.NODE_ENV': '"production"' }
+})
+
 const rawBytes = statSync(cliBinPath).size
-const buildHash = createHash('sha256').update(readFileSync(cliBinPath)).digest('hex').slice(0, 16)
+const buildHash = createHash('sha256')
+  .update(readFileSync(cliBinPath))
+  .update(readFileSync(workerPath))
+  .digest('hex')
+  .slice(0, 16)
 writeFileSync(join(outDir, '.build-hash'), `${buildHash}\n`)
 console.log(
   `[build-cli-bun-aot] Built ${cliBinPath} in ${buildSec}s (${(rawBytes / 1048576).toFixed(1)} MB, trim=${supportsTrim ? 'on' : 'off'}, buildHash=${buildHash})`

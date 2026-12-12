@@ -1,3 +1,5 @@
+import { supportsProfileIndexVersion } from '../../orca-profiles/profile-index-schema'
+import { ProfileStateDatabaseOpenError } from '../../persistence/profile-state/database/profile-state-database-errors'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { profileStateJsonExportPaths } from '../../persistence/profile-state/legacy-json/profile-state-export-path'
@@ -18,7 +20,11 @@ export function readActiveProfileId(userDataPath: string): string | null | undef
   for (const candidate of candidates) {
     try {
       const parsed: unknown = JSON.parse(readFileSync(candidate, 'utf-8'))
-      if (!isRecord(parsed) || typeof parsed.activeProfileId !== 'string') {
+      if (
+        !supportsProfileIndexVersion(parsed) ||
+        !isRecord(parsed) ||
+        typeof parsed.activeProfileId !== 'string'
+      ) {
         continue
       }
       if (
@@ -30,7 +36,10 @@ export function readActiveProfileId(userDataPath: string): string | null | undef
       ) {
         return parsed.activeProfileId
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof ProfileStateDatabaseOpenError) {
+        return null
+      }
       // A torn primary can still have a valid recovery index.
     }
   }

@@ -1,3 +1,4 @@
+import { macLocalBuild } from '../startup/mac-local-build'
 import { join } from 'node:path'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { toWindowsWslPath } from '../../shared/file-access/wsl-paths'
@@ -39,6 +40,9 @@ export class ClaudeRuntimeAuthService {
     )
     this.wslRouter = process.platform === 'win32' ? new ClaudeWslProfileRouter(args) : undefined
     installClaudeWslProfileRouter(this.wslRouter)
+    if (macLocalBuild) {
+      return
+    }
     void this.publishAll().catch((error: unknown) => {
       console.warn('[claude-runtime-auth] Failed to publish the Claude account selection:', error)
     })

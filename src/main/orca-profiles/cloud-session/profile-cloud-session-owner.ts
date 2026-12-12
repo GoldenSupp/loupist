@@ -1,3 +1,4 @@
+import { macLocalBuild } from '../../startup/mac-local-build'
 import type {
   OrcaCloudCapabilities,
   OrcaCloudOrgSummary,
@@ -238,14 +239,25 @@ function commitServerReply(
   if (owner.generation !== ticket.generation || current.status !== 'found' || linkMoved) {
     return null
   }
+  const list = macLocalBuild || !reply.cloud ? getOrcaProfileListState(userDataPath) : null
+  if (macLocalBuild && list) {
+    const linked = list.profiles.find((profile) => profile.id === profileId)?.cloud
+    if (
+      list.activeProfileId !== profileId ||
+      !linked ||
+      !current.session.identity ||
+      linked.userId !== current.session.identity.userId ||
+      linked.cloudProfileId !== current.session.identity.cloudProfileId
+    ) {
+      return null
+    }
+  }
   saveOrcaCloudSession(profileId, userDataPath, {
     ...current.session,
     organizations: reply.organizations ?? current.session.organizations,
     capabilities: reply.capabilities
   })
-  return reply.cloud
-    ? relink(owner, profileId, userDataPath, reply.cloud)
-    : getOrcaProfileListState(userDataPath)
+  return reply.cloud ? relink(owner, profileId, userDataPath, reply.cloud) : list
 }
 
 /** Leave tokens untouched; an already-selected org still counts as committed. */

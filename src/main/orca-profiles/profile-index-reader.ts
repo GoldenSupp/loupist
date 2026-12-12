@@ -1,0 +1,69 @@
+import { readFile } from 'node:fs/promises'
+import type { OrcaProfileIndex } from '../../shared/orca-profiles/orca-profiles'
+import { macLocalBuild } from '../startup/mac-local-build'
+import { normalizeProfileIndex } from './profile-index-schema'
+
+export type IndexSnapshot = { primary: OrcaProfileIndex | null; index: OrcaProfileIndex | null }
+
+let observed: { path: string; copies?: string } | undefined
+
+export function observeProfileIndex(path?: string): void {
+  observed = macLocalBuild && path ? { path } : undefined
+}
+
+export function recordIndexWrite(path: string, index: OrcaProfileIndex, rotated: boolean): void {
+  if (observed?.path === path && observed.copies) {
+    const [primary, backup]: unknown[] = JSON.parse(observed.copies)
+    observed.copies = JSON.stringify([index, rotated ? primary : backup])
+  }
+}
+
+export function parseIndexCopy(contents: string): unknown {
+  try {
+    return JSON.parse(contents)
+  } catch {
+    return null
+  }
+}
+
+export function checkProfileIndexCopies(
+  path: string,
+  copies: unknown[],
+  expected?: OrcaProfileIndex | null,
+  allowDamaged = false
+): IndexSnapshot {
+  const primary = normalizeProfileIndex(copies[0])
+  const backup = macLocalBuild || !primary ? normalizeProfileIndex(copies[1]) : null
+  const index = primary ?? backup
+  if (macLocalBuild) {
+    if (!allowDamaged && !index && copies.some((copy) => copy !== undefined)) {
+      throw new Error(`Could not read active profile index ${path}`)
+    }
+    if (observed?.path === path) {
+      const fingerprint = JSON.stringify(copies)
+      if (observed.copies !== undefined && observed.copies !== fingerprint) {
+        throw new Error('The profile index changed. Reopen Loupist before continuing.')
+      }
+      observed.copies = fingerprint
+    }
+    if (expected !== undefined && JSON.stringify(index) !== JSON.stringify(expected)) {
+      throw new Error('The profile index changed. Reopen Loupist before continuing.')
+    }
+  }
+  return { primary, index }
+}
+
+export async function readIndexSnapshot(path: string): Promise<IndexSnapshot> {
+  const copies: unknown[] = []
+  for (const file of [path, `${path}.bak`]) {
+    try {
+      copies.push(parseIndexCopy(await readFile(file, 'utf8')))
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+        throw error
+      }
+      copies.push(undefined)
+    }
+  }
+  return checkProfileIndexCopies(path, copies)
+}

@@ -26,10 +26,7 @@ import {
 import { readProfileStateDomainsWithRevisionFromDatabase } from '../documents/profile-state-domain-reader'
 import { withProfileStateReadSnapshot } from '../database/profile-state-read-snapshot'
 import { ProfileStateSqliteAuthority } from '../profile-state-sqlite-authority'
-import {
-  assertProfileStateRepairRevision,
-  readProfileStateRevision
-} from '../database/profile-state-revision'
+import { readProfileStateRevision } from '../database/profile-state-revision'
 
 export type ProfileStateRepairSection = ProfileStateRecoveryRepairSection & {
   backupCreatedAtMs?: number
@@ -209,12 +206,11 @@ type SectionScan = {
 }
 
 function scanProfileStateSections(db: Database.Database): SectionScan | undefined {
-  const revision = readProfileStateRevision(db)
+  const revision = readProfileStateRevision(db, true)
   // Revision zero cannot distinguish a corrupt row from a corrupt counter.
   if (revision === 0) {
     return undefined
   }
-  assertProfileStateRepairRevision(db, revision)
   const intact = new Map<string, unknown>()
   const damaged = new Set<string>()
   // Undefined selects document history; null means absent or damaged.

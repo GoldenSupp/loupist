@@ -1,3 +1,4 @@
+import { macLocalBuild } from '../mac-local-build'
 import type { BrowserWindow } from 'electron'
 import { registerCoreHandlers } from '../../ipc/register-core-handlers/register-core-handlers'
 import { attachMainWindowServices } from '../../window/attach-main-window-services'
@@ -111,6 +112,9 @@ async function installMainWindowCoreServices(
         fenceMainProcessCloudOnQuit()
       },
       onBeforeRelaunch: async () => {
+        if (macLocalBuild) {
+          return
+        }
         const { preserveAgentAuthBeforeRestart } =
           await import('../../providers/accounts/agent-auth-restart-preservation')
         await Promise.all([
@@ -147,7 +151,9 @@ async function installMainWindowCoreServices(
   if (window.isDestroyed() || state.mainWindow !== window || state.isQuitting) {
     throw new Error('Main window closed while preparing services')
   }
-  automations.start()
+  if (!macLocalBuild) {
+    automations.start()
+  }
   await attachMainWindowServices(
     window,
     store,
@@ -189,6 +195,8 @@ async function installMainWindowCoreServices(
     throw new Error('Main window closed while preparing services')
   }
   // Attach durable diagnostic pulls now, defer process launch past first paint.
-  initTccPromptNotice(window, { deferWatchUntilReadyToShow: true })
-  rateLimits.attach(window)
+  if (!macLocalBuild) {
+    initTccPromptNotice(window, { deferWatchUntilReadyToShow: true })
+    rateLimits.attach(window)
+  }
 }

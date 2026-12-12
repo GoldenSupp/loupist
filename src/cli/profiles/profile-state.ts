@@ -1,4 +1,7 @@
+import { realpath, stat } from 'node:fs/promises'
+import { basename, dirname, join } from 'node:path'
 import { reenterPackagedElectron } from '../runtime/app-launch/packaged-cli-interpreter'
+import { isBunCompiledExecutable } from '../../shared/runtime/bun-compiled-executable'
 import { z } from 'zod'
 import type { CommandHandler } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
@@ -7,11 +10,8 @@ import { getDefaultUserDataPath } from '../runtime/profile/metadata'
 import { RuntimeClientError } from '../runtime/connection/types'
 import type { RuntimeClient } from '../runtime/client'
 import type { RuntimeRpcSuccess } from '../../shared/remote-runtime/rpc/runtime-rpc-envelope'
-import {
-  getProfileStateExports,
-  rollbackProfileState
-} from '../../main/persistence/profile-state/recovery/profile-state-recovery-command'
-import { acquireProfileStateMaintenance } from '../../main/persistence/profile-state/access/profile-state-access'
+import { getProfileStateExports } from '../../main/persistence/profile-state/recovery/profile-state-recovery-list'
+import { runProfileStateRecoveryWorker } from '../../main/persistence/profile-state/recovery/profile-state-recovery-worker'
 import {
   isProfileStateRecoveryCommandError,
   type ProfileStateExportsResult,
@@ -83,13 +83,48 @@ function rejectProfileStateRemoteSelection(flags: ReadonlyMap<string, string | b
   )
 }
 
-async function requireStoppedRuntime(client: RuntimeClient): Promise<void> {
+async function assertRecoveryRoot(client: RuntimeClient, root: string): Promise<void> {
+  if (client.isRemote || (await realpath(client.userDataPath)) !== root) {
+    throw new RuntimeClientError(
+      'runtime_error',
+      'Profile recovery requires the same local runtime root.'
+    )
+  }
+}
+
+async function requireStoppedRuntime(client: RuntimeClient, root: string): Promise<void> {
+  await assertRecoveryRoot(client, root)
   const status = await client.getOfflineRuntimeAdmission()
-  if (status.reachable || status.legacyPidRunning) {
+  await assertRecoveryRoot(client, root)
+  if (status.reachable !== false || status.legacyPidRunning !== false || status.pid !== null) {
     throw new RuntimeClientError(
       'runtime_error',
       'Stop Orca before profile-state rollback so no process can write the SQLite database.'
     )
+  }
+}
+
+async function cliRecoveryWorkerPath(): Promise<string | undefined> {
+  // Bundled orcad and compiled Bun resolve beside their own entry.
+  if (
+    isBunCompiledExecutable() ||
+    basename(__dirname) !== 'profiles' ||
+    basename(dirname(__dirname)) !== 'cli'
+  ) {
+    return undefined
+  }
+  const main = join(__dirname, '../../main')
+  const entry = 'profile-state-backup-worker-entry.js'
+  // tsc preserves the source tree. electron-vite replaces out/main with flat worker entries.
+  const nested = join(main, 'persistence/profile-state/backup', entry)
+  try {
+    await stat(nested)
+    return nested
+  } catch (error) {
+    if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) {
+      throw error
+    }
+    return join(main, entry)
   }
 }
 
@@ -111,7 +146,7 @@ function parseRevision(flags: Map<string, string | boolean>): number {
 export const PROFILE_STATE_HANDLERS: Record<string, CommandHandler> = {
   'profile state exports': async ({ flags, json }) => {
     rejectProfileStateRemoteSelection(flags)
-    const result = translateRecoveryError(() =>
+    const result = await translateRecoveryError(() =>
       getProfileStateExports(getDefaultUserDataPath(), parseProfileId(flags))
     )
     printResult(localSuccess(result), json, formatExports)
@@ -121,26 +156,20 @@ export const PROFILE_STATE_HANDLERS: Record<string, CommandHandler> = {
     const selector = parseSelector(flags)
     const profileId = parseProfileId(flags)
     reenterPackagedElectron()
-    const userDataPath = getDefaultUserDataPath()
-    let result: ProfileStateRollbackResult
-    if (canLaunchProfileStateRecovery()) {
-      await requireStoppedRuntime(client)
-      result = await launchProfileStateRecovery({
-        userDataPath,
-        selector,
-        ...(profileId ? { profileId } : {})
-      })
-    } else {
-      const maintenance = acquireProfileStateMaintenance(userDataPath)
-      try {
-        await requireStoppedRuntime(client)
-        result = translateRecoveryError(() =>
-          rollbackProfileState(userDataPath, selector, maintenance, profileId)
-        )
-      } finally {
-        maintenance.release()
+    const userDataPath = await realpath(getDefaultUserDataPath())
+    await assertRecoveryRoot(client, userDataPath)
+    const request = { userDataPath, selector, ...(profileId ? { profileId } : {}) }
+    const result = await translateRecoveryError(async () => {
+      if (canLaunchProfileStateRecovery()) {
+        // The direct Electron child verifies this CLI and runtime evidence under the worker lock.
+        return launchProfileStateRecovery(request)
       }
-    }
+      return runProfileStateRecoveryWorker(
+        request,
+        () => requireStoppedRuntime(client, userDataPath),
+        await cliRecoveryWorkerPath()
+      )
+    })
     printResult(localSuccess(result), json, formatRollback)
   }
 }
@@ -178,10 +207,13 @@ function parseSelector(flags: Map<string, string | boolean>): ProfileStateRecove
   return { kind: 'sqlite', backupId }
 }
 
-function translateRecoveryError<T>(operation: () => T): T {
+async function translateRecoveryError<T>(operation: () => Promise<T>): Promise<T> {
   try {
-    return operation()
+    return await operation()
   } catch (error) {
+    if (error instanceof RuntimeClientError) {
+      throw error
+    }
     if (isProfileStateRecoveryCommandError(error)) {
       throw new RuntimeClientError(error.code, error.message)
     }

@@ -1,3 +1,4 @@
+import { macLocalBuild } from '../mac-local-build'
 import type { ChildProcess } from 'node:child_process'
 import { delimiter, win32 as pathWin32 } from 'node:path'
 import { spawnProcess } from '@orca/process-host'
@@ -49,6 +50,9 @@ export function _resetHydrateShellPathCache(): void {
 }
 
 export function resolveProfileLoadingShell(): string | null {
+  if (macLocalBuild) {
+    return null
+  }
   if (process.platform === 'win32') {
     const family = resolveWindowsShellStartupFamily(configuredWindowsShell)
     if (family === 'cmd') {
@@ -60,8 +64,7 @@ export function resolveProfileLoadingShell(): string | null {
     const basename = pathWin32.basename(configuredWindowsShell).toLowerCase()
     return basename === 'powershell.exe' || basename === 'pwsh.exe' ? configuredWindowsShell : null
   }
-  const shell = process.env.SHELL
-  return shell?.length ? shell : process.platform === 'darwin' ? '/bin/zsh' : '/bin/bash'
+  return process.env.SHELL || (process.platform === 'darwin' ? '/bin/zsh' : '/bin/bash')
 }
 
 export const resolveProfileLoadingFallbackShell = (): string | null =>
@@ -194,6 +197,17 @@ function spawnShellAndReadPath(shell: string): Promise<HydrationResult> {
   })
 }
 
+export async function hydratePackagedPath(): Promise<void> {
+  const result = await hydrateShellPath()
+  if (result.ok) {
+    mergePathSegments(result.segments)
+  } else {
+    console.warn(
+      `[shell-path] login-shell probe failed (${result.failureReason}); using seeded PATH`
+    )
+  }
+}
+
 type HydrateOptions = {
   /** An automatic refresh can join a probe already in progress. */
   force?: boolean | 'if-idle'
@@ -212,7 +226,7 @@ export function hydrateShellPath(options: HydrateOptions = {}): Promise<Hydratio
   const configurationVersion = windowsShellConfigurationVersion
   const shell =
     options.shellOverride !== undefined ? options.shellOverride : resolveProfileLoadingShell()
-  if (!shell) {
+  if (macLocalBuild || !shell) {
     const result = Promise.resolve<HydrationResult>({
       segments: [],
       ok: false,

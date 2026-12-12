@@ -50,6 +50,7 @@ import { createSshOperationAbortError, type SshExecOptions } from './ssh-exec-op
 import type { SshConnectionCallbacks, SshCredentialKind } from './ssh-connection-callbacks'
 import { collectKeyboardInteractiveResponses } from '../authentication/ssh-keyboard-interactive'
 import { resolveEffectiveProxy, spawnProxyCommand } from '../system-transport/ssh-proxy-command'
+import { macLocalQa } from '../../startup/mac-local-build'
 import { resolveWithSshG, type SshResolvedConfig } from '../config/ssh-g-config-resolution'
 import {
   createCancelledConnectAttemptError,
@@ -434,6 +435,10 @@ export class SshConnection {
   }
 
   private async attemptConnect(connectGeneration = ++this.connectGeneration): Promise<void> {
+    // An unresolved alias would still allow the system SSH transport to read account config.
+    if (macLocalQa) {
+      throw createCancelledConnectAttemptError()
+    }
     this.credentialAbortController.abort()
     this.credentialAbortController = new AbortController()
     this.setState('connecting')

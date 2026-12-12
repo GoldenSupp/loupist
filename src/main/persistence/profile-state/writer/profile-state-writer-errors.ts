@@ -1,3 +1,4 @@
+import { macLocalBuild } from '../../../startup/mac-local-build'
 import { storageCapacityErrorCode } from '../../../../shared/errors/storage-capacity-error'
 import {
   ProfileStateDocumentCorruptionError,
@@ -95,6 +96,7 @@ export function decodeProfileStateWriterError(data: ProfileStateWriterErrorData)
       return new ProfileStateDocumentCorruptionError(data.message, data.domain ?? null)
     }
     if (
+      (macLocalBuild && data.code === 'newer-schema') ||
       data.code === 'unreadable' ||
       data.code === 'identity-mismatch' ||
       data.code === 'invalid-profile-id' ||

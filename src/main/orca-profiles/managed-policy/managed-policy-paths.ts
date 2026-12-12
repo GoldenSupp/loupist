@@ -1,4 +1,6 @@
 import { posix } from 'node:path'
+import type { OrcaManagedPolicyLoadState } from '../../../shared/orca-profiles/orca-managed-policy'
+import { macLocalBuild, macLocalId } from '../../startup/mac-local-build'
 import {
   WINDOWS_REG_DWORD,
   WINDOWS_REG_EXPAND_SZ,
@@ -7,7 +9,7 @@ import {
   type WindowsNativeRegistryValue
 } from '../../windows/windows-native-registry'
 
-export const MACOS_MANAGED_PREFERENCES_BUNDLE_ID = 'com.stablyai.orca'
+export const MACOS_MANAGED_PREFERENCES_BUNDLE_ID = macLocalBuild ? macLocalId : 'com.stablyai.orca'
 export const MACOS_MANAGED_PREFERENCES_DIR = '/Library/Managed Preferences'
 export const WINDOWS_MANAGED_POLICY_REG_KEY = 'HKLM\\SOFTWARE\\Policies\\StablyAI\\Orca'
 export const LINUX_MANAGED_POLICY_PATH = '/etc/orca/managed-policy.json'
@@ -21,6 +23,18 @@ export function getMacOsManagedPreferencesPaths(username: string | undefined): s
     paths.push(posix.join(MACOS_MANAGED_PREFERENCES_DIR, cleanUser, plistName))
   }
   return paths
+}
+
+export function missingMacOsManagedPolicy(paths: readonly string[]): OrcaManagedPolicyLoadState {
+  // A missing machine policy cannot establish that an unresolved account is unmanaged.
+  if (macLocalBuild && (!paths[1] || paths[0] === paths[1])) {
+    return {
+      status: 'invalid',
+      source: 'macos-mdm',
+      error: 'Could not determine the account managed preferences path.'
+    }
+  }
+  return { status: 'none' }
 }
 
 function normalizeHklmKeyPath(keyPath: string): string {

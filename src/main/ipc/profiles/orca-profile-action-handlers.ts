@@ -7,6 +7,7 @@ import type {
   CreateCloudLinkedOrcaProfileResult,
   FindOrcaProfileProjectsByPathArgs,
   FindOrcaProfileProjectsByPathResult,
+  OrcaProfileListState,
   OrcaProfileAppExit,
   RefreshCurrentOrcaProfileAuthResult,
   SwitchOrcaProfileArgs,
@@ -20,7 +21,7 @@ import type {
 } from '../../../shared/orca-profiles/orca-profiles'
 import {
   createLocalOrcaProfile,
-  getOrcaProfileListState,
+  ensureActiveOrcaProfileAsync,
   setActiveOrcaProfile
 } from '../../orca-profiles/profile-index-store'
 import { initializeNewOrcaProfileState } from '../../orca-profiles/storage/new-profile-state'
@@ -147,20 +148,16 @@ export function registerOrcaProfileActionHandlers(
     'orcaProfiles:switch',
     async (event, args: SwitchOrcaProfileArgs): Promise<SwitchOrcaProfileResult> => {
       const profileId = profileIdFromArgs(args)
-      const current = getOrcaProfileListState()
+      const { index: current } = await ensureActiveOrcaProfileAsync()
       if (profileId === current.activeProfileId) {
         return { status: 'already-active' }
       }
-      if (isSignInRequiredByManagedPolicy()) {
-        const target = current.profiles.find((profile) => profile.id === profileId)
-        if (!target || target.kind === 'local' || !target.cloud) {
-          throw new Error('local_profile_disabled_by_managed_policy')
-        }
-      }
+      checkSwitchPolicy(current, profileId)
 
       // Flush the source profile before switching the startup index; keep its writer alive through relaunch cleanup.
       await flushActiveProfileBeforeRelaunch(store)
-      setActiveOrcaProfile(profileId)
+      checkSwitchPolicy(current, profileId)
+      setActiveOrcaProfile(profileId, getProfileUserDataPath(), current)
       await runBeforeProfileRelaunch(options)
 
       return {
@@ -176,7 +173,7 @@ export function registerOrcaProfileActionHandlers(
       rawArgs: TransferOrcaProfileProjectArgs
     ): Promise<TransferOrcaProfileProjectResult> => {
       const args = transferProjectArgsFromUnknown(rawArgs)
-      const current = getOrcaProfileListState()
+      const { index: current } = await ensureActiveOrcaProfileAsync()
       if (args.targetProfileId === current.activeProfileId) {
         throw new Error('active_target_orca_profile_transfer_requires_relaunch')
       }
@@ -195,7 +192,8 @@ export function registerOrcaProfileActionHandlers(
           await runBeforeProfileRelaunch(options)
           let appExit: OrcaProfileAppExit
           try {
-            setActiveOrcaProfile(args.targetProfileId)
+            checkSwitchPolicy(current, args.targetProfileId)
+            setActiveOrcaProfile(args.targetProfileId, getProfileUserDataPath(), current)
           } finally {
             // The source has already changed and its writer cannot resume.
             appExit = scheduleProfileRelaunch('profile-transfer', event.sender, 'project-moved')
@@ -275,4 +273,13 @@ export function registerOrcaProfileActionHandlers(
       return orcaAccount.openConsole(section)
     }
   )
+}
+
+function checkSwitchPolicy(current: OrcaProfileListState, profileId: string): void {
+  if (isSignInRequiredByManagedPolicy()) {
+    const target = current.profiles.find((profile) => profile.id === profileId)
+    if (!target || target.kind === 'local' || !target.cloud) {
+      throw new Error('local_profile_disabled_by_managed_policy')
+    }
+  }
 }

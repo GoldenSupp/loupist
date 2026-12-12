@@ -1,3 +1,4 @@
+import { macLocalBuild } from '../../startup/mac-local-build'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import type { AgentHookTarget } from '../../../shared/agent-hook-listener/configuration/agent-hook-types'
@@ -191,6 +192,9 @@ export async function detectLocalManagedAgentCliPresence<K extends string = Agen
   settings: CommandOverrideSettings,
   options: DetectOptions = {}
 ): Promise<LocalCliPresenceByAgent<K>> {
+  if (macLocalBuild) {
+    return {}
+  }
   await maybeHydrateShellPath(options)
   const platform = options.platform ?? process.platform
   const delimiter = options.pathDelimiter ?? pathApiForPlatform(platform).delimiter

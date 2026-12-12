@@ -1,3 +1,4 @@
+import { assertProfileRestoreSupported } from '../recovery/profile-state-restore-format'
 import { profileStateDatabaseFiles } from '../database/profile-state-storage-classification'
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -27,6 +28,7 @@ export type ProfileStateJsonRecoveryOptions = {
   profileId: string
   quarantineRoot?: string
   reason?: string
+  checkOwnership?: () => void
   beforeRestore?: () => void
 }
 
@@ -40,6 +42,7 @@ export function restoreProfileStateJsonExport(
   options: ProfileStateJsonRecoveryOptions
 ): ProfileStateJsonRecovery {
   assertProfileStateMaintenance(options.maintenance, options)
+  assertProfileRestoreSupported(options.databasePath, options.profileId)
   const rawJson = readRecoveryExport(options.exportPath)
   const retainedExports = profileStateJsonExportPaths(options.dataFile)
   const retainedBackups = profileStateDatabaseBackupFiles(options.databasePath)
@@ -52,6 +55,7 @@ export function restoreProfileStateJsonExport(
   if (existsSync(options.dataFile)) {
     recoveryFiles.push(options.dataFile)
   }
+  options.checkOwnership?.()
   const quarantine = quarantineProfileStateDatabase(
     options.databasePath,
     options.profileId,
@@ -61,6 +65,7 @@ export function restoreProfileStateJsonExport(
   )
 
   // Invalidate caches before removing database/export evidence.
+  options.checkOwnership?.()
   options.beforeRestore?.()
   mkdirSync(dirname(options.dataFile), { recursive: true })
   writeFileDurableSync(durableWriteTempPath(options.dataFile), options.dataFile, rawJson)

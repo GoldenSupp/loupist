@@ -180,6 +180,20 @@ function createStartupDiagnosticsBanner(chunkName: string): string {
 const MAIN_MINIFY: 'oxc' | false = process.env.ORCA_UNMINIFIED_MAIN === '1' ? false : 'oxc'
 const mainChunkGrouping = createMainChunkGrouping()
 
+export const mainBuildPlugins = (target: 'standard' | 'mac-local') => [
+  mainChunkGrouping.plugin,
+  createMainChunkBudgetGuardPlugin(),
+  createPlainNodeEntryGuardPlugin(),
+  createInheritedOrcaIdentityFirstGuardPlugin(),
+  createLayoutOwnerBannerGuardPlugin(),
+  createMainCjsEntryShimPlugin(target),
+  createProcessHostDevRebuildPlugin(),
+  createDarkBuildMarkerPlugin(),
+  createSandboxedScriptBundlesPlugin(),
+  createMainLocaleSubsetPlugin(),
+  createMainEnglishSourceGuardPlugin()
+]
+
 export const electronViteConfig: UserConfig = {
   main: {
     // A Vite `pre` plugin: Rollup-level plugins only see ids Vite's resolver leaves unresolved.
@@ -214,22 +228,11 @@ export const electronViteConfig: UserConfig = {
           codeSplitting: mainChunkGrouping.codeSplitting,
           postBanner: (chunk) => createMainEntryPostBanner(chunk, createStartupDiagnosticsBanner)
         },
-        plugins: [
-          mainChunkGrouping.plugin,
-          createMainChunkBudgetGuardPlugin(),
-          createPlainNodeEntryGuardPlugin(),
-          createInheritedOrcaIdentityFirstGuardPlugin(),
-          createLayoutOwnerBannerGuardPlugin(),
-          createMainCjsEntryShimPlugin(),
-          createProcessHostDevRebuildPlugin(),
-          createDarkBuildMarkerPlugin(),
-          createSandboxedScriptBundlesPlugin(),
-          createMainLocaleSubsetPlugin(),
-          createMainEnglishSourceGuardPlugin()
-        ]
+        plugins: mainBuildPlugins('standard')
       }
     },
     define: {
+      LOUPIST_MAC_LOCAL: 'false',
       ORCA_BUILD_IDENTITY: ORCA_BUILD_IDENTITY_LITERAL,
       ORCA_POSTHOG_WRITE_KEY: ORCA_POSTHOG_WRITE_KEY_LITERAL,
       ORCA_DIAGNOSTICS_TOKEN_URL: ORCA_DIAGNOSTICS_TOKEN_URL_LITERAL,

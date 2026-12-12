@@ -1,3 +1,4 @@
+import { assertSupportedDomainVersion } from '../database/profile-state-format'
 import { PROFILE_STATE_DOCUMENT_VERSION } from '../database/profile-state-database-schema'
 import { isProfileStateSplitDomain } from '../document-parts/profile-state-document-parts'
 import './profile-state-documents'
@@ -94,5 +95,8 @@ function validateProfileStateDomainMutation(replacement: ProfileStateDomainMutat
     (!Number.isSafeInteger(replacement.domainVersion) || replacement.domainVersion < 1)
   ) {
     throw new Error('Profile state domain version is invalid')
+  }
+  if (replacement.domainVersion !== undefined) {
+    assertSupportedDomainVersion(replacement.domainVersion)
   }
 }

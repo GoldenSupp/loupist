@@ -1,3 +1,5 @@
+import { macLocalBuild } from '../../../startup/mac-local-build'
+import { profileStateMetaSql, assertProfileStateMetaFormat } from './profile-state-format'
 import { withProfileStateReadSnapshot } from './profile-state-read-snapshot'
 import type Database from '../../../sqlite/sync-database'
 import {
@@ -59,7 +61,7 @@ export function verifyProfileStateSchema(
       })
     }
 
-    verifyProfileStateIdentity(db, profileId)
+    verifyProfileStateIdentity(db, profileId, tables)
   })
 }
 
@@ -108,20 +110,31 @@ function verifyProfileStateColumns(
   }
 }
 
-function profileStateTableNames(db: Database.Database): Set<string> {
+export function profileStateTableNames(db: Database.Database): Set<string> {
   return new Set(
     db
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
       .all()
-      .map((row) => (isRecord(row) && typeof row.name === 'string' ? row.name : undefined))
+      .map((row) =>
+        isRecord(row) && typeof row.name === 'string'
+          ? macLocalBuild
+            ? row.name.toLowerCase()
+            : row.name
+          : undefined
+      )
       .filter((name): name is string => name !== undefined)
   )
 }
 
-function verifyProfileStateIdentity(db: Database.Database, profileId: string): void {
+function verifyProfileStateIdentity(
+  db: Database.Database,
+  profileId: string,
+  tables: ReadonlySet<string>
+): void {
   const storedProfileIdRow = db
-    .prepare('SELECT value FROM profile_state_meta WHERE key = ?')
+    .prepare(profileStateMetaSql(tables))
     .get(PROFILE_STATE_META_PROFILE_ID)
+  assertProfileStateMetaFormat(storedProfileIdRow)
   const storedProfileId =
     isRecord(storedProfileIdRow) && typeof storedProfileIdRow.value === 'string'
       ? storedProfileIdRow.value

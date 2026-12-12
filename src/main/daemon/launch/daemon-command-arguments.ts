@@ -1,3 +1,5 @@
+export const DAEMON_USAGE = 'Usage: daemon-entry --socket <path> --token <path> [--log-file <path>]'
+
 export type ParsedDaemonArgs = {
   socketPath: string
   tokenPath: string
@@ -63,7 +65,7 @@ export function parseArgs(argv: string[]): ParsedDaemonArgs {
   }
 
   if (!socketPath || !tokenPath) {
-    throw new Error('Usage: daemon-entry --socket <path> --token <path> [--log-file <path>]')
+    throw new Error(DAEMON_USAGE)
   }
 
   if ((pidPath && !launchNonce) || (!pidPath && launchNonce)) {

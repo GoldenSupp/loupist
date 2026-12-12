@@ -78,7 +78,12 @@ export async function startDesktopBackendRuntimeHost(args: {
   setDesktopCoreWslStartup(createBackendWslStartup(config.paths.userData, progress))
   // Retain profile-state runtime admission until after Store writers stop (cleanups run in reverse).
   const profileAdmission = acquireProfileStateRuntimeAdmission(config.paths.userData)
-  registerCleanup(() => profileAdmission.release())
+  registerCleanup(({ failed }) => {
+    // Like orcad, retain exclusion until process death if a writer did not retire.
+    if (!failed) {
+      profileAdmission.release()
+    }
+  })
   const hostSend = (
     senderId: number | null,
     channel: BackendCoreIpcHostSendChannel,

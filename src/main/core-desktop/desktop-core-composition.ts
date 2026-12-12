@@ -1,3 +1,4 @@
+import { macLocalBuild } from '../startup/mac-local-build'
 import { randomUUID } from 'node:crypto'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -214,7 +215,9 @@ export async function composeDesktopCore(
   const { store, paths, native } = deps
   // Load interrupted deletion records before listings so first paint shows Deleting.
   await prepareWorktreeRemovalsForStore(store)
-  native.startObservers()
+  if (!macLocalBuild) {
+    native.startObservers()
+  }
   startCoreObservers(core, store, deps)
   await initializeMainProcessAccountServices(core, {
     store,
@@ -257,68 +260,63 @@ export async function composeDesktopCore(
     userDataPath: paths.userData,
     isPackaged: paths.isPackaged
   })
-  installFirstWorkRenameHookSubscription(firstWorkRenameDeps(store, runtime))
-  installAgentTurnWorktreeActivity()
-  await initializeMainProcessPlugins(core, store)
-  startBrowserAutomation(core, runtime, native, paths.userData)
-  let releaseProviderMaintenance: () => void = () => {}
-  const providerMaintenanceReady = new Promise<void>((resolve) => {
-    releaseProviderMaintenance = resolve
-  })
-  registerDeferredDesktopCoreServices(
-    core,
-    runtime,
-    store,
-    native.isQuitting,
-    providerMaintenanceReady
-  )
-  scheduleDeferredMaintenance(runtime, store, deps, () => releaseProviderMaintenance())
-  native.startThemeAndSpeech(WORKTREE_TRASH_SWEEP_FALLBACK_MS)
-  void providerMaintenanceReady.then(async () => {
-    const [{ startCodexStateDbBackfillRecoveryInBackground }, { getOrcaManagedCodexHomePath }] =
-      await Promise.all([
-        import('../codex/history/index/codex-state-db-backfill-recovery'),
-        import('../codex/configuration/homes/codex-home-paths')
-      ])
-    startCodexStateDbBackfillRecoveryInBackground(getOrcaManagedCodexHomePath())
-  })
-  // Grok's, Cursor's and Droid's own MCP files follow the host list.
-  void providerMaintenanceReady.then(async () => {
-    const { startMcpAgentFileSync } = await import('../mcp-servers/agent-files/mcp-agent-file-sync')
-    deps.registerCleanup(startMcpAgentFileSync())
-  })
-  if (process.platform === 'linux') {
-    void providerMaintenanceReady
-      .then(() => (native.isQuitting() ? null : import('../theme/external-palette-watcher')))
-      .then((mod) => {
-        if (mod && !native.isQuitting()) {
-          const { dispose } = mod.startLinuxExternalPaletteWatcher(store, { home: paths.home })
-          deps.registerCleanup(dispose)
-        }
-      })
-  }
-  // Register launch reconciliation now; defer background probes and scratch cleanup until first paint.
-  startCodexHooks({
-    startAfter: providerMaintenanceReady,
-    pathReady: paths.isPackaged ? hydrateAgentCliShellPath() : Promise.resolve(),
-    isEnabled: () => isAgentStatusHooksEnabledForAgent(store.getSettings(), 'codex'),
-    resolveLaunchHome: () => {
-      if (!core.codexRuntimeHome) {
-        throw new Error('Codex runtime home service is not initialized')
-      }
-      return core.codexRuntimeHome.resolveHostCodexHomePathForLaunchReadOnly()
-    }
-  })
-  if (shouldInstallManagedHooks(!paths.isPackaged)) {
-    reconcileStartupManagedAgentHooks({
-      getSettings: () => store.getSettings(),
-      isQuitting: native.isQuitting,
-      shouldHydrateShellPath: paths.isPackaged
+  // Provider maintenance also installs hooks and syncs files outside the local profile.
+  if (!macLocalBuild) {
+    installFirstWorkRenameHookSubscription(firstWorkRenameDeps(store, runtime))
+    installAgentTurnWorktreeActivity()
+    await initializeMainProcessPlugins(core, store)
+    startBrowserAutomation(core, runtime, native, paths.userData)
+    const { promise: maintenance, resolve: releaseMaintenance } = Promise.withResolvers<void>()
+    registerDeferredDesktopCoreServices(core, runtime, store, native.isQuitting, maintenance)
+    scheduleDeferredMaintenance(runtime, store, deps, releaseMaintenance)
+    native.startThemeAndSpeech(WORKTREE_TRASH_SWEEP_FALLBACK_MS)
+    void maintenance.then(async () => {
+      const [{ startCodexStateDbBackfillRecoveryInBackground }, { getOrcaManagedCodexHomePath }] =
+        await Promise.all([
+          import('../codex/history/index/codex-state-db-backfill-recovery'),
+          import('../codex/configuration/homes/codex-home-paths')
+        ])
+      startCodexStateDbBackfillRecoveryInBackground(getOrcaManagedCodexHomePath())
     })
+    // Grok's, Cursor's and Droid's own MCP files follow the host list.
+    void maintenance.then(async () => {
+      const { startMcpAgentFileSync } =
+        await import('../mcp-servers/agent-files/mcp-agent-file-sync')
+      deps.registerCleanup(startMcpAgentFileSync())
+    })
+    if (process.platform === 'linux') {
+      void maintenance
+        .then(() => (native.isQuitting() ? null : import('../theme/external-palette-watcher')))
+        .then((mod) => {
+          if (mod && !native.isQuitting()) {
+            const { dispose } = mod.startLinuxExternalPaletteWatcher(store, { home: paths.home })
+            deps.registerCleanup(dispose)
+          }
+        })
+    }
+    // Register launch reconciliation now; defer background probes and scratch cleanup until first paint.
+    startCodexHooks({
+      startAfter: maintenance,
+      pathReady: paths.isPackaged ? hydrateAgentCliShellPath() : Promise.resolve(),
+      isEnabled: () => isAgentStatusHooksEnabledForAgent(store.getSettings(), 'codex'),
+      resolveLaunchHome: () => {
+        if (!core.codexRuntimeHome) {
+          throw new Error('Codex runtime home service is not initialized')
+        }
+        return core.codexRuntimeHome.resolveHostCodexHomePathForLaunchReadOnly()
+      }
+    })
+    if (shouldInstallManagedHooks(!paths.isPackaged)) {
+      reconcileStartupManagedAgentHooks({
+        getSettings: () => store.getSettings(),
+        isQuitting: native.isQuitting,
+        shouldHydrateShellPath: paths.isPackaged
+      })
+    }
   }
   native.startCrashObservers()
   // Await duplicate-pane repair behind queued writes; all later phases must read the repaired tree.
-  if (ORCA_LAYOUT_OWNER_IS_MAIN) {
+  if (!macLocalBuild && ORCA_LAYOUT_OWNER_IS_MAIN) {
     await repairDuplicatePtyPanesOnStart(store, runtime)
   }
   logStartupMilestone('services-initialized')

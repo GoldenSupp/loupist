@@ -141,25 +141,24 @@ export class AgentSessionAttachmentStore {
     upload.queuedChunks += 1
     upload.queuedLength = nextQueuedLength
     let settledBytes = 0
-    let writeFailure: { error: unknown } | undefined
     const write = async (): Promise<void> => {
       if (!this.uploads.peek(args.uploadId)) {
         return
       }
       if (upload.receivedLength !== offset) {
-        writeFailure = { error: new Error('Attachment chunk offset is out of order') }
-        return
+        throw new Error('Attachment chunk offset is out of order')
       }
       try {
         await appendFile(join(upload.uploadDir, AGENT_SESSION_ATTACHMENT_PART_FILE), bytes)
         upload.receivedLength += bytes.byteLength
         settledBytes = upload.receivedLength
       } catch (error) {
-        writeFailure = { error }
+        // A rejected append may have written a prefix, so retrying this offset is unsafe.
+        return this.settleFailed(args.uploadId, upload, error)
       }
     }
     // Start the first chunk synchronously so mid-append aborts see active I/O immediately.
-    const finalized = (first ? write() : upload.appendChain.then(write)).then(async () => {
+    const finalized = (first ? write() : upload.appendChain.then(write)).finally(async () => {
       upload.queuedChunks -= 1
       if (upload.queuedChunks === 0) {
         upload.queuedLength = upload.receivedLength
@@ -171,9 +170,6 @@ export class AgentSessionAttachmentStore {
     if (!this.uploads.peek(args.uploadId)) {
       await upload.appendChain
       throw new Error(NOT_FOUND)
-    }
-    if (writeFailure) {
-      throw writeFailure.error
     }
     return { receivedBytes: settledBytes }
   }
