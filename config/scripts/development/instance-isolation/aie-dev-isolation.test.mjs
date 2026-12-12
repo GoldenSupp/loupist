@@ -37,6 +37,11 @@ it('recomputes the profile before following a stale checkout record or inherited
     ORCA_DEV_USER_DATA_PATH: old,
     ORCA_DEV_REPO_ROOT: old,
     ORCA_APP_EXECUTABLE: join(old, 'Orca'),
+    LOUPIST_AIE_CLI_ELECTRON_EXECUTABLE: join(old, 'Orca'),
+    LOUPIST_AIE_OPEN_COMMAND: 'other',
+    ORCA_PAIRING_CODE: 'other',
+    ORCA_ENVIRONMENT: 'other',
+    ORCA_ELECTRON_VITE_CLI: 'other',
     ORCA_CLI_COMMAND: join(old, 'orca'),
     ORCA_OPEN_COMMAND: 'orca open'
   })
@@ -57,6 +62,25 @@ it('rejects a worktree parent that links into another application before creatin
   expect(readdirSync(old)).toEqual([])
 })
 
+it('refuses missing CLI targets and linked launcher directories before writing', () => {
+  const { userDataPath } = resolveDevProfile({ repoRoot, env })
+  const prepare = () =>
+    prepareDevCliTerminalWrappers({
+      repoRoot,
+      userDataPath,
+      electronExecutable: join(repoRoot, 'electron')
+    })
+  expect(prepare).toThrow(/compiled/)
+  const legacy = join(root, 'legacy')
+  mkdirSync(legacy)
+  mkdirSync(join(repoRoot, 'out', 'cli'), { recursive: true })
+  writeFileSync(join(repoRoot, 'out', 'cli', 'index.js'), 'fixture')
+  mkdirSync(userDataPath, { recursive: true })
+  symlinkSync(legacy, join(userDataPath, 'cli'), 'junction')
+  expect(prepare).toThrow(/linked/)
+  expect(readdirSync(legacy)).toEqual([])
+})
+
 it.each(['darwin', 'linux', 'win32'])(
   'writes only AIE shims for %s without replacing an existing command',
   (platform) => {
@@ -66,16 +90,19 @@ it.each(['darwin', 'linux', 'win32'])(
     const suffix = platform === 'win32' ? '.cmd' : ''
     const original = join(bin, 'orca-dev' + suffix)
     writeFileSync(original, 'other installation')
+    mkdirSync(join(repoRoot, 'out', 'cli'), { recursive: true })
+    writeFileSync(join(repoRoot, 'out', 'cli', 'index.js'), 'fixture')
     const { binDir } = prepareDevCliTerminalWrappers({
       repoRoot,
       userDataPath,
       platform,
       electronExecutable: join(repoRoot, 'electron')
     })
-    expect(readdirSync(binDir).sort()).toEqual(
-      ['loupist-aie-dev' + suffix, 'loupist-aie' + suffix].sort()
+    expect(binDir).toBe(bin)
+    expect(readdirSync(join(repoRoot, 'out'))).toEqual(['cli'])
+    expect(readdirSync(bin).sort()).toEqual(
+      ['loupist-aie-dev' + suffix, 'loupist-aie' + suffix, 'orca-dev' + suffix].sort()
     )
-    expect(readdirSync(bin).sort()).toEqual([...readdirSync(binDir), 'orca-dev' + suffix].sort())
     expect(readFileSync(original, 'utf8')).toBe('other installation')
   }
 )

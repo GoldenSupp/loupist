@@ -5,7 +5,6 @@ import { spawnSync } from 'node:child_process'
 import { accessSync, constants, existsSync, realpathSync, statSync } from 'node:fs'
 import path from 'node:path'
 import {
-  ensurePosixDevCliReplayShim,
   isRuntimeStartingDevCliCommand,
   prepareDevCliTerminalWrappers
 } from './dev-cli-terminal-wrapper.mjs'
@@ -28,7 +27,6 @@ if (!existsSync(cliEntry)) {
 }
 
 // Why: target the profile this checkout's `pnpm dev` uses (per-worktree in linked worktrees).
-const hadSessionCliCommand = Boolean(process.env.ORCA_CLI_COMMAND)
 process.env.ORCA_USER_DATA_PATH = resolveDevCliUserDataPath({ repoRoot })
 // Why: runtimes started by `orca-dev open`/`serve` export their owning checkout to sessions.
 process.env.ORCA_DEV_REPO_ROOT = canonicalizeFilesystemPath(repoRoot)
@@ -45,23 +43,14 @@ const resolvedElectronExecutable = process.env.ORCA_APP_EXECUTABLE ?? electronEx
 const cliArgs = process.argv.slice(2)
 // Why: only runtime-starting commands (`serve`/`open`) should write `<profile>/cli/bin` shims;
 // read-only and subcommand runs must not repoint another checkout's profile shims.
-prepareDevCliTerminalWrappers({
+const { launcherPath } = prepareDevCliTerminalWrappers({
   repoRoot,
   userDataPath: process.env.ORCA_USER_DATA_PATH,
   electronExecutable: resolvedElectronExecutable,
   writeUserDataBin: isRuntimeStartingDevCliCommand(cliArgs)
 })
 
-// Why: recovery commands must replay through the resolved profile's own shim rather than
-// orca-dev.mjs (which recomputes the profile from ambient env and out/dev-instance.json).
-// Windows keeps its existing behavior until native dev launcher replay lands separately.
-if (hadSessionCliCommand && process.platform !== 'win32') {
-  process.env.ORCA_CLI_COMMAND = ensurePosixDevCliReplayShim({
-    repoRoot,
-    userDataPath: process.env.ORCA_USER_DATA_PATH,
-    electronExecutable: resolvedElectronExecutable
-  })
-}
+process.env.ORCA_CLI_COMMAND = launcherPath
 
 const result = spawnSync(process.execPath, [cliEntry, ...cliArgs], {
   stdio: 'inherit',

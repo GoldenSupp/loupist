@@ -91,6 +91,7 @@ export async function initializeMainProcessPlugins(core: DesktopCore, store: Sto
   core.ensurePluginMarketplaceServices = ensureMarketplaceServices
   const requestOfficialMarketplaceSeed = (): void => {
     if (
+      !product.updatesEnabled ||
       store.getSettings().pluginSystemEnabled !== true ||
       core.ensurePluginMarketplaceServices !== ensureMarketplaceServices
     ) {

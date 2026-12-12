@@ -5,6 +5,7 @@ import { linkSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { hostname, userInfo } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
+import product from '../../../shared/app-lifecycle/identity/aie-product.json'
 import {
   compareOrcadProcessIdentity,
   readOrcadProcessIncarnation,
@@ -50,7 +51,7 @@ import {
 } from './orcad-instance-lock-record'
 import { holdOrcadInstanceLock, type OrcadInstanceLock } from './orcad-instance-lock-hold'
 
-export const ORCAD_LOCK_FILE_NAME = 'loupist-aie.lock'
+export const ORCAD_LOCK_FILE_NAME = product.profileLockFile
 // Allow old torn writes time to complete before treating garbled records as abandoned.
 const GARBLED_LOCK_GRACE_MS = 10_000
 

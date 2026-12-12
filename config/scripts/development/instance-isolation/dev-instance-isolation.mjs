@@ -83,9 +83,24 @@ function isLinkedWorktree(repoRoot) {
 // Nested dev launches must derive their own worktree identity instead of inheriting the parent's.
 export function dropInheritedDevInstanceEnv(env, repoRoot) {
   const inheritedRoot = env.ORCA_DEV_REPO_ROOT
+  for (const key of Object.keys(env)) {
+    if (/^ORCA_E2E_/i.test(key)) {
+      throw new Error('Refusing inherited E2E configuration for Loupist AIE')
+    }
+    if (/^LOUPIST_AIE_/i.test(key)) {
+      delete env[key]
+    }
+  }
+  delete env.ORCA_PAIRING_CODE
+  delete env.ORCA_REMOTE_PAIRING
+  delete env.ORCA_ENVIRONMENT
+  delete env.ORCA_ELECTRON_VITE_CLI
+  delete env.ORCA_VITE_CLI
+  delete env.ELECTRON_EXEC_PATH
+  delete env.ORCA_AGENT_TEAMS_SHIM_BIN
+  delete env.ORCA_BYPASS_SINGLE_INSTANCE_LOCK
   delete env.ORCA_DEV_USER_DATA_PATH
   delete env.ORCA_USER_DATA_PATH
-  delete env.LOUPIST_AIE_USER_DATA_PATH
   delete env.ORCA_OPEN_COMMAND
   delete env.ORCA_CLI_ELECTRON_EXECUTABLE
   delete env.ORCA_APP_EXECUTABLE

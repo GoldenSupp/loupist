@@ -1,11 +1,10 @@
 import { aieProfilePath } from '../../shared/app-lifecycle/identity/aie-profile'
 import { app } from 'electron'
 import { installBestEffortSocketTypeOfService } from '../network/best-effort-socket-type-of-service'
-import { guardExternalOpensInE2E } from './testing/e2e-external-open-guard'
 import { quitProcess } from './quit/process-quit-request'
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { getVersionManagerBinPaths } from '../codex-cli/command'
 import { isWindowsAppendOnlySeedDir } from '../../shared/shell/command-resolution/windows-append-only-seed-dirs'
 import { getMainE2EConfig } from './testing/e2e-config'
@@ -205,20 +204,8 @@ export function patchPackagedProcessPath(): void {
 }
 
 export function configureDevUserDataPath(isDev: boolean): void {
-  const e2eConfig = getMainE2EConfig()
-  if (e2eConfig.userDataDir) {
-    // Isolate each E2E launch from persisted profiles while leaving the real packaged profile untouched.
-    const e2eHomeDir = process.env.ORCA_E2E_HOME_DIR ?? join(e2eConfig.userDataDir, 'home')
-    // Imports can resolve homedir before Electron readiness; reject launches outside disposable Node home.
-    if (!areSameE2EHomePath(homedir(), e2eHomeDir)) {
-      throw new Error('Refusing to start E2E outside its disposable home boundary')
-    }
-    // macOS Electron reads home from the native user database, so set it before building Codex paths.
-    mkdirSync(e2eHomeDir, { recursive: true, mode: 0o700 })
-    app.setPath('home', e2eHomeDir)
-    app.setPath('userData', e2eConfig.userDataDir)
-    guardExternalOpensInE2E()
-    return
+  if (Object.keys(process.env).some((key) => /^ORCA_E2E_/i.test(key))) {
+    throw new Error('Refusing inherited E2E configuration for Loupist AIE')
   }
 
   const profile = aieProfilePath(
@@ -228,14 +215,6 @@ export function configureDevUserDataPath(isDev: boolean): void {
   )
   app.setPath('userData', profile)
   app.setPath('sessionData', profile)
-}
-
-function areSameE2EHomePath(left: string, right: string): boolean {
-  const normalizedLeft = resolve(left)
-  const normalizedRight = resolve(right)
-  return process.platform === 'win32'
-    ? normalizedLeft.toLowerCase() === normalizedRight.toLowerCase()
-    : normalizedLeft === normalizedRight
 }
 
 export function configureOrcaUserDataPathEnv(): void {

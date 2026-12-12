@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import product from '../../app-lifecycle/identity/aie-product.json'
 
 export type RuntimeTransportMetadata =
   | {
@@ -39,7 +40,7 @@ export function findTransport(
   return null
 }
 
-export const PRIMARY_RUNTIME_METADATA_FILE = 'loupist-aie-runtime.json'
+export const PRIMARY_RUNTIME_METADATA_FILE = product.runtimeMetadataFile
 
 export function getRuntimeMetadataPath(userDataPath: string): string {
   return join(userDataPath, PRIMARY_RUNTIME_METADATA_FILE)

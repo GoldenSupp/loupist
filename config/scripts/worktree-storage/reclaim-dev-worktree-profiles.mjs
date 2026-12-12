@@ -2,6 +2,7 @@
 // Removes per-worktree `pnpm dev` profiles (see dev-instance-isolation.mjs) whose worktree is gone.
 import { lstat, readdir, readFile, readlink, realpath, rm } from 'node:fs/promises'
 import path from 'node:path'
+import product from '../../../src/shared/app-lifecycle/identity/aie-product.json' with { type: 'json' }
 import {
   getWorktreeDevProfilesRoot,
   readWorktreeProfileMarker,
@@ -41,16 +42,33 @@ async function profileOwnerPids(userDataPath) {
   try {
     // POSIX Chromium writes SingletonLock as a symlink to `<host>-<pid>`.
     const match = /-(\d+)$/.exec(await readlink(path.join(userDataPath, 'SingletonLock')))
-    if (match) {
-      pids.push(Number(match[1]))
+    if (!match || !Number.isSafeInteger(Number(match[1])) || Number(match[1]) <= 0) {
+      return null
     }
-  } catch {}
-  try {
-    const runtime = JSON.parse(await readFile(path.join(userDataPath, 'orca-runtime.json'), 'utf8'))
-    if (Number.isInteger(runtime?.pid)) {
-      pids.push(runtime.pid)
+    pids.push(Number(match[1]))
+  } catch (error) {
+    if (error.code !== 'ENOENT') {
+      return null
     }
-  } catch {}
+  }
+  for (const file of [product.runtimeMetadataFile, 'orca-runtime.json', product.profileLockFile]) {
+    const target = path.join(userDataPath, file)
+    try {
+      const stat = await lstat(target)
+      if (!stat.isFile() || stat.size > 64 * 1024) {
+        return null
+      }
+      const { pid } = JSON.parse(await readFile(target, 'utf8'))
+      if (!Number.isSafeInteger(pid) || pid <= 0) {
+        return null
+      }
+      pids.push(pid)
+    } catch (error) {
+      if (error.code !== 'ENOENT') {
+        return null
+      }
+    }
+  }
   return pids
 }
 
@@ -63,6 +81,9 @@ export async function reclaimDevWorktreeProfiles({
   isAlive = isProcessAlive,
   report = console.log
 } = {}) {
+  if (apply && !product.nativeLaunchEnabled) {
+    throw new Error('Profile deletion is disabled for Loupist AIE')
+  }
   const { commonDirectory, worktrees } = repository ?? (await localRepositoryWorktrees(repoRoot))
   const liveWorktrees = await Promise.all(worktrees.map(canonical))
   const result = { entries: 0, protected: 0 }
@@ -95,9 +116,10 @@ export async function reclaimDevWorktreeProfiles({
     ) {
       continue
     }
-    if ((await profileOwnerPids(profileDir)).some((pid) => isAlive(pid))) {
+    const owners = await profileOwnerPids(profileDir)
+    if (!owners || owners.some((pid) => isAlive(pid))) {
       result.protected += 1
-      report(`retained dev profile ${JSON.stringify(profileDir)} (a process still uses it)`)
+      report(`retained dev profile ${JSON.stringify(profileDir)} (possibly in use)`)
       continue
     }
     if (apply) {

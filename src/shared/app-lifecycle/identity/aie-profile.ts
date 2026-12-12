@@ -52,5 +52,14 @@ export function aieCliProfile(
   appData = aieAppData(process.platform, homedir(), env)
 ): string {
   const dev = env.ORCA_DEV_CLI_INVOCATION === '1' || env.ORCA_APP_EXECUTABLE_NEEDS_APP_ROOT === '1'
+  if (
+    env.LOUPIST_AIE_SERVER_DATA_PATH ||
+    env.ORCA_USER_DATA_PATH === join(appData, `${product.slug}-server`) ||
+    (env.LOUPIST_AIE_USER_DATA_PATH &&
+      env.ORCA_USER_DATA_PATH &&
+      env.LOUPIST_AIE_USER_DATA_PATH !== env.ORCA_USER_DATA_PATH)
+  ) {
+    throw new Error('Refusing inconsistent or server-only AIE CLI identity')
+  }
   return aieProfilePath(appData, dev ? 'dev' : 'desktop', env.LOUPIST_AIE_USER_DATA_PATH)
 }

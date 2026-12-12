@@ -69,7 +69,8 @@ export function getDevInstanceIdentity(
     }
   }
 
-  const repoRoot = cleanEnvValue(env.ORCA_DEV_REPO_ROOT)
+  // Truncating paths like display labels merges worktrees with a long shared prefix.
+  const repoRoot = env.ORCA_DEV_REPO_ROOT?.trim() || null
   const branch = cleanEnvValue(env.ORCA_DEV_BRANCH)
   const worktreeName =
     cleanEnvValue(env.ORCA_DEV_WORKTREE_NAME) ??

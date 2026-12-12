@@ -1,11 +1,13 @@
 import type { Plugin } from 'vite'
+import product from '../../src/shared/app-lifecycle/identity/aie-product.json'
+import { createAieDisabledEntry } from './aie-launch-refusal'
 import { createInheritedOrcaIdentityDropBanner } from './inherited-orca-identity-banner'
 
 const MAIN_RUNTIME_FILE_NAME = 'main-runtime.js'
 const MAIN_RUNTIME_MAP_FILE_NAME = `${MAIN_RUNTIME_FILE_NAME}.map`
 const MAIN_COMPILE_CACHE_DIRNAME = 'node-compile-cache'
 const GENERATE_COMPILE_CACHE_ENV = 'ORCA_GENERATE_COMPILE_CACHE'
-const MACOS_COMPILE_CACHE_APP_ID = 'com.stablyai.orca'
+const MACOS_COMPILE_CACHE_APP_ID = product.id
 
 /** Enable the shipped portable compile cache beside app.asar, or per-user cache on macOS, before requiring main-runtime.js. */
 export function createMainCompileCacheEnableBanner(): string {
@@ -69,6 +71,14 @@ export function createMainCjsEntryShimPlugin(): Plugin {
     generateBundle(_options, bundle) {
       const entry = bundle['index.js']
       if (!entry || entry.type !== 'chunk') {
+        return
+      }
+      const disabledEntry = createAieDisabledEntry()
+      if (disabledEntry) {
+        entry.code = disabledEntry
+        entry.map = null
+        delete bundle['index.js.map']
+        this.emitFile({ type: 'asset', fileName: MAIN_RUNTIME_FILE_NAME, source: disabledEntry })
         return
       }
       this.emitFile({

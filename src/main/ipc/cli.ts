@@ -1,7 +1,8 @@
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
 import type { CliInstallStatus } from '../../shared/cli/cli-install-types'
-import { CliInstaller } from '../cli/cli-installer'
+import { CliInstaller, unsupportedCliRegistration } from '../cli/cli-installer'
+import product from '../../shared/app-lifecycle/identity/aie-product.json'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
 import {
   forgetWslCliRegistration,
@@ -97,16 +98,35 @@ async function hydrateLocalShellPathForCli(force = false): Promise<void> {
 
 /** Status without the stale-AppImage repair, which would re-register the command. */
 export async function readLocalCliInstallStatus(): Promise<CliInstallStatus> {
+  if (!product.globalCliEnabled) {
+    return unsupportedCliRegistration()
+  }
   await hydrateLocalShellPathForCli()
   return new CliInstaller().getStatus()
 }
 
 export async function removeLocalCliRegistration(): Promise<CliInstallStatus> {
+  if (!product.globalCliEnabled) {
+    return unsupportedCliRegistration()
+  }
   await hydrateLocalShellPathForCli()
   return runLocalCliRegistrationOperation(() => new CliInstaller().remove())
 }
 
 export function registerCliHandlers(ipc: IpcHandleRegistrar = ipcMain): void {
+  if (!product.globalCliEnabled) {
+    for (const channel of [
+      'cli:getInstallStatus',
+      'cli:install',
+      'cli:remove',
+      'cli:getWslInstallStatus',
+      'cli:installWsl',
+      'cli:removeWsl'
+    ] as const) {
+      ipc.handle(channel, async () => unsupportedCliRegistration())
+    }
+    return
+  }
   let staleAppImageRepairAttempt: {
     promise: Promise<CliInstallStatus | null>
     retryAfter: number

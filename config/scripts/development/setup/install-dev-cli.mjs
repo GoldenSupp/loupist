@@ -1,9 +1,14 @@
 #!/usr/bin/env node
 import '../launch/aie-launch-check.mjs'
+import product from '../../../../src/shared/app-lifecycle/identity/aie-product.json' with { type: 'json' }
 // Symlink loupist-aie-dev into /usr/local/bin after build:cli for global dev access.
 import { existsSync, lstatSync, readlinkSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
+
+if (!product.globalCliEnabled) {
+  throw new Error('Global CLI registration is unavailable for Loupist AIE')
+}
 
 const scriptDir = import.meta.dirname
 const source = path.join(scriptDir, '../launch/orca-dev.mjs')

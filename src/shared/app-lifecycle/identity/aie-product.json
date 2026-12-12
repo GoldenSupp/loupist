@@ -2,6 +2,8 @@
   "name": "Loupist AIE",
   "id": "ai.loupist.aie",
   "slug": "loupist-aie",
+  "runtimeMetadataFile": "loupist-aie-runtime.json",
+  "profileLockFile": "loupist-aie.lock",
   "nativeLaunchEnabled": false,
   "globalCliEnabled": false,
   "updatesEnabled": false,

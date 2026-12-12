@@ -17,6 +17,30 @@ import { isAppImageStableLauncherReady } from './appimage/appimage-stable-launch
 import { CliPathRegistration } from './command-paths/cli-path-registration'
 import { removeLinuxBareOrcaDispatcher } from './launchers/linux-bare-orca-dispatcher'
 
+export function unsupportedCliRegistration(
+  platform = process.platform,
+  commandName = product.slug
+): CliInstallStatus {
+  return {
+    platform,
+    commandName,
+    commandPath: null,
+    pathDirectory: null,
+    pathConfigured: false,
+    launcherPath: null,
+    installMethod: null,
+    supported: false,
+    state: 'unsupported',
+    currentTarget: null,
+    unsupportedReason: product.globalCliEnabled
+      ? 'platform_not_supported'
+      : 'launch_mode_unavailable',
+    detail: product.globalCliEnabled
+      ? 'CLI registration is not implemented on this platform.'
+      : 'Global CLI registration is unavailable in this local Loupist AIE build.'
+  }
+}
+
 export class CliInstaller extends CliPathRegistration {
   isAppImageRegistrationOwnedBySibling(status: CliInstallStatus): boolean {
     if (
@@ -34,24 +58,7 @@ export class CliInstaller extends CliPathRegistration {
   async getStatus(): Promise<CliInstallStatus> {
     const defaultSpec = product.globalCliEnabled ? this.resolveInstallSpec() : null
     if (!defaultSpec) {
-      return {
-        platform: this.platform,
-        commandName: this.commandName,
-        commandPath: null,
-        pathDirectory: null,
-        pathConfigured: false,
-        launcherPath: null,
-        installMethod: null,
-        supported: false,
-        state: 'unsupported',
-        currentTarget: null,
-        unsupportedReason: product.globalCliEnabled
-          ? 'platform_not_supported'
-          : 'launch_mode_unavailable',
-        detail: product.globalCliEnabled
-          ? 'CLI registration is not implemented on this platform.'
-          : 'Global CLI registration is unavailable in this local Loupist AIE build.'
-      }
+      return unsupportedCliRegistration(this.platform, this.commandName)
     }
 
     const launcherPath = await this.resolveLauncherPath()

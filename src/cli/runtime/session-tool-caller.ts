@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { assertAieNativeLaunch } from '../../shared/app-lifecycle/launch/aie-native-launch'
 import { hasStructuredSessionMarker } from '../../shared/agent-launch/environment/structured-session-marker'
 import {
   CALLER_IDENTITY_ENV,
@@ -211,6 +212,7 @@ export async function adoptSessionToolCaller(
   env: NodeJS.ProcessEnv,
   trade: (token: string) => Promise<unknown>
 ): Promise<void> {
+  assertAieNativeLaunch()
   let token = env[ORCA_AGENT_SESSION_TOOL_TOKEN_ENV]?.trim()
   let matched: Record<string, unknown> | undefined
   const sharedProvider = env[ORCA_SHARED_TOOL_PROCESS_PROVIDER_ENV]?.trim()

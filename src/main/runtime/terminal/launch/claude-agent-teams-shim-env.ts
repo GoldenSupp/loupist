@@ -13,6 +13,7 @@ import {
   hasAppEnvironment
 } from '../../../../shared/app-lifecycle/app-environment'
 import { getOrcaCliCommandNameForPlatform } from '../../../../shared/cli/orca-cli-command-name'
+import product from '../../../../shared/app-lifecycle/identity/aie-product.json'
 import { getBundledLauncherPath } from '../../../cli/packaged-assets/bundled-cli-launcher-path'
 import { resolvePathEnvKey } from '../../../pty/environment/windows-path-segment-merge'
 
@@ -67,6 +68,9 @@ export async function buildClaudeAgentTeamsLaunchPlan(args: {
 export function resolveClaudeAgentTeamsShimBin(
   env: Record<string, string | undefined> = process.env
 ): string | null {
+  if (!product.nativeLaunchEnabled) {
+    return null
+  }
   // Windows environments may spell this key Path.
   const pathValue = env[resolvePathEnvKey(env, process.platform)]
   const rawOverride = env.ORCA_AGENT_TEAMS_SHIM_BIN

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import {
   chmodSync,
-  existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   renameSync,
@@ -65,8 +65,8 @@ export function isRuntimeStartingDevCliCommand(argv) {
 function writeExecutableFileAtomically(filePath, content) {
   const tempPath = `${filePath}.${process.pid}.${randomUUID()}.tmp`
   try {
-    writeFileSync(tempPath, content, { encoding: 'utf8', mode: 0o755 })
-    chmodSync(tempPath, 0o755)
+    writeFileSync(tempPath, content, { encoding: 'utf8', mode: 0o700, flag: 'wx' })
+    chmodSync(tempPath, 0o700)
     renameSync(tempPath, filePath)
   } catch (error) {
     rmSync(tempPath, { force: true })
@@ -78,54 +78,14 @@ function buildPosixDevCliWrapper({ userDataPath, electronExecutable, cliPath, la
   const cliCommandLine = launcherPath
     ? `export ORCA_CLI_COMMAND=${quotePosixShell(launcherPath)}\n`
     : ''
-  return `#!/usr/bin/env bash\nexport LOUPIST_AIE_USER_DATA_PATH=${quotePosixShell(userDataPath)}\nexport ORCA_USER_DATA_PATH=${quotePosixShell(userDataPath)}\nexport ORCA_DEV_CLI_INVOCATION=1\n${cliCommandLine}export ORCA_APP_EXECUTABLE=${quotePosixShell(electronExecutable)}\nexport ORCA_APP_EXECUTABLE_NEEDS_APP_ROOT=1\nexec node ${quotePosixShell(cliPath)} "$@"\n`
+  return `#!/bin/sh\nunset ORCA_PAIRING_CODE ORCA_REMOTE_PAIRING ORCA_ENVIRONMENT LOUPIST_AIE_OPEN_COMMAND LOUPIST_AIE_CLI_ELECTRON_EXECUTABLE NODE_OPTIONS NODE_PATH NODE_COMPILE_CACHE\nexport LOUPIST_AIE_USER_DATA_PATH=${quotePosixShell(userDataPath)}\nexport ORCA_USER_DATA_PATH=${quotePosixShell(userDataPath)}\nexport ORCA_DEV_CLI_INVOCATION=1\n${cliCommandLine}export ORCA_APP_EXECUTABLE=${quotePosixShell(electronExecutable)}\nexport ORCA_APP_EXECUTABLE_NEEDS_APP_ROOT=1\nexec ${quotePosixShell(process.execPath)} ${quotePosixShell(cliPath)} "$@"\n`
 }
 
-function refreshStalePosixDevShim(content, launcherPath) {
-  const isDevShim =
-    /^export ORCA_USER_DATA_PATH=/m.test(content) &&
-    (/^export ORCA_DEV_CLI_INVOCATION=1$/m.test(content) ||
-      content.includes('ELECTRON_RUN_AS_NODE=1 exec '))
-  if (!isDevShim) {
-    return null
+function checkDirectory(dir) {
+  const stat = lstatSync(dir, { throwIfNoEntry: false })
+  if (!path.isAbsolute(dir) || (stat && !stat.isDirectory())) {
+    throw new Error('Refusing a linked or invalid AIE CLI directory')
   }
-  const missing = []
-  if (!/^export ORCA_DEV_CLI_INVOCATION=1$/m.test(content)) {
-    missing.push('export ORCA_DEV_CLI_INVOCATION=1')
-  }
-  if (!/^export ORCA_CLI_COMMAND=/m.test(content)) {
-    missing.push(`export ORCA_CLI_COMMAND=${quotePosixShell(launcherPath)}`)
-  }
-  if (missing.length === 0) {
-    return null
-  }
-  // Insert right after the shebang/set line so multiline quoted values below are never split.
-  const anchor = /^(?:#![^\n]*\n(?:set -euo pipefail\n)?)/.exec(content)
-  if (!anchor) {
-    return null
-  }
-  const prefix = anchor[0]
-  return `${prefix}${missing.join('\n')}\n${content.slice(prefix.length)}`
-}
-
-export function ensurePosixDevCliReplayShim({ repoRoot, userDataPath, electronExecutable }) {
-  const shimPath = path.resolve(userDataPath, 'cli', 'bin', 'loupist-aie-dev')
-  if (!existsSync(shimPath)) {
-    mkdirSync(path.dirname(shimPath), { recursive: true })
-    const content = buildPosixDevCliWrapper({
-      userDataPath,
-      electronExecutable,
-      cliPath: path.join(repoRoot, 'out', 'cli', 'index.js'),
-      launcherPath: shimPath
-    })
-    writeExecutableFileAtomically(shimPath, content)
-    return shimPath
-  }
-  const refreshed = refreshStalePosixDevShim(readFileSync(shimPath, 'utf8'), shimPath)
-  if (refreshed !== null) {
-    writeExecutableFileAtomically(shimPath, refreshed)
-  }
-  return shimPath
 }
 
 export function prepareDevCliTerminalWrappers({
@@ -135,36 +95,39 @@ export function prepareDevCliTerminalWrappers({
   platform = process.platform,
   writeUserDataBin = true
 }) {
-  const binDir = path.join(repoRoot, 'out', 'bin')
-  const userDataBinDir = path.join(userDataPath, 'cli', 'bin')
   const cliPath = path.join(repoRoot, 'out', 'cli', 'index.js')
-  const targetDirs = writeUserDataBin ? [binDir, userDataBinDir] : [binDir]
-  for (const targetDir of targetDirs) {
-    mkdirSync(targetDir, { recursive: true })
+  const binDir = path.join(userDataPath, 'cli', 'bin')
+  for (const dir of [
+    repoRoot,
+    path.join(repoRoot, 'out'),
+    path.dirname(cliPath),
+    userDataPath,
+    path.dirname(binDir),
+    binDir
+  ]) {
+    checkDirectory(dir)
+  }
+  if (!lstatSync(cliPath, { throwIfNoEntry: false })?.isFile()) {
+    throw new Error('A compiled AIE CLI target is required')
   }
 
-  if (platform === 'win32') {
-    const wrapperContent = `@echo off\r\nsetlocal DisableDelayedExpansion\r\nset "ORCA_CLI_COMMAND=%~f0"\r\nset "LOUPIST_AIE_USER_DATA_PATH=${escapeWindowsBatchValue(userDataPath)}"\r\nset "ORCA_USER_DATA_PATH=${escapeWindowsBatchValue(userDataPath)}"\r\nset "ORCA_DEV_CLI_INVOCATION=1"\r\nset "ORCA_APP_EXECUTABLE=${escapeWindowsBatchValue(electronExecutable)}"\r\nset "ORCA_APP_EXECUTABLE_NEEDS_APP_ROOT=1"\r\nnode "${escapeWindowsBatchValue(cliPath)}" %*\r\n`
-    for (const targetDir of targetDirs) {
-      for (const commandName of ['loupist-aie-dev.cmd', 'loupist-aie.cmd']) {
-        writeFileSync(path.join(targetDir, commandName), wrapperContent, 'utf8')
-      }
-    }
-  } else {
-    for (const targetDir of targetDirs) {
-      for (const commandName of ['loupist-aie-dev', 'loupist-aie']) {
-        const wrapperPath = path.resolve(targetDir, commandName)
-        const wrapperContent = buildPosixDevCliWrapper({
-          userDataPath,
-          electronExecutable,
-          cliPath,
-          // Never inherit a launcher path from another application.
-          launcherPath: wrapperPath
-        })
-        writeExecutableFileAtomically(wrapperPath, wrapperContent)
-      }
-    }
+  const windows = platform === 'win32'
+  const launcherPath = path.join(binDir, windows ? 'loupist-aie-dev.cmd' : 'loupist-aie-dev')
+  const content = windows
+    ? `@echo off\r\nsetlocal DisableDelayedExpansion\r\nset "ORCA_PAIRING_CODE="\r\nset "ORCA_REMOTE_PAIRING="\r\nset "ORCA_ENVIRONMENT="\r\nset "LOUPIST_AIE_OPEN_COMMAND="\r\nset "LOUPIST_AIE_CLI_ELECTRON_EXECUTABLE="\r\nset "NODE_OPTIONS="\r\nset "NODE_PATH="\r\nset "NODE_COMPILE_CACHE="\r\nset "ORCA_CLI_COMMAND=${escapeWindowsBatchValue(launcherPath)}"\r\nset "LOUPIST_AIE_USER_DATA_PATH=${escapeWindowsBatchValue(userDataPath)}"\r\nset "ORCA_USER_DATA_PATH=${escapeWindowsBatchValue(userDataPath)}"\r\nset "ORCA_DEV_CLI_INVOCATION=1"\r\nset "ORCA_APP_EXECUTABLE=${escapeWindowsBatchValue(electronExecutable)}"\r\nset "ORCA_APP_EXECUTABLE_NEEDS_APP_ROOT=1"\r\n"${escapeWindowsBatchValue(process.execPath)}" "${escapeWindowsBatchValue(cliPath)}" %*\r\n`
+    : buildPosixDevCliWrapper({ userDataPath, electronExecutable, cliPath, launcherPath })
+  if (writeUserDataBin) {
+    mkdirSync(binDir, { recursive: true, mode: 0o700 })
+    writeExecutableFileAtomically(launcherPath, content)
+    writeExecutableFileAtomically(
+      path.join(binDir, windows ? 'loupist-aie.cmd' : 'loupist-aie'),
+      content
+    )
+  } else if (
+    !lstatSync(launcherPath, { throwIfNoEntry: false })?.isFile() ||
+    readFileSync(launcherPath, 'utf8') !== content
+  ) {
+    throw new Error('No matching profile-local AIE CLI launcher')
   }
-
-  return { binDir, userDataBinDir }
+  return { binDir, launcherPath }
 }

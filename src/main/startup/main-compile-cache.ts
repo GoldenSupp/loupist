@@ -4,7 +4,7 @@ import { lstat, lutimes, readdir, realpath, rm, writeFile } from 'node:fs/promis
 import module, { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { ORCA_APP_ID } from '../../shared/remote-runtime/orcad-distribution/local-build-compatibility'
+import product from '../../shared/app-lifecycle/identity/aie-product.json'
 import { enableLinearRegexpFallback } from './chromium-policy/linear-regexp-fallback'
 import { runAfterFirstWindowShown } from './main-window/first-window-deferral'
 
@@ -26,7 +26,7 @@ export function resolvePackagedMainCompileCacheDir(mainDir: string): string {
 }
 
 export function resolveMacMainCompileCacheRoot(homeDir: string = homedir()): string {
-  return join(homeDir, 'Library', 'Caches', ORCA_APP_ID, MAIN_COMPILE_CACHE_DIRNAME)
+  return join(homeDir, 'Library', 'Caches', product.id, MAIN_COMPILE_CACHE_DIRNAME)
 }
 
 function isSafeVersionSegment(version: string): boolean {
