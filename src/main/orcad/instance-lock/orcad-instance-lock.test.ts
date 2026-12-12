@@ -9,17 +9,23 @@ import {
   statSync,
   writeFileSync
 } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { tmpdir, uptime } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type * as NodeFs from 'node:fs'
 import type * as NodeFsPromises from 'node:fs/promises'
+import type * as NodeOs from 'node:os'
 import {
   acquireOrcadInstanceLock,
   ORCAD_LOCK_FILE_NAME,
   type OrcadInstanceLockHooks
 } from './orcad-instance-lock'
 import { readOrcadInstanceLockRecord, type OrcadLockRecord } from './orcad-instance-lock-record'
+
+vi.mock('node:os', async (importOriginal) => {
+  const os = await importOriginal<typeof NodeOs>()
+  return { ...os, uptime: vi.fn(os.uptime) }
+})
 
 // Inject a contender immediately after canonical-lock rename.
 const afterLockRename = vi.hoisted((): { next: (() => void) | null; failNext: boolean } => ({
@@ -31,13 +37,13 @@ vi.mock('node:fs', async (importOriginal) => {
   return {
     ...actual,
     renameSync: (from: NodeFs.PathLike, to: NodeFs.PathLike) => {
-      if (afterLockRename.failNext && String(from).endsWith('orcad.lock')) {
+      if (afterLockRename.failNext && String(from).endsWith(ORCAD_LOCK_FILE_NAME)) {
         afterLockRename.failNext = false
         throw Object.assign(new Error('EBUSY: resource busy'), { code: 'EBUSY' })
       }
       actual.renameSync(from, to)
       const contender = afterLockRename.next
-      if (contender && String(from).endsWith('orcad.lock')) {
+      if (contender && String(from).endsWith(ORCAD_LOCK_FILE_NAME)) {
         afterLockRename.next = null
         contender()
       }
@@ -102,6 +108,32 @@ afterEach(() => {
 })
 
 describe('acquireOrcadInstanceLock', () => {
+  it('preserves a crashed holder verbatim when boot evidence is unavailable, then retries', () => {
+    const root = makeRoot()
+    const lockPath = join(root, ORCAD_LOCK_FILE_NAME)
+    const previous = JSON.stringify(persistedRecord(), null, 2)
+    writeFileSync(lockPath, previous)
+    vi.mocked(uptime).mockImplementationOnce(() => {
+      throw Object.assign(new Error('uptime unavailable'), { code: 'EPERM' })
+    })
+    expect(() => acquireOrcadInstanceLock(root, hooks({ bootStartedAtMs: () => null }))).toThrow(
+      expect.objectContaining({ code: 'EPERM' })
+    )
+    expect(readFileSync(lockPath, 'utf8')).toBe(previous)
+    expect(readdirSync(root)).toEqual([ORCAD_LOCK_FILE_NAME])
+
+    const sameBoot = hooks({ bootStartedAtMs: () => Date.UTC(2025, 11, 31) })
+    const retry = acquireOrcadInstanceLock(root, sameBoot)
+    try {
+      expect(retry.previousUnexpectedExit).toMatchObject({ pid: 424242 })
+    } finally {
+      retry.release({ keepUnexpectedExit: true })
+    }
+    expect(readFileSync(lockPath, 'utf8')).toBe(previous)
+    acquireOrcadInstanceLock(root, sameBoot).release()
+    expect(readdirSync(root)).toEqual([])
+  })
+
   it('keeps a live holder whose ticks match though its btime-derived start time drifted', () => {
     const root = makeRoot()
     const incarnation = { linuxStartTicks: '1234', bootId: 'boot-a' }

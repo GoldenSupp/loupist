@@ -6,14 +6,16 @@ import type { OrcadLockRecord } from '../instance-lock/orcad-instance-lock-recor
 export function reclaimedUnexpectedExit(
   holder: OrcadLockRecord,
   self: Pick<OrcadLockRecord, 'bootId'>,
-  // Linux reads the kernel boot time; elsewhere the OS uptime gives it.
-  bootStartedAtMs: number = Date.now() - uptime() * 1000
+  bootStartedAtMs?: number
 ): OrcadUnexpectedExit | null {
+  if (holder.role === 'desktop') {
+    return null
+  }
   const sameBoot =
     holder.bootId && self.bootId
       ? holder.bootId === self.bootId
-      : Date.parse(holder.acquiredAt) >= bootStartedAtMs
-  return holder.role !== 'desktop' && sameBoot
+      : Date.parse(holder.acquiredAt) >= (bootStartedAtMs ?? Date.now() - uptime() * 1000)
+  return sameBoot
     ? { pid: holder.pid, version: holder.version, acquiredAt: holder.acquiredAt }
     : null
 }

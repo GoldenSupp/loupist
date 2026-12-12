@@ -184,7 +184,7 @@ export function formatBundleIdentity(stat: { size: number; mtimeMs: number } | n
   return stat ? `${stat.size}:${Math.trunc(stat.mtimeMs)}` : 'missing'
 }
 
-/** Match NSIS's current-user `$LOCALAPPDATA\Orca\install.lock` (config/nsis/orca-process-check.nsh). */
+/** Match NSIS's current-user `$LOCALAPPDATA\Loupist AIE\install.lock` (config/nsis/orca-process-check.nsh). */
 export function windowsLocalAppDataRoot(
   homeDir: string,
   env: NodeJS.ProcessEnv = process.env

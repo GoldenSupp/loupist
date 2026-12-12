@@ -14,7 +14,7 @@
 ; be closed", whose silent default quits before any file has been changed.
 ; A process this non-elevated installer cannot open (UAC-elevated, or another user's) is skipped,
 ; as the stock check skipped one whose path it could not read; the uninstaller's rollback still
-; guards the files it holds. Before scanning, the installer writes %LOCALAPPDATA%\Orca\install.lock
+; guards the files it holds. Before scanning, the installer writes %LOCALAPPDATA%\Loupist AIE\install.lock
 ; with its PID (removed in customInstall or on Quit) so a paired SSH orcad running an elevated
 ; Session 0 browser sidecar stops it and holds restart until the install completes. While the scan
 ; finds no openable process in $INSTDIR, a sharing-violation probe on Orca.exe waits out the
@@ -26,7 +26,7 @@
   !error "orca-process-check.nsh assumes a 32-bit NSIS (PROCESSENTRY32W is 556 bytes)"
 !endif
 
-; Sync %LOCALAPPDATA%\Orca\install.lock with windowsInstallLockPath() in
+; Sync %LOCALAPPDATA%\Loupist AIE\install.lock with windowsInstallLockPath() in
 ; src/shared/remote-runtime/serve-supervisor/serve-bundle-coordination.ts.
 !macro ORCA_WRITE_INSTALL_LOCK PID_REG
   Push $R4
@@ -35,9 +35,9 @@
   ${If} $installMode == "all"
     SetShellVarContext current
   ${EndIf}
-  CreateDirectory "$LOCALAPPDATA\Orca"
-  StrCpy $R5 "$LOCALAPPDATA\Orca\install.lock.${PID_REG}.tmp"
-  StrCpy $R6 "$LOCALAPPDATA\Orca\install.lock"
+  CreateDirectory "$LOCALAPPDATA\Loupist AIE"
+  StrCpy $R5 "$LOCALAPPDATA\Loupist AIE\install.lock.${PID_REG}.tmp"
+  StrCpy $R6 "$LOCALAPPDATA\Loupist AIE\install.lock"
   ClearErrors
   FileOpen $R4 "$R5" w
   ${IfNot} ${Errors}
@@ -66,7 +66,7 @@
   ${If} $installMode == "all"
     SetShellVarContext current
   ${EndIf}
-  Delete "$LOCALAPPDATA\Orca\install.lock"
+  Delete "$LOCALAPPDATA\Loupist AIE\install.lock"
   ClearErrors
   ${If} $installMode == "all"
     SetShellVarContext all

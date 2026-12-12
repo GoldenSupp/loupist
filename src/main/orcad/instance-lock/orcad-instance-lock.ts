@@ -266,8 +266,10 @@ export function acquireOrcadInstanceLock(
         'before starting another, or use a different ORCA_USER_DATA.'
     )
   }
+  // Uptime can be denied. Keep the prior record intact until boot evidence is available.
+  const previousUnexpectedExit = reclaimedUnexpectedExit(existing, record, self.bootStartedAtMs)
   reclaimAndPublish(lockPath, dataRoot, existingContents, publish, recoveryOwner)
-  return lockFor(reclaimedUnexpectedExit(existing, record, self.bootStartedAtMs), existingContents)
+  return lockFor(previousUnexpectedExit, existingContents)
 }
 
 function possiblyReusedPidError(
