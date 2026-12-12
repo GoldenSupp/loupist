@@ -70,7 +70,7 @@ function fixture() {
     sessionId: target.sessionId,
     check: () => {
       if (settings.revoked) {
-        throw Error('denied')
+        throw new Error('denied')
       }
       return settings
     },
@@ -78,7 +78,7 @@ function fixture() {
     submit: async (run, _body, admitting) => {
       admitting()
       sent.push(run)
-      throw Error('lost reply')
+      throw new Error('lost reply')
     },
     observe: async () =>
       journal && !settings.offline
@@ -88,11 +88,11 @@ function fixture() {
     interrupt: async (run, reserve) => {
       const observed = await host.observe(run)
       if (!observed) {
-        throw Error('not_cancellable')
+        throw new Error('not_cancellable')
       }
       reserve(await verifyTurn(run, observed))
       stops.push(run.binding.turnId)
-      throw Error('lost stop')
+      throw new Error('lost stop')
     }
   }
   const send = async (request: ExecutionRequest) => {
@@ -206,7 +206,7 @@ test('the durable reservation precedes the native handoff and survives loss befo
     } finally {
       other.close()
     }
-    throw Error('offline')
+    throw new Error('offline')
   }
   const receipt = await send(call)
   expect(reserved).toBe(true)

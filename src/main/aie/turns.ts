@@ -27,7 +27,7 @@ export function prepareTurn(call: Call, runId: string, epoch: string, fence: num
       : [
           call.input,
           'Return only a single JSON object in the final assistant message, without Markdown.',
-          'Set type to "aie.result", version to 1 and runId to "' + runId + '".',
+          `Set type to "aie.result", version to 1 and runId to "${runId}".`,
           'Set result to an object matching this JSON Schema.',
           JSON.stringify(call.schema)
         ].join('\n')

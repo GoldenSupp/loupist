@@ -44,7 +44,7 @@ function caller(ctx: RpcContext) {
 
 async function workspaceProject(ctx: RpcContext, workspaceId: string) {
   const workspace = await ctx.runtime.resolveTerminalWorkspaceLaunchScope(
-    'id:' + workspaceId,
+    `id:${workspaceId}`,
     undefined,
     { readOnly: true }
   )
@@ -97,7 +97,7 @@ export async function executeNative(ctx: RpcContext, request: ExecutionRequest) 
     viewerId: key('viewer', directory, identity),
     callerKey: identity
   }
-  const callerKey = 'aie:' + key('operation', owner(principal))
+  const callerKey = `aie:${key('operation', owner(principal))}`
   const check = () => {
     requireThat(
       caller(ctx) === identity &&

@@ -17,7 +17,7 @@ export function owner(p: Principal) {
 
 export function key(domain: string, ...parts: unknown[]) {
   return structuredAgentSessionDomainFingerprint({
-    domain: 'aie.v1.' + domain,
+    domain: `aie.v1.${domain}`,
     sessionId: '',
     fields: { parts }
   })
@@ -71,6 +71,6 @@ export function parseResult(
     }
     return values
   } catch {
-    return
+    return undefined
   }
 }

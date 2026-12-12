@@ -24,7 +24,7 @@ export const AIE_EXECUTION_METHODS = [
         ]
         const reason =
           error instanceof Error && safe.includes(error.message) ? error.message : 'unavailable'
-        throw new Error('AIE execution ' + reason)
+        throw new Error(`AIE execution ${reason}`)
       }
     }
   })

@@ -6,13 +6,11 @@ function spec(path: string, summary: string, flags: string[], destructive = fals
   return {
     path: path.split(' '),
     summary,
-    usage:
-      'orca ' +
-      path +
-      ' --workspace <id> --session <id> --json ' +
-      (path === 'execution run show'
+    usage: `orca ${path} --workspace <id> --session <id> --json ${
+      path === 'execution run show'
         ? '(--request-id <id> | --run <id>)'
-        : flags.map((flag) => '--' + flag + ' <value>').join(' ')),
+        : flags.map((flag) => `--${flag} <value>`).join(' ')
+    }`,
     allowedFlags: [...CLI_GLOBAL_FLAGS, ...values],
     valueFlags: values,
     destructive

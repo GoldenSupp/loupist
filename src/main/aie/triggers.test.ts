@@ -56,7 +56,7 @@ function fixture(changes: Partial<Rule> = {}) {
     program: async (_, a) => {
       actions.push(a)
       if (state.lost) {
-        throw Error('lost')
+        throw new Error('lost')
       }
       return 'settled'
     }
@@ -75,7 +75,7 @@ function fixture(changes: Partial<Rule> = {}) {
         seq,
         active,
         delivery: 'live',
-        occurrenceId: 'e' + seq,
+        occurrenceId: `e${seq}`,
         observedAt: seq,
         ...extra
       })
