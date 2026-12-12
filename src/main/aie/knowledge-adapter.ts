@@ -131,7 +131,12 @@ export function createKnowledgeSetup(store: Receipts, host: KnowledgeHost) {
         (!current.receipt || isDeepStrictEqual(current.receipt, committed)),
       'conflict'
     )
-    const saved = current.receipt ? current : ledger.transition(current, 'committed', committed)
+    let saved = current
+    if (!current.receipt) {
+      // Recording a recovered receipt is a write even if Rust already committed.
+      check(access, 'apply')
+      saved = ledger.transition(current, 'committed', committed)
+    }
     const scoped = { ...access, decision: saved }
     const head = snapshot.parse(call(scoped, { action: 'inspect', version: 1 }))
     requireThat(head.revision >= committed.revision, 'stale')

@@ -122,6 +122,15 @@ export function createKnowledgeHost(profile: KnowledgeProfile) {
       requireThat(value, 'denied')
       const permissions = live().permissions
       try {
+        if (action === 'apply') {
+          const { creator, input } = access.binding
+          const { vaultId, worldRef, lensRef } = input
+          const refs = { vaultId, worldRef, lensRef }
+          requireThat(
+            permissions.canRetain(structuredClone({ creator, refs, value })) === true,
+            'denied'
+          )
+        }
         requireThat(
           permissions.authorize(structuredClone(access), action, revision) === true,
           'denied'

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, expect, test } from 'vitest'
 import { type Decision, type Identity, KnowledgeFailure } from './knowledge-boundary'
 import { createKnowledgeHost, type KnowledgeNative, type KnowledgeProfile } from './knowledge-host'
+import { KnowledgeReceipts } from './knowledge-receipts'
 import { Receipts } from './receipts'
 
 const agent = {
@@ -63,6 +64,7 @@ function fixture() {
   const state = {
     connected: true,
     permitted: true,
+    loseApplyReply: false,
     withdrawAtRelease: false,
     releaseError: false,
     priorRestricted: false,
@@ -105,6 +107,9 @@ function fixture() {
             draftRevision: 1,
             revision: state.head,
             digest: 'e'.repeat(64)
+          }
+          if (state.loseApplyReply) {
+            throw new Error('lost reply')
           }
           return state.receipt
         }
@@ -166,6 +171,7 @@ function fixture() {
     host,
     state,
     session,
+    decision: () => new KnowledgeReceipts(receipts).read(reviewer, draftId).current,
     async stage() {
       expect(await host.port.stage(agent, input)).toEqual({ draftId })
       session.identity = reviewer
@@ -296,6 +302,41 @@ test('an old answer or withdrawn permission cannot confirm a retained review', a
   expect(state.confirmed).toEqual([])
   expect(state.held).toBe(0)
 })
+
+test.each(['use', 'retain', 'write'])(
+  'a lost Apply reply stays pending across reopen without %s authority',
+  async (withdrawn) => {
+    const { host, stage, session, state, reopen, decision } = fixture()
+    await stage()
+    state.loseApplyReply = true
+    await expect(host.requestDecision(draftId)).rejects.toThrow('unavailable')
+    const pending = decision()
+    expect(pending?.state).toBe('pending')
+    expect(pending?.receipt).toBeUndefined()
+    expect(state.head).toBe(1)
+
+    const initial = session.permissions
+    session.permissions = {
+      canUse: () => withdrawn !== 'use',
+      canRetain: () => withdrawn !== 'retain',
+      authorize: (_, action) => withdrawn !== 'write' || action !== 'apply'
+    }
+    await expect(host.recover(draftId)).rejects.toThrow('denied')
+    expect(decision()).toEqual(pending)
+    await expect(reopen().recover(draftId)).rejects.toThrow('denied')
+    expect(decision()).toEqual(pending)
+
+    session.permissions = initial
+    const result = { committedRevision: 1, headRevision: 1 }
+    expect(await reopen().recover(draftId)).toEqual(result)
+    expect(decision()).toEqual({ ...pending, state: 'committed', receipt: state.receipt })
+    session.permissions.canRetain = () => false
+    session.permissions.authorize = (_, action) => action !== 'apply'
+    expect(await reopen().recover(draftId)).toEqual(result)
+    expect(state.head).toBe(1)
+    expect(state.confirmed).toHaveLength(1)
+  }
+)
 
 test('revocation before final delivery withholds the result and preserves the committed receipt', async () => {
   const { host, state, session, stage, reopen } = fixture()
