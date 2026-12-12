@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { time } from '../../shared/rpc-contract/aie-execution-params'
 import { key } from './contract'
 import {
@@ -13,35 +14,40 @@ import {
 import { setupDraft } from './knowledge-setup'
 import type { Receipts } from './receipts'
 
-const references = setupDraft.pick({ vaultId: true, worldRef: true, lensRef: true })
+const references = lazyZodSchema(() =>
+  setupDraft.pick({ vaultId: true, worldRef: true, lensRef: true })
+)
 type References = z.infer<typeof references>
-const [off, fields] = resolution.shape.document.options
-const citation = fields.shape.pins.element
-const source = citation.shape.object.extend({ digest: citation.shape.digest })
-const pin = citation.extend({ binding: citation.shape.digest, grantEpoch: time.positive() })
-const definition = z
-  .strictObject({
-    world: source,
-    lens: source,
-    document: z.union([off, fields.extend({ pins: z.array(pin).max(16) })])
-  })
-  .refine(({ document }) => {
-    if (document.settings === 'off') {
-      return true
-    }
-    const { fields, view } = document.settings.fields
-    const names = new Set(fields.map((field) => field.id))
-    return (
-      names.size === fields.length &&
-      (!view || names.has(view.fieldId)) &&
-      fields.every(
-        ({ label }) => label.trim() && Buffer.byteLength(label) <= 256 && !/\p{Cc}/u.test(label)
-      ) &&
-      document.pins.every(
-        ({ selection }) => selection.start < selection.end && selection.end <= 256 * 1024
+
+const definition = lazyZodSchema(() => {
+  const [off, fields] = resolution.shape.document.options
+  const citation = fields.shape.pins.element
+  const source = citation.shape.object.extend({ digest: citation.shape.digest })
+  const pin = citation.extend({ binding: citation.shape.digest, grantEpoch: time.positive() })
+  return z
+    .strictObject({
+      world: source,
+      lens: source,
+      document: z.union([off, fields.extend({ pins: z.array(pin).max(16) })])
+    })
+    .refine(({ document }) => {
+      if (document.settings === 'off') {
+        return true
+      }
+      const { fields, view } = document.settings.fields
+      const names = new Set(fields.map((field) => field.id))
+      return (
+        names.size === fields.length &&
+        (!view || names.has(view.fieldId)) &&
+        fields.every(
+          ({ label }) => label.trim() && Buffer.byteLength(label) <= 256 && !/\p{Cc}/u.test(label)
+        ) &&
+        document.pins.every(
+          ({ selection }) => selection.start < selection.end && selection.end <= 256 * 1024
+        )
       )
-    )
-  })
+    })
+})
 
 export type KnowledgeDefinition = z.infer<typeof definition>
 type PermissionRequest = {

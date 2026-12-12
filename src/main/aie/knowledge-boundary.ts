@@ -1,99 +1,124 @@
 import { z } from 'zod'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { id, time } from '../../shared/rpc-contract/aie-execution-params'
 import type { Principal } from './contract'
 import { setupDraft } from './knowledge-setup'
 
-const digest = z.string().regex(/^[0-9a-f]{64}$/)
-const text = z.string().min(1)
-export const identity = z.strictObject({
-  principal: z.strictObject({
-    hostId: text,
-    projectId: text,
-    workspaceId: text,
-    viewerId: text,
-    callerKey: text
-  }),
-  ownerKind: z.enum(['project', 'standaloneBot']),
-  storeWorkspaceId: id,
-  sessionId: id,
-  epoch: text,
-  actor: z.enum(['agent', 'user'])
-})
+const digest = lazyZodSchema(() => z.string().regex(/^[0-9a-f]{64}$/))
+const text = lazyZodSchema(() => z.string().min(1))
+export const identity = lazyZodSchema(() =>
+  z.strictObject({
+    principal: z.strictObject({
+      hostId: text,
+      projectId: text,
+      workspaceId: text,
+      viewerId: text,
+      callerKey: text
+    }),
+    ownerKind: z.enum(['project', 'standaloneBot']),
+    storeWorkspaceId: id,
+    sessionId: id,
+    epoch: text,
+    actor: z.enum(['agent', 'user'])
+  })
+)
 export type Identity = z.infer<typeof identity>
 
-const fields = z.strictObject({
-  version: z.literal(1),
-  fields: z
-    .array(z.strictObject({ id, label: text, kind: z.enum(['text', 'integer', 'boolean']) }))
-    .min(1)
-    .max(64),
-  view: z.strictObject({ kind: z.literal('field'), fieldId: id }).nullable(),
-  operations: z.array(z.never())
-})
-const citation = z.strictObject({
-  object: z.strictObject({ sourceId: id, objectId: id, revision: id, representation: id }),
-  routeId: id,
-  digest,
-  selection: z.strictObject({ start: time, end: time.positive() }),
-  selectedDigest: digest
-})
-const document = z.union([
-  z.strictObject({ settings: z.literal('off'), pins: z.array(z.never()) }),
-  z.strictObject({ settings: z.strictObject({ fields }), pins: z.array(citation).max(16) })
-])
-const blank = z.strictObject({ settings: z.literal('blank'), pins: z.array(z.never()) })
-export const snapshot = z.strictObject({
-  revision: time,
-  state: z.union([
-    z.enum(['restricted', 'unsupported']),
-    z.strictObject({ available: z.union([blank, document]) })
+const fields = lazyZodSchema(() =>
+  z.strictObject({
+    version: z.literal(1),
+    fields: z
+      .array(z.strictObject({ id, label: text, kind: z.enum(['text', 'integer', 'boolean']) }))
+      .min(1)
+      .max(64),
+    view: z.strictObject({ kind: z.literal('field'), fieldId: id }).nullable(),
+    operations: z.array(z.never())
+  })
+)
+const citation = lazyZodSchema(() =>
+  z.strictObject({
+    object: z.strictObject({ sourceId: id, objectId: id, revision: id, representation: id }),
+    routeId: id,
+    digest,
+    selection: z.strictObject({ start: time, end: time.positive() }),
+    selectedDigest: digest
+  })
+)
+const document = lazyZodSchema(() =>
+  z.union([
+    z.strictObject({ settings: z.literal('off'), pins: z.array(z.never()) }),
+    z.strictObject({ settings: z.strictObject({ fields }), pins: z.array(citation).max(16) })
   ])
-})
-export const staged = z.strictObject({ draftId: id })
-export const draft = staged.extend({
-  base: time,
-  revision: time.positive(),
-  intent: z.literal(''),
-  questions: z.array(z.never()),
-  rollbackFrom: z.null(),
-  document
-})
-export const review = z.strictObject({ draft, before: snapshot, previewHash: digest })
-export const resolution = z.strictObject({ fingerprint: digest, document })
-export const binding = z.strictObject({
-  version: z.literal(1),
-  creator: identity,
-  input: setupDraft,
-  draftRevision: z.literal(1),
-  fingerprint: digest,
-  documentHash: digest
-})
+)
+const blank = lazyZodSchema(() =>
+  z.strictObject({ settings: z.literal('blank'), pins: z.array(z.never()) })
+)
+export const snapshot = lazyZodSchema(() =>
+  z.strictObject({
+    revision: time,
+    state: z.union([
+      z.enum(['restricted', 'unsupported']),
+      z.strictObject({ available: z.union([blank, document]) })
+    ])
+  })
+)
+export const staged = lazyZodSchema(() => z.strictObject({ draftId: id }))
+export const draft = lazyZodSchema(() =>
+  staged.extend({
+    base: time,
+    revision: time.positive(),
+    intent: z.literal(''),
+    questions: z.array(z.never()),
+    rollbackFrom: z.null(),
+    document
+  })
+)
+export const review = lazyZodSchema(() =>
+  z.strictObject({ draft, before: snapshot, previewHash: digest })
+)
+export const resolution = lazyZodSchema(() => z.strictObject({ fingerprint: digest, document }))
+export const binding = lazyZodSchema(() =>
+  z.strictObject({
+    version: z.literal(1),
+    creator: identity,
+    input: setupDraft,
+    draftRevision: z.literal(1),
+    fingerprint: digest,
+    documentHash: digest
+  })
+)
 export type Binding = z.infer<typeof binding>
 
-export const application = z.strictObject({
-  version: z.literal(1),
-  requestId: id,
-  draftId: id,
-  base: time,
-  previewHash: digest
-})
-export const receipt = z.strictObject({
-  requestId: id,
-  operation: z.literal('apply'),
-  digest,
-  draftId: id,
-  draftRevision: time.positive(),
-  revision: time.positive()
-})
-export const decision = z.strictObject({
-  user: identity,
-  bindingHash: digest,
-  apply: application,
-  draftRevision: time.positive(),
-  reviewHash: digest,
-  state: z.enum(['offered', 'declined', 'pending', 'retired', 'committed']),
-  receipt: receipt.optional()
-})
+export const application = lazyZodSchema(() =>
+  z.strictObject({
+    version: z.literal(1),
+    requestId: id,
+    draftId: id,
+    base: time,
+    previewHash: digest
+  })
+)
+export const receipt = lazyZodSchema(() =>
+  z.strictObject({
+    requestId: id,
+    operation: z.literal('apply'),
+    digest,
+    draftId: id,
+    draftRevision: time.positive(),
+    revision: time.positive()
+  })
+)
+export const decision = lazyZodSchema(() =>
+  z.strictObject({
+    user: identity,
+    bindingHash: digest,
+    apply: application,
+    draftRevision: time.positive(),
+    reviewHash: digest,
+    state: z.enum(['offered', 'declined', 'pending', 'retired', 'committed']),
+    receipt: receipt.optional()
+  })
+)
 export type Decision = z.infer<typeof decision>
 
 export type Call =

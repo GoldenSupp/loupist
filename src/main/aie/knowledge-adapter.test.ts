@@ -40,16 +40,26 @@ function fixture() {
     store.close()
     rmSync(dir, { recursive: true, force: true })
   })
-  const state = {
+  const state: {
+    allowed: boolean
+    sessionId: string
+    fingerprint: string
+    revision: number
+    head: number
+    failure: string
+    confirmations: string[]
+    pending: Decision['apply'] | undefined
+    committed: Decision['receipt']
+  } = {
     allowed: true,
     sessionId: 'session',
     fingerprint: 'a'.repeat(64),
     revision: 1,
     head: 0,
     failure: '',
-    confirmations: [] as string[],
-    pending: undefined as Decision['apply'] | undefined,
-    committed: undefined as Decision['receipt']
+    confirmations: [],
+    pending: undefined,
+    committed: undefined
   }
   const document = { settings: 'off' as const, pins: [] }
   const draft = () => ({

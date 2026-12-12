@@ -124,21 +124,22 @@ async function run() {
     const missing = join(directory, 'missing.node')
     const fallback = 'globalThis.fallbackRan=true; module.exports={knowledgeV1:()=>\'{"Ok":1}\'}'
     await writeFile(`${missing}.js`, fallback)
-    assert.throws(() => open({ addonPath: missing }), /unavailable/)
+    await assert.rejects(open({ addonPath: missing }), /unavailable/)
     await mkdir(missing)
     await writeFile(join(missing, 'index.js'), fallback)
-    assert.throws(() => open({ addonPath: missing }), /unavailable/)
+    await assert.rejects(open({ addonPath: missing }), /unavailable/)
     assert.equal(globalThis.fallbackRan, undefined)
-    assert.throws(() => open({ addonSha256: '0'.repeat(64) }), /unavailable/)
+    await assert.rejects(open({ addonSha256: '0'.repeat(64) }), /unavailable/)
     const invalid = join(directory, 'invalid.node')
     await writeFile(invalid, 'invalid')
-    assert.throws(() => open({ addonPath: invalid, addonSha256: hash('invalid') }), /unavailable/)
+    await assert.rejects(open({ addonPath: invalid, addonSha256: hash('invalid') }), /unavailable/)
   }
-  open().close()
+  const probe = await open()
+  probe.close()
   const module = createRequire(import.meta.url)(addonPath)
   const invoke = module.knowledgeV1
   module.knowledgeV1 = undefined
-  assert.throws(open, /unavailable/)
+  await assert.rejects(open(), /unavailable/)
   const events = []
   let previous
   module.knowledgeV1 = (raw) => {
@@ -170,11 +171,11 @@ async function run() {
     return result
   }
   for (fault of ['open', 'lostOpen']) {
-    assert.throws(open, /unavailable/)
+    await assert.rejects(open(), /unavailable/)
   }
   fault = undefined
-  let owner = open()
-  assert.throws(open, /unavailable/)
+  let owner = await open()
+  await assert.rejects(open(), /unavailable/)
   const scope = JSON.stringify({ hostId: 'local', owner: { project: 'fixture' } })
   const object = { sourceId: 'source', objectId: 'object', revision: 'r1', representation: 'text' }
   const key = JSON.stringify(['local', object])
@@ -394,12 +395,12 @@ async function run() {
       assert.throws(() => held.confirm(user, approval), /denied/)
       const lostReply = problem === 'close'
       assert.deepEqual(control({ op: 'count' }), lostReply ? { Err: 'unavailable' } : { Ok: 1 })
-      assert.throws(open, /unavailable/)
+      await assert.rejects(open(), /unavailable/)
       fault = undefined
       owner.close()
       assert.equal(owner.disposalPending, false)
       held.release()
-      owner = open()
+      owner = await open()
       const fresh = preview(id)
       assert.deepEqual(control({ op: 'close' }), { Ok: null })
       assert.equal(owner.retained(), 1)
@@ -411,17 +412,17 @@ async function run() {
     discarded.release()
     assert.throws(inspect, /unavailable/)
     fault = undefined
-    owner = openKnowledgeNative(options)
+    owner = await open()
     assert.equal(owner.retained(), 0)
     const old = preview(id)
     const oldRequest = previous
     owner.close()
     owner.close()
-    const different = openKnowledgeNative({ ...options, storePath: join(directory, 'other.db') })
+    const different = await open({ storePath: join(directory, 'other.db') })
     assert.deepEqual(JSON.parse(invoke(oldRequest)), { Err: 'unavailable' })
     assert.equal(different.retained(), 0)
     different.close()
-    owner = openKnowledgeNative(options)
+    owner = await open()
     assert.deepEqual(JSON.parse(invoke(oldRequest)), { Err: 'unavailable' })
     assert.throws(() => old.confirm(user, approval), /denied/)
     assert.equal(owner.retained(), 0)

@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { lstatSync, readFileSync, realpathSync } from 'node:fs'
+import { lstat, readFile, realpath } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { extname, isAbsolute } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
@@ -59,7 +59,7 @@ const pendingDisposals = new Set<() => void>()
 let loaded: { path: string; sha256: string; addon: unknown } | undefined
 
 // The owner supplies a protected canonical path, a trusted digest and a secured store path.
-export function openKnowledgeNative(options: Options) {
+export async function openKnowledgeNative(options: Options) {
   const { addonPath, addonSha256, storePath } = options
   if (
     isMainThread ||
@@ -71,14 +71,24 @@ export function openKnowledgeNative(options: Options) {
   }
   let addon: unknown
   try {
-    const file = lstatSync(addonPath)
+    const file = await lstat(addonPath, { bigint: true })
+    if (!file.isFile() || file.nlink !== 1n || (await realpath(addonPath)) !== addonPath) {
+      return unavailable()
+    }
+    const digest = createHash('sha256')
+      .update(await readFile(addonPath))
+      .digest('hex')
+    // Recheck identity after I/O, then keep cache validation and session open in the same turn.
+    const current = await lstat(addonPath, { bigint: true })
     const load = createRequire(addonPath)
     if (
-      !file.isFile() ||
-      file.nlink !== 1 ||
-      realpathSync.native(addonPath) !== addonPath ||
-      load.resolve(addonPath) !== addonPath ||
-      createHash('sha256').update(readFileSync(addonPath)).digest('hex') !== addonSha256
+      digest !== addonSha256 ||
+      !current.isFile() ||
+      current.nlink !== 1n ||
+      current.dev !== file.dev ||
+      current.ino !== file.ino ||
+      current.ctimeNs !== file.ctimeNs ||
+      load.resolve(addonPath) !== addonPath
     ) {
       return unavailable()
     }

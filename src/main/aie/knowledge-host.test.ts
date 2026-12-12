@@ -61,7 +61,19 @@ function fixture() {
     receipts.close()
     rmSync(dir, { recursive: true, force: true })
   })
-  const state = {
+  const state: {
+    connected: boolean
+    permitted: boolean
+    loseApplyReply: boolean
+    withdrawAtRelease: boolean
+    releaseError: boolean
+    priorRestricted: boolean
+    edited: boolean
+    confirmed: string[]
+    held: number
+    head: number
+    receipt: Decision['receipt']
+  } = {
     connected: true,
     permitted: true,
     loseApplyReply: false,
@@ -69,10 +81,10 @@ function fixture() {
     releaseError: false,
     priorRestricted: false,
     edited: false,
-    confirmed: [] as string[],
+    confirmed: [],
     held: 0,
     head: 0,
-    receipt: undefined as Decision['receipt']
+    receipt: undefined
   }
   const native: KnowledgeNative = {
     stage(actor, request, definition) {
