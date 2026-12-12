@@ -6,6 +6,7 @@ export const WORKER_THREAD_ENTRY_NAMES = [
   'agent-identity-worker-entry',
   'bots-db-worker-entry',
   'aie-receipts-worker-entry',
+  'asset-cache-worker-entry',
   'orchestration-reader-entry',
   'session-search-worker-entry',
   'journal-sql-worker-entry',

@@ -214,7 +214,7 @@ export class AssetCache {
           )
         )
       }
-      const values = await Promise.all(keys.map((key) => results.get(key)))
+      const values = await Promise.all(keys.map((key) => Promise.resolve(results.get(key))))
       return values.map((value, i): AssetLookup =>
         value && results.has(keys[i]) ? value : { status: 'pending', reason: 'superseded' }
       )
