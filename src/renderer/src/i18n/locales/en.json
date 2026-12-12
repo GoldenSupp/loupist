@@ -3207,7 +3207,6 @@
     "showStatusBar": "Show Status Bar",
     "showTasksButton": "Show Tasks Button",
     "showAutomationsButton": "Show Automations Button",
-    "showMobileButton": "Show Orca Mobile Button",
     "showTitlebarAppName": "Show Titlebar App Name",
     "view": "View",
     "reload": "Reload",
@@ -3332,7 +3331,6 @@
       "df1d56bf87": "The workspace shell hit an error.",
       "9e0b441a91": "Toggle right sidebar",
       "e81217c1b7": "Hide App Name",
-      "5096cbbc86": "Orca",
       "8b0b8eb54f": "Application menu",
       "caea5b51b9": "Restart now",
       "0a9e810705": "Changes won't be saved until restart. Your previous tabs are safe on disk.",
@@ -4481,8 +4479,6 @@
         "f000b2ff76": "No active worktree",
         "7a64b31991": "Local terminal creation is unavailable while a remote runtime is active",
         "ef223fbb6b": "A device tried to connect but is not paired",
-        "11992d0337": "If this was your phone or another Orca client, re-pair it from Settings → Mobile.",
-        "6573cfe955": "Open Mobile Settings",
         "unresolvedTerminalWorktreeOwner": "Terminal creation is unavailable because the worktree owner could not be resolved"
       },
       "useSettingsNavigationMetadata": {
@@ -10388,7 +10384,6 @@
         "AppearancePane": {
           "b707773a0d": "When enabled, closing the window keeps Loupist running in the system tray instead of quitting. On Linux, if a system tray host cannot be confirmed, the window is minimized instead.",
           "0cd9b8228f": "Choose the app icon shown in the Dock and window switcher.",
-          "61d842eca0": "Show the Orca Mobile shortcut in the sidebar. It remains available from Toolbox.",
           "dc29f3cc0d": "Sidebar",
           "ef89200c1f": "when not in a terminal pane.",
           "fd89b5487c": "Light",
@@ -10423,7 +10418,6 @@
           "3a5d06686d": "Status bar",
           "7be0027489": "Show automations button",
           "8063dd3b6b": "Titlebar app name",
-          "d2b4ddbea0": "Show Orca Mobile button",
           "657a7230a2": "IDE font",
           "95a5581f66": "Minimize to tray on close",
           "e90c5d745a": "Window & sidebar"
@@ -12482,14 +12476,10 @@
             "1f2880a9d5": "orca",
             "2cfb3420c0": "app icon",
             "e80c2af428": "Choose the app icon shown in the Dock and window switcher.",
-            "839fb1e3ed": "toolbox",
             "ac79fe4a04": "show",
             "648eeada79": "hide",
             "6cf5f54ce1": "button",
             "5bff6a2ef0": "sidebar",
-            "5e5b8878bf": "phone",
-            "74618577c7": "mobile",
-            "682293cadf": "Show the Orca Mobile button at the top of the left sidebar.",
             "4c920ab2d1": "schedule",
             "58f4e22fa2": "automation",
             "b186f3cefb": "automations",
@@ -12636,7 +12626,6 @@
             },
             "37e6b58b0e": "UI zoom",
             "931c53cd16": "Claude usage",
-            "1b404ee6ad": "Show Orca Mobile button",
             "183e6b8ef9": "ZCode usage",
             "d408ece868": "Minimize to tray on close",
             "585be839e9": "Gemini usage",
@@ -15165,15 +15154,12 @@
           "connected": "Connected",
           "reconnectRequired": "Your session expired. Sign in again to use cloud features.",
           "unavailable": "Orca sign-in is unavailable in this build.",
-          "signedOut": "Sign in to extend Orca with cloud features, including Artifacts and Orca Relay.",
           "checking": "Checking account status…",
           "account": "Orca account",
           "signOut": "Sign out",
           "signInAgain": "Sign in again",
           "signIn": "Sign in to Orca",
           "title": "Orca Account",
-          "description": "Share work instantly and reach your desktop from Orca Mobile wherever you are.",
-          "searchDescription": "Sign in or out of the account used by Artifacts and Orca Relay.",
           "managed": "Your team manages some Orca settings.",
           "deviceReportNamedViewers": "Owners and admins at {{teams}} can view reports from this device.",
           "deviceReportViewers": "Team owners and admins can view reports from this device.",
@@ -15182,8 +15168,6 @@
           "benefitsTitle": "Included with your account",
           "artifactsTitle": "Artifact sharing",
           "artifactsDescription": "Publish HTML and Markdown files, then manage every shared link from Orca.",
-          "relayTitle": "Orca Relay",
-          "relayDescription": "Connect Orca Mobile to this desktop across cellular or any Wi-Fi.",
           "skillsTitle": "Skill sharing",
           "skillsDescription": "Share one skill or a whole set behind an unlisted link, and install them on any machine you use.",
           "keywordAccount": "account",
@@ -15191,7 +15175,6 @@
           "keywordLogout": "logout",
           "keywordSignIn": "sign in",
           "keywordSignOut": "sign out",
-          "keywordRelay": "relay",
           "keywordCloud": "cloud",
           "mdmManaged": "Sign-in is required on this device by your organization."
         },
@@ -18303,7 +18286,6 @@
         "OnboardingFlow": {
           "1b5e182e9f": "Welcome to Loupist",
           "adaa0aa627": "Go to onboarding step {{value0}}: {{value1}}",
-          "a249f81538": "Orca",
           "277ba45540": "Loupist onboarding",
           "97c42cda00": "Install the GitHub CLI to:",
           "ae3b00ca82": "Set up GitHub tasks",
@@ -22133,13 +22115,9 @@
       "UnexpectedSignoutCard": {
         "9f2c1a4b7d": "You've been signed out",
         "3e8f5c2a91": "Dismiss",
-        "7b4d9e1f2a": "Sign in again as {{value0}} to restore Artifact sharing, Orca Relay, and skill sharing.",
-        "5a1c8d3e6f": "Sign in again to restore Artifact sharing, Orca Relay, and skill sharing.",
         "1f6b2c9d4e": "What you get back",
         "8d2e4f7a1b": "Artifact sharing",
         "2c9a5b6e8d": "Publish HTML and Markdown files and manage every shared link from Orca.",
-        "6e3f1a9c5b": "Orca Relay",
-        "4b7d2e8f1a": "Connect Orca Mobile to this desktop across cellular or any Wi-Fi.",
         "9a4c6b2d7e": "Skill sharing",
         "3d8e5f1b9c": "Share skills behind an unlisted link and install them on any machine you use.",
         "c5b3e8a17d": "Sign in to Orca"
@@ -34773,6 +34751,23 @@
   "web": {
     "runtime": {
       "pairServerFirst": "Pair this web client with an Orca server first."
+    }
+  },
+  "aie": {
+    "account": {
+      "signedOut": "Sign in to access cloud features.",
+      "searchDescription": "Sign in or out of your account.",
+      "restoreEmail": "Sign in again as {{value0}} to restore artifact and skill sharing.",
+      "restore": "Sign in again to restore artifact and skill sharing."
+    },
+    "settings": {
+      "account": {
+        "description": "Manage your account and sharing preferences."
+      }
+    },
+    "pairing": {
+      "repair": "If this was your client, pair it again in Settings → Remote Orca Servers.",
+      "openServers": "Open server settings"
     }
   }
 }

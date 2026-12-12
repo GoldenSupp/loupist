@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import nacl from 'tweetnacl'
 import type { WebSocket } from 'ws'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   encodeDeviceProofMessage,
   sanitizeDeviceLabel,
@@ -45,6 +45,24 @@ import {
   type MobileSocketTransportMetadata
 } from './mobile-socket-wiring'
 
+// Only legacy fixtures get a companion-capable DeviceRegistry. Static imports keep the fork's policy.
+let LegacyDeviceRegistry: typeof DeviceRegistry
+beforeAll(async () => {
+  vi.resetModules()
+  vi.doMock(
+    import('../../../../shared/app-lifecycle/identity/aie-product.json'),
+    async (original) => ({
+      default: { ...(await original()).default, mobileCompanionEnabled: true }
+    })
+  )
+  try {
+    LegacyDeviceRegistry = (await import('../server/pairing/device-registry')).DeviceRegistry
+  } finally {
+    vi.doUnmock('../../../../shared/app-lifecycle/identity/aie-product.json')
+    vi.resetModules()
+  }
+})
+
 class FakeSocket {
   readonly OPEN = 1
   readyState = this.OPEN
@@ -70,6 +88,14 @@ class FakeTransport implements MobileSocketTransport {
 }
 
 const desktop = generateKeyPair()
+
+const relay = (relayDeviceId: string): MobileSocketTransportMetadata => ({
+  transport: 'relay',
+  relayHostId: 'AbCdEf0123_-xyZ9',
+  relayDeviceId,
+  basisConnId: 'basis',
+  credentialKind: 'resume'
+})
 
 function sign(key: nacl.SignKeyPair, purpose: DeviceProofPurpose, transcriptHashB64: string) {
   const message = encodeDeviceProofMessage(purpose, Buffer.from(transcriptHashB64, 'base64'))
@@ -121,8 +147,12 @@ function harness(
   return { connect, ready, transport, wiring }
 }
 
-function freshRegistry(): DeviceRegistry {
-  return new DeviceRegistry(mkdtempSync(join(tmpdir(), 'orca-device-key-')))
+function authByKey(deviceId: string, key: nacl.SignKeyPair) {
+  return (hash: string) => ({ deviceId, deviceProofB64: sign(key, 'auth', hash) })
+}
+
+function freshRegistry(Registry = DeviceRegistry): DeviceRegistry {
+  return new Registry(mkdtempSync(join(tmpdir(), 'orca-device-key-')))
 }
 
 describe('device-key authentication (host)', () => {
@@ -137,16 +167,13 @@ describe('device-key authentication (host)', () => {
     'refreshes only its own generic mobile label (%s) monotonically without altering credentials',
     (label) => {
       const dir = mkdtempSync(join(tmpdir(), 'orca-device-label-'))
-      const registry = new DeviceRegistry(dir)
+      const registry = new LegacyDeviceRegistry(dir)
       const ticket = registry.addDevice(label, 'mobile')
       const key = nacl.sign.keyPair()
       const publicKey = Buffer.from(key.publicKey).toString('base64')
       const fork = registry.forkDeviceKey(ticket.deviceId, publicKey, label)
       const { connect } = harness(registry)
-      const keyed = connect((hash) => ({
-        deviceId: fork.deviceId,
-        deviceProofB64: sign(key, 'auth', hash)
-      }))
+      const keyed = connect(authByKey(fork.deviceId, key))
       const onPairedDevicesChanged = vi.fn()
       registry.setOnPairedDevicesChanged(onPairedDevicesChanged)
       const onMobileRegistered = vi.fn()
@@ -215,16 +242,13 @@ describe('device-key authentication (host)', () => {
   })
 
   it('preserves numeric custom mobile names and keeps runtime device-key rows non-refreshable', () => {
-    const registry = freshRegistry()
+    const registry = freshRegistry(LegacyDeviceRegistry)
     const mobileOffer = registry.addDevice('Mobile 2', 'mobile')
     const mobileKey = nacl.sign.keyPair()
     const mobilePub = Buffer.from(mobileKey.publicKey).toString('base64')
     const mobileFork = registry.forkDeviceKey(mobileOffer.deviceId, mobilePub, 'Mobile 2')
     const { connect } = harness(registry)
-    const keyedMobile = connect((hash) => ({
-      deviceId: mobileFork.deviceId,
-      deviceProofB64: sign(mobileKey, 'auth', hash)
-    }))
+    const keyedMobile = connect(authByKey(mobileFork.deviceId, mobileKey))
     registerSocketDeviceKey(registry, keyedMobile.socket!, {
       devicePublicKeyB64: mobilePub,
       deviceProofB64: sign(mobileKey, 'register', keyedMobile.transcriptHashB64),
@@ -240,10 +264,7 @@ describe('device-key authentication (host)', () => {
       runtimePub,
       'Mobile 10/28/2026'
     )
-    const keyedRuntime = connect((hash) => ({
-      deviceId: runtimeFork.deviceId,
-      deviceProofB64: sign(runtimeKey, 'auth', hash)
-    }))
+    const keyedRuntime = connect(authByKey(runtimeFork.deviceId, runtimeKey))
     expect(() =>
       registerSocketDeviceKey(registry, keyedRuntime.socket!, {
         devicePublicKeyB64: runtimePub,
@@ -265,7 +286,13 @@ describe('device-key authentication (host)', () => {
       lastSeenAt: 2
     }
     writeFileSync(join(dir, DEVICE_REGISTRY_FILENAME), JSON.stringify([legacy]))
-    const registry = new DeviceRegistry(dir)
+    const registry = new LegacyDeviceRegistry(dir)
+    const forkHost = harness(new DeviceRegistry(dir))
+    expect(forkHost.connect(() => ({ deviceToken: legacy.token })).reply).toEqual({
+      type: 'e2ee_error',
+      error: { code: 'unauthorized' }
+    })
+    expect(forkHost.ready).toEqual([])
     const { connect } = harness(registry)
 
     const migrating = connect(() => ({ deviceToken: legacy.token }))
@@ -287,10 +314,7 @@ describe('device-key authentication (host)', () => {
     })
     expect(registry.getDevice(forked.deviceId)?.token).toBeUndefined()
 
-    const keyed = connect((hash) => ({
-      deviceId: forked.deviceId,
-      deviceProofB64: sign(key, 'auth', hash)
-    }))
+    const keyed = connect(authByKey(forked.deviceId, key))
     expect(keyed.reply).toMatchObject({ type: 'e2ee_authenticated' })
     expect(keyed.socket?.device).toMatchObject({
       deviceId: forked.deviceId,
@@ -310,12 +334,9 @@ describe('device-key authentication (host)', () => {
     expect(otherFork.deviceId).not.toBe(forked.deviceId)
 
     registry.rotatePendingDevice('New QR', 'mobile')
-    expect(
-      connect((keyedHash) => ({
-        deviceId: forked.deviceId,
-        deviceProofB64: sign(key, 'auth', keyedHash)
-      })).reply
-    ).toMatchObject({ type: 'e2ee_authenticated' })
+    expect(connect(authByKey(forked.deviceId, key)).reply).toMatchObject({
+      type: 'e2ee_authenticated'
+    })
     expect(registry.validateToken(legacy.token)?.deviceId).toBe(legacy.deviceId)
   })
 
@@ -331,10 +352,7 @@ describe('device-key authentication (host)', () => {
     })
     expect(registry.validateToken(ticket.token)?.deviceId).toBe(ticket.deviceId)
 
-    const keyed = connect((hash) => ({
-      deviceId: forked.deviceId,
-      deviceProofB64: sign(key, 'auth', hash)
-    }))
+    const keyed = connect(authByKey(forked.deviceId, key))
     expect(keyed.reply).toMatchObject({ type: 'e2ee_authenticated' })
     expect(registry.validateToken(ticket.token)).toBeNull()
     expect(connect(() => ({ deviceToken: ticket.token })).reply).not.toMatchObject({
@@ -344,7 +362,7 @@ describe('device-key authentication (host)', () => {
 
   it('refuses a keyed row presented with a token, a replayed proof and a wrong-purpose proof', () => {
     const registry = freshRegistry()
-    const legacy = registry.addDevice('Phone', 'mobile')
+    const legacy = registry.addDevice('Laptop', 'runtime')
     const { connect } = harness(registry)
     const migrating = connect(() => ({ deviceToken: legacy.token }))
     const key = nacl.sign.keyPair()
@@ -360,10 +378,7 @@ describe('device-key authentication (host)', () => {
       deviceProofB64: sign(key, 'register', migrating.transcriptHashB64)
     })
 
-    const first = connect((hash) => ({
-      deviceId: forked.deviceId,
-      deviceProofB64: sign(key, 'auth', hash)
-    }))
+    const first = connect(authByKey(forked.deviceId, key))
     expect(first.reply).toMatchObject({ type: 'e2ee_authenticated' })
     const replayedProof = sign(key, 'auth', first.transcriptHashB64)
     const replay = connect(() => ({ deviceId: forked.deviceId, deviceProofB64: replayedProof }))
@@ -380,21 +395,14 @@ describe('device-key authentication (host)', () => {
 
   it("accepts a fork over its token row's Relay binding and refuses other bindings without a revocation verdict", () => {
     const registry = freshRegistry()
-    const legacy = registry.addDevice('Phone', 'mobile')
-    const stranger = registry.addDevice('Other phone', 'mobile')
+    const legacy = registry.addDevice('Laptop', 'runtime')
+    const stranger = registry.addDevice('Other laptop', 'runtime')
     const key = nacl.sign.keyPair()
     const forked = registry.forkDeviceKey(
       legacy.deviceId,
       Buffer.from(key.publicKey).toString('base64'),
-      'Phone'
+      'Laptop key'
     )
-    const relay = (relayDeviceId: string): MobileSocketTransportMetadata => ({
-      transport: 'relay',
-      relayHostId: 'AbCdEf0123_-xyZ9',
-      relayDeviceId,
-      basisConnId: 'basis',
-      credentialKind: 'resume'
-    })
     const keyAuth = (hash: string) => ({
       deviceId: forked.deviceId,
       deviceProofB64: sign(key, 'auth', hash)
@@ -417,13 +425,6 @@ describe('device-key authentication (host)', () => {
   })
 
   describe('a teammate’s share device', () => {
-    const relay = (relayDeviceId: string): MobileSocketTransportMetadata => ({
-      transport: 'relay',
-      relayHostId: 'AbCdEf0123_-xyZ9',
-      relayDeviceId,
-      basisConnId: 'basis',
-      credentialKind: 'resume'
-    })
     const sharedWithAlice = (): Pick<Bot, 'id' | 'shares'>[] => [
       {
         id: 'bot-1',
@@ -529,10 +530,7 @@ describe('device-key authentication (host)', () => {
       const view = connect(viewing({ accountId: 'acct-bob' }))
       expect(view.reply).toMatchObject({ type: 'e2ee_authenticated' })
       expect(view.socket?.device.teammateView).toEqual({ accountId: 'acct-bob' })
-      const own = connect((hash) => ({
-        deviceId: device.deviceId,
-        deviceProofB64: sign(key, 'auth', hash)
-      }))
+      const own = connect(authByKey(device.deviceId, key))
       expect(own.socket?.device.teammateView).toBeUndefined()
       for (const malformed of [{ accountId: '' }, { accountId: 'a', extra: 1 }, 'acct-bob', null]) {
         expect(connect(viewing(malformed)).reply).toEqual({
@@ -564,7 +562,7 @@ describe('device-key authentication (host)', () => {
 
     it('lets the owner’s own paired devices name a teammate’s workspace with its agent, and no one else', async () => {
       const dir = mkdtempSync(join(tmpdir(), 'orca-owner-view-'))
-      const registry = new DeviceRegistry(dir)
+      const registry = new LegacyDeviceRegistry(dir)
       const shares = shareStore(dir, sharedWithAlice)
       const { connect } = harness(registry, undefined, shares)
       const bobs = { accountId: 'acct-bob', botId: 'bot-1' }
@@ -723,17 +721,14 @@ describe('device-key authentication (host)', () => {
       writeFileSync(join(dir, BOT_SHARE_DEVICES_FILENAME), JSON.stringify({ v: 1, devices: [row] }))
       const registry = new DeviceRegistry(dir)
       const { connect } = harness(registry, undefined, shareStore(dir, sharedWithAlice))
-      const refused = connect((hash) => ({
-        deviceId: row.deviceId,
-        deviceProofB64: sign(key, 'auth', hash)
-      }))
+      const refused = connect(authByKey(row.deviceId, key))
       expect(refused.reply).toEqual({ type: 'e2ee_error', error: { code: 'registry_unavailable' } })
       expect(refused.socket).toBeUndefined()
     })
   })
 
   it('hides a superseded mobile token anchor and cascades revocation only when its last mobile fork is revoked', async () => {
-    const registry = freshRegistry()
+    const registry = freshRegistry(LegacyDeviceRegistry)
     const legacy = registry.addDevice('Mobile Device', 'mobile')
     expect(harness(registry).connect(() => ({ deviceToken: legacy.token })).reply).toMatchObject({
       type: 'e2ee_authenticated'
@@ -824,7 +819,7 @@ describe('device-key authentication (host)', () => {
   })
 
   it('keeps a still-authorized bearer anchor in the delegated relay roster until its ticket is retired on keyed sign-in', () => {
-    const registry = freshRegistry()
+    const registry = freshRegistry(LegacyDeviceRegistry)
     const legacy = registry.addDevice('Mobile Device', 'mobile')
     expect(harness(registry).connect(() => ({ deviceToken: legacy.token })).reply).toMatchObject({
       type: 'e2ee_authenticated'
@@ -860,10 +855,7 @@ describe('device-key authentication (host)', () => {
     expect(pairing.relayedKeys()).toEqual([fork.deviceId, legacy.deviceId].sort())
 
     // Once the phone reconnects with its device key, the single-use ticket anchor retires and leaves the roster.
-    const keyed = harness(registry).connect((hash) => ({
-      deviceId: fork.deviceId,
-      deviceProofB64: sign(key, 'auth', hash)
-    }))
+    const keyed = harness(registry).connect(authByKey(fork.deviceId, key))
     expect(keyed.reply).toMatchObject({ type: 'e2ee_authenticated' })
     expect(registry.getDevice(legacy.deviceId)?.bearerRetired).toBe(true)
     expect(pairing.relayedKeys()).toEqual([fork.deviceId])

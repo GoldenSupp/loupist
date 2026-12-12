@@ -2212,7 +2212,6 @@
     "showStatusBar": "显示状态栏",
     "showTasksButton": "显示任务按钮",
     "showAutomationsButton": "显示自动化按钮",
-    "showMobileButton": "显示 Orca Mobile 按钮",
     "showTitlebarAppName": "显示标题栏应用名称",
     "view": "查看",
     "reload": "重新加载",
@@ -2337,7 +2336,6 @@
       "df1d56bf87": "工作区界面遇到错误",
       "9e0b441a91": "切换右侧边栏",
       "e81217c1b7": "隐藏应用名称",
-      "5096cbbc86": "Orca",
       "8b0b8eb54f": "应用菜单",
       "caea5b51b9": "立即重启",
       "0a9e810705": "重新启动之前不会保存更改，你以前的选项卡在磁盘上是安全的",
@@ -3485,8 +3483,6 @@
         "f000b2ff76": "没有活动的工作树",
         "7a64b31991": "当远程运行时处于活动状态时，本地终端创建不可用",
         "ef223fbb6b": "有设备尝试连接但未配对",
-        "11992d0337": "如果这是你的手机或其他 Orca 客户端，请从设置 → 移动端重新配对",
-        "6573cfe955": "打开移动端设置",
         "unresolvedTerminalWorktreeOwner": "由于无法解析工作树所有者，终端创建不可用",
         "unsent_notes_close_canceled": "浏览器标签页 {{value0}} 有未发送的注释，用户选择保持其打开"
       },
@@ -9362,7 +9358,6 @@
         },
         "AppearancePane": {
           "0cd9b8228f": "选择程序坞和窗口切换器中显示的应用程序图标",
-          "61d842eca0": "在侧边栏中显示 Orca 手机端 快捷方式，它仍然可以从工具箱中获取",
           "dc29f3cc0d": "侧边栏",
           "ef89200c1f": "当不在终端窗格中时",
           "fd89b5487c": "浅色",
@@ -9398,7 +9393,6 @@
           "3a5d06686d": "状态栏",
           "7be0027489": "显示自动化按钮",
           "8063dd3b6b": "标题栏应用程序名称",
-          "d2b4ddbea0": "显示 Orca 手机端按钮",
           "657a7230a2": "IDE字体",
           "95a5581f66": "关闭时最小化到托盘",
           "e90c5d745a": "窗口和侧边栏"
@@ -11407,14 +11401,10 @@
             "1f2880a9d5": "orca",
             "2cfb3420c0": "应用程序图标",
             "e80c2af428": "选择程序坞和窗口切换器中显示的应用程序图标",
-            "839fb1e3ed": "工具箱",
             "ac79fe4a04": "显示",
             "648eeada79": "隐藏",
             "6cf5f54ce1": "按钮",
             "5bff6a2ef0": "侧边栏",
-            "5e5b8878bf": "手机",
-            "74618577c7": "移动端",
-            "682293cadf": "在左侧边栏顶部显示 Orca 手机端按钮",
             "4c920ab2d1": "日程",
             "58f4e22fa2": "自动化",
             "b186f3cefb": "自动化",
@@ -11552,7 +11542,6 @@
             "matchTerminal": "匹配终端",
             "37e6b58b0e": "用户界面缩放",
             "931c53cd16": "Claude 使用情况",
-            "1b404ee6ad": "显示 Orca 手机端按钮",
             "183e6b8ef9": "Z代码使用",
             "d408ece868": "关闭时最小化到托盘",
             "585be839e9": "Gemini 使用情况",
@@ -14240,15 +14229,12 @@
           "connected": "已连接",
           "reconnectRequired": "会话已过期，请重新登录以使用云功能",
           "unavailable": "此构建不支持 Orca 登录",
-          "signedOut": "登录以启用 Orca 云功能，包括产物和 Orca Relay",
           "checking": "正在检查账户状态…",
           "account": "Orca 账户",
           "signOut": "退出登录",
           "signInAgain": "重新登录",
           "signIn": "登录 Orca",
           "title": "Orca 账户",
-          "description": "即时分享工作，并随时通过 Orca Mobile 访问桌面",
-          "searchDescription": "登录或退出产物和 Orca Relay 使用的账户",
           "managed": "你的团队管理着部分 Orca 设置",
           "deviceReportNamedViewers": "{{teams}} 的所有者和管理员可以查看此设备的报告",
           "deviceReportViewers": "团队所有者和管理员可以查看此设备的报告",
@@ -14257,8 +14243,6 @@
           "benefitsTitle": "账户已包含",
           "artifactsTitle": "产物分享",
           "artifactsDescription": "发布 HTML 和 Markdown 文件，然后在 Orca 中管理所有分享链接",
-          "relayTitle": "Orca Relay",
-          "relayDescription": "通过蜂窝网络或任意 Wi-Fi 将 Orca Mobile 连接到此桌面",
           "skillsTitle": "技能分享",
           "skillsDescription": "通过非公开链接分享单个技能或整套技能，并在你使用的任何设备上安装",
           "keywordAccount": "账户",
@@ -14266,7 +14250,6 @@
           "keywordLogout": "退出登录",
           "keywordSignIn": "登录",
           "keywordSignOut": "退出登录",
-          "keywordRelay": "中继",
           "keywordCloud": "云",
           "mdmManaged": "你的组织要求在此设备上登录。"
         },
@@ -17293,7 +17276,6 @@
         "OnboardingFlow": {
           "1b5e182e9f": "欢迎使用 Loupist",
           "adaa0aa627": "前往入门步骤 {{value0}}：{{value1}}",
-          "a249f81538": "Orca",
           "277ba45540": "Loupist 入门引导",
           "97c42cda00": "安装 GitHub CLI 以：",
           "ae3b00ca82": "设置 GitHub 任务",
@@ -21138,13 +21120,9 @@
       "UnexpectedSignoutCard": {
         "9f2c1a4b7d": "你已退出登录",
         "3e8f5c2a91": "关闭",
-        "7b4d9e1f2a": "以 {{value0}} 重新登录以恢复产物分享、Orca Relay 和技能分享",
-        "5a1c8d3e6f": "重新登录以恢复产物分享、Orca Relay 和技能分享",
         "1f6b2c9d4e": "重新登录后可用",
         "8d2e4f7a1b": "产物分享",
         "2c9a5b6e8d": "发布 HTML 和 Markdown 文件，并在 Orca 中管理所有分享链接",
-        "6e3f1a9c5b": "Orca Relay",
-        "4b7d2e8f1a": "通过蜂窝网络或任意 Wi-Fi 将 Orca Mobile 连接到此桌面",
         "9a4c6b2d7e": "技能分享",
         "3d8e5f1b9c": "通过非公开链接分享技能，并在你使用的任何计算机上安装",
         "c5b3e8a17d": "登录 Orca"
@@ -34765,6 +34743,23 @@
       "computerNotConnected": "运行此 WSL 主机的电脑未连接。请重新连接后重试。",
       "updateFromHostComputer": "请在运行此 WSL 主机的电脑上通过 Orca 更新它。",
       "machineCantReach": "{{machine}} 目前无法访问此 WSL 主机。如果它已停止，请在 {{machine}} 的 Orca 中启动它，然后重试。"
+    }
+  },
+  "aie": {
+    "account": {
+      "signedOut": "登录以使用云功能。",
+      "searchDescription": "登录或退出账号。",
+      "restoreEmail": "请以 {{value0}} 的身份重新登录，以恢复产物和技能分享。",
+      "restore": "请重新登录以恢复产物和技能分享。"
+    },
+    "settings": {
+      "account": {
+        "description": "管理账号和分享偏好设置。"
+      }
+    },
+    "pairing": {
+      "repair": "如果这是你的客户端，请在设置 → 远程 Orca 服务器中重新配对。",
+      "openServers": "打开服务器设置"
     }
   }
 }

@@ -1,22 +1,16 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import type * as os from 'node:os'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
-const home = vi.hoisted(() => ({ dir: '' }))
-vi.mock('node:os', async (actual) => ({
-  ...(await actual<typeof os>()),
-  homedir: () => home.dir
-}))
-
-const {
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { installFakeAppEnvironment } from '../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
+import { initDataPath } from '../persistence/loading-store/user-data-path'
+import {
   removeGoogleAccount,
   resolveGoogleDefaultAccount,
   saveGoogleAccount,
   saveGoogleDefaultAccount
-} = await import('./google-credential-store')
-const { resolveGoogleAccount } = await import('./google-api-client')
+} from './google-credential-store'
+import { resolveGoogleAccount } from './google-api-client'
 
 async function connect(email: string, connectedAt: number): Promise<void> {
   await saveGoogleAccount({
@@ -32,12 +26,18 @@ async function connect(email: string, connectedAt: number): Promise<void> {
   })
 }
 
+let profile: string
+
 beforeEach(() => {
-  home.dir = mkdtempSync(join(tmpdir(), 'google-default-account-'))
+  profile = mkdtempSync(join(tmpdir(), 'google-default-account-'))
+  installFakeAppEnvironment({ getPath: () => profile })
+  initDataPath()
 })
 
 afterEach(() => {
-  rmSync(home.dir, { recursive: true, force: true })
+  installFakeAppEnvironment()
+  initDataPath()
+  rmSync(profile, { recursive: true, force: true })
 })
 
 describe('the Google account used without --account', () => {
@@ -89,7 +89,7 @@ describe('the Google account used without --account', () => {
     await connect('a@acme.com', 1_000)
     await connect('b@acme.com', 2_000)
     await saveGoogleDefaultAccount('b@acme.com')
-    const path = join(home.dir, '.orca', 'google', 'default-account.enc')
+    const path = join(profile, 'credentials', 'google', 'default-account.enc')
     writeFileSync(path, bytes)
     await expect(resolveGoogleAccount(undefined)).rejects.toThrow(
       "Couldn't read this computer's default Google account"
@@ -110,8 +110,8 @@ describe('the Google account used without --account', () => {
     await connect('b@acme.com', 2_000)
     await saveGoogleDefaultAccount('b@acme.com')
     const accountFile = join(
-      home.dir,
-      '.orca',
+      profile,
+      'credentials',
       'google',
       'accounts',
       `${Buffer.from('b@acme.com').toString('base64url')}.enc`

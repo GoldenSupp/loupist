@@ -1,4 +1,4 @@
-import { inCredentialFileOrder } from '../../credentials/credential-file-io'
+import { inAieCredentialOrder } from '../../credentials/aie-credential-root'
 import { unlink } from 'node:fs/promises'
 import { writeEncryptedCredential } from '../../credentials/integration-credential-file'
 import {
@@ -7,11 +7,7 @@ import {
   ensureWorkspaceTokenDir,
   getWorkspaceTokenPath
 } from './linear-credential-paths'
-import {
-  clearLegacyViewerOnDisk,
-  forgetLegacyViewer,
-  resetLegacyViewerCache
-} from './linear-legacy-viewer-store'
+import { clearLegacyViewerOnDisk, forgetLegacyViewer } from './linear-legacy-viewer-store'
 import { emptyWorkspaceFile } from './linear-workspace-record'
 import {
   getWorkspaceFile,
@@ -30,7 +26,7 @@ import { refreshLinearLogin, refreshLinearLoginIfDue } from './linear-login-refr
 import type { SecretAtRestProtection } from '../../../shared/secure-storage/secret-at-rest-protection'
 
 export async function saveWorkspaceToken(workspaceId: string, apiKey: string): Promise<void> {
-  return inCredentialFileOrder(`${getWorkspaceTokenPath(workspaceId)}.mutation`, async () => {
+  return inAieCredentialOrder(`${getWorkspaceTokenPath(workspaceId)}.mutation`, async () => {
     await ensureOrcaDir()
     if (workspaceId !== LEGACY_WORKSPACE_ID) {
       await ensureWorkspaceTokenDir()
@@ -91,7 +87,7 @@ export async function getWorkspaceTokenProtection(
 }
 
 export async function clearTokenFile(workspaceId: string): Promise<void> {
-  return inCredentialFileOrder(`${getWorkspaceTokenPath(workspaceId)}.mutation`, async () => {
+  return inAieCredentialOrder(`${getWorkspaceTokenPath(workspaceId)}.mutation`, async () => {
     await clearWorkspaceLogin(workspaceId)
     workspaceTokenFileCache.forget(workspaceId)
     try {
@@ -113,17 +109,15 @@ async function clearStoredToken(workspaceId?: string): Promise<void> {
       await clearTokenFile(workspace.id)
     }
     resetCredentialCaches()
-    resetLegacyViewerCache()
     resetWorkspaceFileCacheToEmpty()
-    clearLegacyViewerOnDisk()
+    await clearLegacyViewerOnDisk()
     await writeWorkspaceFile(emptyWorkspaceFile())
     return
   }
 
   await clearTokenFile(workspaceId)
   if (workspaceId === LEGACY_WORKSPACE_ID) {
-    resetLegacyViewerCache()
-    clearLegacyViewerOnDisk()
+    await clearLegacyViewerOnDisk()
     return
   }
 
@@ -148,7 +142,7 @@ export async function replaceLegacyWorkspace(
   await inWorkspaceRegistryOrder(async (upsert) => {
     await saveWorkspaceToken(workspace.id, token)
     await clearTokenFile(LEGACY_WORKSPACE_ID)
-    clearLegacyViewerOnDisk()
+    await clearLegacyViewerOnDisk()
     forgetLegacyViewer()
     await upsert(workspace, { select: true })
   })

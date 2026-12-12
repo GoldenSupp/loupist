@@ -25,6 +25,12 @@ import { BotSharePhoneCredentialOutbox } from '../../../bots/team-share/bot-shar
 import * as secureWrite from '../../../../shared/secure-storage/secure-file-async-write'
 import { withTeamSharingOn } from '../../../bots/team-share/team-sharing-switch.test-fixture'
 
+// Exercise the upstream companion protocol in an isolated product fixture.
+vi.hoisted(() => vi.resetModules())
+vi.mock(import('../../../../shared/app-lifecycle/identity/aie-product.json'), async (original) => ({
+  default: { ...(await original()).default, mobileCompanionEnabled: true }
+}))
+
 withTeamSharingOn()
 
 const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64')
@@ -93,8 +99,8 @@ beforeEach(async () => {
   vi.spyOn(runtime, 'getConnectorCloud').mockReturnValue({
     call: fakeCloudCall
   } as unknown as ConnectorCloud)
-  server = new PhoneShareServer({ runtime, userDataPath, enableWebSocket: true, wsPort: 0 })
-  await server.start()
+  server = new PhoneShareServer({ runtime, userDataPath })
+  server['loadPairingIdentity']()
   let invites = 0
   server.setMobileRelayPairingProvider({
     createPairingRelay: async (relayDeviceId) => {
@@ -238,6 +244,8 @@ describe('a teammate’s phone key', () => {
         method: 'DELETE'
       })
     )
+    await server['phoneCredentialOutbox'].drain()
+    expect(server['phoneCredentialOutbox'].pending()).toEqual([])
   })
 })
 

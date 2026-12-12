@@ -1,7 +1,8 @@
 import { chmodSync, existsSync, mkdtempSync, statSync, writeFileSync } from 'node:fs'
+import type * as os from 'node:os'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { resetServeHostIdentity } from './serve-reset-identity'
 import { loadOrCreateE2EEKeypair } from '../../main/runtime/rpc/server/pairing/e2ee-keypair'
 import { DeviceRegistry } from '../../main/runtime/rpc/server/pairing/device-registry'
@@ -14,11 +15,17 @@ import {
   hostInstanceIdFromEnv
 } from '../../main/runtime/host-instance-identity'
 
+// Keep the crash fixture on this boot without querying host uptime.
+vi.mock('node:os', async (actual) => ({
+  ...(await actual<typeof os>()),
+  uptime: () => 3600
+}))
+
 function pairedProfile() {
   const dir = mkdtempSync(join(tmpdir(), 'orca-reset-identity-'))
   chmodSync(dir, 0o700)
   const registry = new DeviceRegistry(dir)
-  const { token } = registry.addDevice('Phone')
+  const { token } = registry.addDevice('Desktop', 'runtime')
   return { dir, token, publicKeyB64: loadOrCreateE2EEKeypair(dir).publicKeyB64 }
 }
 

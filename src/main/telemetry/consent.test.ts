@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { GlobalSettings } from '../../shared/settings/global-settings-types'
 import { getDefaultSettings } from '../../shared/orca-profiles/constants'
-import { telemetryAtLaunch, telemetryWithOptIn } from './consent'
+import {
+  resolveConsent,
+  isBeforeSharingResumed,
+  telemetryAtLaunch,
+  telemetryWithOptIn
+} from './consent'
 
 const ENV = [
   'DO_NOT_TRACK',
@@ -25,7 +30,7 @@ const noon = (day: number) => new Date(2026, 10, day, 12)
 afterEach(() => vi.unstubAllEnvs())
 
 describe('sharing resumed day', () => {
-  it('stamps the day sharing is on again after any launch or toggle saw it off', () => {
+  it('preserves opt-ins without resuming sharing on launch, toggle or removal of DO_NOT_TRACK', () => {
     for (const name of ENV) {
       vi.stubEnv(name, '')
     }
@@ -34,22 +39,33 @@ describe('sharing resumed day', () => {
       installId: 'i',
       existedBeforeTelemetryRelease: false
     }
-    // After an upgrade, earlier launches may have had sharing off, so the first launch stamps.
+    const disabled = { effective: 'disabled', reason: 'orca_disabled' }
+    expect(resolveConsent(settings(t))).toEqual(disabled)
     t = telemetryAtLaunch(settings(t), noon(19)) ?? t
-    expect(t.sharingResumedDay).toBe('2026-11-19')
+    expect(t).toMatchObject({ sharingWasOff: true, optedIn: true, installId: 'i' })
+    expect(t.sharingResumedDay).toBeUndefined()
     expect(telemetryAtLaunch(settings(t), noon(19))).toBeNull()
 
     vi.stubEnv('DO_NOT_TRACK', '1')
     t = telemetryAtLaunch(settings(t), noon(20)) ?? t
-    // Toggling on while the env var still blocks sharing leaves the next clean launch to stamp.
     t = telemetryWithOptIn(settings({ ...t, optedIn: false }), true, noon(21))
     vi.stubEnv('DO_NOT_TRACK', '')
-    t = telemetryAtLaunch(settings(t), noon(23)) ?? t
-    expect(t.sharingResumedDay).toBe('2026-11-23')
+    expect(telemetryAtLaunch(settings(t), noon(23))).toBeNull()
+    expect(resolveConsent(settings(t))).toEqual(disabled)
+    expect(t.sharingWasOff).toBe(true)
     expect(telemetryAtLaunch(settings(t), noon(24))).toBeNull()
 
     t = telemetryWithOptIn(settings(t), false, noon(25))
+    expect(t.optedIn).toBe(false)
     t = telemetryWithOptIn(settings(t), true, noon(26))
-    expect(t.sharingResumedDay).toBe('2026-11-26')
+    expect(t).toMatchObject({
+      optedIn: true,
+      installId: 'i',
+      sharingWasOff: true,
+      sharingResumedDay: '2026-11-26'
+    })
+    expect(resolveConsent(settings(t))).toEqual(disabled)
+    expect(isBeforeSharingResumed(t, '2026-11-27')).toBe(true)
+    expect(isBeforeSharingResumed(t, '2026-11-28')).toBe(false)
   })
 })

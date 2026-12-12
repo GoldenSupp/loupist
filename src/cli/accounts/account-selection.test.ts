@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AntigravityAccountSelectResult } from '../../shared/agent-accounts/antigravity/antigravity-account-types'
 import { ANTIGRAVITY_ACCOUNTS_RUNTIME_CAPABILITY } from '../../shared/remote-runtime/protocol/account-runtime-capabilities'
 import type { RuntimeRpcSuccess } from '../../shared/remote-runtime/rpc/runtime-rpc-envelope'
-import { main } from '../index'
+import { runCliMain } from '../cli-main'
+import * as caller from '../runtime/session-tool-caller'
 import { RuntimeClient } from '../runtime/client'
 import { RuntimeRpcFailureError } from '../runtime/connection/types'
 
@@ -56,6 +57,7 @@ describe('account selection CLI output', () => {
   let previousExitCode: typeof process.exitCode
 
   beforeEach(() => {
+    vi.spyOn(caller, 'adoptSessionToolCaller').mockResolvedValue(undefined)
     previousExitCode = process.exitCode
     process.exitCode = undefined
     for (const name of [
@@ -91,7 +93,7 @@ describe('account selection CLI output', () => {
       })
     })
 
-    await main(select, tmpdir())
+    await runCliMain(select, tmpdir())
 
     expect(console.log).toHaveBeenCalledExactlyOnceWith(
       `${roster}\n1 running terminal stayed on its previous account.`
@@ -108,7 +110,7 @@ describe('account selection CLI output', () => {
       })
     })
 
-    await main(select, tmpdir())
+    await runCliMain(select, tmpdir())
 
     expect(console.log).toHaveBeenCalledExactlyOnceWith(
       `${roster}\n2 running terminals stayed on their previous account.\n3 terminal restarts were queued.\n1 of the queued restarts is set to start a new conversation.`
@@ -127,7 +129,7 @@ describe('account selection CLI output', () => {
       })
     })
 
-    await main(select, tmpdir())
+    await runCliMain(select, tmpdir())
 
     expect(console.log).toHaveBeenCalledExactlyOnceWith(roster)
   })
@@ -139,7 +141,7 @@ describe('account selection CLI output', () => {
     })
     stubRpc({ ...antigravityReplies(), 'accounts.antigravitySelect': response })
 
-    await main([...select, '--json'], tmpdir())
+    await runCliMain([...select, '--json'], tmpdir())
 
     expect(console.log).toHaveBeenCalledExactlyOnceWith(JSON.stringify(response, null, 2))
   })
@@ -152,8 +154,8 @@ describe('account selection CLI output', () => {
       'accounts.antigravityRemove': reply('rm', { ...state, accounts: state.accounts.slice(0, 1) })
     })
 
-    await main(['account', 'list', '--agent', 'antigravity'], tmpdir())
-    await main(['account', 'rm', '--agent', 'antigravity', '--account', 'b'], tmpdir())
+    await runCliMain(['account', 'list', '--agent', 'antigravity'], tmpdir())
+    await runCliMain(['account', 'rm', '--agent', 'antigravity', '--account', 'b'], tmpdir())
 
     expect(vi.mocked(console.log).mock.calls).toEqual([
       ['Managed Antigravity accounts (2):\n  a  a@example.test (active)\n  b  b@example.test'],
@@ -168,7 +170,7 @@ describe('account selection CLI output', () => {
       'accounts.selectClaude': reply('select', { accounts: [account], activeAccountId: 'b' })
     })
 
-    await main(['account', 'select', '--agent', 'claude', '--account', 'b'], tmpdir())
+    await runCliMain(['account', 'select', '--agent', 'claude', '--account', 'b'], tmpdir())
 
     expect(console.log).toHaveBeenCalledExactlyOnceWith(
       'Managed Claude accounts (1):\n  system  System default\n  b  b@example.test (active)'
@@ -186,7 +188,7 @@ describe('account selection CLI output', () => {
       })
     })
 
-    await main(select, tmpdir())
+    await runCliMain(select, tmpdir())
 
     expect(console.log).not.toHaveBeenCalled()
     expect(console.error).toHaveBeenCalledExactlyOnceWith('Antigravity selection failed.')

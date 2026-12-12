@@ -88,7 +88,7 @@ it.each(['darwin', 'linux', 'win32'])(
     const bin = join(userDataPath, 'cli', 'bin')
     mkdirSync(bin, { recursive: true })
     const suffix = platform === 'win32' ? '.cmd' : ''
-    const original = join(bin, 'orca-dev' + suffix)
+    const original = join(bin, `orca-dev${suffix}`)
     writeFileSync(original, 'other installation')
     mkdirSync(join(repoRoot, 'out', 'cli'), { recursive: true })
     writeFileSync(join(repoRoot, 'out', 'cli', 'index.js'), 'fixture')
@@ -101,7 +101,7 @@ it.each(['darwin', 'linux', 'win32'])(
     expect(binDir).toBe(bin)
     expect(readdirSync(join(repoRoot, 'out'))).toEqual(['cli'])
     expect(readdirSync(bin).sort()).toEqual(
-      ['loupist-aie-dev' + suffix, 'loupist-aie' + suffix, 'orca-dev' + suffix].sort()
+      [`loupist-aie-dev${suffix}`, `loupist-aie${suffix}`, `orca-dev${suffix}`].sort()
     )
     expect(readFileSync(original, 'utf8')).toBe('other installation')
   }

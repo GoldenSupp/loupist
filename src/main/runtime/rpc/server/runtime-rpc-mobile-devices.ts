@@ -255,7 +255,9 @@ export class RuntimeRpcMobileDevices extends RuntimeRpcRequestAdmission {
     phones: readonly DelegatedPhone[],
     caller: { connectionId?: string; clientInstanceId?: string } = {}
   ): DelegatedMobileDeviceSyncResult {
-    for (const phone of phones) requirePairingScope(phone.scope ?? 'mobile')
+    for (const phone of phones) {
+      requirePairingScope(phone.scope ?? 'mobile')
+    }
     // The declaration is fire-and-forget, so an older desktop's first sync may arrive before it.
     const originClientInstanceId =
       caller.clientInstanceId ??

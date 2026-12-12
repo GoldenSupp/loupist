@@ -15,7 +15,7 @@ function env(name: string): string | null {
   return value ? value : null
 }
 
-export function resolveUserDataPath(): string {
+export function resolveUserDataPath(): Promise<string> {
   return aieProfilePath(aieAppData(), 'server', process.env.LOUPIST_AIE_SERVER_DATA_PATH)
 }
 
@@ -38,19 +38,14 @@ export function resolveOrcadInstallRoot(scriptPath = process.argv[1]): string {
   return dirname(script)
 }
 
-export function resolveOrcadPath(name: AppPathName): string {
+export function resolveOrcadPath(name: Exclude<AppPathName, 'userData' | 'logs'>): string {
   switch (name) {
-    case 'userData':
-      return resolveUserDataPath()
     case 'home':
       return homedir()
     case 'temp':
       return tmpdir()
     case 'appData':
       return aieAppData()
-    // Keep headless state in one removable userData tree; service accounts may lack macOS Library.
-    case 'logs':
-      return join(resolveUserDataPath(), 'logs')
     case 'exe':
       return process.execPath
     case 'downloads':

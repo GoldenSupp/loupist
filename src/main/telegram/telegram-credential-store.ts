@@ -8,6 +8,7 @@ import {
   TELEGRAM_NUMERIC_ID_PATTERN
 } from '../../shared/connector-bot-telegram-contract'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { checkAieDirectory } from '../../shared/app-lifecycle/identity/aie-profile'
 import { connectorStateFolder } from '../bots/profile-state-root'
 import { credentialFileExists, inCredentialFileOrder } from '../credentials/credential-file-io'
 import {
@@ -164,7 +165,10 @@ export class TelegramCredentialStore {
   }
 
   private serialized<T>(operation: () => Promise<T>): Promise<T> {
-    return inCredentialFileOrder(`${this.filePath}.mutation`, operation)
+    return inCredentialFileOrder(`${this.filePath}.mutation`, async () => {
+      await checkAieDirectory(dirname(dirname(this.filePath)))
+      return operation()
+    })
   }
 
   private async readMap(): Promise<Record<string, TelegramBotCredential>> {

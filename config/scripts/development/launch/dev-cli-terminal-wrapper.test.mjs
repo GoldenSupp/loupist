@@ -20,10 +20,26 @@ import {
 const projectDir = path.resolve(import.meta.dirname, '../../../..')
 const nodeExecutable = process.env.ORCA_TEST_NODE_EXECUTABLE ?? process.execPath
 const launcherFiles = [
+  'config/scripts/development/launch/aie-launch-check.mjs',
+  'src/shared/app-lifecycle/identity/aie-product.json',
   'config/scripts/development/launch/orca-dev.mjs',
   'config/scripts/development/launch/dev-cli-terminal-wrapper.mjs',
   'config/scripts/development/instance-isolation/dev-instance-isolation.mjs'
 ]
+
+const fixtureCli = `
+  const env = process.env
+  process.stdout.write(JSON.stringify({
+    argv: process.argv.slice(2),
+    userData: env.ORCA_USER_DATA_PATH,
+    appExecutable: env.ORCA_APP_EXECUTABLE,
+    pin: env.LOUPIST_AIE_USER_DATA_PATH,
+    command: env.ORCA_CLI_COMMAND,
+    remote: env.ORCA_ENVIRONMENT,
+    pairing: env.ORCA_PAIRING_CODE,
+    open: env.LOUPIST_AIE_OPEN_COMMAND
+  }))
+`
 
 function createFakeCheckout(root, name) {
   const dir = path.join(root, name)
@@ -32,10 +48,7 @@ function createFakeCheckout(root, name) {
     copyFileSync(path.join(projectDir, file), path.join(dir, file))
   }
   mkdirSync(path.join(dir, 'out', 'cli'), { recursive: true })
-  writeFileSync(
-    path.join(dir, 'out', 'cli', 'index.js'),
-    'process.stdout.write(JSON.stringify({ argv: process.argv.slice(2), userData: process.env.ORCA_USER_DATA_PATH, appExecutable: process.env.ORCA_APP_EXECUTABLE }))'
-  )
+  writeFileSync(path.join(dir, 'out', 'cli', 'index.js'), fixtureCli)
   return {
     dir,
     launcher: path.join(dir, 'config/scripts/development/launch/orca-dev.mjs')
@@ -49,6 +62,7 @@ function baseProcessEnv(homeRoot) {
     ...(process.env.COMSPEC ? { COMSPEC: process.env.COMSPEC } : {}),
     ...(process.env.TEMP ? { TEMP: process.env.TEMP } : {}),
     ...(process.env.TMP ? { TMP: process.env.TMP } : {}),
+    ORCA_BACKGROUND_LAUNCH: '1',
     HOME: homeRoot,
     USERPROFILE: homeRoot,
     APPDATA: path.join(homeRoot, 'AppData', 'Roaming'),
@@ -114,18 +128,20 @@ describe('dev-cli-terminal-wrapper quoting and shim ownership', { timeout: 60_00
 
   it("keeps another checkout's profile shim bytes untouched on non-runtime commands and updates them only for runtime-starting commands", () => {
     const profileP = path.join(root, 'profile-p')
-    const shimNames =
-      process.platform === 'win32' ? ['orca.cmd', 'orca-dev.cmd'] : ['orca', 'orca-dev']
-
-    prepareDevCliTerminalWrappers({
-      repoRoot: checkoutA.dir,
-      userDataPath: profileP,
-      electronExecutable: path.join(checkoutA.dir, 'Electron')
-    })
-
-    const originalShims = Object.fromEntries(
-      shimNames.map((name) => [name, readFileSync(path.join(profileP, 'cli', 'bin', name))])
-    )
+    const prepare = (checkout, args) =>
+      prepareDevCliTerminalWrappers({
+        repoRoot: checkout.dir,
+        userDataPath: profileP,
+        electronExecutable: path.join(checkout.dir, 'Electron'),
+        writeUserDataBin: isRuntimeStartingDevCliCommand(args)
+      })
+    expect(() => prepare(checkoutA, ['status'])).toThrow('No matching profile-local')
+    const { binDir, launcherPath } = prepare(checkoutA, ['open'])
+    const suffix = process.platform === 'win32' ? '.cmd' : ''
+    expect(launcherPath).toBe(path.join(profileP, 'cli', 'bin', `loupist-aie-dev${suffix}`))
+    const shims = [launcherPath, path.join(binDir, `loupist-aie${suffix}`)]
+    const original = readFileSync(launcherPath, 'utf8')
+    expect(original).toContain(path.join(checkoutA.dir, 'out', 'cli', 'index.js'))
 
     const nonRuntimeInvocations = [
       ['status'],
@@ -136,48 +152,20 @@ describe('dev-cli-terminal-wrapper quoting and shim ownership', { timeout: 60_00
     ]
 
     for (const args of nonRuntimeInvocations) {
-      const run = spawnSync(nodeExecutable, [checkoutB.launcher, ...args], {
-        env: {
-          ...homeEnv,
-          ORCA_DEV_USER_DATA_PATH: profileP,
-          ORCA_APP_EXECUTABLE: path.join(checkoutB.dir, 'Electron')
-        },
-        encoding: 'utf8'
-      })
-      expect(run.status).toBe(0)
-      for (const name of shimNames) {
-        expect(
-          readFileSync(path.join(profileP, 'cli', 'bin', name)).equals(originalShims[name])
-        ).toBe(true)
+      expect(prepare(checkoutA, args).launcherPath).toBe(launcherPath)
+      expect(() => prepare(checkoutB, args)).toThrow('No matching profile-local')
+      for (const shim of shims) {
+        expect(readFileSync(shim, 'utf8')).toBe(original)
       }
     }
 
-    const checkoutBLocalShim = readFileSync(
-      path.join(checkoutB.dir, 'out', 'bin', shimNames[1]),
-      'utf8'
-    )
-    expect(checkoutBLocalShim).toContain(path.join(checkoutB.dir, 'out', 'cli', 'index.js'))
-
-    const serveRun = spawnSync(
-      nodeExecutable,
-      [checkoutB.launcher, '--environment', 'local', 'serve'],
-      {
-        env: {
-          ...homeEnv,
-          ORCA_DEV_USER_DATA_PATH: profileP,
-          ORCA_APP_EXECUTABLE: path.join(checkoutB.dir, 'Electron')
-        },
-        encoding: 'utf8'
-      }
-    )
-    expect(serveRun.status).toBe(0)
-    const updatedProfileShim = readFileSync(path.join(profileP, 'cli', 'bin', shimNames[1]), 'utf8')
-    expect(updatedProfileShim).toContain(path.join(checkoutB.dir, 'out', 'cli', 'index.js'))
-    expect(
-      readFileSync(path.join(profileP, 'cli', 'bin', shimNames[1])).equals(
-        originalShims[shimNames[1]]
+    prepare(checkoutB, ['--environment', 'local', 'serve'])
+    for (const shim of shims) {
+      expect(readFileSync(shim, 'utf8')).toContain(
+        path.join(checkoutB.dir, 'out', 'cli', 'index.js')
       )
-    ).toBe(false)
+    }
+    expect(() => prepare(checkoutA, ['status'])).toThrow('No matching profile-local')
   })
 
   it.skipIf(process.platform === 'win32')(
@@ -185,47 +173,44 @@ describe('dev-cli-terminal-wrapper quoting and shim ownership', { timeout: 60_00
     () => {
       const subshellMarker = path.join(root, 'subshell-ran')
       const backtickMarker = path.join(root, 'backtick-ran')
-      const trickyCheckout = path.join(
+      const { dir: trickyCheckout } = createFakeCheckout(
         root,
         `repo $(touch ${subshellMarker}) \`touch ${backtickMarker}\` $EXPANDED it's`
       )
       const trickyProfile = path.join(root, `profile $(touch ${subshellMarker}) $EXPANDED it's`)
       const trickyElectron = path.join(root, `electron $EXPANDED it's`)
-      mkdirSync(path.join(trickyCheckout, 'out', 'cli'), { recursive: true })
-      writeFileSync(
-        path.join(trickyCheckout, 'out', 'cli', 'index.js'),
-        'process.stdout.write(JSON.stringify({ argv: process.argv.slice(2), userData: process.env.ORCA_USER_DATA_PATH, appExecutable: process.env.ORCA_APP_EXECUTABLE }))'
-      )
 
-      const { userDataBinDir } = prepareDevCliTerminalWrappers({
+      const { launcherPath } = prepareDevCliTerminalWrappers({
         repoRoot: trickyCheckout,
         userDataPath: trickyProfile,
         electronExecutable: trickyElectron
       })
 
-      const result = spawnSync(
-        'bash',
-        [path.join(userDataBinDir, 'orca-dev'), 'status', '--json'],
-        {
-          env: {
-            PATH: `${path.dirname(nodeExecutable)}${path.delimiter}${process.env.PATH ?? '/usr/bin:/bin'}`,
-            EXPANDED: 'SHOULD_NOT_EXPAND'
-          },
-          encoding: 'utf8'
-        }
-      )
+      const result = spawnSync('bash', [launcherPath, 'status', '--json'], {
+        env: {
+          ...homeEnv,
+          PATH: `${path.dirname(nodeExecutable)}${path.delimiter}${process.env.PATH ?? '/usr/bin:/bin'}`,
+          ORCA_ENVIRONMENT: 'remote',
+          ORCA_PAIRING_CODE: 'stale',
+          LOUPIST_AIE_OPEN_COMMAND: 'stale',
+          EXPANDED: 'SHOULD_NOT_EXPAND'
+        },
+        encoding: 'utf8'
+      })
       expect(result.status).toBe(0)
       expect(existsSync(subshellMarker)).toBe(false)
       expect(existsSync(backtickMarker)).toBe(false)
       expect(JSON.parse(result.stdout)).toEqual({
         argv: ['status', '--json'],
         userData: trickyProfile,
+        pin: trickyProfile,
+        command: launcherPath,
         appExecutable: trickyElectron
       })
     }
   )
 
-  it('escapes control characters in the in-session stderr notice', () => {
+  it('refuses before launching or echoing an inherited command with control characters', () => {
     const profileP = path.join(root, 'notice-profile')
     const rawCliCommand = `/tmp/fake\x1b[31m\n\r\x9b2J/orca`
     const run = spawnSync(nodeExecutable, [checkoutA.launcher, 'status'], {
@@ -238,11 +223,13 @@ describe('dev-cli-terminal-wrapper quoting and shim ownership', { timeout: 60_00
       },
       encoding: 'utf8'
     })
-    expect(run.status).toBe(0)
-    expect(run.stderr.trim().split('\n')).toHaveLength(1)
+    expect(run.status).toBe(1)
+    expect(run.stdout).toBe('')
+    expect(run.stderr).toContain('Loupist native launch is unavailable')
+    expect(existsSync(profileP)).toBe(false)
     expect(run.stderr).not.toContain('\x1b')
     expect(run.stderr).not.toContain('\x9b')
     expect(run.stderr).not.toContain('\r')
-    expect(run.stderr).toContain('\\x1b[31m\\x0a\\x0d\\x9b2J')
+    expect(run.stderr).not.toContain('/tmp/fake')
   })
 })

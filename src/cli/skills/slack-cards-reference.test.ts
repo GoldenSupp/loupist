@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { expect, it, vi } from 'vitest'
 import { validateSlackCard } from '../../shared/connector-slack-card'
 import { main } from '../index'
+import { dispatch } from '../dispatch/dispatch'
 
 it('serves the bundled Slack cards reference with a valid card example', async () => {
   const source = readFileSync(
@@ -13,7 +14,21 @@ it('serves the bundled Slack cards reference with a valid card example', async (
   const exitCode = process.exitCode
   let markdown: string
   try {
-    await main(['skills', 'get', 'orca-cli', '--reference', 'slack-cards'])
+    await expect(main(['skills', 'get', 'orca-cli', '--reference', 'slack-cards'])).rejects.toThrow(
+      'Loupist native launch is unavailable'
+    )
+    expect(stdout).not.toHaveBeenCalled()
+    await dispatch(['skills', 'get'], {
+      flags: new Map([
+        ['topic', 'orca-cli'],
+        ['reference', 'slack-cards']
+      ]),
+      get client(): never {
+        throw new Error('A bundled reference must be readable offline')
+      },
+      cwd: process.cwd(),
+      json: false
+    })
     markdown = stdout.mock.calls.map(([chunk]) => String(chunk)).join('')
   } finally {
     stdout.mockRestore()

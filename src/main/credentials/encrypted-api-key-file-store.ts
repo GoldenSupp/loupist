@@ -4,10 +4,9 @@ import { readFile, rm, stat } from 'node:fs/promises'
 import {
   credentialFileExists,
   hardenCredentialFile,
-  inCredentialFileOrder,
   stageCredentialFile
 } from './credential-file-io'
-import { aieCredentialRoot } from './aie-credential-root'
+import { credentialRootPath, inAieCredentialOrder } from './aie-credential-root'
 import { join } from 'node:path'
 import { isUnreadableError } from '../../shared/secure-storage/secure-file'
 import type { SecretAtRestProtection } from '../../shared/secure-storage/secret-at-rest-protection'
@@ -50,7 +49,7 @@ export function createEncryptedApiKeyFileStore({
   }
 
   function getOrcaDir(): string {
-    return aieCredentialRoot()
+    return credentialRootPath()
   }
 
   function getApiKeyPath(): string {
@@ -261,11 +260,11 @@ export function createEncryptedApiKeyFileStore({
   }
 
   return {
-    has: () => inCredentialFileOrder(getApiKeyPath(), has),
-    save: (key) => inCredentialFileOrder(getApiKeyPath(), () => save(key)),
-    read: () => inCredentialFileOrder(getApiKeyPath(), read),
-    clear: () => inCredentialFileOrder(getApiKeyPath(), clear),
-    protection: () => inCredentialFileOrder(getApiKeyPath(), protection),
+    has: () => inAieCredentialOrder(getApiKeyPath(), has),
+    save: (key) => inAieCredentialOrder(getApiKeyPath(), () => save(key)),
+    read: () => inAieCredentialOrder(getApiKeyPath(), read),
+    clear: () => inAieCredentialOrder(getApiKeyPath(), clear),
+    protection: () => inAieCredentialOrder(getApiKeyPath(), protection),
     envelopeFile: () => ({ path: getApiKeyPath(), envelopePrefix })
   }
 }

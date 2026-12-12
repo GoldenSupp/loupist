@@ -1,3 +1,4 @@
+import { checkAieCredentialPath } from './aie-credential-root'
 import { readFile } from 'node:fs/promises'
 import {
   classifyUnenvelopedCredential,
@@ -8,6 +9,7 @@ import {
 export async function readCredentialFileProtection(
   path: string
 ): Promise<SecretAtRestProtection | null> {
+  await checkAieCredentialPath(path)
   try {
     const raw = await readFile(path)
     return raw.length === 0 ? null : classifyUnenvelopedCredential(raw)

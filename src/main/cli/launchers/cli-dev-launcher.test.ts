@@ -16,7 +16,7 @@ describe.skipIf(process.platform === 'win32')('cli-dev-launcher POSIX shims', ()
     cliEntry = path.join(cliDir, 'index.js')
     writeFileSync(
       cliEntry,
-      'process.stdout.write(JSON.stringify({ argv: process.argv.slice(2), userData: process.env.ORCA_USER_DATA_PATH, cliCommand: process.env.ORCA_CLI_COMMAND, devInvocation: process.env.ORCA_DEV_CLI_INVOCATION }))'
+      'process.stdout.write(JSON.stringify({ argv: process.argv.slice(2), userData: process.env.ORCA_USER_DATA_PATH, profile: process.env.LOUPIST_AIE_USER_DATA_PATH, cliCommand: process.env.ORCA_CLI_COMMAND, devInvocation: process.env.ORCA_DEV_CLI_INVOCATION }))'
     )
   })
 
@@ -26,7 +26,7 @@ describe.skipIf(process.platform === 'win32')('cli-dev-launcher POSIX shims', ()
     }
   })
 
-  it('pins distinct absolute ORCA_CLI_COMMAND paths and ORCA_DEV_CLI_INVOCATION=1 in orca-dev and orca, keeping $ literal', async () => {
+  it('pins distinct absolute ORCA_CLI_COMMAND paths and ORCA_DEV_CLI_INVOCATION=1 in loupist-aie-dev and loupist-aie, keeping $ literal', async () => {
     const marker = path.join(root, 'dev-launcher-injected')
     const userDataPath = path.join(root, `profile $EXPANDED $(touch ${marker}) it's`)
 
@@ -35,10 +35,10 @@ describe.skipIf(process.platform === 'win32')('cli-dev-launcher POSIX shims', ()
       userDataPath,
       execPath: process.execPath,
       cliEntryPath: cliEntry,
-      commandName: 'orca-dev'
+      commandName: 'loupist-aie-dev'
     })
-    const expectedDevShim = path.join(userDataPath, 'cli', 'bin', 'orca-dev')
-    const expectedAliasShim = path.join(userDataPath, 'cli', 'bin', 'orca')
+    const expectedDevShim = path.join(userDataPath, 'cli', 'bin', 'loupist-aie-dev')
+    const expectedAliasShim = path.join(userDataPath, 'cli', 'bin', 'loupist-aie')
     expect(devShimPath).toBe(expectedDevShim)
 
     const devBytes = readFileSync(expectedDevShim, 'utf8')
@@ -50,6 +50,8 @@ describe.skipIf(process.platform === 'win32')('cli-dev-launcher POSIX shims', ()
     for (const shimPath of [expectedDevShim, expectedAliasShim]) {
       const result = spawnSync('bash', [shimPath, 'status'], {
         env: {
+          ORCA_BACKGROUND_LAUNCH: '1',
+          HOME: root,
           PATH: `${path.dirname(process.execPath)}${path.delimiter}/usr/bin${path.delimiter}/bin`,
           EXPANDED: 'SHOULD_NOT_EXPAND',
           ORCA_CLI_COMMAND: '/Applications/Orca.app/Contents/Resources/bin/orca'
@@ -61,6 +63,7 @@ describe.skipIf(process.platform === 'win32')('cli-dev-launcher POSIX shims', ()
       expect(JSON.parse(result.stdout)).toEqual({
         argv: ['status'],
         userData: userDataPath,
+        profile: userDataPath,
         cliCommand: shimPath,
         devInvocation: '1'
       })

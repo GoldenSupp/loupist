@@ -6,6 +6,7 @@ import type { DesktopPairingNotification } from '../../../../shared/remote-runti
 import { RemoteRuntimeSharedControlConnection } from '../../../../shared/remote-runtime/control/remote-runtime-shared-control-connection'
 import { parsePairingCode } from '../../../../shared/remote-runtime/pairing/pairing'
 import { pairedRuntimeConnectionFromOffer } from '../../../../shared/remote-runtime/pairing/paired-runtime-connection'
+import { DeviceRegistry } from './pairing/device-registry'
 import { OrcaRuntimeService } from '../../orca-runtime'
 import { OrcaRuntimeRpcServer } from './runtime-rpc'
 import { readRuntimeMetadata } from './runtime-metadata'
@@ -114,31 +115,50 @@ describe('desktop pairing notifications', () => {
 
       // One-click revoke removes access immediately.
       expect(server.revokeRuntimeAccess(offer.deviceId)).toBe(true)
-
-      // Delegated phone rows must not emit primary device-paired notices.
-      const registry = server.getDeviceRegistry()!
-      const parent = registry.addDevice('Parent Desktop', 'runtime')
-      registry.updateLastSeen(parent.deviceId)
-      const [delegated] = registry.upsertDelegatedMobileDevices(parent, [
-        { phoneKey: 'phone-1', name: 'Relayed Phone' }
-      ])
-      expect(registry.updateLastSeenDeferred(delegated!.deviceId)).toBeNull()
-
-      // If first-sighting persistence throws, the next successful sighting still reports pairing.
-      const flaky = registry.addDevice('Flaky Disk Phone', 'mobile')
-      const originalSave = registry['save'].bind(registry)
-      registry['save'] = () => {
-        throw new Error('disk full')
-      }
-      expect(() => registry.updateLastSeenDeferred(flaky.deviceId)).toThrow('disk full')
-      registry['save'] = originalSave
-      expect(registry.updateLastSeenDeferred(flaky.deviceId)?.deviceId).toBe(flaky.deviceId)
-      expect(registry.updateLastSeenDeferred(flaky.deviceId)).toBeNull()
     } finally {
       for (const connection of connections) {
         connection.close()
       }
       await server.stop()
+      rmSync(userDataPath, { recursive: true, force: true })
+    }
+  })
+
+  it('ignores delegated sightings and reports a primary pairing once after a failed write', () => {
+    const userDataPath = mkdtempSync(join(tmpdir(), 'orca-desktop-pairing-sightings-'))
+    const registry = new DeviceRegistry(userDataPath)
+    try {
+      const parent = registry.addDevice('Parent Desktop', 'runtime')
+      registry.updateLastSeen(parent.deviceId)
+      expect(() =>
+        registry.upsertDelegatedMobileDevices(parent, [
+          { phoneKey: 'phone-1', name: 'Relayed Phone' }
+        ])
+      ).toThrow('Mobile companion access is disabled')
+      const [delegated] = registry.upsertDelegatedMobileDevices(parent, [
+        { phoneKey: 'desktop-1', name: 'Relayed Desktop', scope: 'runtime' }
+      ])
+      expect(registry.updateLastSeenDeferred(delegated!.deviceId)).toBeNull()
+
+      // If first-sighting persistence throws, the next successful sighting still reports pairing.
+      const flaky = registry.addDevice('Flaky Disk Desktop', 'runtime')
+      const originalSave = registry['save'].bind(registry)
+      try {
+        registry['save'] = () => {
+          throw new Error('disk full')
+        }
+        expect(() => registry.updateLastSeenDeferred(flaky.deviceId)).toThrow('disk full')
+      } finally {
+        registry['save'] = originalSave
+      }
+      expect(registry.updateLastSeenDeferred(flaky.deviceId)?.deviceId).toBe(flaky.deviceId)
+      expect(registry.updateLastSeenDeferred(flaky.deviceId)).toBeNull()
+      registry.flushPendingLastSeen()
+      expect(
+        new DeviceRegistry(userDataPath).getDevice(flaky.deviceId)?.lastSeenAt
+      ).toBeGreaterThan(0)
+    } finally {
+      registry.flushPendingLastSeen()
       rmSync(userDataPath, { recursive: true, force: true })
     }
   })

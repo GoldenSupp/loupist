@@ -61,12 +61,11 @@ vi.mock('../main-process-state', () => ({
   mainProcessState: {
     isQuitting: false,
     initialProxyApplicationReady: Promise.resolve(),
-    agentAwakeService: { dispose: () => (fixture.awake = false) },
     core: {
       checkpointProfile: async () => {},
-      uninstallHookStatusRepublish: () => (fixture.hookUpdates = false),
       runtime: {
         getConnectorCloud: () => fixture.connector,
+        maintainOrchestrationDbForQuit: async () => ({ kind: 'none' }),
         flushPaneGrids: () => null,
         saveReattachedPaintLedger: () => null,
         stopRestoredMailRedrive: () => {},
@@ -240,6 +239,19 @@ async function install() {
     await import('./main-process-connector-startup')
   const { startMainProcessRelayService } = await import('./main-process-relay-startup')
   const { mainProcessState: state } = await import('../main-process-state')
+  const { quitTeardownStartGate } = await import('../quit/quit-teardown-start-gate')
+  quitTeardownStartGate.resetForTests()
+  state.isQuitting = false
+  state.core.uninstallHookStatusRepublish = () => {
+    fixture.hookUpdates = false
+  }
+  Object.assign(state, {
+    agentAwakeService: {
+      dispose: () => {
+        fixture.awake = false
+      }
+    }
+  })
   const { installMainProcessQuitHandlers } = await import('../quit/main-process-quit')
   const window = new EventEmitter()
   const webContents = Object.assign(new EventEmitter(), {
@@ -268,6 +280,7 @@ async function install() {
   installMainProcessConnectorCloud(false)
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the relay fixture reads only its install predicate.
   startMainProcessRelayService({} as never)
+  expect(fixture.relay).toBeNull()
   const connector = fixture.connector!
   connector.connect()
   await vi.waitFor(() => expect(wire.requestsTo(CONNECTOR_PATHS.poll)).toHaveLength(1))
@@ -282,65 +295,64 @@ async function install() {
   }
 }
 
-it('keeps cloud and agent services through a quit veto and saves after a stop throws on update quit', async () => {
-  const { window, webContents, disposeClose, connector, probe } = await install()
-  try {
-    fixture.app.quit()
-    window.emit('close', { preventDefault: () => {} })
-    const [, request] = webContents.send.mock.calls.find(
-      ([channel]) => channel === 'window:close-requested'
-    )!
-    expect(request.isQuitting).toBe(true)
-    expect(connector.knownAccount()).toBe('ada')
-    expect(await probe()).toMatchObject({ ok: true, value: { live: true } })
-    fixture.ipcMain.emit(
-      'window:close-request-received',
-      { sender: webContents },
-      request.requestId
-    )
-    fixture.ipcMain.emit('window:close-cancelled', { sender: webContents })
-    expect(fixture).toMatchObject({
-      sharesStopped: false,
-      relayStops: 0,
-      hookUpdates: true,
-      awake: true
-    })
-    expect(fixture.pollSignal?.aborted).toBe(false)
+it.each(['quit', 'update'] as const)(
+  'keeps the connector through a veto and saves after a stop throws on %s',
+  async (trigger) => {
+    const { window, webContents, disposeClose, connector, probe } = await install()
+    try {
+      fixture.app.quit()
+      window.emit('close', { preventDefault: () => {} })
+      const [, request] = webContents.send.mock.calls.find(
+        ([channel]) => channel === 'window:close-requested'
+      )!
+      expect(request.isQuitting).toBe(true)
+      expect(connector.knownAccount()).toBe('ada')
+      expect(await probe()).toMatchObject({ ok: true, value: { live: true } })
+      fixture.ipcMain.emit(
+        'window:close-request-received',
+        { sender: webContents },
+        request.requestId
+      )
+      fixture.ipcMain.emit('window:close-cancelled', { sender: webContents })
+      expect(fixture).toMatchObject({
+        sharesStopped: false,
+        relayStops: 0,
+        hookUpdates: true,
+        awake: true
+      })
+      expect(fixture.pollSignal?.aborted).toBe(false)
 
-    const { registerUpdaterService } = await import('../../updater/updater-service-slot')
-    registerUpdaterService({
-      getUpdateStatus: () => ({ state: 'idle' }),
-      isQuittingForUpdate: () => true,
-      isNativeUpdateInstallUnderWay: () => true,
-      applyTeamPolicyBeforeQuit: () => {},
-      applyAutomaticUpdatesSetting: () => {}
-    })
-    fixture.app.quit()
-    expect(fixture.relay?.isFenced()).toBe(false)
-    expect(wire.hellos).toHaveLength(1)
-    const { structuredAgentSessionTeardownTrigger } =
-      await import('../../runtime/agent-session/installation/structured-agent-session-runtime-teardown')
-    const finished = once(fixture.app, 'before-quit')
-    fixture.app.emit('will-quit', { preventDefault: () => {} })
-    expect(fixture).toMatchObject({
-      sharesStopped: true,
-      relayStops: 1,
-      hookUpdates: false,
-      awake: false
-    })
-    expect(fixture.pollSignal?.aborted).toBe(true)
-    expect(fixture.relay?.isFenced()).toBe(true)
-    expect(connector.knownAccount()).toBeNull()
-    expect(await probe()).toMatchObject({ ok: false })
-    await finished
-    expect(fixture.saved).toBe(true)
-    expect(structuredAgentSessionTeardownTrigger()).toBe('update')
-    fixture.app.emit('will-quit', { preventDefault: () => {} })
-    expect(fixture.relayStops).toBe(1)
-  } finally {
-    disposeClose()
+      const updater = await import('../../updater/updater-service-slot')
+      if (trigger === 'update') {
+        vi.spyOn(updater, 'isQuittingForUpdate').mockReturnValue(true)
+      }
+      fixture.app.quit()
+      expect(fixture.relay).toBeNull()
+      expect(wire.hellos).toHaveLength(1)
+      const { structuredAgentSessionTeardownTrigger } =
+        await import('../../runtime/agent-session/installation/structured-agent-session-runtime-teardown')
+      const finished = once(fixture.app, 'before-quit')
+      fixture.app.emit('will-quit', { preventDefault: () => {} })
+      expect(fixture).toMatchObject({
+        sharesStopped: true,
+        relayStops: 0,
+        hookUpdates: false,
+        awake: false
+      })
+      expect(fixture.pollSignal?.aborted).toBe(true)
+      expect(fixture.relay).toBeNull()
+      expect(connector.knownAccount()).toBeNull()
+      expect(await probe()).toMatchObject({ ok: false })
+      await finished
+      expect(fixture.saved).toBe(true)
+      expect(structuredAgentSessionTeardownTrigger()).toBe(trigger)
+      fixture.app.emit('will-quit', { preventDefault: () => {} })
+      expect(fixture.relayStops).toBe(0)
+    } finally {
+      disposeClose()
+    }
   }
-})
+)
 
 it('keeps a switched profile fenced when unload is vetoed after restart-committed', async () => {
   const { webContents, disposeClose, connector, probe, fenceMainProcessCloudOnQuit, state } =
@@ -381,7 +393,7 @@ it('keeps a switched profile fenced when unload is vetoed after restart-committe
     expect(state.isQuitting).toBe(false)
     expect(connector.status()).toBe('unreachable')
     expect(await probe()).toMatchObject({ ok: false })
-    expect(fixture.relay?.isFenced()).toBe(true)
+    expect(fixture.relay).toBeNull()
   } finally {
     disposeClose()
   }

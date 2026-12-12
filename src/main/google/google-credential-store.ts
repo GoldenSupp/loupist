@@ -1,9 +1,9 @@
-import { inCredentialFileOrder, credentialFileExists } from '../credentials/credential-file-io'
+import { credentialFileExists } from '../credentials/credential-file-io'
 // This host's Google client and each Google account signed in on it, in Orca's encrypted credential
 // files (an owner-only file where the OS keyring is missing, as for Linear). Never sent to Orca Cloud,
 // a paired phone or an SSH target.
 import { mkdir, readFile, readdir, unlink } from 'node:fs/promises'
-import { aieCredentialRoot } from '../credentials/aie-credential-root'
+import { credentialRootPath, inAieCredentialOrder } from '../credentials/aie-credential-root'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
@@ -61,7 +61,7 @@ export const GoogleAccountRecordSchema = lazyZodSchema(() =>
 
 export type GoogleAccountRecord = z.infer<typeof GoogleAccountRecordSchema>
 
-const googleDir = () => join(aieCredentialRoot(), 'google')
+const googleDir = () => join(credentialRootPath(), 'google')
 const clientPath = () => join(googleDir(), 'client.enc')
 const accountsDir = () => join(googleDir(), 'accounts')
 const defaultAccountPath = () => join(googleDir(), 'default-account.enc')
@@ -105,7 +105,7 @@ async function removeFile(path: string): Promise<void> {
 }
 
 export async function saveImportedGoogleClient(config: GoogleClientConfig): Promise<void> {
-  return inCredentialFileOrder(`${clientPath()}.mutation`, async () => {
+  return inAieCredentialOrder(`${clientPath()}.mutation`, async () => {
     await mkdir(googleDir(), { recursive: true, mode: 0o700 })
     await writeEncryptedCredential('Google', clientPath(), JSON.stringify(config))
   })
@@ -113,7 +113,7 @@ export async function saveImportedGoogleClient(config: GoogleClientConfig): Prom
 
 /** The client new sign-ins use: the file imported on this host (one this host can't read is none; import it again). */
 export async function resolveGoogleClient(): Promise<GoogleClientConfig | null> {
-  return inCredentialFileOrder(`${clientPath()}.mutation`, async () =>
+  return inAieCredentialOrder(`${clientPath()}.mutation`, async () =>
     valueOf(await readJson(clientPath(), GoogleClientConfigSchema))
   )
 }
@@ -136,7 +136,7 @@ export async function saveGoogleAccount(
   record: GoogleAccountRecord,
   expectedRefreshToken?: string
 ): Promise<void> {
-  return inCredentialFileOrder(`${accountsDir()}.mutation`, async () => {
+  return inAieCredentialOrder(`${accountsDir()}.mutation`, async () => {
     if (
       expectedRefreshToken !== undefined &&
       valueOf(await readJson(accountPath(record.email), GoogleAccountRecordSchema))
@@ -151,7 +151,7 @@ export async function saveGoogleAccount(
 
 /** The saved account; null when there is none or this host can't read it, so a new sign-in replaces it. */
 export async function readGoogleAccount(email: string): Promise<GoogleAccountRecord | null> {
-  return inCredentialFileOrder(`${accountsDir()}.mutation`, async () =>
+  return inAieCredentialOrder(`${accountsDir()}.mutation`, async () =>
     valueOf(await readJson(accountPath(email), GoogleAccountRecordSchema))
   )
 }
@@ -162,7 +162,7 @@ export type GoogleAccountEntry =
   | { email: string; unreadable: string }
 
 export async function listGoogleAccounts(): Promise<GoogleAccountEntry[]> {
-  return inCredentialFileOrder(`${accountsDir()}.mutation`, listAccounts)
+  return inAieCredentialOrder(`${accountsDir()}.mutation`, listAccounts)
 }
 
 async function listAccounts(): Promise<GoogleAccountEntry[]> {
@@ -191,13 +191,13 @@ const connectedAt = (entry: GoogleAccountEntry) =>
   'record' in entry ? entry.record.connectedAt : Number.MAX_SAFE_INTEGER
 
 export async function hasGoogleAccount(email: string): Promise<boolean> {
-  return inCredentialFileOrder(`${accountsDir()}.mutation`, () =>
+  return inAieCredentialOrder(`${accountsDir()}.mutation`, () =>
     credentialFileExists(accountPath(email))
   )
 }
 
 export async function removeGoogleAccount(email: string): Promise<void> {
-  return inCredentialFileOrder(`${accountsDir()}.mutation`, async () => {
+  return inAieCredentialOrder(`${accountsDir()}.mutation`, async () => {
     await removeFile(accountPath(email))
   }).then(accountWritten)
 }
@@ -214,7 +214,7 @@ export type GoogleDefaultAccount =
  * reconnect never moves it. A pick this host can't read stands in for no account but the only one.
  */
 export async function readGoogleDefaultAccount(): Promise<GoogleDefaultAccount> {
-  return inCredentialFileOrder(`${accountsDir()}.mutation`, async () => {
+  return inAieCredentialOrder(`${accountsDir()}.mutation`, async () => {
     const emails = (await listAccounts()).map((entry) => entry.email)
     const read = await readJson(defaultAccountPath(), DefaultAccountSchema)
     if ('unreadable' in read) {
@@ -243,7 +243,7 @@ export async function resolveGoogleDefaultAccount(): Promise<string | null> {
 }
 
 export async function saveGoogleDefaultAccount(email: string): Promise<string> {
-  return inCredentialFileOrder(`${accountsDir()}.mutation`, async () => {
+  return inAieCredentialOrder(`${accountsDir()}.mutation`, async () => {
     const picked = (await listAccounts()).find(
       (entry) => entry.email.toLowerCase() === email.toLowerCase()
     )

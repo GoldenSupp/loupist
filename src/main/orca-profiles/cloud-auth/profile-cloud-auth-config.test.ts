@@ -5,6 +5,7 @@ import {
   allowsPlaintextOrcaCloudSession,
   getOrcaCloudAuthConfig,
   getOrcaPushGatewayUrl,
+  isPackagedOrcaBuild,
   isOrcaCloudDevAuthEnabled
 } from './profile-cloud-auth-config'
 
@@ -18,56 +19,38 @@ const DEV_OVERRIDES = {
 describe('Orca cloud auth config read from the installed app environment', () => {
   afterEach(() => installFakeAppEnvironment())
 
-  it('refuses dev auth, plaintext sessions and HTTP endpoints in a packaged host', () => {
+  const unavailable = {
+    configured: false,
+    setupMessage: 'Cloud sign-in is unavailable in this local Loupist build.'
+  }
+
+  it.each([true, false])(
+    'refuses hosted defaults and development overrides (packaged: %s)',
+    (packaged) => {
+      installFakeAppEnvironment({ isPackaged: () => packaged })
+      expect(isPackagedOrcaBuild()).toBe(packaged)
+      expect(isOrcaCloudDevAuthEnabled(DEV_OVERRIDES)).toBe(false)
+      expect(allowsPlaintextOrcaCloudSession(DEV_OVERRIDES)).toBe(false)
+      expect(getOrcaCloudAuthConfig(DEV_OVERRIDES)).toEqual(unavailable)
+      expect(getOrcaCloudAuthConfig({})).toEqual(unavailable)
+      expect(getOrcaPushGatewayUrl({ ORCA_PUSH_GATEWAY_URL: 'http://127.0.0.1:9000' })).toBe(
+        packaged ? 'https://push.onorca.dev' : 'http://127.0.0.1:9000'
+      )
+    }
+  )
+
+  it.each([true, false])('refuses HTTPS overrides even with both keys (managed: %s)', (managed) => {
     installFakeAppEnvironment({ isPackaged: () => true })
-
-    expect(isOrcaCloudDevAuthEnabled(DEV_OVERRIDES)).toBe(false)
-    expect(allowsPlaintextOrcaCloudSession(DEV_OVERRIDES)).toBe(false)
-    expect(getOrcaCloudAuthConfig(DEV_OVERRIDES)).toEqual({
-      configured: false,
-      setupMessage: 'Orca Cloud sign-in is not configured for this build.'
-    })
-    expect(getOrcaPushGatewayUrl({ ORCA_PUSH_GATEWAY_URL: 'http://127.0.0.1:9000' })).toBe(
-      'https://push.onorca.dev'
-    )
-    expect(getOrcaCloudAuthConfig({})).toMatchObject({
-      configured: true,
-      config: { apiBaseUrl: 'https://login.onorca.dev', clientId: 'orca-desktop' }
-    })
-  })
-
-  it('allows the dev overrides in an unpackaged host', () => {
-    installFakeAppEnvironment({ isPackaged: () => false })
-
-    expect(isOrcaCloudDevAuthEnabled(DEV_OVERRIDES)).toBe(true)
-    expect(allowsPlaintextOrcaCloudSession(DEV_OVERRIDES)).toBe(true)
-    expect(getOrcaCloudAuthConfig(DEV_OVERRIDES)).toMatchObject({
-      configured: true,
-      config: { apiBaseUrl: 'http://127.0.0.1:8787', clientId: 'local-client' }
-    })
-    expect(getOrcaCloudAuthConfig({})).toMatchObject({ configured: false })
-  })
-
-  it('ignores ORCA_CLOUD_* env overrides in a packaged managed host', () => {
-    installFakeAppEnvironment({ isPackaged: () => true })
-
     expect(
       getOrcaCloudAuthConfig(
         {
-          ORCA_CLOUD_API_URL: 'https://spoofed.example.com',
+          ORCA_CLOUD_API_URL: 'https://spoofed.example.test',
           ORCA_CLOUD_CLIENT_ID: 'spoofed-client'
         },
         true,
-        true
+        managed
       )
-    ).toMatchObject({
-      configured: true,
-      config: {
-        apiBaseUrl: 'https://login.onorca.dev',
-        authorizeEndpoint: 'https://login.onorca.dev/v1/desktop/auth/authorize',
-        clientId: 'orca-desktop'
-      }
-    })
+    ).toEqual(unavailable)
   })
 
   it('reads as unpackaged when no app environment is installed, as a bare Node import did', () => {
@@ -75,7 +58,9 @@ describe('Orca cloud auth config read from the installed app environment', () =>
     Reflect.deleteProperty(globalThis, Symbol.for('orca.host.appEnvironment'))
     expect(hasAppEnvironment()).toBe(false)
 
-    expect(isOrcaCloudDevAuthEnabled(DEV_OVERRIDES)).toBe(true)
-    expect(getOrcaCloudAuthConfig({})).toMatchObject({ configured: false })
+    expect(isPackagedOrcaBuild()).toBe(false)
+    expect(isOrcaCloudDevAuthEnabled(DEV_OVERRIDES)).toBe(false)
+    expect(allowsPlaintextOrcaCloudSession(DEV_OVERRIDES)).toBe(false)
+    expect(getOrcaCloudAuthConfig(DEV_OVERRIDES)).toEqual(unavailable)
   })
 })

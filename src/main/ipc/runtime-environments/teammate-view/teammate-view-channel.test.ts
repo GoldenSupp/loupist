@@ -16,7 +16,7 @@ import {
   registerRuntimeEnvironmentPassiveHandlers
 } from '../connectivity/runtime-environment-connectivity-handlers'
 import { registerRuntimeEnvironmentSubscriptionHandlers } from '../subscriptions/runtime-environment-subscription-handlers'
-import { setTeammateViewHost } from './teammate-view-channel'
+import { answerTeammateViewCall, setTeammateViewHost } from './teammate-view-channel'
 import { subscribeRuntimeEnvironmentFromPreload } from '../../../../preload/runtime/runtime-environment-subscriptions'
 import { RpcDispatcher } from '../../../runtime/rpc/dispatcher'
 import { ALL_RPC_METHODS } from '../../../runtime/rpc/methods/rpc-method-registry'
@@ -763,18 +763,22 @@ it('treats the owner’s view as the owner for dispatch starters, items actor/se
     credentialHash: randomBytes(32).toString('base64url')
   }
   const view = openView(r)
-  expect(await view.call(BOT_SHARE_PROVISION_PHONE_METHOD, phoneParams)).toMatchObject({
-    ok: false,
-    error: { message: 'share_phone_refused' }
-  })
-  expect(await view.call(BOT_SHARE_REVOKE_PHONE_METHOD, { deviceId: 'phone-1' })).toMatchObject({
-    ok: false,
-    error: { message: 'share_phone_refused' }
-  })
+  for (const [method, params] of [
+    [BOT_SHARE_PROVISION_PHONE_METHOD, phoneParams],
+    [BOT_SHARE_REVOKE_PHONE_METHOD, { deviceId: 'phone-1' }]
+  ] as const) {
+    await expect(view.call(method, params)).rejects.toThrow('Mobile companion access is disabled')
+    expect(
+      await answerTeammateViewCall({ selector: view.selector, method, params }, true)
+    ).toMatchObject({
+      ok: false,
+      error: { message: 'share_phone_refused' }
+    })
+  }
   expect(provisioned).toEqual([])
   expect(revoked).toEqual([])
 
-  // The teammate's own computer still provisions and revokes its phone.
+  // Only the teammate's own device reaches the fixture adapter through the lower-level dispatcher.
   await expect(r.call('mate-desk', BOT_SHARE_PROVISION_PHONE_METHOD, phoneParams)).resolves.toEqual(
     {
       deviceId: 'phone-1',

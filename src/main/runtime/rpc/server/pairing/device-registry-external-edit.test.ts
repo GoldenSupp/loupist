@@ -39,10 +39,10 @@ function removeOnDisk(deviceId: string): void {
 function pairedRegistry() {
   const registry = new DeviceRegistry(dir)
   const desktop = registry.addDevice('desktop', 'runtime')
-  const phone = registry.addDevice('phone', 'mobile')
+  const laptop = registry.addDevice('laptop', 'runtime')
   registry.updateLastSeen(desktop.deviceId)
-  registry.updateLastSeen(phone.deviceId)
-  return { registry, desktop, phone }
+  registry.updateLastSeen(laptop.deviceId)
+  return { registry, desktop, laptop }
 }
 
 describe('device registry saves over an externally edited file', () => {
@@ -58,23 +58,23 @@ describe('device registry saves over an externally edited file', () => {
 
   it('keeps a device removed on disk removed through a pending lastSeen flush', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    const { registry, desktop, phone } = pairedRegistry()
+    const { registry, desktop, laptop } = pairedRegistry()
     registry.updateLastSeenDeferred(desktop.deviceId)
 
     removeOnDisk(desktop.deviceId)
     await vi.advanceTimersByTimeAsync(1_000)
 
-    expect(fileIds()).toEqual([phone.deviceId])
+    expect(fileIds()).toEqual([laptop.deviceId])
     expect(registry.getDevice(desktop.deviceId)).toBeNull()
     expect(registry.validateToken(desktop.token)).toBeNull()
   })
 
   it('keeps a device another writer added, and removes what this process removes', () => {
-    const { registry, desktop, phone } = pairedRegistry()
+    const { registry, desktop, laptop } = pairedRegistry()
     // E.g. the pairing CLI on the host, writing through its own registry instance.
     const added = new DeviceRegistry(dir).addDevice('cli pairing', 'runtime')
 
-    registry.removeDevice(phone.deviceId)
+    registry.removeDevice(laptop.deviceId)
 
     expect(fileIds()).toEqual([desktop.deviceId, added.deviceId])
     expect(registry.getDevice(added.deviceId)).not.toBeNull()
@@ -83,34 +83,36 @@ describe('device registry saves over an externally edited file', () => {
   // Review of #35483: a stale writer (an old orcad's flush during an upgrade overlap) puts back a
   // device this process revoked; the next save must not adopt it.
   it('never re-adopts a device this process removed when a stale writer puts it back', () => {
-    const { registry, desktop, phone } = pairedRegistry()
+    const { registry, desktop, laptop } = pairedRegistry()
     const path = join(dir, DEVICE_REGISTRY_FILENAME)
     const snapshot = readFileSync(path, 'utf8')
 
     expect(registry.removeDevice(desktop.deviceId)).toBe(true)
     writeFileSync(path, snapshot)
-    registry.updateLastSeen(phone.deviceId)
+    registry.updateLastSeen(laptop.deviceId)
 
-    expect(fileIds()).toEqual([phone.deviceId])
+    expect(fileIds()).toEqual([laptop.deviceId])
     expect(registry.getDevice(desktop.deviceId)).toBeNull()
     expect(registry.validateToken(desktop.token)).toBeNull()
   })
 
   // Review of #35483: a parent must never be handed the token of a child the file had dropped.
   it.each([
-    ['unchanged', 'Pixel'],
-    ['renamed', 'Pixel 9']
+    ['unchanged', 'Laptop'],
+    ['renamed', 'Laptop 9']
   ])('mints a fresh delegated child for one removed on disk (%s)', (_case, name) => {
     const { registry, desktop } = pairedRegistry()
     const [child] = registry.upsertDelegatedMobileDevices(desktop, [
-      { phoneKey: 'phone-1', name: 'Pixel' }
+      { phoneKey: 'laptop-1', scope: 'runtime', name: 'Laptop' }
     ])
     if (!child) {
       throw new Error('expected a delegated child')
     }
 
     removeOnDisk(child.deviceId)
-    const returned = registry.upsertDelegatedMobileDevices(desktop, [{ phoneKey: 'phone-1', name }])
+    const returned = registry.upsertDelegatedMobileDevices(desktop, [
+      { phoneKey: 'laptop-1', scope: 'runtime', name }
+    ])
 
     expect(returned).toHaveLength(1)
     expect(returned[0]?.deviceId).not.toBe(child.deviceId)
@@ -124,7 +126,7 @@ describe('device registry saves over an externally edited file', () => {
 
     removeOnDisk(desktop.deviceId)
     const returned = registry.upsertDelegatedMobileDevices(desktop, [
-      { phoneKey: 'phone-1', name: 'Pixel' }
+      { phoneKey: 'laptop-1', scope: 'runtime', name: 'Laptop' }
     ])
 
     expect(returned).toEqual([])

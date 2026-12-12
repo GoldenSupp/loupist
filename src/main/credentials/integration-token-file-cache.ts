@@ -1,4 +1,4 @@
-import { inCredentialFileOrder } from './credential-file-io'
+import { inAieCredentialOrder } from './aie-credential-root'
 import { readFile } from 'node:fs/promises'
 import type { IntegrationCredentialService } from '../../shared/secure-storage/integration-credential-errors'
 import {
@@ -70,13 +70,13 @@ export function createIntegrationTokenFileCache(args: {
   }
   return {
     async has(id: string): Promise<boolean> {
-      return inCredentialFileOrder(
+      return inAieCredentialOrder(
         `${args.filePath(id)}.mutation`,
         async () => (await stateFor(id)).present
       )
     },
     read(id: string, force = true): Promise<string | null> {
-      return inCredentialFileOrder(`${args.filePath(id)}.mutation`, async () => {
+      return inAieCredentialOrder(`${args.filePath(id)}.mutation`, async () => {
         readingEntries.set(id, entryFor(id))
         try {
           return await readToken(id, force)
@@ -86,7 +86,7 @@ export function createIntegrationTokenFileCache(args: {
       })
     },
     async error(id: string): Promise<string | undefined> {
-      return inCredentialFileOrder(
+      return inAieCredentialOrder(
         `${args.filePath(id)}.mutation`,
         async () => (await stateFor(id)).error
       )

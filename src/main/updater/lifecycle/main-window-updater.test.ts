@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BrowserWindow } from 'electron'
 import { createDetachedNativeSettingsProjection } from '../../core-desktop/native-settings-projection'
 
-const loadUpdaterService = vi.fn<() => Promise<unknown>>(() => new Promise<never>(() => {}))
+const setupAutoUpdater = vi.fn()
 const electronApp = Object.assign(new EventEmitter(), { getVersion: () => '1.0.0' })
 
 vi.mock('electron', () => ({ app: electronApp }))
@@ -12,7 +12,7 @@ vi.mock('../../ipc/ui', () => ({ getTrustedUIRendererWindow: () => null }))
 vi.mock('../../startup/diagnostics/startup-diagnostics', () => ({ logStartupMilestone: vi.fn() }))
 vi.mock('../../orca-profiles/cloud-auth/active-team-capabilities', () => ({}))
 vi.mock('../../orca-profiles/profile-storage-paths', () => ({}))
-vi.mock('../updater-service-slot', () => ({ loadUpdaterService }))
+vi.mock('../updater-service', () => ({ setupAutoUpdater }))
 vi.mock('./electron-updater-proxy-session', () => ({
   applyProxyToElectronUpdaterSession: async () => {}
 }))
@@ -26,10 +26,11 @@ describe('scheduleMainWindowAutoUpdaterSetup', () => {
   beforeEach(() => {
     vi.resetModules()
     vi.useFakeTimers()
-    loadUpdaterService.mockReset()
+    setupAutoUpdater.mockClear()
     electronApp.removeAllListeners()
   })
   afterEach(() => {
+    vi.restoreAllMocks()
     vi.useRealTimers()
   })
 
@@ -45,48 +46,59 @@ describe('scheduleMainWindowAutoUpdaterSetup', () => {
     return window
   }
 
-  it('starts updater setup a few seconds after first paint, not on the paint tick', async () => {
-    await scheduleForShownWindow()
+  it.each(['shown', 'cancelled quit', 'final quit'])(
+    'never schedules a paint, fallback or menu load after %s',
+    async (state) => {
+      const slot = await import('../updater-service-slot')
+      const load = vi.spyOn(slot, 'loadUpdaterService')
+      const window = await scheduleForShownWindow()
+      expect(window.listenerCount('ready-to-show')).toBe(0)
+      expect(electronApp.listenerCount('will-quit')).toBe(0)
+      if (state !== 'shown') {
+        electronApp.emit('before-quit', { defaultPrevented: state === 'cancelled quit' })
+      }
+      if (state === 'final quit') {
+        electronApp.emit('will-quit', { defaultPrevented: false })
+      }
+      await vi.advanceTimersByTimeAsync(20_000)
+      const { ensureAutoUpdaterConfigured } = await import('./main-window-updater')
+      await ensureAutoUpdaterConfigured()
+      expect(load).not.toHaveBeenCalled()
+      expect(setupAutoUpdater).not.toHaveBeenCalled()
+    }
+  )
 
-    await vi.advanceTimersByTimeAsync(2_999)
-    expect(loadUpdaterService).not.toHaveBeenCalled()
-    await vi.advanceTimersByTimeAsync(1)
-    expect(loadUpdaterService).toHaveBeenCalledTimes(1)
+  it('keeps the headless setup idle through the deferred callback', async () => {
+    const slot = await import('../updater-service-slot')
+    const load = vi.spyOn(slot, 'loadUpdaterService')
+    const { setupHeadlessServeAutoUpdater } = await import('./main-window-updater')
+    setupHeadlessServeAutoUpdater(
+      createDetachedNativeSettingsProjection(tmpdir()),
+      { getAgentStatusSnapshotFn: null },
+      {}
+    )
+    await vi.runAllTimersAsync()
+    expect(load).not.toHaveBeenCalled()
+    expect(setupAutoUpdater).not.toHaveBeenCalled()
   })
 
-  it('still sets up after a quit another handler canceled', async () => {
-    await scheduleForShownWindow()
-    // A canceled quit emits before-quit but never will-quit.
-    electronApp.emit('before-quit', { defaultPrevented: true })
-
-    await vi.advanceTimersByTimeAsync(3_000)
-    expect(loadUpdaterService).toHaveBeenCalledTimes(1)
-  })
-
-  it('never sets up once the quit is final', async () => {
-    await scheduleForShownWindow()
-    electronApp.emit('before-quit', { defaultPrevented: false })
-    electronApp.emit('will-quit', { defaultPrevented: false })
-
-    await vi.advanceTimersByTimeAsync(20_000)
-    expect(loadUpdaterService).not.toHaveBeenCalled()
-  })
-
-  it('reruns setup before a menu check when the first service load failed', async () => {
-    const calls: string[] = []
-    const updaterService = { setupAutoUpdater: () => calls.push('setup') }
-    loadUpdaterService
-      .mockRejectedValueOnce(new Error('simulated chunk load failure'))
-      .mockResolvedValue(updaterService)
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    await scheduleForShownWindow()
-    await vi.advanceTimersByTimeAsync(3_000)
-    expect(warn).toHaveBeenCalledWith('[updater] deferred setup failed:', expect.any(Error))
-    expect(calls).toEqual([])
-
-    const { ensureAutoUpdaterConfigured } = await import('./main-window-updater')
-    await ensureAutoUpdaterConfigured()
-    expect(calls).toEqual(['setup'])
-    warn.mockRestore()
+  it('ignores an injected service and refuses repeated direct loads without caching a failed setup', async () => {
+    const slot = await import('../updater-service-slot')
+    slot.registerUpdaterService({
+      getUpdateStatus: () => ({ state: 'idle' }),
+      isQuittingForUpdate: () => true,
+      isNativeUpdateInstallUnderWay: () => true,
+      applyTeamPolicyBeforeQuit: () => {},
+      applyAutomaticUpdatesSetting: () => {}
+    })
+    expect(slot.isQuittingForUpdate()).toBe(false)
+    expect(slot.isNativeUpdateInstallUnderWay()).toBe(false)
+    const message = 'Updates are unavailable in this local Loupist build.'
+    expect(slot.getLoadedUpdateStatus()).toEqual({ state: 'error', message, retryable: false })
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await expect(slot.loadUpdaterService()).rejects.toThrow(message)
+      expect(slot.loadUpdaterService.peek()).toBeNull()
+    }
+    expect(setupAutoUpdater).not.toHaveBeenCalled()
   })
 })

@@ -3,11 +3,29 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { RuntimeRpcResponse } from '../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import { SharedBotHostStore, type SharedBotHostEntry } from './shared-bot-host-store'
 import { SharedBotPhoneGrants } from './shared-bot-phone-grants'
 import type { SharedBotLink } from './shared-bot-pairing'
+
+// Only legacy fixtures get a companion-capable SharedBotPhoneGrants. Static imports keep the fork's policy.
+let LegacySharedBotPhoneGrants: typeof SharedBotPhoneGrants
+beforeAll(async () => {
+  vi.resetModules()
+  vi.doMock(
+    import('../../../shared/app-lifecycle/identity/aie-product.json'),
+    async (original) => ({
+      default: { ...(await original()).default, mobileCompanionEnabled: true }
+    })
+  )
+  try {
+    LegacySharedBotPhoneGrants = (await import('./shared-bot-phone-grants')).SharedBotPhoneGrants
+  } finally {
+    vi.doUnmock('../../../shared/app-lifecycle/identity/aie-product.json')
+    vi.resetModules()
+  }
+})
 
 const HOST_KEY = `${'A'.repeat(43)}=`
 const dirs: string[] = []
@@ -41,7 +59,7 @@ const entry: SharedBotHostEntry = {
   phones: []
 }
 
-function grants() {
+function grants(PhoneGrants = SharedBotPhoneGrants) {
   const dir = mkdtempSync(join(tmpdir(), 'shared-bot-phones-'))
   dirs.push(dir)
   const store = new SharedBotHostStore(dir)
@@ -49,7 +67,7 @@ function grants() {
   let link: SharedBotLink = 'live'
   let devices = 0
   const asked: [string, unknown][] = []
-  const phones = new SharedBotPhoneGrants({
+  const phones = new PhoneGrants({
     store,
     listed: () => store.list(),
     reach: async () => link,
@@ -75,16 +93,24 @@ function grants() {
 const ask = { shareId: 'share-1', devicePublicKey: 'k', sealKey: 's', credentialHash: 'h' }
 
 describe('a phone’s key to a shared agent', () => {
-  it('lists each share with the account it is shared with, whose the phone’s messages are', () => {
-    expect(
-      grants()
-        .phones.phoneShares()
-        .shares.map((share) => share.accountId)
-    ).toEqual(['acct-teammate'])
+  it('lists each share with the account it is shared with, whose the phone’s messages are', async () => {
+    const { phones, store } = grants()
+    expect(phones.phoneShares().shares.map((share) => share.accountId)).toEqual(['acct-teammate'])
+    await store.flushed()
+  })
+
+  it('refuses a phone before asking the shared host or recording a grant', async () => {
+    const { phones, asked, store } = grants()
+    await expect(phones.provisionPhone('phone-a', ask)).rejects.toThrow(
+      'Mobile companion access is disabled'
+    )
+    await store.flushed()
+    expect(asked).toEqual([])
+    expect(store.get('share-1')?.phones).toEqual([])
   })
 
   it('carries the pinned host key and where to hold messages', async () => {
-    const { phones, asked, store } = grants()
+    const { phones, asked, store } = grants(LegacySharedBotPhoneGrants)
     expect(await phones.provisionPhone('phone-a', ask)).toEqual({
       v: 1,
       shareId: 'share-1',
@@ -104,7 +130,7 @@ describe('a phone’s key to a shared agent', () => {
   })
 
   it('is refused while the host is away, and ends on the host once reached after an unpair', async () => {
-    const { phones, store, asked, setLink } = grants()
+    const { phones, store, asked, setLink } = grants(LegacySharedBotPhoneGrants)
     await phones.provisionPhone('phone-a', ask)
     // A new key from the same phone ends its earlier one there.
     await phones.provisionPhone('phone-a', ask)

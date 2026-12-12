@@ -1,7 +1,7 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   _resetSecretStoreForTests,
   setSecretStore,
@@ -22,12 +22,17 @@ import {
 } from './integration-credential-file'
 import { createIntegrationTokenFileCache } from './integration-token-file-cache'
 
+let profile: string
+vi.mock('../bots/profile-state-root', () => ({ profileStateRoot: () => profile }))
+
 describe('integration-credential-file async secret sealing', () => {
   let dir: string
   let syncStore: SecretStore
 
   beforeEach(async () => {
-    dir = mkdtempSync(join(tmpdir(), 'orca-integration-cred-'))
+    profile = mkdtempSync(join(tmpdir(), 'orca-integration-cred-'))
+    dir = join(profile, 'credentials')
+    mkdirSync(dir)
     const orcadStore = createOrcadSecretStore()
     await orcadStore.prepare({
       keyDir: dir,
@@ -41,7 +46,7 @@ describe('integration-credential-file async secret sealing', () => {
 
   afterEach(() => {
     _resetSecretStoreForTests()
-    rmSync(dir, { recursive: true, force: true })
+    rmSync(profile, { recursive: true, force: true })
   })
 
   it('rethrows secrets-unavailable, disconnect, and abort errors without reporting an unreadable credential', async () => {

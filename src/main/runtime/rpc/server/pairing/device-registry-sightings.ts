@@ -1,12 +1,15 @@
 import { withDeviceSighting, type DeviceSightingFraming } from './device-sighting'
 import { DeviceRegistryStore } from './device-registry-store'
-import type { DeviceEntry } from './device-entry'
+import type { RuntimeDeviceGrant } from '../../callers/rpc-method-permission'
+import { validGrants } from './device-registry-row-validation'
+import type { DeviceEntry, TokenDeviceEntry } from './device-entry'
 import type { DeviceScope } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import type { MobilePairingConnectionMode } from '../../../../../shared/remote-runtime/pairing/mobile-pairing-connection-mode'
 import {
   expiredPairingOffers,
   hasPendingMobileOfferRequiringRotation,
-  pendingPairingOffers
+  pendingPairingOffers,
+  reusablePairingOffer
 } from './pairing-offer-expiry'
 import type { NetworkSourceClass } from '../../transports/websocket/source-admission/network-source-class'
 import { sanitizeDeviceLabel } from '../../../../../shared/remote-runtime/pairing/device-key-proof'
@@ -29,6 +32,22 @@ export class DeviceRegistrySightings extends DeviceRegistryStore {
     return createdByDeviceId === undefined
       ? offers
       : offers.filter((offer) => offer.createdByDeviceId === createdByDeviceId)
+  }
+
+  /** The offer re-advertisement under `offerTtlMs` would reuse (only when its token is still in memory). */
+  getPendingDevice(
+    scope: DeviceScope = 'mobile',
+    offerTtlMs?: number,
+    grants: readonly RuntimeDeviceGrant[] = [],
+    createdByDeviceId?: string
+  ): TokenDeviceEntry | null {
+    this.adoptExternalEdits({ fresh: true })
+    return reusablePairingOffer(
+      this.pendingOffersWithSessionTokens(this.listPendingDevices(scope)),
+      validGrants(grants, scope) ?? [],
+      offerTtlMs,
+      createdByDeviceId
+    )
   }
 
   listExpiredPairingOffers(scope: DeviceScope): DeviceEntry[] {

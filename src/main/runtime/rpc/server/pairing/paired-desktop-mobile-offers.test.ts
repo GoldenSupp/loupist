@@ -23,6 +23,15 @@ import type { RpcDispatchStreamingOptions } from '../../dispatch/dispatcher-stre
 import { OrcaRuntimeRpcServer } from '../runtime-rpc'
 import type { DeviceEntry } from './device-entry'
 
+// Exercise the upstream companion protocol in an isolated product fixture.
+vi.hoisted(() => vi.resetModules())
+vi.mock(
+  import('../../../../../shared/app-lifecycle/identity/aie-product.json'),
+  async (original) => ({
+    default: { ...(await original()).default, mobileCompanionEnabled: true }
+  })
+)
+
 class TestRpcServer extends OrcaRuntimeRpcServer {
   inspectPairedDesktopGate(device: DeviceEntry) {
     return this.pairedDesktopMobileOffers(device, undefined)

@@ -26,7 +26,6 @@ import {
 import type { RuntimeDeviceGrant } from '../../callers/rpc-method-permission'
 import { validGrants } from './device-registry-row-validation'
 import {
-  reusablePairingOffer,
   withoutExpiredUnboundOffers,
   withoutStaleUnreusableUnboundOffers
 } from './pairing-offer-expiry'
@@ -146,7 +145,9 @@ export class DeviceRegistry extends DeviceRegistrySightings {
     phones: readonly DelegatedPhone[],
     origin?: string
   ): DelegatedMobileDeviceEntry[] {
-    for (const phone of phones) requirePairingScope(phone.scope ?? 'mobile')
+    for (const phone of phones) {
+      requirePairingScope(phone.scope ?? 'mobile')
+    }
     // Plan over the file as it is: an unchanged child removed on disk would skip the save's merge.
     this.adoptExternalEdits({ fresh: true })
     const plan = planDelegatedMobileDevices(
@@ -184,22 +185,6 @@ export class DeviceRegistry extends DeviceRegistrySightings {
     }
     this.devices = this.save(nextDevices)
     return true
-  }
-
-  /** The offer re-advertisement under `offerTtlMs` would reuse (only when its token is still in memory). */
-  getPendingDevice(
-    scope: DeviceScope = 'mobile',
-    offerTtlMs?: number,
-    grants: readonly RuntimeDeviceGrant[] = [],
-    createdByDeviceId?: string
-  ): TokenDeviceEntry | null {
-    this.adoptExternalEdits({ fresh: true })
-    return reusablePairingOffer(
-      this.pendingOffersWithSessionTokens(this.listPendingDevices(scope)),
-      validGrants(grants, scope) ?? [],
-      offerTtlMs,
-      createdByDeviceId
-    )
   }
 
   setRelayBinding(deviceId: string, binding: RelayDeviceBinding): boolean {

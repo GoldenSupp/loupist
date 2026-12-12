@@ -1,7 +1,8 @@
 import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as launch from '../../shared/app-lifecycle/launch/aie-native-launch'
 import { adoptSessionToolCaller } from './session-tool-caller'
 
 // A shared tool process keeps the identity of whichever chat started it.
@@ -12,7 +13,22 @@ const inherited = () => ({
   ORCA_BOT_TOOLS_TOKEN: 'bot-a-secret'
 })
 
-describe('adoptSessionToolCaller', () => {
+it('refuses session adoption before touching caller identity or trading a token', async () => {
+  const trade = vi.fn()
+  const env = inherited()
+  await expect(adoptSessionToolCaller(env, trade)).rejects.toThrow(
+    'Loupist native launch is unavailable'
+  )
+  expect(env).toEqual(inherited())
+  expect(trade).not.toHaveBeenCalled()
+})
+
+describe('adoptSessionToolCaller after admission', () => {
+  beforeEach(() => {
+    vi.spyOn(launch, 'assertAieNativeLaunch').mockImplementation(() => {})
+  })
+  afterEach(() => vi.restoreAllMocks())
+
   it("takes the host's identity for the token, never the inherited one", async () => {
     const env: NodeJS.ProcessEnv = inherited()
     await adoptSessionToolCaller(env, async (token) =>

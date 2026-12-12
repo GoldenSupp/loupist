@@ -2212,7 +2212,6 @@
     "showStatusBar": "상태 표시줄 표시",
     "showTasksButton": "작업 버튼 표시",
     "showAutomationsButton": "자동화 버튼 표시",
-    "showMobileButton": "Orca 모바일 버튼 표시",
     "showTitlebarAppName": "제목 표시줄 앱 이름 표시",
     "view": "보기",
     "reload": "새로고침",
@@ -2337,7 +2336,6 @@
       "df1d56bf87": "워크스페이스 셸에 오류가 발생했습니다.",
       "9e0b441a91": "오른쪽 사이드바 표시/숨기기",
       "e81217c1b7": "앱 이름 숨기기",
-      "5096cbbc86": "Orca",
       "8b0b8eb54f": "애플리케이션 메뉴",
       "caea5b51b9": "지금 다시 시작",
       "0a9e810705": "다시 시작할 때까지 변경사항이 저장되지 않습니다. 이전 탭은 디스크에 안전합니다.",
@@ -3486,8 +3484,6 @@
         "f000b2ff76": "활성 워크트리 없음",
         "7a64b31991": "원격 런타임이 활성화된 동안에는 로컬 터미널 생성을 사용할 수 없습니다.",
         "ef223fbb6b": "기기가 연결을 시도했지만 페어링되지 않았습니다.",
-        "11992d0337": "내 휴대폰이나 다른 Orca 클라이언트라면 설정 → 모바일에서 다시 페어링하세요.",
-        "6573cfe955": "모바일 설정 열기",
         "unresolvedTerminalWorktreeOwner": "워크트리 소유자를 확인할 수 없어 터미널 생성을 사용할 수 없습니다."
       },
       "useSettingsNavigationMetadata": {
@@ -9363,7 +9359,6 @@
         "AppearancePane": {
           "b707773a0d": "활성화하면 창을 닫아도 Loupist가 종료되지 않고 시스템 트레이에서 계속 실행됩니다. Linux에서 시스템 트레이 호스트를 확인할 수 없으면 대신 창을 최소화합니다.",
           "0cd9b8228f": "Dock 및 창 전환기에 표시된 앱 아이콘을 선택합니다.",
-          "61d842eca0": "사이드바에 Orca Mobile 바로가기를 표시합니다. 도구 상자에서는 계속 사용할 수 있습니다.",
           "dc29f3cc0d": "사이드바",
           "ef89200c1f": "터미널 창에 없을 때.",
           "fd89b5487c": "라이트",
@@ -9398,7 +9393,6 @@
           "3a5d06686d": "상태 표시줄",
           "7be0027489": "자동화 버튼 표시",
           "8063dd3b6b": "제목 표시줄 앱 이름",
-          "d2b4ddbea0": "Orca 모바일 버튼 표시",
           "657a7230a2": "IDE 글꼴",
           "95a5581f66": "닫을 때 트레이로 최소화",
           "e90c5d745a": "창 및 사이드바"
@@ -11407,14 +11401,10 @@
             "1f2880a9d5": "orca",
             "2cfb3420c0": "앱 아이콘",
             "e80c2af428": "Dock 및 창 전환기에 표시된 앱 아이콘을 선택합니다.",
-            "839fb1e3ed": "도구 상자",
             "ac79fe4a04": "표시",
             "648eeada79": "숨기기",
             "6cf5f54ce1": "버튼",
             "5bff6a2ef0": "사이드바",
-            "5e5b8878bf": "핸드폰",
-            "74618577c7": "모바일",
-            "682293cadf": "왼쪽 사이드바 상단에 Orca Mobile 버튼을 표시합니다.",
             "4c920ab2d1": "일정",
             "58f4e22fa2": "오토메이션",
             "b186f3cefb": "자동화",
@@ -11562,7 +11552,6 @@
             },
             "37e6b58b0e": "UI 확대/축소",
             "931c53cd16": "Claude 사용량",
-            "1b404ee6ad": "Orca 모바일 버튼 표시",
             "183e6b8ef9": "ZCode 사용량",
             "d408ece868": "닫을 때 트레이로 최소화",
             "585be839e9": "Gemini 사용량",
@@ -14150,15 +14139,12 @@
           "connected": "연결됨",
           "reconnectRequired": "세션이 만료되었습니다. 클라우드 기능을 사용하려면 다시 로그인하세요.",
           "unavailable": "이 빌드에서는 Orca 로그인을 사용할 수 없습니다.",
-          "signedOut": "로그인하여 아티팩트 및 Orca Relay를 비롯한 클라우드 기능으로 Orca를 확장하세요.",
           "checking": "계정 상태 확인 중…",
           "account": "Orca 계정",
           "signOut": "로그아웃",
           "signInAgain": "다시 로그인",
           "signIn": "Orca 로그인",
           "title": "Orca 계정",
-          "description": "작업을 즉시 공유하고 어디서나 Orca Mobile로 데스크톱에 연결하세요.",
-          "searchDescription": "아티팩트 및 Orca Relay에서 사용하는 계정에 로그인하거나 로그아웃합니다.",
           "managed": "팀에서 일부 Orca 설정을 관리합니다.",
           "deviceReportNamedViewers": "{{teams}}의 소유자와 관리자가 이 기기의 보고서를 볼 수 있습니다.",
           "deviceReportViewers": "팀 소유자와 관리자가 이 기기의 보고서를 볼 수 있습니다.",
@@ -14167,8 +14153,6 @@
           "benefitsTitle": "계정에 포함된 기능",
           "artifactsTitle": "아티팩트 공유",
           "artifactsDescription": "HTML 및 Markdown 파일을 게시하고 Orca에서 모든 공유 링크를 관리합니다.",
-          "relayTitle": "Orca Relay",
-          "relayDescription": "셀룰러 또는 모든 Wi-Fi 네트워크를 통해 Orca Mobile을 이 데스크톱에 연결합니다.",
           "skillsTitle": "스킬 공유",
           "skillsDescription": "단일 스킬 또는 전체 세트를 비공개 링크로 공유하고 사용하는 모든 기기에 설치하세요.",
           "keywordAccount": "계정",
@@ -14176,7 +14160,6 @@
           "keywordLogout": "로그아웃",
           "keywordSignIn": "로그인",
           "keywordSignOut": "로그아웃",
-          "keywordRelay": "릴레이",
           "keywordCloud": "클라우드",
           "mdmManaged": "조직 정책에 따라 이 기기에서 로그인해야 합니다."
         },
@@ -17293,7 +17276,6 @@
         "OnboardingFlow": {
           "1b5e182e9f": "Loupist에 오신 것을 환영합니다",
           "adaa0aa627": "온보딩 단계 {{value0}}: {{value1}}로 이동",
-          "a249f81538": "Orca",
           "277ba45540": "Loupist 온보딩",
           "97c42cda00": "GitHub CLI를 설치하여 다음을 수행합니다.",
           "ae3b00ca82": "GitHub 작업 설정",
@@ -21138,13 +21120,9 @@
       "UnexpectedSignoutCard": {
         "9f2c1a4b7d": "로그아웃되었습니다",
         "3e8f5c2a91": "닫기",
-        "7b4d9e1f2a": "아티팩트 공유, Orca 릴레이 및 스킬 공유를 복원하려면 {{value0}}(으)로 다시 로그인하세요.",
-        "5a1c8d3e6f": "아티팩트 공유, Orca 릴레이, 스킬 공유를 복원하려면 다시 로그인하세요.",
         "1f6b2c9d4e": "다시 사용할 수 있는 기능",
         "8d2e4f7a1b": "아티팩트 공유",
         "2c9a5b6e8d": "HTML 및 Markdown 파일을 게시하고 Orca의 모든 공유 링크를 관리하세요.",
-        "6e3f1a9c5b": "Orca 릴레이",
-        "4b7d2e8f1a": "Orca Mobile을 셀룰러 또는 모든 Wi-Fi를 통해 이 데스크톱에 연결하세요.",
         "9a4c6b2d7e": "스킬 공유",
         "3d8e5f1b9c": "비공개 링크로 스킬을 공유하고 사용하는 모든 컴퓨터에 설치하세요.",
         "c5b3e8a17d": "Orca에 로그인"
@@ -34765,6 +34743,23 @@
       "computerNotConnected": "이 WSL 호스트가 실행 중인 컴퓨터가 연결되어 있지 않습니다. 다시 연결한 후 시도하세요.",
       "updateFromHostComputer": "이 WSL 호스트가 실행 중인 컴퓨터의 Orca에서 업데이트하세요.",
       "machineCantReach": "지금은 {{machine}}에서 이 WSL 호스트에 연결할 수 없습니다. 중지되어 있다면 {{machine}}의 Orca에서 시작한 후 다시 시도하세요."
+    }
+  },
+  "aie": {
+    "account": {
+      "signedOut": "클라우드 기능을 사용하려면 로그인하세요.",
+      "searchDescription": "계정에 로그인하거나 로그아웃합니다.",
+      "restoreEmail": "아티팩트와 스킬을 다시 공유하려면 {{value0}} 계정으로 다시 로그인하세요.",
+      "restore": "아티팩트와 스킬을 다시 공유하려면 다시 로그인하세요."
+    },
+    "settings": {
+      "account": {
+        "description": "계정과 공유 설정을 관리합니다."
+      }
+    },
+    "pairing": {
+      "repair": "본인의 클라이언트라면 설정 → 원격 Orca 서버에서 다시 페어링하세요.",
+      "openServers": "서버 설정 열기"
     }
   }
 }

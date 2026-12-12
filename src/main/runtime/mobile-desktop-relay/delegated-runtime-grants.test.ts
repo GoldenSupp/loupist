@@ -1,5 +1,6 @@
 // The Windows desktop's side of a relayed desktop/web client: listed only for the WSL host it
 // reached, sent only to hosts that mint runtime children, and dropped there once revoked here.
+import { randomUUID } from 'node:crypto'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -42,8 +43,8 @@ const wslHost: MobileDesktopRelayHost = {
 /** The Windows desktop: its registry, the clients it relayed, and one WSL host (old or new). */
 function windowsDesktop(hostMintsRuntimeChildren: boolean, userData = tempDir()) {
   const registry = new DeviceRegistry(userData)
-  const phone = registry.addDevice('Pixel', 'mobile')
-  registry.updateLastSeen(phone.deviceId)
+  // An older desktop can send a mixed roster without this host issuing a phone credential.
+  const phone = { deviceId: randomUUID() }
   const laptop = registry.addDevice('Laptop', 'runtime')
   const clients = new RelayedRuntimeClients()
   const synced: DelegatedPhone[][] = []

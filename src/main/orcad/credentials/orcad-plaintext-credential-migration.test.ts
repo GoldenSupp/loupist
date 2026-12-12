@@ -1,7 +1,15 @@
-import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SecretStore } from '../../../shared/secure-storage/secret-store'
 import {
   _resetSecretStoreForTests,
@@ -12,6 +20,9 @@ import { migratePlaintextCredentials } from './orcad-plaintext-credential-migrat
 import { orcadSecretStateFileName } from './orcad-secret-key-record'
 import { createOrcadSecretStore } from './orcad-secret-store'
 
+let profile: string
+vi.mock('../../bots/profile-state-root', () => ({ profileStateRoot: () => profile }))
+
 describe('migratePlaintextCredentials', () => {
   let dir: string
   let store: SecretStore
@@ -21,7 +32,9 @@ describe('migratePlaintextCredentials', () => {
   }
 
   beforeEach(async () => {
-    dir = mkdtempSync(join(tmpdir(), 'orcad-credential-migration-'))
+    profile = mkdtempSync(join(tmpdir(), 'orcad-credential-migration-'))
+    dir = join(profile, 'credentials')
+    mkdirSync(dir)
     const orcadStore = createOrcadSecretStore()
     await orcadStore.prepare({
       keyDir: dir,
@@ -37,7 +50,16 @@ describe('migratePlaintextCredentials', () => {
 
   afterEach(() => {
     _resetSecretStoreForTests()
-    rmSync(dir, { recursive: true, force: true })
+    rmSync(profile, { recursive: true, force: true })
+  })
+
+  it('refuses explicit migration targets outside the profile credential directory', async () => {
+    const path = join(profile, 'other.enc')
+    writeFileSync(path, 'untouched')
+    await expect(migratePlaintextCredentials(store, [{ path, raw: true }], log)).rejects.toThrow(
+      /outside/
+    )
+    expect(readFileSync(path, 'utf8')).toBe('untouched')
   })
 
   it('seals a legacy plaintext token in place without losing it, and tightens its mode', async () => {

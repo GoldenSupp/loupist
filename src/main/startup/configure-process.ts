@@ -1,8 +1,8 @@
-import { aieProfilePath } from '../../shared/app-lifecycle/identity/aie-profile'
+import { aieProfilePathSync } from '../../shared/app-lifecycle/identity/aie-profile'
 import { app } from 'electron'
 import { installBestEffortSocketTypeOfService } from '../network/best-effort-socket-type-of-service'
 import { quitProcess } from './quit/process-quit-request'
-import { existsSync } from 'node:fs'
+import { existsSync, lstatSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { getVersionManagerBinPaths } from '../codex-cli/command'
@@ -208,7 +208,8 @@ export function configureDevUserDataPath(isDev: boolean): void {
     throw new Error('Refusing inherited E2E configuration for Loupist')
   }
 
-  const profile = aieProfilePath(
+  const profile = aieProfilePathSync(
+    lstatSync,
     app.getPath('appData'),
     isDev ? 'dev' : 'desktop',
     process.env.LOUPIST_AIE_USER_DATA_PATH

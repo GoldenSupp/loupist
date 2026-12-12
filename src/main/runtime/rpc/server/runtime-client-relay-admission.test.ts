@@ -3,17 +3,22 @@
 // desktop registers and would let the client run, and never pairing or desktop control.
 import '../dispatch/testing/unused-default-rpc-methods.test-fixture'
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
+import { DesktopPushService } from '../../push/desktop-push-service'
 import { OrcaRuntimeService } from '../../orca-runtime'
 import { defineMethod } from '../core'
 import type { AuthenticatedMobileSocket } from '../mobile/mobile-socket-wiring'
 import { STATUS_METHODS } from '../methods/host-management/status'
 import { RUNTIME_CLIENT_RELAY_RUNTIME_CAPABILITY } from '../../../../shared/remote-runtime/relay/mobile-desktop-relay-contract'
-import { devicePrincipalOf } from './pairing/device-principal'
+import { runtimeClientRelayCapabilities } from './runtime-client-relay-dispatch'
+import { DEVICE_REGISTRY_FILENAME } from './pairing/mobile-pairing-files'
+import { createOwnerPairingOffer } from './pairing/pairing-offer-requests'
+import { PAIRED_DESKTOP_MOBILE_OFFER_RUNTIME_CAPABILITY } from '../../../../shared/remote-runtime/pairing/paired-desktop-mobile-offer-contract'
+import { callerScopeOf, devicePrincipalOf } from './pairing/device-principal'
 import type { DeviceEntry } from './pairing/device-entry'
 import { OrcaRuntimeRpcServer } from './runtime-rpc'
 import { admitRuntimeClientRelay } from './runtime-client-relay-admission'
@@ -47,11 +52,23 @@ const StatusCapabilities = z.object({ capabilities: z.array(z.string()) })
 const OWN_WSL = 'runtime:wsl-ubuntu'
 const OTHER_SERVER = 'runtime:paired-mac'
 
+const legacyPhone: DeviceEntry = {
+  scope: 'mobile',
+  deviceId: 'old-phone',
+  name: 'Phone',
+  token: 'legacy-token',
+  pairedAt: 1,
+  lastSeenAt: 2
+}
+
 function desktop(options: { relays?: boolean } = {}) {
+  const userDataPath = mkdtempSync(join(tmpdir(), 'runtime-client-relay-'))
+  writeFileSync(join(userDataPath, DEVICE_REGISTRY_FILENAME), JSON.stringify([legacyPhone]))
+  const runtime = new OrcaRuntimeService()
   const server = new OrcaRuntimeRpcServer({
-    runtime: new OrcaRuntimeService(),
+    runtime,
     methods,
-    userDataPath: mkdtempSync(join(tmpdir(), 'runtime-client-relay-'))
+    userDataPath
   })
   server['loadPairingIdentity']()
   const registry = server['deviceRegistry']!
@@ -105,9 +122,35 @@ function desktop(options: { relays?: boolean } = {}) {
       encrypted ? null : (row.token ?? null),
       encrypted ? socketOf(row, browser) : undefined
     )
+    // An old phone cannot authenticate. Exercise its dispatcher permissions below that boundary too.
+    if (row.scope === 'mobile') {
+      expect(replies).toMatchObject([{ ok: false, error: { code: 'unauthorized' } }])
+      expect(forward).not.toHaveBeenCalled()
+      replies.length = 0
+      const socket = socketOf(row, browser)
+      await server['dispatchForDevice'](
+        { id: randomUUID(), method: name, authToken: '', executionHost, params },
+        (reply) => replies.push(JSON.parse(reply)),
+        () => true,
+        undefined,
+        socket,
+        {
+          deviceId: row.deviceId,
+          parentDeviceId: row.parentDeviceId,
+          scope: row.scope,
+          principal: devicePrincipalOf(row),
+          callerScope: callerScopeOf(row),
+          connectionCapabilities: runtimeClientRelayCapabilities(
+            row,
+            socket,
+            server['mobileDesktopRelay']
+          )
+        }
+      )
+    }
     return replies.at(-1)
   }
-  return { server, registry, forward, isOwnWslHost, call }
+  return { server, runtime, registry, forward, isOwnWslHost, call }
 }
 
 type Outcome = 'relayed' | 'ran-here' | `refused:${string}`
@@ -126,6 +169,75 @@ function outcomeOf(
 }
 
 describe('relay admission for paired clients', () => {
+  it('provides no push service or phone share credential even with a loaded host identity', async () => {
+    const { runtime, server } = desktop()
+    expect(server.getE2EEKeypair()).not.toBeNull()
+    expect(server.getDeviceRegistry()?.getDevice(legacyPhone.deviceId)?.scope).toBe('mobile')
+    expect(server.isRelayClientDevice(legacyPhone.deviceId)).toBe(false)
+    expect(server.getDeviceRegistry()?.setPushRegistration(legacyPhone.deviceId, null)).toBe(false)
+    expect(
+      DesktopPushService.create({
+        runtime,
+        runtimeRpc: server,
+        gatewayUrl: 'https://push.example.invalid'
+      })
+    ).toBeNull()
+    const shares = server.getBotShareDevices()!
+    await expect(
+      shares.add({
+        scope: 'mobile',
+        botId: 'bot',
+        accountId: 'teammate',
+        devicePublicKeyB64: Buffer.alloc(32, 1).toString('base64')
+      })
+    ).rejects.toThrow('Mobile companion access is disabled')
+  })
+
+  it('refuses phone offers and mixed delegation before exposing a listener or writing any grants', async () => {
+    const { server, registry, call } = desktop()
+    const parent = registry.addDevice('Laptop', 'runtime')
+    const before = registry.listDevices()
+    const lookup = vi.fn(async () => null)
+    const expose = vi.spyOn(server, 'ensureNetworkExposure')
+    expect(() => server.createPairingOffer({ scope: 'mobile' })).toThrow(
+      'Mobile companion access is disabled'
+    )
+    await expect(server.createMobilePairingOffer({})).rejects.toThrow(
+      'Mobile companion access is disabled'
+    )
+    await expect(
+      createOwnerPairingOffer(server, { scope: 'mobile', relay: true }, lookup)
+    ).rejects.toThrow('Mobile companion access is disabled')
+    expect(lookup).not.toHaveBeenCalled()
+    expect(expose).not.toHaveBeenCalled()
+    expect(server['pairedDesktopMobileOffers'](parent, undefined)).toBeUndefined()
+    expect(() => registry.addDevice('Phone', 'mobile')).toThrow(
+      'Mobile companion access is disabled'
+    )
+    expect(() => registry.getOrCreatePendingDevice('Phone')).toThrow(
+      'Mobile companion access is disabled'
+    )
+    expect(() => registry.rotatePendingDevice('Phone')).toThrow(
+      'Mobile companion access is disabled'
+    )
+    const mixed = [
+      { phoneKey: 'desktop', name: 'Desktop', scope: 'runtime' },
+      { phoneKey: 'phone', name: 'Phone' }
+    ] as const
+    expect(() => registry.upsertDelegatedMobileDevices(parent, mixed)).toThrow(
+      'Mobile companion access is disabled'
+    )
+    expect(() => server['syncDelegatedMobileDevices'](parent.deviceId, mixed)).toThrow(
+      'Mobile companion access is disabled'
+    )
+    expect(registry.listDevices()).toEqual(before)
+    expect(registry.listPendingDevices('mobile')).toEqual([])
+    const status = await call(parent, 'status.get')
+    expect(StatusCapabilities.parse(status?.result).capabilities).not.toContain(
+      PAIRED_DESKTOP_MOBILE_OFFER_RUNTIME_CAPABILITY
+    )
+  })
+
   // scope × method class × host ownership
   it.each([
     // A directly paired desktop/web client.
@@ -151,7 +263,7 @@ describe('relay admission for paired clients', () => {
     const parent = registry.addDevice('Laptop', 'runtime')
     const row =
       scope === 'mobile'
-        ? registry.addDevice('Phone', 'mobile')
+        ? legacyPhone
         : scope === 'runtime-child'
           ? registry.upsertDelegatedMobileDevices(parent, [
               { phoneKey: 'k', name: 'Child', scope: 'runtime' }
@@ -206,7 +318,7 @@ describe('relay admission for paired clients', () => {
   it('leaves an old client that names no host exactly as before, and tells only new sockets', async () => {
     const { registry, forward, isOwnWslHost, call } = desktop()
     const laptop = registry.addDevice('Laptop', 'runtime')
-    const phone = registry.addDevice('Phone', 'mobile')
+    const phone = legacyPhone
     expect(await call(laptop, 'test.workspace')).toMatchObject({
       ok: true,
       result: { ranHere: true }

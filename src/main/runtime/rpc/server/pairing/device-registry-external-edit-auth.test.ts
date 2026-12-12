@@ -50,8 +50,8 @@ describe('device registry auth checks see edits made on disk', () => {
 
   it('does not read its own quarantine as a delete when the write after it failed', () => {
     const first = new DeviceRegistry(dir)
-    const phone = first.addDevice('phone', 'mobile')
-    first.updateLastSeen(phone.deviceId)
+    const laptop = first.addDevice('laptop', 'runtime')
+    first.updateLastSeen(laptop.deviceId)
     const rows: unknown[] = JSON.parse(readFileSync(registryPath(), 'utf8'))
     writeFileSync(registryPath(), JSON.stringify([...rows, { deviceId: 'x', bogus: true }]))
     const registry = new DeviceRegistry(dir)
@@ -61,6 +61,6 @@ describe('device registry auth checks see edits made on disk', () => {
 
     expect(() => registry.addDevice('desktop', 'runtime')).toThrow('disk full')
 
-    expect(registry.validateToken(phone.token)?.deviceId).toBe(phone.deviceId)
+    expect(registry.validateToken(laptop.token)?.deviceId).toBe(laptop.deviceId)
   })
 })

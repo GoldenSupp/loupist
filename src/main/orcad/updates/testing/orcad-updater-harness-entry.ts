@@ -7,7 +7,7 @@ import { resolveUserDataPath } from '../../host-runtime/orcad-app-paths'
 import { setOrcadBeforeStartHook } from '../../serve-startup/orcad-command-startup'
 import { configureOrcadRemoteUpdaterForLaunch } from '../orcad-remote-updater-eligibility'
 
-setOrcadBeforeStartHook((launch) =>
+setOrcadBeforeStartHook(async (launch) =>
   configureOrcadRemoteUpdaterForLaunch(
     {
       platform: process.platform,
@@ -17,7 +17,7 @@ setOrcadBeforeStartHook((launch) =>
       appImage: Boolean(process.env[ORCA_SERVE_APPIMAGE_ENV])
     },
     {
-      userDataPath: resolveUserDataPath(),
+      userDataPath: await resolveUserDataPath(),
       installRoot: launch.installRoot,
       getShutdownTrigger: launch.getShutdownTrigger
     }

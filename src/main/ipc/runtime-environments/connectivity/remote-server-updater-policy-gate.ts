@@ -1,3 +1,4 @@
+import { verifiedRuntimeStatus } from '../connections/runtime-environment-verified-runtime'
 import product from '../../../../shared/app-lifecycle/identity/aie-product.json'
 import { getCompiledSchema } from '../../../schema-validation/zod-schema-compilation'
 import {
@@ -289,17 +290,7 @@ export async function dispatchRemoteServerUpdaterPolicy(options: {
     getHostStatus: async () => {
       if (options.method !== 'updater.install') {
         const snapshot = getRuntimeEnvironmentStatusSnapshot(options.environmentId)
-        const cached =
-          snapshot &&
-          !snapshot.retired &&
-          snapshot.verification === 'verified' &&
-          snapshot.transport === 'ready' &&
-          (options.expectedPairingRevision === undefined ||
-            snapshot.pairingRevision === options.expectedPairingRevision) &&
-          (options.expectedRuntimeId === undefined ||
-            snapshot.status?.runtimeId === options.expectedRuntimeId)
-            ? snapshot.status
-            : null
+        const cached = verifiedRuntimeStatus(snapshot, options)
         if (cached?.appVersion) {
           return cached
         }

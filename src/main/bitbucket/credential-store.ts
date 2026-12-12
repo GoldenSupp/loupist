@@ -1,6 +1,6 @@
-import { inCredentialFileOrder, credentialFileExists } from '../credentials/credential-file-io'
+import { credentialFileExists } from '../credentials/credential-file-io'
 import { mkdir, readFile, unlink } from 'node:fs/promises'
-import { aieCredentialRoot } from '../credentials/aie-credential-root'
+import { credentialRootPath, inAieCredentialOrder } from '../credentials/aie-credential-root'
 import { join } from 'node:path'
 import {
   CredentialDecryptionError,
@@ -47,7 +47,7 @@ let cachedSecret: BitbucketStoredSecret | null = null
 let credentialError: string | null = null
 
 function getOrcaDir(): string {
-  return aieCredentialRoot()
+  return credentialRootPath()
 }
 
 function getMetadataPath(): string {
@@ -101,14 +101,14 @@ async function loadMetadata(): Promise<BitbucketStoredMetadata | null> {
 }
 
 export async function getStoredBitbucketMetadata(): Promise<BitbucketStoredMetadata | null> {
-  return inCredentialFileOrder(`${getSecretPath()}.mutation`, loadMetadata)
+  return inAieCredentialOrder(`${getSecretPath()}.mutation`, loadMetadata)
 }
 
 // Presence checks must avoid keychain prompts.
 export async function hasStoredBitbucketCredential(): Promise<boolean> {
-  return (
-    (await getStoredBitbucketMetadata()) !== null &&
-    (await credentialFileHasContent(getSecretPath()))
+  return inAieCredentialOrder(
+    `${getSecretPath()}.mutation`,
+    async () => (await loadMetadata()) !== null && (await credentialFileHasContent(getSecretPath()))
   )
 }
 
@@ -120,14 +120,14 @@ export function getStoredBitbucketCredentialError(): string | null {
 export async function loadStoredBitbucketSecret(
   options: { force?: boolean } = {}
 ): Promise<BitbucketStoredSecret | null> {
-  return inCredentialFileOrder(`${getSecretPath()}.mutation`, () => loadSecret(options))
+  return inAieCredentialOrder(`${getSecretPath()}.mutation`, () => loadSecret(options))
 }
 
 export async function loadStoredBitbucketCredential(options: { force?: boolean } = {}): Promise<{
   secret: BitbucketStoredSecret | null
   metadata: BitbucketStoredMetadata | null
 }> {
-  return inCredentialFileOrder(`${getSecretPath()}.mutation`, async () => ({
+  return inAieCredentialOrder(`${getSecretPath()}.mutation`, async () => ({
     secret: await loadSecret(options),
     metadata: await loadMetadata()
   }))
@@ -175,7 +175,7 @@ export async function getBitbucketCredentialProtection(): Promise<SecretAtRestPr
 }
 
 export async function saveBitbucketCredential(input: BitbucketCredentialSaveInput): Promise<void> {
-  return inCredentialFileOrder(`${getSecretPath()}.mutation`, async () => {
+  return inAieCredentialOrder(`${getSecretPath()}.mutation`, async () => {
     await ensureOrcaDir()
     const secret: BitbucketStoredSecret = {
       accessToken: input.accessToken,
@@ -206,7 +206,7 @@ export async function saveBitbucketCredential(input: BitbucketCredentialSaveInpu
 
 // Surface failed deletes so credentials cannot silently reappear on relaunch.
 export async function clearStoredBitbucketCredential(): Promise<void> {
-  return inCredentialFileOrder(`${getSecretPath()}.mutation`, async () => {
+  return inAieCredentialOrder(`${getSecretPath()}.mutation`, async () => {
     try {
       for (const path of [getSecretPath(), getMetadataPath()]) {
         try {

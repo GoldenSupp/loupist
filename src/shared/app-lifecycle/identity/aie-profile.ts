@@ -1,4 +1,5 @@
-import { lstatSync } from 'node:fs'
+import type { lstatSync, Stats } from 'node:fs'
+import { lstat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import product from './aie-product.json'
@@ -20,7 +21,7 @@ export function aieAppData(
 type ProfileKind = 'desktop' | 'dev' | 'server'
 
 /** Launch inputs may select an AIE profile, never an arbitrary directory or a linked profile. */
-export function aieProfilePath(appData: string, kind: ProfileKind, requested?: string): string {
+function profileEntries(appData: string, kind: ProfileKind, requested?: string) {
   const name = kind === 'desktop' ? product.slug : `${product.slug}-${kind}`
   const root = requested || join(appData, name)
   const parts = relative(appData, root).split(sep)
@@ -36,18 +37,69 @@ export function aieProfilePath(appData: string, kind: ProfileKind, requested?: s
   ) {
     throw new Error(`Refusing a profile outside the ${product.name} namespace`)
   }
-  let entry = appData
-  for (const part of parts) {
-    entry = join(entry, part)
-    const stat = lstatSync(entry, { throwIfNoEntry: false })
-    if (stat && !stat.isDirectory()) {
-      throw new Error(`Refusing a linked or invalid ${product.name} profile`)
-    }
+  const path = resolve(root)
+  return { path, entries: worktree ? [join(appData, parts[0]), path] : [path] }
+}
+
+export function desktopProfileCandidate(appData: string): string {
+  return profileEntries(appData, 'desktop').path
+}
+
+function assertDirectory(stat: Stats | undefined, label: string): void {
+  if (stat && !stat.isDirectory()) {
+    throw new Error(`Refusing a linked or invalid ${label}`)
   }
-  return resolve(root)
+}
+
+export function checkAieDirectorySync(
+  path: string,
+  inspect: typeof lstatSync,
+  label = `${product.name} profile`
+): void {
+  assertDirectory(inspect(path, { throwIfNoEntry: false }), label)
+}
+
+export async function checkAieDirectory(
+  path: string,
+  label = `${product.name} profile`
+): Promise<void> {
+  const stat = await lstat(path).catch((error: unknown) => {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      return undefined
+    }
+    throw error
+  })
+  assertDirectory(stat, label)
+}
+
+export async function aieProfilePath(
+  appData: string,
+  kind: ProfileKind,
+  requested?: string
+): Promise<string> {
+  const { path, entries } = profileEntries(appData, kind, requested)
+  for (const entry of entries) {
+    await checkAieDirectory(entry)
+  }
+  return path
+}
+
+// Electron must set both paths before yielding to ready. The standalone CLI also resolves synchronously.
+export function aieProfilePathSync(
+  inspect: typeof lstatSync,
+  appData: string,
+  kind: ProfileKind,
+  requested?: string
+): string {
+  const { path, entries } = profileEntries(appData, kind, requested)
+  for (const entry of entries) {
+    checkAieDirectorySync(entry, inspect)
+  }
+  return path
 }
 
 export function aieCliProfile(
+  inspect: typeof lstatSync,
   env: NodeJS.ProcessEnv,
   appData = aieAppData(process.platform, homedir(), env)
 ): string {
@@ -61,5 +113,10 @@ export function aieCliProfile(
   ) {
     throw new Error('Refusing inconsistent or server-only AIE CLI identity')
   }
-  return aieProfilePath(appData, dev ? 'dev' : 'desktop', env.LOUPIST_AIE_USER_DATA_PATH)
+  return aieProfilePathSync(
+    inspect,
+    appData,
+    dev ? 'dev' : 'desktop',
+    env.LOUPIST_AIE_USER_DATA_PATH
+  )
 }

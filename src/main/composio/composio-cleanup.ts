@@ -4,7 +4,8 @@
 // by its key's fingerprint, so a regenerated key looks like another project: every key removes what
 // it can see of a listed bot, and only its own project's key, or one shown to reach it, drops it.
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { checkCredentialDirectorySync } from '../credentials/aie-credential-root'
+import { lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
@@ -41,9 +42,7 @@ export class ComposioCleanup {
   constructor(private readonly file: string) {}
 
   pending(): Entry[] {
-    if (!existsSync(this.file)) {
-      return []
-    }
+    checkCredentialDirectorySync(dirname(this.file), lstatSync)
     try {
       return PendingFile.parse(JSON.parse(readFileSync(this.file, 'utf8'))).bots
     } catch {

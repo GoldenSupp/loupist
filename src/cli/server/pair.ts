@@ -39,9 +39,13 @@ export function formatPairingOffer(offer: PairingCreateOfferResult): string {
     return `Pairing is unavailable (${offer.reason}${cause}). ${offer.guidance}`
   }
   const lines: string[] = []
-  if (offer.scope !== 'runtime') return mobileUnavailable
+  if (offer.scope !== 'runtime') {
+    return mobileUnavailable
+  }
   lines.push('Paste this link in Settings → Remote Orca Servers → Add Server.', offer.pairingUrl)
-  if (offer.webClientUrl) lines.push('', 'Or open it in a browser:', offer.webClientUrl)
+  if (offer.webClientUrl) {
+    lines.push('', 'Or open it in a browser:', offer.webClientUrl)
+  }
   if (offer.endpoint) {
     lines.push('', `The client will connect to ${offer.endpoint}.`)
   }

@@ -3193,7 +3193,6 @@
     "showStatusBar": "Durum Çubuğunu Göster",
     "showTasksButton": "Görevler Düğmesini Göster",
     "showAutomationsButton": "Otomasyonlar Düğmesini Göster",
-    "showMobileButton": "Orca Mobil Düğmesini Göster",
     "showTitlebarAppName": "Başlık Çubuğunda Uygulama Adını Göster",
     "view": "Görünüm",
     "reload": "Yenile",
@@ -3318,7 +3317,6 @@
       "df1d56bf87": "Çalışma alanı kabuğu bir hatayla karşılaştı.",
       "9e0b441a91": "Sağ kenar çubuğunu aç/kapat",
       "e81217c1b7": "Uygulama Adını Gizle",
-      "5096cbbc86": "Orca",
       "8b0b8eb54f": "Uygulama menüsü",
       "caea5b51b9": "Şimdi yeniden başlat",
       "0a9e810705": "Değişiklikler yeniden başlatana kadar kaydedilmeyecek. Önceki sekmeleriniz diskte güvende.",
@@ -4466,8 +4464,6 @@
         "f000b2ff76": "Etkin worktree yok",
         "7a64b31991": "Uzak bir çalışma zamanı etkinken yerel terminal oluşturma kullanılamaz",
         "ef223fbb6b": "Bir cihaz bağlanmayı denedi ancak eşlenmemiş",
-        "11992d0337": "Bu sizin telefonunuz veya başka bir Orca istemcisiyse, Ayarlar → Mobil üzerinden yeniden eşleştirin.",
-        "6573cfe955": "Mobil Ayarlarını Aç",
         "unresolvedTerminalWorktreeOwner": "Worktree sahibi belirlenemediği için terminal oluşturma kullanılamıyor",
         "unsent_notes_close_canceled": "{{value0}} tarayıcı sekmesinde gönderilmemiş notlar var. Kullanıcı sekmeyi açık bıraktı."
       },
@@ -10377,7 +10373,6 @@
         "AppearancePane": {
           "b707773a0d": "Etkinleştirildiğinde, pencereyi kapatmak Loupist'dan çıkmak yerine onu sistem tepsisinde çalışır durumda tutar. Linux’ta sistem tepsisi sunucusu doğrulanamazsa pencere bunun yerine simge durumuna küçültülür.",
           "0cd9b8228f": "Dock ve pencere değiştiricide gösterilen uygulama simgesini seçin.",
-          "61d842eca0": "Orca Mobile kısayolunu kenar çubuğunda gösterin. Araç kutusundan erişilebilir olmaya devam eder.",
           "dc29f3cc0d": "Kenar Çubuğu",
           "ef89200c1f": "bir terminal bölmesinde değilken.",
           "fd89b5487c": "Açık",
@@ -10412,7 +10407,6 @@
           "3a5d06686d": "Durum Çubuğu",
           "7be0027489": "Otomasyonlar Düğmesini Göster",
           "8063dd3b6b": "Başlık Çubuğu Uygulama Adı",
-          "d2b4ddbea0": "Orca Mobile Düğmesini Göster",
           "657a7230a2": "IDE Yazı Tipi",
           "95a5581f66": "Kapatınca Tepsiye Küçült",
           "e90c5d745a": "Pencere ve Kenar Çubuğu"
@@ -12471,14 +12465,10 @@
             "1f2880a9d5": "orca",
             "2cfb3420c0": "uygulama simgesi",
             "e80c2af428": "Dock ve pencere değiştiricide gösterilen uygulama simgesini seçin.",
-            "839fb1e3ed": "araç kutusu",
             "ac79fe4a04": "göster",
             "648eeada79": "gizle",
             "6cf5f54ce1": "düğme",
             "5bff6a2ef0": "kenar çubuğu",
-            "5e5b8878bf": "telefon",
-            "74618577c7": "mobil",
-            "682293cadf": "Sol kenar çubuğunun üstünde Orca Mobile düğmesini gösterin.",
             "4c920ab2d1": "zamanlama",
             "58f4e22fa2": "otomasyon",
             "b186f3cefb": "otomasyonlar",
@@ -12615,7 +12605,6 @@
             "matchTerminal": "Terminalle Eşleştir",
             "37e6b58b0e": "UI Yakınlaştırma",
             "931c53cd16": "Claude Kullanımı",
-            "1b404ee6ad": "Orca Mobile Düğmesini Göster",
             "183e6b8ef9": "ZCode Kullanımı",
             "d408ece868": "Kapatınca Sistem Tepsisine Küçült",
             "585be839e9": "Gemini Kullanımı",
@@ -15154,15 +15143,12 @@
           "connected": "Bağlı",
           "reconnectRequired": "Oturumunuzun süresi doldu. Bulut özelliklerini kullanmak için tekrar oturum açın.",
           "unavailable": "Orca oturum açma bu sürümde kullanılamıyor.",
-          "signedOut": "Artifact'ler ve Orca Relay dahil bulut özellikleriyle Orca'yı genişletmek için oturum açın.",
           "checking": "Hesap durumu kontrol ediliyor…",
           "account": "Orca hesabı",
           "signOut": "Oturumu kapat",
           "signInAgain": "Tekrar oturum aç",
           "signIn": "Orca'da oturum aç",
           "title": "Orca Hesabı",
-          "description": "Çalışmanızı anında paylaşın ve nerede olursanız olun Orca Mobile'dan masaüstünüze ulaşın.",
-          "searchDescription": "Artifact'ler ve Orca Relay tarafından kullanılan hesapta oturum açın veya kapatın.",
           "managed": "Orca ayarlarının bir kısmı ekibiniz tarafından yönetiliyor.",
           "deviceReportNamedViewers": "{{teams}} içindeki sahipler ve yöneticiler bu cihazdan gelen raporları görüntüleyebilir.",
           "deviceReportViewers": "Ekip sahipleri ve yöneticileri bu cihazdan gelen raporları görüntüleyebilir.",
@@ -15171,8 +15157,6 @@
           "benefitsTitle": "Hesabınıza dahil",
           "artifactsTitle": "Artifact paylaşımı",
           "artifactsDescription": "HTML ve Markdown dosyalarını yayınlayın, ardından paylaşılan her bağlantıyı Orca'dan yönetin.",
-          "relayTitle": "Orca Relay",
-          "relayDescription": "Orca Mobile'ı mobil veri veya herhangi bir Wi-Fi üzerinden bu masaüstüne bağlayın.",
           "skillsTitle": "Beceri paylaşımı",
           "skillsDescription": "Tek bir beceriyi veya bir beceri setinin tamamını listelenmeyen bir bağlantı üzerinden paylaşın ve kullandığınız her makineye yükleyin.",
           "keywordAccount": "hesap",
@@ -15180,7 +15164,6 @@
           "keywordLogout": "çıkış",
           "keywordSignIn": "oturum aç",
           "keywordSignOut": "oturumu kapat",
-          "keywordRelay": "relay",
           "keywordCloud": "bulut",
           "mdmManaged": "Kuruluşunuz bu cihazda oturum açmanızı zorunlu kılıyor."
         },
@@ -18289,7 +18272,6 @@
         "OnboardingFlow": {
           "1b5e182e9f": "Loupist'ya Hoş Geldiniz",
           "adaa0aa627": "Onboarding adımı {{value0}}'a git: {{value1}}",
-          "a249f81538": "Orca",
           "277ba45540": "Loupist onboarding",
           "97c42cda00": "Şunlar için GitHub CLI'yi kurun:",
           "ae3b00ca82": "GitHub görevlerini ayarla",
@@ -22119,13 +22101,9 @@
       "UnexpectedSignoutCard": {
         "9f2c1a4b7d": "Oturumunuz kapatıldı",
         "3e8f5c2a91": "Kapat",
-        "7b4d9e1f2a": "Artifact paylaşımını, Orca Relay'i ve beceri paylaşımını geri yüklemek için {{value0}} olarak yeniden oturum açın.",
-        "5a1c8d3e6f": "Artifact paylaşımını, Orca Relay'i ve beceri paylaşımını geri yüklemek için yeniden oturum açın.",
         "1f6b2c9d4e": "Geri kazandıklarınız",
         "8d2e4f7a1b": "Artifact paylaşımı",
         "2c9a5b6e8d": "HTML ve Markdown dosyalarını yayınlayın ve tüm paylaşılan bağlantıları Orca'dan yönetin.",
-        "6e3f1a9c5b": "Orca Relay",
-        "4b7d2e8f1a": "Orca Mobile'ı mobil veri veya herhangi bir Wi-Fi üzerinden bu masaüstüne bağlayın.",
         "9a4c6b2d7e": "Beceri paylaşımı",
         "3d8e5f1b9c": "Becerileri listelenmemiş bir bağlantının arkasında paylaşın ve kullandığınız herhangi bir makineye kurun.",
         "c5b3e8a17d": "Orca'da oturum aç"
@@ -34765,6 +34743,23 @@
       "computerNotConnected": "Bu WSL ana makinesinin çalıştığı bilgisayar bağlı değil. Yeniden bağlanıp tekrar deneyin.",
       "updateFromHostComputer": "Bu WSL ana makinesini, çalıştığı bilgisayardaki Orca üzerinden güncelleyin.",
       "machineCantReach": "{{machine}} şu anda bu WSL ana makinesine ulaşamıyor. Durdurulduysa {{machine}} üzerindeki Orca’da başlatıp yeniden deneyin."
+    }
+  },
+  "aie": {
+    "account": {
+      "signedOut": "Bulut özelliklerine erişmek için oturum açın.",
+      "searchDescription": "Hesabınızda oturum açın veya oturumu kapatın.",
+      "restoreEmail": "Artifact ve beceri paylaşımını geri yüklemek için {{value0}} olarak yeniden oturum açın.",
+      "restore": "Artifact ve beceri paylaşımını geri yüklemek için yeniden oturum açın."
+    },
+    "settings": {
+      "account": {
+        "description": "Hesabınızı ve paylaşım tercihlerinizi yönetin."
+      }
+    },
+    "pairing": {
+      "repair": "Bu sizin istemcinizse Ayarlar → Uzak Orca Sunucuları bölümünde yeniden eşleştirin.",
+      "openServers": "Sunucu ayarlarını aç"
     }
   }
 }

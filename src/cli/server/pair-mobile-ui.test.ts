@@ -1,54 +1,53 @@
-// Security boundary: `orca pair mobile` asks the desktop UI to open Settings > Mobile and show
-// the QR on screen; its output and RPC response must never include pairing codes, tokens, or QR data.
-import { describe, expect, it, vi } from 'vitest'
-import { PAIR_HANDLERS } from './pair'
-import type { RuntimeClient } from '../runtime/client'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { validateCommandAndFlags } from '../arguments/args'
+import { dispatch } from '../dispatch/dispatch'
+import { RuntimeClient } from '../runtime/client'
+import { PAIR_COMMAND_SPECS } from '../specs/pair'
 
-describe('orca pair mobile CLI path', () => {
-  it('opens Settings > Mobile on desktop and never returns or prints any pairing code or QR payload', async () => {
-    const writes: string[] = []
-    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
-      writes.push(args.map(String).join(' '))
-    })
-    const calls: { method: string; params: unknown }[] = []
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: minimal test stub implementing only the methods PAIR_HANDLERS reads
-    const client = {
-      isRemote: false,
-      call: async (method: string, params?: unknown) => {
-        calls.push({ method, params })
-        return {
-          ok: true,
-          result: {
-            opened: true,
-            host: 'prod-box'
-          }
-        }
-      }
-    } as unknown as RuntimeClient
-
-    try {
-      await PAIR_HANDLERS['pair mobile']({
-        client,
-        flags: new Map([['target-host', 'prod-box']]),
-        cwd: '/tmp',
-        json: false
-      })
-      await PAIR_HANDLERS['pair mobile']({
-        client,
-        flags: new Map([['target-host', 'prod-box']]),
-        cwd: '/tmp',
-        json: true
-      })
-    } finally {
-      logSpy.mockRestore()
-    }
-
-    expect(calls).toEqual([
-      { method: 'desktop.openMobilePairing', params: { environmentId: 'prod-box' } },
-      { method: 'desktop.openMobilePairing', params: { environmentId: 'prod-box' } }
-    ])
-    const combined = writes.join('\n')
-    expect(combined).toContain('prod-box')
-    expect(combined).not.toMatch(/orca:\/\/|pairingUrl|deviceToken|inviteToken|data:image\/png/i)
+describe('mobile pairing is unavailable', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllEnvs()
   })
+
+  it.each([false, true])(
+    'rejects mobile routes and unexpected phone offers without printing secrets (json=%s)',
+    async (json) => {
+      vi.stubEnv('ORCA_TERMINAL_HANDLE', undefined)
+      const client = new RuntimeClient(process.cwd(), undefined, null, null)
+      const output = vi.spyOn(console, 'log').mockImplementation(() => {})
+      const call = vi.spyOn(client, 'call').mockResolvedValue({
+        id: 'fixture',
+        ok: true,
+        result: { available: true, scope: 'mobile', pairingUrl: 'orca://pair?deviceToken=secret' },
+        _meta: { runtimeId: 'fixture' }
+      })
+      const context = { client, cwd: process.cwd(), json }
+      const flags = new Map([['target-host', 'prod-box']])
+      expect(() =>
+        validateCommandAndFlags(PAIR_COMMAND_SPECS, { commandPath: ['pair', 'mobile'], flags })
+      ).toThrow('Unknown command')
+      await expect(dispatch(['pair', 'mobile'], { ...context, flags })).rejects.toMatchObject({
+        code: 'invalid_argument'
+      })
+      for (const flag of ['mobile', 'relay']) {
+        await expect(
+          dispatch(['pair'], { ...context, flags: new Map([[flag, true]]) })
+        ).rejects.toMatchObject({
+          code: 'invalid_argument',
+          message: 'Mobile companion access is disabled in Loupist.'
+        })
+      }
+      expect(call).not.toHaveBeenCalled()
+      await expect(dispatch(['pair'], { ...context, flags: new Map() })).rejects.toMatchObject({
+        code: 'invalid_argument',
+        message: 'Mobile companion access is disabled in Loupist.'
+      })
+      expect(call).toHaveBeenCalledWith(
+        'pairing.createOffer',
+        expect.objectContaining({ scope: 'runtime', relay: false })
+      )
+      expect(output).not.toHaveBeenCalled()
+    }
+  )
 })

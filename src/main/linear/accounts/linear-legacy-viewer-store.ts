@@ -1,17 +1,15 @@
-import { existsSync, readFileSync, unlinkSync } from 'node:fs'
+import { readFile, unlink } from 'node:fs/promises'
+import { inAieCredentialOrder } from '../../credentials/aie-credential-root'
 import { getLegacyViewerPath } from './linear-credential-paths'
 import type { LinearViewer } from '../../../shared/linear/workspace-types'
 
 let cachedLegacyViewer: LinearViewer | null = null
 let legacyViewerLoadedFromDisk = false
 
-function readLegacyViewerFromDisk(): LinearViewer | null {
+async function readLegacyViewerFromDisk(): Promise<LinearViewer | null> {
   const path = getLegacyViewerPath()
-  if (!existsSync(path)) {
-    return null
-  }
   try {
-    const raw = readFileSync(path, { encoding: 'utf-8' })
+    const raw = await readFile(path, { encoding: 'utf-8' })
     const parsed = JSON.parse(raw) as Partial<LinearViewer>
     if (typeof parsed?.displayName !== 'string' || typeof parsed?.organizationName !== 'string') {
       return null
@@ -29,20 +27,21 @@ function readLegacyViewerFromDisk(): LinearViewer | null {
   }
 }
 
-export function getLegacyViewer(): LinearViewer | null {
-  if (!legacyViewerLoadedFromDisk) {
-    cachedLegacyViewer = readLegacyViewerFromDisk()
-    legacyViewerLoadedFromDisk = true
-  }
-  return cachedLegacyViewer
+export function getLegacyViewer(): Promise<LinearViewer | null> {
+  return inAieCredentialOrder(getLegacyViewerPath(), async () => {
+    if (!legacyViewerLoadedFromDisk) {
+      cachedLegacyViewer = await readLegacyViewerFromDisk()
+      legacyViewerLoadedFromDisk = true
+    }
+    return cachedLegacyViewer
+  })
 }
 
-export function clearLegacyViewerOnDisk(): void {
-  try {
-    unlinkSync(getLegacyViewerPath())
-  } catch {
-    // Legacy viewer cleanup is best-effort when storage is absent or unavailable.
-  }
+export function clearLegacyViewerOnDisk(): Promise<void> {
+  return inAieCredentialOrder(getLegacyViewerPath(), async () => {
+    await unlink(getLegacyViewerPath()).catch(() => {})
+    resetLegacyViewerCache()
+  })
 }
 
 // Keep the empty cache loaded so removal does not trigger another disk read.
@@ -51,7 +50,7 @@ export function forgetLegacyViewer(): void {
   legacyViewerLoadedFromDisk = true
 }
 
-export function resetLegacyViewerCache(): void {
+function resetLegacyViewerCache(): void {
   cachedLegacyViewer = null
   legacyViewerLoadedFromDisk = false
 }

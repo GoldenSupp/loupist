@@ -2,9 +2,9 @@ import { homedir } from 'node:os'
 import {
   aieAppData,
   aieCliProfile,
-  aieProfilePath
+  aieProfilePathSync
 } from '../../../shared/app-lifecycle/identity/aie-profile'
-import { readFileSync, statSync } from 'node:fs'
+import { lstatSync, readFileSync, statSync } from 'node:fs'
 import {
   findTransport,
   getRuntimeMetadataPath,
@@ -77,12 +77,12 @@ export function getDefaultUserDataPath(
   platform: NodeJS.Platform = process.platform,
   homeDir = homedir()
 ): string {
-  return aieCliProfile(process.env, aieAppData(platform, homeDir))
+  return aieCliProfile(lstatSync, process.env, aieAppData(platform, homeDir))
 }
 
 export function getPlatformUserDataPath(
   platform: NodeJS.Platform = process.platform,
   homeDir = homedir()
 ): string {
-  return aieProfilePath(aieAppData(platform, homeDir), 'desktop')
+  return aieProfilePathSync(lstatSync, aieAppData(platform, homeDir), 'desktop')
 }

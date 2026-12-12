@@ -8,6 +8,7 @@ import { getDefaultUserDataPath, tryReadMetadata } from '../../../cli/runtime/pr
 import { resolveLaunchUserDataPath } from '../../../cli/runtime/profile/launch-user-data-path'
 import { getRuntimeMetadataPath } from '../../../shared/remote-runtime/bootstrap/runtime-bootstrap'
 import { resolveUserDataPath } from '../../orcad/host-runtime/orcad-app-paths'
+import { createEncryptedApiKeyFileStore } from '../../credentials/encrypted-api-key-file-store'
 import { getWorkspaceTokenDir } from '../../linear/accounts/linear-credential-paths'
 import { getDevInstanceIdentity } from './dev-instance-identity'
 import {
@@ -59,7 +60,7 @@ afterEach(() => {
   rmSync(home, { recursive: true, force: true })
 })
 
-it('starts from empty AIE roots regardless of prior Orca and Loupist profile inputs', () => {
+it('starts from empty AIE roots regardless of prior Orca and Loupist profile inputs', async () => {
   const old = join(appData, 'Loupist')
   mkdirSync(old)
   writeFileSync(join(old, 'state.db'), 'unreadable legacy data')
@@ -69,8 +70,8 @@ it('starts from empty AIE roots regardless of prior Orca and Loupist profile inp
   const desktop = join(appData, 'loupist-aie')
   expect(getDefaultUserDataPath()).toBe(desktop)
   expect(resolveLaunchUserDataPath()).toBe(desktop)
-  expect(resolveUserDataPath()).toBe(join(appData, 'loupist-aie-server'))
-  expect(getWorkspaceTokenDir()).toBe(join(desktop, 'credentials', 'linear-tokens'))
+  expect(await resolveUserDataPath()).toBe(join(appData, 'loupist-aie-server'))
+  expect(await getWorkspaceTokenDir()).toBe(join(desktop, 'credentials', 'linear-tokens'))
   vi.stubEnv('ORCA_DEV_CLI_INVOCATION', '1')
   expect(getDefaultUserDataPath()).toBe(join(appData, 'loupist-aie-dev'))
   expect(resolveLaunchUserDataPath()).toBe(getDefaultUserDataPath())
@@ -78,19 +79,23 @@ it('starts from empty AIE roots regardless of prior Orca and Loupist profile inp
   expect(readdirSync(old)).toEqual(['state.db'])
 })
 
-it('refuses a foreign override, an escaping worktree profile and a linked root', () => {
+it('refuses a foreign override, an escaping worktree profile and a linked root', async () => {
   const old = join(appData, 'orca')
   mkdirSync(old)
   vi.stubEnv('LOUPIST_AIE_USER_DATA_PATH', old)
   expect(() => getDefaultUserDataPath()).toThrow(/outside/)
-  expect(() =>
+  await expect(
     aieProfilePath(appData, 'dev', join(appData, 'loupist-aie-dev-wt', '..', 'orca'))
-  ).toThrow(/outside/)
+  ).rejects.toThrow(/outside/)
   const root = join(appData, 'loupist-aie-dev-wt')
   const worktree = join(root, '0123456789')
-  expect(aieProfilePath(appData, 'dev', worktree)).toBe(worktree)
+  expect(await aieProfilePath(appData, 'dev', worktree)).toBe(worktree)
   symlinkSync(old, root, 'junction')
-  expect(() => aieProfilePath(appData, 'dev', worktree)).toThrow(/linked/)
+  await expect(aieProfilePath(appData, 'dev', worktree)).rejects.toThrow(/linked/)
+  vi.stubEnv('ORCA_DEV_CLI_INVOCATION', '1')
+  vi.stubEnv('LOUPIST_AIE_USER_DATA_PATH', worktree)
+  vi.stubEnv('ORCA_USER_DATA_PATH', worktree)
+  expect(() => resolveLaunchUserDataPath()).toThrow(/linked/)
 })
 
 it('does not discover Orca metadata or sweep its sockets', () => {
@@ -146,12 +151,21 @@ it('ignores upstream share links and inherited cloud clients in packaged and dev
   expect(getOrcaCloudAuthConfig(env, true, true).configured).toBe(false)
 })
 
-it('rejects a credential directory redirected to a prior installation', () => {
+it('rejects a credential directory redirected to a prior installation', async () => {
   const desktop = getDefaultUserDataPath()
   mkdirSync(desktop)
   const old = join(home, '.orca')
   mkdirSync(old)
+  const store = createEncryptedApiKeyFileStore({
+    fileName: 'fixture.enc',
+    envelopePrefix: 'fixture:',
+    providerLabel: 'fixture',
+    logScope: 'fixture'
+  })
+  expect(await store.has()).toBe(false)
   symlinkSync(old, join(desktop, 'credentials'), 'junction')
-  expect(() => getWorkspaceTokenDir()).toThrow(/linked/)
+  await expect(store.has()).rejects.toThrow(/linked/)
+  await expect(store.clear()).rejects.toThrow(/linked/)
+  await expect(getWorkspaceTokenDir()).rejects.toThrow(/linked/)
   expect(readdirSync(old)).toEqual([])
 })

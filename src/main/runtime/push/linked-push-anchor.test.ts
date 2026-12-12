@@ -11,6 +11,12 @@ import { PushUnregisterOutbox } from './push-unregister-outbox'
 import { DeviceRegistry } from '../rpc/server/pairing/device-registry'
 import { loadOrCreateE2EEKeypair } from '../rpc/server/pairing/e2ee-keypair'
 
+// Exercise the upstream companion protocol in an isolated product fixture.
+vi.hoisted(() => vi.resetModules())
+vi.mock(import('../../../shared/app-lifecycle/identity/aie-product.json'), async (original) => ({
+  default: { ...(await original()).default, mobileCompanionEnabled: true }
+}))
+
 const NOW = Date.UTC(2026, 0, 1)
 let dir: string
 

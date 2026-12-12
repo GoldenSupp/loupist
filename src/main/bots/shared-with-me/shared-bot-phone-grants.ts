@@ -159,7 +159,9 @@ export class SharedBotPhoneGrants {
 
   /** Ends each removed phone's key on the share's host while it is reached; kept for the next try. */
   async endRemoved(shareId: string): Promise<void> {
-    if (!mobileCompanionEnabled) return
+    if (!mobileCompanionEnabled) {
+      return
+    }
     const entry = this.deps.store.get(shareId)
     const removed = entry?.phones.filter((phone) => phone.removed) ?? []
     if (!entry || removed.length === 0 || (await this.deps.reach(entry)) !== 'live') {

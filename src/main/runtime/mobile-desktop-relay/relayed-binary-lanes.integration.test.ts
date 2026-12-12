@@ -225,11 +225,31 @@ describe('relayed binary lanes: client -> desktop -> WSL host', () => {
     const laptop = await client('Laptop')
     laptop.send('bare', 'terminal.multiplex', {})
     expect(await laptop.next('bare')).toMatchObject({ ok: false, error: { code: 'forbidden' } })
-    const phone = await connectPhone(desktop, 'Pixel', cleanups)
-    phone.send('phone', 'terminal.multiplex', {}, TARGET, undefined, undefined, {
-      binaryChannel: CHANNEL
-    })
-    expect(await phone.next('phone')).toMatchObject({ ok: false, error: { code: 'forbidden' } })
+    await expect(connectPhone(desktop, 'Pixel', cleanups)).rejects.toThrow(
+      'Mobile companion access is disabled'
+    )
+
+    // Exercise the lane guard independently with a legacy peer already at the relay.
+    const replies: unknown[] = []
+    const request = { id: 'phone', method: 'terminal.multiplex', binaryChannel: CHANNEL }
+    const relay = desktop['mobileDesktopRelay']!
+    await relay.forward(
+      {
+        connectionId: 'legacy',
+        deviceId: 'phone',
+        deviceToken: 'fixture',
+        clientCapabilities: () => [],
+        reply: (frame) => replies.push(JSON.parse(frame)),
+        sendBinary: () => {
+          throw new Error('Unexpected binary frame')
+        }
+      },
+      'env-1',
+      request,
+      JSON.stringify(request)
+    )
+    expect(replies).toMatchObject([{ id: 'phone', ok: false, error: { code: 'forbidden' } }])
+    expect(relay['links'].size).toBe(0)
   })
 
   it('releases the channel of a request the desktop answered itself, never sending it up', async () => {

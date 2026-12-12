@@ -18,6 +18,7 @@ vi.mock('../ipc/pty/host-env/inherited-orca-identity-claim', () => ({}))
 vi.mock('../cli/appimage/appimage-generation-lease', () => ({
   leaseAppImageGenerationForCurrentProcess: vi.fn()
 }))
+vi.mock('../system/system-boot', () => ({ readSystemBootId: async () => null }))
 vi.mock('./daemon-process-name', () => ({ setDaemonProcessName: vi.fn() }))
 vi.mock('./endpoint/identity/daemon-ready-identity', () => ({
   readCurrentDaemonReadyIdentity: vi.fn(async () => ({ pid: process.pid, startedAtMs: 1 })),
@@ -93,16 +94,24 @@ describe('daemon-relay-entry', () => {
     removeAdded(now.sigterm, listenersBefore.sigterm, (l) => process.removeListener('SIGTERM', l))
     removeAdded(now.sigint, listenersBefore.sigint, (l) => process.removeListener('SIGINT', l))
     removeAdded(now.exit, listenersBefore.exit, (l) => process.removeListener('exit', l))
+    vi.doUnmock('../startup/aie-launch-check')
+    vi.resetModules()
     vi.restoreAllMocks()
   })
 
-  it('does not autostart when imported under VITEST', async () => {
-    await import('./daemon-relay-entry')
+  it('refuses the relay before installing listeners or starting a server', async () => {
+    await expect(import('./daemon-relay-entry')).rejects.toThrow('native launch is unavailable')
+    expect(snapshotProcessListeners()).toEqual(listenersBefore)
+    expect(capturedServerOptions).toBeNull()
     expect(serverStart).not.toHaveBeenCalled()
   })
 
   it('wires shutdown deadline and fatal uncaughtException logging in runRelayDaemonEntry', async () => {
+    // Exercise the shutdown path with the in-memory server after testing the real entry fence.
+    vi.resetModules()
+    vi.doMock('../startup/aie-launch-check', () => ({}))
     const { runRelayDaemonEntry } = await import('./daemon-relay-entry')
+    expect(serverStart).not.toHaveBeenCalled()
     await runRelayDaemonEntry([
       '--socket',
       '/tmp/relay.sock',

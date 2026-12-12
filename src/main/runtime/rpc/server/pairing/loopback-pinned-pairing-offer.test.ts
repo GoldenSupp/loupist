@@ -7,6 +7,15 @@ import { OrcaRuntimeService } from '../../../orca-runtime'
 import { OrcaRuntimeRpcServer } from '../runtime-rpc'
 import { createOwnerPairingOffer } from './pairing-offer-requests'
 
+// Exercise the upstream companion protocol in an isolated product fixture.
+vi.hoisted(() => vi.resetModules())
+vi.mock(
+  import('../../../../../shared/app-lifecycle/identity/aie-product.json'),
+  async (original) => ({
+    default: { ...(await original()).default, mobileCompanionEnabled: true }
+  })
+)
+
 const RELAY_HOST_ID = 'relayHostId00001'
 const NOW = 1_800_000_000_000
 const INVITE_EXPIRES_AT = NOW + 60_000

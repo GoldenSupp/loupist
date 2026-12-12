@@ -1,6 +1,6 @@
+import { inAieCredentialOrder } from '../../credentials/aie-credential-root'
 import {
   credentialFileExists,
-  inCredentialFileOrder,
   replaceCredentialMetadataFile
 } from '../../credentials/credential-file-io'
 // Keep account metadata readable without decrypting tokens or triggering keychain prompts.
@@ -88,11 +88,11 @@ async function readWorkspaceFileFromDisk(): Promise<LinearWorkspaceFile> {
 }
 
 export async function getWorkspaceFile(): Promise<LinearWorkspaceFile> {
-  return inCredentialFileOrder(getWorkspaceFilePath(), () => workspaceFileCache.get())
+  return inAieCredentialOrder(getWorkspaceFilePath(), () => workspaceFileCache.get())
 }
 
 export async function writeWorkspaceFile(file: LinearWorkspaceFile): Promise<void> {
-  return inCredentialFileOrder(getWorkspaceFilePath(), async () => {
+  return inAieCredentialOrder(getWorkspaceFilePath(), async () => {
     await ensureOrcaDir()
     const persistedWorkspaces = file.workspaces.filter(
       (workspace) => workspace.id !== LEGACY_WORKSPACE_ID
@@ -128,7 +128,7 @@ export async function getLegacyWorkspace(): Promise<LinearWorkspace | null> {
   if (!(await hasStoredToken(LEGACY_WORKSPACE_ID))) {
     return null
   }
-  const viewer = getLegacyViewer()
+  const viewer = await getLegacyViewer()
   return {
     id: LEGACY_WORKSPACE_ID,
     organizationId: viewer?.organizationId ?? LEGACY_WORKSPACE_ID,
@@ -238,7 +238,7 @@ export async function resolveWorkspaceId(workspaceId?: string | null): Promise<s
 export function inWorkspaceRegistryOrder<T>(
   run: (upsert: typeof upsertWorkspaceInOrder) => Promise<T>
 ): Promise<T> {
-  return inCredentialFileOrder(`${getWorkspaceFilePath()}.registry`, () =>
+  return inAieCredentialOrder(`${getWorkspaceFilePath()}.registry`, () =>
     run(upsertWorkspaceInOrder)
   )
 }

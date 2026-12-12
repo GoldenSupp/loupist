@@ -92,7 +92,6 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
   /** Binds a phone or share device to its Relay credential, in whichever store holds it. */
   async setRelayDeviceBinding(deviceId: string, binding: RelayDeviceBinding): Promise<boolean> {
     const share = this.botShareDevices?.get(deviceId) ?? null
-    if (share && !pairingScopeEnabled(share.scope)) return false
     const phone = share ? null : this.deviceRegistry?.getDevice(deviceId)
     const current =
       share ??
@@ -103,7 +102,7 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
         : null) ??
       // Test-only: a paired desktop takes a Relay binding in a dev build (runtime-relay-endpoint.ts).
       (phone?.scope === 'runtime' && runtimeRelayPairingTestSwitchOn() ? phone : null)
-    if (!current) {
+    if (!current || (share && !pairingScopeEnabled(share.scope))) {
       return false
     }
     if (

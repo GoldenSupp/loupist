@@ -1,11 +1,14 @@
-import { once } from 'node:events'
 import { mkdtempSync, rmSync } from 'node:fs'
-import { createServer } from 'node:net'
+import { Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
 import { main } from '../index'
-import { addEnvironmentFromPairingCode } from '../runtime/pairing/environments'
+import { normalizeCommandPositionals, parseArgs, validateCommandAndFlags } from '../arguments/args'
+import { dispatch } from '../dispatch/dispatch'
+import { RuntimeClient } from '../runtime/client'
+import { PAIR_COMMAND_SPECS } from '../specs/pair'
+import { addEnvironmentFromPairingCode, resolveEnvironment } from '../runtime/pairing/environments'
 import { encodePairingOffer } from '../../shared/remote-runtime/pairing/pairing'
 import {
   closeAdmittedEnvironmentStore,
@@ -14,31 +17,16 @@ import {
 
 it('refuses pairing administration through a saved environment before opening a connection', async () => {
   const profile = mkdtempSync(join(tmpdir(), 'orca-pair-authorization-'))
-  let connections = 0
-  const server = createServer((socket) => {
-    connections++
-    socket.destroy()
+  const connect = vi.spyOn(Socket.prototype, 'connect').mockImplementation(() => {
+    throw new Error('Unexpected connection')
   })
-  const priorExitCode = process.exitCode
-  const output = vi.spyOn(console, 'log').mockImplementation(() => {})
-  vi.stubEnv('ORCA_USER_DATA_PATH', profile)
-  vi.stubEnv('ORCA_PAIRING_CODE', '')
-  vi.stubEnv('ORCA_ENVIRONMENT', '')
-  vi.stubEnv('ORCA_SESSION_TOOL_TOKEN', undefined)
-  vi.stubEnv('ORCA_TERMINAL_HANDLE', undefined)
   try {
-    server.listen(0, '127.0.0.1')
-    await once(server, 'listening')
-    const address = server.address()
-    if (!address || typeof address === 'string') {
-      throw new Error('No TCP address')
-    }
     useInlineEnvironmentStoreForCli()
-    await addEnvironmentFromPairingCode(profile, {
+    const saved = await addEnvironmentFromPairingCode(profile, {
       name: 'paired-server',
       pairingCode: encodePairingOffer({
         v: 2,
-        endpoint: `ws://127.0.0.1:${address.port}`,
+        endpoint: 'ws://127.0.0.1:1',
         deviceToken: 'test-device-token',
         publicKeyB64: Buffer.alloc(32).toString('base64'),
         scope: 'runtime'
@@ -46,20 +34,31 @@ it('refuses pairing administration through a saved environment before opening a 
     })
 
     for (const command of [['devices'], ['revoke', 'test-device-id']]) {
-      await main(['pair', ...command, '--environment', 'paired-server', '--json'])
-      expect(process.exitCode).toBe(1)
-      expect(JSON.parse(output.mock.lastCall![0])).toMatchObject({
-        ok: false,
-        error: { code: 'forbidden', message: expect.stringContaining('in a shell on the server') }
+      const argv = ['pair', ...command, '--environment', 'paired-server', '--json']
+      await expect(main(argv, profile)).rejects.toThrow('native launch is unavailable')
+
+      // Independently exercise the owner's authorization boundary below the disabled entry point.
+      const parsed = normalizeCommandPositionals(PAIR_COMMAND_SPECS, parseArgs(argv))
+      validateCommandAndFlags(PAIR_COMMAND_SPECS, parsed)
+      const selected = await resolveEnvironment(profile, String(parsed.flags.get('environment')))
+      expect(selected.id).toBe(saved.id)
+      const client = new RuntimeClient(profile, undefined, null, selected.id)
+      await expect(
+        dispatch(parsed.commandPath, {
+          client,
+          flags: parsed.flags,
+          cwd: profile,
+          json: true
+        })
+      ).rejects.toMatchObject({
+        code: 'forbidden',
+        message: expect.stringContaining('in a shell on the server')
       })
     }
-    expect(connections).toBe(0)
+    expect(connect).not.toHaveBeenCalled()
   } finally {
-    process.exitCode = priorExitCode
-    vi.unstubAllEnvs()
-    output.mockRestore()
+    connect.mockRestore()
     await closeAdmittedEnvironmentStore()
-    await new Promise<void>((resolve) => server.close(() => resolve()))
     rmSync(profile, { recursive: true, force: true })
   }
 })

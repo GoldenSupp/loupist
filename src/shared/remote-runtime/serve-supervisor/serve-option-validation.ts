@@ -17,7 +17,9 @@ export type ServeOptionValidationInput = {
 }
 
 export function getServeOptionValidationError(options: ServeOptionValidationInput): string | null {
-  if (options.mobilePairing && !mobileCompanionEnabled) return mobileUnavailable
+  if (options.mobilePairing && !mobileCompanionEnabled) {
+    return mobileUnavailable
+  }
   if (options.noPairing && options.mobilePairing) {
     return 'Use either --mobile-pairing or --no-pairing, not both.'
   }

@@ -32,7 +32,9 @@ export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): voi
       useAppStore.getState().openSettingsPage()
     })
   )
-  if (mobileCompanionEnabled) registerMobilePairingIpcBridge(unsubs)
+  if (mobileCompanionEnabled) {
+    registerMobilePairingIpcBridge(unsubs)
+  }
 
   const unsubscribeOpenSkillShare = window.api.ui.onOpenSkillShare?.((shareId) => {
     useAppStore.getState().openSkillShare(shareId)
@@ -115,7 +117,9 @@ export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): voi
 
   unsubs.push(
     subscribeToDesktopPairingNotifications(window.api.mobile, (notification) => {
-      if (!mobileCompanionEnabled && notification.scope === 'mobile') return
+      if (!mobileCompanionEnabled && notification.scope === 'mobile') {
+        return
+      }
       const store = useAppStore.getState()
       showDesktopPairingNotificationToast(notification, {
         openSettingsPage: store.openSettingsPage,

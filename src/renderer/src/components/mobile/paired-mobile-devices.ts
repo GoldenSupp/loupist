@@ -84,7 +84,9 @@ export function replacePairedMobileDevices(devices: readonly PairedMobileDevice[
 export function refreshPairedMobileDevices({
   force = false
 }: RefreshPairedMobileDevicesOptions = {}): Promise<readonly PairedMobileDevice[]> {
-  if (!mobileCompanionEnabled) return Promise.resolve([])
+  if (!mobileCompanionEnabled) {
+    return Promise.resolve([])
+  }
   if (activeRequest && !force) {
     return activeRequest.promise
   }

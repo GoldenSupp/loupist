@@ -13,7 +13,9 @@ export async function buildServePairingReadiness(
   },
   rpc: Pick<OrcaRuntimeRpcServer, 'getWebSocketEndpoint' | 'createPairingOffer'>
 ): Promise<Pick<ServeReadiness, 'boundEndpoint' | 'advertisedEndpoint' | 'pairing'>> {
-  if (options.mobilePairing) requirePairingScope('mobile')
+  if (options.mobilePairing) {
+    requirePairingScope('mobile')
+  }
   const boundEndpoint = rpc.getWebSocketEndpoint()
   const advertised = boundEndpoint
     ? resolveAdvertisedPairingEndpoint(boundEndpoint, options.pairingAddress)

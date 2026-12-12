@@ -29,11 +29,15 @@ const phoneMethods = new Set([
 ])
 
 export function checkCompanionRequest(method: string, params?: unknown): void {
-  if (mobileCompanionEnabled) return
+  if (mobileCompanionEnabled) {
+    return
+  }
   if (phoneMethods.has(method) || method.startsWith('sharedBots.phone.')) {
     throw new Error(mobileUnavailable)
   }
-  if (!params || typeof params !== 'object') return
+  if (!params || typeof params !== 'object') {
+    return
+  }
   if (method === 'pairing.createOffer' && 'scope' in params && params.scope === 'mobile') {
     throw new Error(mobileUnavailable)
   }

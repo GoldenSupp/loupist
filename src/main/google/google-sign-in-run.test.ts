@@ -1,20 +1,14 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import type * as os from 'node:os'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
-const home = vi.hoisted(() => ({ dir: '' }))
-vi.mock('node:os', async (actual) => ({
-  ...(await actual<typeof os>()),
-  homedir: () => home.dir
-}))
-
-const { readGoogleAccount, saveGoogleAccount } = await import('./google-credential-store')
-const { runGoogleSignIn } = await import('./google-sign-in-run')
-const { googleAccountView } = await import('./google-connect')
-const { googleAccountApp } = await import('../../shared/google/google-account-app')
-const { setActiveSink } = await import('../observability/tracer')
+import { installFakeAppEnvironment } from '../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
+import { initDataPath } from '../persistence/loading-store/user-data-path'
+import { readGoogleAccount, saveGoogleAccount } from './google-credential-store'
+import { runGoogleSignIn } from './google-sign-in-run'
+import { googleAccountView } from './google-connect'
+import { googleAccountApp } from '../../shared/google/google-account-app'
+import { setActiveSink } from '../observability/tracer'
 
 const CURRENT = {
   clientId: 'current-id',
@@ -95,12 +89,18 @@ async function saveAccount(email: string): Promise<void> {
   })
 }
 
+let profile: string
+
 beforeEach(() => {
-  home.dir = mkdtempSync(join(tmpdir(), 'google-sign-in-run-'))
+  profile = mkdtempSync(join(tmpdir(), 'google-sign-in-run-'))
+  installFakeAppEnvironment({ getPath: () => profile })
+  initDataPath()
 })
 
 afterEach(() => {
-  rmSync(home.dir, { recursive: true, force: true })
+  installFakeAppEnvironment()
+  initDataPath()
+  rmSync(profile, { recursive: true, force: true })
 })
 
 describe('the Google app a sign-in goes through', () => {
@@ -137,7 +137,7 @@ describe('the Google app a sign-in goes through', () => {
   })
 
   it('is this computer’s app when the saved account can’t be read', async () => {
-    const accounts = join(home.dir, '.orca', 'google', 'accounts')
+    const accounts = join(profile, 'credentials', 'google', 'accounts')
     mkdirSync(accounts, { recursive: true })
     writeFileSync(join(accounts, `${Buffer.from('me@gmail.com').toString('base64url')}.enc`), 'x')
     const { used } = await signIn('me@gmail.com', 'me@gmail.com')
@@ -295,8 +295,8 @@ describe('a Google sign-in that fails after Google returned', () => {
 
   it('says the device stopped answering when it went quiet before a save that failed', async () => {
     const file = join(
-      home.dir,
-      '.orca',
+      profile,
+      'credentials',
       'google',
       'accounts',
       `${Buffer.from('me@gmail.com').toString('base64url')}.enc`
@@ -314,8 +314,8 @@ describe('a Google sign-in that fails after Google returned', () => {
   it('says the account couldn’t be saved when writing it fails', async () => {
     // A folder where the account's file goes: reading it finds nothing, writing it fails.
     const file = join(
-      home.dir,
-      '.orca',
+      profile,
+      'credentials',
       'google',
       'accounts',
       `${Buffer.from('me@gmail.com').toString('base64url')}.enc`

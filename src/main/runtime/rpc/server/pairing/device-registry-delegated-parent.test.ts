@@ -1,5 +1,5 @@
 // Removing a desktop on disk (or by any path short of revokeRuntimeAccess) must also stop the
-// phones it delegated: their rows can outlive it, so auth checks the parent.
+// clients it delegated: their rows can outlive it, so auth checks the parent.
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -33,7 +33,7 @@ function delegatedRegistry() {
   const desktop = registry.addDevice('desktop', 'runtime')
   registry.updateLastSeen(desktop.deviceId)
   const [child] = registry.upsertDelegatedMobileDevices(desktop, [
-    { phoneKey: 'phone-1', name: 'Pixel' }
+    { phoneKey: 'desktop-1', name: 'Laptop', scope: 'runtime' }
   ])
   if (!child) {
     throw new Error('expected a delegated child')
@@ -46,7 +46,7 @@ function delegatedRegistry() {
   return { registry, desktop, child, principal }
 }
 
-describe('delegated phone auth follows its parent desktop', () => {
+describe('delegated client auth follows its parent desktop', () => {
   it('refuses it once an admin removes the desktop on disk', () => {
     const { registry, desktop, child, principal } = delegatedRegistry()
 
@@ -56,49 +56,80 @@ describe('delegated phone auth follows its parent desktop', () => {
     expect(registry.resolveAuthenticatedPrincipal(principal)).toBeNull()
   })
 
-  it.each(['mobile', 'runtime'] as const)(
-    'refuses a %s fork and its delegated phones after the bearer parent disappears on disk',
-    (scope) => {
-      const registry = new DeviceRegistry(dir)
-      const parent = registry.addDevice('Parent', scope)
-      registry.updateLastSeen(parent.deviceId)
-      const fork = registry.forkDeviceKey(
-        parent.deviceId,
-        Buffer.alloc(32, 1).toString('base64'),
-        'Migrated installation'
-      )
-      const children =
-        scope === 'runtime'
-          ? registry.upsertDelegatedMobileDevices(fork, [{ phoneKey: 'phone', name: 'Pixel' }])
-          : []
-      const principal = { deviceId: fork.deviceId, credentialRevision: 0 }
-      expect(registry.lookupDeviceKey(fork.deviceId)).toMatchObject({ kind: 'found' })
-      expect(registry.resolveAuthenticatedPrincipal(principal)?.deviceId).toBe(fork.deviceId)
-      for (const child of children) {
-        expect(registry.validateToken(child.token)?.deviceId).toBe(child.deviceId)
-      }
-
-      removeOnDisk(parent.deviceId)
-
-      expect(registry.lookupDeviceKey(fork.deviceId)).toEqual({ kind: 'refused' })
-      expect(registry.resolveAuthenticatedPrincipal(principal)).toBeNull()
-      for (const child of children) {
-        expect(registry.validateToken(child.token)).toBeNull()
-        expect(
-          registry.resolveAuthenticatedPrincipal({
-            deviceId: child.deviceId,
-            credentialRevision: 0,
-            deviceToken: child.token
-          })
-        ).toBeNull()
-      }
-      expect(registry.getDevice(fork.deviceId)).not.toBeNull()
+  it('refuses a stored mobile fork both before and after removal of its bearer parent', () => {
+    const parent = {
+      deviceId: 'phone',
+      name: 'Pixel',
+      token: 'legacy-token',
+      scope: 'mobile',
+      pairedAt: 1,
+      lastSeenAt: 2
     }
-  )
+    const fork = {
+      deviceId: 'fork',
+      name: 'Migrated installation',
+      scope: 'mobile',
+      pairedAt: 1,
+      lastSeenAt: 2,
+      credentialKind: 'device-key',
+      devicePublicKeyB64: Buffer.alloc(32, 1).toString('base64'),
+      forkedFrom: parent.deviceId
+    }
+    writeFileSync(join(dir, DEVICE_REGISTRY_FILENAME), JSON.stringify([parent, fork]))
+    const registry = new DeviceRegistry(dir)
+    const refused = () => {
+      expect(registry.getDevice(fork.deviceId)?.forkedFrom).toBe(parent.deviceId)
+      expect(registry.lookupDeviceKey(fork.deviceId)).toEqual({ kind: 'refused' })
+      expect(
+        registry.resolveAuthenticatedPrincipal({ deviceId: fork.deviceId, credentialRevision: 0 })
+      ).toBeNull()
+    }
+    refused()
+    removeOnDisk(parent.deviceId)
+    refused()
+    expect(registry.getDevice(parent.deviceId)).toBeNull()
+  })
+
+  it('refuses a runtime fork and its delegated clients after the bearer parent disappears on disk', () => {
+    const registry = new DeviceRegistry(dir)
+    const parent = registry.addDevice('Parent', 'runtime')
+    registry.updateLastSeen(parent.deviceId)
+    const fork = registry.forkDeviceKey(
+      parent.deviceId,
+      Buffer.alloc(32, 1).toString('base64'),
+      'Migrated installation'
+    )
+    const children = registry.upsertDelegatedMobileDevices(fork, [
+      { phoneKey: 'laptop', name: 'Laptop', scope: 'runtime' }
+    ])
+    expect(children).toHaveLength(1)
+    const principal = { deviceId: fork.deviceId, credentialRevision: 0 }
+    expect(registry.lookupDeviceKey(fork.deviceId)).toMatchObject({ kind: 'found' })
+    expect(registry.resolveAuthenticatedPrincipal(principal)?.deviceId).toBe(fork.deviceId)
+    for (const child of children) {
+      expect(registry.validateToken(child.token)?.deviceId).toBe(child.deviceId)
+    }
+
+    removeOnDisk(parent.deviceId)
+
+    expect(registry.lookupDeviceKey(fork.deviceId)).toEqual({ kind: 'refused' })
+    expect(registry.resolveAuthenticatedPrincipal(principal)).toBeNull()
+    for (const child of children) {
+      expect(registry.validateToken(child.token)).toBeNull()
+      expect(
+        registry.resolveAuthenticatedPrincipal({
+          deviceId: child.deviceId,
+          credentialRevision: 0,
+          deviceToken: child.token
+        })
+      ).toBeNull()
+    }
+    expect(registry.getDevice(fork.deviceId)).not.toBeNull()
+  })
 })
 
-describe('a delegated phone row stored without its token', () => {
-  it('gets a new token the phone can sign in with, keeping its row', () => {
+describe('a delegated client row stored without its token', () => {
+  it('gets a new token the client can sign in with, keeping its row', () => {
     const { desktop, child } = delegatedRegistry()
     const path = join(dir, DEVICE_REGISTRY_FILENAME)
     const rows: Record<string, unknown>[] = JSON.parse(readFileSync(path, 'utf8'))
@@ -118,7 +149,7 @@ describe('a delegated phone row stored without its token', () => {
     const registry = new DeviceRegistry(dir)
 
     const [synced] = registry.upsertDelegatedMobileDevices(desktop, [
-      { phoneKey: 'phone-1', name: 'Pixel' }
+      { phoneKey: 'desktop-1', name: 'Laptop', scope: 'runtime' }
     ])
 
     expect(synced?.deviceId).toBe(child.deviceId)

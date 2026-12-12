@@ -1,4 +1,6 @@
 // Async reads and OAuth commits for a bot's sealed tool credentials, off the main event loop.
+import { dirname } from 'node:path'
+import { checkCredentialDirectory } from '../credentials/aie-credential-root'
 import { readFile, rm } from 'node:fs/promises'
 import { BotFailureError } from '../../shared/bots/bot-failure-copy'
 import type { BotToolServer } from '../../shared/bot-tools'
@@ -6,6 +8,8 @@ import { inCredentialFileOrder, stageCredentialFile } from '../credentials/crede
 import { announceBotToolCredentialsEnded } from './bot-tool-credential-ended'
 import {
   type Entry,
+  credentialOf,
+  oauthOf,
   parseStoredFile,
   refuseUnsealedSecrets,
   sealEntry,
@@ -16,7 +20,6 @@ import {
 import {
   botToolCredentialsPath,
   botToolCredentialsTransaction,
-  type BotToolCredential,
   type BotToolCredentialsReader,
   type BotToolOAuthEntry,
   type BotToolOAuthRecord
@@ -24,7 +27,12 @@ import {
 import { announceIfShownChanged } from './bot-tool-sign-in-changed'
 import { BotToolOAuthRecordSchema } from './tool-oauth/bot-tool-oauth-record'
 
+function checkBotCredentials(path: string): Promise<void> {
+  return checkCredentialDirectory(dirname(dirname(path)))
+}
+
 async function readFileTextAsync(path: string): Promise<string | null> {
+  await checkBotCredentials(path)
   try {
     return await readFile(path, 'utf8')
   } catch (error) {
@@ -37,30 +45,6 @@ async function readFileTextAsync(path: string): Promise<string | null> {
 
 const entryOf = (stored: Stored, id: string): Entry | null =>
   Object.hasOwn(stored, id) ? stored[id]!.entry : null
-
-function credentialOf(entry: Entry | null): BotToolCredential | null {
-  if (!entry || entry.kind === 'oauth') {
-    return null
-  }
-  return {
-    url: entry.url,
-    ...(entry.kind === 'source' ? { source: entry.source } : {}),
-    headers: { ...entry.headers }
-  }
-}
-
-function oauthOf(entry: Entry | null): BotToolOAuthEntry | null {
-  if (entry?.kind !== 'oauth') {
-    return null
-  }
-  const record = BotToolOAuthRecordSchema.safeParse(entry.record)
-  return {
-    url: entry.url,
-    grant: entry.grant,
-    revision: entry.revision,
-    record: record.success ? record.data : { resource: entry.url }
-  }
-}
 
 function readerFor(stored: Stored): BotToolCredentialsReader {
   const entry = (id: string) => entryOf(stored, id)
@@ -93,6 +77,7 @@ function publishAsync(folder: string, expected: string | null, next: StoredFile)
   const path = botToolCredentialsPath(folder)
   const serialized = serializeStoredFile(next)
   return inCredentialFileOrder(path, async () => {
+    await checkBotCredentials(path)
     const unchanged = async () => (await readFileTextAsync(path)) === expected
     if (serialized === null) {
       if (!(await unchanged())) {
@@ -187,6 +172,7 @@ export function forgetBotToolCredentialsAsync(folder: string): Promise<BotToolOA
       } catch {
         // An unreadable file still goes; there's nothing in it to revoke.
       }
+      await checkBotCredentials(path)
       await rm(path, { force: true })
       announceBotToolCredentialsEnded(folder, ids)
       return entries

@@ -1,3 +1,4 @@
+import type { RuntimeHostStatusSnapshot } from '../../../../shared/remote-runtime/host-status/runtime-host-status'
 import { abortSignalReason } from '../../../../shared/concurrency/abort-signal-reason'
 import type { RemoteRuntimeSharedControlConnection } from '../../../../shared/remote-runtime/control/remote-runtime-shared-control-connection'
 import type { RuntimeRpcResponse } from '../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
@@ -91,4 +92,20 @@ export async function resolveVerifiedSharedControlRuntime(
   }
   recordVerifiedSharedControlRuntime(shared, statusSocket, status.result.runtimeId)
   return { socketGeneration: statusSocket, runtimeId: status.result.runtimeId }
+}
+
+export function verifiedRuntimeStatus(
+  snapshot: RuntimeHostStatusSnapshot | null,
+  options: { expectedPairingRevision?: number; expectedRuntimeId?: string }
+): RuntimeStatus | null {
+  return snapshot &&
+    !snapshot.retired &&
+    snapshot.verification === 'verified' &&
+    snapshot.transport === 'ready' &&
+    (options.expectedPairingRevision === undefined ||
+      snapshot.pairingRevision === options.expectedPairingRevision) &&
+    (options.expectedRuntimeId === undefined ||
+      snapshot.status?.runtimeId === options.expectedRuntimeId)
+    ? snapshot.status
+    : null
 }

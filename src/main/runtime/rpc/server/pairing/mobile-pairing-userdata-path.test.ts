@@ -61,6 +61,14 @@ describe('mobile pairing userData path stability', () => {
     appState.userData = lateDir
     const lateDevices = JSON.stringify([
       {
+        deviceId: 'late-desktop',
+        name: 'Desktop',
+        token: 'desktop-token',
+        scope: 'runtime',
+        pairedAt: 1,
+        lastSeenAt: 2
+      },
+      {
         deviceId: 'late-phone',
         name: 'iPhone',
         token: 'late-token',
@@ -84,7 +92,9 @@ describe('mobile pairing userData path stability', () => {
 
     const { DeviceRegistry } = await import('./device-registry')
     const registry = new DeviceRegistry(getCanonicalUserDataPath())
-    expect(registry.validateToken('late-token')?.deviceId).toBe('late-phone')
+    expect(registry.getDevice('late-phone')?.scope).toBe('mobile')
+    expect(registry.validateToken('late-token')).toBeNull()
+    expect(registry.validateToken('desktop-token')?.deviceId).toBe('late-desktop')
     const canonicalDevicesAfterLoad = readFileSync(
       join(canonicalDir, DEVICE_REGISTRY_FILENAME),
       'utf-8'

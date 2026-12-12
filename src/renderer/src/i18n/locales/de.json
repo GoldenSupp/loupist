@@ -3193,7 +3193,6 @@
     "showStatusBar": "Statusleiste anzeigen",
     "showTasksButton": "Schaltfläche „Aufgaben“ anzeigen",
     "showAutomationsButton": "Schaltfläche „Automatisierungen“ anzeigen",
-    "showMobileButton": "Schaltfläche „Orca Mobile“ anzeigen",
     "showTitlebarAppName": "App-Namen in der Titelleiste anzeigen",
     "view": "Ansicht",
     "reload": "Neu laden",
@@ -3318,7 +3317,6 @@
       "df1d56bf87": "In der Arbeitsbereichs-Shell ist ein Fehler aufgetreten.",
       "9e0b441a91": "Rechte Seitenleiste ein-/ausblenden",
       "e81217c1b7": "App-Namen ausblenden",
-      "5096cbbc86": "Orca",
       "8b0b8eb54f": "Anwendungsmenü",
       "caea5b51b9": "Jetzt neu starten",
       "0a9e810705": "Änderungen werden erst nach einem Neustart gespeichert. Die bisherigen Tabs sind sicher auf dem Datenträger gespeichert.",
@@ -4466,8 +4464,6 @@
         "f000b2ff76": "Kein aktiver Worktree",
         "7a64b31991": "Bei aktiver entfernter Laufzeitumgebung können keine lokalen Terminals erstellt werden",
         "ef223fbb6b": "Ein Gerät hat versucht, eine Verbindung herzustellen, ist aber nicht gekoppelt",
-        "11992d0337": "Falls dies das eigene Smartphone oder ein anderer Orca-Client war, unter Einstellungen → Mobilgeräte erneut koppeln.",
-        "6573cfe955": "Mobilgeräte-Einstellungen öffnen",
         "unresolvedTerminalWorktreeOwner": "Terminals können nicht erstellt werden, da der zuständige Host für den Worktree nicht ermittelt werden konnte",
         "unsent_notes_close_canceled": "Browser-Tab {{value0}} enthält nicht gesendete Notizen, und der Benutzer hat ihn geöffnet gelassen"
       },
@@ -10371,7 +10367,6 @@
         "AppearancePane": {
           "b707773a0d": "Wenn aktiviert, läuft Loupist beim Schließen des Fensters im Infobereich weiter, statt beendet zu werden. Unter Linux wird das Fenster stattdessen minimiert, wenn kein System-Tray-Host bestätigt werden kann.",
           "0cd9b8228f": "Das im Dock und im Fensterwechsler angezeigte App-Symbol auswählen.",
-          "61d842eca0": "Die Verknüpfung zu Orca Mobile in der Seitenleiste anzeigen. Sie bleibt über den Werkzeugkasten verfügbar.",
           "dc29f3cc0d": "Seitenleiste",
           "ef89200c1f": "außerhalb eines Terminal-Bereichs.",
           "fd89b5487c": "Hell",
@@ -10406,7 +10401,6 @@
           "3a5d06686d": "Statusleiste",
           "7be0027489": "Schaltfläche „Automatisierungen“ anzeigen",
           "8063dd3b6b": "App-Name in der Titelleiste",
-          "d2b4ddbea0": "Schaltfläche „Orca Mobile“ anzeigen",
           "657a7230a2": "IDE-Schriftart",
           "95a5581f66": "Beim Schließen in den Infobereich minimieren",
           "e90c5d745a": "Fenster und Seitenleiste"
@@ -12465,14 +12459,10 @@
             "1f2880a9d5": "orca",
             "2cfb3420c0": "App-Symbol",
             "e80c2af428": "Das im Dock und im Fensterwechsler angezeigte App-Symbol auswählen.",
-            "839fb1e3ed": "Werkzeugkasten",
             "ac79fe4a04": "Anzeigen",
             "648eeada79": "Ausblenden",
             "6cf5f54ce1": "Schaltfläche",
             "5bff6a2ef0": "Seitenleiste",
-            "5e5b8878bf": "Telefon",
-            "74618577c7": "mobil",
-            "682293cadf": "Die Orca Mobile-Schaltfläche oben in der linken Seitenleiste anzeigen.",
             "4c920ab2d1": "Zeitplan",
             "58f4e22fa2": "Automatisierung",
             "b186f3cefb": "Automatisierungen",
@@ -12619,7 +12609,6 @@
             },
             "37e6b58b0e": "Zoom der Benutzeroberfläche",
             "931c53cd16": "Claude-Nutzung",
-            "1b404ee6ad": "Schaltfläche „Orca Mobile“ anzeigen",
             "183e6b8ef9": "ZCode-Nutzung",
             "d408ece868": "Beim Schließen in den Infobereich minimieren",
             "585be839e9": "Gemini-Nutzung",
@@ -15148,15 +15137,12 @@
           "connected": "Verbunden",
           "reconnectRequired": "Die Sitzung ist abgelaufen. Erneut anmelden, um Cloud-Funktionen zu nutzen.",
           "unavailable": "Die Orca-Anmeldung ist in diesem Build nicht verfügbar.",
-          "signedOut": "Anmelden, um Orca um Cloud-Funktionen wie Artefakte und Orca Relay zu erweitern.",
           "checking": "Kontostatus wird geprüft…",
           "account": "Orca-Konto",
           "signOut": "Abmelden",
           "signInAgain": "Erneut anmelden",
           "signIn": "Bei Orca anmelden",
           "title": "Orca-Konto",
-          "description": "Arbeit sofort teilen und von überall über Orca Mobile auf den Desktop zugreifen.",
-          "searchDescription": "Beim Konto für Artefakte und Orca Relay anmelden oder abmelden.",
           "managed": "Das Team verwaltet einige Orca-Einstellungen.",
           "deviceReportNamedViewers": "Inhaber und Administratoren von {{teams}} können Berichte dieses Geräts einsehen.",
           "deviceReportViewers": "Team-Inhaber und -Administratoren können Berichte dieses Geräts einsehen.",
@@ -15165,8 +15151,6 @@
           "benefitsTitle": "Im Konto enthalten",
           "artifactsTitle": "Teilen von Artefakten",
           "artifactsDescription": "HTML- und Markdown-Dateien veröffentlichen und alle geteilten Links in Orca verwalten.",
-          "relayTitle": "Orca Relay",
-          "relayDescription": "Orca Mobile über Mobilfunk oder ein beliebiges WLAN mit diesem Desktop verbinden.",
           "skillsTitle": "Teilen von Skills",
           "skillsDescription": "Einen Skill oder eine ganze Sammlung über einen nicht gelisteten Link teilen und auf allen verwendeten Computern installieren.",
           "keywordAccount": "Konto",
@@ -15174,7 +15158,6 @@
           "keywordLogout": "Abmeldung",
           "keywordSignIn": "anmelden",
           "keywordSignOut": "abmelden",
-          "keywordRelay": "Relay",
           "keywordCloud": "Cloud",
           "mdmManaged": "Deine Organisation verlangt auf diesem Gerät eine Anmeldung."
         },
@@ -18286,7 +18269,6 @@
         "OnboardingFlow": {
           "1b5e182e9f": "Willkommen bei Loupist",
           "adaa0aa627": "Zu Einrichtungsschritt {{value0}} wechseln: {{value1}}",
-          "a249f81538": "Orca",
           "277ba45540": "Loupist-Einrichtung",
           "97c42cda00": "Die GitHub CLI für folgende Funktionen installieren:",
           "ae3b00ca82": "GitHub-Aufgaben einrichten",
@@ -22116,13 +22098,9 @@
       "UnexpectedSignoutCard": {
         "9f2c1a4b7d": "Die Anmeldung wurde beendet",
         "3e8f5c2a91": "Ausblenden",
-        "7b4d9e1f2a": "Erneut als {{value0}} anmelden, um das Teilen von Artefakten und Skills sowie Orca Relay wieder zu nutzen.",
-        "5a1c8d3e6f": "Erneut anmelden, um das Teilen von Artefakten und Skills sowie Orca Relay wieder zu nutzen.",
         "1f6b2c9d4e": "Wieder verfügbare Funktionen",
         "8d2e4f7a1b": "Teilen von Artefakten",
         "2c9a5b6e8d": "HTML- und Markdown-Dateien veröffentlichen und alle geteilten Links in Orca verwalten.",
-        "6e3f1a9c5b": "Orca Relay",
-        "4b7d2e8f1a": "Orca Mobile über Mobilfunk oder ein beliebiges WLAN mit diesem Desktop verbinden.",
         "9a4c6b2d7e": "Teilen von Skills",
         "3d8e5f1b9c": "Skills über einen nicht gelisteten Link teilen und auf allen verwendeten Computern installieren.",
         "c5b3e8a17d": "Bei Orca anmelden"
@@ -34762,6 +34740,23 @@
       "computerNotConnected": "Der Computer, auf dem dieser WSL-Host läuft, ist nicht verbunden. Stelle die Verbindung wieder her und versuche es erneut.",
       "updateFromHostComputer": "Aktualisiere diesen WSL-Host über Orca auf dem Computer, auf dem er läuft.",
       "machineCantReach": "{{machine}} kann diesen WSL-Host derzeit nicht erreichen. Falls er gestoppt ist, starte ihn in Orca auf {{machine}} und versuche es erneut."
+    }
+  },
+  "aie": {
+    "account": {
+      "signedOut": "Melde dich an, um Cloud-Funktionen zu nutzen.",
+      "searchDescription": "Melde dich bei deinem Konto an oder ab.",
+      "restoreEmail": "Melde dich erneut als {{value0}} an, um Artefakte und Skills wieder teilen zu können.",
+      "restore": "Melde dich erneut an, um Artefakte und Skills wieder teilen zu können."
+    },
+    "settings": {
+      "account": {
+        "description": "Verwalte dein Konto und deine Freigabeeinstellungen."
+      }
+    },
+    "pairing": {
+      "repair": "Falls das dein Client war, kopple ihn unter Einstellungen → Entfernte Orca-Server erneut.",
+      "openServers": "Servereinstellungen öffnen"
     }
   }
 }

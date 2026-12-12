@@ -1,7 +1,10 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { getAppEnvironment, hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
-import { aieAppData, aieProfilePath } from '../../shared/app-lifecycle/identity/aie-profile'
+import {
+  aieAppData,
+  desktopProfileCandidate
+} from '../../shared/app-lifecycle/identity/aie-profile'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
 
 export type ProfileStatePaths = {
@@ -18,7 +21,7 @@ function resolveProfileStatePaths(userDataPath?: string): ProfileStatePaths {
     ? getAppEnvironment().getPath('appData')
     : aieAppData(process.platform, home)
   const userData =
-    userDataPath ?? (hasEnv ? getCanonicalUserDataPath() : aieProfilePath(appData, 'desktop'))
+    userDataPath ?? (hasEnv ? getCanonicalUserDataPath() : desktopProfileCandidate(appData))
   return {
     userData,
     appData,
@@ -37,7 +40,7 @@ export function connectorStateFolder(
   paths?: Omit<ProfileStatePaths, 'userData'>
 ): string {
   const resolved = paths
-    ? { ...paths, userData: userDataPath ?? aieProfilePath(paths.appData, 'desktop') }
+    ? { ...paths, userData: userDataPath ?? desktopProfileCandidate(paths.appData) }
     : resolveProfileStatePaths(userDataPath)
   return join(profileStateRoot(resolved), connector)
 }

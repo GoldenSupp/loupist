@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
-import { main } from '../../../src/cli/index'
+import { runCliMain } from '../../../src/cli/cli-main'
+import * as caller from '../../../src/cli/runtime/session-tool-caller'
 import { RuntimeRpcFailureError } from '../../../src/cli/runtime/connection/types'
 import type { StructuredAgentSessionHost } from '../../../src/main/native-chat/agent-session-wire/host/structured-agent-session-host'
 import { setStructuredAgentSessionHost } from '../../../src/main/native-chat/agent-session-wire/host/structured-agent-session-registry'
@@ -39,6 +40,7 @@ async function fixture(hello: () => string[] = () => ['actions', 'post.card']) {
   const cwd = await mkdtemp(join(tmpdir(), 'slack-post-card-'))
   onTestFinished(() => rm(cwd, { recursive: true, force: true }))
   await writeFile(join(cwd, CARD_FILE), JSON.stringify(CARD))
+  vi.spyOn(caller, 'adoptSessionToolCaller').mockResolvedValue(undefined)
   vi.stubEnv('ORCA_AGENT_SESSION_ID', SESSION)
   vi.stubEnv('ORCA_AGENT_SESSION_TOOL_TOKEN', undefined)
   vi.stubEnv('ORCA_SHARED_TOOL_PROCESS_PROVIDER', undefined)
@@ -79,7 +81,7 @@ async function fixture(hello: () => string[] = () => ['actions', 'post.card']) {
   const run = async (...args: string[]): Promise<unknown> => {
     const exitCode = process.exitCode
     try {
-      await main(['slack', 'post', ...args, '--environment', 'local', '--json'], cwd)
+      await runCliMain(['slack', 'post', ...args, '--environment', 'local', '--json'], cwd)
       return JSON.parse(log.mock.lastCall![0])
     } finally {
       process.exitCode = exitCode

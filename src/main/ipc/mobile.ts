@@ -163,7 +163,9 @@ export function registerMobileHandlers(
   )
 
   ipc.handle('mobile:listDevices', () => {
-    if (!mobileCompanionEnabled) return { devices: [] }
+    if (!mobileCompanionEnabled) {
+      return { devices: [] }
+    }
     const registry = rpcServer.getDeviceRegistry()
     if (!registry) {
       return { devices: [] }
@@ -200,7 +202,9 @@ export function registerMobileHandlers(
   })
 
   ipc.handle('mobile:revokeDevice', async (_event, args: { deviceId: string }) => {
-    if (!mobileCompanionEnabled) return { revoked: false }
+    if (!mobileCompanionEnabled) {
+      return { revoked: false }
+    }
     const registry = rpcServer.getDeviceRegistry()
     if (!registry) {
       return { revoked: false }
@@ -233,7 +237,9 @@ export function registerMobileHandlers(
   })
 
   ipc.handle('mobile:getWindowsFirewallStatus', (_event, args?: { address?: string }) => {
-    if (!mobileCompanionEnabled) return { supported: false }
+    if (!mobileCompanionEnabled) {
+      return { supported: false }
+    }
     const port = getWebSocketPort(rpcServer.getWebSocketEndpoint())
     return inspectWindowsMobileFirewall(port, args?.address, firewallEnvironment)
   })

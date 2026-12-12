@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   MOBILE_BRIDGE_MAX_FRAME_BYTES,
   MOBILE_BRIDGE_MAX_REPLY_BYTES,
@@ -30,6 +30,15 @@ import {
   budgetSenderSnapshots,
   stripAgentSenderAssociations
 } from './session-tabs-mobile-sender-budget'
+
+// Exercise the upstream companion protocol in an isolated product fixture.
+vi.hoisted(() => vi.resetModules())
+vi.mock(
+  import('../../../../../shared/app-lifecycle/identity/aie-product.json'),
+  async (original) => ({
+    default: { ...(await original()).default, mobileCompanionEnabled: true }
+  })
+)
 
 const WORKTREE = 'repo::/Users/alice/dev/orca/worktree-fleet'
 const BRIDGE_ID = 'a'.repeat(22)

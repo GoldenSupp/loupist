@@ -8,6 +8,15 @@ import { OrcaRuntimeRpcServer } from '../runtime-rpc'
 import { DEVICE_REGISTRY_FILENAME } from './mobile-pairing-files'
 import { createOwnerPairingOffer } from './pairing-offer-requests'
 
+// Exercise the upstream companion protocol in an isolated product fixture.
+vi.hoisted(() => vi.resetModules())
+vi.mock(
+  import('../../../../../shared/app-lifecycle/identity/aie-product.json'),
+  async (original) => ({
+    default: { ...(await original()).default, mobileCompanionEnabled: true }
+  })
+)
+
 const RELAY_HOST_ID = 'relayHostId00001'
 const NOW = 1_800_000_000_000
 
@@ -38,6 +47,18 @@ function makeRelayInvite(relayDeviceId: string) {
   }
 }
 
+function pairingHost(userDataPath: string) {
+  const server = new OrcaRuntimeRpcServer({
+    runtime: new OrcaRuntimeService(),
+    userDataPath,
+    pinnedBindHost: '127.0.0.1'
+  })
+  // Mint against the real registry and keypair without opening a listener.
+  server['loadPairingIdentity']()
+  server.getWebSocketEndpoint = () => 'ws://127.0.0.1:4321'
+  return server
+}
+
 describe('automatic mobile Relay pairing persistence', () => {
   afterEach(() => {
     vi.useRealTimers()
@@ -47,14 +68,7 @@ describe('automatic mobile Relay pairing persistence', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(NOW)
     const userDataPath = mkdtempSync(join(tmpdir(), 'orca-relay-pairing-persistence-'))
-    const server = new OrcaRuntimeRpcServer({
-      runtime: new OrcaRuntimeService(),
-      userDataPath,
-      enableWebSocket: true,
-      wsPort: 0,
-      pinnedBindHost: '127.0.0.1'
-    })
-    await server.start()
+    const server = pairingHost(userDataPath)
     try {
       let observedDevicesDuringFailure: unknown[] | null = null
       let mintError = new Error('relay_signed_out')
@@ -164,14 +178,7 @@ describe('automatic mobile Relay pairing persistence', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(NOW)
     const userDataPath = mkdtempSync(join(tmpdir(), 'orca-relay-pairing-reuse-'))
-    const server = new OrcaRuntimeRpcServer({
-      runtime: new OrcaRuntimeService(),
-      userDataPath,
-      enableWebSocket: true,
-      wsPort: 0,
-      pinnedBindHost: '127.0.0.1'
-    })
-    await server.start()
+    const server = pairingHost(userDataPath)
     try {
       const revokedDeviceIds: string[] = []
       let onMintStarted: ((deviceId: string) => void) | null = null

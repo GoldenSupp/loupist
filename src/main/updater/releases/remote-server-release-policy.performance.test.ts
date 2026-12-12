@@ -7,6 +7,7 @@ import type { RuntimeStatus } from '../../../shared/remote-runtime/session-graph
 import {
   gateStatusResponseWithClientPolicy,
   readDesktopRemoteServerPolicyContext,
+  readTeamRemoteServerPolicyContext,
   rewriteStatusResultWithClientPolicy,
   rewriteUpdaterStatusResultWithClientPolicy
 } from './remote-server-release-policy'
@@ -34,25 +35,7 @@ const {
       pairingRevision: 1,
       verification: 'verified',
       transport: 'ready',
-      status: {
-        runtimeId: 'rt_1',
-        rendererGraphEpoch: 1,
-        graphStatus: 'ready',
-        authoritativeWindowId: null,
-        desktopWindowStatus: 'available',
-        liveTabCount: 0,
-        liveLeafCount: 0,
-        runtimeProtocolVersion: 3,
-        minCompatibleRuntimeClientVersion: 2,
-        appVersion: '2.0.0',
-        hostPlatform: 'linux',
-        capabilities: ['remote-server-update.v1', 'updater.pinned-version.v1'],
-        remoteUpdateSupport: {
-          installMode: 'interactive',
-          automatic: true,
-          reason: 'available'
-        }
-      }
+      status: makeStatus()
     })),
     getRuntimeEnvironmentStatusSnapshotsMock: vi.fn(() => {
       throw new Error('must not scan all status snapshots')
@@ -244,21 +227,42 @@ describe('remote-server-release-policy perf contracts', () => {
     expect(listMainRepoReleaseBuildsUntilMock).toHaveBeenCalledTimes(4)
   })
 
-  it('uses O(1) keyed verified snapshot lookup for download instead of scanning all paired hosts', async () => {
+  it('refuses updates without any paired host lookups and keeps admitted download policy bounded', async () => {
     getRuntimeEnvironmentStatusSnapshotMock.mockClear()
     getRuntimeEnvironmentStatusSnapshotsMock.mockClear()
-    const { dispatchRemoteServerUpdaterPolicy } =
+    const { dispatchRemoteServerUpdaterPolicy, enforceRemoteServerUpdaterPolicy } =
       await import('../../ipc/runtime-environments/connectivity/remote-server-updater-policy-gate')
 
-    for (let i = 0; i < 10; i += 1) {
+    for (const method of ['updater.check', 'updater.download', 'updater.install'] as const) {
       const decision = await dispatchRemoteServerUpdaterPolicy({
         userDataPath: '/tmp/test',
-        environmentId: `env_${i}`,
+        environmentId: 'env_1',
         runtimeId: 'rt_1',
         expectedPairingRevision: 1,
-        method: 'updater.download',
+        method,
         params: undefined,
         settingsReader: null
+      })
+      expect(decision).toMatchObject({
+        kind: 'respond',
+        response: {
+          id: method,
+          ok: false,
+          error: { code: 'remote_update_manual_required' },
+          _meta: { runtimeId: 'rt_1' }
+        }
+      })
+    }
+    expect(getRuntimeEnvironmentStatusSnapshotMock).not.toHaveBeenCalled()
+    expect(getRuntimeEnvironmentStatusSnapshotsMock).not.toHaveBeenCalled()
+
+    for (let i = 0; i < 10; i += 1) {
+      const decision = await enforceRemoteServerUpdaterPolicy({
+        method: 'updater.download',
+        runtimeId: 'rt_1',
+        params: undefined,
+        getPolicyContext: () => readTeamRemoteServerPolicyContext(),
+        getHostStatus: async () => getRuntimeEnvironmentStatusSnapshotMock(`env_${i}`).status
       })
       expect(decision).toEqual({ kind: 'forward', params: undefined, validatedRuntimeId: 'rt_1' })
     }

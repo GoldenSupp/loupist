@@ -8,6 +8,8 @@ import {
   checkRemoteServerUpdater,
   configureRemoteServerUpdater,
   getRemoteServerUpdaterSnapshot,
+  downloadRemoteServerUpdater,
+  isRemoteServerUpdaterConfigured,
   installRemoteServerUpdater
 } from './remote-server-updater'
 
@@ -18,15 +20,15 @@ describe('getRemoteServerUpdaterSnapshot', () => {
     vi.unstubAllEnvs()
   })
 
-  it('reports a desktop host updater as unavailable when its service cannot load', async () => {
+  it('keeps the desktop updater unavailable without even loading the registered adapter', async () => {
     vi.stubEnv('ORCA_APP_VERSION', '1.4.282')
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const missingChunk = (): never => {
+    const missingChunk = vi.fn((): never => {
       throw new Error("Cannot find module './updater-service-BMknU-zq.js'")
-    }
+    })
     configureRemoteServerUpdater(
       {
-        getSnapshot: async () => missingChunk(),
+        getSnapshot: missingChunk,
         check: missingChunk,
         download: missingChunk,
         install: missingChunk
@@ -38,7 +40,7 @@ describe('getRemoteServerUpdaterSnapshot', () => {
       appVersion: '1.4.282',
       runtimeId: 'rt_live',
       support: {
-        installMode: 'interactive',
+        installMode: 'unsupported-headless-serve',
         automatic: false,
         reason: 'updater-unavailable'
       },
@@ -47,10 +49,12 @@ describe('getRemoteServerUpdaterSnapshot', () => {
     await expect(getRemoteServerUpdaterSnapshot('rt_live')).resolves.toMatchObject({
       support: { reason: 'updater-unavailable' }
     })
-    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn).not.toHaveBeenCalled()
+    expect(missingChunk).not.toHaveBeenCalled()
+    expect(isRemoteServerUpdaterConfigured()).toBe(false)
   })
 
-  it('does not block remote check or install from machine-policy update keys or invalid machine policy', async () => {
+  it('rejects remote actions with no machine policy, update keys or invalid policy', async () => {
     const snapshot = {
       appVersion: '1.4.280',
       runtimeId: 'rt_1',
@@ -77,6 +81,24 @@ describe('getRemoteServerUpdaterSnapshot', () => {
       'supervised-headless-serve'
     )
 
+    const expectUnavailable = async () => {
+      expect(isRemoteServerUpdaterConfigured()).toBe(false)
+      await expect(getRemoteServerUpdaterSnapshot('rt_1')).resolves.toMatchObject({
+        runtimeId: 'rt_1',
+        support: { automatic: false, reason: 'updater-unavailable' },
+        status: { state: 'idle' }
+      })
+      await expect(
+        checkRemoteServerUpdater('rt_1', { targetTag: 'v1.4.290-rc.1' })
+      ).rejects.toThrow('remote_update_manual_required')
+      await expect(downloadRemoteServerUpdater('rt_1')).rejects.toThrow(
+        'remote_update_manual_required'
+      )
+      await expect(
+        installRemoteServerUpdater('rt_1', { expectedVersion: '1.4.290-rc.1' })
+      ).rejects.toThrow('remote_update_manual_required')
+    }
+    await expectUnavailable()
     setManagedPolicyStateForTests(
       parseRawManagedPolicy(
         {
@@ -89,22 +111,13 @@ describe('getRemoteServerUpdaterSnapshot', () => {
         'linux-etc'
       )
     )
-    await expect(getRemoteServerUpdaterSnapshot('rt_1')).resolves.toEqual(snapshot)
-    await expect(checkRemoteServerUpdater('rt_1', { targetTag: 'v1.4.290-rc.1' })).resolves.toEqual(
-      snapshot
-    )
-    await expect(
-      installRemoteServerUpdater('rt_1', { expectedVersion: '1.4.290-rc.1' })
-    ).resolves.toEqual(installResult)
+    await expectUnavailable()
 
     setManagedPolicyStateForTests({
       status: 'invalid',
       source: 'linux-etc',
       error: 'malformed policy'
     })
-    await expect(getRemoteServerUpdaterSnapshot('rt_1')).resolves.toEqual(snapshot)
-    await expect(
-      installRemoteServerUpdater('rt_1', { expectedVersion: '1.4.290-rc.1' })
-    ).resolves.toEqual(installResult)
+    await expectUnavailable()
   })
 })

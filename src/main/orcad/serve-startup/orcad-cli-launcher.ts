@@ -35,7 +35,7 @@ export async function prepareOrcadCliLauncher(): Promise<void> {
   if (!aotRuntime && !existsSync(entry)) {
     return
   }
-  const userDataPath = resolveUserDataPath()
+  const userDataPath = await resolveUserDataPath()
   const binDir = join(userDataPath, 'cli', 'bin')
   if (process.platform === 'win32') {
     launcherPath = await prepareWindowsLauncher(installRoot, entry, userDataPath, binDir)

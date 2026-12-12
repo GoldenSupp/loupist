@@ -5,6 +5,12 @@ import { describe, expect, it } from 'vitest'
 import { removeTreeSync } from '../../../shared/file-write/windows-transient-lock-removal'
 import { CliInstaller } from '../cli-installer'
 
+class FixtureInstaller extends CliInstaller {
+  inspect = this.probePathConfiguration
+  addEntry = this.ensureWindowsPathEntry
+  removeEntry = this.removeWindowsPathEntry
+}
+
 describe('Windows CLI PATH registration with quoted entries', () => {
   it('recognizes, avoids duplicating, and removes quoted user PATH entries', async () => {
     const root = mkdtempSync(join(tmpdir(), 'orca-cli-path-'))
@@ -17,7 +23,8 @@ describe('Windows CLI PATH registration with quoted entries', () => {
 
       let registryPath = `"%LOCALAPPDATA%\\Programs\\orca\\resources\\bin\\";C:\\Tools`
       const written: string[] = []
-      const installer = new CliInstaller({
+      let reads = 0
+      const installer = new FixtureInstaller({
         platform: 'win32',
         isPackaged: true,
         resourcesPath,
@@ -26,7 +33,10 @@ describe('Windows CLI PATH registration with quoted entries', () => {
         appPath: root,
         homePath: root,
         localAppDataPath: localAppData,
-        userPathReader: async () => ({ state: 'success', value: registryPath, expandable: true }),
+        userPathReader: async () => {
+          reads++
+          return { state: 'success', value: registryPath, expandable: true }
+        },
         userPathWriter: async (next) => {
           written.push(next)
           registryPath = next
@@ -35,16 +45,24 @@ describe('Windows CLI PATH registration with quoted entries', () => {
         windowsEnvironment: { LOCALAPPDATA: localAppData }
       })
 
-      expect(await installer.getStatus()).toMatchObject({
-        state: 'installed',
-        pathConfigured: true
-      })
+      const unavailable = {
+        state: 'unsupported',
+        supported: false,
+        unsupportedReason: 'launch_mode_unavailable',
+        pathConfigured: false
+      }
+      expect(await installer.getStatus()).toMatchObject(unavailable)
+      expect(await installer.install()).toMatchObject(unavailable)
+      expect(await installer.remove()).toMatchObject(unavailable)
+      expect(reads).toBe(0)
+      expect(written).toEqual([])
 
-      await installer.install()
+      expect(await installer.inspect(binDir)).toEqual({ configured: true, detail: null })
+      await installer.addEntry(binDir)
       expect(written).toEqual([])
 
       registryPath = `"${binDir}";"C:\\Program Files\\Tools"`
-      await installer.remove()
+      await installer.removeEntry(binDir)
       expect(written).toEqual(['"C:\\Program Files\\Tools"'])
     } finally {
       removeTreeSync(root)

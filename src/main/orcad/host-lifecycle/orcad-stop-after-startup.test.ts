@@ -2,16 +2,14 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import {
-  closeRemoteServerUpdater,
-  configureRemoteServerUpdater
-} from '../../runtime/hosts/management/remote-server-updater'
+import * as remoteUpdater from '../../runtime/hosts/management/remote-server-updater'
 import { createOrcadRemoteUpdaterController } from '../updates/orcad-remote-updater'
 import { installOrcadShutdownSignals } from './orcad-lifecycle'
 import { stopOrcadAfterStartup } from './orcad-stop-after-startup'
 
 const roots: string[] = []
 afterEach(async () => {
+  vi.restoreAllMocks()
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
 })
 
@@ -44,7 +42,8 @@ async function serverWithStalledDownload(events: string[]) {
         })
       })
   })
-  configureRemoteServerUpdater(updater, 'supervised-headless-serve', false)
+  // Connect only shutdown to the stalled fixture without registering an updater.
+  vi.spyOn(remoteUpdater, 'closeRemoteServerUpdater').mockImplementation(() => updater.close())
   updater.check('runtime', { targetTag: 'v1.4.301' })
   await vi.waitFor(() => expect(updater.getSnapshot('runtime').status.state).toBe('available'))
   updater.download('runtime')
@@ -72,7 +71,7 @@ describe('a stop that arrives while startup is still finishing', () => {
     events.push('startup finished')
     startup.resolve({
       stop: async () => {
-        await closeRemoteServerUpdater()
+        await remoteUpdater.closeRemoteServerUpdater()
         events.push('runtime stopped')
       }
     })

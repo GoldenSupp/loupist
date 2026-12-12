@@ -20,9 +20,14 @@ export function runOrcadQuitHandlers(): void {
   quitRegisteredHandlers()
 }
 
-function createNodeAppEnvironment(): AppEnvironment {
+function createNodeAppEnvironment(userDataPath: string): AppEnvironment {
   const host = createNodeServiceEnvironment({
-    getPath: resolveOrcadPath,
+    getPath(name) {
+      if (name === 'userData') {
+        return userDataPath
+      }
+      return name === 'logs' ? join(userDataPath, 'logs') : resolveOrcadPath(name)
+    },
     getAppPath: () => resolveOrcadInstallRoot(),
     getVersion: () => process.env.ORCA_VERSION ?? '0.0.0-orcad',
     isPackaged: () => true,
@@ -59,9 +64,9 @@ export function stampOrcadAppVersion(installRoot: () => string = resolveOrcadIns
   }
 }
 
-export function installOrcadHostAdapters(): void {
+export function installOrcadHostAdapters(userDataPath: string): void {
   stampOrcadAppVersion()
-  setAppEnvironment(createNodeAppEnvironment())
+  setAppEnvironment(createNodeAppEnvironment(userDataPath))
   orcadSecretStore = createOrcadSecretStore()
   setSecretStore(orcadSecretStore)
   setSpeechServiceFactories(orcadSpeechServiceFactories)

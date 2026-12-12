@@ -33,7 +33,8 @@ async function identity(dir: string) {
 
 async function pairedHost(dir: string) {
   const host = await identity(dir)
-  const { token } = host.registry.addDevice('Phone')
+  expect(() => host.registry.addDevice('Phone')).toThrow('Mobile companion access is disabled')
+  const { token } = host.registry.addDevice('Desktop', 'runtime')
   host.registry.flushPendingLastSeen()
   return { ...host, token }
 }

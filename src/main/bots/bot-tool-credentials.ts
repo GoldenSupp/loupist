@@ -3,13 +3,20 @@
 // folder and id, so the bot's agent only ever gets Orca's relay address and its own token.
 import { BotFailureError } from '../../shared/bots/bot-failure-copy'
 import { createHash, randomBytes } from 'node:crypto'
-import { readFileSync, rmSync } from 'node:fs'
-import { aieCredentialRoot } from '../credentials/aie-credential-root'
-import { join, resolve } from 'node:path'
+import { lstatSync, readFileSync, rmSync } from 'node:fs'
+import {
+  checkCredentialDirectorySync,
+  credentialRootPath
+} from '../credentials/aie-credential-root'
+import { dirname, join, resolve } from 'node:path'
 import { writeSecureFile } from '../../shared/secure-storage/secure-file'
 import { announceBotToolCredentialsEnded } from './bot-tool-credential-ended'
 import {
   type Entry,
+  type BotToolCredential,
+  type BotToolOAuthEntry,
+  credentialOf,
+  oauthOf,
   parseStoredFile,
   refuseUnsealedSecrets,
   sealEntry,
@@ -25,23 +32,7 @@ import {
 
 export type { BotToolOAuthRecord }
 
-/** Where the headers come from: saved values, or a source Orca fills per request (a hub's key). */
-export type BotToolCredential = {
-  url: string
-  headers: Record<string, string>
-  source?: string
-}
-
-/**
- * Orca's own sign-in to an app. `grant` names the sign-in: it changes when the account is replaced or
- * signed out, never when a token is refreshed. `revision` changes on every commit, tokens included.
- */
-export type BotToolOAuthEntry = {
-  url: string
-  grant: number
-  revision: number
-  record: BotToolOAuthRecord
-}
+export type { BotToolCredential, BotToolOAuthEntry } from './bot-tool-credential-envelope'
 
 let rootOverride: string | null = null
 
@@ -51,7 +42,7 @@ export function useBotToolCredentialsRoot(root: string | null): void {
 }
 
 const credentialsRoot = (): string =>
-  rootOverride ?? join(aieCredentialRoot(), 'bot-tool-credentials')
+  rootOverride ?? join(credentialRootPath(), 'bot-tool-credentials')
 
 export const botToolCredentialsPath = (folder: string): string =>
   join(
@@ -61,19 +52,29 @@ export const botToolCredentialsPath = (folder: string): string =>
 
 export const newBotToolCredentialId = (): string => randomBytes(12).toString('base64url')
 
-function readFileText(path: string): string | null {
-  try {
-    return readFileSync(path, 'utf8')
-  } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
-      return null
+function checkedCredentialFile(path: string) {
+  const check = () => checkCredentialDirectorySync(dirname(dirname(path)), lstatSync)
+  check()
+  return {
+    read(): string | null {
+      try {
+        return readFileSync(path, 'utf8')
+      } catch (error) {
+        if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+          return null
+        }
+        throw error
+      }
+    },
+    remove(): void {
+      check()
+      rmSync(path, { force: true })
     }
-    throw error
   }
 }
 
 const readSealed = (folder: string): Stored =>
-  parseStoredFile(folder, readFileText(botToolCredentialsPath(folder))).stored
+  parseStoredFile(folder, checkedCredentialFile(botToolCredentialsPath(folder)).read()).stored
 
 const entryOf = (stored: Stored, id: string): Entry | null =>
   Object.hasOwn(stored, id) ? stored[id]!.entry : null
@@ -84,13 +85,14 @@ const entryOf = (stored: Stored, id: string): Entry | null =>
  */
 function publish(folder: string, expected: string | null, next: StoredFile): boolean {
   const path = botToolCredentialsPath(folder)
-  const unchanged = () => readFileText(path) === expected
+  const file = checkedCredentialFile(path)
+  const unchanged = () => file.read() === expected
   const serialized = serializeStoredFile(next)
   if (serialized === null) {
     if (!unchanged()) {
       return false
     }
-    rmSync(path, { force: true })
+    file.remove()
     return true
   }
   let published = false
@@ -153,30 +155,6 @@ export function botToolCredentialsReader(folder: string): BotToolCredentialsRead
     oauth: (id) => oauthOf(entry(id)),
     unreadable: (id) => Object.hasOwn(store(), id) && entry(id) === null,
     has: (id) => Object.hasOwn(store(), id)
-  }
-}
-
-function credentialOf(entry: Entry | null): BotToolCredential | null {
-  if (!entry || entry.kind === 'oauth') {
-    return null
-  }
-  return {
-    url: entry.url,
-    ...(entry.kind === 'source' ? { source: entry.source } : {}),
-    headers: { ...entry.headers }
-  }
-}
-
-function oauthOf(entry: Entry | null): BotToolOAuthEntry | null {
-  if (entry?.kind !== 'oauth') {
-    return null
-  }
-  const record = BotToolOAuthRecordSchema.safeParse(entry.record)
-  return {
-    url: entry.url,
-    grant: entry.grant,
-    revision: entry.revision,
-    record: record.success ? record.data : { resource: entry.url }
   }
 }
 
@@ -248,7 +226,7 @@ export function changeBotToolCredentials(
     [...added.values()].some((credential) => Object.keys(credential.headers).length > 0)
   )
   const path = botToolCredentialsPath(folder)
-  const text = readFileText(path)
+  const text = checkedCredentialFile(path).read()
   const file = parseStoredFile(folder, text)
   const current = file.stored
   for (const id of added.keys()) {
@@ -310,7 +288,7 @@ export function commitBotToolOAuth(
   }: { statusOnly?: boolean; replaceUnreadable?: boolean } = {}
 ): BotToolOAuthEntry | null | undefined {
   const path = botToolCredentialsPath(folder)
-  const text = readFileText(path)
+  const text = checkedCredentialFile(path).read()
   const file = parseStoredFile(folder, text)
   const stored = file.stored
   const existing = entryOf(stored, id)
@@ -361,8 +339,9 @@ export function commitBotToolOAuth(
 export function forgetBotToolCredentials(folder: string): BotToolOAuthEntry[] {
   let ids: string[] = []
   let entries: BotToolOAuthEntry[] = []
+  const file = checkedCredentialFile(botToolCredentialsPath(folder))
   try {
-    const stored = readSealed(folder)
+    const stored = parseStoredFile(folder, file.read()).stored
     ids = Object.keys(stored)
     entries = Object.values(stored).flatMap((slot) => {
       const read = oauthOf(slot.entry)
@@ -371,7 +350,7 @@ export function forgetBotToolCredentials(folder: string): BotToolOAuthEntry[] {
   } catch {
     // An unreadable file still goes; there's nothing in it to revoke.
   }
-  rmSync(botToolCredentialsPath(folder), { force: true })
+  file.remove()
   announceBotToolCredentialsEnded(folder, ids)
   return entries
 }

@@ -66,7 +66,9 @@ const getPairingQR: MobileApi['getPairingQR'] = async (args) => {
 
 // Only the phones this browser paired: the server lists a caller's own.
 const listDevices: MobileApi['listDevices'] = async () => {
-  if (!mobileCompanionEnabled) return { devices: [] }
+  if (!mobileCompanionEnabled) {
+    return { devices: [] }
+  }
   try {
     const { devices } = await callRuntimeResult<PairedDesktopListMobileResult>(
       PAIRED_DESKTOP_LIST_MOBILE_METHOD

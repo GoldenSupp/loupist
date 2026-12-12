@@ -1148,7 +1148,6 @@
     "showStatusBar": "Mostrar Barra de Status",
     "showTasksButton": "Mostrar Botão de Tarefas",
     "showAutomationsButton": "Mostrar Botão de Automações",
-    "showMobileButton": "Mostrar Botão do Orca Mobile",
     "showTitlebarAppName": "Mostrar Nome do App na Barra de Título",
     "view": "Exibir",
     "reload": "Recarregar",
@@ -4222,7 +4221,6 @@
       "df1d56bf87": "A visualização do espaço de trabalho encontrou um erro.",
       "9e0b441a91": "Alternar barra lateral direita",
       "e81217c1b7": "Ocultar Nome do Aplicativo",
-      "5096cbbc86": "Orca",
       "8b0b8eb54f": "Menu do aplicativo",
       "caea5b51b9": "Reiniciar agora",
       "0a9e810705": "As alterações não serão salvas até reiniciar. Suas abas anteriores estão salvas no disco.",
@@ -4743,8 +4741,6 @@
         "f000b2ff76": "Nenhuma worktree ativa",
         "7a64b31991": "A criação de terminal local não está disponível enquanto um runtime remoto está ativo",
         "ef223fbb6b": "Um dispositivo tentou se conectar, mas não está pareado",
-        "11992d0337": "Se este era o seu celular ou outro cliente Orca, pareie-o novamente em Configurações → Mobile.",
-        "6573cfe955": "Abrir Configurações do Mobile",
         "unresolvedTerminalWorktreeOwner": "A criação de terminal não está disponível porque não foi possível determinar o proprietário da worktree",
         "unsent_notes_close_canceled": "A aba do navegador {{value0}} tem notas não enviadas, e o usuário a manteve aberta"
       },
@@ -5709,7 +5705,6 @@
         "OnboardingFlow": {
           "1b5e182e9f": "Bem-vindo ao Loupist",
           "adaa0aa627": "Ir para a etapa {{value0}} da introdução: {{value1}}",
-          "a249f81538": "Orca",
           "277ba45540": "Introdução do Loupist",
           "97c42cda00": "Instale a CLI do GitHub para:",
           "ae3b00ca82": "Configurar tarefas do GitHub",
@@ -7108,14 +7103,10 @@
             "1f2880a9d5": "orca",
             "2cfb3420c0": "ícone do app",
             "e80c2af428": "Escolha o ícone do app exibido no Dock e no alternador de janelas.",
-            "839fb1e3ed": "caixa de ferramentas",
             "ac79fe4a04": "mostrar",
             "648eeada79": "ocultar",
             "6cf5f54ce1": "botão",
             "5bff6a2ef0": "barra lateral",
-            "5e5b8878bf": "celular",
-            "74618577c7": "mobile",
-            "682293cadf": "Mostra o botão do Orca Mobile no topo da barra lateral esquerda.",
             "4c920ab2d1": "agendar",
             "58f4e22fa2": "automação",
             "b186f3cefb": "automações",
@@ -7255,7 +7246,6 @@
             "meta": "meta",
             "37e6b58b0e": "Zoom da Interface",
             "931c53cd16": "Uso do Claude",
-            "1b404ee6ad": "Mostrar Botão do Orca Mobile",
             "183e6b8ef9": "Uso do ZCode",
             "d408ece868": "Minimizar para a Bandeja ao Fechar",
             "585be839e9": "Uso do Gemini",
@@ -8435,7 +8425,6 @@
         "AppearancePane": {
           "b707773a0d": "Quando ativado, fechar a janela mantém o Loupist em execução na bandeja do sistema em vez de encerrá-lo. No Linux, se não for possível confirmar um host da bandeja do sistema, a janela será minimizada.",
           "0cd9b8228f": "Escolha o ícone do app exibido no Dock e no alternador de janelas.",
-          "61d842eca0": "Mostra o atalho do Orca Mobile na barra lateral. Ele continua disponível na Caixa de Ferramentas.",
           "dc29f3cc0d": "Barra Lateral",
           "ef89200c1f": "quando não estiver em um painel de terminal.",
           "fd89b5487c": "Claro",
@@ -8470,7 +8459,6 @@
           "3a5d06686d": "Barra de Status",
           "7be0027489": "Mostrar Botão de Automações",
           "8063dd3b6b": "Nome do App na Barra de Título",
-          "d2b4ddbea0": "Mostrar Botão do Orca Mobile",
           "657a7230a2": "Fonte do IDE",
           "95a5581f66": "Minimizar para a Bandeja ao Fechar",
           "e90c5d745a": "Janela e Barra Lateral"
@@ -9978,15 +9966,12 @@
           "connected": "Conectado",
           "reconnectRequired": "Sua sessão expirou. Entre novamente para usar os recursos na nuvem.",
           "unavailable": "O login do Orca não está disponível nesta versão.",
-          "signedOut": "Entre para estender o Orca com recursos na nuvem, incluindo Artefatos e Orca Relay.",
           "checking": "Verificando o status da conta…",
           "account": "Conta do Orca",
           "signOut": "Sair",
           "signInAgain": "Entrar novamente",
           "signIn": "Entrar no Orca",
           "title": "Conta do Orca",
-          "description": "Compartilhe trabalho instantaneamente e acesse seu desktop pelo Orca Mobile de onde estiver.",
-          "searchDescription": "Entre ou saia da conta usada por Artefatos e Orca Relay.",
           "managed": "Sua equipe gerencia algumas configurações do Orca.",
           "deviceReportNamedViewers": "Proprietários e administradores de {{teams}} podem ver os relatórios deste dispositivo.",
           "deviceReportViewers": "Proprietários e administradores da equipe podem ver os relatórios deste dispositivo.",
@@ -9995,8 +9980,6 @@
           "benefitsTitle": "Incluído na sua conta",
           "artifactsTitle": "Compartilhamento de Artefatos",
           "artifactsDescription": "Publique arquivos HTML e Markdown e depois gerencie todos os links compartilhados a partir do Orca.",
-          "relayTitle": "Orca Relay",
-          "relayDescription": "Conecte o Orca Mobile a este desktop por rede celular ou qualquer Wi-Fi.",
           "skillsTitle": "Compartilhamento de Skills",
           "skillsDescription": "Compartilhe uma skill ou um conjunto inteiro por trás de um link não listado, e instale-as em qualquer máquina que você use.",
           "keywordAccount": "conta",
@@ -10004,7 +9987,6 @@
           "keywordLogout": "logout",
           "keywordSignIn": "entrar",
           "keywordSignOut": "sair",
-          "keywordRelay": "relay",
           "keywordCloud": "nuvem",
           "mdmManaged": "Sua organização exige login neste dispositivo."
         },
@@ -22939,13 +22921,9 @@
       "UnexpectedSignoutCard": {
         "9f2c1a4b7d": "Você foi desconectado",
         "3e8f5c2a91": "Descartar",
-        "7b4d9e1f2a": "Entre novamente como {{value0}} para restaurar o compartilhamento de artefatos, o Orca Relay, e o compartilhamento de skills.",
-        "5a1c8d3e6f": "Entre novamente para restaurar o compartilhamento de artefatos, o Orca Relay, e o compartilhamento de skills.",
         "1f6b2c9d4e": "O que você recupera",
         "8d2e4f7a1b": "Compartilhamento de artefatos",
         "2c9a5b6e8d": "Publique arquivos HTML e Markdown e gerencie todos os links compartilhados a partir do Orca.",
-        "6e3f1a9c5b": "Orca Relay",
-        "4b7d2e8f1a": "Conecte o Orca Mobile a este desktop através de dados móveis ou qualquer Wi-Fi.",
         "9a4c6b2d7e": "Compartilhamento de skills",
         "3d8e5f1b9c": "Compartilhe skills através de um link não listado e instale-as em qualquer máquina que você use.",
         "c5b3e8a17d": "Entrar no Orca"
@@ -35365,6 +35343,23 @@
       "computerNotConnected": "O computador em que este host WSL é executado não está conectado. Reconecte-se a ele e tente novamente.",
       "updateFromHostComputer": "Atualize este host WSL pelo Orca no computador em que ele é executado.",
       "machineCantReach": "{{machine}} não consegue acessar este host WSL no momento. Se estiver parado, inicie-o no Orca em {{machine}} e tente novamente."
+    }
+  },
+  "aie": {
+    "account": {
+      "signedOut": "Entre para acessar os recursos na nuvem.",
+      "searchDescription": "Entre ou saia da sua conta.",
+      "restoreEmail": "Entre novamente como {{value0}} para restaurar o compartilhamento de artefatos e skills.",
+      "restore": "Entre novamente para restaurar o compartilhamento de artefatos e skills."
+    },
+    "settings": {
+      "account": {
+        "description": "Gerencie sua conta e suas preferências de compartilhamento."
+      }
+    },
+    "pairing": {
+      "repair": "Se esse era seu cliente, emparelhe-o novamente em Configurações → Servidores Orca Remotos.",
+      "openServers": "Abrir configurações do servidor"
     }
   }
 }

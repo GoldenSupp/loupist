@@ -2262,7 +2262,6 @@
     "showStatusBar": "Mostrar barra de estado",
     "showTasksButton": "Botón Mostrar tareas",
     "showAutomationsButton": "Botón Mostrar automatizaciones",
-    "showMobileButton": "Mostrar botón móvil de Orca",
     "showTitlebarAppName": "Mostrar el nombre de la aplicación de la barra de título",
     "view": "Vista",
     "reload": "Recargar",
@@ -2388,7 +2387,6 @@
       "df1d56bf87": "La vista del espacio de trabajo tuvo un error.",
       "9e0b441a91": "Alternar barra lateral derecha",
       "e81217c1b7": "Ocultar nombre de la aplicación",
-      "5096cbbc86": "Orca",
       "8b0b8eb54f": "Menú de aplicaciones",
       "caea5b51b9": "Reiniciar ahora",
       "0a9e810705": "Hasta que reinicies, los cambios no se guardarán. Tus pestañas anteriores siguen guardadas en disco.",
@@ -3542,8 +3540,6 @@
         "f000b2ff76": "No hay ningún worktree activo",
         "7a64b31991": "La creación de terminales locales no está disponible mientras haya un host remoto activo",
         "ef223fbb6b": "Un dispositivo intentó conectarse pero no está emparejado",
-        "11992d0337": "Si este era su teléfono u otro cliente Orca, vuelva a vincularlo desde Configuración → Móvil.",
-        "6573cfe955": "Open Mobile Settings",
         "unresolvedTerminalWorktreeOwner": "La creación de terminal no está disponible porque no se pudo resolver el propietario del árbol de trabajo",
         "unsent_notes_close_canceled": "La pestaña del navegador {{value0}} tiene notas sin enviar y el usuario la mantuvo abierta"
       },
@@ -9582,7 +9578,6 @@
         },
         "AppearancePane": {
           "0cd9b8228f": "Elige el icono de la app que se muestra en el Dock y en el selector de ventanas.",
-          "61d842eca0": "Muestra el acceso directo de Orca Mobile en la barra lateral. Sigue estando disponible en Toolbox.",
           "dc29f3cc0d": "Barra lateral",
           "ef89200c1f": "cuando no está en un panel de terminal.",
           "fd89b5487c": "Luz",
@@ -9618,7 +9613,6 @@
           "3a5d06686d": "Barra de estado",
           "7be0027489": "Mostrar botón de Automatizaciones",
           "8063dd3b6b": "Nombre de la aplicación de la barra de título",
-          "d2b4ddbea0": "Mostrar botón de Orca Mobile",
           "657a7230a2": "Fuente IDE",
           "95a5581f66": "Minimizar a la bandeja al cerrar",
           "e90c5d745a": "Ventana y barra lateral"
@@ -11629,14 +11623,10 @@
             "1f2880a9d5": "orca",
             "2cfb3420c0": "icono de la aplicación",
             "e80c2af428": "Elija el ícono de la aplicación que se muestra en el Dock y en el selector de ventanas.",
-            "839fb1e3ed": "herramientas",
             "ac79fe4a04": "mostrar",
             "648eeada79": "ocultar",
             "6cf5f54ce1": "botón",
             "5bff6a2ef0": "barra lateral",
-            "5e5b8878bf": "teléfono",
-            "74618577c7": "móvil",
-            "682293cadf": "Muestra el botón de Orca Mobile en la parte superior de la barra lateral izquierda.",
             "4c920ab2d1": "cronograma",
             "58f4e22fa2": "automatización",
             "b186f3cefb": "automatizaciones",
@@ -11784,7 +11774,6 @@
             },
             "37e6b58b0e": "Zoom de la interfaz",
             "931c53cd16": "Uso de Claude",
-            "1b404ee6ad": "Mostrar botón de Orca Mobile",
             "183e6b8ef9": "Uso del código Z",
             "d408ece868": "Minimizar a la bandeja al cerrar",
             "585be839e9": "Uso de Gemini",
@@ -14476,12 +14465,9 @@
           "signIn": "Iniciar sesión en Orca",
           "reconnectRequired": "Tu sesión expiró. Inicie sesión nuevamente para utilizar las funciones de la nube.",
           "unavailable": "El inicio de sesión de Orca no está disponible en esta compilación.",
-          "signedOut": "Inicie sesión para ampliar Orca con funciones en la nube, incluidos Artifacts y Orca Relay.",
           "checking": "Comprobando el estado de la cuenta...",
           "signOut": "desconectar",
           "title": "Cuenta Orca",
-          "description": "Comparte tu trabajo al instante y accede a tu escritorio desde Orca Mobile estés donde estés.",
-          "searchDescription": "Iniciar o cerrar sesión en la cuenta utilizada por Artifacts y Orca Relay.",
           "managed": "Tu equipo gestiona algunos ajustes de Orca.",
           "deviceReportNamedViewers": "Los propietarios y administradores de {{teams}} pueden ver los informes de este dispositivo.",
           "deviceReportViewers": "Los propietarios y administradores del equipo pueden ver los informes de este dispositivo.",
@@ -14490,15 +14476,12 @@
           "benefitsTitle": "Incluido con tu cuenta",
           "artifactsTitle": "Compartir artefactos",
           "artifactsDescription": "Publique archivos HTML y Markdown, luego administre cada enlace compartido desde Orca.",
-          "relayTitle": "Relevo de Orca",
-          "relayDescription": "Conecte Orca Mobile a esta computadora de escritorio a través de celular o cualquier Wi-Fi.",
           "skillsTitle": "Compartir habilidades",
           "skillsDescription": "Comparta una habilidad o un conjunto completo detrás de un enlace no listado e instálelas en cualquier máquina que utilice.",
           "keywordAccount": "cuenta",
           "keywordLogout": "cerrar sesión",
           "keywordSignIn": "iniciar sesión",
           "keywordSignOut": "desconectar",
-          "keywordRelay": "relé",
           "mdmManaged": "Tu organización exige iniciar sesión en este dispositivo."
         },
         "automations": {
@@ -17568,7 +17551,6 @@
         "OnboardingFlow": {
           "1b5e182e9f": "Bienvenido a Loupist",
           "adaa0aa627": "Vaya al paso de incorporación {{value0}}: {{value1}}",
-          "a249f81538": "Orca",
           "277ba45540": "Incorporación de Loupist",
           "97c42cda00": "Instale la CLI de GitHub para:",
           "ae3b00ca82": "Configurar tareas de GitHub",
@@ -21447,12 +21429,8 @@
         "3e8f5c2a91": "Descartar",
         "c5b3e8a17d": "Iniciar sesión en Orca",
         "8d2e4f7a1b": "Compartir artefactos",
-        "6e3f1a9c5b": "Relevo de Orca",
-        "4b7d2e8f1a": "Conecte Orca Mobile a esta computadora de escritorio a través de celular o cualquier Wi-Fi.",
         "9a4c6b2d7e": "Compartir habilidades",
         "9f2c1a4b7d": "Se cerró tu sesión",
-        "7b4d9e1f2a": "Inicia sesión de nuevo como {{value0}} para restaurar el uso compartido de artefactos, Orca Relay y el uso compartido de skills.",
-        "5a1c8d3e6f": "Inicia sesión de nuevo para restaurar el uso compartido de artefactos, Orca Relay y el uso compartido de skills.",
         "1f6b2c9d4e": "Lo que recuperas",
         "2c9a5b6e8d": "Publica archivos HTML y Markdown y gestiona todos los enlaces compartidos desde Orca.",
         "3d8e5f1b9c": "Comparte skills mediante un enlace no listado e instálalos en cualquier máquina que uses."
@@ -35365,6 +35343,23 @@
       "computerNotConnected": "El equipo en el que se ejecuta este host WSL no está conectado. Vuelve a conectarte a él e inténtalo de nuevo.",
       "updateFromHostComputer": "Actualiza este host WSL desde Orca en el equipo donde se ejecuta.",
       "machineCantReach": "{{machine}} no puede conectarse a este host WSL en este momento. Si está detenido, inícialo en Orca en {{machine}} e inténtalo de nuevo."
+    }
+  },
+  "aie": {
+    "account": {
+      "signedOut": "Inicia sesión para acceder a las funciones en la nube.",
+      "searchDescription": "Inicia o cierra sesión en tu cuenta.",
+      "restoreEmail": "Vuelve a iniciar sesión como {{value0}} para volver a compartir artefactos y skills.",
+      "restore": "Vuelve a iniciar sesión para volver a compartir artefactos y skills."
+    },
+    "settings": {
+      "account": {
+        "description": "Gestiona tu cuenta y tus preferencias de uso compartido."
+      }
+    },
+    "pairing": {
+      "repair": "Si era tu cliente, vuelve a vincularlo en Configuración → Servidores remotos de Orca.",
+      "openServers": "Abrir la configuración del servidor"
     }
   }
 }

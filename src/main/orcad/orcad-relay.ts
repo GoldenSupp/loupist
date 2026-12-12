@@ -26,7 +26,9 @@ export function createOrcadRelay(
     // Call after RPC starts and automations register their cleanups: cleanups run newest first, so
     // the fence comes before both.
     start: (rpc) => {
-      if (!mobileCompanionEnabled) return
+      if (!mobileCompanionEnabled) {
+        return
+      }
       const app = getAppEnvironment()
       const started = install({
         runtimeRpc: rpc,

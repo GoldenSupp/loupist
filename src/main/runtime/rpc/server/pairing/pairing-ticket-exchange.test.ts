@@ -22,7 +22,7 @@ afterEach(() => {
 })
 
 function pairedOffer(registry: DeviceRegistry) {
-  const offer = registry.getOrCreatePendingDevice('Phone', 'mobile')
+  const offer = registry.getOrCreatePendingDevice('Desktop', 'runtime')
   registry.updateLastSeen(offer.deviceId)
   return offer
 }

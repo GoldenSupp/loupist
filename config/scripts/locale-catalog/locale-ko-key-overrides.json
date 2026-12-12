@@ -5222,9 +5222,6 @@
   "auto.components.settings.privacy.search.2b5a5c312f": {
     "ko": "PostHog"
   },
-  "auto.components.settings.orcaAccount.keywordRelay": {
-    "ko": "릴레이"
-  },
   "auto.components.settings.orcaAccount.keywordCloud": {
     "ko": "클라우드"
   },

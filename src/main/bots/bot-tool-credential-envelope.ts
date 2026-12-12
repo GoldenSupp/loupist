@@ -1,5 +1,9 @@
 // One sealed entry of a bot's tool credentials: the whole entry, bound to the bot folder and id it
 // belongs to, so editing the credentials file can't re-point a value or move it to another tool or bot.
+import {
+  BotToolOAuthRecordSchema,
+  type BotToolOAuthRecord
+} from './tool-oauth/bot-tool-oauth-record'
 import { resolve } from 'node:path'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
@@ -191,5 +195,47 @@ export function warnOnce(key: string, message: string): void {
   if (!warned.has(key)) {
     warned.add(key)
     console.warn(message)
+  }
+}
+
+/** Where the headers come from: saved values, or a source Orca fills per request (a hub's key). */
+export type BotToolCredential = {
+  url: string
+  headers: Record<string, string>
+  source?: string
+}
+
+/**
+ * Orca's own sign-in to an app. `grant` names the sign-in: it changes when the account is replaced or
+ * signed out, never when a token is refreshed. `revision` changes on every commit, tokens included.
+ */
+export type BotToolOAuthEntry = {
+  url: string
+  grant: number
+  revision: number
+  record: BotToolOAuthRecord
+}
+
+export function credentialOf(entry: Entry | null): BotToolCredential | null {
+  if (!entry || entry.kind === 'oauth') {
+    return null
+  }
+  return {
+    url: entry.url,
+    ...(entry.kind === 'source' ? { source: entry.source } : {}),
+    headers: { ...entry.headers }
+  }
+}
+
+export function oauthOf(entry: Entry | null): BotToolOAuthEntry | null {
+  if (entry?.kind !== 'oauth') {
+    return null
+  }
+  const record = BotToolOAuthRecordSchema.safeParse(entry.record)
+  return {
+    url: entry.url,
+    grant: entry.grant,
+    revision: entry.revision,
+    record: record.success ? record.data : { resource: entry.url }
   }
 }

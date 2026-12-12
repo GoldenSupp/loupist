@@ -7,6 +7,8 @@ import {
   utimesSync,
   writeFileSync
 } from 'node:fs'
+import { once } from 'node:events'
+import { tmpdir } from 'node:os'
 import { createServer, type Server } from 'node:net'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -33,7 +35,7 @@ afterEach(() => {
 
 // Short roots keep macOS Unix sockets below the 104-byte limit.
 function makeRoot(): string {
-  const root = mkdtempSync('/tmp/orcad-reclaim-')
+  const root = mkdtempSync(join(tmpdir(), 'orcad-reclaim-'))
   roots.push(root)
   return root
 }
@@ -159,9 +161,8 @@ describe.skipIf(process.platform === 'win32')('reclaimStaleOrcadInstanceLock (#3
     writeLock(root, holderRecord())
     const server = createServer()
     servers.push(server)
-    await new Promise<void>((resolve) =>
-      server.listen(join(root, `o-${HOLDER_PID}-rt.sock`), resolve)
-    )
+    server.listen(join(root, `aie-${HOLDER_PID}-rt.sock`))
+    await once(server, 'listening')
     const result = await reclaimStaleOrcadInstanceLock(
       root,
       { yes: true, hintRuntime: null },
@@ -185,9 +186,8 @@ describe.skipIf(process.platform === 'win32')('reclaimStaleOrcadInstanceLock (#3
     roots.push(relocatedDir)
     const server = createServer()
     servers.push(server)
-    await new Promise<void>((resolve) =>
-      server.listen(join(relocatedDir, `o-${HOLDER_PID}-rt.sock`), resolve)
-    )
+    server.listen(join(relocatedDir, `aie-${HOLDER_PID}-rt.sock`))
+    await once(server, 'listening')
     const result = await reclaimStaleOrcadInstanceLock(
       root,
       { yes: true, hintRuntime: null },
@@ -228,7 +228,8 @@ describe.skipIf(process.platform === 'win32')('reclaimStaleOrcadInstanceLock (#3
   it('probes an IPv6 WebSocket endpoint by its bare address', async () => {
     const server = createServer()
     servers.push(server)
-    await new Promise<void>((resolve) => server.listen(0, '::1', resolve))
+    server.listen(0, '::1')
+    await once(server, 'listening')
     const address = server.address()
     const port = typeof address === 'object' && address ? address.port : 0
     await expect(probeOrcadEndpoint(`ws://[::1]:${port}`)).resolves.toBe('answers')
@@ -266,6 +267,30 @@ describe.skipIf(process.platform === 'win32')('reclaimStaleOrcadInstanceLock (#3
     )
   })
 
+  it('preserves the lock while the recorded AIE transport still answers', async () => {
+    const root = makeRoot()
+    const lock = writeLock(root, holderRecord())
+    const endpoint = join(root, 'nonstandard.sock')
+    writeFileSync(
+      join(root, 'loupist-aie-runtime.json'),
+      JSON.stringify({
+        pid: HOLDER_PID,
+        runtimeId: 'fixture',
+        authToken: 'fixture',
+        startedAt: 1,
+        transports: [{ kind: 'unix', endpoint }]
+      }),
+      { mode: 0o600 }
+    )
+    const result = await reclaimStaleOrcadInstanceLock(
+      root,
+      { yes: true, hintRuntime: null },
+      rebootedBox({ probeEndpoint: async (path) => (path === endpoint ? 'answers' : 'silent') })
+    )
+    expect(result).toMatchObject({ status: 'refused', message: expect.stringContaining(endpoint) })
+    expect(readOrcadInstanceLockRecord(lock)?.nonce).toBe('stale-holder')
+  })
+
   it('never clears a record other than the one it checked', async () => {
     const root = makeRoot()
     const lockPath = writeLock(root, holderRecord())
@@ -273,7 +298,7 @@ describe.skipIf(process.platform === 'win32')('reclaimStaleOrcadInstanceLock (#3
       writeLock(root, holderRecord({ nonce: 'newer-holder' }))
       return 'silent'
     }
-    writeFileSync(join(root, `o-${HOLDER_PID}-rt.sock`), '')
+    writeFileSync(join(root, `aie-${HOLDER_PID}-rt.sock`), '')
     const result = await reclaimStaleOrcadInstanceLock(
       root,
       { yes: true, hintRuntime: null },

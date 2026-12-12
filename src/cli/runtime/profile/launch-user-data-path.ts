@@ -1,3 +1,4 @@
+import { lstatSync } from 'node:fs'
 import { aieCliProfile } from '../../../shared/app-lifecycle/identity/aie-profile'
 import { SERVE_USER_DATA_PATH_ENV } from '../../../shared/remote-runtime/serve-supervisor/serve-user-data-path'
 
@@ -8,7 +9,7 @@ function launchesDevApp(env: NodeJS.ProcessEnv): boolean {
 
 /** Resolve absolutely: the launched child runs from the app root, not the caller’s cwd. */
 export function resolveLaunchUserDataPath(env: NodeJS.ProcessEnv = process.env): string {
-  return aieCliProfile(env)
+  return aieCliProfile(lstatSync, env)
 }
 
 /** Pin the profile through both packaged and dev entry points. */

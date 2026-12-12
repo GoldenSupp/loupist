@@ -3193,7 +3193,6 @@
     "showStatusBar": "顯示狀態列",
     "showTasksButton": "顯示任務按鈕",
     "showAutomationsButton": "顯示自動化按鈕",
-    "showMobileButton": "顯示 Orca Mobile 按鈕",
     "showTitlebarAppName": "顯示標題列應用程式名稱",
     "view": "檢視",
     "reload": "重新載入",
@@ -3318,7 +3317,6 @@
       "df1d56bf87": "工作區介面遇到錯誤。",
       "9e0b441a91": "切換右側邊欄",
       "e81217c1b7": "隱藏應用程式名稱",
-      "5096cbbc86": "Orca",
       "8b0b8eb54f": "應用程式選單",
       "caea5b51b9": "立即重新啟動",
       "0a9e810705": "重新啟動前不會儲存變更。先前的分頁已安全儲存在磁碟上。",
@@ -4467,8 +4465,6 @@
         "f000b2ff76": "沒有作用中的工作樹",
         "7a64b31991": "遠端執行環境運作時，無法建立本機終端機",
         "ef223fbb6b": "有裝置嘗試連線但未配對",
-        "11992d0337": "如果這是你的手機或其他 Orca 用戶端，請從設定 → 行動版重新配對。",
-        "6573cfe955": "開啟行動版設定",
         "unresolvedTerminalWorktreeOwner": "由於無法解析工作樹擁有者，無法建立終端機"
       },
       "useSettingsNavigationMetadata": {
@@ -10374,7 +10370,6 @@
         "AppearancePane": {
           "b707773a0d": "啟用後，關閉視窗會讓 Loupist 繼續在系統匣中執行，而不是結束程式。 在 Linux 上，若無法確認系統匣服務可用，則改為一般的視窗最小化。",
           "0cd9b8228f": "選擇 Dock 和視窗切換器中顯示的應用程式圖示。",
-          "61d842eca0": "在側邊欄中顯示 Orca Mobile 捷徑。仍可從工具箱開啟。",
           "dc29f3cc0d": "側邊欄",
           "ef89200c1f": "當不在終端機窗格中時。",
           "fd89b5487c": "淺色",
@@ -10409,7 +10404,6 @@
           "3a5d06686d": "狀態列",
           "7be0027489": "顯示自動化按鈕",
           "8063dd3b6b": "標題列應用程式名稱",
-          "d2b4ddbea0": "顯示 Orca Mobile 按鈕",
           "657a7230a2": "IDE 字型",
           "95a5581f66": "關閉時最小化到系統匣",
           "e90c5d745a": "視窗和側邊欄"
@@ -12468,14 +12462,10 @@
             "1f2880a9d5": "orca",
             "2cfb3420c0": "應用程式圖示",
             "e80c2af428": "選擇 Dock 和視窗切換器中顯示的應用程式圖示。",
-            "839fb1e3ed": "工具箱",
             "ac79fe4a04": "顯示",
             "648eeada79": "隱藏",
             "6cf5f54ce1": "按鈕",
             "5bff6a2ef0": "側邊欄",
-            "5e5b8878bf": "手機",
-            "74618577c7": "行動版",
-            "682293cadf": "在左側邊欄頂部顯示 Orca Mobile 按鈕。",
             "4c920ab2d1": "排程",
             "58f4e22fa2": "自動化",
             "b186f3cefb": "自動化",
@@ -12622,7 +12612,6 @@
             },
             "37e6b58b0e": "使用者介面縮放",
             "931c53cd16": "Claude 用量",
-            "1b404ee6ad": "顯示 Orca Mobile 按鈕",
             "183e6b8ef9": "ZCode 用量",
             "d408ece868": "關閉時最小化到系統匣",
             "585be839e9": "Gemini 用量",
@@ -15151,15 +15140,12 @@
           "connected": "已連線",
           "reconnectRequired": "你的工作階段已過期。重新登入即可使用雲端功能。",
           "unavailable": "Orca 登入在此版本中不可用。",
-          "signedOut": "登入以使用成品和 Orca Relay 等雲端功能。",
           "checking": "檢查帳戶狀態…",
           "account": "Orca 帳戶",
           "signOut": "登出",
           "signInAgain": "重新登入",
           "signIn": "登入 Orca",
           "title": "Orca 帳戶",
-          "description": "無論你身在何處，都可以立即分享工作並透過 Orca Mobile 存取你的桌面。",
-          "searchDescription": "登入或登出使用成品與 Orca Relay 的帳戶。",
           "managed": "你的團隊管理部分 Orca 設定。",
           "deviceReportNamedViewers": "{{teams}} 的擁有者和管理員可以檢視此裝置的報告。",
           "deviceReportViewers": "團隊擁有者和管理員可以檢視此裝置的報告。",
@@ -15168,8 +15154,6 @@
           "benefitsTitle": "包含在你的帳戶中",
           "artifactsTitle": "成品分享",
           "artifactsDescription": "發布 HTML 和 Markdown 檔案，並管理 Orca 中的共用連結。",
-          "relayTitle": "Orca Relay",
-          "relayDescription": "透過行動網路或任何 Wi-Fi 將 Orca Mobile 連線到此桌面。",
           "skillsTitle": "技能分享",
           "skillsDescription": "透過未公開列出的連結分享單項或整套技能，並安裝到你使用的任何電腦上。",
           "keywordAccount": "帳戶",
@@ -15177,7 +15161,6 @@
           "keywordLogout": "登出",
           "keywordSignIn": "登入",
           "keywordSignOut": "登出",
-          "keywordRelay": "中繼",
           "keywordCloud": "雲",
           "mdmManaged": "你的組織要求在此裝置上登入。"
         },
@@ -18289,7 +18272,6 @@
         "OnboardingFlow": {
           "1b5e182e9f": "歡迎使用 Loupist",
           "adaa0aa627": "前往入門步驟 {{value0}}：{{value1}}",
-          "a249f81538": "Orca",
           "277ba45540": "Loupist 入門引導",
           "97c42cda00": "安裝 GitHub CLI 以：",
           "ae3b00ca82": "設定 GitHub 任務",
@@ -22119,13 +22101,9 @@
       "UnexpectedSignoutCard": {
         "9f2c1a4b7d": "你已登出",
         "3e8f5c2a91": "關閉",
-        "7b4d9e1f2a": "重新以 {{value0}} 登入，以恢復成品分享、Orca Relay 和技能分享。",
-        "5a1c8d3e6f": "重新登入以恢復成品分享、Orca Relay 和技能分享。",
         "1f6b2c9d4e": "重新登入後可使用的功能",
         "8d2e4f7a1b": "成品分享",
         "2c9a5b6e8d": "發布 HTML 和 Markdown 檔案，並在 Orca 中管理所有共用連結。",
-        "6e3f1a9c5b": "Orca Relay",
-        "4b7d2e8f1a": "透過行動網路或任何 Wi-Fi 將 Orca Mobile 連線到此桌面。",
         "9a4c6b2d7e": "技能分享",
         "3d8e5f1b9c": "透過不公開列出的連結分享技能，並在你使用的任何電腦安裝。",
         "c5b3e8a17d": "登入 Orca"
@@ -34765,6 +34743,23 @@
   "web": {
     "runtime": {
       "pairServerFirst": "請先將此網頁用戶端與 Orca 伺服器配對。"
+    }
+  },
+  "aie": {
+    "account": {
+      "signedOut": "登入以使用雲端功能。",
+      "searchDescription": "登入或登出帳號。",
+      "restoreEmail": "請以 {{value0}} 的身分重新登入，以恢復成品和技能分享。",
+      "restore": "請重新登入以恢復成品和技能分享。"
+    },
+    "settings": {
+      "account": {
+        "description": "管理帳號和分享偏好設定。"
+      }
+    },
+    "pairing": {
+      "repair": "如果這是你的用戶端，請在設定 → 遠端 Orca 伺服器中重新配對。",
+      "openServers": "開啟伺服器設定"
     }
   }
 }

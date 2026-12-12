@@ -8,6 +8,15 @@ import { OrcaRuntimeRpcServer } from '../runtime-rpc'
 import { createOwnerPairingOffer } from './pairing-offer-requests'
 import type * as PairingNetworkInterfaces from './network/pairing-network-interfaces'
 
+// Exercise the upstream companion protocol in an isolated product fixture.
+vi.hoisted(() => vi.resetModules())
+vi.mock(
+  import('../../../../../shared/app-lifecycle/identity/aie-product.json'),
+  async (original) => ({
+    default: { ...(await original()).default, mobileCompanionEnabled: true }
+  })
+)
+
 // A machine with no usable interface (offline, or every address filtered): no direct candidate.
 vi.mock('./network/pairing-network-interfaces', async (importOriginal) => ({
   ...(await importOriginal<typeof PairingNetworkInterfaces>()),

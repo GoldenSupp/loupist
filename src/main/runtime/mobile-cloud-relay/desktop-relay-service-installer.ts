@@ -68,7 +68,9 @@ export function createDesktopRelayServiceInstaller(
     }
   }
   const ensure = (): Promise<boolean> => {
-    if (!mobileCompanionEnabled) return Promise.resolve(false)
+    if (!mobileCompanionEnabled) {
+      return Promise.resolve(false)
+    }
     if (installed) {
       return Promise.resolve(true)
     }

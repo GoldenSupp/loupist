@@ -1,10 +1,9 @@
 import {
-  inCredentialFileOrder,
   credentialFileExists,
   replaceCredentialMetadataFile
 } from '../credentials/credential-file-io'
 import { mkdir, readFile, unlink } from 'node:fs/promises'
-import { aieCredentialRoot } from '../credentials/aie-credential-root'
+import { credentialRootPath, inAieCredentialOrder } from '../credentials/aie-credential-root'
 import { join } from 'node:path'
 import { writeEncryptedCredential } from '../credentials/integration-credential-file'
 import { readCredentialFileProtection } from '../credentials/credential-file-protection'
@@ -26,14 +25,17 @@ const siteFileCache = createIntegrationStateFileCache({
   filePath: getSiteFilePath,
   readFromDisk: readSiteFileFromDisk
 })
-const tokenFileCache = createIntegrationTokenFileCache({ service: 'Jira', filePath: getTokenPath })
+const tokenFileCache = createIntegrationTokenFileCache({
+  service: 'Jira',
+  filePath: getTokenPath
+})
 
 export async function getCredentialError(siteId: string): Promise<string | undefined> {
   return tokenFileCache.error(siteId)
 }
 
 function getOrcaDir(): string {
-  return aieCredentialRoot()
+  return credentialRootPath()
 }
 
 function getSiteFilePath(): string {
@@ -143,7 +145,7 @@ async function readSiteFileFromDisk(): Promise<JiraSiteFile> {
 }
 
 export async function getSiteFile(): Promise<JiraSiteFile> {
-  const file = await inCredentialFileOrder(getSiteFilePath(), () => siteFileCache.get())
+  const file = await inAieCredentialOrder(getSiteFilePath(), () => siteFileCache.get())
   return selectableSiteFile(file)
 }
 
@@ -170,7 +172,7 @@ async function selectableSiteFile(file: JiraSiteFile): Promise<JiraSiteFile> {
 }
 
 export async function writeSiteFile(file: JiraSiteFile): Promise<void> {
-  return inCredentialFileOrder(getSiteFilePath(), async () => {
+  return inAieCredentialOrder(getSiteFilePath(), async () => {
     await ensureOrcaDir()
     const next = await selectableSiteFile(file)
     await replaceCredentialMetadataFile(getSiteFilePath(), JSON.stringify(next, null, 2))
@@ -190,7 +192,7 @@ export async function getSiteTokenProtection(
 }
 
 export async function saveToken(siteId: string, apiToken: string): Promise<void> {
-  return inCredentialFileOrder(`${getTokenPath(siteId)}.mutation`, async () => {
+  return inAieCredentialOrder(`${getTokenPath(siteId)}.mutation`, async () => {
     await ensureOrcaDir()
     await ensureTokenDir()
     await writeEncryptedCredential('Jira', getTokenPath(siteId), apiToken)
@@ -200,7 +202,7 @@ export async function saveToken(siteId: string, apiToken: string): Promise<void>
 }
 
 export async function deleteToken(siteId: string): Promise<void> {
-  return inCredentialFileOrder(`${getTokenPath(siteId)}.mutation`, async () => {
+  return inAieCredentialOrder(`${getTokenPath(siteId)}.mutation`, async () => {
     tokenFileCache.forget(siteId)
     try {
       await unlink(getTokenPath(siteId))
@@ -209,5 +211,5 @@ export async function deleteToken(siteId: string): Promise<void> {
 }
 
 export function inSiteRegistryOrder<T>(run: () => Promise<T>): Promise<T> {
-  return inCredentialFileOrder(`${getSiteFilePath()}.registry`, run)
+  return inAieCredentialOrder(`${getSiteFilePath()}.registry`, run)
 }

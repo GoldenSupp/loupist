@@ -137,7 +137,9 @@ export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<U
         worktreeNavHistoryIndex: rewindHistoryIndexPastView(state, 'artifacts')
       })),
     openMobilePage: () => {
-      if (!mobileCompanionEnabled) return
+      if (!mobileCompanionEnabled) {
+        return
+      }
       set((state) => ({
         activeView: 'mobile',
         previousViewBeforeMobile:

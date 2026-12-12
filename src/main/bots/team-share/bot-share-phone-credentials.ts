@@ -31,7 +31,9 @@ export async function installBotSharePhoneCredential(
   phone: BotSharePhoneCredential,
   credentialHash: string
 ): Promise<boolean> {
-  if (!mobileCompanionEnabled) return false
+  if (!mobileCompanionEnabled) {
+    return false
+  }
   const sent = cloud
     ? await cloud.call(
         shareDevicePath(phone.botId, phone.shareId, phone.deviceId),
@@ -75,7 +77,9 @@ export class BotSharePhoneCredentialOutbox {
 
   /** Queues the removal durably, then tries it at once. */
   async remove(phone: BotSharePhoneCredential): Promise<void> {
-    if (!mobileCompanionEnabled) return
+    if (!mobileCompanionEnabled) {
+      return
+    }
     await this.load()
     await this.save((items) =>
       items.some((item) => item.deviceId === phone.deviceId) ? null : [...items, phone]
@@ -85,7 +89,9 @@ export class BotSharePhoneCredentialOutbox {
 
   /** Every queued removal the cloud has now taken is gone from the outbox. */
   drain(): Promise<void> {
-    if (!mobileCompanionEnabled) return Promise.resolve()
+    if (!mobileCompanionEnabled) {
+      return Promise.resolve()
+    }
     if (this.draining) {
       this.drainAgain = true
       return this.draining

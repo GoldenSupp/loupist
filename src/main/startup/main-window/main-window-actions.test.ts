@@ -9,7 +9,8 @@ vi.mock('electron', () => ({
 
 import { mainProcessState } from '../main-process-state'
 import { quitTeardownStartGate } from '../quit/quit-teardown-start-gate'
-import { registerUpdaterService } from '../../updater/updater-service-slot'
+import * as activation from '../../window/activation/focus-existing-window'
+import * as updater from '../../updater/updater-service-slot'
 import {
   openSettingsFromSystemMenu,
   sendOpenWorktreePalette,
@@ -51,9 +52,7 @@ describe('main-window-actions update quit guards', () => {
   let openWindow: ReturnType<typeof vi.fn<() => BrowserWindow>>
 
   beforeEach(() => {
-    vi.stubEnv('ORCA_BACKGROUND_LAUNCH', '')
-    vi.stubEnv('ORCA_ORCAD_SIDECAR', '')
-    vi.stubEnv('ORCA_E2E_HEADLESS', '')
+    vi.spyOn(activation, 'safelyRevealWindow')
     quittingForUpdate = false
     nativeInstallUnderWay = false
     quitTeardownStartGate.resetForTests()
@@ -61,17 +60,14 @@ describe('main-window-actions update quit guards', () => {
     mainProcessState.isQuitting = false
     openWindow = vi.fn<() => BrowserWindow>(() => createFakeWindow().window)
     setMainWindowOpener(openWindow)
-    registerUpdaterService({
-      getUpdateStatus: () => ({ state: 'idle' }),
-      isQuittingForUpdate: () => quittingForUpdate,
-      isNativeUpdateInstallUnderWay: () => nativeInstallUnderWay,
-      applyTeamPolicyBeforeQuit: () => {},
-      applyAutomaticUpdatesSetting: () => {}
-    })
+    vi.spyOn(updater, 'isQuittingForUpdate').mockImplementation(() => quittingForUpdate)
+    vi.spyOn(updater, 'isNativeUpdateInstallUnderWay').mockImplementation(
+      () => nativeInstallUnderWay
+    )
   })
 
   afterEach(() => {
-    vi.unstubAllEnvs()
+    vi.restoreAllMocks()
     quitTeardownStartGate.resetForTests()
     mainProcessState.mainWindow = null
   })
@@ -86,6 +82,7 @@ describe('main-window-actions update quit guards', () => {
     openSettingsFromSystemMenu()
     sendOpenWorktreePalette()
 
+    expect(activation.safelyRevealWindow).not.toHaveBeenCalled()
     expect(fake.show).not.toHaveBeenCalled()
     expect(fake.showInactive).not.toHaveBeenCalled()
     expect(fake.focus).not.toHaveBeenCalled()
@@ -104,7 +101,10 @@ describe('main-window-actions update quit guards', () => {
 
     showMainWindowFromTray()
     sendOpenWorktreePalette()
-    expect(fake.show.mock.calls.length + fake.showInactive.mock.calls.length).toBeGreaterThan(0)
+    expect(activation.safelyRevealWindow).toHaveBeenCalledWith(fake.window)
+    expect(fake.show).not.toHaveBeenCalled()
+    expect(fake.showInactive).not.toHaveBeenCalled()
+    expect(fake.focus).not.toHaveBeenCalled()
     expect(fake.send).toHaveBeenCalledWith('ui:toggleWorktreePalette', { openOnly: true })
 
     mainProcessState.mainWindow = null
@@ -118,6 +118,7 @@ describe('main-window-actions update quit guards', () => {
     quitTeardownStartGate.tryStart({ preventDefault: () => {} })
 
     showMainWindowFromTray()
+    expect(activation.safelyRevealWindow).not.toHaveBeenCalled()
     expect(fake.show).not.toHaveBeenCalled()
     expect(fake.showInactive).not.toHaveBeenCalled()
 
@@ -126,12 +127,15 @@ describe('main-window-actions update quit guards', () => {
     expect(openWindow).not.toHaveBeenCalled()
   })
 
-  it('reveals an existing window and opens one when not quitting', () => {
+  it('requests the existing window or opens one when not quitting', () => {
     const fake = createFakeWindow()
     mainProcessState.mainWindow = fake.window
 
     showMainWindowFromTray()
-    expect(fake.show.mock.calls.length + fake.showInactive.mock.calls.length).toBeGreaterThan(0)
+    expect(activation.safelyRevealWindow).toHaveBeenCalledWith(fake.window)
+    expect(fake.show).not.toHaveBeenCalled()
+    expect(fake.showInactive).not.toHaveBeenCalled()
+    expect(fake.focus).not.toHaveBeenCalled()
 
     mainProcessState.mainWindow = null
     showMainWindowFromTray()

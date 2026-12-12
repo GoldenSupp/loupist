@@ -296,7 +296,7 @@ export async function runOrcadStaleLockReclaimCommandAndExit(argv: string[]): Pr
     const index = args.indexOf(flag)
     return index === -1 ? undefined : (args[index + 1] ?? '')
   }
-  const dataRoot = valueOf(ORCAD_STALE_LOCK_DATA_ROOT_FLAG) ?? resolveUserDataPath()
+  const dataRoot = valueOf(ORCAD_STALE_LOCK_DATA_ROOT_FLAG) ?? (await resolveUserDataPath())
   const expectNonce = valueOf(ORCAD_STALE_LOCK_EXPECT_NONCE_FLAG)
   const unknown = args.filter(
     (arg, index) =>

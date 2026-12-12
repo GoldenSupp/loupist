@@ -30,7 +30,7 @@ function readRawRegistry(): string {
 describe('hashed bearer tokens in orca-devices.json', () => {
   it('stores only SHA-256 hashes on disk while authenticating across restarts', () => {
     const registry = new DeviceRegistry(dir)
-    const paired = registry.addDevice('Phone', 'mobile')
+    const paired = registry.addDevice('Desktop', 'runtime')
     const unscanned = registry.addDevice('Printed QR', 'runtime')
     registry.updateLastSeen(paired.deviceId)
 
@@ -72,8 +72,16 @@ describe('hashed bearer tokens in orca-devices.json', () => {
         {
           deviceId: 'legacy-phone',
           name: 'Old iPhone',
-          token: legacyToken,
+          token: 'disabled-phone-token',
           scope: 'mobile',
+          pairedAt: 1000,
+          lastSeenAt: 2000
+        },
+        {
+          deviceId: 'legacy-desktop',
+          name: 'Old Laptop',
+          token: legacyToken,
+          scope: 'runtime',
           pairedAt: 1000,
           lastSeenAt: 2000
         },
@@ -100,10 +108,16 @@ describe('hashed bearer tokens in orca-devices.json', () => {
     expect(raw).not.toContain('"token":')
     expect(raw).not.toContain('"exchangeToken":')
 
-    // Existing paired phone still authenticates with the exact same callerFingerprint.
-    const phone = registry.validateToken(legacyToken)
-    expect(phone?.deviceId).toBe('legacy-phone')
-    expect(devicePrincipalOf(phone!, legacyToken).callerFingerprint).toBe(
+    expect(raw).not.toContain('disabled-phone-token')
+    expect(registry.getDevice('legacy-phone')?.scope).toBe('mobile')
+    expect(registry.validateToken('disabled-phone-token')).toBeNull()
+    expect(registry.listDevices().map((device) => device.deviceId)).toEqual([
+      'legacy-desktop',
+      'legacy-exchanging'
+    ])
+    const laptop = registry.validateToken(legacyToken)
+    expect(laptop?.deviceId).toBe('legacy-desktop')
+    expect(devicePrincipalOf(laptop!, legacyToken).callerFingerprint).toBe(
       fingerprintAuthenticatedPairingCredential(legacyToken)
     )
 
@@ -113,16 +127,16 @@ describe('hashed bearer tokens in orca-devices.json', () => {
     expect(registry.validateToken('b'.repeat(48))).toBeNull()
   })
 
-  it('preserves delegated phone callerFingerprint across host restarts without plaintext tokens', () => {
+  it('preserves delegated runtime callerFingerprint across host restarts without plaintext tokens', () => {
     const registry = new DeviceRegistry(dir)
     const desktop = registry.addDevice('Desktop', 'runtime')
     registry.updateLastSeen(desktop.deviceId)
 
     const [first] = registry.upsertDelegatedMobileDevices(desktop, [
-      { phoneKey: 'phone-1', name: 'Pixel' }
+      { phoneKey: 'laptop-1', name: 'Laptop', scope: 'runtime' }
     ])
     const [second] = registry.upsertDelegatedMobileDevices(desktop, [
-      { phoneKey: 'phone-1', name: 'Pixel' }
+      { phoneKey: 'laptop-1', name: 'Laptop', scope: 'runtime' }
     ])
 
     expect(first?.token).toBeDefined()
@@ -135,7 +149,7 @@ describe('hashed bearer tokens in orca-devices.json', () => {
     // After a host restart, the delegated row rotates its token while preserving callerFingerprint.
     const afterFirstRestart = new DeviceRegistry(dir)
     const [third] = afterFirstRestart.upsertDelegatedMobileDevices(desktop, [
-      { phoneKey: 'phone-1', name: 'Pixel' }
+      { phoneKey: 'laptop-1', name: 'Laptop', scope: 'runtime' }
     ])
     expect(third?.deviceId).toBe(first?.deviceId)
     expect(third?.token).not.toBe(first?.token)
@@ -146,7 +160,7 @@ describe('hashed bearer tokens in orca-devices.json', () => {
     // A second restart still preserves the exact original callerFingerprint.
     const afterSecondRestart = new DeviceRegistry(dir)
     const [fourth] = afterSecondRestart.upsertDelegatedMobileDevices(desktop, [
-      { phoneKey: 'phone-1', name: 'Pixel' }
+      { phoneKey: 'laptop-1', name: 'Laptop', scope: 'runtime' }
     ])
     expect(fourth?.deviceId).toBe(first?.deviceId)
     expect(fourth?.credentialRevision).toBe(2)
@@ -173,15 +187,15 @@ describe('hashed bearer tokens in orca-devices.json', () => {
   })
 
   it('keeps orca-devices.json intact when startup hash migration fails on a partially corrupt registry', () => {
-    const legacyToken = 'legacy-paired-phone-token-0123456789abcdef'
+    const legacyToken = 'legacy-paired-desktop-token-0123456789abcdef'
     writeFileSync(
       join(dir, DEVICE_REGISTRY_FILENAME),
       JSON.stringify([
         {
-          deviceId: 'legacy-phone',
-          name: 'iPhone',
+          deviceId: 'legacy-desktop',
+          name: 'Laptop',
           token: legacyToken,
-          scope: 'mobile',
+          scope: 'runtime',
           pairedAt: 1000,
           lastSeenAt: 2000
         },
@@ -193,14 +207,14 @@ describe('hashed bearer tokens in orca-devices.json', () => {
     })
 
     const firstBoot = new DeviceRegistry(dir)
-    expect(firstBoot.validateToken(legacyToken)?.deviceId).toBe('legacy-phone')
+    expect(firstBoot.validateToken(legacyToken)?.deviceId).toBe('legacy-desktop')
     expect(
       readdirSync(dir).some((name) => name.startsWith(`${DEVICE_REGISTRY_FILENAME}.corrupt-`))
     ).toBe(true)
 
-    // Restarting after the interrupted startup write must still load and authenticate the phone, then migrate cleanly.
+    // Restarting after the interrupted startup write must still load and authenticate the desktop, then migrate cleanly.
     const nextBoot = new DeviceRegistry(dir)
-    expect(nextBoot.validateToken(legacyToken)?.deviceId).toBe('legacy-phone')
+    expect(nextBoot.validateToken(legacyToken)?.deviceId).toBe('legacy-desktop')
     const raw = readRawRegistry()
     expect(raw).not.toContain(legacyToken)
     expect(raw).not.toContain('"token":')
@@ -224,7 +238,7 @@ describe('hashed bearer tokens in orca-devices.json', () => {
     ).toEqual({ kind: 'invalid' })
 
     const registry = new DeviceRegistry(dir)
-    const device = registry.addDevice('Phone', 'mobile')
+    const device = registry.addDevice('Desktop', 'runtime')
     expect(registry.validateToken(oversized)).toBeNull()
     expect(registry.validateToken(device.token)?.deviceId).toBe(device.deviceId)
   })
