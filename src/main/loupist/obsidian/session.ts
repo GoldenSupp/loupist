@@ -1,9 +1,13 @@
+import { resolve } from 'node:path'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { AgentSessionRecord } from '../../../shared/agent-session/lifecycle/agent-session-record'
 import { agentSessionLeaseAdmitsWriter } from '../../../shared/agent-session/lifecycle/leases/agent-session-lease-adjudication'
 import { isNativeLocalLocation } from '../../../shared/execution-host/execution-host'
+import { isWithinRootsAsync } from '../../filesystem/local-file-io/filesystem-path-containment'
 import type { StructuredAgentAdapterContext } from '../../runtime/agent-session/installation/structured-agent-runtime-registration-types'
 import type { RuntimeStore } from '../../runtime/construction/runtime-store-contract'
+import { assertWslBridgePathOnline } from '../../wsl/host-lifecycle/wsl-bridge-offline'
+import { realpathAcrossWslDriveMount } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
 import { registerObsidianTool, type ObsidianHost } from './obsidian-tool'
 import { pinLocalFolder, requireVault, type VaultRoute } from './vault'
 
@@ -31,11 +35,29 @@ export type ResolveSessionObsidian = (
   confirm?: ObsidianHost['confirm']
 } | null>
 
+async function allowedFolder(store: RuntimeStore, directory: string) {
+  const { getAllowedRoots } = await import('../../ipc/filesystem/access/filesystem-allowed-roots')
+  if (await isWithinRootsAsync(directory, await getAllowedRoots(store))) {
+    return true
+  }
+  const { isRegisteredWorktreePathAsync, ensureAuthorizedRootsCache } =
+    await import('../../ipc/worktrees/removal/registered-worktree-roots-cache')
+  if (await isRegisteredWorktreePathAsync(directory, store)) {
+    return true
+  }
+  await ensureAuthorizedRootsCache(store)
+  return isRegisteredWorktreePathAsync(directory, store)
+}
+
 export async function authorizeObsidianFolder(store: RuntimeStore, selected: string) {
-  const { resolveAuthorizedPath } = await import('../../ipc/filesystem/access/filesystem-auth')
-  const canonical = await resolveAuthorizedPath(selected, store)
+  requireVault(resolve(selected) === selected && !/^[\\/]{2}/.test(selected), 'unavailable')
+  assertWslBridgePathOnline(selected)
+  requireVault(await allowedFolder(store, selected), 'unavailable')
+  const canonical = resolve(await realpathAcrossWslDriveMount(selected))
   requireVault(canonical === selected, 'unavailable')
-  return pinLocalFolder(canonical)
+  const folder = await pinLocalFolder(canonical)
+  requireVault(await allowedFolder(store, canonical), 'unavailable')
+  return folder
 }
 
 const registered = new WeakSet<object>()

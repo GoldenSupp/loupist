@@ -1,5 +1,6 @@
 import { resolve, relative, isAbsolute, sep, dirname } from 'node:path'
 import { statSync } from 'node:fs'
+import { statWithoutArchiveLock } from '../asar-transparent-fs'
 import { realpathAcrossWslDriveMount } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
 import { isDefinitiveAbsence } from '../../../shared/errors/definitive-filesystem-absence'
 
@@ -10,6 +11,34 @@ export function isDescendantOrEqual(resolvedTarget: string, resolvedBase: string
   }
   const ancestor = foldedContainmentAncestor(resolvedTarget, resolvedBase)
   return ancestor !== null && isSameFilesystemObject(ancestor, resolvedBase)
+}
+
+/** Check a resolved path against actual root spellings, probing only Unicode-equivalent ancestors. */
+export async function isWithinRootsAsync(
+  resolvedTarget: string,
+  resolvedRoots: readonly string[]
+): Promise<boolean> {
+  if (resolvedRoots.some((root) => isDescendantOrEqualExact(resolvedTarget, root))) {
+    return true
+  }
+  for (const root of resolvedRoots) {
+    const ancestor = foldedContainmentAncestor(resolvedTarget, root)
+    if (ancestor === null) {
+      continue
+    }
+    try {
+      const [a, b] = await Promise.all([
+        statWithoutArchiveLock(ancestor),
+        statWithoutArchiveLock(root)
+      ])
+      if (a.ino !== 0 && a.dev === b.dev && a.ino === b.ino) {
+        return true
+      }
+    } catch {
+      // An unverified spelling grants nothing. Another root may still match.
+    }
+  }
+  return false
 }
 
 /** Containment as spelled, with no filesystem I/O. */

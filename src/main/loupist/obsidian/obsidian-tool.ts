@@ -190,7 +190,7 @@ export function registerObsidianTool(server: Pick<McpServer, 'registerTool'>, ho
     if (input.action === 'search') {
       const query = input.query?.toLowerCase()
       requireVault(query, 'query_required')
-      const hits = []
+      const hits: ReturnType<typeof citation>[] = []
       let searched = 0
       for (const name of notes.slice(0, 20)) {
         const text = await vault.read(name)
@@ -209,7 +209,7 @@ export function registerObsidianTool(server: Pick<McpServer, 'registerTool'>, ho
       return { signal, data: { hits, searched, limited: limited || notes.length > searched } }
     }
     requireVault(input.action === 'inspect')
-    const sample = []
+    const sample: ({ name: string } & ReturnType<typeof structure>)[] = []
     for (const name of notes.slice(0, 3)) {
       sample.push({ name, ...structure(await vault.read(name)) })
       check()
