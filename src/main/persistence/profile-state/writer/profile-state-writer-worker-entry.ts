@@ -1,4 +1,4 @@
-import { assertSupportedProfileFormat } from '../recovery/profile-state-restore-format'
+import { assertSupportedProfileFormat } from '../database/profile-state-format-scan'
 import type Database from '../../../sqlite/sync-database'
 import { parentPort, workerData } from 'node:worker_threads'
 import { ProfileStateSqliteAuthority } from '../profile-state-sqlite-authority'
