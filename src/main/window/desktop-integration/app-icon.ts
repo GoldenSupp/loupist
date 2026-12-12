@@ -18,6 +18,7 @@ import {
   normalizeAppIconId,
   type BuiltInAppIconId
 } from '../../../shared/app-lifecycle/identity/app-icon'
+import { macLocalQa } from '../../startup/mac-local-build'
 import { getCustomAppIconPath, getCustomAppIconRevision, hasCustomAppIcon } from './custom-app-icon'
 import { fitAppIconToPlatformShape } from './platform-app-icon-shape'
 
@@ -217,15 +218,8 @@ function runBoundedMacDockIconCommand({
     }, MAC_DOCK_ICON_COMMAND_TIMEOUT_MS + MAC_DOCK_ICON_COMMAND_FALLBACK_MS)
 
     try {
-      const maybeChildProcess = execFile(
-        file,
-        args,
-        {
-          ...options,
-          timeout: MAC_DOCK_ICON_COMMAND_TIMEOUT_MS
-        },
-        finish
-      )
+      const boundedOptions = { ...options, timeout: MAC_DOCK_ICON_COMMAND_TIMEOUT_MS }
+      const maybeChildProcess = execFile(file, args, boundedOptions, finish)
       if (isMacDockIconChildProcess(maybeChildProcess)) {
         childProcess = maybeChildProcess
       }
@@ -323,6 +317,9 @@ export function persistMacDockIcon(value: unknown, options: PersistMacDockIconOp
 }
 
 export function applyAppIcon(value: unknown): void {
+  if (macLocalQa) {
+    return
+  }
   const image = createAppIconImage(value)
   if (image.isEmpty()) {
     return

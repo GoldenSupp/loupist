@@ -30,6 +30,7 @@ import {
   clearMainWindowAgentStatusListeners,
   installMainWindowAgentStatusListeners
 } from './main-window-agent-status'
+import { macLocalQa } from '../mac-local-build'
 import { mainProcessState as state } from '../main-process-state'
 import {
   clearExpectedRendererReload,
@@ -124,7 +125,7 @@ export async function openMainWindow(options: MainWindowOpenOptions = {}): Promi
         webContentsId
       )
       // launch-failed hides cause; errno can prove process exhaustion such as EAGAIN.
-      if (details.reason === 'launch-failed' && !state.isQuitting) {
+      if (!macLocalQa && details.reason === 'launch-failed' && !state.isQuitting) {
         void recordRendererLaunchFailureProbe(details)
       }
     },
@@ -150,6 +151,11 @@ export async function openMainWindow(options: MainWindowOpenOptions = {}): Promi
           ...lowCommit
         }
       )
+      if (macLocalQa) {
+        console.error('[window] Loupist QA renderer recovery exhausted', cause, details.reason)
+        app.exit(1)
+        return
+      }
       void showRendererRecoveryPrompt(
         recentRecoveryCount,
         cause,
@@ -191,6 +197,11 @@ export async function openMainWindow(options: MainWindowOpenOptions = {}): Promi
   })
   window.once('show', () => {
     logStartupMilestone('window-shown')
+    if (macLocalQa) {
+      console.error('[window] Loupist QA window was unexpectedly shown')
+      app.exit(1)
+      return
+    }
     void presentGpuFallbackRecoveredLaunchPrompt(window)
   })
   const trayCreateFallback = setTimeout(createTray, TRAY_CREATE_FALLBACK_MS)

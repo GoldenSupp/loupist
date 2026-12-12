@@ -27,6 +27,7 @@ import {
   focusExistingMainWindow,
   safelyRevealWindow
 } from '../../window/activation/focus-existing-window'
+import { macLocalQa } from '../mac-local-build'
 import { mainProcessState as state } from '../main-process-state'
 import { quitTeardownStartGate } from '../quit/quit-teardown-start-gate'
 import { getDashboardPopoutWindow } from '../../window/dashboard-popout-window'
@@ -260,6 +261,9 @@ export function getAppMenuQuitHandlers(): AppMenuQuitHandlers {
 
 // Every caller waits for the saved rollout block so the launch's icon owner is decided once, correctly.
 export function syncMacMenuBarIcon(showMenuBarIcon: boolean, onCreated?: () => void): void {
+  if (macLocalQa) {
+    return
+  }
   void loadCachedRolloutConfig().then(() => {
     const options = process.platform === 'darwin' && !state.isServeMode && getSystemTrayOptions()
     if (options && !state.isQuitting) {

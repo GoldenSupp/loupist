@@ -40,6 +40,7 @@ import {
 import { initializeBrowserExtensionSupportIfEnabled } from '../browser/extensions/browser-extension-support'
 import { logStartupMilestone } from './diagnostics/startup-diagnostics'
 import { writeHttp1CompatibilityMarker } from './network-compatibility/http1-compatibility-marker'
+import { macLocalQa } from './mac-local-build'
 import { mainProcessState as state } from './main-process-state'
 import { createStoreNativeSettingsProjection } from '../core-desktop/native-settings-projection'
 import { followNativeSettingChanges } from './native-setting-subscriptions'
@@ -54,21 +55,17 @@ export async function initializeReadyFoundation(): Promise<void> {
   logStartupMilestone('app-ready')
   configureMacMenuDeadKeyGuard()
   // Background automation and a windowless serve must not claim the macOS Dock/menu bar.
-  activation.applyBackgroundActivationPolicy({
+  const backgroundApplied = activation.applyBackgroundActivationPolicy({
     serveWithoutDesktopWindow: state.isServeMode,
     warn: console.warn
   })
+  if (macLocalQa && !backgroundApplied) {
+    throw new Error('Loupist QA could not apply the background activation policy')
+  }
   installElectronProxyRequestGuard(session.defaultSession)
-  app.on('login', (event, webContents, details, authInfo, callback) => {
-    handleElectronProxyLogin(
-      event,
-      webContents,
-      details,
-      authInfo,
-      callback,
-      session.defaultSession
-    )
-    handleBrowserGuestLogin(event, webContents, details, authInfo, callback)
+  app.on('login', (event, guest, details, authInfo, callback) => {
+    handleElectronProxyLogin(event, guest, details, authInfo, callback, session.defaultSession)
+    handleBrowserGuestLogin(event, guest, details, authInfo, callback)
   })
   const canonicalUserDataPath = getCanonicalUserDataPath()
   preservePreviousHangDetection(canonicalUserDataPath)
@@ -98,7 +95,7 @@ export async function initializeReadyFoundation(): Promise<void> {
   // Post-ready naming preserves packaged Keychain identity; dev already renamed before ready.
   app.setName(identity.appName)
   // Older builds put an unread count on the dock icon; clear any that is still showing.
-  if (process.platform === 'darwin') {
+  if (!macLocalQa && process.platform === 'darwin') {
     app.dock?.setBadge('')
   }
   updateGpuAccelerationAboutPanel()
@@ -200,20 +197,22 @@ export async function initializeReadyFoundation(): Promise<void> {
           startWslMoveStartupInMain(getAppEnvironment().getPath('userData'), store)
       )
     : Promise.resolve()
-  // Publish proxy readiness before guarding default-session requests; network awaits it, while window creation can proceed.
-  state.initialProxyApplicationReady = applyElectronProxySettings(
-    nativeSettings.getSettings()
-  ).then(
-    (result) => {
-      if (result.source === 'invalid-settings') {
-        // STA-3442: log invalid configured proxies so DIRECT fallback is diagnosable.
-        console.warn('[proxy] persisted proxy settings are invalid; using direct networking')
+  if (!macLocalQa) {
+    // Publish proxy readiness before guarding default-session requests; network awaits it, while window creation can proceed.
+    state.initialProxyApplicationReady = applyElectronProxySettings(
+      nativeSettings.getSettings()
+    ).then(
+      (result) => {
+        if (result.source === 'invalid-settings') {
+          // STA-3442: log invalid configured proxies so DIRECT fallback is diagnosable.
+          console.warn('[proxy] persisted proxy settings are invalid; using direct networking')
+        }
+      },
+      () => {
+        console.warn('[proxy] Failed to apply network proxy settings')
       }
-    },
-    () => {
-      console.warn('[proxy] Failed to apply network proxy settings')
-    }
-  )
+    )
+  }
   installElectronProxyRequestGuard(session.defaultSession)
   if (!state.isServeMode && process.platform === 'win32') {
     void state.initialProxyApplicationReady.then(async () => {

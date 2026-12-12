@@ -1,4 +1,5 @@
 import { app } from 'electron'
+import { macLocalQa } from '../startup/mac-local-build'
 import { createDefaultLinuxLauncherBadge, type LinuxLauncherBadge } from './linux-launcher-badge'
 
 let unreadCount = 0
@@ -21,7 +22,7 @@ function applyDockBadge(): void {
 }
 
 export function setUnreadDockBadgeCount(count: number): void {
-  if (!supportsDockBadge()) {
+  if (macLocalQa || !supportsDockBadge()) {
     return
   }
 

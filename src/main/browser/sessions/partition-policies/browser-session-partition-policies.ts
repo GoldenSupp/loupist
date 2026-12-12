@@ -89,38 +89,45 @@ export async function installBrowserSessionPartitionPolicies(
     return proxyReady
   }
 
-  if (options.certificateRequestGuard !== false) {
-    browserManager.installCertificateRequestGuard(sess)
-  }
-  if (options?.permissions === 'deny') {
-    sess.setPermissionRequestHandler((_webContents, permission, callback) =>
-      callback(isGrantedInPermissionDenyingSession(permission))
+  try {
+    if (options.certificateRequestGuard !== false) {
+      browserManager.installCertificateRequestGuard(sess)
+    }
+    if (options?.permissions === 'deny') {
+      sess.setPermissionRequestHandler((_webContents, permission, callback) =>
+        callback(isGrantedInPermissionDenyingSession(permission))
+      )
+      sess.setPermissionCheckHandler((_webContents, permission) =>
+        isGrantedInPermissionDenyingSession(permission)
+      )
+      clearBrowserWebAuthnAccessHandlers(sess)
+    } else {
+      installBrowserSessionPermissionHandlers(sess, profile, options)
+    }
+    sess.setDisplayMediaRequestHandler((_request, callback) => {
+      callback({ video: undefined, audio: undefined })
+    })
+    sess.removeListener('will-download', handleWillDownload)
+    sess.removeListener('will-download', handleDeniedWillDownload)
+    sess.on(
+      'will-download',
+      options?.downloads === 'deny' ? handleDeniedWillDownload : handleWillDownload
     )
-    sess.setPermissionCheckHandler((_webContents, permission) =>
-      isGrantedInPermissionDenyingSession(permission)
+    sess.removeListener('file-system-access-restricted', denyRestrictedFileSystemAccess)
+    sess.removeListener('file-system-access-restricted', handleRestrictedFileSystemAccess)
+    sess.on(
+      'file-system-access-restricted',
+      options?.permissions === 'deny'
+        ? denyRestrictedFileSystemAccess
+        : handleRestrictedFileSystemAccess
     )
-    clearBrowserWebAuthnAccessHandlers(sess)
-  } else {
-    installBrowserSessionPermissionHandlers(sess, profile, options)
+    configuredPartitions.add(partition)
+  } catch (error) {
+    void proxyReady.catch(() => {
+      console.warn('[proxy] Proxy application also failed during browser partition setup')
+    })
+    throw error
   }
-  sess.setDisplayMediaRequestHandler((_request, callback) => {
-    callback({ video: undefined, audio: undefined })
-  })
-  sess.removeListener('will-download', handleWillDownload)
-  sess.removeListener('will-download', handleDeniedWillDownload)
-  sess.on(
-    'will-download',
-    options?.downloads === 'deny' ? handleDeniedWillDownload : handleWillDownload
-  )
-  sess.removeListener('file-system-access-restricted', denyRestrictedFileSystemAccess)
-  sess.removeListener('file-system-access-restricted', handleRestrictedFileSystemAccess)
-  sess.on(
-    'file-system-access-restricted',
-    options?.permissions === 'deny'
-      ? denyRestrictedFileSystemAccess
-      : handleRestrictedFileSystemAccess
-  )
-  configuredPartitions.add(partition)
   return proxyReady
 }
 

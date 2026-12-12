@@ -10,6 +10,7 @@ import {
   setElectronProxyCredentialsForSession,
   type ElectronProxyCredentials
 } from './electron-proxy-credentials'
+import { macLocalQa } from '../startup/mac-local-build'
 import { runBoundedProxyApplication } from './bounded-proxy-application'
 import { notifyProxySessionReadinessChanged } from './proxy-session-readiness-listeners'
 import { defaultProxySession, type ProxySession } from './electron-default-proxy-session'
@@ -90,12 +91,7 @@ export function getProxySessionApplicationReadiness(
 /** True once settled in system mode with no app/env proxy and baseline probe DIRECT; callers must still probe target origins for selective OS PAC/bypass rules. */
 export function isProxySessionDirect(proxySession: ProxySession): boolean {
   const state = sessionProxyApplications.get(proxySession)
-  return (
-    state !== undefined &&
-    !state.retired &&
-    state.readiness === 'ready' &&
-    state.settledSource === 'none'
-  )
+  return state?.settledSource === 'none' && !state.retired && state.readiness === 'ready'
 }
 
 /** True when proxySession is pinned to an app/env fixed_servers override rather than OS system policy. */
@@ -203,6 +199,9 @@ async function resolveAndApplySessionProxy(
   settings: NetworkProxySettings,
   options: { env?: Record<string, string | undefined>; probeUrl?: string }
 ): Promise<ProxyApplyResult> {
+  if (macLocalQa) {
+    throw new Error('Network proxy discovery is unavailable in Loupist QA')
+  }
   const env = options.env ?? process.env
   const configured = normalizeProxyUrl(settings.httpProxyUrl)
   if (configured.ok && configured.value) {
