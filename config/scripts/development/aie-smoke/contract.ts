@@ -105,6 +105,7 @@ export function verifySmokeProcess(role: 'parent' | 'desktop' | 'cli', entry: st
     process.platform === 'darwin' &&
       !product.nativeLaunchEnabled &&
       !product.globalCliEnabled &&
+      !product.mobileCompanionEnabled &&
       !product.hostedServicesEnabled &&
       !product.updatesEnabled &&
       process.execPath === executable &&
