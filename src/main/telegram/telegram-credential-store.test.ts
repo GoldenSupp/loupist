@@ -1,18 +1,24 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { setAppEnvironment } from '../../shared/app-lifecycle/app-environment'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { installFakeAppEnvironment } from '../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
 import { setSecretStore } from '../../shared/secure-storage/secret-store'
 import { CredentialDecryptionError } from '../credentials/integration-credential-file'
+import { initDataPath } from '../persistence/loading-store/user-data-path'
 import {
   defaultTelegramCredentialStorePath,
   TelegramCredentialStore
 } from './telegram-credential-store'
 import { TelegramHostService } from './telegram-host-service'
-import { defaultTelegramStatePath } from './telegram-state-store'
+import { defaultTelegramStatePath, TelegramStateStore } from './telegram-state-store'
 
-const APP_ENV_SLOT = Symbol.for('orca.host.appEnvironment')
+const home = vi.hoisted(() => ({ dir: '' }))
+vi.mock('node:os', async (actual) => ({
+  ...(await actual<object>()),
+  homedir: () => home.dir
+}))
+
 const SECRET_STORE_SLOT = Symbol.for('orca.host.secretStore')
 const FAKE_TOKEN_SCOUT = ['100001001', `TEST_ONLY_scout_${'a'.repeat(20)}`].join(':')
 const FAKE_TOKEN_PIP = ['100002002', `TEST_ONLY_pip_${'b'.repeat(22)}`].join(':')
@@ -28,11 +34,11 @@ function xorBuffer(data: Buffer): Buffer {
 describe('TelegramCredentialStore', () => {
   const dirs: string[] = []
   let previousSecretStore: PropertyDescriptor | undefined
-  let previousAppEnv: PropertyDescriptor | undefined
 
   beforeEach(() => {
     previousSecretStore = Object.getOwnPropertyDescriptor(globalThis, SECRET_STORE_SLOT)
-    previousAppEnv = Object.getOwnPropertyDescriptor(globalThis, APP_ENV_SLOT)
+    home.dir = mkdtempSync(join(tmpdir(), 'telegram-home-'))
+    dirs.push(home.dir)
     setSecretStore({
       isEncryptionAvailable: () => true,
       describeProtectionGap: () => null,
@@ -53,11 +59,8 @@ describe('TelegramCredentialStore', () => {
       SECRET_STORE_SLOT,
       previousSecretStore ?? { value: undefined, writable: true, configurable: true }
     )
-    Object.defineProperty(
-      globalThis,
-      APP_ENV_SLOT,
-      previousAppEnv ?? { value: undefined, writable: true, configurable: true }
-    )
+    installFakeAppEnvironment()
+    initDataPath()
     for (const dir of dirs.splice(0)) {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -176,29 +179,39 @@ describe('TelegramCredentialStore', () => {
     expect(readFileSync(filePath).equals(futurePayload)).toBe(true)
   })
 
-  it('keeps standard-profile Telegram credential and state paths under ~/.orca/telegram', () => {
-    const fakeAppData = join(tmpdir(), 'orca-app-data-standard-telegram')
-    setAppEnvironment({
-      getPath: (name) => (name === 'appData' ? fakeAppData : join(fakeAppData, 'Orca')),
-      getAppPath: () => fakeAppData,
-      getVersion: () => '0.0.0-test',
-      isPackaged: () => false,
-      onWillQuit: () => {},
-      exit: () => {},
-      getAppMetrics: () => []
+  it('keeps Telegram credentials and state in the selected profile even when legacy data exists', async () => {
+    const appData = join(home.dir, 'appData')
+    const desktop = join(appData, 'loupist-aie')
+    installFakeAppEnvironment({
+      getPath: (name) => (name === 'appData' ? appData : name === 'home' ? home.dir : desktop)
     })
+    initDataPath()
 
+    const legacy = join(home.dir, '.orca')
+    await new TelegramCredentialStore(join(legacy, 'telegram', 'bots.enc')).saveBot({
+      telegramBotId: '100001001',
+      botToken: FAKE_TOKEN_SCOUT,
+      botUsername: 'scout_legacy_bot',
+      botId: 'bot-legacy'
+    })
+    const legacyState = new TelegramStateStore(join(legacy, 'telegram', 'state.json'))
+    await legacyState.setOffset('100001001', 42)
+    await legacyState.flush()
+
+    expect(defaultTelegramCredentialStorePath()).toBe(join(desktop, 'telegram', 'bots.enc'))
+    expect(defaultTelegramStatePath()).toBe(join(desktop, 'telegram', 'state.json'))
     for (const userDataPath of [
-      join(fakeAppData, 'Orca'),
-      join(fakeAppData, 'orca-dev'),
-      join(homedir(), '.orca')
+      desktop,
+      join(appData, 'loupist-aie-dev'),
+      join(appData, 'loupist-aie-server'),
+      join(appData, 'Orca'),
+      join(appData, 'orca-dev'),
+      legacy
     ]) {
-      expect(defaultTelegramCredentialStorePath(userDataPath)).toBe(
-        join(homedir(), '.orca', 'telegram', 'bots.enc')
-      )
-      expect(defaultTelegramStatePath(userDataPath)).toBe(
-        join(homedir(), '.orca', 'telegram', 'state.json')
-      )
+      const credentials = join(userDataPath, 'telegram', 'bots.enc')
+      const state = join(userDataPath, 'telegram', 'state.json')
+      expect(defaultTelegramCredentialStorePath(userDataPath)).toBe(credentials)
+      expect(defaultTelegramStatePath(userDataPath)).toBe(state)
       const service = new TelegramHostService({
         userDataPath,
         getBots: () => [],
@@ -206,9 +219,16 @@ describe('TelegramCredentialStore', () => {
         host: () => ({}),
         isEnabled: () => false
       })
-      expect(service.credentialStore.path).toBe(join(homedir(), '.orca', 'telegram', 'bots.enc'))
-      expect(service.stateStore.path).toBe(join(homedir(), '.orca', 'telegram', 'state.json'))
-      service.stop()
+      try {
+        expect(service.credentialStore.path).toBe(credentials)
+        expect(service.stateStore.path).toBe(state)
+        const bots = await service.credentialStore.listBots()
+        expect(bots.map((bot) => bot.botId)).toEqual(userDataPath === legacy ? ['bot-legacy'] : [])
+        await service.stateStore.load()
+        expect(service.stateStore.getOffset('100001001')).toBe(userDataPath === legacy ? 42 : 0)
+      } finally {
+        service.stop()
+      }
     }
   })
 

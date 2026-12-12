@@ -1,14 +1,21 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { setAppEnvironment } from '../../shared/app-lifecycle/app-environment'
+import { installFakeAppEnvironment } from '../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
 import { setSecretStore } from '../../shared/secure-storage/secret-store'
 import { CredentialDecryptionError } from '../credentials/integration-credential-file'
+import { initDataPath } from '../persistence/loading-store/user-data-path'
 import { defaultLarkCredentialStorePath, LarkCredentialStore } from './lark-credential-store'
 import { LarkHostService } from './lark-host-service'
+import { LarkStateStore } from './lark-state-store'
 
-const APP_ENV_SLOT = Symbol.for('orca.host.appEnvironment')
+const home = vi.hoisted(() => ({ dir: '' }))
+vi.mock('node:os', async (actual) => ({
+  ...(await actual<object>()),
+  homedir: () => home.dir
+}))
+
 const SECRET_STORE_SLOT = Symbol.for('orca.host.secretStore')
 
 function xorBuffer(data: Buffer): Buffer {
@@ -22,11 +29,11 @@ function xorBuffer(data: Buffer): Buffer {
 describe('LarkCredentialStore', () => {
   const dirs: string[] = []
   let previousSecretStore: PropertyDescriptor | undefined
-  let previousAppEnv: PropertyDescriptor | undefined
 
   beforeEach(() => {
     previousSecretStore = Object.getOwnPropertyDescriptor(globalThis, SECRET_STORE_SLOT)
-    previousAppEnv = Object.getOwnPropertyDescriptor(globalThis, APP_ENV_SLOT)
+    home.dir = mkdtempSync(join(tmpdir(), 'lark-home-'))
+    dirs.push(home.dir)
     setSecretStore({
       isEncryptionAvailable: () => true,
       describeProtectionGap: () => null,
@@ -47,11 +54,8 @@ describe('LarkCredentialStore', () => {
       SECRET_STORE_SLOT,
       previousSecretStore ?? { value: undefined, writable: true, configurable: true }
     )
-    Object.defineProperty(
-      globalThis,
-      APP_ENV_SLOT,
-      previousAppEnv ?? { value: undefined, writable: true, configurable: true }
-    )
+    installFakeAppEnvironment()
+    initDataPath()
     for (const dir of dirs.splice(0)) {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -175,26 +179,39 @@ describe('LarkCredentialStore', () => {
     await expect(store.listApps()).rejects.toBeInstanceOf(CredentialDecryptionError)
   })
 
-  it('keeps standard-profile Lark credential path under ~/.orca/lark and state under <userData>', () => {
-    const fakeAppData = join(tmpdir(), 'orca-app-data-standard-lark')
-    setAppEnvironment({
-      getPath: (name) => (name === 'appData' ? fakeAppData : join(fakeAppData, 'Orca')),
-      getAppPath: () => fakeAppData,
-      getVersion: () => '0.0.0-test',
-      isPackaged: () => false,
-      onWillQuit: () => {},
-      exit: () => {},
-      getAppMetrics: () => []
+  it('keeps Lark credentials and state in the selected profile even when legacy data exists', async () => {
+    const appData = join(home.dir, 'appData')
+    const desktop = join(appData, 'loupist-aie')
+    installFakeAppEnvironment({
+      getPath: (name) => (name === 'appData' ? appData : name === 'home' ? home.dir : desktop)
     })
+    initDataPath()
 
+    const legacy = join(home.dir, '.orca')
+    await new LarkCredentialStore(join(legacy, 'lark', 'apps.enc')).saveApp({
+      appId: 'cli_testapp00000001',
+      appSecret: 'sec_legacy',
+      region: 'lark',
+      botId: 'bot-legacy'
+    })
+    const legacyState = new LarkStateStore(join(legacy, 'lark-state.json'))
+    await legacyState.load()
+    legacyState.markMessageSeen('cli_testapp00000001', 'om_legacy', 1_000)
+    await legacyState.flush()
+    legacyState.close()
+
+    expect(defaultLarkCredentialStorePath()).toBe(join(desktop, 'lark', 'apps.enc'))
     for (const userDataPath of [
-      join(fakeAppData, 'Orca'),
-      join(fakeAppData, 'orca-dev'),
-      join(homedir(), '.orca')
+      desktop,
+      join(appData, 'loupist-aie-dev'),
+      join(appData, 'loupist-aie-server'),
+      join(appData, 'Orca'),
+      join(appData, 'orca-dev'),
+      legacy
     ]) {
-      expect(defaultLarkCredentialStorePath(userDataPath)).toBe(
-        join(homedir(), '.orca', 'lark', 'apps.enc')
-      )
+      const credentials = join(userDataPath, 'lark', 'apps.enc')
+      const state = join(userDataPath, 'lark-state.json')
+      expect(defaultLarkCredentialStorePath(userDataPath)).toBe(credentials)
       const service = new LarkHostService({
         userDataPath,
         getBots: () => [],
@@ -202,9 +219,18 @@ describe('LarkCredentialStore', () => {
         host: () => ({}),
         isEnabled: () => false
       })
-      expect(service.credentialStore.path).toBe(join(homedir(), '.orca', 'lark', 'apps.enc'))
-      expect(service.stateStore.path).toBe(join(userDataPath, 'lark-state.json'))
-      service.stop()
+      try {
+        expect(service.credentialStore.path).toBe(credentials)
+        expect(service.stateStore.path).toBe(state)
+        const apps = await service.credentialStore.listApps()
+        expect(apps.map((app) => app.botId)).toEqual(userDataPath === legacy ? ['bot-legacy'] : [])
+        await service.stateStore.load()
+        expect(service.stateStore.getLastInboundMessageAt('cli_testapp00000001')).toBe(
+          userDataPath === legacy ? 1_000 : undefined
+        )
+      } finally {
+        service.stop()
+      }
     }
   })
 
