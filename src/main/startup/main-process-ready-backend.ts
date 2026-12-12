@@ -114,7 +114,7 @@ export async function initializeBackendOwnedMainProcessReady(
     callRuntimeControl: backend.callRuntimeControl,
     getIncarnation: () => backend.getConnectionState().incarnation
   })
-  installPreviewProtocolHandlers(jiraImages.read)
+  await installPreviewProtocolHandlers(jiraImages.read)
   const forwarder = createBackendRuntimeForwarder(backend, jiraImages.recordGrants)
   const coreIpcForwarder = createBackendCoreIpcForwarder(backend, {
     trackSender: (sender) => forwarder.trackSender(sender),

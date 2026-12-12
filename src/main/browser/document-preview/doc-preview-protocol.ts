@@ -1,4 +1,5 @@
 import { protocol, session } from 'electron'
+import { macLocalQa } from '../../startup/mac-local-build'
 import {
   DOC_PREVIEW_PARTITION,
   DOC_PREVIEW_SCHEME,
@@ -138,7 +139,7 @@ export function isAllowedDocPreviewRequestUrl(url: string): boolean {
   )
 }
 
-export function installDocPreviewProtocolHandler(): void {
+export async function installDocPreviewProtocolHandler(): Promise<void> {
   const previewSession = getDocPreviewSession()
   if (previewSession.protocol.isProtocolHandled(DOC_PREVIEW_SCHEME)) {
     return
@@ -148,8 +149,7 @@ export function installDocPreviewProtocolHandler(): void {
   holdBrowserSessionWebRequest(previewSession, 'onBeforeRequest', (details, callback) => {
     callback({ cancel: !isAllowedDocPreviewRequestUrl(details.url) })
   })
-  previewSession.protocol.handle(DOC_PREVIEW_SCHEME, handleDocPreviewRequest)
-  installBrowserSessionPartitionPolicies(
+  const policies = installBrowserSessionPartitionPolicies(
     {
       id: DOC_PREVIEW_PARTITION,
       scope: 'isolated',
@@ -159,6 +159,20 @@ export function installDocPreviewProtocolHandler(): void {
     },
     // Previews have no browsing-page download flow or ambient device permissions. The block above
     // already cancels all network, and the certificate guard would replace it as onBeforeRequest.
-    { downloads: 'deny', permissions: 'deny', certificateRequestGuard: false }
+    {
+      downloads: 'deny',
+      permissions: 'deny',
+      certificateRequestGuard: false,
+      applyAppWideProxy: !macLocalQa
+    }
   )
+  if (macLocalQa) {
+    await policies
+  } else {
+    // Never delay ordinary window creation on system proxy discovery.
+    void policies.catch((error: unknown) => {
+      console.error('[preview] Failed to apply document preview session policies', error)
+    })
+  }
+  previewSession.protocol.handle(DOC_PREVIEW_SCHEME, handleDocPreviewRequest)
 }

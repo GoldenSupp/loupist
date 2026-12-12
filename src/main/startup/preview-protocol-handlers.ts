@@ -6,7 +6,9 @@ import { installDocPreviewProtocolHandler } from '../browser/document-preview/do
 import type { JiraAttachmentImageReader } from '../jira/attachments/image-protocol'
 
 /** The protocol-scoped preview handlers, which must exist before any webview attaches. */
-export function installPreviewProtocolHandlers(readJiraImage?: JiraAttachmentImageReader): void {
+export function installPreviewProtocolHandlers(
+  readJiraImage?: JiraAttachmentImageReader
+): Promise<void> {
   protocol.handle(MEDIA_PREVIEW_SCHEME, async (request) => {
     const { handleMediaPreviewRequest } = await import('../media/media-preview-protocol')
     return handleMediaPreviewRequest(request)
@@ -20,5 +22,5 @@ export function installPreviewProtocolHandlers(readJiraImage?: JiraAttachmentIma
       await import('../connector-avatars/connector-avatar-protocol')
     return handleConnectorAvatarRequest(request)
   })
-  installDocPreviewProtocolHandler()
+  return installDocPreviewProtocolHandler()
 }

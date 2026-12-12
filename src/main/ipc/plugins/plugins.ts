@@ -123,6 +123,7 @@ export function registerPluginHandlers(
     return listPluginsForClients(pluginService)
   })
   if (pluginService.options.readBundledDataOnly) {
+    ipcMain.handle('plugins:statusBarState', () => ({}))
     ipcMain.handle('plugins:listMarketplaces', () => [])
     ipcMain.handle('plugins:listMarketplacePlugins', () => [])
     ipcMain.handle('plugins:refreshMarketplaces', () => [])
