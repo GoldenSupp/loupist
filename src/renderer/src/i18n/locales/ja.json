@@ -20818,8 +20818,6 @@
           "filter": "プラグインの絞り込み",
           "all": "全て",
           "installed": "インストール済み",
-          "searchLabel": "プラグインを検索",
-          "searchPlaceholder": "プラグインを検索",
           "updates": "アップデート",
           "clearSearch": "検索をクリア",
           "notInstalled": "未インストール"
@@ -30425,7 +30423,6 @@
       "addWorkspace": "ワークスペースを追加",
       "finishInBrowser": "ブラウザで完了してください",
       "tab": "コネクター",
-      "emptyNote": "Slack、GitHub、Linear で {{name}} に連絡できるようにし、Google などのアプリでも作業させましょう。",
       "add": "追加",
       "needYou_other": "要対応 {{count}} 件",
       "needYou_one": "{{count}} 件が要確認",

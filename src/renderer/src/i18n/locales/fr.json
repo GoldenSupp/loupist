@@ -21758,8 +21758,6 @@
           "filter": "Filtre de plugins",
           "all": "Tous",
           "installed": "Installés",
-          "searchLabel": "Rechercher des plugins",
-          "searchPlaceholder": "Rechercher des plugins",
           "updates": "Mises à jour",
           "clearSearch": "Effacer la recherche",
           "notInstalled": "Non installé"
@@ -30919,7 +30917,6 @@
       "addWorkspace": "Ajouter un espace de travail",
       "finishInBrowser": "Terminez dans votre navigateur",
       "tab": "Connecteurs",
-      "emptyNote": "Permettez aux gens de joindre {{name}} dans Slack, GitHub et Linear, et laissez-le travailler dans vos apps Google et autres.",
       "add": "Ajouter",
       "needYou_one": "{{count}} à traiter",
       "needYou_other": "{{count}} à traiter",

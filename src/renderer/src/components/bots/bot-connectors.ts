@@ -167,7 +167,7 @@ export function botsLinkSummary(
   bots: readonly Bot[],
   id: BotConnector['id'],
   googleConnected: boolean
-): string {
+): string | null {
   if (id === 'google' ? googleConnected : bots.some((bot) => connectorAdded(bot, id))) {
     return translate('settings.bots.slackConnected', 'Connected')
   }
@@ -184,8 +184,11 @@ export function botsLinkSummary(
       return translate('settings.bots.noGitHubBots', 'No bots on GitHub yet')
     case 'google':
       return translate('settings.bots.googleNotConnected', 'Not connected yet')
-    default:
+    case 'slack':
       return translate('settings.bots.noSlackWorkspaces', 'No Slack workspaces yet')
+    case 'webhooks':
+      // Webhooks have no account link. Their status comes from the bot's host.
+      return null
   }
 }
 

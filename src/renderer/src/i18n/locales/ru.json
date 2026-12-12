@@ -22512,8 +22512,6 @@
           "filter": "Фильтр плагинов",
           "all": "Все",
           "installed": "Установлено",
-          "searchLabel": "Поиск плагинов",
-          "searchPlaceholder": "Поиск плагинов, категорий или издателей",
           "updates": "Обновления",
           "clearSearch": "Очистить поиск",
           "notInstalled": "Не установлено"
@@ -31293,7 +31291,6 @@
       "addWorkspace": "Добавить рабочее пространство",
       "finishInBrowser": "Завершите в браузере",
       "tab": "Коннекторы",
-      "emptyNote": "Позвольте людям обращаться к {{name}} в Slack, GitHub и Linear, а ему самому — работать в вашем Google и других приложениях.",
       "add": "Добавить",
       "needYou_one": "{{count}} ждёт вас",
       "needYou_other": "{{count}} ждут вас",

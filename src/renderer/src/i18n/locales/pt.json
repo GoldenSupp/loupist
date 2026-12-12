@@ -23171,8 +23171,6 @@
           "filter": "Filtro de plugin",
           "all": "Todos",
           "installed": "Instalados",
-          "searchLabel": "Buscar plugins",
-          "searchPlaceholder": "Pesquisar plugins",
           "updates": "Atualizações",
           "clearSearch": "Limpar busca",
           "notInstalled": "Não instalado"
@@ -30823,7 +30821,6 @@
       "addOrg": "Adicionar org",
       "addWorkspace": "Adicionar workspace",
       "finishInBrowser": "Finalizar no navegador",
-      "emptyNote": "Permita que as pessoas falem com {{name}} no Slack, GitHub e Linear, e deixe-o trabalhar no seu Google e em outros apps.",
       "add": "Adicionar",
       "addAnotherServer": "Adicionar outro servidor",
       "telegram": "Converse com o bot em grupos do Telegram, tópicos de fórum e mensagens diretas.",
