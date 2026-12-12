@@ -8,6 +8,11 @@ use rusqlite::{
 };
 use std::path::Path;
 
+enum RevisionUse {
+    SharedHead,
+    Rollback,
+}
+
 pub struct Store {
     pub(crate) db: Connection,
 }
@@ -87,13 +92,16 @@ impl Store {
                 return Err(Error::DraftConflict);
             }
             let (document, rollback_from) = match &input.proposal {
-                Proposal::Edit(doc) => (doc.clone(), None),
-                Proposal::Rollback { revision } if *revision >= 0 && *revision < input.base => {
-                    (s.document(*revision)?, Some(*revision))
+                Proposal::Edit(doc) => {
+                    s.check_pins(&doc.pins)?;
+                    (doc.clone(), None)
                 }
+                Proposal::Rollback { revision } if *revision >= 0 && *revision < input.base => (
+                    s.document(*revision, RevisionUse::Rollback)?,
+                    Some(*revision),
+                ),
                 Proposal::Rollback { .. } => return Err(Error::Missing),
             };
-            s.check_pins(&document.pins)?;
             let draft = Draft {
                 draft_id: input.draft_id.clone(),
                 revision: input.expected_revision + 1,
@@ -195,31 +203,38 @@ impl Session<'_> {
         )?)
     }
 
-    fn document(&self, revision: i64) -> Result<Document> {
+    fn document(&self, revision: i64, usage: RevisionUse) -> Result<Document> {
         if revision == 0 {
             return Ok(Document {
                 settings: Settings::Blank,
                 pins: vec![],
             });
         }
-        let raw: String = self
+        let (raw, publisher): (String, String) = self
             .db
             .query_row(
-                "SELECT document FROM config WHERE scope=? AND revision=?",
+                "SELECT document,approved_by FROM config WHERE scope=? AND revision=?",
                 params![self.scope, revision],
-                |r| r.get(0),
+                |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .optional()?
             .ok_or(Error::Missing)?;
-        let doc: Document = serde_json::from_str(&raw).map_err(|_| Error::Unsupported)?;
+        let mut doc: Document = serde_json::from_str(&raw).map_err(|_| Error::Unsupported)?;
         doc.validate()?;
-        self.check_pins(&doc.pins)?;
+        // A publisher cannot restore their own revoked pins under a later grant.
+        if matches!(usage, RevisionUse::Rollback)
+            && crate::scope::publisher_viewer(&publisher)? == self.ctx.viewer_id
+        {
+            self.check_pins(&doc.pins)?;
+        } else {
+            self.authorize_shared_pins(&mut doc.pins)?;
+        }
         Ok(doc)
     }
 
     fn current(&self) -> Result<Config> {
         let revision = self.head()?;
-        let state = match self.document(revision) {
+        let state = match self.document(revision, RevisionUse::SharedHead) {
             Ok(document) => State::Available(document),
             Err(Error::Denied | Error::Unavailable) => State::Restricted,
             Err(Error::Unsupported) => State::Unsupported,

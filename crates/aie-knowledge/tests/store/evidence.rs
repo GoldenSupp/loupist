@@ -23,6 +23,131 @@ fn capture(store: &mut Store, user: &Context, route: &str) -> Pin {
 }
 
 #[test]
+fn owner_deletion_fences_late_captures_before_and_after_first_delivery() {
+    let (dir, mut store, user) = fixture();
+    store
+        .bind_route(&user.scope, "local", Some("source"))
+        .unwrap();
+    store
+        .set_route_access(&user, "local", "source", true)
+        .unwrap();
+    store.remove_passage("local", &object()).unwrap();
+    drop(store);
+
+    let mut store = reopen(&dir);
+    assert_eq!(
+        store.capture(&user, "local", object(), ORIGINAL, MIDDLE),
+        Err(Error::Unavailable)
+    );
+    let next = ObjectRef {
+        revision: "v2".into(),
+        ..object()
+    };
+    let pin = store
+        .capture(&user, "local", next.clone(), ORIGINAL, MIDDLE)
+        .unwrap();
+    assert_eq!(store.resolve(&user, &pin).unwrap(), "나");
+    store.remove_passage("local", &next).unwrap();
+    store.remove_passage("local", &next).unwrap();
+    drop(store);
+
+    let mut store = reopen(&dir);
+    assert_eq!(store.resolve(&user, &pin), Err(Error::Unavailable));
+    assert_eq!(
+        store.capture(&user, "local", next, ORIGINAL, MIDDLE),
+        Err(Error::Unavailable)
+    );
+}
+
+#[test]
+fn shared_head_uses_the_readers_current_acquisition_without_reviving_private_pins() {
+    let (dir, mut store, alice) = fixture();
+    let bob = Context {
+        viewer_id: "bob".into(),
+        ..alice.clone()
+    };
+    store.set_access(&bob.scope, "bob", true).unwrap();
+    let author = capture(&mut store, &alice, "local");
+    store
+        .set_route_access(&bob, "local", "source", false)
+        .unwrap();
+    let reader = capture(&mut store, &bob, "local");
+    assert_eq!((author.grant_epoch, reader.grant_epoch), (1, 2));
+    publish(
+        &mut store,
+        &alice,
+        &put("first", 0, edit("One", vec![author.clone()])),
+    );
+    let expected = |label: &str, pin: &Pin| {
+        State::Available(Document {
+            settings: Settings::Fields(definition(label)),
+            pins: vec![pin.clone()],
+        })
+    };
+    assert_eq!(store.config(&bob).unwrap().state, expected("One", &reader));
+    let persisted: String = sql(&dir)
+        .query_row("SELECT document FROM config WHERE revision=1", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    let stored: Document = serde_json::from_str(&persisted).unwrap();
+    assert_eq!(stored.pins, std::slice::from_ref(&author));
+    assert_eq!(
+        store.config(&alice).unwrap().state,
+        expected("One", &author)
+    );
+    store
+        .set_route_access(&alice, "local", "source", false)
+        .unwrap();
+    assert_eq!(store.config(&alice).unwrap().state, State::Restricted);
+    assert_eq!(store.config(&bob).unwrap().state, expected("One", &reader));
+    let renewed = capture(&mut store, &alice, "local");
+    publish(
+        &mut store,
+        &alice,
+        &put("second", 1, edit("Two", vec![renewed])),
+    );
+    drop(store);
+
+    let mut store = reopen(&dir);
+    assert_eq!(
+        store.config(&bob).unwrap(),
+        Config {
+            revision: 2,
+            state: expected("Two", &reader)
+        }
+    );
+    assert_eq!(store.resolve(&bob, &reader).unwrap(), "나");
+    store
+        .put_draft(&bob, &put("pending", 2, Proposal::Rollback { revision: 1 }))
+        .unwrap();
+    let restored = store.preview(&bob, "pending").unwrap().draft;
+    assert_eq!(
+        State::Available(restored.document),
+        expected("One", &reader)
+    );
+    let pending = review(&mut store, &bob, "pending");
+    store.confirm(&bob, &pending).unwrap();
+    capture(&mut store, &bob, "other");
+    store
+        .set_route_access(&bob, "local", "source", false)
+        .unwrap();
+    assert_eq!(store.config(&bob).unwrap().state, State::Restricted);
+    store
+        .set_route_access(&bob, "local", "source", true)
+        .unwrap();
+    assert_eq!(store.config(&bob).unwrap().state, State::Restricted);
+    let fresh = capture(&mut store, &bob, "local");
+    assert_eq!(store.config(&bob).unwrap().state, expected("Two", &fresh));
+    assert_eq!(store.resolve(&bob, &reader), Err(Error::Denied));
+    assert_eq!(store.receipt(&bob, "put-pending"), Err(Error::Denied));
+    assert_eq!(store.apply(&bob, &pending), Err(Error::Denied));
+    store.bind_route(&bob.scope, "local", None).unwrap();
+    capture(&mut store, &bob, "local");
+    assert_eq!(store.config(&bob).unwrap().state, State::Restricted);
+}
+
+#[test]
 fn typed_label_edit_keeps_original_utf8_pin_across_restart() {
     let (dir, mut store, user) = fixture();
     let pin = capture(&mut store, &user, "local");

@@ -53,6 +53,14 @@ pub(crate) struct Session<'a> {
     pub epoch: i64,
 }
 
+pub(crate) fn publisher_viewer(principal: &str) -> Result<String> {
+    let (audience, _, _): (String, String, String) =
+        serde_json::from_str(principal).map_err(|_| Error::Storage)?;
+    let (viewer, _, _): (String, String, String) =
+        serde_json::from_str(&audience).map_err(|_| Error::Storage)?;
+    Ok(viewer)
+}
+
 impl Store {
     /// Host administration only. Revocation retains the generation across re-grants.
     pub fn set_access(&mut self, scope: &Scope, viewer: &str, enabled: bool) -> Result<()> {

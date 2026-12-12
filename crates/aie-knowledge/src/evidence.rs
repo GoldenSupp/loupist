@@ -6,6 +6,7 @@ use rusqlite::{
 use serde::{Deserialize, Serialize};
 
 const MAX_BYTES: usize = 256 * 1024;
+const MAX_PINS: usize = 16;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -159,7 +160,8 @@ impl Store {
     /// Owner deletion affects every route to this immutable representation on the host.
     pub fn remove_passage(&mut self, host: &str, object: &ObjectRef) -> Result<()> {
         self.db.execute(
-            "UPDATE passage SET payload=NULL WHERE object_key=?",
+            "INSERT INTO passage (object_key,digest,payload) VALUES (?, '', NULL)
+             ON CONFLICT(object_key) DO UPDATE SET payload=NULL",
             [object.key(host)?],
         )?;
         Ok(())
@@ -189,12 +191,23 @@ impl Session<'_> {
         Ok((binding, epoch))
     }
 
-    fn resolve(&self, pin: &Pin) -> Result<String> {
-        let key = pin.object.key(&self.ctx.scope.host_id)?;
+    fn current_grant(&self, pin: &Pin) -> Result<i64> {
         let (binding, epoch) = self.route(&pin.route_id, &pin.object.source_id)?;
-        if binding != pin.binding || epoch != pin.grant_epoch {
+        if binding != pin.binding {
             return Err(Error::Denied);
         }
+        Ok(epoch)
+    }
+
+    fn resolve(&self, pin: &Pin) -> Result<String> {
+        if self.current_grant(pin)? != pin.grant_epoch {
+            return Err(Error::Denied);
+        }
+        self.read_acquisition(pin)
+    }
+
+    fn read_acquisition(&self, pin: &Pin) -> Result<String> {
+        let key = pin.object.key(&self.ctx.scope.host_id)?;
         let bytes: Vec<u8> = self
             .db
             .query_row(
@@ -223,8 +236,20 @@ impl Session<'_> {
         Ok(selected.to_owned())
     }
 
+    /// Project only the in-memory copy of a published revision onto the reader's grants.
+    pub(crate) fn authorize_shared_pins(&self, pins: &mut [Pin]) -> Result<()> {
+        if pins.len() > MAX_PINS {
+            return Err(Error::Invalid);
+        }
+        for pin in pins {
+            pin.grant_epoch = self.current_grant(pin)?;
+            self.read_acquisition(pin)?;
+        }
+        Ok(())
+    }
+
     pub(crate) fn check_pins(&self, pins: &[Pin]) -> Result<()> {
-        if pins.len() > 16 {
+        if pins.len() > MAX_PINS {
             return Err(Error::Invalid);
         }
         for pin in pins {
