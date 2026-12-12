@@ -18,14 +18,14 @@ pub struct Validity {
 }
 
 impl Validity {
-    fn validate(&self) -> Result<()> {
+    pub(crate) fn validate(&self) -> Result<()> {
         if self.until_us.is_some_and(|end| end <= self.from_us) {
             return Err(Error::Invalid);
         }
         Ok(())
     }
 
-    fn includes(&self, at: i64) -> bool {
+    pub(crate) fn includes(&self, at: i64) -> bool {
         self.from_us <= at && self.until_us.is_none_or(|end| at < end)
     }
 }
@@ -226,25 +226,28 @@ impl Store {
         term: &str,
         at_us: i64,
     ) -> Result<Vec<Asset>> {
-        self.transaction(ctx, Deferred, |s| {
-            text(term)?;
-            let mut stmt =
-                s.db.prepare("SELECT asset_id FROM asset_source WHERE scope=? ORDER BY asset_id")?;
-            let ids = stmt.query_map([&s.scope], |r| r.get::<_, String>(0))?;
-            let mut candidates = vec![];
-            for key in ids {
-                match s.asset(&key?) {
-                    Ok(asset) if asset.identity.matches(term, at_us) => candidates.push(asset),
-                    Ok(_) | Err(Error::Denied | Error::Unavailable) => (),
-                    Err(e) => return Err(e),
-                }
-            }
-            Ok(candidates)
-        })
+        self.transaction(ctx, Deferred, |s| s.asset_candidates(term, at_us))
     }
 }
 
 impl Session<'_> {
+    pub(crate) fn asset_candidates(&self, term: &str, at_us: i64) -> Result<Vec<Asset>> {
+        text(term)?;
+        let mut stmt = self
+            .db
+            .prepare("SELECT asset_id FROM asset_source WHERE scope=? ORDER BY asset_id")?;
+        let ids = stmt.query_map([&self.scope], |r| r.get::<_, String>(0))?;
+        let mut candidates = vec![];
+        for key in ids {
+            match self.asset(&key?) {
+                Ok(asset) if asset.identity.matches(term, at_us) => candidates.push(asset),
+                Ok(_) | Err(Error::Denied | Error::Unavailable) => (),
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(candidates)
+    }
+
     pub(crate) fn asset(&self, key: &str) -> Result<Asset> {
         self.load_asset(key, 0)
     }

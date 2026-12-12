@@ -47,3 +47,44 @@ An observation preserves decimal text and a fractional digit count. A leading mi
   "complete": true
 }
 ```
+
+## Private assets and OpenFIGI reviews
+
+Schema 3 adds an empty private journal. Opening a database never performs a lookup, rewrites a catalog identity, or promotes a legacy identifier. Even an identifier tagged `OpenFIGI` in an existing `Identity` is a discovery hint. The catalog APIs, observations and identity reviews retain their previous meaning.
+
+Only the authenticated user on the owning host may use these Rust methods. A private record belongs to one host, project or standalone bot, and viewer across sessions and workspaces. Use private source routes for the user's originals and decisions. Keep their pins, IDs, hashes and lookup results out of agent context, shared documents and provider caches. Recheck permission on delivery. The store never sends a query, grants a permission or schedules work.
+
+### Register and find
+
+1. After the user approves retention, capture the complete typed record and call `create_local_asset(ctx, request_id, &VerifiedOriginal)`. The host store allocates 16 random bytes as 32 lowercase hex digits in the same host ID namespace as the catalog. It keeps the original private. No FIGI is required.
+2. Use `asset_subject` with that ID or an existing scoped catalog ID. A subject has either a local extension or a catalog original. Register dependencies first. Unlisted securities can retain an issuer reference, class, series and rights when known. A new listing can refer to the same security and its market composite. Keep conversions on separate IDs. Crypto pairs reference ordered component IDs. Venue products reference a pair, venue and product type. Use separate IDs for native coins and tokens. A contract requires its network.
+3. Use `add_asset_alias` with a separately approved original and `asset_aliases` to inspect provenance. `local_asset_candidates` includes authorized catalog matches, local names and aliases. It compares exact spelling and applies known validity at the requested instant. It returns each matching ID once and preserves ambiguity. Keep leading zeros, original script and market code case.
+
+```json
+{ "version": 1, "name": "라온칩", "kind": { "unlistedSecurity": { "shareClass": "우선주" } } }
+```
+
+```json
+{ "version": 1, "name": "도자기", "kind": { "individual": { "category": "소장품" } } }
+```
+
+### Bind and revisit
+
+Capture one `FigiReview` original after the user approves the exact target, identifier, level, action and prior revision. `review_figi` records a user selection or withdrawal. The example uses an illustrative local key.
+
+```json
+{
+  "version": 1,
+  "assetId": "105b062aeb6142f2917d0824b082b094",
+  "level": "share_class",
+  "expectedRevision": 0,
+  "action": { "bind": { "figi": "BBG001S6K037", "field": "shareClassFIGI" } },
+  "reason": "Reviewed the ordinary share class"
+}
+```
+
+- `review_verified_figi` additionally requires a host-created `VerifiedOpenFigi` for the exact decision. The host must authenticate a direct response or verified archive and check the query, job correspondence, target, relationships, level and relevant dates before attesting. Pin the authorized query and select the complete matching row in the original response. Retain the verification time and rule version. Rust checks access, evidence times, the check digit and the exact response field. Only the host can establish origin or semantic equivalence. Never construct either trusted wrapper from a tool or an imported claim.
+- Levels are `share_class`, `composite`, `trading_venue`, `crypto_asset`, `crypto_pair` and `crypto_product`. Preserve the source field separately. A primary `figi` alone conveys no level. Issuers, currency components and individual assets have no FIGI binding here.
+- The first `bind` expects revision zero. A `correct` replaces the entire active link, including its verification state. The string `"withdraw"` ends it. Each action names the expected predecessor and appends one successor. A fresh bind after withdrawal must name that withdrawal. Never treat a retry receipt as the current link.
+- `figi_history` resolves every revision through the inclusive recording cutoff. Each successor ends its predecessor's recorded interval. `figi_as_of` and `figi_candidates` first select the latest revision known by that cutoff, then check its evidence and effective interval. Missing validity remains unknown. An expired, inaccessible or withdrawn head never exposes an older binding. An independently evidenced correction remains readable if an earlier original disappears. Reverse lookup returns all authorized matches at the requested level, including duplicate local subjects. Check the returned evidence before use.
+- Use a fresh request ID for each private write. Exact retries under the same scope, viewer, caller key and access epoch recover the original result even after restart. Reusing an ID with changed inputs conflicts. Writes require current pins. Reads require current grants and acquisition of the same immutable bytes, including all target dependencies. Rebinding or removing a passage can withhold results.

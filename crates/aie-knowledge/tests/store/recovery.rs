@@ -136,7 +136,7 @@ fn rollback_and_off_are_reviewed_successors_even_after_an_additive_migration() {
         .unwrap();
     drop(store);
     sql(&dir)
-        .execute_batch("ALTER TABLE config ADD COLUMN annotation TEXT; PRAGMA user_version=2;")
+        .execute_batch("ALTER TABLE config ADD COLUMN annotation TEXT; PRAGMA user_version=4;")
         .unwrap();
     let mut store = reopen(&dir);
     let restore = review(&mut store, &user, "restore");

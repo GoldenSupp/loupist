@@ -49,6 +49,9 @@ impl Store {
         if version < 2 {
             tx.execute_batch(include_str!("../migrations/0002.sql"))?;
         }
+        if version < 3 {
+            tx.execute_batch(include_str!("../migrations/0003.sql"))?;
+        }
         tx.commit()?;
         Ok(Self { db })
     }
