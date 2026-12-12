@@ -1,3 +1,4 @@
+import product from '../../../../../shared/app-lifecycle/identity/aie-product.json'
 import { Ellipsis, FolderCog, Globe } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '../../ui/button'
@@ -69,8 +70,8 @@ export function PluginSettingsMenu({
           )}
         </DropdownMenuCheckboxItem>
         <DropdownMenuCheckboxItem
-          checked={autoUpdateEnabled}
-          disabled={!featureEnabled}
+          checked={product.updatesEnabled && autoUpdateEnabled}
+          disabled={!product.updatesEnabled || !featureEnabled}
           onCheckedChange={onToggleAutoUpdate}
           onSelect={(event) => event.preventDefault()}
           className="items-start"
@@ -83,10 +84,12 @@ export function PluginSettingsMenu({
               )}
             </span>
             <span className="block text-muted-foreground">
-              {t(
-                'auto.components.settings.PluginSettingsMenu.autoUpdateHint',
-                'Asks again only for new access'
-              )}
+              {product.updatesEnabled
+                ? t(
+                    'auto.components.settings.PluginSettingsMenu.autoUpdateHint',
+                    'Asks again only for new access'
+                  )
+                : t('plugins.manualUpdates', 'AIE supports manual plugin updates only.')}
             </span>
           </span>
         </DropdownMenuCheckboxItem>

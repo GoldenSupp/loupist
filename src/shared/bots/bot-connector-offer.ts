@@ -1,6 +1,7 @@
 // The Connect card a bot asks Orca to put in its chat (`orca bot connectors --offer`). Older clients and
 // the phone paint its `text` as a plain line.
 import * as z from 'zod'
+import { botEventRelayUnavailable } from './bot-event-relay'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import type {
   AgentJournalItemBody,
@@ -134,6 +135,12 @@ export function signInOfferReply(
   status: string | undefined,
   server?: OrcaSignInServer
 ): { offered: boolean; message: string } | null {
+  if (status === undefined && botEventRelayUnavailable(source)) {
+    return {
+      offered: false,
+      message: `${signInWhat(source)} require a hosted event relay, which AIE does not provide.`
+    }
+  }
   const signedOut = orcaCloudNeedsSignIn(status)
   if (source === 'google' || (source !== 'webhook' && !(signedOut && connected(bot, source)))) {
     return null

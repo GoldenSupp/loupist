@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { pastedPluginKey } from './plugin-public-catalog'
 import type { PluginHostListEntry } from '../../../../../shared/plugins/plugin-list-entry'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
@@ -107,16 +108,12 @@ export function PluginManager({
   const { openKey, open, back } = page
   usePluginBrowseRequest({ page, setTab, setSearch, setListFilter })
   const catalog = usePluginCatalog({ onRefreshInstalled, onOpenRequested: open })
-  // Why: an install counts as from a link only while the page that link opened is showing.
-  const [linkedKey, setLinkedKey] = useState<string | null>(null)
+  const openLinkedPlugin = (pluginKey: string): void => open(pluginKey, { fromInstallLink: true })
   const installLink = usePluginInstallLink({
     sources: catalog.sources,
     loading: catalog.loading,
     loadMarketplaceData: catalog.loadMarketplaceData,
-    open: (pluginKey) => {
-      setLinkedKey(pluginKey)
-      open(pluginKey)
-    }
+    open: openLinkedPlugin
   })
   const openEntry = (pluginKey: string): void => {
     open(pluginKey)
@@ -125,8 +122,8 @@ export function PluginManager({
     }
   }
   const isFromInstallLink = useCallback(
-    (pluginKey: string) => pluginKey === linkedKey && openKey === linkedKey,
-    [linkedKey, openKey]
+    (pluginKey: string) => page.fromInstallLink && pluginKey === openKey,
+    [page.fromInstallLink, openKey]
   )
   const install = usePluginInstallAction({
     fetchPreview: catalog.fetchPreview,
@@ -255,9 +252,7 @@ export function PluginManager({
     </PluginListGroup>
   )
 
-  const openedEntry = openKey
-    ? [...entries.installed, ...entries.available].find((entry) => entry.pluginKey === openKey)
-    : null
+  const openedEntry = openKey ? allEntries.find((entry) => entry.pluginKey === openKey) : null
   const dialogs = (
     <>
       <PluginUpdateAllDialog
@@ -322,6 +317,14 @@ export function PluginManager({
         onFilterChange={setTab}
         search={search}
         onSearchChange={setSearch}
+        loading={pluginsLoading || catalog.loading || catalog.refreshBusy}
+        onPastePlugin={(value) => {
+          const key = !pluginsError && pastedPluginKey(value, allEntries, catalog.sources)
+          if (key) {
+            openLinkedPlugin(key)
+          }
+          return Boolean(key)
+        }}
         installedCount={plugins.length}
         updateCount={updates.length}
         filters={

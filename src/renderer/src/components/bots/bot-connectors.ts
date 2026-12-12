@@ -1,3 +1,6 @@
+import product from '../../../../shared/app-lifecycle/identity/aie-product.json'
+import { useBotHostConnectorStatus } from '@/lib/bot-catalog'
+import { botEventRelayUnavailable } from '../../../../shared/bots/bot-event-relay'
 import { useBotHostHas } from '@/lib/bot-host-status'
 import { BOTS_CONNECTORS_RUNTIME_CAPABILITY } from '../../../../shared/bot-runtime-capabilities'
 import {
@@ -6,6 +9,8 @@ import {
 } from '../../../../shared/execution-host/execution-host'
 import type { ComponentType } from 'react'
 import { Webhook } from 'lucide-react'
+import { useTranslate, type Translate } from '@/i18n/use-translate'
+import type { BotWhoCanAskService } from './BotWhoCanAskList'
 import { translate } from '@/i18n/i18n'
 import { useBotDiscord } from '@/lib/bot-discord-state'
 import { useBotGitHub } from '@/lib/bot-github-state'
@@ -33,7 +38,7 @@ export type BotConnector = {
   id: 'slack' | 'discord' | 'telegram' | 'lark' | 'google' | 'linear' | 'github' | 'webhooks'
   label: string
   Icon: ComponentType<{ className?: string }>
-  /** False shows the connector as "Coming soon"; see useBotConnectorAvailable for Linear and GitHub. */
+  /** Host readiness can further narrow the connectors supported by this build. */
   available: boolean
   /** link: an account the connector list links. chat: set up by asking the bot in its Chat. */
   add: 'link' | 'chat'
@@ -78,10 +83,46 @@ export const BOT_CONNECTORS: readonly BotConnector[] = [
 /** The connectors that link an account, for lists of linked accounts across bots. */
 export const ACCOUNT_CONNECTORS = BOT_CONNECTORS.filter((connector) => connector.add === 'link')
 
-/** Whether an account connector can be added now on the host: Linear, GitHub and Discord also wait for its cloud. */
-export function useBotConnectorAvailable(
-  hostId: ExecutionHostId = LOCAL_EXECUTION_HOST_ID
-): (connector: BotConnector) => boolean {
+/** A paired host advertises its own relay status, even when it needs sign-in. */
+export function useBotEventRelayConfigured(hostId: ExecutionHostId): boolean {
+  const status = useBotHostConnectorStatus(hostId)
+  return hostId === LOCAL_EXECUTION_HOST_ID ? product.hostedServicesEnabled : status !== undefined
+}
+
+export function botRelaySetupReason(hostId: ExecutionHostId, t: Translate): string {
+  return hostId === LOCAL_EXECUTION_HOST_ID
+    ? t('bots.apps.hostRelayUnavailable', 'Event relay unavailable on this host')
+    : t('bots.apps.hostRelayUnknown', 'Event relay status unknown on this host')
+}
+
+export function useConnectorPeople(
+  bot: Bot,
+  people: BotWhoCanAskService
+): {
+  unavailable: boolean
+  service: BotWhoCanAskService
+} {
+  const t = useTranslate()
+  const relayConfigured = useBotEventRelayConfigured(bot.hostId)
+  const unavailable = botEventRelayUnavailable(people.kind, relayConfigured)
+  return {
+    unavailable,
+    service: unavailable
+      ? {
+          ...people,
+          accessRequests: undefined,
+          outsiders: null,
+          notYet: botRelaySetupReason(bot.hostId, t)
+        }
+      : people
+  }
+}
+
+export function useBotConnectorAvailability(hostId: ExecutionHostId): {
+  available: (connector: BotConnector) => boolean
+  relayConfigured: boolean
+} {
+  const relayConfigured = useBotEventRelayConfigured(hostId)
   const linear = useBotLinear(hostId)
   const github = useBotGitHub(hostId)
   const discord = useBotDiscord(hostId)
@@ -94,7 +135,8 @@ export function useBotConnectorAvailable(
     telegram: telegram.status === 'ready',
     lark: lark.status === 'ready'
   }
-  return (connector) =>
+  const available = (connector: BotConnector): boolean =>
+    !botEventRelayUnavailable(connector.id, relayConfigured) &&
     connector.available &&
     connector.add === 'link' &&
     (connector.id === 'linear' ||
@@ -104,6 +146,7 @@ export function useBotConnectorAvailable(
     connector.id === 'lark'
       ? cloudOn[connector.id]
       : true)
+  return { available, relayConfigured }
 }
 
 /** The same test the bot's Connectors settings use, for connectors a bot's own record shows. */
@@ -120,14 +163,30 @@ export function connectorAdded(bot: Bot, id: BotConnector['id']): boolean {
 }
 
 /** A computer's line for a connector whose links live on its bots. */
-export function botsLinkSummary(bots: readonly Bot[], id: 'discord' | 'telegram' | 'lark'): string {
-  return bots.some((bot) => connectorAdded(bot, id))
-    ? translate('settings.bots.slackConnected', 'Connected')
-    : id === 'discord'
-      ? translate('settings.bots.noDiscordBots', 'No bots on Discord yet')
-      : id === 'telegram'
-        ? translate('settings.bots.noTelegramBots', 'No bots on Telegram yet')
-        : translate('settings.bots.noLarkBots', 'No bots on Feishu / Lark yet')
+export function botsLinkSummary(
+  bots: readonly Bot[],
+  id: BotConnector['id'],
+  googleConnected: boolean
+): string {
+  if (id === 'google' ? googleConnected : bots.some((bot) => connectorAdded(bot, id))) {
+    return translate('settings.bots.slackConnected', 'Connected')
+  }
+  switch (id) {
+    case 'discord':
+      return translate('settings.bots.noDiscordBots', 'No bots on Discord yet')
+    case 'telegram':
+      return translate('settings.bots.noTelegramBots', 'No bots on Telegram yet')
+    case 'lark':
+      return translate('settings.bots.noLarkBots', 'No bots on Feishu / Lark yet')
+    case 'linear':
+      return translate('settings.bots.noLinearBots', 'No bots on Linear yet')
+    case 'github':
+      return translate('settings.bots.noGitHubBots', 'No bots on GitHub yet')
+    case 'google':
+      return translate('settings.bots.googleNotConnected', 'Not connected yet')
+    default:
+      return translate('settings.bots.noSlackWorkspaces', 'No Slack workspaces yet')
+  }
 }
 
 /**
@@ -135,28 +194,25 @@ export function botsLinkSummary(bots: readonly Bot[], id: 'discord' | 'telegram'
  * answers with its hooks; until then, or with webhooks off, they're not offered.
  */
 export function useBotConnectorState(bot: Bot): {
-  /** The registry, less webhooks while they aren't offered. */
   catalog: readonly BotConnector[]
+  relayConfigured: boolean
   available: (connector: BotConnector) => boolean
   added: (connector: BotConnector) => boolean
 } {
-  const accountAvailable = useBotConnectorAvailable(bot.hostId)
+  const { available: accountAvailable, relayConfigured } = useBotConnectorAvailability(bot.hostId)
   const webhooks = useWebhooksConnector(bot)
-  // Slack, Linear and GitHub set up on the bot's host; an older one can't from here.
   const setUpHere = useBotHostHas(bot.hostId, BOTS_CONNECTORS_RUNTIME_CAPABILITY)
+  const added = (connector: BotConnector): boolean =>
+    connector.id === 'webhooks' ? webhooks === 'added' : connectorAdded(bot, connector.id)
+  const available = (connector: BotConnector): boolean =>
+    connector.id === 'webhooks'
+      ? relayConfigured && webhooks !== null
+      : accountAvailable(connector) && (setUpHere || connector.id === 'google')
   return {
-    catalog: BOT_CONNECTORS.filter(
-      (connector) =>
-        (connector.id !== 'webhooks' || webhooks !== null) &&
-        (connector.id !== 'telegram' || accountAvailable(connector)) &&
-        (connector.id !== 'lark' || accountAvailable(connector))
-    ),
-    available: (connector) =>
-      connector.id === 'webhooks'
-        ? webhooks !== null
-        : accountAvailable(connector) && (setUpHere || connector.id === 'google'),
-    added: (connector) =>
-      connector.id === 'webhooks' ? webhooks === 'added' : connectorAdded(bot, connector.id)
+    catalog: BOT_CONNECTORS.filter((connector) => added(connector) || available(connector)),
+    relayConfigured,
+    available,
+    added
   }
 }
 

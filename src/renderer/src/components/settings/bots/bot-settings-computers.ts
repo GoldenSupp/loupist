@@ -1,6 +1,7 @@
 // Settings › Bots lists computers and Orca accounts rather than one picked host: this app's own
 // computer, then each paired server that lists bots, and each Orca account those computers run as,
 // once, since Slack, Linear and GitHub belong to an account rather than a computer.
+import product from '../../../../../shared/app-lifecycle/identity/aie-product.json'
 import { useSyncExternalStore } from 'react'
 import { selectExecutionHostDisplayLabel } from '@/runtime/hosts/display/execution-host-display-label'
 import { translateLocalExecutionHostLabel } from '@/runtime/hosts/display/execution-host-label'
@@ -106,7 +107,7 @@ export function useBotSettingsAccounts(
   const ownEmail = useAppStore((state) => state.orcaProfileAuthStatus?.cloud?.email ?? null)
   const own = computers.find((computer) => computer.local)
   const accounts = new Map<string | null, BotSettingsAccount>()
-  if (own) {
+  if (own && product.hostedServicesEnabled) {
     accounts.set(ownEmail, {
       email: ownEmail,
       hostId: own.hostId,

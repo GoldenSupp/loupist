@@ -1,6 +1,7 @@
 import { isAllowedPluginGitUrl } from '../installation/plugin-install-lockfile'
 import { isQualifiedPluginKey } from '../frames/plugin-tab-key'
 import {
+  OFFICIAL_MARKETPLACE_GIT_SOURCE,
   isOfficialMarketplaceGitSource,
   isReservedPluginIdentity,
   type PluginMarketplaceGitSource
@@ -36,6 +37,41 @@ export function pluginInstallLinkFromArguments(argv: readonly string[]): string 
   const value = argv.find(isPluginInstallLinkArgument)
   // Why one past the cap: an oversized link must still fail parsing (and toast), not be trimmed valid.
   return value ? value.trim().slice(0, PLUGIN_INSTALL_LINK_MAX_LENGTH + 1) : null
+}
+
+/** Only manual paste accepts Orca links. Never forward a pasted repository to the host. */
+export function parsePastedPlugin(value: string): {
+  pluginKey: string
+  catalog: 'official' | 'community' | null
+} | null {
+  if (value.length > PLUGIN_INSTALL_LINK_MAX_LENGTH) {
+    return null
+  }
+  const input = value.trim()
+  if (isQualifiedPluginKey(input)) {
+    return { pluginKey: input, catalog: null }
+  }
+  // Check the literal path before URL can collapse dot segments or strip control characters.
+  const match = /^(?:orca|loupist-aie):\/\/plugins\/([^/?#]+)\/?(?:\?catalog=([^&#?\s]+))?$/.exec(
+    input
+  )
+  if (!match || !isQualifiedPluginKey(match[1]!)) {
+    return null
+  }
+  const source = match[2] && new URLSearchParams(`catalog=${match[2]}`).get('catalog')
+  const catalog =
+    source === COMMUNITY_MARKETPLACE_GIT_SOURCE.url
+      ? 'community'
+      : source === OFFICIAL_MARKETPLACE_GIT_SOURCE.url
+        ? 'official'
+        : (source ?? 'official')
+  if (catalog !== 'official' && catalog !== 'community') {
+    return null
+  }
+  const link = parsePluginInstallLink(
+    `${PLUGIN_INSTALL_LINK_PREFIX}/${match[1]}?catalog=${catalog}`
+  )
+  return link ? { pluginKey: link.pluginKey, catalog } : null
 }
 
 function parseCatalog(value: string | null): PluginInstallLinkCatalog | null {

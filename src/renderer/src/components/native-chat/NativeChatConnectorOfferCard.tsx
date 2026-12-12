@@ -1,5 +1,6 @@
 // The Connect card a bot asks for with `orca bot connectors --offer`: connects in one click, and reads
 // Connected however the connector got added, with the action that adds access to it.
+import { botEventRelayUnavailable } from '../../../../shared/bots/bot-event-relay'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { translate } from '@/i18n/i18n'
@@ -9,7 +10,13 @@ import { useBotGitHub } from '@/lib/bot-github-state'
 import { slackTeamState, useBotSlack } from '@/lib/bot-slack-state'
 import { connectorDescription } from '../bots/bot-connector-descriptions'
 import { BotAppBrandLogo } from '../bots/apps/BotAppBrandLogo'
-import { BOT_CONNECTORS, connectorAddAccessLabel, connectorAdded } from '../bots/bot-connectors'
+import {
+  BOT_CONNECTORS,
+  botRelaySetupReason,
+  connectorAddAccessLabel,
+  connectorAdded,
+  useBotEventRelayConfigured
+} from '../bots/bot-connectors'
 import { useConnectorSetup } from '../bots/ConnectorSetupDialogs'
 import { botLinearWorkspaces, botSlackApps, type Bot } from '../../../../shared/bot-types'
 import type {
@@ -251,9 +258,16 @@ export function NativeChatConnectorOfferCard({
   fallback: string
 }): React.JSX.Element {
   // The bot on the host this chat runs on: ids are random per host, so another host's may match.
-  const { bot } = useCardBot(offer.botId)
+  const { bot, ref } = useCardBot(offer.botId)
+  const t = useTranslate()
+  const relayConfigured = useBotEventRelayConfigured(ref.hostId)
   if (!bot) {
     return <p className="text-sm text-chat-foreground-faint">{fallback}</p>
+  }
+  if (botEventRelayUnavailable(offer.source, relayConfigured)) {
+    return (
+      <p className="text-sm text-chat-foreground-faint">{botRelaySetupReason(ref.hostId, t)}</p>
+    )
   }
   if (offer.signIn || offer.source === 'webhook') {
     // Sign in here signs in only this desktop; another host's bot keeps the host's own line.

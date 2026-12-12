@@ -4,7 +4,7 @@ import type { ConnectorGitHubInstallation } from '../../../../../shared/connecto
 import { BotNoConnectors } from '../../settings/bots/BotConnectorsSection'
 import { type BotConnectorEntry, useBotConnectorEntries } from '../bot-connector-entries'
 import { botConnectorTitleText } from '../bot-connector-titles'
-import { ACCOUNT_CONNECTORS } from '../bot-connectors'
+import { ACCOUNT_CONNECTORS, useConnectorPeople } from '../bot-connectors'
 import { BotWhoCanAskList, type BotWhoCanAskService } from '../BotWhoCanAskList'
 import { useDiscordCard } from '../discord/BotDiscordCard'
 import { useGitHubCard } from '../github/BotGitHubCard'
@@ -22,6 +22,7 @@ function ConnectorPeople({
   entry: PeopleEntry
   people: BotWhoCanAskService
 }): React.JSX.Element {
+  const { service } = useConnectorPeople(bot, people)
   const connector = ACCOUNT_CONNECTORS.find((candidate) => candidate.id === entry.kind)
   return (
     <section className="flex min-w-0 flex-col gap-2">
@@ -30,7 +31,7 @@ function ConnectorPeople({
         <span className="min-w-0 truncate">{botConnectorTitleText(entry.title)}</span>
       </h3>
       <div className="rounded-[10px] bg-foreground/[0.035] p-3">
-        <BotWhoCanAskList bot={bot} service={people} />
+        <BotWhoCanAskList bot={bot} service={service} />
       </div>
     </section>
   )

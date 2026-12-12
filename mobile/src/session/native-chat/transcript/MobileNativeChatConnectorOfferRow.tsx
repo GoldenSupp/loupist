@@ -1,3 +1,4 @@
+import { botEventRelayUnavailable } from '../../../../../src/shared/bots/bot-event-relay'
 import { Text, View } from 'react-native'
 import { Check } from 'lucide-react-native'
 import {
@@ -148,6 +149,9 @@ export function MobileNativeChatConnectorOfferRow({
       {text}
     </MobileBotCardMeta>
   )
+  if (botEventRelayUnavailable(offer.source)) {
+    return meta(t('bots.apps.relayUnavailable', 'Event relay unavailable in AIE'))
+  }
   return (
     <MobileBotCardFrame
       avatar={<MobileConnectorLogo source={offer.source} />}

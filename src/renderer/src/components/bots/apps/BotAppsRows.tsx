@@ -113,7 +113,7 @@ export function DirectAppRow({
   row: DirectRow
   onAdd: (row: DirectRow) => void
   /** Another workspace or org for a connector the bot has. */
-  onAnother: (connector: BotConnector['id']) => void
+  onAnother: ((connector: BotConnector['id']) => void) | null
   onManage: (row: DirectRow) => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -141,11 +141,15 @@ export function DirectAppRow({
         added={row.added}
         name={row.name}
         tag={'tag' in row ? row.tag : undefined}
-        line={directAppLine(row.app)}
+        line={
+          connector && row.added && !onAnother
+            ? t('bots.apps.setupUnavailable', 'Setup unavailable on this host')
+            : directAppLine(row.app)
+        }
         action={
           row.added ? (
             <span className="flex min-w-0 max-w-1/2 shrink items-center gap-1">
-              {another && connector ? (
+              {another && connector && onAnother ? (
                 <AddAnotherButton
                   label={another.label}
                   ariaLabel={another.aria}
@@ -164,7 +168,9 @@ export function DirectAppRow({
           )
         }
       />
-      {row.added && connector?.id === 'github' ? <RemovedGitHubOrgs bot={bot} /> : null}
+      {row.added && onAnother && connector?.id === 'github' ? (
+        <RemovedGitHubOrgs bot={bot} />
+      ) : null}
     </>
   )
 }

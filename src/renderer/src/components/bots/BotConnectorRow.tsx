@@ -14,7 +14,7 @@ import {
   useBotRowOpen
 } from './bot-connector-page'
 import { BotAppBrandLogo } from './apps/BotAppBrandLogo'
-import type { BotConnector } from './bot-connectors'
+import { type BotConnector, useConnectorPeople } from './bot-connectors'
 import { botConnectorTitleText, type BotConnectorTitle } from './bot-connector-titles'
 import {
   BotConnectorMenu,
@@ -160,16 +160,17 @@ export function BotConnectorRow(props: {
 }): React.JSX.Element {
   const t = useTranslate()
   const { bot, add, link, remove, people } = props
-  const requests = useWhoCanAskRequests(bot, people)
+  const { unavailable, service } = useConnectorPeople(bot, people)
+  const requests = useWhoCanAskRequests(bot, service)
   return (
     <BotConnectorRowFrame
       icon={null}
       logo={<BotAppBrandLogo app={props.connector} />}
       name={props.name}
-      description={props.description}
-      status={props.status}
-      checking={props.checking}
-      fix={props.fix}
+      description={unavailable ? service.notYet : props.description}
+      status={unavailable ? null : props.status}
+      checking={!unavailable && props.checking}
+      fix={unavailable ? null : props.fix}
       defaultOpen={props.defaultOpen}
       notice={
         requests.length > 0 ? (
@@ -182,18 +183,26 @@ export function BotConnectorRow(props: {
           </span>
         ) : null
       }
-      actions={{ add, addAccount: props.addAccount, link, update: props.update, remove }}
+      actions={
+        unavailable
+          ? { link, remove }
+          : { add, addAccount: props.addAccount, link, update: props.update, remove }
+      }
       narrowSpans={props.body !== undefined}
     >
-      {props.lead ? <div className="mt-2">{props.lead}</div> : null}
-      {props.body ?? (
+      {!unavailable && props.lead ? <div className="mt-2">{props.lead}</div> : null}
+      {!unavailable && props.body != null ? (
+        props.body
+      ) : (
         <>
-          <BotConnectorSection title={t('bots.connector.howToAsk', 'How to ask')}>
-            <p className="mb-4 text-xs leading-5 text-muted-foreground">
-              <BotHowToAsk text={props.howToAsk} />
-            </p>
-          </BotConnectorSection>
-          <BotWhoCanAskList bot={bot} service={people} />
+          {unavailable ? null : (
+            <BotConnectorSection title={t('bots.connector.howToAsk', 'How to ask')}>
+              <p className="mb-4 text-xs leading-5 text-muted-foreground">
+                <BotHowToAsk text={props.howToAsk} />
+              </p>
+            </BotConnectorSection>
+          )}
+          <BotWhoCanAskList bot={bot} service={service} />
         </>
       )}
       <BotConnectorPageSections.Provider value={false}>
