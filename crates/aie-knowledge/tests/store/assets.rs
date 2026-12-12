@@ -1,6 +1,8 @@
 use super::*;
 use serde_json::Value;
 
+mod private;
+
 const ISSUER: &str = "105b062aeb6142f2917d0824b082b094";
 const PEER: &str = "20393fde26564f08a5ede332b287fa4a";
 const SHARE: &str = "30009a1510684102804a98a182fb9673";
@@ -114,7 +116,7 @@ fn v1_upgrade_keeps_the_existing_scope_draft_and_confirmation() {
     // Keep the original v1 tables and data, excluding the additive migration.
     sql(&dir)
         .execute_batch(
-            "DROP TABLE identity_review; DROP TABLE observation;
+            "DROP TABLE asset_record; DROP TABLE identity_review; DROP TABLE observation;
          DROP TABLE asset_source; DROP TABLE asset_identity; PRAGMA user_version=1;",
         )
         .unwrap();
