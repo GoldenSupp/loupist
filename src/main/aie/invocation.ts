@@ -3,7 +3,9 @@ import type { AgentJournalMessageItem } from '../../shared/agent-session/journal
 import type { Call, ExecutionRequest } from '../../shared/rpc-contract/aie-execution-params'
 import { mintAgentSessionOperationId } from '../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import { key, owner, requireThat, type Principal } from './contract'
-import type { Run, Receipts } from './receipts'
+import type { Run } from './receipts'
+import type { ReceiptClient } from './receipt-client'
+import { pending, type Operation } from './receipt-operations'
 import { prepareTurn, verifyTurn, type Evidence, type TurnObservation } from './turns'
 
 export type ExecutionHost = {
@@ -14,26 +16,19 @@ export type ExecutionHost = {
   submit(
     run: Run,
     body: AgentJournalMessageItem,
-    admitting: () => void
+    admitting: () => void,
+    beforeRun: () => Promise<void>
   ): Promise<'unknown' | 'queued' | 'submitted' | 'failed'>
   observe(run: Run): Promise<TurnObservation | null>
   wait(run: Run, timeoutMs: number): Promise<void>
   interrupt?(
     run: Run & { binding: NonNullable<Run['binding']> },
-    reserve: (evidence: Evidence) => void
+    reserve: (evidence: Evidence) => Promise<void>
   ): Promise<'requested' | 'refused'>
 }
 
-function pending(run: Run) {
-  return [
-    'unknown',
-    'submitted',
-    'queued',
-    'running',
-    'awaiting_confirmation',
-    'cancel_requested'
-  ].includes(run.status)
-}
+// The journal's final admission hook is synchronous. Any local transition invalidates it before SQL.
+const admittingRuns = new Set<string>()
 
 function summary(run: Run) {
   const { runId, requestId, version, agent, status, revision, claimed } = run
@@ -50,15 +45,25 @@ function summary(run: Run) {
   }
 }
 
-export async function execute(host: ExecutionHost, store: Receipts, request: ExecutionRequest) {
+export async function execute(
+  host: ExecutionHost,
+  store: ReceiptClient,
+  request: ExecutionRequest,
+  signal?: AbortSignal
+) {
   const scope = key('owner', owner(host.principal))
   requireThat(
     request.workspaceId === host.principal.workspaceId && request.sessionId === host.sessionId,
     'denied'
   )
   const epoch = await host.epoch()
+  function current() {
+    signal?.throwIfAborted()
+    store.check()
+    return host.check()
+  }
   function access(run: Run) {
-    const target = host.check()
+    const target = current()
     requireThat(
       run.chat.sessionId === host.sessionId &&
         run.agent === target.agent &&
@@ -68,74 +73,98 @@ export async function execute(host: ExecutionHost, store: Receipts, request: Exe
     )
     return target
   }
-  function read(query: { runId: string } | { requestId: string }) {
-    const saved = store.find(scope, query)
-    requireThat(saved, 'denied')
-    access(saved)
-    return saved
-  }
-  async function invoke(call: Call) {
-    const digest = key('call', call)
-    const decision = store.transaction(() => {
-      const { agent, fence } = host.check()
-      requireThat(agent === call.agent, 'denied')
-      const old = store.find(scope, call)
-      if (old) {
-        access(old)
-        requireThat(old.digest === digest, 'conflict')
-        return { run: old }
-      }
-      if (call.mode === 'result') {
-        requireThat(call.deadline > Date.now(), 'expired')
-      }
-      const runId = randomUUID()
-      const { body, chat } = prepareTurn(call, runId, epoch, fence)
-      const run: Run = {
-        version: 1,
-        runId,
-        requestId: call.requestId,
-        digest,
+  async function apply(op: Operation) {
+    const { agent, fence } = current()
+    const decision = await store.request(
+      {
+        scope,
+        op,
         agent,
-        chat,
-        status: 'unknown',
-        revision: 1,
-        ...(call.mode === 'result'
-          ? { contract: { deadline: call.deadline, schema: call.schema } }
-          : {})
-      }
-      store.insert(scope, run)
-      return { run, body }
-    })
-    const { run, body } = decision
-    if (!body) {
+        fence,
+        sessionId: host.sessionId,
+        epoch,
+        beforeDispatch() {
+          const target = current()
+          requireThat(
+            target.agent === agent &&
+              (op.kind === 'stop' ? target.fence === fence : target.fence >= fence),
+            'stale'
+          )
+        }
+      },
+      signal
+    )
+    access(decision.run)
+    return decision
+  }
+
+  async function invoke(call: Call) {
+    const { agent, fence } = current()
+    requireThat(agent === call.agent, 'denied')
+    const digest = key('call', call)
+    const runId = randomUUID()
+    const { body, chat } = prepareTurn(call, runId, epoch, fence)
+    const candidate: Run = {
+      version: 1,
+      runId,
+      requestId: call.requestId,
+      digest,
+      agent,
+      chat,
+      status: 'unknown',
+      revision: 1,
+      ...(call.mode === 'result'
+        ? { contract: { deadline: call.deadline, schema: call.schema } }
+        : {})
+    }
+    const { run, reserved } = await apply({ kind: 'reserve', run: candidate })
+    if (!reserved) {
       return summary(run)
     }
+    let rejected = false
+    let admitted = false
+    const checkAdmission = () => {
+      requireThat(admittingRuns.has(run.runId) && !rejected, 'stale')
+      if (
+        access(run).fence !== run.chat.fence ||
+        (run.contract && Date.now() >= run.contract.deadline)
+      ) {
+        rejected = true
+        throw new Error('stale')
+      }
+    }
     const admitting = () => {
-      const current = read(run)
-      requireThat(
-        current.status === 'unknown' &&
-          current.revision === 1 &&
-          (!current.contract || Date.now() < current.contract.deadline),
-        'stale'
-      )
+      checkAdmission()
+      admitted = true
+    }
+    const beforeRun = async () => {
+      const { run: current } = await apply({ kind: 'read', query: { runId } })
+      requireThat(current.status === 'unknown' && current.revision === 1, 'stale')
+      checkAdmission()
     }
     // The reservation is durable before admission. Only this stack may send it.
-    admitting()
-    const status = await host.submit(run, body, admitting).catch(() => 'unknown' as const)
-    return store.transaction(() => {
-      const current = read(run)
-      if (current.revision === 1 && status !== 'unknown') {
-        current.status = status
-        store.update(scope, current)
-      }
-      return summary(current)
-    })
+    admittingRuns.add(run.runId)
+    let status: Awaited<ReturnType<ExecutionHost['submit']>>
+    try {
+      checkAdmission()
+      status = await host.submit(run, body, admitting, beforeRun)
+    } catch {
+      status = 'unknown'
+    } finally {
+      admittingRuns.delete(run.runId)
+    }
+    // A lost reply after admission is uncertain, even if a later check fails.
+    if (rejected && !admitted && (status === 'unknown' || status === 'failed')) {
+      requireThat((await host.epoch()) === epoch, 'stale')
+      status = 'failed'
+    }
+    return summary((await apply({ kind: 'submitted', runId, status })).run)
   }
 
   if (request.action === 'call') {
     return invoke(request)
   }
-  const original = read(request)
+  const { run: original } = await apply({ kind: 'read', query: request })
   if (request.action === 'cancel' && !original.stop) {
     const { binding } = original
     requireThat(
@@ -147,35 +176,39 @@ export async function execute(host: ExecutionHost, store: Receipts, request: Exe
       'not_cancellable'
     )
     const operationId = mintAgentSessionOperationId(Date.now())
-    const outcome = await host.interrupt({ ...original, binding }, (evidence) => {
-      // Commit on the host's conversation lane immediately before the turn-only handoff.
-      store.transaction(() => {
-        const run = read(original)
-        requireThat(
-          !run.stop &&
-            run.revision === request.revision &&
-            run.status === 'running' &&
-            (!run.contract || Date.now() < run.contract.deadline) &&
-            evidence.status === 'running' &&
-            evidence.binding &&
-            key('turn', run.binding) === key('turn', evidence.binding) &&
-            evidence.binding.fence === access(run).fence,
-          'not_cancellable'
-        )
-        run.stop = { requestId: request.requestId, revision: request.revision, operationId }
-        run.status = 'cancel_requested'
-        store.update(scope, run)
+    const refusedBeforeInterrupt = new Error('not_cancellable')
+    const outcome = await host
+      .interrupt({ ...original, binding }, async (evidence) => {
+        // Commit on the host's conversation lane immediately before the turn-only handoff.
+        await apply({
+          kind: 'stop',
+          runId: original.runId,
+          evidence,
+          stop: { requestId: request.requestId, revision: request.revision, operationId }
+        })
+        if (
+          access(original).fence !== binding.fence ||
+          (original.contract && Date.now() >= original.contract.deadline)
+        ) {
+          throw refusedBeforeInterrupt
+        }
       })
+      .catch((error: unknown) => {
+        if (error !== refusedBeforeInterrupt) {
+          throw error
+        }
+        return 'refused' as const
+      })
+    if (outcome === 'refused') {
+      requireThat((await host.epoch()) === epoch, 'stale')
+    }
+    const { run } = await apply({
+      kind: 'interrupted',
+      runId: original.runId,
+      operationId,
+      refused: outcome === 'refused'
     })
-    return store.transaction(() => {
-      const run = read(original)
-      requireThat(run.stop?.operationId === operationId, 'unverified')
-      if (outcome === 'refused' && run.status === 'cancel_requested') {
-        run.stop.refused = true
-        store.update(scope, run)
-      }
-      return summary(run)
-    })
+    return summary(run)
   }
   if (request.action === 'wait' && request.timeoutMs && pending(original)) {
     const timeout = Math.min(
@@ -197,48 +230,19 @@ export async function execute(host: ExecutionHost, store: Receipts, request: Exe
     }
     requireThat((await host.epoch()) === epoch, 'stale')
   }
-  const decision = store.transaction(() => {
-    const run = read(original)
-    const fresh = run.revision === original.revision
-    if (fresh && pending(run)) {
-      if (run.stop) {
-        if (evidence?.status === 'cancelled') {
-          run.status = 'cancelled'
-        }
-      } else if (run.contract && Date.now() >= run.contract.deadline) {
-        run.status = 'expired'
-      } else if (evidence) {
-        if (evidence.binding) {
-          requireThat(evidence.binding.fence <= access(run).fence, 'stale')
-        }
-        Object.assign(run, evidence)
-      }
-      if (run.status !== original.status || (!original.binding && run.binding)) {
-        store.update(scope, run)
-      }
-    }
-    if (request.action === 'cancel') {
-      requireThat(
-        run.stop?.requestId === request.requestId && run.stop.revision === request.revision,
-        'conflict'
-      )
-    }
-    if (wantsResult && run.result) {
-      requireThat(
-        fresh && evidence?.result && key('result', run.result) === key('result', evidence.result),
-        'unverified'
-      )
-      if (request.action === 'claim') {
-        requireThat(request.requestId === run.requestId, 'mismatch')
-        if (run.claimed) {
-          return { run }
-        }
-        run.claimed = true
-        store.update(scope, run)
-      }
-      return { run, result: run.result }
-    }
-    return { run }
+  if (evidence && (evidence.status !== 'unknown' || evidence.binding)) {
+    admittingRuns.delete(original.runId)
+  }
+  const decision = await apply({
+    kind: 'observe',
+    runId: original.runId,
+    revision: original.revision,
+    evidence,
+    request
   })
+  if (decision.result) {
+    requireThat((await host.epoch()) === epoch, 'stale')
+  }
+  access(decision.run)
   return { ...summary(decision.run), ...(decision.result ? { result: decision.result } : {}) }
 }

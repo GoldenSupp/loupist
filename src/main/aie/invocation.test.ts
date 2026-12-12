@@ -11,6 +11,8 @@ import {
   type ExecutionRequest
 } from '../../shared/rpc-contract/aie-execution-params'
 import { execute, type ExecutionHost } from './invocation'
+import { spawnWorkerThread } from '../worker-threads/worker-thread-spawn'
+import { ReceiptClient } from './receipt-client'
 import { Receipts, type Run } from './receipts'
 import { verifyTurn } from './turns'
 
@@ -28,7 +30,7 @@ const call: Call = {
   agent: 'codex',
   queue: true,
   schemaVersion: 1,
-  deadline: Date.now() + 60000,
+  deadline: 4102444800000,
   schema: {
     type: 'object',
     required: ['valid'],
@@ -47,7 +49,7 @@ afterEach(() => {
 function fixture() {
   const dir = mkdtempSync(join(tmpdir(), 'aie-receipts-'))
   dirs.push(dir)
-  const path = join(dir, 'test.db')
+  const path = join(dir, 'aie', 'execution-v1.sqlite')
   const sent: Run[] = []
   const stops: string[] = []
   const settings = {
@@ -75,7 +77,8 @@ function fixture() {
       return settings
     },
     epoch: async () => settings.epoch,
-    submit: async (run, _body, admitting) => {
+    submit: async (run, _body, admitting, beforeRun) => {
+      await beforeRun()
       admitting()
       sent.push(run)
       throw new Error('lost reply')
@@ -90,17 +93,22 @@ function fixture() {
       if (!observed) {
         throw new Error('not_cancellable')
       }
-      reserve(await verifyTurn(run, observed))
+      await reserve(await verifyTurn(run, observed))
       stops.push(run.binding.turnId)
       throw new Error('lost stop')
     }
   }
   const send = async (request: ExecutionRequest) => {
-    const receipts = new Receipts(path)
+    const receipts = new ReceiptClient(dir, () =>
+      spawnWorkerThread(join(__dirname, 'aie-receipts-worker-entry.ts'), {
+        name: 'orca-aie-receipts',
+        workerData: { directory: dir }
+      })
+    )
     try {
       return await execute(host, receipts, AieExecutionParams.parse(request))
     } finally {
-      receipts.close()
+      await receipts.close()
     }
   }
   function publish(running = false, turnId = 'native-turn', text?: string) {
@@ -219,6 +227,19 @@ test('the durable reservation precedes the native handoff and survives loss befo
   expect(resent).toBe(false)
 })
 
+test('a fence change before admission leaves a failed receipt across reopen', async () => {
+  const { send, settings, host, sent } = fixture()
+  const submit = host.submit
+  host.submit = async (...args) => {
+    settings.fence++
+    return submit(...args)
+  }
+  const receipt = await send(call)
+  expect(receipt).toMatchObject({ status: 'failed', revision: 2 })
+  expect(await send(call)).toEqual(receipt)
+  expect(sent).toHaveLength(0)
+})
+
 test('revocation during wait and a changed caller, host, workspace, agent or epoch block reads', async () => {
   const { send, host, publish, settings } = fixture()
   const { runId } = await send(call)
@@ -323,7 +344,7 @@ test('a refused interrupt stays distinguishable from a lost reply through replay
   publish(true)
   const { runId, revision } = await send(show)
   host.interrupt = async (run, reserve) => {
-    reserve(await verifyTurn(run, (await host.observe(run))!))
+    await reserve(await verifyTurn(run, (await host.observe(run))!))
     return 'refused'
   }
   const stop = { ...target, action: 'cancel', runId, requestId: 'stop', revision } as const
@@ -333,6 +354,25 @@ test('a refused interrupt stays distinguishable from a lost reply through replay
   expect(await send(stop)).toEqual(receipt)
   publish()
   expect(await send({ ...target, action: 'results', runId })).not.toHaveProperty('result')
+})
+
+test('a fence change during stop reservation records refusal without interrupting', async () => {
+  const { send, publish, host, settings, stops } = fixture()
+  await send(call)
+  publish(true)
+  const { runId, revision } = await send(show)
+  host.interrupt = async (run, reserve) => {
+    const pending = reserve(await verifyTurn(run, (await host.observe(run))!))
+    settings.fence++
+    await pending
+    stops.push(run.binding.turnId)
+    return 'requested'
+  }
+  const stop = { ...target, action: 'cancel', runId, requestId: 'stop', revision } as const
+  const receipt = await send(stop)
+  expect(receipt).toMatchObject({ status: 'cancel_requested', stopRefused: true })
+  expect(await send(stop)).toEqual(receipt)
+  expect(stops).toEqual([])
 })
 
 test('a lost stop never retargets or admits a racing answer', async () => {
@@ -506,4 +546,35 @@ test('a queued card may hand off once, with exactly the admitted body', async ()
       edited ? { status: 'unverified' } : { status: 'completed', result: { valid: true } }
     )
   }
+})
+
+test('two concurrent cancellations may reserve and interrupt the bound turn only once', async () => {
+  const { send, publish, stops } = fixture()
+  await send(call)
+  publish(true)
+  const { runId, revision } = await send(show)
+  const stop = { ...target, action: 'cancel', runId, requestId: 'stop', revision } as const
+  await Promise.allSettled([send(stop), send(stop)])
+  expect(stops).toEqual(['native-turn'])
+  expect(await send(stop)).toMatchObject({ status: 'cancel_requested', revision: revision + 1 })
+  await expect(send({ ...stop, requestId: 'other' })).rejects.toThrow('conflict')
+  expect(stops).toEqual(['native-turn'])
+})
+
+test('a later receipt transition invalidates the synchronous final admission check', async () => {
+  const { send, sent, publish, host } = fixture()
+  let handedOff = false
+  host.submit = async (run, _body, admitting, beforeRun) => {
+    await beforeRun()
+    sent.push(run)
+    publish(true)
+    await send(show)
+    admitting()
+    handedOff = true
+    return 'submitted'
+  }
+  const result = await send(call)
+  expect(result.status).toBe('running')
+  expect(handedOff).toBe(false)
+  expect(await send(call)).toEqual(result)
 })

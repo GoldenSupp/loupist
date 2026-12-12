@@ -43,7 +43,8 @@ export class WorkerThreadRequestQueue<
     signal?: AbortSignal,
     owner?: WorkerThreadRequestOwner,
     abortWhileQueuedOnly = false,
-    onlyExistingWorker = false
+    onlyExistingWorker = false,
+    beforeDispatch?: () => void
   ): Promise<TResponse> {
     return new Promise((resolve, reject) => {
       if (this.disposed) {
@@ -85,6 +86,7 @@ export class WorkerThreadRequestQueue<
         signal,
         owner,
         abortWhileQueuedOnly,
+        beforeDispatch,
         targetWorker: targetWorker ?? undefined,
         cleanupAbort: () => signal?.removeEventListener('abort', abort)
       }
@@ -143,26 +145,28 @@ export class WorkerThreadRequestQueue<
     // A shared signal is already aborted before its remaining listeners run.
     while (this.queue[0]) {
       const head = this.queue[0]
-      if (head.signal?.aborted) {
+      try {
+        if (head.signal?.aborted) {
+          throw head.signal.reason ?? new Error('Worker request aborted')
+        }
+        if (head.deadlineAt !== undefined && head.deadlineAt <= Date.now()) {
+          throw new Error(this.options.describeTimeout(head.timeoutMs))
+        }
+        if (head.targetWorker && this.host.current !== head.targetWorker) {
+          throw new Error('Worker is not running')
+        }
+        head.beforeDispatch?.()
+        if (this.queue[0] !== head) {
+          return
+        }
+        break
+      } catch (error) {
+        if (this.queue[0] !== head) {
+          return
+        }
         this.queue.shift()
-        this.settle(head, () =>
-          head.reject(head.signal?.reason ?? new Error('Worker request aborted'))
-        )
-        continue
+        this.settle(head, () => head.reject(error))
       }
-      if (head.deadlineAt !== undefined && head.deadlineAt <= Date.now()) {
-        this.queue.shift()
-        this.settle(head, () =>
-          head.reject(new Error(this.options.describeTimeout(head.timeoutMs)))
-        )
-        continue
-      }
-      if (head.targetWorker && this.host.current !== head.targetWorker) {
-        this.queue.shift()
-        this.settle(head, () => head.reject(new Error('Worker is not running')))
-        continue
-      }
-      break
     }
     if (this.queue.length === 0) {
       this.host.scheduleIdleTeardown()

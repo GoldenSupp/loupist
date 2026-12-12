@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { structuredAgentSessionDomainFingerprint } from '../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import { id, type resultSchema } from '../../shared/rpc-contract/aie-execution-params'
 
@@ -29,14 +30,18 @@ export function requireThat(check: unknown, reason: string): asserts check {
   }
 }
 
-export const resultValues = z.record(z.string(), z.union([z.number(), z.string(), z.boolean()]))
+export const resultValues = lazyZodSchema(() =>
+  z.record(z.string(), z.union([z.number(), z.string(), z.boolean()]))
+)
 export type TypedResult = z.infer<typeof resultValues>
-const frame = z.strictObject({
-  type: z.literal('aie.result'),
-  version: z.literal(1),
-  runId: id,
-  result: resultValues
-})
+const frame = lazyZodSchema(() =>
+  z.strictObject({
+    type: z.literal('aie.result'),
+    version: z.literal(1),
+    runId: id,
+    result: resultValues
+  })
+)
 
 export function parseResult(
   schema: z.infer<typeof resultSchema>,

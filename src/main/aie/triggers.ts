@@ -1,44 +1,55 @@
 import { z } from 'zod'
 import { randomUUID } from 'node:crypto'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { id, time } from '../../shared/rpc-contract/aie-execution-params'
 import type { Receipts } from './receipts'
 import { key, owner, requireThat, type Principal } from './contract'
 
-const source = z.strictObject({ source: id, generation: time.positive(), signal: id, version: id })
-const destination = z.strictObject({
-  kind: z.enum(['program', 'notify', 'agent']),
-  targetId: id,
-  targetVersion: id
-})
-export const rule = source
-  .extend({
-    ruleId: id,
-    revision: time.positive(),
-    holdMs: time,
-    suppressMs: time,
-    maxLagMs: time,
-    overlap: z.enum(['skip', 'merge', 'separate']),
-    targets: z.array(destination).min(1).max(16)
+const source = lazyZodSchema(() =>
+  z.strictObject({ source: id, generation: time.positive(), signal: id, version: id })
+)
+const destination = lazyZodSchema(() =>
+  z.strictObject({
+    kind: z.enum(['program', 'notify', 'agent']),
+    targetId: id,
+    targetVersion: id
   })
-  .refine((r) => new Set(r.targets.map((t) => key('target', t))).size === r.targets.length)
-export const signal = source.extend({
-  seq: time.positive(),
-  occurrenceId: id,
-  observedAt: time,
-  active: z.boolean(),
-  delivery: z.enum(['live', 'replay', 'snapshot'])
-})
+)
+export const rule = lazyZodSchema(() =>
+  source
+    .extend({
+      ruleId: id,
+      revision: time.positive(),
+      holdMs: time,
+      suppressMs: time,
+      maxLagMs: time,
+      overlap: z.enum(['skip', 'merge', 'separate']),
+      targets: z.array(destination).min(1).max(16)
+    })
+    .refine((r) => new Set(r.targets.map((t) => key('target', t))).size === r.targets.length)
+)
+export const signal = lazyZodSchema(() =>
+  source.extend({
+    seq: time.positive(),
+    occurrenceId: id,
+    observedAt: time,
+    active: z.boolean(),
+    delivery: z.enum(['live', 'replay', 'snapshot'])
+  })
+)
 export type Rule = z.infer<typeof rule>
 export type Signal = z.infer<typeof signal>
 type Target = z.infer<typeof destination>
-const ruleState = z.strictObject({
-  seq: time,
-  at: time,
-  armed: z.boolean(),
-  since: time.optional(),
-  blocked: z.boolean(),
-  until: time
-})
+const ruleState = lazyZodSchema(() =>
+  z.strictObject({
+    seq: time,
+    at: time,
+    armed: z.boolean(),
+    since: time.optional(),
+    blocked: z.boolean(),
+    until: time
+  })
+)
 type Decision = {
   reason: string
   requestId: string
@@ -247,16 +258,18 @@ export async function evaluate(
   return decisions
 }
 
-export const observation = z.strictObject({
-  version: z.literal(1),
-  runId: id,
-  generation: time.positive(),
-  source: z.enum(['program', 'external', 'manual']),
-  observedAt: time,
-  seq: time.positive(),
-  status: id,
-  resultRef: id.optional()
-})
+export const observation = lazyZodSchema(() =>
+  z.strictObject({
+    version: z.literal(1),
+    runId: id,
+    generation: time.positive(),
+    source: z.enum(['program', 'external', 'manual']),
+    observedAt: time,
+    seq: time.positive(),
+    status: id,
+    resultRef: id.optional()
+  })
+)
 
 // Reports live on their own channel. No handle, stop authority or agent outcome is inferred.
 export function observe(previous: z.infer<typeof observation> | undefined, raw: unknown) {

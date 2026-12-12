@@ -1,6 +1,3 @@
-import { mkdirSync } from 'node:fs'
-import { join } from 'node:path'
-import { hardenExistingSecureFile } from '../../shared/secure-storage/secure-file'
 import type { ExecutionRequest } from '../../shared/rpc-contract/aie-execution-params'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
 import { readCallerStoreInstallationId } from '../runtime/hosts/platform-probe/host-descriptor'
@@ -15,7 +12,7 @@ import {
   requireStructuredSessionHost
 } from '../runtime/rpc/methods/structured-sessions/creation/structured-agent-session-gate'
 import { key, owner, requireThat } from './contract'
-import { Receipts } from './receipts'
+import { profileReceipts } from './receipt-client'
 import { execute, type ExecutionHost } from './invocation'
 import { verifyTurn } from './turns'
 
@@ -98,7 +95,9 @@ export async function executeNative(ctx: RpcContext, request: ExecutionRequest) 
     callerKey: identity
   }
   const callerKey = `aie:${key('operation', owner(principal))}`
+  const receipts = profileReceipts(directory)
   const check = () => {
+    receipts.check()
     requireThat(
       caller(ctx) === identity &&
         directory === ctx.runtime.requireStore().getProfileStorageDirectory?.() &&
@@ -134,7 +133,7 @@ export async function executeNative(ctx: RpcContext, request: ExecutionRequest) 
       check()
       return (await (await host.journalReads(sessionId)).cursor()).epoch
     },
-    submit: async ({ chat }, body, admitting) => {
+    submit: async ({ chat }, body, admitting, beforeRun) => {
       const result = await sendAgentTurn({
         kind: 'structured-session',
         host,
@@ -147,7 +146,7 @@ export async function executeNative(ctx: RpcContext, request: ExecutionRequest) 
           expectedRuntimeFence: chat.fence,
           expectedEpoch: chat.epoch,
           delivery: 'queue',
-          beforeRun: admitting,
+          beforeRun,
           admitting
         }
       })
@@ -216,42 +215,44 @@ export async function executeNative(ctx: RpcContext, request: ExecutionRequest) 
           { signal: ctx.signal }
         )
         const evidence = await verifyTurn(run, observed)
-        const work = await host.currentWork(sessionId, { signal: ctx.signal })
-        const active = work?.activeTurn()
-        const cursor = session.journal.cursor()
-        requireThat(
-          supported() &&
-            session.child === child &&
-            child.phase === 'ready' &&
-            !child.close &&
-            !child.outcomeLost &&
-            work?.allowsObservation() &&
-            work.liveFence === fence &&
-            !work.hasActionablePrompt() &&
-            active?.turnId === turnId &&
-            active.item.itemId === itemId &&
-            !active.item.recovered &&
-            cursor.epoch === chat.epoch &&
-            cursor.sequence === observed.journal.cursor.sequence &&
-            work.cursor.epoch === cursor.epoch &&
-            work.cursor.sequence === cursor.sequence,
-          'not_cancellable'
-        )
-        reserve(evidence)
+        const verifyActive = (work: Awaited<ReturnType<typeof host.currentWork>>) => {
+          const active = work?.activeTurn()
+          const cursor = session.journal.cursor()
+          requireThat(
+            supported() &&
+              check().fence === fence &&
+              (!run.contract || Date.now() < run.contract.deadline) &&
+              session.child === child &&
+              child.phase === 'ready' &&
+              !child.close &&
+              !child.outcomeLost &&
+              work?.allowsObservation() &&
+              work.liveFence === fence &&
+              !work.hasActionablePrompt() &&
+              active?.turnId === turnId &&
+              active.item.itemId === itemId &&
+              !active.item.recovered &&
+              cursor.epoch === chat.epoch &&
+              cursor.sequence === observed.journal.cursor.sequence &&
+              work.cursor.epoch === cursor.epoch &&
+              work.cursor.sequence === cursor.sequence,
+            'not_cancellable'
+          )
+        }
+        verifyActive(await host.currentWork(sessionId, { signal: ctx.signal }))
+        await reserve(evidence)
+        try {
+          requireThat((await host.conversation(sessionId)) === session, 'not_cancellable')
+          verifyActive(await host.currentWork(sessionId, { signal: ctx.signal }))
+        } catch {
+          // The stop is durable but we have not called the adapter.
+          return 'refused'
+        }
         const outcome = await host.mutations.interruptTurn(sessionId, host.currentWork, turnId)
         requireThat(!outcome.cancelled || outcome.turnId === turnId, 'unverified')
         return outcome.cancelled ? 'requested' : 'refused'
       })
     }
   }
-  const base = join(directory, 'aie')
-  mkdirSync(base, { recursive: true, mode: 0o700 })
-  const path = join(base, 'execution-v1.sqlite')
-  const receipts = new Receipts(path)
-  try {
-    hardenExistingSecureFile(path)
-    return await execute(port, receipts, request)
-  } finally {
-    receipts.close()
-  }
+  return execute(port, receipts, request, ctx.signal)
 }
