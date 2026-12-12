@@ -1,6 +1,6 @@
 # Contributing to Loupist
 
-Loupist is a local fork of [Orca](https://github.com/stablyai/orca). Preserve its [MIT license](../LICENSE) and attribution. The upstream remote supplies history only. No fork publication target is configured.
+Loupist is a desktop fork of [Orca](https://github.com/stablyai/orca). Preserve its [MIT license](../LICENSE) and attribution. The upstream remote supplies history only.
 
 Keep vulnerabilities private. Confirm the reporting channel with the fork maintainer. [SECURITY.md](SECURITY.md) describes the upstream policy.
 
@@ -29,10 +29,10 @@ Put project-owned types in `.ts` files. `.d.ts` is reserved for ambient shims (e
 
 ## Local Checks
 
-Choose the base for this topic. For a stacked branch use its parent branch or the assigned starting SHA. The following Bash example assumes the topic started on `aie-desktop-base`. Replace that ref as needed. Compare the printed merge base to the expected commit before continuing.
+Set `topic_base` to the branch or commit your work started from. For a stacked branch, use its parent branch. Compare the printed merge base to the expected commit before continuing.
 
 ```bash
-base=$(git merge-base aie-desktop-base HEAD) && echo "$base"
+base=$(git merge-base "${topic_base:?}" HEAD) && echo "$base"
 ```
 
 If the commit matches, review the scope and run the gate once before handoff.
@@ -75,7 +75,7 @@ cargo test --manifest-path crates/aie-knowledge/Cargo.toml --locked
 
 ## Pull Requests
 
-Keep reviews local until the destination and action are authorized. Include the base, head, checks and outstanding gaps.
+Include the base, head, checks and outstanding gaps.
 
 Fill in every section of [`.github/pull_request_template.md`](pull_request_template.md): an ELI5, what changed and why, a linked issue (required for outside contributors), a before and after (screenshots or videos) for any UI or behavior change (only if there is truly no visual or interaction change, write exactly `N/A` and briefly say why), how you tested it, the risk, its performance impact (one line such as `None, because …` is fine when nothing gets slower or heavier), and under Review a short summary from your AI coding agent covering cross-platform, SSH/remote, agent and integration compatibility, performance, UI quality, and security. Keep each PR small and focused on one topic.
 

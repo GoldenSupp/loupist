@@ -1,8 +1,8 @@
 # Loupist
 
-Loupist is a local desktop fork of Orca. Keep upstream credit, license notices and compatibility identifiers intact. Treat `upstream` as read-only history. There is no default publication target. Keep work local unless a destination and action are explicitly authorized.
+Loupist is a desktop fork of Orca. Keep upstream credit, license notices and compatibility identifiers intact. Treat `upstream` as read-only history.
 
-Check `git status -sb` and `git rev-parse HEAD` against the assigned worktree and base. Parallel branches may have different starting commits and files. Read any nested `AGENTS.md` files that apply before editing.
+Check the current worktree and base before editing. Read any applicable nested `AGENTS.md` files.
 
 # Never steal focus
 
@@ -29,8 +29,8 @@ All UI work — layout, color, typography, spacing, component selection, UX beha
 - Never steal monitor focus or reveal test windows: no `show()`, `showInactive()`, `bringToFront()`, `app.focus()`, or OS activation. Use CDP screenshots of hidden renderers.
 - Keep native-focus and visible-window tests paused on the user's desktop; run them on an isolated display or CI.
 - Rebuild modified launch-policy code before running an app (stale build wrappers are not safe).
-- [Loupist launch gates](src/shared/app-lifecycle/identity/aie-product.json) currently disable native launch, global CLI registration, updates, hosted services and the mobile companion. Keep profiles, sockets and credentials isolated from Orca and other Loupist installs. Use only disposable test profiles and synthetic data. Never assume a relay or phone is available. See the [local Mac checks and hidden QA guide](docs/agents-md-refs/mac-local-desktop.md).
-- Defer native checks while launch is blocked. Once permitted, use the `$electron` skill and Playwright CDP for rendered Loupist UI checks. Do not use computer-use for UI validation.
+- The [Loupist product configuration](src/shared/app-lifecycle/identity/aie-product.json) disables standard native launch, global CLI registration, updates, hosted services and the mobile companion. Use disposable test profiles and synthetic data. Keep test sockets and credentials separate from personal profiles, Orca and other Loupist installs.
+- Use the `$electron` skill and Playwright CDP for rendered Loupist UI checks. Do not use computer-use for UI validation.
 - Rendered UI E2E checks need an explicit, reproducible viewport and state.
 - Screenshot presentational components without Electron: `pnpm fixtures:shot <id>` ([fixtures](docs/agents-md-refs/component-fixtures.md)).
 - Screenshots/GIFs: dev build with seeded data, fixtures or mockups only; never real data.

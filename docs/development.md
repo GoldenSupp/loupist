@@ -32,9 +32,9 @@ For checks that need the mobile workspace, re-run `pnpm -C mobile install --froz
 
 ## Launch and Isolation
 
-The [product configuration](../src/shared/app-lifecycle/identity/aie-product.json) disables native launch, global CLI registration, hosted services, updates and the mobile companion. `pnpm dev`, `pnpm start`, fresh profiles and profile seeding are gated. Background mode does not bypass these checks.
+The [product configuration](../src/shared/app-lifecycle/identity/aie-product.json) disables standard native launch, global CLI registration, hosted services, updates and the mobile companion. `pnpm dev`, `pnpm start`, fresh profiles and profile seeding are gated. Background mode does not bypass these checks.
 
-Keep Loupist's `loupist-aie` identity and state separate from Orca and other installs. Never reuse real profiles, sessions, credentials or runtime endpoints. Use [headless component fixtures](agents-md-refs/component-fixtures.md) with synthetic data. Defer native validation until permitted under [AGENTS.md](../AGENTS.md). The [windowless smoke fixture](../config/scripts/development/aie-smoke/README.md) requires separate approval and an isolated offline guest.
+Keep Loupist's `loupist-aie` identity and state separate from Orca and other installs. Never reuse real profiles, sessions, credentials or runtime endpoints. Use [headless component fixtures](agents-md-refs/component-fixtures.md) with synthetic data. Follow the [background UI testing rules](../AGENTS.md#electron-ui-validation). The [windowless smoke fixture](../config/scripts/development/aie-smoke/README.md) has its own isolated guest requirements.
 
 ## Installs and Builds
 
