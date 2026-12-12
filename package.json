@@ -4,6 +4,7 @@
   "private": true,
   "description": "Next-gen IDE for parallel agentic development",
   "homepage": "https://github.com/stablyai/orca",
+  "license": "MIT",
   "author": "stablyai",
   "bin": {
     "loupist-aie": "./out/cli/index.js",

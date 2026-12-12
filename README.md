@@ -337,4 +337,6 @@ Windows code signing sponsored/provided by [SignPath.io](https://signpath.io), c
 
 ## License
 
+Loupist is a fork of Orca. The [MIT License](LICENSE) covers the new Loupist application source and Loupist-authored code in official plugins and the SDK. See the [Loupist notice](resources/licenses/loupist/NOTICE.md) for third-party materials, branding, World and Lens content, external data and historical releases.
+
 Orca is free and open source under the [MIT License](LICENSE).
