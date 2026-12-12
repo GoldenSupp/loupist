@@ -180,7 +180,9 @@ export function buildMobileSessionGroupProjection(
   const order: VisibleTabRef[] = []
   const tabGroups: RuntimeMobileSessionTabGroup[] = []
   for (const group of getOrderedTabGroups(groups, inputs.tabGroupLayout)) {
-    const groupTabs = inputs.unifiedTabs.filter((tab) => tab.groupId === group.id)
+    const groupTabs = inputs.unifiedTabs.filter(
+      (tab) => tab.groupId === group.id && tab.contentType !== 'investment'
+    )
     const visibleOrder = getGroupVisibleTabOrder(
       group,
       groupTabs,

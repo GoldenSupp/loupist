@@ -1,4 +1,6 @@
-import { useCallback, useMemo, useState } from 'react'
+import { PaneCard } from './panel/PaneCard'
+import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
+import { Suspense, useCallback, useMemo, useState } from 'react'
 import { useDroppable } from '@dnd-kit/core'
 import { useAppStore } from '../../store/index'
 import type { AppState } from '../../store/types'
@@ -32,6 +34,8 @@ import { useIsQuickCommandEditorOpen } from '../tab-bar/quick-commands/quick-com
 import { captureWorkspaceEmptiedReaction } from '../../lib/workspace/tabs/close/workspace-emptied-reaction'
 import { isFocusKeepingPress } from '@/lib/overlay-interaction/focus-keeping-press'
 import { dispatchWorkspaceTabCommand } from '@/lib/workspace/tabs/workspace-tab-commands'
+
+const InvestmentPane = lazyWithRetry(() => import('../investment/InvestmentPane'))
 
 const EMPTY_GROUPS: readonly TabGroup[] = []
 const EMPTY_UNIFIED_TABS: readonly Tab[] = []
@@ -280,8 +284,23 @@ export default function TabGroupPanel({
             data-active-content-type={activeTabContentType ?? undefined}
           />
         ) : null}
+        {isVisible && activeTabContentType === 'investment' && activeTabEntityId && (
+          <div className="absolute inset-0 flex min-h-0 min-w-0">
+            <PaneCard>
+              <Suspense fallback={null}>
+                <InvestmentPane
+                  key={activeTabId}
+                  workspaceId={worktreeId}
+                  entityId={activeTabEntityId}
+                  isFocused={isFocused}
+                />
+              </Suspense>
+            </PaneCard>
+          </div>
+        )}
         {activeTabId &&
           activeTabEntityId &&
+          activeTabContentType !== 'investment' &&
           activeTabContentType &&
           toVisibleTabType(activeTabContentType) === 'editor' && (
             <TabGroupEditorSlot

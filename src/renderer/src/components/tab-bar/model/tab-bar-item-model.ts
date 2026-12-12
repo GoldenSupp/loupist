@@ -41,6 +41,7 @@ export type TabBarItem =
       data: BrowserWorkspace & { tabId?: string }
     }
   | { type: 'simulator'; id: string; unifiedTabId: string; isPinned: boolean; data: Tab }
+  | { type: 'investment'; id: string; unifiedTabId: string; isPinned: boolean; data: Tab }
   /** A bot group's room, drawn from its unified tab alone like the simulator. */
   | { type: 'room'; id: string; unifiedTabId: string; isPinned: boolean; data: Tab }
   | {
@@ -98,7 +99,7 @@ export function buildOrderedTabItems({
   editorFileIds,
   browserTabIds,
   simulatorTabIds,
-  roomTabIds = [],
+  otherRecordlessIds = [],
   agentSessionTabIds,
   terminalMap,
   editorMap,
@@ -111,7 +112,7 @@ export function buildOrderedTabItems({
   editorFileIds: string[]
   browserTabIds: string[]
   simulatorTabIds: string[]
-  roomTabIds?: string[]
+  otherRecordlessIds?: string[]
   agentSessionTabIds: string[]
   terminalMap: Map<string, TerminalTab & { unifiedTabId?: string }>
   editorMap: Map<string, OpenFile & { tabId?: string }>
@@ -124,7 +125,7 @@ export function buildOrderedTabItems({
     terminalIds,
     editorFileIds,
     browserTabIds,
-    [...simulatorTabIds, ...roomTabIds],
+    [...simulatorTabIds, ...otherRecordlessIds],
     agentSessionTabIds
   )
   const items: TabBarItem[] = []
@@ -166,7 +167,11 @@ export function buildOrderedTabItems({
       continue
     }
     const recordless = unifiedTabByVisibleId.get(id)
-    if (recordless?.contentType === 'simulator' || recordless?.contentType === 'room') {
+    if (
+      recordless?.contentType === 'simulator' ||
+      recordless?.contentType === 'room' ||
+      recordless?.contentType === 'investment'
+    ) {
       items.push({
         type: recordless.contentType,
         id,

@@ -27,6 +27,7 @@ export type TabContentType =
   | 'simulator'
   /** A bot group's room; its entity is the group id. */
   | 'room'
+  | 'investment'
 
 export type WorkspaceVisibleTabType =
   | 'terminal'
@@ -55,6 +56,7 @@ export const TAB_CONTENT_TRAITS: Record<
   'agent-session': { renderableWithoutRecord: true, visibleType: 'agent-session' },
   browser: { renderableWithoutRecord: false, visibleType: 'browser' },
   simulator: { renderableWithoutRecord: true, visibleType: 'simulator' },
+  investment: { renderableWithoutRecord: true, visibleType: 'editor' },
   // A room is a chat surface, shown where an agent chat is.
   room: { renderableWithoutRecord: true, visibleType: 'agent-session' }
 }
