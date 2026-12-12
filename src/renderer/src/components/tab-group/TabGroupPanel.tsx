@@ -1,6 +1,7 @@
 import { PaneCard } from './panel/PaneCard'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
-import { Suspense, useCallback, useMemo, useState } from 'react'
+import { PortfolioSource } from '../investment/portfolio-source'
+import { Suspense, useCallback, useContext, useMemo, useState } from 'react'
 import { useDroppable } from '@dnd-kit/core'
 import { useAppStore } from '../../store/index'
 import type { AppState } from '../../store/types'
@@ -145,6 +146,7 @@ export default function TabGroupPanel({
   isTabDragActive?: boolean
   hoveredTabInsertion?: HoveredTabInsertion | null
 }): React.JSX.Element {
+  const portfolio = useContext(PortfolioSource)
   const [selectBodyState] = useState(createTabGroupBodyStateSelector)
   const {
     activeTabId,
@@ -290,6 +292,7 @@ export default function TabGroupPanel({
               <Suspense fallback={null}>
                 <InvestmentPane
                   key={activeTabId}
+                  portfolio={isFocused && portfolio?.paneTabId === activeTabId ? portfolio : null}
                   workspaceId={worktreeId}
                   entityId={activeTabEntityId}
                   isFocused={isFocused}

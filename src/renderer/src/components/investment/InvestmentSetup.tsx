@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { ChevronRight, MessagesSquare, PencilLine } from 'lucide-react'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { Button } from '../ui/button'
 import { Checkbox } from '../ui/checkbox'
 import { ExternalSources } from './ExternalSources'
@@ -151,6 +152,7 @@ function DesignEditor({ model, draft }: { model: InvestmentModel; draft: Design 
   }
   const session = sessions.find((item) => item.id === id)
   const stale = review && review.revision !== history.length
+  const preview = () => actions.review(id)
   const edit = (patch: Partial<Configuration>) =>
     actions.edit(id, { proposal: { ...proposal, ...patch } })
   function defer() {
@@ -170,15 +172,17 @@ function DesignEditor({ model, draft }: { model: InvestmentModel; draft: Design 
     <section
       className="space-y-5"
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && !event.defaultPrevented && !event.nativeEvent.isComposing) {
+        if (event.key === 'Escape' && !event.defaultPrevented && !isImeOwnedKeyboardEvent(event)) {
           event.preventDefault()
           event.stopPropagation()
-          back()
+          if (!event.repeat) {
+            back()
+          }
         }
       }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-medium">
+        <h2 data-review-focus={review ? '' : undefined} tabIndex={-1} className="font-medium">
           {review
             ? t('investment.preview', 'Preview changes')
             : t('investment.design', 'Design investment views')}
@@ -386,7 +390,7 @@ function DesignEditor({ model, draft }: { model: InvestmentModel; draft: Design 
             <Button size="sm" variant="ghost" onClick={() => actions.discard(id)}>
               {t('investment.discard', 'Discard draft')}
             </Button>
-            <Button size="sm" disabled={!canReview(proposal)} onClick={() => actions.review(id)}>
+            <Button data-review-focus size="sm" disabled={!canReview(proposal)} onClick={preview}>
               {t('investment.preview', 'Preview changes')}
             </Button>
           </div>

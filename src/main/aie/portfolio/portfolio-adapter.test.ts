@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import type { PortfolioScope } from '../../../shared/portfolio/portfolio'
+import { createConversationPortfolio } from './conversation-portfolio'
 import { createPortfolioAdapter, type PortfolioAuthority } from './portfolio-adapter'
 
 function authority(change: Partial<PortfolioScope> = {}) {
@@ -241,4 +242,41 @@ it('rejects a delta marked as a full snapshot even on a contiguous stream', () =
     send({ ...delta, baseRevision: 3, revision: 4, object: snapshot(4, 110).object }, false)
   ).toBe('applied')
   expect(read()).toMatchObject({ status: 'ready', positions: [] })
+})
+
+it('binds approval to the latest delivery in the same active conversation and pane', () => {
+  const { active } = authority({ origin: 'conversation', accountId: null })
+  let paneTabId = 'portfolio'
+  const host = createConversationPortfolio(
+    active.grant,
+    () => ({ ...active, paneTabId, sessionTabId: 'chat' }),
+    () => 120
+  )!
+  const statement = {
+    object: { sourceId: 'feed', objectId: 'one', revision: 'one', representation: 'text' },
+    baseRevision: 0,
+    observedUs: 100,
+    intent: 'current',
+    text: 'I hold two shares',
+    holdings: [lot]
+  } as const
+  const delayed = host.begin()
+  host.begin()(statement)
+  const first = host.source.getSnapshot()!.proposal!
+  host.begin()(statement)
+  const second = host.source.getSnapshot()!.proposal!
+  delayed({ ...statement, text: 'Late response' })
+  first.decide('confirm')
+  expect(host.source.getSnapshot()?.proposal).toBe(second)
+  expect(host.source.getSnapshot()?.view.positions).toEqual([])
+  second.decide('confirm')
+  expect(
+    host.source.getSnapshot()?.view.positions.map(({ holding }) => holding.quantity.value)
+  ).toEqual(['2.00'])
+  host.begin()({ ...statement, baseRevision: 1, object: { ...statement.object, revision: 'two' } })
+  const correction = host.source.getSnapshot()!.proposal!
+  paneTabId = 'replacement'
+  correction.decide('confirm')
+  paneTabId = 'portfolio'
+  expect(host.source.getSnapshot()).toBeNull()
 })

@@ -72,6 +72,7 @@ function Surface({
   const t = useTranslate()
   const model = useInvestment(scope)
   const section = useRef<HTMLElement>(null)
+  const wasReviewing = useRef(false)
   const { workspace, actions, current } = model
   const title =
     view === 'custom' && current?.custom.enabled ? current.customName : viewLabels(t)[view]
@@ -84,7 +85,17 @@ function Surface({
       : 'read'
   useLayoutEffect(() => {
     const node = section.current
-    if (isFocused && node && !node.contains(document.activeElement)) {
+    const reviewing = stage === 'review'
+    const reviewChanged = stage !== 'read' && reviewing !== wasReviewing.current
+    wasReviewing.current = reviewing
+    if (!isFocused || !node || (!reviewChanged && node.contains(document.activeElement))) {
+      return
+    }
+    const target =
+      reviewing || reviewChanged ? node.querySelector<HTMLElement>('[data-review-focus]') : null
+    if (target) {
+      target.focus()
+    } else {
       node.focus({ preventScroll: true })
     }
   }, [isFocused, stage])

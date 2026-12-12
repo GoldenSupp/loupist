@@ -1,13 +1,15 @@
 import { shallow } from 'zustand/vanilla/shallow'
 import { isAgentSessionId } from '../../../../shared/agent-session/identity/agent-session-id'
 import { isStructuredTab } from '../../../../shared/agent-session/view/structured-agent-session-tab'
+import type { ConversationPortfolio } from '../../../../shared/portfolio/conversation'
 import type { PortfolioScope, PortfolioView } from '../../../../shared/portfolio/portfolio'
 import type { Tab } from '../../../../shared/workspace-layout/tab-groups/tab-types'
 import { investmentSessionTabs, type SessionScope } from './investment-sessions'
 import { workspaceKey } from './investment-state'
 
 // The host supplies an independently resolved scope and a public source label, and aborts on retarget or revocation.
-export type PortfolioInput = Readonly<{
+export type PortfolioInput = PortfolioReport | ConversationPortfolio
+export type PortfolioReport = Readonly<{
   current: PortfolioScope
   agent: NonNullable<Tab['agentSessionAgent']>
   sourceLabel: string
@@ -18,15 +20,25 @@ export type PortfolioInput = Readonly<{
 export function canDisplayPortfolio(
   state: Parameters<typeof investmentSessionTabs>[0],
   scope: SessionScope,
-  input: PortfolioInput
+  input: PortfolioReport
 ): boolean {
-  const { current, view, signal, agent } = input
+  const { current, view } = input
+  return (
+    view?.status === 'ready' &&
+    !!view.head &&
+    view.head.object.sourceId === current.sourceId &&
+    shallow(current, view.scope) &&
+    ownsPortfolioSession(state, scope, input)
+  )
+}
+
+export function ownsPortfolioSession(
+  state: Parameters<typeof investmentSessionTabs>[0],
+  scope: SessionScope,
+  { current, signal, agent }: Pick<PortfolioReport, 'current' | 'signal' | 'agent'>
+): boolean {
   if (
     signal.aborted ||
-    view?.status !== 'ready' ||
-    !view.head ||
-    view.head.object.sourceId !== current.sourceId ||
-    !shallow(current, view.scope) ||
     workspaceKey(scope) !== workspaceKey(current) ||
     !isAgentSessionId(current.sessionId) ||
     !investmentSessionTabs(state, scope).some((tab) => tab.entityId === current.sessionId)

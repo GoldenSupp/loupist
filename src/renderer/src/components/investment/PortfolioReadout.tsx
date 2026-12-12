@@ -1,10 +1,12 @@
-import { useSyncExternalStore } from 'react'
+import { useRef, useSyncExternalStore } from 'react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import type { Holding, PortfolioView } from '../../../../shared/portfolio/portfolio'
 import { Badge } from '../ui/badge'
 import type { InvestmentModel } from './investment-context'
-import { canDisplayPortfolio, type PortfolioInput } from './portfolio-input'
+import { ConversationHolding, useConversationHolding } from './ConversationHolding'
+import type { ConversationPortfolio } from '../../../../shared/portfolio/conversation'
+import { canDisplayPortfolio, type PortfolioInput, type PortfolioReport } from './portfolio-input'
 
 export function PortfolioReadout({
   input,
@@ -12,6 +14,87 @@ export function PortfolioReadout({
   target
 }: {
   input?: PortfolioInput | null
+  model: InvestmentModel
+  target: string | null
+}) {
+  return input && 'getSnapshot' in input ? (
+    <ConversationReadout key={input.current.grantId} source={input} model={model} target={target} />
+  ) : (
+    <Report input={input} model={model} target={target} />
+  )
+}
+
+function ConversationReadout({
+  source,
+  model,
+  target
+}: {
+  source: ConversationPortfolio
+  model: InvestmentModel
+  target: string | null
+}) {
+  const t = useTranslate()
+  const status = useRef<HTMLParagraphElement>(null)
+  const result = useConversationHolding(model, source, target)
+  const session = model.sessions.find((item) => item.id === source.current.sessionId)
+  if (!result || !session) {
+    return <Report model={model} target={target} />
+  }
+  const { view, proposal, outcome, decide } = result
+  const input: PortfolioReport = {
+    current: source.current,
+    agent: source.agent,
+    signal: source.signal,
+    sourceLabel: '',
+    view
+  }
+  return (
+    <>
+      {view.head && <Report model={model} target={target} input={input} />}
+      <p
+        ref={status}
+        role="status"
+        tabIndex={-1}
+        className="text-settings-detail text-muted-foreground"
+      >
+        {outcome === 'confirmed'
+          ? t('investment.holdingConfirmed', 'Holding updated in this window.')
+          : outcome === 'discarded'
+            ? t('investment.holdingDiscarded', 'Holding discarded.')
+            : outcome === 'rejected'
+              ? t(
+                  'investment.holdingRejected',
+                  'Could not apply this holding. Request a new review.'
+                )
+              : !view.head && !proposal
+                ? t('investment.holdingWaiting', 'No current holding to review.')
+                : null}
+      </p>
+      {proposal && (
+        <ConversationHolding
+          key={proposal.sequence}
+          proposal={proposal}
+          status={status}
+          decide={(action) => {
+            decide(action)
+            status.current?.focus()
+          }}
+          label={session.label}
+          replacing={view.positions.findIndex(
+            ({ holding }) => holding.positionId === proposal.statement.holdings[0].positionId
+          )}
+        />
+      )}
+    </>
+  )
+}
+
+function Report({
+  input,
+  model,
+  target
+}: {
+  input?: PortfolioReport | null
   model: InvestmentModel
   target: string | null
 }) {
@@ -131,13 +214,13 @@ export function PortfolioReadout({
                     <dt className="text-xs text-muted-foreground">
                       {holding.isCash === true
                         ? t('investment.cashBalance', 'Cash balance')
-                        : t('investment.quantity', 'Quantity')}
+                        : holding.isCash === false
+                          ? t('investment.nonCashQuantity', 'Non-cash quantity')
+                          : t('investment.quantity', 'Quantity')}
                     </dt>
                     <dd>
                       <p className="tabular-nums">
-                        <bdi>
-                          {holding.quantity.value} {holding.unit}
-                        </bdi>
+                        <bdi dir="ltr">{holding.quantity.value}</bdi> <bdi>{holding.unit}</bdi>
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {asOf(observation.observedUs)}
