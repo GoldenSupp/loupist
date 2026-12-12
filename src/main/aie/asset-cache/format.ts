@@ -1,7 +1,7 @@
 import type Database from '../../sqlite/sync-database'
 import type { SqliteRow } from '../../sqlite/sqlite-statement'
 import { checkFormat, initializeFormat } from '../sqlite-format'
-import { freshMs, missMs, revision } from './evidence'
+import { freshMs, missMs, revision } from './revision'
 import { normalizeAssetQuery } from './openfigi'
 import type { Stored } from './store'
 

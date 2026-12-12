@@ -1,5 +1,5 @@
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
-import { ORCAD_WINDOWS_REGISTRY_FILENAME } from '../../shared/remote-runtime/orcad-distribution/orcad-artifacts'
+import { ORCAD_WINDOWS_REGISTRY_FILENAME } from '../../shared/remote-runtime/orcad-distribution/orcad-windows-addon-names'
 import { isBunCompiledExecutable } from '../../shared/runtime/bun-compiled-executable'
 import {
   installSiblingDir,
