@@ -1,7 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { hardenExistingSecureFile } from '../../shared/secure-storage/secure-file'
-import { structuredAgentSessionPayloadFingerprint } from '../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import type { ExecutionRequest } from '../../shared/rpc-contract/aie-execution-params'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
 import { readCallerStoreInstallationId } from '../runtime/hosts/platform-probe/host-descriptor'
@@ -18,6 +17,7 @@ import {
 import { key, owner, requireThat } from './contract'
 import { Receipts } from './receipts'
 import { execute, type ExecutionHost } from './invocation'
+import { verifyTurn } from './turns'
 
 function caller(ctx: RpcContext) {
   ctx.signal?.throwIfAborted()
@@ -186,25 +186,62 @@ export async function executeNative(ctx: RpcContext, request: ExecutionRequest) 
       await watchAgentSend(host, chat, callerKey, timeoutMs, ctx.signal)
       check()
     },
-    cancel: async (run, turnId, operationId) => {
-      const fence = check().fence
-      requireThat(fence === run.binding?.fence, 'stale')
-      await host.cancel(
-        { callerKey },
-        {
-          turnId,
-          envelope: {
-            sessionId,
-            clientOperationId: operationId,
-            expectedRuntimeFence: fence,
-            payloadFingerprint: structuredAgentSessionPayloadFingerprint({
-              method: 'agentSession.cancel',
-              sessionId,
-              fields: { turnId }
-            })
-          }
-        }
+    interrupt: async (run, reserve) => {
+      const { chat, binding } = run
+      const { turnId, itemId, fence } = binding
+      // Chat Stop also withdraws unrelated input and retires the child.
+      const supported = () =>
+        host.mutations?.supportsTurnInterrupt?.(sessionId) &&
+        typeof host.mutations.interruptTurn === 'function' &&
+        host.hasSession(sessionId)
+      requireThat(supported(), 'not_cancellable')
+      const session = await host.conversation(sessionId)
+      const child = session.child
+      requireThat(
+        child && child.phase === 'ready' && !child.close && child.fence === fence,
+        'not_cancellable'
       )
+      return host.serialize(sessionId, async () => {
+        requireThat(
+          supported() &&
+            (await host.conversation(sessionId)) === session &&
+            check().fence === fence &&
+            !(await admissionFence(store, chat, callerKey, ctx.signal)),
+          'not_cancellable'
+        )
+        const observed = await observeStructuredSend(
+          { journalReads: async () => session.journal.reads, currentWork: host.currentWork },
+          { sessionId, clientMessageId: chat.operationId },
+          { throughAnchoredTurns: true, withoutToolOutput: true },
+          { signal: ctx.signal }
+        )
+        const evidence = await verifyTurn(run, observed)
+        const work = await host.currentWork(sessionId, { signal: ctx.signal })
+        const active = work?.activeTurn()
+        const cursor = session.journal.cursor()
+        requireThat(
+          supported() &&
+            session.child === child &&
+            child.phase === 'ready' &&
+            !child.close &&
+            !child.outcomeLost &&
+            work?.allowsObservation() &&
+            work.liveFence === fence &&
+            !work.hasActionablePrompt() &&
+            active?.turnId === turnId &&
+            active.item.itemId === itemId &&
+            !active.item.recovered &&
+            cursor.epoch === chat.epoch &&
+            cursor.sequence === observed.journal.cursor.sequence &&
+            work.cursor.epoch === cursor.epoch &&
+            work.cursor.sequence === cursor.sequence,
+          'not_cancellable'
+        )
+        reserve(evidence)
+        const outcome = await host.mutations.interruptTurn(sessionId, host.currentWork, turnId)
+        requireThat(!outcome.cancelled || outcome.turnId === turnId, 'unverified')
+        return outcome.cancelled ? 'requested' : 'refused'
+      })
     }
   }
   const base = join(directory, 'aie')

@@ -123,8 +123,6 @@ export async function evaluate(
     const st: z.infer<typeof ruleState> = row
       ? ruleState.parse(JSON.parse(String(row.state)))
       : { seq: 0, at: 0, armed: true, blocked: false, until: 0 }
-    const now = host.now()
-    const occurrence = (target: Target) => key('activation', rk, s.occurrenceId, target)
     function commit(rows: Decision[]) {
       db.prepare(
         'INSERT INTO rule_state VALUES(?,?) ON CONFLICT(rule) DO UPDATE SET state=excluded.state'
@@ -140,11 +138,30 @@ export async function evaluate(
       }
       return rows
     }
+    const lookup = db.prepare('SELECT run FROM occurrences WHERE request=? AND rule=?')
+    const attempts = r.targets.map((target) => {
+      const requestId = key('activation', rk, s.occurrenceId, target)
+      return { target, requestId, prior: lookup.get(requestId, rk) }
+    })
     const retire = (reason: string) =>
-      commit(r.targets.map((target) => ({ reason, requestId: occurrence(target) })))
-    if (s.seq <= st.seq) {
-      return retire('duplicate')
+      commit(attempts.map(({ requestId }) => ({ reason, requestId })))
+    if (s.seq <= st.seq || attempts.some(({ prior }) => prior)) {
+      // A redelivery can occupy a new sequence but supplies no new signal or snapshot.
+      if (s.seq > st.seq) {
+        st.blocked ||= s.seq !== st.seq + 1
+        st.seq = s.seq
+      }
+      return commit(
+        attempts.map(({ target, requestId, prior }) => ({
+          requestId,
+          reason: 'duplicate',
+          ...(typeof prior?.run === 'string' && host.active(p, r, target)
+            ? { runId: prior.run }
+            : {})
+        }))
+      )
     }
+    const now = host.now()
     const gap = st.seq + 1 !== s.seq || st.blocked
     const lag = s.observedAt < st.at || s.observedAt > now || now - s.observedAt > r.maxLagMs
     if ((gap && s.delivery !== 'snapshot') || lag) {
@@ -173,17 +190,8 @@ export async function evaluate(
     st.armed = false
     const suppressed = st.at < st.until
     let fresh = false
-    const rows = r.targets.map((target) => {
-      const requestId = occurrence(target)
+    const rows = attempts.map(({ target, requestId }) => {
       const base = { requestId, target }
-      const old = db.prepare('SELECT run FROM occurrences WHERE request=?').get(requestId)
-      if (old) {
-        return {
-          ...base,
-          reason: 'duplicate',
-          runId: typeof old.run === 'string' ? old.run : undefined
-        }
-      }
       if (!host.active(p, r, target) || !host[target.kind]) {
         return { ...base, reason: 'denied' }
       }

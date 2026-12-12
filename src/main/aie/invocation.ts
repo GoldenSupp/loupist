@@ -18,7 +18,10 @@ export type ExecutionHost = {
   ): Promise<'unknown' | 'queued' | 'submitted' | 'failed'>
   observe(run: Run): Promise<TurnObservation | null>
   wait(run: Run, timeoutMs: number): Promise<void>
-  cancel(run: Run, turnId: string, operationId: string): Promise<void>
+  interrupt?(
+    run: Run & { binding: NonNullable<Run['binding']> },
+    reserve: (evidence: Evidence) => void
+  ): Promise<'requested' | 'refused'>
 }
 
 function pending(run: Run) {
@@ -42,7 +45,8 @@ function summary(run: Run) {
     sessionId: run.chat.sessionId,
     status,
     revision,
-    claimed: !!claimed
+    claimed: !!claimed,
+    ...(run.stop?.refused ? { stopRefused: true } : {})
   }
 }
 
@@ -132,6 +136,47 @@ export async function execute(host: ExecutionHost, store: Receipts, request: Exe
     return invoke(request)
   }
   const original = read(request)
+  if (request.action === 'cancel' && !original.stop) {
+    const { binding } = original
+    requireThat(
+      host.interrupt &&
+        original.status === 'running' &&
+        original.revision === request.revision &&
+        binding &&
+        binding.fence === access(original).fence,
+      'not_cancellable'
+    )
+    const operationId = mintAgentSessionOperationId(Date.now())
+    const outcome = await host.interrupt({ ...original, binding }, (evidence) => {
+      // Commit on the host's conversation lane immediately before the turn-only handoff.
+      store.transaction(() => {
+        const run = read(original)
+        requireThat(
+          !run.stop &&
+            run.revision === request.revision &&
+            run.status === 'running' &&
+            (!run.contract || Date.now() < run.contract.deadline) &&
+            evidence.status === 'running' &&
+            evidence.binding &&
+            key('turn', run.binding) === key('turn', evidence.binding) &&
+            evidence.binding.fence === access(run).fence,
+          'not_cancellable'
+        )
+        run.stop = { requestId: request.requestId, revision: request.revision, operationId }
+        run.status = 'cancel_requested'
+        store.update(scope, run)
+      })
+    })
+    return store.transaction(() => {
+      const run = read(original)
+      requireThat(run.stop?.operationId === operationId, 'unverified')
+      if (outcome === 'refused' && run.status === 'cancel_requested') {
+        run.stop.refused = true
+        store.update(scope, run)
+      }
+      return summary(run)
+    })
+  }
   if (request.action === 'wait' && request.timeoutMs && pending(original)) {
     const timeout = Math.min(
       request.timeoutMs,
@@ -154,8 +199,7 @@ export async function execute(host: ExecutionHost, store: Receipts, request: Exe
   }
   const decision = store.transaction(() => {
     const run = read(original)
-    const revision = run.revision
-    const fresh = revision === original.revision
+    const fresh = run.revision === original.revision
     if (fresh && pending(run)) {
       if (run.stop) {
         if (evidence?.status === 'cancelled') {
@@ -174,27 +218,10 @@ export async function execute(host: ExecutionHost, store: Receipts, request: Exe
       }
     }
     if (request.action === 'cancel') {
-      if (run.stop) {
-        requireThat(
-          run.stop.requestId === request.requestId && run.stop.revision === request.revision,
-          'conflict'
-        )
-      } else {
-        requireThat(
-          fresh &&
-            request.revision === revision &&
-            run.status === 'running' &&
-            evidence?.status === 'running' &&
-            run.binding &&
-            run.binding.fence === access(run).fence,
-          'not_cancellable'
-        )
-        const operationId = mintAgentSessionOperationId(Date.now())
-        run.stop = { requestId: request.requestId, revision, operationId }
-        run.status = 'cancel_requested'
-        store.update(scope, run)
-        return { run, stop: { turnId: run.binding.turnId, operationId } }
-      }
+      requireThat(
+        run.stop?.requestId === request.requestId && run.stop.revision === request.revision,
+        'conflict'
+      )
     }
     if (wantsResult && run.result) {
       requireThat(
@@ -213,9 +240,5 @@ export async function execute(host: ExecutionHost, store: Receipts, request: Exe
     }
     return { run }
   })
-  if (decision.stop) {
-    await host.cancel(decision.run, decision.stop.turnId, decision.stop.operationId)
-    return summary(read(original))
-  }
   return { ...summary(decision.run), ...(decision.result ? { result: decision.result } : {}) }
 }

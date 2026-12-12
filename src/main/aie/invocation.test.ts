@@ -12,6 +12,7 @@ import {
 } from '../../shared/rpc-contract/aie-execution-params'
 import { execute, type ExecutionHost } from './invocation'
 import { Receipts, type Run } from './receipts'
+import { verifyTurn } from './turns'
 
 const target = {
   version: 1,
@@ -84,8 +85,13 @@ function fixture() {
         ? { card: null, journal, asking: async () => (settings.asking ? 'permission' : null) }
         : null,
     wait: async () => {},
-    cancel: async (_run, turnId) => {
-      stops.push(turnId)
+    interrupt: async (run, reserve) => {
+      const observed = await host.observe(run)
+      if (!observed) {
+        throw Error('not_cancellable')
+      }
+      reserve(await verifyTurn(run, observed))
+      stops.push(run.binding.turnId)
       throw Error('lost stop')
     }
   }
@@ -275,6 +281,58 @@ test('a stored result cannot be read or claimed without the same live evidence',
   )
   await expect(send(results)).rejects.toThrow('unverified')
   expect(await send(show)).toMatchObject({ claimed: false })
+})
+
+test('without a turn-only interrupt the stop leaves the run and later result intact', async () => {
+  const { send, host, publish } = fixture()
+  await send(call)
+  publish(true)
+  const running = await send(show)
+  delete host.interrupt
+  const stop = {
+    ...target,
+    action: 'cancel',
+    runId: running.runId,
+    requestId: 'stop',
+    revision: running.revision
+  } as const
+  await expect(send(stop)).rejects.toThrow('not_cancellable')
+  expect(await send(show)).toEqual(running)
+  publish()
+  expect(await send({ ...target, action: 'results', runId: running.runId })).toMatchObject({
+    status: 'completed',
+    result: { valid: true }
+  })
+})
+
+test('a later active turn cannot be interrupted with the earlier receipt', async () => {
+  const { send, publish, stops } = fixture()
+  await send(call)
+  publish(true)
+  const { runId, revision } = await send(show)
+  publish(true, 'other-users-turn')
+  const stop = { ...target, action: 'cancel', runId, requestId: 'stop', revision } as const
+  await expect(send(stop)).rejects.toThrow('not_cancellable')
+  expect(stops).toEqual([])
+  expect(await send(show)).toMatchObject({ status: 'unverified' })
+})
+
+test('a refused interrupt stays distinguishable from a lost reply through replay', async () => {
+  const { send, publish, host } = fixture()
+  await send(call)
+  publish(true)
+  const { runId, revision } = await send(show)
+  host.interrupt = async (run, reserve) => {
+    reserve(await verifyTurn(run, (await host.observe(run))!))
+    return 'refused'
+  }
+  const stop = { ...target, action: 'cancel', runId, requestId: 'stop', revision } as const
+  const receipt = await send(stop)
+  expect(receipt).toMatchObject({ status: 'cancel_requested', stopRefused: true })
+  delete host.interrupt
+  expect(await send(stop)).toEqual(receipt)
+  publish()
+  expect(await send({ ...target, action: 'results', runId })).not.toHaveProperty('result')
 })
 
 test('a lost stop never retargets or admits a racing answer', async () => {

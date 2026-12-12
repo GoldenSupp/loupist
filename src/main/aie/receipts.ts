@@ -39,7 +39,14 @@ export const runReceipt = z.strictObject({
   revision: time.positive(),
   result: resultValues.optional(),
   claimed: z.literal(true).optional(),
-  stop: z.strictObject({ requestId: id, revision: time.positive(), operationId: id }).optional()
+  stop: z
+    .strictObject({
+      requestId: id,
+      revision: time.positive(),
+      operationId: id,
+      refused: z.literal(true).optional()
+    })
+    .optional()
 })
 export type Run = z.infer<typeof runReceipt>
 

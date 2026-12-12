@@ -109,6 +109,50 @@ test('one program activation in a burst, no model fallback after restart or miss
   expect(state.models).toBe(0)
 })
 
+test('renumbered inactive occurrences advance the cursor without rearming', async () => {
+  const { actions, deliver, state } = fixture()
+  expect((await deliver(1, false)).reason).toBe('rearmed')
+  const first = await deliver(2)
+  expect(first.reason).toBe('reserved')
+  const retry = { occurrenceId: 'e1' }
+  const repeated = await deliver(3, false, retry)
+  expect((await deliver(3, false, retry)).reason).toBe('duplicate')
+  expect((await deliver(4)).reason).toBe('latched')
+  expect(repeated.reason).toBe('duplicate')
+  expect(actions).toHaveLength(1)
+  expect((await deliver(5, false)).reason).toBe('rearmed')
+  const fresh = await deliver(6)
+  expect(fresh.reason).toBe('reserved')
+  expect(actions.map((a) => a.runId)).toEqual([first.runId, fresh.runId])
+  expect(state.models).toBe(0)
+})
+
+test('an old active occurrence cannot consume a new edge after a restart', async () => {
+  const { actions, deliver } = fixture()
+  const first = await deliver(1)
+  await deliver(2, false)
+  const positive = await deliver(3, true, { occurrenceId: 'e1', observedAt: 1 })
+  expect(positive).toMatchObject({ reason: 'duplicate', runId: first.runId })
+  expect((await deliver(4)).reason).toBe('reserved')
+  expect(actions).toHaveLength(2)
+})
+
+test('duplicate inactive snapshots cannot reset a hold or recover a missing sequence', async () => {
+  const { actions, deliver } = fixture({ holdMs: 2 })
+  await deliver(1, false)
+  await deliver(2)
+  const copy = { occurrenceId: 'e1', delivery: 'snapshot' as const }
+  expect((await deliver(3, false, copy)).reason).toBe('duplicate')
+  expect((await deliver(4)).reason).toBe('reserved')
+  expect((await deliver(6, false, copy)).reason).toBe('duplicate')
+  expect((await deliver(7)).reason).toBe('gap')
+  expect((await deliver(8, false, { delivery: 'snapshot' })).reason).toBe('restored')
+  await deliver(9)
+  await deliver(10)
+  expect((await deliver(11)).reason).toBe('reserved')
+  expect(actions).toHaveLength(2)
+})
+
 test('partial handoff loss holds every uncertain target including unsent ones', async () => {
   const { actions, deliver, state } = fixture({
     targets: [program, { kind: 'agent', targetId: 'chat', targetVersion: '1' }]
