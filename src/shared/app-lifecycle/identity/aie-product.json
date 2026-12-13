@@ -1,12 +1,12 @@
 {
   "name": "Loupist",
-  "nativeName": "Loupist AIE",
+  "nativeName": "Loupist",
   "id": "ai.loupist.aie",
   "slug": "loupist-aie",
   "runtimeMetadataFile": "loupist-aie-runtime.json",
   "profileLockFile": "loupist-aie.lock",
-  "nativeLaunchEnabled": false,
-  "globalCliEnabled": false,
+  "nativeLaunchEnabled": true,
+  "globalCliEnabled": true,
   "mobileCompanionEnabled": false,
   "updatesEnabled": false,
   "hostedServicesEnabled": false

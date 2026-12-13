@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { watchlistScope } from './investment-storage'
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { isOrcaSessionId } from '../../shared/agent-session/identity/orca-session-address'
 import type { AssetDelivery } from '../../shared/desktop-assets'
@@ -206,24 +206,7 @@ export function registerDesktopAssets(state: typeof mainProcessState) {
       if (!installation || !current()) {
         return null
       }
-      const scope = createHash('sha256')
-        .update(
-          JSON.stringify([
-            'desktop-watchlist',
-            installation,
-            profile.id,
-            profile.createdAt,
-            target.kind,
-            owner.id,
-            owner.createdAt,
-            row.location.workspaceId,
-            target.instance,
-            sessionId,
-            row.createdAt,
-            epoch
-          ])
-        )
-        .digest('hex')
+      const scope = watchlistScope(installation, profile, target.kind, owner)
       const session = assets.connect({ scope, signal: route.signal, current, close })
       if (!session) {
         return null

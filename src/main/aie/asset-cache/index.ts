@@ -246,7 +246,8 @@ export class AssetCache {
         return false
       }
       const fresh =
-        local.status === 'miss' || (local.status === 'candidates' && !local.evidence.stale)
+        local.status === 'miss' ||
+        (local.status === 'candidates' && !local.evidence.stale && !local.evidence.refreshDue)
       return !!batch.snapshot || batch.mode === 'refresh' || (batch.mode === 'public' && !fresh)
     })
     if (!send.length) {

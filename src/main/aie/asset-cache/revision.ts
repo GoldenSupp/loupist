@@ -2,6 +2,12 @@ import { validateJob, type AssetCandidate, type NormalizedQuery } from './openfi
 import type { Stored } from './store'
 
 export const freshMs = 24 * 60 * 60 * 1000
+// A bundled identity remains usable offline. Age schedules a refresh without revoking it.
+export function catalogFreshness(asOf: number, now: number) {
+  const expiresAt = asOf + freshMs
+  return { expiresAt, refreshDue: now >= expiresAt, stale: now < asOf }
+}
+
 export const missMs = 5 * 60 * 1000
 
 export type AssetRevision = {

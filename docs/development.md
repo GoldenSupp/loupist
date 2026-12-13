@@ -32,9 +32,13 @@ For checks that need the mobile workspace, re-run `pnpm -C mobile install --froz
 
 ## Launch and Isolation
 
-The [product configuration](../src/shared/app-lifecycle/identity/aie-product.json) disables standard native launch, global CLI registration, hosted services, updates and the mobile companion. `pnpm dev`, `pnpm start`, fresh profiles and profile seeding are gated. Background mode does not bypass these checks.
+Run `pnpm dev` for the checkout's Loupist profile or `pnpm dev:fresh` for an empty profile removed on exit. Pass `--keep` to retain a fresh profile. Both use the `loupist-aie` namespace and profile-local CLI wrappers. The first run builds the CLI if missing. Run `pnpm build:cli` after CLI changes.
 
-Keep Loupist's `loupist-aie` identity and state separate from Orca and other installs. Never reuse real profiles, sessions, credentials or runtime endpoints. Use [headless component fixtures](agents-md-refs/component-fixtures.md) with synthetic data. Follow the [background UI testing rules](../AGENTS.md#electron-ui-validation). The [windowless smoke fixture](../config/scripts/development/aie-smoke/README.md) has its own isolated guest requirements.
+For automated checks use `ORCA_BACKGROUND_LAUNCH=1 pnpm dev:fresh`. Read `cdpUrl` and `userData` from the printed `ORCA_DEV_INSTANCE` or `out/dev-instance.json`. Attach Playwright over CDP without activating the window. Use the profile's `cli/bin/loupist-aie-dev` for the local RPC socket. Never import live profiles, sessions, credentials or endpoints. Follow the [background UI testing rules](../AGENTS.md#electron-ui-validation).
+
+For local Knowledge development on macOS, place a trusted build of the Node add-on at `.cache/mac-local/native/knowledge.node` and pass its independent build digest in `LOUPIST_DEV_KNOWLEDGE_SHA256`. Without that pin the desktop remains usable with native Knowledge disabled. The Finder bundle uses its embedded manifest pin.
+
+The [product configuration](../src/shared/app-lifecycle/identity/aie-product.json) keeps hosted services, updates and the mobile companion disabled.
 
 ## Installs and Builds
 

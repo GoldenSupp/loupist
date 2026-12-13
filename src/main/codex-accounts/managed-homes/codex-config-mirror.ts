@@ -1,4 +1,4 @@
-import { macLocalBuild } from '../../startup/mac-local-build'
+import { isolatedDesktop } from '../../startup/mac-local-build'
 import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -66,7 +66,7 @@ export class CodexConfigMirror {
   ) {}
 
   async safeSyncToManagedHomes(): Promise<void> {
-    if (macLocalBuild) {
+    if (isolatedDesktop) {
       return
     }
     try {

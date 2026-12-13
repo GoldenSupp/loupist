@@ -94,22 +94,12 @@ describe('daemon-relay-entry', () => {
     removeAdded(now.sigterm, listenersBefore.sigterm, (l) => process.removeListener('SIGTERM', l))
     removeAdded(now.sigint, listenersBefore.sigint, (l) => process.removeListener('SIGINT', l))
     removeAdded(now.exit, listenersBefore.exit, (l) => process.removeListener('exit', l))
-    vi.doUnmock('../startup/aie-launch-check')
     vi.resetModules()
     vi.restoreAllMocks()
   })
 
-  it('refuses the relay before installing listeners or starting a server', async () => {
-    await expect(import('./daemon-relay-entry')).rejects.toThrow('native launch is unavailable')
-    expect(snapshotProcessListeners()).toEqual(listenersBefore)
-    expect(capturedServerOptions).toBeNull()
-    expect(serverStart).not.toHaveBeenCalled()
-  })
-
   it('wires shutdown deadline and fatal uncaughtException logging in runRelayDaemonEntry', async () => {
-    // Exercise the shutdown path with the in-memory server after testing the real entry fence.
     vi.resetModules()
-    vi.doMock('../startup/aie-launch-check', () => ({}))
     const { runRelayDaemonEntry } = await import('./daemon-relay-entry')
     expect(serverStart).not.toHaveBeenCalled()
     await runRelayDaemonEntry([

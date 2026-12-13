@@ -25,17 +25,21 @@ export async function desktopKnowledgeResources(state: typeof mainProcessState) 
   )
   const resources = process.resourcesPath
   const archive = join(resources, 'app.asar')
-  const addonPath = join(resources, 'aie', 'knowledge.node')
+  const addonPath = app.isPackaged
+    ? join(resources, 'aie', 'knowledge.node')
+    : join(app.getAppPath(), '.cache', 'mac-local', 'native', 'knowledge.node')
   const file = await lstat(addonPath)
   requireThat(
-    app.getAppPath() === archive &&
+    (!app.isPackaged || app.getAppPath() === archive) &&
       file.isFile() &&
       file.nlink === 1 &&
       (file.mode & 0o022) === 0 &&
       (await realpath(addonPath)) === addonPath,
     'unavailable'
   )
-  const metadata: unknown = JSON.parse(await readFile(join(archive, 'package.json'), 'utf8'))
+  const metadata: unknown = app.isPackaged
+    ? JSON.parse(await readFile(join(archive, 'package.json'), 'utf8'))
+    : { loupistKnowledgeSha256: process.env.LOUPIST_DEV_KNOWLEDGE_SHA256 }
   requireThat(
     metadata &&
       typeof metadata === 'object' &&

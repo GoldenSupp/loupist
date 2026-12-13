@@ -3,7 +3,6 @@ import { Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
-import { main } from '../index'
 import { normalizeCommandPositionals, parseArgs, validateCommandAndFlags } from '../arguments/args'
 import { dispatch } from '../dispatch/dispatch'
 import { RuntimeClient } from '../runtime/client'
@@ -35,9 +34,6 @@ it('refuses pairing administration through a saved environment before opening a 
 
     for (const command of [['devices'], ['revoke', 'test-device-id']]) {
       const argv = ['pair', ...command, '--environment', 'paired-server', '--json']
-      await expect(main(argv, profile)).rejects.toThrow('native launch is unavailable')
-
-      // Independently exercise the owner's authorization boundary below the disabled entry point.
       const parsed = normalizeCommandPositionals(PAIR_COMMAND_SPECS, parseArgs(argv))
       validateCommandAndFlags(PAIR_COMMAND_SPECS, parsed)
       const selected = await resolveEnvironment(profile, String(parsed.flags.get('environment')))

@@ -40,7 +40,7 @@ import {
 import { initializeBrowserExtensionSupportIfEnabled } from '../browser/extensions/browser-extension-support'
 import { logStartupMilestone } from './diagnostics/startup-diagnostics'
 import { writeHttp1CompatibilityMarker } from './network-compatibility/http1-compatibility-marker'
-import { macLocalQa } from './mac-local-build'
+import { isolatedDesktop, macLocalQa } from './mac-local-build'
 import { mainProcessState as state } from './main-process-state'
 import { createStoreNativeSettingsProjection } from '../core-desktop/native-settings-projection'
 import { followNativeSettingChanges } from './native-setting-subscriptions'
@@ -107,7 +107,7 @@ export async function initializeReadyFoundation(): Promise<void> {
     })
   }
   // Managed WSL launchers live outside the bundle; reconcile launcher/bridge compatibility after app updates.
-  if (process.platform === 'win32' && app.isPackaged) {
+  if (!isolatedDesktop && process.platform === 'win32' && app.isPackaged) {
     state.managedWslCliReconciliationStatus = 'pending'
     state.managedWslCliReconciliationReady =
       import('../cli/wsl/wsl-cli-registration-reconciliation')

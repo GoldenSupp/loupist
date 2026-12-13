@@ -1,4 +1,4 @@
-import { macLocalBuild } from '../mac-local-build'
+import { isolatedDesktop } from '../mac-local-build'
 import { join } from 'node:path'
 import { getCanonicalUserDataPath } from '../../persistence/loading-store/user-data-path'
 import { installProviderAccountCatalogWarmup } from '../../providers/accounts/provider-account-catalog-warmup'
@@ -56,7 +56,7 @@ export async function initializeMainProcessAccountServices(
   let lastImportSetting = importSetting()
   store.onSettingsChanged(() => {
     const next = importSetting()
-    if (!macLocalBuild && next !== lastImportSetting) {
+    if (!isolatedDesktop && next !== lastImportSetting) {
       lastImportSetting = next
       services.codexRuntimeHome.importCodexHistoryInBackground({ settingChanged: true })
     }
@@ -66,7 +66,7 @@ export async function initializeMainProcessAccountServices(
   core.claudeAccounts = services.claudeAccounts
   core.orcaAccount = createDesktopOrcaAccountService(openExternal)
   const orcaAccount = core.orcaAccount
-  if (!macLocalBuild) {
+  if (!isolatedDesktop) {
     // A paired client may sign this host in too (D3); the desktop keeps its own window sign-in.
     installOrcaServerSignIn(async () => {
       const { OrcaServerSignIn } = await import('../../orca-profiles/orca-server-sign-in')

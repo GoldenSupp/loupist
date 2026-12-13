@@ -265,7 +265,7 @@ export async function registerDesktopKnowledge(state: State) {
     desktop ||
     desktopKnowledgeSignal.aborted ||
     process.platform !== 'darwin' ||
-    !app.isPackaged ||
+    (!app.isPackaged && !process.env.LOUPIST_DEV_KNOWLEDGE_SHA256) ||
     state.isServeMode
   ) {
     return
@@ -274,6 +274,9 @@ export async function registerDesktopKnowledge(state: State) {
     const { profileId, directory, addonPath, addonSha256 } = await desktopKnowledgeResources(state)
     desktopKnowledgeSignal.throwIfAborted()
     desktop = install(state, profileId, directory, addonPath, addonSha256)
+    if (!app.isPackaged && process.env.ORCA_STARTUP_DIAGNOSTICS === '1') {
+      console.info('[startup] Registered local knowledge services')
+    }
     desktopKnowledgeSignal.addEventListener(
       'abort',
       () => {

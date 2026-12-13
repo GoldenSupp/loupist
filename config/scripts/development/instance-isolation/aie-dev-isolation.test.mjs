@@ -39,6 +39,7 @@ it('recomputes the profile before following a stale checkout record or inherited
     ORCA_APP_EXECUTABLE: join(old, 'Orca'),
     LOUPIST_AIE_CLI_ELECTRON_EXECUTABLE: join(old, 'Orca'),
     LOUPIST_AIE_OPEN_COMMAND: 'other',
+    ORCA_RUNTIME_SOCKET: 'other',
     ORCA_PAIRING_CODE: 'other',
     ORCA_ENVIRONMENT: 'other',
     ORCA_ELECTRON_VITE_CLI: 'other',
@@ -106,9 +107,3 @@ it.each(['darwin', 'linux', 'win32'])(
     expect(readFileSync(original, 'utf8')).toBe('other installation')
   }
 )
-
-it('blocks the launch preflight before any configured seed can run', async () => {
-  await expect(import('../launch/aie-launch-check.mjs')).rejects.toThrow(
-    /native launch is unavailable/
-  )
-})

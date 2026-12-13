@@ -1,4 +1,4 @@
-import { macLocalBuild } from '../../../startup/mac-local-build'
+import { isolatedDesktop } from '../../../startup/mac-local-build'
 import { prefixRpcMethodGroup, type LazyRpcMethodGroup } from '../lazy-rpc-method-group'
 
 const relayPrefixes = ['webhooks.', 'bots.connect', 'bots.tools.', 'bots.composio.']
@@ -17,7 +17,7 @@ export const LAZY_INTEGRATION_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] =
     ['bots.', 'botShare.', 'sharedBots.', 'mcpServers.', 'webhooks.'],
     async () => {
       const { BOT_RPC_METHODS } = await import('./bot-rpc-methods')
-      if (!macLocalBuild) {
+      if (!isolatedDesktop) {
         return BOT_RPC_METHODS
       }
       return BOT_RPC_METHODS.filter(({ name }) =>
@@ -29,7 +29,7 @@ export const LAZY_INTEGRATION_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] =
     { exactNames: ['worktree.releaseBotHome'] }
   ),
   prefixRpcMethodGroup(['connector.'], async () => {
-    if (macLocalBuild) {
+    if (isolatedDesktop) {
       return []
     }
     const [{ CONNECTOR_METHODS }, { CONNECTOR_SLACK_MIRROR_METHODS }] = await Promise.all([

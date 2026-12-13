@@ -2,6 +2,7 @@ import { isDeepStrictEqual as same } from 'node:util'
 import { isMainThread } from 'node:worker_threads'
 import { key, requireThat } from '../contract'
 import { approval } from '../graph/publication'
+import { worldDestination } from '../investment-storage'
 import { identity } from '../knowledge-boundary'
 import { captured, decode, encode, evidence, header, replay } from './history'
 import type { AuthorResult, AuthorTurn, PassagePin } from './operation'
@@ -77,7 +78,7 @@ export async function execute(turn: AuthorTurn): Promise<AuthorResult> {
     )
     return { revisions: [], processing }
   }
-  const destination = key('world.destination', profileId, author, actor.principal.hostId, scope)
+  const destination = worldDestination(actor.principal.hostId, profileId, author, scope)
   const store = await openJournal(directory, destination)
   authorize()
   const { changes, pending } = decode(store.before, destination, config)

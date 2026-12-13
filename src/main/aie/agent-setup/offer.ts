@@ -1,7 +1,5 @@
 import type { registerSetup } from './registration'
 
-declare const LOUPIST_MAC_LOCAL: boolean
-
 type LoadSetup = () => Promise<{ registerSetup: typeof registerSetup }>
 let desktop: LoadSetup | undefined
 
@@ -11,7 +9,7 @@ export function installDesktopSetup(load: LoadSetup) {
 }
 
 export async function offerSetup(...args: Parameters<typeof registerSetup>) {
-  if (typeof LOUPIST_MAC_LOCAL !== 'boolean' || !LOUPIST_MAC_LOCAL || !desktop) {
+  if (!desktop) {
     return undefined
   }
   try {

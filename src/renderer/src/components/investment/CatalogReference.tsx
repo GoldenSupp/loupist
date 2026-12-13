@@ -203,8 +203,7 @@ export function CatalogReference({
       {selection &&
         selection.source === 'openfigi' &&
         selection.id === candidate.figi &&
-        !selection.stale &&
-        !stale && (
+        !selection.stale && (
           <div>
             <Button
               variant="outline"

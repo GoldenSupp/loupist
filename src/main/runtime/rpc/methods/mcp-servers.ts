@@ -1,6 +1,6 @@
 // mcpServers.*: the host's own MCP server list, for any of the user's clients. Every change tells
 // the other clients to re-read.
-import { macLocalBuild } from '../../../startup/mac-local-build'
+import { isolatedDesktop } from '../../../startup/mac-local-build'
 import { sessionMcpServerList } from './mcp-server-list'
 import { requireMacLocalTools } from '../../../mcp-servers/mac-local-tools'
 import type { McpServer } from '../../../../shared/mcp-servers/mcp-servers'
@@ -84,7 +84,7 @@ export async function onHost<T>(
       announcedEpoch = now
       context.runtime.notifyMcpServersChanged()
       // A shared server removed, unshared or edited stops now, not on its next request.
-      if (!macLocalBuild) {
+      if (!isolatedDesktop) {
         void sharedMcpProcesses.reconcile(folder).catch(() => {})
       }
     }
@@ -117,7 +117,7 @@ export const MCP_SERVER_METHODS = [
             'config' in params
               ? [resolveBotToolInput(params.config)]
               : mcpServersOfPaste(params.source, params.name)
-          if (macLocalBuild) {
+          if (isolatedDesktop) {
             await requireMacLocalTools(given)
           }
           // A name the user gave is refused when taken; a paste's own names move to a free one.

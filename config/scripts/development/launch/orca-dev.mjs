@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import './aie-launch-check.mjs'
 
 import { spawnSync } from 'node:child_process'
 import { accessSync, constants, existsSync, realpathSync, statSync } from 'node:fs'

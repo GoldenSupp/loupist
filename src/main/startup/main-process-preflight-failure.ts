@@ -1,4 +1,4 @@
-import { macLocalBuild, macLocalQa } from './mac-local-build'
+import { isolatedDesktop, macLocalBuild, macLocalQa } from './mac-local-build'
 import { app, dialog } from 'electron'
 import { prepareEarlyMainUiLanguage, translateMain } from '../i18n/main-i18n'
 import {
@@ -14,8 +14,8 @@ import { acquireDesktopProfileInstanceLock } from './profile-startup/desktop-pro
 /** False when orcad holds the profile; unlike a second desktop, nothing else would say why. */
 export function acquireDesktopProfileLockOrExplain(userDataPath: string): boolean {
   const profileLock = acquireDesktopProfileInstanceLock(userDataPath)
-  if (macLocalBuild && profileLock.state === 'unavailable') {
-    throw new Error('Local Mac desktop could not acquire its profile lock')
+  if (isolatedDesktop && profileLock.state === 'unavailable') {
+    throw new Error('Loupist could not acquire its profile lock')
   }
   if (profileLock.state !== 'held') {
     return true

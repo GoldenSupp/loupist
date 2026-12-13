@@ -1,6 +1,6 @@
 import type { lstatSync, Stats } from 'node:fs'
 import { lstat } from 'node:fs/promises'
-import { homedir } from 'node:os'
+import { homedir, userInfo } from 'node:os'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import product from './aie-product.json'
 
@@ -38,7 +38,11 @@ function profileEntries(appData: string, kind: ProfileKind, requested?: string) 
     throw new Error(`Refusing a profile outside the ${product.name} namespace`)
   }
   const path = resolve(root)
-  return { path, entries: worktree ? [join(appData, parts[0]), path] : [path] }
+  const entries = worktree ? [join(appData, parts[0]), path] : [path]
+  if (kind === 'dev') {
+    entries.push(join(path, 'home'))
+  }
+  return { path, entries }
 }
 
 export function desktopProfileCandidate(appData: string): string {
@@ -113,9 +117,12 @@ export function aieCliProfile(
   ) {
     throw new Error('Refusing inconsistent or server-only AIE CLI identity')
   }
+  // A shell in a dev window has a private HOME. Keep the outer profile namespace pinned.
+  const requested = env.LOUPIST_AIE_USER_DATA_PATH
+  const inside = dev && requested && homedir() === join(requested, 'home')
   return aieProfilePathSync(
     inspect,
-    appData,
+    inside ? aieAppData(process.platform, userInfo().homedir, {}) : appData,
     dev ? 'dev' : 'desktop',
     env.LOUPIST_AIE_USER_DATA_PATH
   )

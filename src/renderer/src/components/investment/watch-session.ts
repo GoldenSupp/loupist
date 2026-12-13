@@ -193,7 +193,7 @@ export function openWatchSession(
           origin: rowId,
           candidate: row.asset.candidate,
           token: response.reused.token,
-          stale: false
+          stale: !!row.refreshDue
         }
       },
       refresh: () => updateList({ action: 'read', grantId: id }),

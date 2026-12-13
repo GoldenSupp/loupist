@@ -48,11 +48,11 @@ describe('Windows CLI PATH registration with quoted entries', () => {
       const unavailable = {
         state: 'unsupported',
         supported: false,
-        unsupportedReason: 'launch_mode_unavailable',
+        unsupportedReason: 'launcher_missing',
         pathConfigured: false
       }
       expect(await installer.getStatus()).toMatchObject(unavailable)
-      expect(await installer.install()).toMatchObject(unavailable)
+      await expect(installer.install()).rejects.toThrow()
       expect(await installer.remove()).toMatchObject(unavailable)
       expect(reads).toBe(0)
       expect(written).toEqual([])

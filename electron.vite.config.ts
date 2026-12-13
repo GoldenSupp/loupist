@@ -233,7 +233,7 @@ export const electronViteConfig: UserConfig = {
       }
     },
     define: {
-      LOUPIST_MAC_LOCAL: 'false',
+      LOUPIST_DESKTOP_TARGET: JSON.stringify('standard'),
       ORCA_BUILD_IDENTITY: ORCA_BUILD_IDENTITY_LITERAL,
       ORCA_POSTHOG_WRITE_KEY: ORCA_POSTHOG_WRITE_KEY_LITERAL,
       ORCA_DIAGNOSTICS_TOKEN_URL: ORCA_DIAGNOSTICS_TOKEN_URL_LITERAL,

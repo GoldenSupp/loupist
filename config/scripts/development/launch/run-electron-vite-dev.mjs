@@ -1,7 +1,6 @@
-import './aie-launch-check.mjs'
 import product from '../../../../src/shared/app-lifecycle/identity/aie-product.json' with { type: 'json' }
 import { execFileSync, spawn } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import {
   existsSync,
   lstatSync,
@@ -17,6 +16,7 @@ import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 
+import { createFreshProfile, ensureDevCli } from './prepare-dev-profile.mjs'
 import { prepareDevCliTerminalWrappers } from './dev-cli-terminal-wrapper.mjs'
 import {
   collectDevBundles,
@@ -61,6 +61,15 @@ const rawForwardedArgs = process.argv.slice(2)
 // Runner-only escape hatch for tools requiring stock Electron name; never forward to Chromium/electron-vite.
 const useStableElectronName =
   process.env.ORCA_DEV_STABLE_NAME === '1' || rawForwardedArgs.includes(STABLE_NAME_FLAG)
+const fresh = rawForwardedArgs.includes('--fresh-profile')
+const keepFresh = fresh && rawForwardedArgs.includes('--keep')
+if (
+  fresh &&
+  (process.env.ORCA_FRESH_PROFILE_DIR ||
+    rawForwardedArgs.some((arg) => arg.startsWith('--seed-from')))
+) {
+  throw new Error('Fresh Loupist profiles cannot import or override profile paths')
+}
 const SHARED_PROFILE_FLAG = '--shared-profile'
 const WORKTREE_PROFILE_FLAG = '--worktree-profile'
 const SEED_PROFILE_FLAG = '--seed-profile'
@@ -70,6 +79,8 @@ const seedProfileArg = rawForwardedArgs.findLast(isSeedProfileArg)
 // Why: profile flags are runner-only, like --stable-name.
 const forwardedRaw = rawForwardedArgs.filter(
   (arg) =>
+    arg !== '--fresh-profile' &&
+    !(fresh && arg === '--keep') &&
     arg !== STABLE_NAME_FLAG &&
     arg !== SHARED_PROFILE_FLAG &&
     arg !== WORKTREE_PROFILE_FLAG &&
@@ -453,8 +464,8 @@ function getElectronExecutable() {
 const bundleTitle = seedDevInstanceIdentityEnv()
 const devProfile = resolveDevProfile({
   repoRoot,
-  instanceKey: process.env.ORCA_DEV_INSTANCE_KEY,
-  mode: requestedProfileMode
+  instanceKey: fresh ? randomUUID() : process.env.ORCA_DEV_INSTANCE_KEY,
+  mode: fresh ? 'worktree' : requestedProfileMode
 })
 // Why: Electron main reads this; without it main falls back to the shared loupist-aie-dev profile.
 process.env.LOUPIST_AIE_USER_DATA_PATH = devProfile.userDataPath
@@ -462,10 +473,16 @@ process.env.ORCA_DEV_USER_DATA_PATH = devProfile.userDataPath
 // Why: ORCA_DEV_PROFILE is a launch input; clear it so an overridden mode does not leak into dev terminals.
 delete process.env.ORCA_DEV_PROFILE
 if (!isHelpOrVersion) {
-  prepareDevProfile(devProfile)
+  if (fresh) {
+    createFreshProfile(devProfile.userDataPath, keepFresh)
+  } else {
+    prepareDevProfile(devProfile)
+  }
+  mkdirSync(path.join(devProfile.userDataPath, 'home'), { recursive: true, mode: 0o700 })
 }
 
-if (process.env.ORCA_SKIP_DEV_CLI_PREPARE !== '1') {
+if (!isHelpOrVersion && process.env.ORCA_SKIP_DEV_CLI_PREPARE !== '1') {
+  ensureDevCli(repoRoot)
   prepareDevCliWrapper(devProfile.userDataPath)
 }
 

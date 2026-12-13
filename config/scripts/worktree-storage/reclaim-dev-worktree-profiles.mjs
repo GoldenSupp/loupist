@@ -89,6 +89,9 @@ export async function reclaimDevWorktreeProfiles({
   const result = { entries: 0, protected: 0 }
   let names
   try {
+    if (!(await lstat(profilesRoot)).isDirectory()) {
+      throw new Error('Refusing a linked development profile root')
+    }
     names = await readdir(profilesRoot)
   } catch (error) {
     if (error.code === 'ENOENT') {

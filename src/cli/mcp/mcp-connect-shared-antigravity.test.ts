@@ -210,7 +210,7 @@ describe('shared Antigravity orca mcp connect boundary', () => {
       try {
         await runCliMain(argv, process.cwd())
         expect(io.readStdout()).toBe('')
-        expect(io.readStderr()).toContain('Loupist native launch is unavailable')
+        expect(io.readStderr()).toContain('missing session id')
         expect(process.exitCode).toBe(1)
       } finally {
         io.restore()

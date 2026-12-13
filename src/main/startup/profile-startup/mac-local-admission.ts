@@ -15,8 +15,8 @@ function checkMacLocalIdentity(app: App) {
       app.isPackaged &&
       !process.defaultApp &&
       !app.isReady() &&
-      product.nativeLaunchEnabled === false &&
-      product.globalCliEnabled === false &&
+      product.nativeLaunchEnabled === true &&
+      product.globalCliEnabled === true &&
       product.mobileCompanionEnabled === false &&
       product.hostedServicesEnabled === false &&
       product.updatesEnabled === false &&

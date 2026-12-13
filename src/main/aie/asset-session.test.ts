@@ -169,10 +169,12 @@ it('binds reuse to the saved revision and rejects withdrawal before another save
       throw new Error('Reference no longer matches')
     }
     clock.mockReturnValue(Date.parse('2026-12-14T06:00:00Z'))
-    const stale = await session.request(reuse)
-    expect(stale?.action === 'list' && !stale.reused && stale.entries[0].selection?.stale).toBe(
-      true
-    )
+    const offline = await session.request(reuse)
+    expect(offline).toMatchObject({
+      action: 'list',
+      reused: { id },
+      entries: [{ id, refreshDue: true, selection }]
+    })
     clock.mockReturnValue(Date.parse('2026-12-12T06:00:00Z'))
     await session.request({ action: 'remove', id })
     expect(

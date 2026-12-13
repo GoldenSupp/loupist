@@ -1,7 +1,8 @@
-import { aieProfilePathSync } from '../../shared/app-lifecycle/identity/aie-profile'
+import { aieAppData, aieProfilePathSync } from '../../shared/app-lifecycle/identity/aie-profile'
 import { app } from 'electron'
 import { installBestEffortSocketTypeOfService } from '../network/best-effort-socket-type-of-service'
 import { quitProcess } from './quit/process-quit-request'
+import { configureDevProfileHome } from './profile-startup/dev-profile-home'
 import { existsSync, lstatSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -208,12 +209,19 @@ export function configureDevUserDataPath(isDev: boolean): void {
     throw new Error('Refusing inherited E2E configuration for Loupist')
   }
 
+  // macOS Electron may ignore a disposable HOME that the dev runner and CLI use.
+  if (isDev && process.platform === 'darwin') {
+    app.setPath('appData', aieAppData())
+  }
   const profile = aieProfilePathSync(
     lstatSync,
     app.getPath('appData'),
     isDev ? 'dev' : 'desktop',
     process.env.LOUPIST_AIE_USER_DATA_PATH
   )
+  if (isDev) {
+    configureDevProfileHome(profile)
+  }
   app.setPath('userData', profile)
   app.setPath('sessionData', profile)
 }

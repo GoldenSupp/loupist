@@ -1,7 +1,7 @@
 // Share/cache this host's agent health independently of readers. Probe each registration in server home; launches recheck in their workspace.
 
 import { LOCAL_ACCOUNT_SETTINGS, localAccount, type AccountSettings } from './mac-local-account'
-import { macLocalBuild } from '../../../startup/mac-local-build'
+import { isolatedDesktop } from '../../../startup/mac-local-build'
 import { isRunnableCommandAsync } from '../../../../shared/shell/command-resolution/cli-fs-reads'
 import { isAgentSessionPreSpawnError } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import { homedir } from 'node:os'
@@ -189,7 +189,7 @@ export async function structuredAgentChatProgramNeedsInstall(
   agent: string,
   runtime: HealthRuntime
 ): Promise<boolean> {
-  if (macLocalBuild) {
+  if (isolatedDesktop) {
     return false
   }
   const metadata = structuredAgentRuntimeMetadata(agent)
@@ -203,7 +203,7 @@ async function isChatProgramAvailableOnHost(
   metadata: StructuredAgentRuntimeMetadata,
   runtime: HealthRuntime
 ): Promise<boolean> {
-  if (macLocalBuild) {
+  if (isolatedDesktop) {
     return (await localProgram(metadata, runtime)).chatProgram === 'available'
   }
   if (!metadata.supportsLocation(HOST_LOCATION)) {
@@ -273,10 +273,10 @@ export function installStructuredAgentAvailability(
   const derive = (capture = true): void => {
     const mine = ++pass
     // Explicit Refresh already captured; first use and settings changes need fresh facts.
-    void (capture && !macLocalBuild ? recaptureHostShellEnvironment() : Promise.resolve())
+    void (capture && !isolatedDesktop ? recaptureHostShellEnvironment() : Promise.resolve())
       .catch(() => undefined)
       .then(() => {
-        if (macLocalBuild) {
+        if (isolatedDesktop) {
           return localChatPrograms(runtime)
         }
         return withCliCommandLookupPass(() =>
@@ -301,7 +301,7 @@ export function installStructuredAgentAvailability(
   store?.onSettingsChanged?.((updates) => {
     if (
       HEALTH_SETTINGS.some((key) => key in updates) ||
-      (macLocalBuild && LOCAL_ACCOUNT_SETTINGS.some((key) => key in updates))
+      (isolatedDesktop && LOCAL_ACCOUNT_SETTINGS.some((key) => key in updates))
     ) {
       derive()
     }

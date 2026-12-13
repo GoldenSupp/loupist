@@ -1,4 +1,4 @@
-import { macLocalBuild } from '../mac-local-build'
+import { isolatedDesktop } from '../mac-local-build'
 /** Share orcad's profile lock to prevent concurrent desktop/serve writers; Electron's own instance lock cannot fence plain Node. */
 import {
   ownProfileIndexInThisProcess,
@@ -28,7 +28,7 @@ export function acquireDesktopProfileInstanceLock(
       role: 'desktop',
       onExclusivityLost: () => {
         releaseProfileIndexInThisProcess()
-        if (macLocalBuild) {
+        if (isolatedDesktop) {
           // A successor may already own the database. Do not run final profile saves.
           process.exit(1)
         }

@@ -226,7 +226,7 @@ export class CliInstaller extends CliPathRegistration {
 
   // Removing the `orca` command also retires the bare-name dispatcher headless serve installed.
   private async removeLinuxBareOrcaDispatcher(): Promise<void> {
-    if (this.platform !== 'linux' || this.commandPathOverride) {
+    if (product.slug !== 'orca' || this.platform !== 'linux' || this.commandPathOverride) {
       return
     }
     try {

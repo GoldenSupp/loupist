@@ -91,6 +91,7 @@ export function dropInheritedDevInstanceEnv(env, repoRoot) {
       delete env[key]
     }
   }
+  delete env.ORCA_RUNTIME_SOCKET
   delete env.ORCA_PAIRING_CODE
   delete env.ORCA_REMOTE_PAIRING
   delete env.ORCA_ENVIRONMENT
@@ -98,6 +99,7 @@ export function dropInheritedDevInstanceEnv(env, repoRoot) {
   delete env.ORCA_VITE_CLI
   delete env.ELECTRON_EXEC_PATH
   delete env.ORCA_AGENT_TEAMS_SHIM_BIN
+  delete env.ORCA_DESKTOP_CORE_OWNER
   delete env.ORCA_BYPASS_SINGLE_INSTANCE_LOCK
   delete env.ORCA_DEV_USER_DATA_PATH
   delete env.ORCA_USER_DATA_PATH
@@ -137,7 +139,7 @@ export function resolveDevProfile({
     throw new Error('An absolute AIE profile path is required')
   }
   const entries = kind === 'shared' ? [userDataPath] : [path.dirname(userDataPath), userDataPath]
-  for (const entry of entries) {
+  for (const entry of [...entries, path.join(userDataPath, 'home')]) {
     const stat = lstatSync(entry, { throwIfNoEntry: false })
     if (stat && !stat.isDirectory()) {
       throw new Error(`Refusing a linked or invalid ${product.name} profile`)
@@ -151,6 +153,10 @@ export function writeWorktreeProfileMarker(userDataPath, { repoRoot, instanceKey
   const markerPath = path.join(userDataPath, WORKTREE_PROFILE_MARKER_FILE)
   const marker = { version: 1, repoRoot, instanceKey, gitCommonDir: gitCommonDir ?? null }
   const serialized = `${JSON.stringify(marker, null, 2)}\n`
+  const stat = lstatSync(markerPath, { throwIfNoEntry: false })
+  if (stat && (!stat.isFile() || stat.nlink !== 1)) {
+    throw new Error('Refusing a linked profile marker')
+  }
   try {
     if (readFileSync(markerPath, 'utf8') === serialized) {
       return

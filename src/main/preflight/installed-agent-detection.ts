@@ -1,5 +1,5 @@
 // orca skills loads detection outside Electron; exclude integration-client dependencies.
-import { macLocalBuild } from '../startup/mac-local-build'
+import { isolatedDesktop } from '../startup/mac-local-build'
 import { structuredAgentCommandPlan } from '../../shared/agent-launch/startup/tui-agent-launch-command-override'
 import { homedir } from 'node:os'
 import path from 'node:path'
@@ -81,7 +81,7 @@ function overrideProbeCommands(
   const platform = runtime === 'wsl' ? 'linux' : process.platform
   const supported = commands.filter((command) => !isDetectionUnsupportedInRuntime(command, runtime))
   for (const id of new Set(supported.map((command) => command.id))) {
-    const token = macLocalBuild
+    const token = isolatedDesktop
       ? structuredAgentCommandPlan(overrides[id] ?? '', platform)?.program
       : overrideExecutableToken(overrides[id], platform)
     if (!token) {
@@ -128,7 +128,7 @@ export async function detectInstalledAgents(
   const commands = activeDetectionCommands(options)
   // Why: a CLI outside PATH (e.g. agy in a custom install dir) is reachable only through its override.
   const overrides = overrideProbeCommands(commands, options?.agentCmdOverrides, runtime)
-  const stock = macLocalBuild
+  const stock = isolatedDesktop
     ? commands.filter(({ id }) => !options?.agentCmdOverrides?.[id]?.trim())
     : commands
   const probeCommands = [
@@ -137,12 +137,12 @@ export async function detectInstalledAgents(
       ...[...overrides.values()].flatMap((probe) => [probe.command, ...probe.requiredCommands])
     ])
   ]
-  const found = macLocalBuild
+  const found = isolatedDesktop
     ? await findLocalPrograms(probeCommands)
     : await detectAgentCommandsOnHost(probeCommands, { context })
   const detected = resolveDetectedTuiAgentIds(stock, found, runtime)
   // Orca's own copies live on this host, not in a WSL guest; terminals get their folders on PATH.
-  if (!macLocalBuild && runtime !== 'wsl') {
+  if (!isolatedDesktop && runtime !== 'wsl') {
     const enabled = new Set(commands.map((command) => command.id))
     for (const id of await readInstalledManagedAgents()) {
       if (isTuiAgent(id) && enabled.has(id) && !detected.includes(id)) {

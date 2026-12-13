@@ -20,7 +20,6 @@ import {
 const projectDir = path.resolve(import.meta.dirname, '../../../..')
 const nodeExecutable = process.env.ORCA_TEST_NODE_EXECUTABLE ?? process.execPath
 const launcherFiles = [
-  'config/scripts/development/launch/aie-launch-check.mjs',
   'src/shared/app-lifecycle/identity/aie-product.json',
   'config/scripts/development/launch/orca-dev.mjs',
   'config/scripts/development/launch/dev-cli-terminal-wrapper.mjs',
@@ -225,7 +224,7 @@ describe('dev-cli-terminal-wrapper quoting and shim ownership', { timeout: 60_00
     })
     expect(run.status).toBe(1)
     expect(run.stdout).toBe('')
-    expect(run.stderr).toContain('Loupist native launch is unavailable')
+    expect(run.stderr).toContain('No matching profile-local')
     expect(existsSync(profileP)).toBe(false)
     expect(run.stderr).not.toContain('\x1b')
     expect(run.stderr).not.toContain('\x9b')

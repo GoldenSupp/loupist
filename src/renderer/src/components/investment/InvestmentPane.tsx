@@ -21,7 +21,6 @@ import { viewLabels } from './investment-labels'
 import { PortfolioReadout } from './PortfolioReadout'
 import { SavedPortfolio } from './SavedPortfolio'
 import { PaperPortfolio, type PaperPane } from './PaperPortfolio'
-import type { PortfolioInput } from './portfolio-input'
 import { InvestmentSetup } from './InvestmentSetup'
 import { PrivateKnowledgeSetup } from './PrivateKnowledgeSetup'
 import { WorldEditor } from './world-editor/WorldEditor'
@@ -36,15 +35,13 @@ export default function InvestmentPane({
   entityId,
   isFocused,
   paneTabId,
-  paper,
-  portfolio
+  paper
 }: {
   paneTabId?: string
   paper?: PaperPane
   workspaceId: string
   entityId: string
   isFocused: boolean
-  portfolio?: PortfolioInput | null
 }) {
   const t = useTranslate()
   const scope = useInvestmentContext()
@@ -64,7 +61,6 @@ export default function InvestmentPane({
       isFocused={isFocused}
       paneTabId={isFocused ? paneTabId : undefined}
       paper={paper}
-      portfolio={portfolio}
     />
   )
 }
@@ -74,15 +70,13 @@ function Surface({
   view,
   isFocused,
   paneTabId,
-  paper,
-  portfolio
+  paper
 }: {
   paneTabId?: string
   paper?: PaperPane
   scope: Context
   view: InvestmentView
   isFocused: boolean
-  portfolio?: PortfolioInput | null
 }) {
   const t = useTranslate()
   const model = useInvestment(scope)
@@ -160,7 +154,7 @@ function Surface({
         ) : view === 'watch' ? (
           <Watchlist model={model} />
         ) : view === 'portfolio' ? (
-          <Portfolio model={model} input={portfolio} paper={paper} />
+          <Portfolio model={model} paper={paper} />
         ) : (
           <Knowledge view={view} model={model} paneTabId={paneTabId} />
         )}
@@ -169,15 +163,7 @@ function Surface({
   )
 }
 
-function Portfolio({
-  model,
-  input,
-  paper
-}: {
-  model: InvestmentModel
-  input?: PortfolioInput | null
-  paper?: PaperPane
-}) {
+function Portfolio({ model, paper }: { model: InvestmentModel; paper?: PaperPane }) {
   const t = useTranslate()
   const [route, setRoute] = useState<'record' | 'connect' | 'paper' | 'saved' | null>(null)
   const [target, setTarget] = useState<string | null>(null)
@@ -209,7 +195,7 @@ function Portfolio({
       }}
     >
       {route === 'saved' ? (
-        paper && !input && model.scope.host === 'local' ? (
+        paper && model.scope.host === 'local' ? (
           <SavedPortfolio model={model} pane={paper} cancel={cancel} />
         ) : (
           <Button variant="ghost" size="sm" onClick={cancel}>
@@ -217,15 +203,15 @@ function Portfolio({
           </Button>
         )
       ) : (
-        route !== 'paper' && <PortfolioReadout input={input} model={model} target={target} />
+        route !== 'paper' && <PortfolioReadout model={model} target={target} />
       )}
       <div className="flex flex-wrap gap-2">
-        {!input && paper && model.scope.host === 'local' && !route && (
+        {paper && model.scope.host === 'local' && !route && (
           <Button type="button" size="sm" ref={trigger} onClick={() => setRoute('saved')}>
             {t('investment.savedOpen', 'Open saved holdings')}
           </Button>
         )}
-        {route !== 'saved' && !input && paper && model.scope.host === 'local' && (
+        {route !== 'saved' && paper && model.scope.host === 'local' && (
           <Button
             type="button"
             variant="outline"
@@ -262,14 +248,12 @@ function Portfolio({
             </Button>
           ))}
       </div>
-      {route === 'paper' && (!paper || input) && (
+      {route === 'paper' && !paper && (
         <Button variant="ghost" size="sm" onClick={cancel}>
           {t('investment.close', 'Close')}
         </Button>
       )}
-      {route === 'paper' && paper && !input && (
-        <PaperPortfolio pane={paper} model={model} cancel={cancel} />
-      )}
+      {route === 'paper' && paper && <PaperPortfolio pane={paper} model={model} cancel={cancel} />}
       {route && route !== 'paper' && route !== 'saved' && !session && (
         <SessionChoices sessions={model.sessions} choose={setTarget} cancel={cancel} />
       )}

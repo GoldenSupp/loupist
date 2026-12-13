@@ -6,6 +6,7 @@ export type AssetFields = { name: string; market: string; currency: string }
 export type AssetMatch = { candidate: CatalogAsset; token: string; stale: boolean }
 export type WatchEntry = {
   id: string
+  refreshDue?: boolean
   selection?: AssetSelection
   asset: AssetFields & { candidate?: CatalogAsset }
   status: 'manual' | 'current' | 'stale' | 'changed' | 'missing'

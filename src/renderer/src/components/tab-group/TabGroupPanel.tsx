@@ -1,6 +1,5 @@
 import { PaneCard } from './panel/PaneCard'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
-import { usePanePortfolio } from '../investment/portfolio-source'
 import { Suspense, useCallback, useMemo, useState } from 'react'
 import { useDroppable } from '@dnd-kit/core'
 import { useAppStore } from '../../store/index'
@@ -154,7 +153,6 @@ export default function TabGroupPanel({
     activeTabIsStructured,
     showsSplitLanding
   } = useAppStore((state) => selectBodyState(state, worktreeId, groupId))
-  const portfolio = usePanePortfolio(isFocused ? activeTabId : null)
   // Keep the strip mounted only while visible or while its quick-command dialog is open.
   const quickCommandEditorOpen = useIsQuickCommandEditorOpen(worktreeId)
   // A bot's page chrome sits in the top-right strip, the one that spacing flag marks, so splits show it once.
@@ -298,7 +296,6 @@ export default function TabGroupPanel({
                       ? { api: window.api.portfolio, paneTabId: activeTabId }
                       : undefined
                   }
-                  portfolio={portfolio}
                   workspaceId={worktreeId}
                   entityId={activeTabEntityId}
                   isFocused={isFocused}

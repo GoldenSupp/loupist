@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { aieAppData, aieProfilePath } from '../../../shared/app-lifecycle/identity/aie-profile'
-import { assertAieNativeLaunch } from '../../../shared/app-lifecycle/launch/aie-native-launch'
 import { getDefaultUserDataPath, tryReadMetadata } from '../../../cli/runtime/profile/metadata'
 import { resolveLaunchUserDataPath } from '../../../cli/runtime/profile/launch-user-data-path'
 import { getRuntimeMetadataPath } from '../../../shared/remote-runtime/bootstrap/runtime-bootstrap'
@@ -120,15 +119,14 @@ it('does not discover Orca metadata or sweep its sockets', () => {
 it('pins a distinct pre-ready Keychain name across branch identities', () => {
   const a = getDevInstanceIdentity(true, { ORCA_DEV_REPO_ROOT: join(home, 'a') })
   const b = getDevInstanceIdentity(true, { ORCA_DEV_REPO_ROOT: join(home, 'b') })
-  expect(a.appName).toBe('Loupist AIE Dev')
+  expect(a.appName).toBe('Loupist Dev')
   expect(b.appName).toBe(a.appName)
   expect(b.appUserModelId).not.toBe(a.appUserModelId)
-  expect(getDevInstanceIdentity(false).appName).toBe('Loupist AIE')
+  expect(getDevInstanceIdentity(false).appName).toBe('Loupist')
 })
 
-it('blocks native startup and release access even with inherited development overrides', async () => {
+it('blocks release access even with inherited development overrides', async () => {
   vi.stubEnv('ORCA_PLUGIN_AUTO_UPDATE', '1')
-  expect(() => assertAieNativeLaunch()).toThrow(/unavailable/)
   expect(getLoadedUpdateStatus()).toMatchObject({ state: 'error', retryable: false })
   await expect(loadUpdaterService()).rejects.toThrow(/unavailable/)
   await expect(getRemoteServerUpdaterSnapshot('host')).resolves.toMatchObject({

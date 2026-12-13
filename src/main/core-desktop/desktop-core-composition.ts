@@ -1,4 +1,4 @@
-import { macLocalBuild } from '../startup/mac-local-build'
+import { isolatedDesktop } from '../startup/mac-local-build'
 import { randomUUID } from 'node:crypto'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -216,7 +216,7 @@ export async function composeDesktopCore(
   const { store, paths, native } = deps
   // Load interrupted deletion records before listings so first paint shows Deleting.
   await prepareWorktreeRemovalsForStore(store)
-  if (!macLocalBuild) {
+  if (!isolatedDesktop) {
     native.startObservers()
   }
   startCoreObservers(core, store, deps)
@@ -261,7 +261,7 @@ export async function composeDesktopCore(
     userDataPath: paths.userData,
     isPackaged: paths.isPackaged
   })
-  if (macLocalBuild) {
+  if (isolatedDesktop) {
     await initializeMacLocalPlugins(core, store)
   } else {
     // Provider maintenance also installs hooks and syncs files outside the local profile.
@@ -319,7 +319,7 @@ export async function composeDesktopCore(
   }
   native.startCrashObservers()
   // Await duplicate-pane repair behind queued writes; all later phases must read the repaired tree.
-  if (!macLocalBuild && ORCA_LAYOUT_OWNER_IS_MAIN) {
+  if (!isolatedDesktop && ORCA_LAYOUT_OWNER_IS_MAIN) {
     await repairDuplicatePtyPanesOnStart(store, runtime)
   }
   logStartupMilestone('services-initialized')

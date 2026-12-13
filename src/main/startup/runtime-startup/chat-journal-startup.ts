@@ -1,4 +1,4 @@
-import { macLocalBuild } from '../mac-local-build'
+import { isolatedDesktop } from '../mac-local-build'
 import { app } from 'electron'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { agentSessionRecordStoreHostServing } from '../../runtime/agent-session/records/agent-session-record-store-serving'
@@ -25,7 +25,7 @@ export function beginChatJournalStartup(
   serveMode: boolean
 ): void {
   // Detection counts Orca's copies from launch, before the release reclaim in chatJournalHostServing.
-  if (!macLocalBuild) {
+  if (!isolatedDesktop) {
     provideManagedAgentDetection()
   }
   if (serveMode) {
@@ -56,7 +56,7 @@ export function beginChatJournalStartup(
 /** Serving milestone: maintenance, CI-line watches and runtime release reclaim start after the bounded first-window fence, never the renderer. */
 export function chatJournalHostServing(): void {
   serving.resolve()
-  if (macLocalBuild) {
+  if (isolatedDesktop) {
     return
   }
   void windowFence

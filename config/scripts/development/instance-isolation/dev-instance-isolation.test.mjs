@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process'
 import {
   copyFileSync,
   existsSync,
@@ -21,9 +20,7 @@ import {
 } from './dev-instance-isolation.mjs'
 
 const projectDir = path.resolve(import.meta.dirname, '../../../..')
-const nodeExecutable = process.env.ORCA_TEST_NODE_EXECUTABLE ?? process.execPath
 const launcherFiles = [
-  'config/scripts/development/launch/aie-launch-check.mjs',
   'src/shared/app-lifecycle/identity/aie-product.json',
   'config/scripts/development/launch/orca-dev.mjs',
   'config/scripts/development/launch/dev-cli-terminal-wrapper.mjs',
@@ -187,38 +184,6 @@ describe('dev-instance-isolation path equality and profile precedence', { timeou
       ).toThrow(/linked or invalid/)
     } finally {
       rmSync(shared)
-    }
-  })
-
-  it('refuses dev CLI and desktop entry before profile creation or child startup', () => {
-    const marker = path.join(root, 'child-started')
-    const stub = path.join(checkoutA.dir, 'out', 'cli', 'index.js')
-    mkdirSync(path.dirname(stub), { recursive: true })
-    writeFileSync(stub, "require('node:fs').writeFileSync(process.env.TEST_MARKER, 'ran')")
-    const runner = path.join(
-      projectDir,
-      'config/scripts/development/launch/run-electron-vite-dev.mjs'
-    )
-    for (const argv of [
-      [checkoutA.launcher, 'status'],
-      [checkoutA.launcher, 'serve'],
-      [runner, '--shared-profile', '--help']
-    ]) {
-      const run = spawnSync(nodeExecutable, argv, {
-        env: {
-          ...homeEnv,
-          ORCA_DEV_PROFILE: 'shared',
-          TEST_MARKER: marker,
-          ORCA_ELECTRON_VITE_CLI: stub,
-          ORCA_VITE_CLI: stub
-        },
-        encoding: 'utf8'
-      })
-      expect(run.status).toBe(1)
-      expect(run.stderr).toContain('Loupist native launch is unavailable')
-      expect(run.stdout).toBe('')
-      expect(existsSync(marker)).toBe(false)
-      expect(existsSync(expectedSharedProfile(homeEnv))).toBe(false)
     }
   })
 })

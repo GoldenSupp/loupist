@@ -2,7 +2,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { useStore } from 'zustand'
 import { useAppStore } from '@/store'
 import type { AppState } from '@/store/types'
-import { selectActiveTabForWorktree } from '@/store/slices/tabs/active-tab-selection'
+import { selectActiveTabBucket, selectFrontTab } from '@/store/slices/tabs/active-tab-selection'
 import { getProjectHostSetupForRepoHost } from '@/store/slices/worktrees/listing/worktree-host-ownership'
 import { readBots, readBotsEnabled } from '@/lib/bot-catalog'
 import { resolveWorkspaceAgent } from '../../../../shared/bots/workspace-agent-resolution'
@@ -57,20 +57,20 @@ export type Context = SessionScope & {
 }
 
 function activeHost(state: AppState) {
-  const id = state.activeWorktreeId
+  const id = selectActiveTabBucket(state)
   return id && isOwnWorkspaceKey(id)
     ? (state.activeWorkspaceExecutionHostId ?? recordedWorkspaceOwner(state, id))
     : null
 }
 
 export function useInvestmentContext(): Context | null {
-  const id = useAppStore((state) => state.activeWorktreeId)
+  const id = useAppStore(selectActiveTabBucket)
   const host = useAppStore(activeHost)
   const bot = useWorkspaceAgent(id, host ?? undefined)
   const group = useBotGroupForWorkspace(id)
   return useAppStore(
     useShallow((state) =>
-      group || state.activeWorktreeId !== id || activeHost(state) !== host
+      group || selectActiveTabBucket(state) !== id || activeHost(state) !== host
         ? null
         : resolveContext(state, bot)
     )
@@ -81,7 +81,7 @@ function resolveContext(
   state: AppState,
   bot: ReturnType<typeof useWorkspaceAgent>
 ): Context | null {
-  const id = state.activeWorktreeId
+  const id = selectActiveTabBucket(state)
   const host = activeHost(state)
   const profile = state.activeOrcaProfileId
   const auth = state.orcaProfileAuthStatus
@@ -161,7 +161,11 @@ function resolveContext(
 
 function matches(state: AppState, scope: Context) {
   const bot = readBotsEnabled()
-    ? resolveWorkspaceAgent(readBots(), state.activeWorktreeId, activeHost(state) ?? undefined)
+    ? resolveWorkspaceAgent(
+        readBots(),
+        selectActiveTabBucket(state),
+        activeHost(state) ?? undefined
+      )
     : null
   const live = resolveContext(state, bot)
   return !!live && workspaceKey(live) === workspaceKey(scope)
@@ -174,7 +178,7 @@ export function useInvestment(scope: Context) {
   const registered = useRegisteredViews(scope)
   const workspace = useStore(book, (s) => s.workspaces.get(key) ?? emptyWorkspace)
   const assets = useStore(book, (s) => s.assets)
-  const active = useAppStore((state) => selectActiveTabForWorktree(state, scope.workspace))
+  const active = useAppStore(selectFrontTab)
   const tabs = useAppStore(useShallow((state) => investmentSessionTabs(state, scope)))
   const sessions: Session[] = tabs.map((tab) => ({
     id: tab.entityId,

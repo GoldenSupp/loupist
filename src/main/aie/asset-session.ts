@@ -115,7 +115,7 @@ export function createAssetProfile(directory: string, worker: WorkerThreadFactor
       if (result.status !== 'candidates') {
         return
       }
-      const { candidates, stale, asOf, source, revision } = result.evidence
+      const { candidates, stale, asOf, source, revision, refreshDue } = result.evidence
       const listings = candidates.filter((item) => item.figi === figi)
       if (listings.length !== 1) {
         return
@@ -145,7 +145,7 @@ export function createAssetProfile(directory: string, worker: WorkerThreadFactor
         retrievedAt: retrievedAt ?? new Date(asOf).toISOString()
       }
       const digest = fingerprint(candidate, source, revision)
-      return { candidate, stale, reference: { figi, digest } }
+      return { candidate, stale, refreshDue, reference: { figi, digest } }
     }
 
     async function present({ id, entry, reference }: SavedAsset): Promise<WatchEntry> {
@@ -169,6 +169,7 @@ export function createAssetProfile(directory: string, worker: WorkerThreadFactor
           entry.currency,
           match.stale
         ),
+        refreshDue: match.refreshDue,
         status: match.stale ? 'stale' : 'current'
       }
     }
@@ -186,7 +187,7 @@ export function createAssetProfile(directory: string, worker: WorkerThreadFactor
           }
           const { candidate, reference, stale } = found
           const token = remember({ query: request.query.trim(), reference, stale })
-          matches.push({ candidate, token, stale })
+          matches.push({ candidate, token, stale: stale || !!found.refreshDue })
         }
         return { action: 'matches', grantId, matches }
       }

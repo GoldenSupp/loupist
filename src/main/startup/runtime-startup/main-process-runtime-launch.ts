@@ -1,4 +1,4 @@
-import { macLocalBuild } from '../mac-local-build'
+import { isolatedDesktop } from '../mac-local-build'
 import { app, type BrowserWindow, ipcMain } from 'electron'
 import { PR_REFRESH_BACKEND_INCARNATION } from '../../../shared/github/pull-requests/refresh/pull-request-refresh-types'
 import { findBundledWebClientRoot } from '../../../shared/web-client/bundled-web-client-root'
@@ -43,6 +43,15 @@ function installRuntimeRpc(
   runtime: RuntimeService,
   serveOptions: ServeOptions | null
 ): OrcaRuntimeRpcServer {
+  if (isolatedDesktop) {
+    const server = new OrcaRuntimeRpcServer({
+      runtime,
+      userDataPath: getCanonicalUserDataPath(),
+      enableWebSocket: false
+    })
+    state.core.runtimeRpc = server
+    return server
+  }
   // Migrate pairing credentials from late-resolved userData before switching to the canonical path.
   migrateMobilePairingDataToCanonicalUserDataPath(app.getPath('userData'))
   // Use OS-assigned ports for concurrent E2E Electron instances to avoid EADDRINUSE.
@@ -221,25 +230,11 @@ export async function initializeMainProcessRuntimeLaunch(
   if (!runtime || (process.platform === 'win32' && !shellPathHydration)) {
     throw new Error('Runtime and shell-path services must be initialized before launch')
   }
-  if (macLocalBuild) {
-    if (state.isServeMode) {
-      throw new Error('The local Mac desktop cannot serve remote clients')
-    }
-    // Answer renderer startup queries without starting services absent from the local desktop.
-    ipcMain.handle('sharedBotHosts:list', () => ({ hosts: [], sharing: false }))
-    ipcMain.handle(PR_REFRESH_BACKEND_INCARNATION, () => null)
-    ipcMain.handle('mobile:consumePendingUnpairedDeviceAuthFailure', () => false)
-    ipcMain.handle('mobile:consumePendingPairingNotifications', () => [])
-    ipcMain.handle('star-nag:onboardingCompleted', () => undefined)
-    // The desktop owns the runtime and session journal. No companion, daemon, hook or RPC listeners.
-    beginChatJournalStartup(runtime, false)
-    app.on('activate', options.handleMacAppActivation)
-    await options.openMainWindow()
-    chatJournalHostServing()
-    return
-  }
   let serveOptions: ServeOptions | null = null
   if (state.isServeMode) {
+    if (isolatedDesktop) {
+      throw new Error('The isolated desktop cannot serve remote clients')
+    }
     try {
       const { getServeOptions } = await import('../serve-launch/serve-options')
       serveOptions = getServeOptions(process.argv)
@@ -250,8 +245,25 @@ export async function initializeMainProcessRuntimeLaunch(
     }
   }
   state.serveOptions = serveOptions
-  installCloudSessionShutdownFlush()
+  if (!isolatedDesktop) {
+    installCloudSessionShutdownFlush()
+  }
   const runtimeRpc = installRuntimeRpc(runtime, serveOptions)
+  if (isolatedDesktop) {
+    // Answer renderer startup queries without starting services absent from the local desktop.
+    ipcMain.handle('sharedBotHosts:list', () => ({ hosts: [], sharing: false }))
+    ipcMain.handle(PR_REFRESH_BACKEND_INCARNATION, () => null)
+    ipcMain.handle('mobile:consumePendingUnpairedDeviceAuthFailure', () => false)
+    ipcMain.handle('mobile:consumePendingPairingNotifications', () => [])
+    ipcMain.handle('star-nag:onboardingCompleted', () => undefined)
+    // Only the authenticated profile socket is available to the local CLI.
+    beginChatJournalStartup(runtime, false)
+    app.on('activate', options.handleMacAppActivation)
+    await runtimeRpc.start()
+    await options.openMainWindow()
+    chatJournalHostServing()
+    return
+  }
   installMainProcessConnectorCloud(serveOptions !== null)
   const shellPathReady = shellPathHydration ? shellPathHydration.whenReady() : Promise.resolve()
   // Publish the same shell-PATH generation to renderer Git and terminal startup barriers.

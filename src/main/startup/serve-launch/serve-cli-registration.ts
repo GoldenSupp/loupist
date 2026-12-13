@@ -50,7 +50,12 @@ export async function registerCliForHeadlessServe(): Promise<void> {
     )
   }
   // Linux installs orca-ide; Claude Team invokes bare orca, requiring a best-effort user-local dispatcher.
-  if (process.platform === 'linux' && app.isPackaged && process.resourcesPath) {
+  if (
+    product.slug === 'orca' &&
+    process.platform === 'linux' &&
+    app.isPackaged &&
+    process.resourcesPath
+  ) {
     try {
       const dispatcher = await installLinuxBareOrcaDispatcher({
         resourcesPath: process.resourcesPath,

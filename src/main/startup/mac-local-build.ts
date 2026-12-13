@@ -1,7 +1,10 @@
-// Defined only by the packaged Mac build. No runtime environment override.
-declare const LOUPIST_MAC_LOCAL: boolean
-export const macLocalBuild = typeof LOUPIST_MAC_LOCAL === 'boolean' && LOUPIST_MAC_LOCAL
-export const macLocalQa = macLocalBuild && process.env.ORCA_BACKGROUND_LAUNCH === '1'
+// Both Electron targets use profile-local services. The Finder bundle also verifies its archive.
+declare const LOUPIST_DESKTOP_TARGET: 'standard' | 'mac-local'
+// oxlint-disable-next-line unicorn/no-typeof-undefined -- Only Electron bundles define this constant.
+export const isolatedDesktop = typeof LOUPIST_DESKTOP_TARGET !== 'undefined'
+export const macLocalBuild = isolatedDesktop && LOUPIST_DESKTOP_TARGET === 'mac-local'
+export const macLocalQa =
+  isolatedDesktop && process.platform === 'darwin' && process.env.ORCA_BACKGROUND_LAUNCH === '1'
 
 export const macLocalId = 'ai.loupist.aie.local'
 export const macLocalName = 'Loupist AIE Local'

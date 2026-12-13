@@ -29,7 +29,7 @@ All UI work — layout, color, typography, spacing, component selection, UX beha
 - Never steal monitor focus or reveal test windows: no `show()`, `showInactive()`, `bringToFront()`, `app.focus()`, or OS activation. Use CDP screenshots of hidden renderers.
 - Keep native-focus and visible-window tests paused on the user's desktop; run them on an isolated display or CI.
 - Rebuild modified launch-policy code before running an app (stale build wrappers are not safe).
-- The [Loupist product configuration](src/shared/app-lifecycle/identity/aie-product.json) disables standard native launch, global CLI registration, updates, hosted services and the mobile companion. Use disposable test profiles and synthetic data. Keep test sockets and credentials separate from personal profiles, Orca and other Loupist installs.
+- The [Loupist product configuration](src/shared/app-lifecycle/identity/aie-product.json) enables local launch and CLI access. Updates, hosted services and the mobile companion stay disabled. Use `ORCA_BACKGROUND_LAUNCH=1 pnpm dev:fresh` for hidden CDP checks. Use disposable test profiles and synthetic data. Keep test sockets and credentials separate from personal profiles, Orca and other Loupist installs.
 - Use the `$electron` skill and Playwright CDP for rendered Loupist UI checks. Do not use computer-use for UI validation.
 - Rendered UI E2E checks need an explicit, reproducible viewport and state.
 - Screenshot presentational components without Electron: `pnpm fixtures:shot <id>` ([fixtures](docs/agents-md-refs/component-fixtures.md)).

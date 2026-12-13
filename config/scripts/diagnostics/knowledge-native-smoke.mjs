@@ -444,10 +444,10 @@ async function run() {
     assert.equal(owner.retained(), 1)
     const lane = { sessionId: 'session', epoch: 'one', fence: 1 }
     const chat = { ...lane, operationId: 'op', fingerprint: 'fp', commandFingerprint: 'cmd' }
-    const ids = { runId: 'run', requestId: 'request', digest: 'digest', agent: 'agent' }
+    const ids = { runId: 'run', requestId: 'request', digest: hash('digest'), agent: 'agent' }
     const run = { ...ids, version: 1, chat, status: 'unknown', revision: 1 }
     const op = { kind: 'reserve', run }
-    const request = { ...lane, id: 1, scope: 'synthetic', agent: 'agent', op }
+    const request = { ...lane, id: 1, scope: hash('synthetic'), agent: 'agent', op }
     assert.equal(applyReceiptRequest(receipts, request).reserved, true)
     scenario = 'decline'
     const newer = host.requestDecision(id)

@@ -1,6 +1,6 @@
 import { catalogMatches, type AssetCandidate, type NormalizedQuery, type Outcome } from './openfigi'
 import type { Stored } from './store'
-import { freshMs, missMs, revision } from './revision'
+import { catalogFreshness, freshMs, missMs, revision } from './revision'
 
 export { freshMs, missMs, revision, type AssetRevision } from './revision'
 
@@ -9,6 +9,7 @@ export type CandidateEvidence = Readonly<{
   revision: number | null
   asOf: number
   expiresAt: number
+  refreshDue?: boolean
   stale: boolean
   partial: boolean
   candidates: readonly AssetCandidate[]
@@ -45,8 +46,7 @@ async function seed(q: NormalizedQuery, now: number): Promise<CandidateEvidence 
     source: 'catalog',
     revision: null,
     asOf,
-    expiresAt: asOf + freshMs,
-    stale: now < asOf || now >= asOf + freshMs,
+    ...catalogFreshness(asOf, now),
     partial: true,
     candidates: matches.map((m) => m.candidate)
   }

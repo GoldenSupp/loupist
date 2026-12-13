@@ -1,4 +1,4 @@
-import { macLocalBuild } from '../mac-local-build'
+import { isolatedDesktop } from '../mac-local-build'
 import {
   desktopWorkspaceSleepPlatform,
   installDesktopWorkspaceVmWaker,
@@ -129,7 +129,7 @@ export function initializeMainProcessRuntime(
     }
   })
   // Both desktop and headless serve own a host-local search service.
-  const sessionSearch = macLocalBuild
+  const sessionSearch = isolatedDesktop
     ? null
     : installChildSessionSearchService({
         dataRoot: getCanonicalUserDataPath(),
@@ -195,7 +195,7 @@ export function configureRuntimeServices(
   if (!claudeAccounts || !codexAccounts || !rateLimits) {
     throw new Error('Account services must be initialized before runtime wiring')
   }
-  if (!macLocalBuild) {
+  if (!isolatedDesktop) {
     configureDesktopCloudServices(runtime, () => store.getSettings(), userDataPath)
     configureSharedBotShareClient(runtime, { userDataPath, isPackaged })
   }

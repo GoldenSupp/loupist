@@ -1,4 +1,4 @@
-import { macLocalBuild } from '../startup/mac-local-build'
+import { isolatedDesktop } from '../startup/mac-local-build'
 import { execFile } from 'node:child_process'
 
 const KEYCHAIN_COMMAND_TIMEOUT_MS = 3_000
@@ -26,9 +26,9 @@ export function execSecurityCommand(
   args: string[],
   connect?: (child: ReturnType<typeof execFile>) => void
 ): Promise<SecurityCommandResult> {
-  if (macLocalBuild) {
+  if (isolatedDesktop) {
     return Promise.reject(
-      new Error('Provider Keychain access is disabled for the local Mac desktop')
+      new Error('Provider Keychain access is disabled for the isolated desktop')
     )
   }
   return new Promise((resolve, reject) => {

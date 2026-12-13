@@ -334,7 +334,7 @@ export function WatchEditor({ model, saved }: { model: InvestmentModel; saved?: 
       </div>
       {!assets.length && <p>{t('investment.emptyWatch', 'No assets on this list.')}</p>}
       <ul className="divide-y">
-        {assets.map(({ id, asset: item, status, selection }) => (
+        {assets.map(({ id, asset: item, status, selection, refreshDue }) => (
           <li key={id} className="space-y-2 py-3">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
@@ -384,7 +384,7 @@ export function WatchEditor({ model, saved }: { model: InvestmentModel; saved?: 
                     : undefined
                 }
                 candidate={item.candidate}
-                stale={status === 'stale'}
+                stale={status === 'stale' || refreshDue}
                 model={destination}
                 keepFocus={!!session}
               />

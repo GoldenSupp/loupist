@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, it, vi } from 'vitest'
 import { validateSlackCard } from '../../shared/connector-slack-card'
-import { main } from '../index'
 import { dispatch } from '../dispatch/dispatch'
 
 it('serves the bundled Slack cards reference with a valid card example', async () => {
@@ -14,10 +13,6 @@ it('serves the bundled Slack cards reference with a valid card example', async (
   const exitCode = process.exitCode
   let markdown: string
   try {
-    await expect(main(['skills', 'get', 'orca-cli', '--reference', 'slack-cards'])).rejects.toThrow(
-      'Loupist native launch is unavailable'
-    )
-    expect(stdout).not.toHaveBeenCalled()
     await dispatch(['skills', 'get'], {
       flags: new Map([
         ['topic', 'orca-cli'],

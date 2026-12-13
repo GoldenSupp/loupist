@@ -1,3 +1,4 @@
+import { watchlistScope } from '../investment-storage'
 import { join } from 'node:path'
 import type { BrowserWindow } from 'electron'
 import { validFieldLabel, type PortfolioTarget } from '../../../shared/portfolio/desktop'
@@ -156,20 +157,7 @@ export async function openSavedProfile(
   ])
   const record = host.deps.store.getConversation(sessionId)
   requireThat(record && Number.isSafeInteger(record.createdAt), 'denied')
-  const watchScope = digest([
-    'desktop-watchlist',
-    installation,
-    profile.id,
-    profile.createdAt,
-    kind,
-    owner.id,
-    created,
-    record.location.workspaceId,
-    target.instance,
-    sessionId,
-    record.createdAt,
-    epoch
-  ])
+  const watchScope = watchlistScope(installation, profile, kind, owner)
   const references = publicReferences(directory, watchScope, signal, current)
   const client = profileReceipts(directory)
   return {

@@ -1,3 +1,4 @@
+import { parseWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import type { Tab, TabGroup } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
 
 /** The active group's active tab in a worktree. */
@@ -22,17 +23,46 @@ export function selectActiveTabForWorktree(
   )
 }
 
-/** The tab in front of the window: the active workspace's, while its tabs are the view. */
-export function selectFrontTab(state: {
-  activeView: string
+type ActiveWorkspace = {
   activeWorkspaceKey: string | null
   activeWorktreeId: string | null
-  activeGroupIdByWorktree: Record<string, string>
-  groupsByWorktree: Record<string, TabGroup[]>
-  unifiedTabsByWorktree: Record<string, Tab[]>
-}): Tab | null {
-  const workspaceId = state.activeWorkspaceKey ?? state.activeWorktreeId
-  return workspaceId && state.activeView === 'terminal'
-    ? selectActiveTabForWorktree(state, workspaceId)
-    : null
+}
+
+// Worktrees use bare ids. Folder and person keys are already distinct tab buckets.
+export function selectActiveTabBucket({
+  activeWorkspaceKey,
+  activeWorktreeId
+}: ActiveWorkspace): string | null {
+  if (!activeWorkspaceKey) {
+    return activeWorktreeId
+  }
+  const scope = parseWorkspaceKey(activeWorkspaceKey)
+  const bucket = scope?.type === 'worktree' ? scope.worktreeId : activeWorkspaceKey
+  return activeWorktreeId && activeWorktreeId !== bucket ? null : bucket
+}
+
+/** The tab in front of the window while the workspace's tabs are the view. */
+export function selectFrontTab(
+  state: ActiveWorkspace &
+    Parameters<typeof selectActiveTabForWorktree>[0] & {
+      activeView: string
+      activeWorkspaceExecutionHostId?: string | null
+    }
+): Tab | null {
+  const bucket = selectActiveTabBucket(state)
+  if (!bucket || state.activeView !== 'terminal') {
+    return null
+  }
+  const tab = selectActiveTabForWorktree(state, bucket)
+  if (
+    !tab ||
+    tab.worktreeId !== bucket ||
+    tab.groupId !== state.activeGroupIdByWorktree[bucket] ||
+    (state.activeWorkspaceExecutionHostId &&
+      tab.executionHostId &&
+      state.activeWorkspaceExecutionHostId !== tab.executionHostId)
+  ) {
+    return null
+  }
+  return tab
 }

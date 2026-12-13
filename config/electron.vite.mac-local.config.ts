@@ -9,8 +9,8 @@ export default defineConfig(({ command, mode }) => {
     process.platform !== 'darwin' ||
     command !== 'build' ||
     mode !== 'production' ||
-    product.nativeLaunchEnabled !== false ||
-    product.globalCliEnabled !== false ||
+    product.nativeLaunchEnabled !== true ||
+    product.globalCliEnabled !== true ||
     product.mobileCompanionEnabled !== false ||
     product.hostedServicesEnabled !== false ||
     product.updatesEnabled !== false ||
@@ -33,7 +33,7 @@ export default defineConfig(({ command, mode }) => {
     main: {
       ...main,
       publicDir,
-      define: { ...main.define, LOUPIST_MAC_LOCAL: 'true' },
+      define: { ...main.define, LOUPIST_DESKTOP_TARGET: JSON.stringify('mac-local') },
       build: {
         ...main.build,
         outDir: resolve(output, 'main'),

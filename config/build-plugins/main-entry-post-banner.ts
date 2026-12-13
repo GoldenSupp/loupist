@@ -1,8 +1,5 @@
 import { resolve } from 'node:path'
 import type { Rollup } from 'vite'
-import { DAEMON_USAGE } from '../../src/main/daemon/launch/daemon-command-arguments'
-import { ORCAD_LOCAL_SERVE_SELECTION_ENTRY } from '../../src/shared/remote-runtime/serve-supervisor/orcad-local-serve-selection'
-import { createAieDisabledEntry } from './aie-launch-refusal'
 import { createBootstrapFatalExitBanner } from './bootstrap-fatal-exit-banner'
 import {
   createInheritedOrcaIdentityDropBanner,
@@ -20,14 +17,6 @@ export function createMainEntryPostBanner(
     ? createInheritedOrcaIdentityDropBanner()
     : ''
   if (chunk.fileName !== 'index.js') {
-    if (
-      identityDrop ||
-      chunk.fileName === 'backend-entry.js' ||
-      chunk.fileName === `${ORCAD_LOCAL_SERVE_SELECTION_ENTRY}.js`
-    ) {
-      const usage = chunk.fileName === 'daemon-entry.js' ? DAEMON_USAGE : undefined
-      return createAieDisabledEntry(usage) || identityDrop
-    }
     return identityDrop
   }
   if (!chunk.moduleIds.some((id) => resolve(id) === MAIN_BUILD_ENTRY_POINTS.index)) {

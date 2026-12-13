@@ -1,4 +1,4 @@
-import { macLocalBuild } from '../startup/mac-local-build'
+import { isolatedDesktop } from '../startup/mac-local-build'
 import { ipcMain, nativeTheme, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
 
 // oxlint-disable-next-line no-restricted-imports -- application handlers installed here move with the IPC registry, not the native window
@@ -133,7 +133,7 @@ export async function attachMainWindowServices(
       }
     })
   })
-  if (!macLocalBuild) {
+  if (!isolatedDesktop) {
     void import('../opencode/status-hooks/hook-service').then(
       ({ openCodeHookService, openCode2HookService }) => {
         openCodeHookService.configDirGc.schedule(listLiveDaemonPtyIds)

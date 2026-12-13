@@ -1,4 +1,4 @@
-import { macLocalBuild } from './mac-local-build'
+import { isolatedDesktop, macLocalBuild } from './mac-local-build'
 import { installElectronNativeServices } from '../host/electron-native-services'
 import { captureBackendBootstrap } from '../backend-desktop/backend-supervisor'
 import { app } from 'electron'
@@ -243,8 +243,8 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
     // Allow diagnosis of false macOS lock loss before ordinary logs exist.
     logSingleInstanceLockBypass()
   }
-  if (macLocalBuild && (skip || bypass)) {
-    throw new Error('Local Mac desktop requires exclusive profile ownership')
+  if (isolatedDesktop && (skip || bypass)) {
+    throw new Error('Loupist requires exclusive profile ownership')
   }
   const hasLock = skip || bypass || acquireSingleInstanceLock(app, options.requestDesktopActivation)
   if (state.startupDiagnosticsEnabled) {
@@ -285,7 +285,7 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
   // #16761: install supervisor disconnect after canonical path setup but before any await, which would allow orphaning before listener installation.
   serveUpdateHandoff.installServeSupervisorDisconnectQuit(state.isServeMode)
   // Use captured userData for the next-launch press-and-hold record.
-  if (!macLocalBuild) {
+  if (!isolatedDesktop) {
     applyMacPressAndHoldDefaultAtStartup(getCanonicalUserDataPath())
   }
   // Late app.getPath may change across restarts; persistence needs canonical userData.

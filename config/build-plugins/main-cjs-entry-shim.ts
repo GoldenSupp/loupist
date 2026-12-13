@@ -3,7 +3,6 @@ import { buildSync } from 'esbuild'
 import type { Plugin } from 'vite'
 import { macLocalId } from '../../src/main/startup/mac-local-build'
 import product from '../../src/shared/app-lifecycle/identity/aie-product.json'
-import { createAieDisabledEntry } from './aie-launch-refusal'
 import { createInheritedOrcaIdentityDropBanner } from './inherited-orca-identity-banner'
 
 const MAIN_RUNTIME_FILE_NAME = 'main-runtime.js'
@@ -78,13 +77,8 @@ export function createMainCjsEntryShimPlugin(
       if (!entry || entry.type !== 'chunk') {
         return
       }
-      const disabledEntry = createAieDisabledEntry()
       if (target === 'mac-local') {
-        if (
-          !disabledEntry ||
-          options.dir !== resolve('.cache/mac-local/out/main') ||
-          process.platform !== 'darwin'
-        ) {
+        if (options.dir !== resolve('.cache/mac-local/out/main') || process.platform !== 'darwin') {
           throw new Error(
             'Local Mac main requires the restricted product and a private build directory'
           )
@@ -124,13 +118,6 @@ ${entry.code}
         entry.code = `${drop}module.exports = require('./${MAIN_RUNTIME_FILE_NAME}')\n`
         entry.map = null
         delete bundle['index.js.map']
-        return
-      }
-      if (disabledEntry) {
-        entry.code = disabledEntry
-        entry.map = null
-        delete bundle['index.js.map']
-        this.emitFile({ type: 'asset', fileName: MAIN_RUNTIME_FILE_NAME, source: disabledEntry })
         return
       }
       this.emitFile({
