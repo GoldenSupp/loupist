@@ -1,3 +1,4 @@
+import product from '../../shared/app-lifecycle/identity/aie-product.json'
 import { arch as osArch, platform as osPlatform, release as osRelease } from 'node:os'
 import type * as PostHogSdk from 'posthog-node'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
@@ -79,6 +80,9 @@ let sdkLoad: Promise<void> | null = null
 
 // The SDK is bundled into its own lazy chunk; loading it at startup costs ~58ms before any window (#35752).
 export function loadPostHogSdk(): Promise<void> {
+  if (!product.hostedServicesEnabled) {
+    return Promise.resolve()
+  }
   return (sdkLoad ??= import('posthog-node').then((module) => {
     sdk = module
   }))

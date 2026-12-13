@@ -36,6 +36,8 @@ const watchlist = lazyZodSchema(() => {
   return z.strictObject({
     formatVersion: z.literal(1),
     scope: digest,
+    revision: z.int().nonnegative().default(0),
+    requestId: z.uuid().optional(),
     rows: z
       .array(row)
       .max(256)
@@ -82,12 +84,16 @@ async function load(path: string) {
   }
 }
 
+export class StaleRevision extends Error {}
+
 export async function accessWatchlist(
   directory: string,
   scope: string,
   current: () => boolean,
-  update?: (rows: SavedAsset[]) => void
-): Promise<SavedAsset[]> {
+  requestId: string,
+  update?: (rows: SavedAsset[]) => void,
+  expectedRevision?: number
+) {
   if (!current() || !isAbsolute(directory) || !/^[a-f0-9]{64}$/.test(scope)) {
     throw new Error('Denied')
   }
@@ -114,7 +120,12 @@ export async function accessWatchlist(
       throw new Error('Denied')
     }
     if (update) {
+      if (expectedRevision !== undefined && expectedRevision !== book.revision) {
+        throw new StaleRevision()
+      }
       update(book.rows)
+      book.revision++
+      book.requestId = requestId
       const contents = JSON.stringify(watchlist.parse(book))
       const options = { durable: true, requirePrivateWindowsFile: true, shouldPublish: current }
       if (
@@ -124,6 +135,6 @@ export async function accessWatchlist(
         throw new Error('Watchlist unavailable')
       }
     }
-    return book.rows
+    return book
   })
 }

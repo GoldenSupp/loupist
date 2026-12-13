@@ -2,6 +2,15 @@ import type { CatalogAsset } from './asset-catalog'
 import type { AssetSelection } from './asset-selection'
 import type { PortfolioTarget } from './portfolio/desktop'
 
+export type ObjectRef = { kind: 'watchlist'; id: string }
+export type WatchChange = {
+  cursor: number
+  objectRef: ObjectRef
+  revision: number
+  requestId: string
+}
+export type WatchTarget = PortfolioTarget | { workspace: string }
+
 export type AssetFields = { name: string; market: string; currency: string }
 export type AssetMatch = { candidate: CatalogAsset; token: string; stale: boolean }
 export type WatchEntry = {
@@ -12,20 +21,26 @@ export type WatchEntry = {
   status: 'manual' | 'current' | 'stale' | 'changed' | 'missing'
 }
 export type AssetRequest =
-  | { action: 'open'; target: PortfolioTarget }
+  | { action: 'open'; target: WatchTarget }
   | { action: 'read' | 'close'; grantId: string }
   | { action: 'search'; grantId: string; query: string; limit?: number }
   | { action: 'reuse'; grantId: string; id: string; revision: string }
-  | { action: 'save'; grantId: string; entry: AssetFields; token?: string }
-  | { action: 'remove'; grantId: string; id: string }
+  | {
+      action: 'save'
+      expectedRevision: number
+      grantId: string
+      entry: AssetFields
+      token?: string
+    }
+  | { action: 'remove'; expectedRevision: number; grantId: string; id: string }
 
 export type AssetReply =
-  | {
+  | (WatchChange & {
       action: 'list'
       grantId: string
       entries: WatchEntry[]
       reused?: { id: string; token: string }
-    }
+    })
   | { action: 'matches'; grantId: string; matches: AssetMatch[] }
   | { action: 'changed' | 'unavailable'; grantId: string }
 
@@ -36,5 +51,6 @@ export type DesktopAssets = {
     command: AssetRequest | { action: 'cancelOpen'; attempt: string },
     attempt?: string
   ) => Promise<AssetReply | null>
+  onChanged: (listener: (change: WatchChange) => void) => () => void
   onRevoked: (listener: (grantId: string) => void) => () => void
 }

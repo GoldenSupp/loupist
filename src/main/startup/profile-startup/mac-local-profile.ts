@@ -14,7 +14,7 @@ export function requireLocal(condition: unknown): asserts condition {
 
 export function localPaths(nativeHome: string, background: boolean) {
   const parent = aieAppData('darwin', nativeHome)
-  const home = join(parent, background ? 'loupist-aie-local-qa' : 'loupist-aie-local')
+  const home = join(parent, background ? 'loupist-local-qa' : 'loupist-local')
   const appData = aieAppData('darwin', home)
   return {
     home,

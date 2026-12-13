@@ -1,5 +1,5 @@
 import { ipcRenderer } from 'electron'
-import type { AssetDelivery, DesktopAssets } from '../../shared/desktop-assets'
+import type { AssetDelivery, DesktopAssets, WatchChange } from '../../shared/desktop-assets'
 import { createNonSecureContextUuid } from '../../shared/identifiers/non-secure-context-uuid'
 
 type Connection = {
@@ -89,6 +89,13 @@ export const assetsApi: DesktopAssets = {
       void release(connection)
     }
     return null
+  },
+  onChanged(listener) {
+    const receive = (_event: Electron.IpcRendererEvent, change: WatchChange) => listener(change)
+    ipcRenderer.on('assets:changed', receive)
+    return () => {
+      ipcRenderer.removeListener('assets:changed', receive)
+    }
   },
   onRevoked(listener) {
     const receive = (_event: Electron.IpcRendererEvent, grantId: string) => {

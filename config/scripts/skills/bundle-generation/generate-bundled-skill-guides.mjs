@@ -17,6 +17,10 @@ const CANONICAL_GUIDE_NAMES = [
   'aie-execution',
   'aie-setup',
   'loupist-obsidian',
+  'loupist-assets',
+  'loupist-portfolio',
+  'loupist-research',
+  'loupist-automation',
   'orca-computer-use',
   'jira-tickets',
   'linear-tickets',
@@ -31,21 +35,29 @@ const CANONICAL_GUIDE_NAMES = [
 ]
 
 // Aliases preserve renamed discovery stubs; append ledger entries, never remove them.
-const GUIDE_ALIASES = {
-  'aie-execution': [],
-  'aie-setup': [],
-  'loupist-obsidian': [],
-  'orca-computer-use': skillRenames['orca-computer-use'],
-  'jira-tickets': [],
-  'linear-tickets': [],
-  'orca-cli': [],
-  'orca-emulator': [],
-  'orca-emulator-android': [],
-  'orca-jira': [],
-  'orca-linear': [],
-  'orca-per-workspace-env': [],
-  'orca-plugin-authoring': [],
-  orchestration: []
+const GUIDE_ALIASES = Object.fromEntries(
+  CANONICAL_GUIDE_NAMES.map((source) => [
+    publicTopic(source),
+    skillRenames[publicTopic(source)] ?? []
+  ])
+)
+
+function publicTopic(source) {
+  return source.replace(/^(?:orca|aie)-/, 'loupist-')
+}
+
+// Keep upstream guide paths, reference files and historical topic aliases stable.
+function guideCopy(markdown) {
+  return markdown
+    .replace(
+      /\b(?:orca|aie)-(?=cli|computer-use|emulator|jira|linear|per-workspace-env|plugin-authoring|execution|setup)\b/g,
+      'loupist-'
+    )
+    .replace(/\b([aA])n Orca\b/g, '$1 Loupist')
+    .replace(/\b(?:Orca|(?:Loupist )?AIE)\b/g, 'Loupist')
+    .replace(/(?<![\w./-])(?:ORCA|orca(?:-ide|-dev)?)(?![\w:./-])/g, (word) =>
+      word === 'orca-dev' ? 'loupist-dev' : 'loupist'
+    )
 }
 
 // Stubbed topics install thin projections but skills get serves full version-matched guides.
@@ -54,6 +66,10 @@ const STUB_TOPICS = [
   'aie-execution',
   'aie-setup',
   'loupist-obsidian',
+  'loupist-assets',
+  'loupist-portfolio',
+  'loupist-research',
+  'loupist-automation',
   'orca-computer-use',
   'jira-tickets',
   'linear-tickets',
@@ -298,15 +314,16 @@ async function buildArtifacts(repoRoot = REPO_ROOT) {
     if (frontmatter.name !== name) {
       throw new Error(`Guide source ${name}.md declares mismatched name ${frontmatter.name}`)
     }
-    const aliases = GUIDE_ALIASES[name]
+    const topic = publicTopic(name)
+    const aliases = GUIDE_ALIASES[topic]
     const references = await readGuideReferences(repoRoot, name)
     // Embedded skills get table retains full guides; only installable STUB_TOPICS projections thin.
     guides.push({
-      name,
-      description: frontmatter.description,
-      markdown,
+      name: topic,
+      description: guideCopy(frontmatter.description),
+      markdown: guideCopy(markdown),
       aliases,
-      references
+      references: references.map((ref) => ({ ...ref, markdown: guideCopy(ref.markdown) }))
     })
     const stubPath = path.join(repoRoot, 'skill-stubs', `${name}.md`)
     const content = stubTopics.has(name)
@@ -318,8 +335,8 @@ async function buildArtifacts(repoRoot = REPO_ROOT) {
         )
       : markdown
     projections.push({
-      path: path.join(repoRoot, 'skills', name, 'SKILL.md'),
-      content
+      path: path.join(repoRoot, 'skills', topic, 'SKILL.md'),
+      content: guideCopy(content)
     })
   }
   assertAliasContract(guides)

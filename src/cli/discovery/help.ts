@@ -1,3 +1,4 @@
+import { productCopy } from '../../shared/i18n/product-copy'
 import { withInvokedCliCommand } from '../orchestration/recovery/runtime-compatibility'
 import type { CommandSpec } from './command-spec'
 import {
@@ -15,7 +16,7 @@ import { ROOT_HELP_TEXT_SECONDARY } from './root-help-text-secondary'
 const ROOT_HELP_TEXT = [ROOT_HELP_TEXT_PRIMARY, ROOT_HELP_TEXT_SECONDARY].join('\n')
 
 export function printHelp(specs: CommandSpec[], commandPath: string[] = []): void {
-  console.log(formatHelp(specs, commandPath))
+  console.log(productCopy(formatHelp(specs, commandPath)))
 }
 
 function formatHelp(specs: CommandSpec[], commandPath: string[]): string {

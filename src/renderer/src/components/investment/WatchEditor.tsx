@@ -25,7 +25,7 @@ export function WatchEditor({ model, saved }: { model: InvestmentModel; saved?: 
   const asset = session ? draft : model.workspace.asset
   const assets: (Omit<WatchEntry, 'status'> & { status?: WatchEntry['status'] })[] =
     saved?.entries ?? model.assets
-  const destination = session
+  const destination = session?.sessionId
     ? {
         ...model,
         sessions: model.sessions.filter((item) => item.id === session.sessionId),

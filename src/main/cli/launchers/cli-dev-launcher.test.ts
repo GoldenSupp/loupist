@@ -36,7 +36,7 @@ process.stdout.write(JSON.stringify({
     }
   })
 
-  it('pins distinct absolute ORCA_CLI_COMMAND paths and ORCA_DEV_CLI_INVOCATION=1 in loupist-aie-dev and loupist-aie, keeping $ literal', async () => {
+  it('pins distinct absolute ORCA_CLI_COMMAND paths and ORCA_DEV_CLI_INVOCATION=1 in loupist-dev and loupist, keeping $ literal', async () => {
     const marker = path.join(root, 'dev-launcher-injected')
     const userDataPath = path.join(root, `profile $EXPANDED $(touch ${marker}) it's`)
 
@@ -45,10 +45,10 @@ process.stdout.write(JSON.stringify({
       userDataPath,
       execPath: process.execPath,
       cliEntryPath: cliEntry,
-      commandName: 'loupist-aie-dev'
+      commandName: 'loupist-dev'
     })
-    const expectedDevShim = path.join(userDataPath, 'cli', 'bin', 'loupist-aie-dev')
-    const expectedAliasShim = path.join(userDataPath, 'cli', 'bin', 'loupist-aie')
+    const expectedDevShim = path.join(userDataPath, 'cli', 'bin', 'loupist-dev')
+    const expectedAliasShim = path.join(userDataPath, 'cli', 'bin', 'loupist')
     expect(devShimPath).toBe(expectedDevShim)
 
     const devBytes = readFileSync(expectedDevShim, 'utf8')

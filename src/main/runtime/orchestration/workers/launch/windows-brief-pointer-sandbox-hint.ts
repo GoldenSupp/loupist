@@ -23,9 +23,11 @@ export function resolveWindowsBriefPointerSandboxHint(args: {
 /** Build the single-line Windows brief pointer, optionally appending the reused Codex sandbox sentence. */
 export function buildWindowsDispatchBriefPointerWithHint(
   dispatchId: string,
-  cli: 'orca' | 'orca-dev' | 'orca-ide' = 'orca',
+  cli: 'orca' | 'orca-dev' | 'orca-ide' | 'loupist' | 'loupist-dev' = 'loupist',
   sandboxHint?: WindowsDispatchBriefSandboxHint
 ): string {
   const base = buildWindowsDispatchBriefPointer(dispatchId, cli)
-  return sandboxHint ? `${base} ${windowsSandboxCliEscalationRule(cli, 'worker_done')}` : base
+  return sandboxHint
+    ? `${base} ${windowsSandboxCliEscalationRule(cli.endsWith('-dev') ? 'loupist-dev' : 'loupist', 'worker_done')}`
+    : base
 }

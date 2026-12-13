@@ -7,7 +7,7 @@ publish = false
 
 # Desktop builds must never consume a server's adjacent orca-launcher.cfg.
 [[bin]]
-name = "loupist-aie"
+name = "loupist"
 path = "src/desktop.rs"
 
 [[bin]]

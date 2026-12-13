@@ -1,3 +1,4 @@
+import product from '../../../../../shared/app-lifecycle/identity/aie-product.json'
 import { getArtifactsSettingsSearchEntries } from '@/components/settings/artifacts/artifacts-settings-search'
 import { getAutomationsSettingsSearchEntries } from '@/components/settings/automations/automations-settings-search'
 import { getBrowserPaneCombinedSearchEntries } from '@/components/settings/browser/browser-pane-search'
@@ -46,51 +47,55 @@ export function buildWorkflowSettingsSections(
       searchEntries: getAutomationsSettingsSearchEntries(),
       group: 'workflows'
     },
-    {
-      id: 'artifacts',
-      title: t('auto.hooks.useSettingsNavigationMetadata.artifactsTitle', 'Artifacts'),
-      description: t(
-        'auto.hooks.useSettingsNavigationMetadata.artifactsDescription',
-        'Share HTML and Markdown files with your team and manage their public links.'
-      ),
-      icon: Files,
-      searchEntries: getArtifactsSettingsSearchEntries(),
-      group: 'workflows',
-      badge: t('auto.hooks.useSettingsNavigationMetadata.40d80bad8a', 'Beta')
-    },
-    {
-      id: 'share-skills',
-      title: t('auto.hooks.useSettingsNavigationMetadata.shareSkillsTitle', 'Share Skills'),
-      description: t(
-        'auto.hooks.useSettingsNavigationMetadata.shareSkillsDescription',
-        'Share your skills with an unlisted link. Anyone who has it can install them.'
-      ),
-      // Match the skills sidebar/page icon in its settings entry.
-      icon: BookOpen,
-      searchEntries: getShareSkillsSettingsSearchEntries(),
-      group: 'workflows',
-      badge: t('auto.hooks.useSettingsNavigationMetadata.40d80bad8a', 'Beta')
-    },
-    // Bots run on this computer, so their links are managed here, beside skill links.
-    ...(botsEnabled && !isWebClient
+    ...(product.hostedServicesEnabled
       ? [
           {
-            id: 'shared-links',
-            title: t('settings.sharedLinks.title', 'Shared links'),
-            description: t('settings.sharedLinks.description', "Links you've published."),
-            icon: Link,
-            searchEntries: [
-              {
-                title: t('settings.sharedLinks.title', 'Shared links'),
-                keywords: [
-                  t('settings.sharedLinks.keywordBots', 'bots'),
-                  t('settings.sharedLinks.keywordSkills', 'skills'),
-                  t('settings.sharedLinks.keywordShare', 'share')
-                ]
-              }
-            ],
-            group: 'workflows' as const
-          }
+            id: 'artifacts',
+            title: t('auto.hooks.useSettingsNavigationMetadata.artifactsTitle', 'Artifacts'),
+            description: t(
+              'auto.hooks.useSettingsNavigationMetadata.artifactsDescription',
+              'Share HTML and Markdown files with your team and manage their public links.'
+            ),
+            icon: Files,
+            searchEntries: getArtifactsSettingsSearchEntries(),
+            group: 'workflows' as const,
+            badge: t('auto.hooks.useSettingsNavigationMetadata.40d80bad8a', 'Beta')
+          },
+          {
+            id: 'share-skills',
+            title: t('auto.hooks.useSettingsNavigationMetadata.shareSkillsTitle', 'Share Skills'),
+            description: t(
+              'auto.hooks.useSettingsNavigationMetadata.shareSkillsDescription',
+              'Share your skills with an unlisted link. Anyone who has it can install them.'
+            ),
+            // Match the skills sidebar/page icon in its settings entry.
+            icon: BookOpen,
+            searchEntries: getShareSkillsSettingsSearchEntries(),
+            group: 'workflows' as const,
+            badge: t('auto.hooks.useSettingsNavigationMetadata.40d80bad8a', 'Beta')
+          },
+          // Bots run on this computer, so their links are managed here, beside skill links.
+          ...(botsEnabled && !isWebClient
+            ? [
+                {
+                  id: 'shared-links',
+                  title: t('settings.sharedLinks.title', 'Shared links'),
+                  description: t('settings.sharedLinks.description', "Links you've published."),
+                  icon: Link,
+                  searchEntries: [
+                    {
+                      title: t('settings.sharedLinks.title', 'Shared links'),
+                      keywords: [
+                        t('settings.sharedLinks.keywordBots', 'bots'),
+                        t('settings.sharedLinks.keywordSkills', 'skills'),
+                        t('settings.sharedLinks.keywordShare', 'share')
+                      ]
+                    }
+                  ],
+                  group: 'workflows' as const
+                }
+              ]
+            : [])
         ]
       : []),
     {

@@ -1,0 +1,50 @@
+import { isCatalogObject } from './i18n-catalog-object'
+
+// Preserve interpolation tokens, protocol/config identifiers, paths and upstream attribution.
+const copyTokens =
+  /\{\{[^{}]*\}\}|https?:\/\/[^\s<>]+|\bORCA_[A-Z0-9_]+|\borca(?:_\w+|:\/\/|\.ya?ml|-[a-z]+-view)|(?<![\w./])orca(?:-ide|-dev|-cli)?(?![\w-])|(?<![a-zA-Z0-9_])(?:Orcas?|ORCA|(?:Loupist )?AIE)(?![a-zA-Z0-9_])/g
+
+export function productCopy(text: string): string {
+  if (
+    !/Orca|ORCA|orca|AIE|오르카/.test(text) ||
+    /copyright|MIT license|upstream attribution/i.test(text)
+  ) {
+    return text
+  }
+  return text
+    .replaceAll('오르카', 'Loupist')
+    .replace(/\b([aA])n Orca\b/g, '$1 Loupist')
+    .replace(copyTokens, (token) => {
+      switch (token) {
+        case 'Orcas':
+          return 'Loupists'
+        case 'Orca':
+        case 'ORCA':
+        case 'Loupist AIE':
+        case 'AIE':
+          return 'Loupist'
+        case 'orca':
+        case 'orca-ide':
+          return 'loupist'
+        case 'orca-dev':
+          return 'loupist-dev'
+        case 'orca-cli':
+          return 'loupist-cli'
+        default:
+          return token
+      }
+    })
+}
+
+export function brandCatalog(catalog: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(catalog).map(([key, value]) => [
+      key,
+      typeof value === 'string'
+        ? productCopy(value)
+        : isCatalogObject(value)
+          ? brandCatalog(value)
+          : value
+    ])
+  )
+}

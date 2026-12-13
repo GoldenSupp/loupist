@@ -186,3 +186,39 @@ it('binds reuse to the saved revision and rejects withdrawal before another save
     await session.close()
   }
 })
+
+it('admits only one concurrent writer per revision and persists the winning receipt', async () => {
+  const directory = await mkdtemp(join(root, 'conflict-'))
+  const profile = createAssetProfile(
+    directory,
+    () => new Worker(join(root, 'worker.cjs'), { workerData: { directory } })
+  )
+  const connect = () =>
+    profile.connect({
+      scope,
+      signal: new AbortController().signal,
+      current: () => true,
+      close: () => {}
+    })!
+  const sessions = [connect(), connect()]
+  const replies = await Promise.all(
+    sessions.map((s) =>
+      s.request({ action: 'save', grantId: s.grantId, entry, expectedRevision: 0 })
+    )
+  )
+  await profile.close()
+  expect(replies.map((r) => r?.action).sort()).toEqual(['changed', 'list'])
+  const winner = replies.find((r) => r?.action === 'list')
+  const reopened = open(directory)
+  try {
+    expect(await reopened.request({ action: 'read' })).toMatchObject({
+      cursor: 1,
+      revision: 1,
+      objectRef: { kind: 'watchlist', id: scope },
+      requestId: winner?.requestId,
+      entries: [{ asset: entry }]
+    })
+  } finally {
+    await reopened.close()
+  }
+})

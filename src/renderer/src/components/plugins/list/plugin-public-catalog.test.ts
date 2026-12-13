@@ -30,9 +30,10 @@ const resolve = (input: string) => pastedPluginKey(input, entries, [official, co
 describe('manual public plugin selection', () => {
   it('accepts a legacy link only at the paste boundary', () => {
     const legacy = 'orca://plugins/example.sample?catalog=community'
-    const native = 'loupist-aie://plugins/example.sample?catalog=community'
+    const native = 'loupist://plugins/example.sample?catalog=community'
     expect(resolve(legacy)).toBe('example.sample')
     expect(resolve(native)).toBe('example.sample')
+    expect(resolve('loupist-aie://plugins/example.sample?catalog=community')).toBe('example.sample')
     expect(
       resolve(
         'orca://plugins/example.sample?catalog=https://github.com/stablyai/orca-community-plugins.git'

@@ -1941,6 +1941,7 @@
     "investment.toDesign",
     "investment.toolSource",
     "investment.turnOff",
+    "investment.unavailable",
     "investment.unconfigured",
     "investment.unknownCurrency",
     "investment.unknownMarket",

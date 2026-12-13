@@ -8,7 +8,6 @@ import {
   getAppEnvironment,
   hasAppEnvironment
 } from '../../../../../shared/app-lifecycle/app-environment'
-import { skipsLinuxOrcaCliRename } from '../../../../../shared/cli/orca-cli-command-name'
 import type { OrchestrationDb } from '../../db/orchestration-db'
 import type { TerminalAgent } from '../../../../../shared/agent-status/identity/terminal-agent'
 import {
@@ -17,30 +16,18 @@ import {
   structuredWorkerSession
 } from '../../terminal-authority/structured-sessions/structured-worker-authority'
 
-export type OrchestrationCliCommand = 'orca' | 'orca-dev' | 'orca-ide'
+export type OrchestrationCliCommand = 'loupist' | 'loupist-dev' | 'orca' | 'orca-dev' | 'orca-ide'
 
-/** Dev builds run the CLI as `orca-dev`; a packaged app, or a process with no app, must not advertise it. */
+/** Dev builds run the CLI as `loupist-dev`; a packaged app, or a process with no app, must not advertise it. */
 export function runtimeOrchestrationCliCommand(): OrchestrationCliCommand | undefined {
-  return hasAppEnvironment() && !getAppEnvironment().isPackaged() ? 'orca-dev' : undefined
+  return hasAppEnvironment() && !getAppEnvironment().isPackaged() ? 'loupist-dev' : undefined
 }
 
-function nativeHostOrchestrationCliCommand(
-  hostPlatform: NodeJS.Platform = process.platform,
-  skipLinuxRename: boolean = skipsLinuxOrcaCliRename(false)
-): 'orca' | 'orca-ide' {
-  // GNOME's screen reader installs `/usr/bin/orca` on Linux desktops; headless Linux servers keep `orca`.
-  return hostPlatform === 'linux' && !skipLinuxRename ? 'orca-ide' : 'orca'
-}
-
-/** What a local, non-WSL terminal is told to run; a structured session is always one. */
 export function localOrchestrationCliCommand(
-  hostPlatform: NodeJS.Platform = process.platform,
-  skipLinuxRename?: boolean
+  _hostPlatform: NodeJS.Platform = process.platform,
+  _skipLinuxRename?: boolean
 ): OrchestrationCliCommand {
-  return (
-    runtimeOrchestrationCliCommand() ??
-    nativeHostOrchestrationCliCommand(hostPlatform, skipLinuxRename)
-  )
+  return runtimeOrchestrationCliCommand() ?? 'loupist'
 }
 
 export function resolveTerminalOrchestrationCliCommand(args: {
@@ -53,26 +40,7 @@ export function resolveTerminalOrchestrationCliCommand(args: {
   hostPlatform?: NodeJS.Platform
   skipLinuxRename?: boolean
 }): OrchestrationCliCommand {
-  if (args.connectionId) {
-    return 'orca'
-  }
-  if (args.runtimeCliCommand) {
-    return args.runtimeCliCommand
-  }
-  if (args.isWsl === true) {
-    return 'orca-ide'
-  }
-  const hostCliCommand = nativeHostOrchestrationCliCommand(args.hostPlatform, args.skipLinuxRename)
-  if (args.isWsl !== null && args.isWsl !== undefined) {
-    return hostCliCommand
-  }
-  const projectRuntime = args.getProjectRuntime?.()
-  if (projectRuntime?.status === 'resolved' && projectRuntime.runtime.kind === 'wsl') {
-    return 'orca-ide'
-  }
-
-  const worktreePath = splitWorktreeIdForFilesystem(args.worktreeId)?.worktreePath
-  return worktreePath && isWslUncPath(worktreePath) ? 'orca-ide' : hostCliCommand
+  return !args.connectionId && args.runtimeCliCommand?.endsWith('-dev') ? 'loupist-dev' : 'loupist'
 }
 
 export type OrchestrationCliTarget = {
@@ -193,6 +161,10 @@ export function resolveRuntimeTerminalOrchestrationCliTarget(
     worktreeId: pty.worktreeId,
     getProjectRuntime: () => source.getProjectRuntime(pty)
   }
+  const projectRuntime =
+    process.platform === 'win32' && !pty.connectionId && pty.isWsl == null
+      ? terminal.getProjectRuntime()
+      : undefined
   const cliCommand = resolveTerminalOrchestrationCliCommand({
     ...terminal,
     runtimeCliCommand: runtimeOrchestrationCliCommand()
@@ -200,13 +172,16 @@ export function resolveRuntimeTerminalOrchestrationCliTarget(
   const terminalAgent = pty.foregroundAgent ?? pty.launchAgent ?? pty.launchCommandAgent
   return {
     cliCommand,
-    // Native means this host, not SSH or WSL; dev builds name every pane orca-dev, so WSL is resolved without it.
+    // Native means this host, not SSH or WSL; dev builds name every pane loupist-dev, so WSL is resolved without it.
     runsOnNativeWindows:
       process.platform === 'win32' &&
       !pty.connectionId &&
-      (cliCommand === 'orca-dev'
-        ? resolveTerminalOrchestrationCliCommand(terminal)
-        : cliCommand) === 'orca',
+      !pty.isWsl &&
+      !(projectRuntime?.status === 'resolved' && projectRuntime.runtime.kind === 'wsl') &&
+      !(
+        pty.isWsl == null &&
+        isWslUncPath(splitWorktreeIdForFilesystem(pty.worktreeId)?.worktreePath ?? '')
+      ),
     ...(terminalAgent
       ? { agent: terminalAgent, runsInAntigravity: terminalAgent === 'antigravity' }
       : {})

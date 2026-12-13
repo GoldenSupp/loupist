@@ -136,7 +136,7 @@ export function resolveDevProfile({
       ? getSharedDevUserDataPath(env, platform)
       : getWorktreeDevUserDataPath(instanceKey, env, platform)
   if (!path.isAbsolute(userDataPath)) {
-    throw new Error('An absolute AIE profile path is required')
+    throw new Error('An absolute Loupist profile path is required')
   }
   const entries = kind === 'shared' ? [userDataPath] : [path.dirname(userDataPath), userDataPath]
   for (const entry of [...entries, path.join(userDataPath, 'home')]) {
@@ -262,7 +262,7 @@ async function resolveEnvOrPickedPort(env, envName, seedKey, range) {
       return port
     }
     console.error(
-      `[orca-dev] Ignoring invalid ${envName}=${JSON.stringify(raw)}; falling back to probe.`
+      `[loupist-dev] Ignoring invalid ${envName}=${JSON.stringify(raw)}; falling back to probe.`
     )
   }
   return pickInstancePort(seedKey, range)
@@ -304,7 +304,7 @@ export async function resolveDevInstancePorts({ forwardedArgs, instanceKey, env 
       forwardedExtras = [`--remote-debugging-port=${cdpPort}`]
     } else {
       console.error(
-        '[orca-dev] No free debug port found in sweep; starting without --remote-debugging-port.'
+        '[loupist-dev] No free debug port found in sweep; starting without --remote-debugging-port.'
       )
     }
   }
@@ -336,9 +336,9 @@ export function announceDevInstance({ repoRoot, profile, cdpPort, rendererPort }
     runnerPid: process.pid
   }
   if (cdpPort !== null) {
-    console.error(`[orca-dev] Remote debugging on ${instance.cdpUrl}`)
+    console.error(`[loupist-dev] Remote debugging on ${instance.cdpUrl}`)
   }
-  console.error(`[orca-dev] Profile (${profile.kind}): ${profile.userDataPath}`)
+  console.error(`[loupist-dev] Profile (${profile.kind}): ${profile.userDataPath}`)
   writeDevInstanceRecord(repoRoot, instance)
   // Why stdout: agents grep `ORCA_DEV_INSTANCE ` to find the profile and CDP endpoint.
   console.log(`ORCA_DEV_INSTANCE ${JSON.stringify(instance)}`)

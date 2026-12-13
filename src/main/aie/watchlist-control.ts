@@ -1,0 +1,58 @@
+import { randomUUID } from 'node:crypto'
+import type { InvestmentRequest } from '../../shared/rpc-contract/investment-params'
+import type { createAssetProfile } from './asset-session'
+import { requireThat } from './contract'
+
+type Session = NonNullable<ReturnType<ReturnType<typeof createAssetProfile>['connect']>>
+type Control = (request: InvestmentRequest) => Promise<unknown>
+let control: Control | undefined
+
+export function registerInvestmentControl(handler: Control) {
+  control = handler
+  return () => {
+    if (control === handler) {
+      control = undefined
+    }
+  }
+}
+
+export async function runInvestmentRequest(request: InvestmentRequest) {
+  requireThat(control, 'Desktop investment service unavailable')
+  return control(request)
+}
+
+export async function runWatchCommand(session: Session, command: InvestmentRequest) {
+  const { grantId } = session
+  const requestId = 'requestId' in command ? command.requestId : randomUUID()
+  if (command.action === 'search') {
+    const reply = await session.request({ action: 'search', grantId, query: command.query })
+    requireThat(reply?.action === 'matches', 'Asset catalog unavailable')
+    return { matches: reply.matches.map(({ candidate, stale }) => ({ ...candidate, stale })) }
+  }
+  const expectedRevision = command.action === 'list' ? undefined : command.expectedRevision
+  let token: string | undefined
+  if (command.action === 'add' && /^[A-Z0-9]{12}$/.test(command.name)) {
+    const reply = await session.request({ action: 'search', grantId, query: command.name })
+    requireThat(reply?.action === 'matches', 'Asset catalog unavailable')
+    token = reply.matches.find(({ candidate }) => candidate.figi === command.name)?.token
+  }
+  const request =
+    command.action === 'list'
+      ? { action: 'read' }
+      : command.action === 'remove'
+        ? { action: 'remove', id: command.id, expectedRevision }
+        : {
+            action: 'save',
+            entry: { name: command.name, market: '', currency: '' },
+            token,
+            expectedRevision
+          }
+  const result = await session.request({ ...request, grantId }, requestId)
+  requireThat(
+    result?.action !== 'changed',
+    'stale_revision. Read the watchlist again before editing.'
+  )
+  requireThat(result?.action === 'list', 'Watchlist unavailable or entry missing')
+  const { cursor, objectRef, revision, entries } = result
+  return { cursor, objectRef, revision, requestId: result.requestId, entries }
+}

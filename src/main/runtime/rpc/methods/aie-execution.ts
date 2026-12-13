@@ -1,8 +1,26 @@
+import { InvestmentParams } from '../../../../shared/rpc-contract/investment-params'
+import { runInvestmentRequest } from '../../../aie/watchlist-control'
 import { AieExecutionParams } from '../../../../shared/rpc-contract/aie-execution-params'
 import { executeNative } from '../../../aie/native-host'
 import { defineMethod } from '../core'
 
 export const AIE_EXECUTION_METHODS = [
+  defineMethod({
+    name: 'investment.command',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: InvestmentParams,
+    handler: async (request, ctx) => {
+      if (
+        ctx.plugin ||
+        ctx.caller?.kind !== 'local-cli' ||
+        (ctx.callerScope && ctx.callerScope.kind !== 'owner')
+      ) {
+        throw new Error('Local owner access required')
+      }
+      return runInvestmentRequest(request)
+    }
+  }),
   defineMethod({
     name: 'aie.execution',
     permission: 'workspace',
@@ -24,7 +42,7 @@ export const AIE_EXECUTION_METHODS = [
         ]
         const reason =
           error instanceof Error && safe.includes(error.message) ? error.message : 'unavailable'
-        throw new Error(`AIE execution ${reason}`)
+        throw new Error(`Loupist execution ${reason}`)
       }
     }
   })

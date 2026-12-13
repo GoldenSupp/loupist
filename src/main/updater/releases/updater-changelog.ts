@@ -1,3 +1,4 @@
+import product from '../../../shared/app-lifecycle/identity/aie-product.json'
 import { net } from 'electron'
 import type { ChangelogData } from '../../../shared/updater/update-status-types'
 import { compareVersions } from './updater-fallback'
@@ -29,6 +30,9 @@ export async function fetchChangelog(
   incomingVersion: string,
   localVersion: string
 ): Promise<ChangelogData | null> {
+  if (!product.updatesEnabled) {
+    throw new Error('Updates are disabled in Loupist')
+  }
   const res = await net.fetch('https://orca.dev/whats-new/changelog.json', {
     signal: AbortSignal.timeout(5000)
   })

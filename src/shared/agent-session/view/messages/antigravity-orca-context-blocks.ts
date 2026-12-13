@@ -159,7 +159,14 @@ export function consumeMemoryUpdateBlock(text: string, pos: number, end: number)
   if (fullEol !== -1) {
     const labelStart = skipLineBreaks(text, fullEol, end, 2)
     return labelStart > fullEol
-      ? consumeLabeledFence(text, labelStart, end, QUOTED_MEMORY_LABEL)
+      ? consumeLabeledFence(
+          text,
+          labelStart,
+          end,
+          text.startsWith('[Loupist:', labelStart)
+            ? QUOTED_MEMORY_LABEL.replace('Orca', 'Loupist')
+            : QUOTED_MEMORY_LABEL
+        )
       : -1
   }
   const diffEol = scanExactLineEnd(text, pos, end, MEMORY_DIFF_HEADER)

@@ -98,7 +98,7 @@ export function PluginCatalogLayout({
                 return
               }
               // Leave other text, including private and developer IDs, to normal search.
-              if (!/^\s*(?:orca|loupist-aie):/i.test(value)) {
+              if (!/^\s*(?:orca|loupist|loupist-aie):/i.test(value)) {
                 return
               }
               event.preventDefault()

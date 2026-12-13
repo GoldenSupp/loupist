@@ -4,6 +4,8 @@ export const ROOT_HELP_TEXT_PRIMARY = [
   'Usage: orca <command> [options]',
   '',
   'Startup:',
+  '  asset search <query>      Search OpenFIGI offline',
+  '  watchlist list|add|remove Read or edit the saved workspace list',
   '  open                      Launch Orca and wait for the runtime to be reachable',
   '  serve                     Start a headless Orca runtime server',
   '  status                    Show app/runtime/graph readiness',

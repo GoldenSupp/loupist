@@ -11,7 +11,7 @@ import imports from '../../runtime-verification/packaged-main/packaged-main-bare
 
 export const bundleId = 'ai.loupist.aie.local'
 // Electron uses this private name before ready. The displayed name switches at ready.
-export const productName = 'Loupist AIE Local'
+export const productName = 'Loupist'
 const macMain = 'out/main/mac-local.mjs'
 const pages = ['index', 'popout', 'space', 'web-index']
 

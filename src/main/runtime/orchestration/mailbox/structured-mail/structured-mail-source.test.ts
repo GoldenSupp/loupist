@@ -206,9 +206,9 @@ describe('structured mail wake notes', () => {
   const peerHandle = `orca_session_id:${testOrcaSessionId('44444444-4444-4444-8444-444444444444')}`
   const threadPlace = 'Slack #release-check'
   const itemAnswer =
-    "if this needs an answer, give it on the item with `orca bot item comment <n> --text '...'`, attaching any files with `--file <path>` on that comment."
-  const staysInOrca = `this mail did not come from ${threadPlace}, so your final message stays in Orca.`
-  const threadReply = `[Orca: your final message and \`orca bot reply\` (with any files) go to ${threadPlace}.]`
+    "if this needs an answer, give it on the item with `loupist bot item comment <n> --text '...'`, attaching any files with `--file <path>` on that comment."
+  const staysInOrca = `this mail did not come from ${threadPlace}, so your final message stays in Loupist.`
+  const threadReply = `[Loupist: your final message and \`loupist bot reply\` (with any files) go to ${threadPlace}.]`
 
   afterEach(() => db?.close())
 
@@ -311,21 +311,21 @@ describe('structured mail wake notes', () => {
       () => itemMail('commented', readerSession),
       true,
       true,
-      `[Orca: ${itemAnswer} Your final message goes to ${threadPlace} with the outcome.]`
+      `[Loupist: ${itemAnswer} Your final message goes to ${threadPlace} with the outcome.]`
     ],
     [
       'item mail on a bound chat without a thread ask',
       () => itemMail('commented'),
       true,
       false,
-      `[Orca: ${itemAnswer} This mail did not come from ${threadPlace}, so your final message stays in Orca.]`
+      `[Loupist: ${itemAnswer} This mail did not come from ${threadPlace}, so your final message stays in Loupist.]`
     ],
     [
       'non-comment item mail (owner close) on an unbound chat',
       () => itemMail('status'),
       false,
       false,
-      `[Orca: ${itemAnswer}]`
+      `[Loupist: ${itemAnswer}]`
     ],
     ['thread-routed peer answer mail', peerAnswer, true, true, threadReply],
     ['connector-started worker report', () => workerReport('connector'), true, true, threadReply],
@@ -334,14 +334,14 @@ describe('structured mail wake notes', () => {
       () => workerReport(),
       true,
       false,
-      `[Agent mail. ${AGENT_STATUS_RULE}]\n[Orca: ${staysInOrca}]`
+      `[Agent mail. ${AGENT_STATUS_RULE}]\n[Loupist: ${staysInOrca}]`
     ],
     [
       'peer agent mail on a bound chat',
       peerQuestion,
       true,
       false,
-      `[Agent mail. ${AGENT_STATUS_RULE}]\n[Orca: ${staysInOrca}]`
+      `[Agent mail. ${AGENT_STATUS_RULE}]\n[Loupist: ${staysInOrca}]`
     ],
     [
       'peer agent mail on an unbound chat',
@@ -358,7 +358,7 @@ describe('structured mail wake notes', () => {
       mailboxHandle: mailboxHandle ?? readerHandle,
       dispatchId: null,
       message,
-      cliCommand: 'orca',
+      cliCommand: 'loupist',
       senderSnapshot: () => ({ name: 'helper', agent: null }),
       followUp: undefined,
       sessionId: readerSession,

@@ -24,6 +24,7 @@
       "3ddf898a48028b452fe53ce0604a352e9d93174966bc3c531c65064f55b238c4",
       "5534da4000f4f4c87f7dbb263345a213068c0099a1440186adea865e17d90dfe",
       "8ceec0a108bd0ad5cd7d3ea863fdada2241dbd01c4f7d5ff80a4aad5ecd7668d",
+      "a93a0c08b50b61d8acddd8eb387f4c20e3c77d891e22456bc8447477eff8e582",
       "fa1c0556a7cccac21b2113714d66470589bb2be33a0c77098c0f645e37f2eada"
     ],
     "linear-tickets": [
@@ -41,12 +42,57 @@
       "d88e3769d024952264769488deb1ff540e10a84424f72852f0b3f5b8ca40e053",
       "e181f86073da65c492361469d504fe15e7ae61bc99990bc41bea47aa13455619",
       "ea2a508c60ab145981f5b16fbed949c4a4c167ec4df16888cf1703fd4c6056c0",
+      "ef2ce6f49a1b0133679e2d76e634ffeb86917c10db6509163568cce8fd3f29d8",
       "f57dfda0dddd20992b83d8b7a3e85f9651244ae4cb1b80bed80a87bb2c9b8bf2",
       "fe4aa563f0355404bbdb5bee59cc92a8faac945cca299c0c94ff8c971b471f4a"
+    ],
+    "loupist-assets": [
+      "5e6dfd518035b4d8bb679c03eb1036f37affd206ac4043ce88ba67619c53d803"
+    ],
+    "loupist-automation": [
+      "c6b71b72387db06aa50ff54dbe66623a5c9649f30c3211b0448076c7f4544013"
+    ],
+    "loupist-cli": [
+      "7ddfe58e50aaceb72dc9284050e0822a4c12f492417be8a0f581a4d30a902368"
+    ],
+    "loupist-computer-use": [
+      "49409b5b54b1de9e4ac2d959a058d028a1757f8744a3c0af8d1d5bf42f1ea41e"
+    ],
+    "loupist-emulator": [
+      "b7a1abd24918df152151edf99ab2f55634af227822d5a3a987e3304aa515f7f0"
+    ],
+    "loupist-emulator-android": [
+      "9fbae63b6a24d3298e75d90f71286aa926119c28b6d441e63875c1cffe27bf73"
+    ],
+    "loupist-execution": [
+      "99789a9c5dbd2a92381f15051a4711a3806bc7e285589cdc81d25c43be62d8c1"
+    ],
+    "loupist-jira": [
+      "d87d6005750a74ffc576df967e9ba0d576dae2b30ba6761d8bc11dd654be4fff"
+    ],
+    "loupist-linear": [
+      "7a81cdea8b4aec5b1555080baff0d10c2cfb834a39f9b8988297f6de139029d5"
     ],
     "loupist-obsidian": [
       "75f187d418a2b7ecdbeb4f3d1c8116193a0bcc4583e27dd88c9a56ee27c2f874",
       "7fe4d6eda9c68732ca3df171b1c68d3d22ecc2d70b72a799a790facf075b7f4d"
+    ],
+    "loupist-per-workspace-env": [
+      "2296af8d7d354e5df642f74fa0c8102ddda2b7b11e64664ae04f56d302f310fb",
+      "f21fd1d3d767f66c041bd3098082e97dd24853dcd0b3e25c461cc83c23b2d357"
+    ],
+    "loupist-plugin-authoring": [
+      "4951a445883d0ce8c84a15f2a521a664bd094fd13b95af2f998dbb1b5985e1ee",
+      "be45bcc6a6d8d46df68d19eb7d40a0003b84ab279e9835eb896a3b25fce7692d"
+    ],
+    "loupist-portfolio": [
+      "3e1b4ff8c757899a30219c9bd87c989e80c45fbddb46fcf7f09daffa3b350188"
+    ],
+    "loupist-research": [
+      "519380b1d5524cb8edd5dd7a1af2364c3ad30702d22db15b46131c78ec1365e1"
+    ],
+    "loupist-setup": [
+      "c979e03b850836f07cf43f89c0eba1fee987e30baff9ef1ddcca27c97588bc23"
     ],
     "mobile-fit-debug": [
       "84aa7cc18ed03df90f40c3c70650a0ad3df941a5e1f80870bd00cf6b9b7f7eab"
@@ -200,6 +246,7 @@
       "66d4c60a3ead54eb063a57341278cccaf28e016c2847a6f1808a0d4d2d163606",
       "68761e4b247b7a5bc22087eb4d801287e120b9a3746054b50c96d9f5e7e0bcca",
       "6c38221cc0c280320264dbcba35af1371b3bf525d430a9d6b7a21c33bcda2223",
+      "83769d3687a2bdfac4adf8a196d5700557678a13b42f1215c1dc325c1dd33b2a",
       "89deccfdcf758ccfee06c7aa3882788327b247d8f6732dbb88e5098d3297e6a1",
       "8cf62f04390900bdfe0afe204a65fb4398f8516953a916b997c5c17ce63e4b51",
       "9248461f4224081452ef8aed56748a456b99b79fb3f78a525857f8d12e44f7f1",
@@ -216,6 +263,7 @@
       "ce9a81cb2e6bbb8487107d2e088bf9fd6e0ba71ebc6bcc1929f827fde65fec6b",
       "d37fa68601e6b383146976baf4ac28b1ecc8acef808394e9cede434a08be82ce",
       "d6490454f5a2814e98bb3848f05574beb81b7c5111295efd8c1d26c8b16bee4a",
+      "d87ee7dde74b12cf32a9b014049a8152af61c0a41ea7eb3b70618cd7f935fa27",
       "d9ac622844f5d94c02e01d663833a04bd7db522b59385ac92ec5ab5e7cb017b3",
       "dc3af3f7c3916a16652daef3fa8edc21cad5cfc3a3f88f78cff03fe47766f59e",
       "e3b81f4d713f97a65a35ca5db0606939cebfdaade3daf1d709a76df1c869fd8a",

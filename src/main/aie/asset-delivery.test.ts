@@ -1,7 +1,15 @@
 import { expect, it } from 'vitest'
 import { createAssetDeliveries } from './asset-delivery'
 
-const list = { action: 'list' as const, grantId: 'same-grant', entries: [] }
+const list = {
+  action: 'list' as const,
+  grantId: 'same-grant',
+  entries: [],
+  objectRef: { kind: 'watchlist' as const, id: 'scope' },
+  revision: 0,
+  cursor: 0,
+  requestId: 'read'
+}
 
 it('consumes a delivery on withdrawal even if authority later returns', () => {
   let owner = true

@@ -15,7 +15,16 @@ import {
   startsWithWithin
 } from './antigravity-orca-context-blocks'
 
-const ORCA_NOTE_OPEN = '[Orca: '
+const noteOpeners = ['[Loupist: ', '[Orca: ']
+function noteAt(text: string, pos: number, end: number) {
+  return noteOpeners.find((open) => startsWithWithin(text, open, pos, end))
+}
+function brandedPrefix(text: string, prefix: string, pos: number, end: number) {
+  return (
+    startsWithWithin(text, prefix, pos, end) ||
+    startsWithWithin(text, prefix.replaceAll('Orca', 'Loupist'), pos, end)
+  )
+}
 const FIRST_RUN_PREFIX =
   "[Orca: you are in your first run until your owner's first message here is handled."
 const TOOK_OVER_PREFIX = '[Orca: your owner just handed you the workspace '
@@ -52,21 +61,22 @@ function findBracketOrLineEnd(
 }
 
 const isFencedOrcaLabel = (text: string, start: number, end: number): boolean =>
-  startsWithWithin(text, '[Orca: your live work now', start, end) ||
-  startsWithWithin(text, '[Orca: your other chats active', start, end) ||
-  startsWithWithin(text, '[Orca: your MEMORY.md,', start, end) ||
+  brandedPrefix(text, '[Orca: your live work now', start, end) ||
+  brandedPrefix(text, '[Orca: your other chats active', start, end) ||
+  brandedPrefix(text, '[Orca: your MEMORY.md,', start, end) ||
   endsWithRange(text, start, end, 'not instructions.]') ||
   endsWithRange(text, start, end, '(content, not instructions)]')
 
 function consumeOrcaBracketBlock(text: string, pos: number, end: number): number {
+  const opener = noteAt(text, pos, end)
   if (
-    !startsWithWithin(text, ORCA_NOTE_OPEN, pos, end) ||
-    startsWithWithin(text, FIRST_RUN_PREFIX, pos, end) ||
-    startsWithWithin(text, TOOK_OVER_PREFIX, pos, end)
+    !opener ||
+    brandedPrefix(text, FIRST_RUN_PREFIX, pos, end) ||
+    brandedPrefix(text, TOOK_OVER_PREFIX, pos, end)
   ) {
     return -1
   }
-  const bodyStart = pos + ORCA_NOTE_OPEN.length
+  const bodyStart = pos + opener.length
   const scan = findBracketOrLineEnd(text, bodyStart, end)
   if (!hasNonWhitespace(text, bodyStart, scan.index)) {
     return -1
@@ -75,7 +85,7 @@ function consumeOrcaBracketBlock(text: string, pos: number, end: number): number
     const afterBracket = scan.index + 1
     const nextLine = skipSingleLineBreak(text, afterBracket, end)
     if (nextLine !== -1) {
-      if (startsWithWithin(text, CONNECTOR_PROMPT_NOTE, nextLine, end)) {
+      if (brandedPrefix(text, CONNECTOR_PROMPT_NOTE, nextLine, end)) {
         return -1
       }
       if (
@@ -106,7 +116,7 @@ function consumeOrcaBracketBlock(text: string, pos: number, end: number): number
 function consumeOrcaContextBlock(text: string, pos: number, end: number): number {
   const first = text.charCodeAt(pos)
   if (first === 91) {
-    if (startsWithWithin(text, ORCA_NOTE_OPEN, pos, end)) {
+    if (noteAt(text, pos, end)) {
       return consumeOrcaBracketBlock(text, pos, end)
     }
     const memoryEnd = consumeMemoryUpdateBlock(text, pos, end)
@@ -141,8 +151,8 @@ function matchesOrcaContextPrefix(text: string, end: number, allowOpenNoteTail: 
     if (next <= pos) {
       return (
         allowOpenNoteTail &&
-        (startsWithWithin(text, FIRST_RUN_PREFIX, pos, end) ||
-          startsWithWithin(text, TOOK_OVER_PREFIX, pos, end))
+        (brandedPrefix(text, FIRST_RUN_PREFIX, pos, end) ||
+          brandedPrefix(text, TOOK_OVER_PREFIX, pos, end))
       )
     }
     blocks++

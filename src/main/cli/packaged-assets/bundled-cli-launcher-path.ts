@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 
-export const LINUX_CLI_COMMAND_NAME = 'loupist-aie'
+export const LINUX_CLI_COMMAND_NAME = 'loupist'
 
 // Keep path-only callers independent of cli-installer's Electron dependency.
 export function getBundledLauncherPath(
@@ -8,13 +8,13 @@ export function getBundledLauncherPath(
   resourcesPath: string
 ): string | null {
   if (platform === 'darwin') {
-    return join(resourcesPath, 'bin', 'loupist-aie')
+    return join(resourcesPath, 'bin', 'loupist')
   }
   if (platform === 'linux') {
     return join(resourcesPath, 'bin', LINUX_CLI_COMMAND_NAME)
   }
   if (platform === 'win32') {
-    return join(resourcesPath, 'bin', 'loupist-aie.exe')
+    return join(resourcesPath, 'bin', 'loupist.exe')
   }
   return null
 }

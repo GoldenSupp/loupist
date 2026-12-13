@@ -7,7 +7,7 @@ import { windowsCliLauncherTarget } from './build-windows-cli-launcher.mjs'
 it('keeps the desktop launcher distinct from the server executable that reads adjacent config', () => {
   const crate = join('native', 'windows-cli-launcher')
   const desktop = windowsCliLauncherTarget(crate)
-  expect(desktop).toEqual({ cli: 'loupist-aie', output: join(crate, '.build', 'loupist-aie.exe') })
+  expect(desktop).toEqual({ cli: 'loupist', output: join(crate, '.build', 'loupist.exe') })
   const { files } = windowsDesktopLauncher({})
   const native = files.find((file) => file.to.endsWith('.exe'))
   expect(native.from).toBe(desktop.output.replaceAll('\\', '/'))
@@ -26,14 +26,14 @@ it('keeps forwarded batch arguments out of disabled desktop packages', () => {
     const { enabled, files } = windowsDesktopLauncher(partial)
     expect(enabled).toBe(false)
     expect(files).toContainEqual({
-      from: 'resources/win32/bin/loupist-aie-disabled.cmd',
-      to: 'bin/loupist-aie.cmd'
+      from: 'resources/win32/bin/loupist-disabled.cmd',
+      to: 'bin/loupist.cmd'
     })
   }
   const allowed = windowsDesktopLauncher({ nativeLaunchEnabled: true, globalCliEnabled: true })
   expect(allowed.enabled).toBe(true)
   expect(allowed.files).toContainEqual({
-    from: 'resources/win32/bin/loupist-aie.cmd',
-    to: 'bin/loupist-aie.cmd'
+    from: 'resources/win32/bin/loupist.cmd',
+    to: 'bin/loupist.cmd'
   })
 })

@@ -1,9 +1,9 @@
+import product from '../../../../../shared/app-lifecycle/identity/aie-product.json'
 import { useRef, useState } from 'react'
 import { Info, Loader2, RotateCw } from 'lucide-react'
 import { isOrcaAccountSelfDeleteAvailable } from '../../../../../shared/orca-profiles/account-deletion'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { useOrcaProfileAuthStatusRefresh } from '@/components/orca-profiles/use-orca-profile-auth-status-refresh'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { Button } from '../../ui/button'
 import { Label } from '../../ui/label'
@@ -28,8 +28,10 @@ export function AdvancedPane({ settings, updateSettings }: AdvancedPaneProps): R
   const t = useTranslate()
   const searchQuery = useAppStore((s) => s.settingsSearchQuery)
   const authStatus = useAppStore((s) => s.orcaProfileAuthStatus)
-  const showAccountDeletion = !isWebClientLocation() && isOrcaAccountSelfDeleteAvailable(authStatus)
-  useOrcaProfileAuthStatusRefresh()
+  const showAccountDeletion =
+    product.hostedServicesEnabled &&
+    !isWebClientLocation() &&
+    isOrcaAccountSelfDeleteAvailable(authStatus)
   const mountedRef = useMountedRef()
   const http1CompatibilityInitialRef = useRef(Boolean(settings.electronHttp1CompatibilityMode))
   const [http1CompatibilityRelaunching, setHttp1CompatibilityRelaunching] = useState(false)

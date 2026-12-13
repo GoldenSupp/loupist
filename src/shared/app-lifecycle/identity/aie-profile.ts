@@ -22,7 +22,8 @@ type ProfileKind = 'desktop' | 'dev' | 'server'
 
 /** Launch inputs may select an AIE profile, never an arbitrary directory or a linked profile. */
 function profileEntries(appData: string, kind: ProfileKind, requested?: string) {
-  const name = kind === 'desktop' ? product.slug : `${product.slug}-${kind}`
+  // A bare slug would alias an older Loupist install on case-insensitive disks.
+  const name = `${product.slug}-${kind}`
   const root = requested || join(appData, name)
   const parts = relative(appData, root).split(sep)
   const worktree =
@@ -115,7 +116,7 @@ export function aieCliProfile(
       env.ORCA_USER_DATA_PATH &&
       env.LOUPIST_AIE_USER_DATA_PATH !== env.ORCA_USER_DATA_PATH)
   ) {
-    throw new Error('Refusing inconsistent or server-only AIE CLI identity')
+    throw new Error('Refusing inconsistent or server-only Loupist CLI identity')
   }
   // A shell in a dev window has a private HOME. Keep the outer profile namespace pinned.
   const requested = env.LOUPIST_AIE_USER_DATA_PATH

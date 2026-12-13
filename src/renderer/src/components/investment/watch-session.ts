@@ -4,10 +4,10 @@ import type {
   AssetMatch,
   AssetRequest,
   DesktopAssets,
+  WatchTarget,
   WatchEntry
 } from '../../../../shared/desktop-assets'
 import { sameAssetSelection, type AssetSelection } from '../../../../shared/asset-selection'
-import type { PortfolioTarget } from '../../../../shared/portfolio/desktop'
 
 export type ReusedEntry = AssetFields & AssetMatch & { selection: AssetSelection; origin: string }
 export type WatchResult = 'saved' | 'changed' | 'unavailable' | 'closed'
@@ -24,7 +24,7 @@ export type WatchState = { session: WatchSession; entries: WatchEntry[] } | 'den
 
 export function openWatchSession(
   api: DesktopAssets,
-  target: PortfolioTarget,
+  target: WatchTarget,
   current: () => boolean,
   subscribe: (check: () => void) => () => void,
   update: (state: WatchState) => void
@@ -103,12 +103,37 @@ export function openWatchSession(
       })
     )
     stops.push(subscribe(active))
+    let changed: ((cursor: number, scope: string) => void) | undefined
+    const early = new Map<string, number>()
+    stops.push(
+      api.onChanged(({ cursor, objectRef }) => {
+        if (changed) {
+          changed(cursor, objectRef.id)
+        } else {
+          early.set(objectRef.id, Math.max(early.get(objectRef.id) ?? 0, cursor))
+        }
+      })
+    )
     const reply = await request({ action: 'open', target })
     if (reply?.action !== 'list' || !active()) {
       close()
       return
     }
     const id = reply.grantId
+    let revision = reply.revision
+    const scope = reply.objectRef.id
+    let cursor = early.get(scope) ?? revision
+    function refreshIfBehind() {
+      if (!updating && !needsRead && cursor > revision && active()) {
+        void updateList({ action: 'read', grantId: id })
+      }
+    }
+    changed = (next, owner) => {
+      if (owner === scope) {
+        cursor = Math.max(cursor, next)
+        refreshIfBehind()
+      }
+    }
     async function updateList(command: AssetRequest): Promise<WatchResult> {
       if (updating || (needsRead && command.action !== 'read')) {
         return 'unavailable'
@@ -124,10 +149,15 @@ export function openWatchSession(
       }
       if (response.action === 'list') {
         needsRead = false
+        revision = response.revision
         update({ session, entries: response.entries })
+        refreshIfBehind()
         return 'saved'
       }
       if (response.action === 'changed') {
+        if (command.action !== 'read') {
+          void updateList({ action: 'read', grantId: id })
+        }
         return 'changed'
       }
       // A write can reach disk even if the resulting list could not be returned.
@@ -137,7 +167,7 @@ export function openWatchSession(
     let latest = 0
     let pending: ReturnType<typeof request> | undefined
     const session: WatchSession = {
-      sessionId: target.sessionId,
+      sessionId: 'sessionId' in target ? target.sessionId : '',
       active,
       async search(query) {
         // Bound the worker queue while the user is still typing.
@@ -174,9 +204,12 @@ export function openWatchSession(
         })
         updating = false
         if (!active() || response?.action !== 'list') {
+          refreshIfBehind()
           return null
         }
+        revision = response.revision
         update({ session, entries: response.entries })
+        refreshIfBehind()
         const row = response.entries.find((item) => item.id === rowId)
         if (
           response.reused?.id !== rowId ||
@@ -200,13 +233,16 @@ export function openWatchSession(
       save: (entry, token) =>
         updateList({
           action: 'save',
+          expectedRevision: revision,
           grantId: id,
           entry,
           ...(token === undefined ? {} : { token })
         }),
-      remove: (entryId) => updateList({ action: 'remove', grantId: id, id: entryId })
+      remove: (entryId) =>
+        updateList({ action: 'remove', expectedRevision: revision, grantId: id, id: entryId })
     }
     update({ session, entries: reply.entries })
+    refreshIfBehind()
   }
 
   void open().catch(close)

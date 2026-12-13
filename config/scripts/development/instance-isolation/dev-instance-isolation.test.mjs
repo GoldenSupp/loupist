@@ -29,12 +29,12 @@ const launcherFiles = [
 
 function expectedSharedProfile(homeEnv, platform = process.platform) {
   if (platform === 'darwin') {
-    return path.join(homeEnv.HOME, 'Library', 'Application Support', 'loupist-aie-dev')
+    return path.join(homeEnv.HOME, 'Library', 'Application Support', 'loupist-dev')
   }
   if (platform === 'win32') {
-    return path.join(homeEnv.APPDATA, 'loupist-aie-dev')
+    return path.join(homeEnv.APPDATA, 'loupist-dev')
   }
-  return path.join(homeEnv.XDG_CONFIG_HOME, 'loupist-aie-dev')
+  return path.join(homeEnv.XDG_CONFIG_HOME, 'loupist-dev')
 }
 
 function createFakeCheckout(root, name, { linkedWorktree = false } = {}) {
@@ -132,7 +132,7 @@ describe('dev-instance-isolation path equality and profile precedence', { timeou
       ORCA_DEV_INSTANCE_KEY: checkoutA.dir
     })
     expect(path.dirname(a)).toBe(
-      path.join(path.dirname(expectedSharedProfile(homeEnv)), 'loupist-aie-dev-wt')
+      path.join(path.dirname(expectedSharedProfile(homeEnv)), 'loupist-dev-wt')
     )
     expect(path.basename(a)).toMatch(/^[a-f0-9]{10}$/)
     const other = { ...env }

@@ -1,3 +1,4 @@
+import { brandCatalog, productCopy } from './product-copy'
 import i18next, {
   type BackendModule,
   type i18n as I18nInstance,
@@ -43,7 +44,7 @@ export function createOrcaI18n(options: {
         return
       }
       load.then(
-        (catalog) => callback(null, catalog),
+        (catalog) => callback(null, brandCatalog(catalog)),
         (error) => callback(error instanceof Error ? error : new Error(String(error)), false)
       )
     }
@@ -61,7 +62,7 @@ export function createOrcaI18n(options: {
     load: 'currentOnly',
     // Serve eager English from resources while the backend lazily supplies other languages.
     partialBundledLanguages: true,
-    resources: { [DEFAULT_UI_LOCALE]: { translation: options.englishResources } },
+    resources: { [DEFAULT_UI_LOCALE]: { translation: brandCatalog(options.englishResources) } },
     // An empty catalog value falls back to English instead of rendering blank.
     returnEmptyString: false,
     interpolation: { escapeValue: false },
@@ -71,7 +72,13 @@ export function createOrcaI18n(options: {
   return {
     i18n,
     translate: (key, fallback, translateOptions) => {
-      const value = i18n.t(key, withEnglishPluralDefault(fallback, translateOptions))
+      const defaults = withEnglishPluralDefault(fallback, translateOptions)
+      for (const name of Object.keys(defaults)) {
+        if (name.startsWith('defaultValue') && typeof defaults[name] === 'string') {
+          defaults[name] = productCopy(defaults[name])
+        }
+      }
+      const value = i18n.t(key, defaults)
       return isPseudoLocalizationLocale(i18n.language) ? pseudoLocalizeString(value) : value
     },
     setPluginLanguagePacks: (packs) => {

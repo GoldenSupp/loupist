@@ -1,20 +1,11 @@
-// The CLI version each model on Orca's list needs, read from Orca's repo at most hourly.
-
 import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
-import { getMainHttpClient } from '../network/http-client'
 import { compareAppVersions } from '../../shared/app-lifecycle/identity/app-version'
 import type {
   AgentCliModelRequirement,
   AgentCliUpdateAgent
 } from '../../shared/agent-launch/installation/agent-cli-update'
 import bundled from './agent-cli-model-requirements.json'
-import { createAgentCliCachedLookup } from './agent-cli-cached-lookup'
-
-// Every released app reads this path, so the file must stay where it is.
-const LIST_URL =
-  'https://raw.githubusercontent.com/stablyai/orca/main/src/main/agent-cli-update/agent-cli-model-requirements.json'
-const LIST_TIMEOUT_MS = 10_000
 
 // Agents an older app doesn't know are kept here and skipped on lookup, so the file can grow.
 const listSchema = lazyZodSchema(() =>
@@ -32,24 +23,6 @@ const listSchema = lazyZodSchema(() =>
 export type AgentCliModelRequirementList = z.infer<typeof listSchema>
 
 const BUNDLED_LIST = listSchema.parse(bundled)
-
-async function fetchList(): Promise<AgentCliModelRequirementList> {
-  const response = await getMainHttpClient().fetch(LIST_URL, {
-    signal: AbortSignal.timeout(LIST_TIMEOUT_MS)
-  })
-  if (!response.ok) {
-    await response.body?.cancel().catch(() => undefined)
-    throw new Error(`model list lookup failed (${response.status})`)
-  }
-  return listSchema.parse(await response.json())
-}
-
-const readPublishedList = createAgentCliCachedLookup('model list', fetchList)
-
-/** The published list, else the one this build shipped with. */
-async function currentList(): Promise<AgentCliModelRequirementList> {
-  return (await readPublishedList()) ?? BUNDLED_LIST
-}
 
 /** Models `installed` is too old for that `latest` brings, in list order (newest first). */
 export function modelsNeedingCliUpdate(
@@ -73,5 +46,5 @@ export async function readModelsNeedingCliUpdate(
   installed: string,
   latest: string
 ): Promise<AgentCliModelRequirement[]> {
-  return modelsNeedingCliUpdate(await currentList(), agent, installed, latest)
+  return modelsNeedingCliUpdate(BUNDLED_LIST, agent, installed, latest)
 }

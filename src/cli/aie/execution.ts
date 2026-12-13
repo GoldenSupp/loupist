@@ -1,3 +1,9 @@
+import { randomUUID } from 'node:crypto'
+import {
+  InvestmentParams,
+  type InvestmentRequest
+} from '../../shared/rpc-contract/investment-params'
+import { resolveCurrentWorktreeSelector } from '../workspace-selection/workspace-selector'
 import {
   AieExecutionParams,
   type ExecutionRequest
@@ -85,7 +91,51 @@ function handler(action: ExecutionRequest['action']): CommandHandler {
   }
 }
 
+function investment(action: InvestmentRequest['action']): CommandHandler {
+  return async ({ client, flags, cwd, json }) => {
+    const workspace = flags.get('workspace')
+    const revision = flags.get('expected-revision')
+    const params = InvestmentParams.safeParse(
+      action === 'search'
+        ? { action, query: flags.get('query') }
+        : {
+            action,
+            selector:
+              typeof workspace === 'string'
+                ? workspace.startsWith('id:')
+                  ? workspace
+                  : `id:${workspace}`
+                : await resolveCurrentWorktreeSelector(cwd, client),
+            ...(action === 'list'
+              ? {}
+              : {
+                  requestId: randomUUID(),
+                  expectedRevision:
+                    revision === undefined
+                      ? undefined
+                      : typeof revision === 'string' && /^(0|[1-9][0-9]*)$/.test(revision)
+                        ? Number(revision)
+                        : null,
+                  ...(action === 'add' ? { name: flags.get('name') } : { id: flags.get('id') })
+                })
+          }
+    )
+    if (!params.success) {
+      throw new RuntimeClientError(
+        'invalid_argument',
+        'Invalid investment arguments. Check the command help.'
+      )
+    }
+    const result = await client.call('investment.command', params.data)
+    writeStdoutLine(JSON.stringify(result, null, json ? undefined : 2))
+  }
+}
+
 export const AIE_HANDLERS: Record<string, CommandHandler> = {
+  'asset search': investment('search'),
+  'watchlist list': investment('list'),
+  'watchlist add': investment('add'),
+  'watchlist remove': investment('remove'),
   'execution agent call': handler('call'),
   'execution run show': handler('show'),
   'execution run wait': handler('wait'),

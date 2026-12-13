@@ -12,15 +12,14 @@ export type PreambleParams = {
   taskSpec: string
   /** A terminal handle, or a session's `orca_session_id:<id>`; a terminal handle is not printed. */
   coordinatorHandle: string
-  /** The paired Orca's name when it coordinates this worker's Run from another computer. */
+  /** The paired Loupist's name when it coordinates this worker's Run from another computer. */
   coordinatedFrom?: string
   workerHandle: string
   devMode?: boolean
-  // Packaged Linux desktops and WSL use orca-ide; other hosts retain their existing launcher.
   cliCommand?: OrchestrationCliCommand
-  // Codex's Windows sandbox account cannot read Orca's install there (#49301).
+  // Codex's Windows sandbox account cannot read Loupist's install there (#49301).
   runsOnNativeWindows?: boolean
-  // Antigravity's terminal sandbox blocks Orca runtime metadata/socket access (#55341).
+  // Antigravity's terminal sandbox blocks Loupist runtime metadata/socket access (#55341).
   runsInAntigravity?: boolean
   // Supply actual preflight drift only; spurious warnings train workers to ignore stale-base evidence.
   baseDrift?: {
@@ -49,11 +48,11 @@ function dispatchIdentityLines(params: PreambleParams): string {
     params.coordinatedFrom
       ? `You are coordinated from ${params.coordinatedFrom}. Your coordinator's address here is: ${params.coordinatorHandle}`
       : isSessionHandle(params.coordinatorHandle)
-        ? `Your coordinator's Orca session ID is: ${params.coordinatorHandle}`
+        ? `Your coordinator's Loupist session ID is: ${params.coordinatorHandle}`
         : 'Your coordinator receives mail you send with no recipient.',
     `Your task ID is: ${params.taskId}`,
     ...(isSessionHandle(params.workerHandle)
-      ? [`Your Orca session ID is: ${params.workerHandle}`]
+      ? [`Your Loupist session ID is: ${params.workerHandle}`]
       : [])
   ].join('\n')
 }
@@ -75,7 +74,7 @@ function antigravitySandboxLine(cli: string, runsInAntigravity: boolean | undefi
     return ''
   }
   return `Run only these \`${cli} orchestration\` commands (\`check\`, \`ask\`, \`send\`, \`task-update\`, \`reply\`)
-with the terminal sandbox bypassed (\`BypassSandbox: true\`); Antigravity's sandbox blocks Orca runtime access.
+with the terminal sandbox bypassed (\`BypassSandbox: true\`); Antigravity's sandbox blocks Loupist runtime access.
 
 `
 }
@@ -101,7 +100,7 @@ function checkLines({
   }
   const comment = unreadMail
     ? 'Messages for this task are waiting; read them'
-    : 'When Orca says you have messages, read them'
+    : 'When Loupist says you have messages, read them'
   return `  # ${comment}:
   ${cli} orchestration check --terminal ${workerHandle}
 
@@ -110,8 +109,8 @@ function checkLines({
 
 // Place behavior rules beside CLI examples, where agent readers use them.
 export function buildDispatchPreamble(params: PreambleParams): string {
-  // Dev agents must reach the dev socket through orca-dev.
-  const cli = params.devMode ? 'orca-dev' : (params.cliCommand ?? 'orca')
+  // Dev agents must reach the dev socket through loupist-dev.
+  const cli = params.devMode || params.cliCommand?.endsWith('-dev') ? 'loupist-dev' : 'loupist'
   const chat = isSessionHandle(params.workerHandle)
   const surface = chat ? 'chat' : 'terminal'
   const postDoneInstructions = buildPostWorkerDoneInstructions({
@@ -121,7 +120,7 @@ export function buildDispatchPreamble(params: PreambleParams): string {
   })
 
   // Use one-line recipes across POSIX/PowerShell/cmd; fence comments and use plain reasons to avoid misleading Chat rendering (STA-8200).
-  const header = `You are working inside Orca, a multi-agent IDE. You are a dispatched worker.
+  const header = `You are working inside Loupist, a multi-agent IDE. You are a dispatched worker.
 ${dispatchIdentityLines(params)}
 
 The coordinator cannot see this ${surface}. Reach it with the \`${cli} orchestration\` commands
@@ -135,7 +134,7 @@ Terminals you open with \`${cli} terminal create\` or \`split\` close with this 
 === CLI COMMANDS ===
 
 ${antigravitySandboxLine(cli, params.runsInAntigravity)}\`\`\`sh
-${checkLines({ chat, unreadMail: params.unreadMail, cli, workerHandle: params.workerHandle })}  # Ask the coordinator, then end your turn; Orca wakes you with the answer.
+${checkLines({ chat, unreadMail: params.unreadMail, cli, workerHandle: params.workerHandle })}  # Ask the coordinator, then end your turn; Loupist wakes you with the answer.
   # Never use a local question prompt such as AskUserQuestion; the
   # coordinator cannot see or answer it.
   ${cli} orchestration ask --from ${params.workerHandle} --question "<your question>"
@@ -212,7 +211,7 @@ do NOT run a sleep/poll loop, and do NOT keep calling
 \`${cli} orchestration check\`.
 
 Exit the shell after completion. Bare-shell workers have no idle agent prompt
-for Orca to reuse.`
+for Loupist to reuse.`
   }
 
   return `=== AFTER YOU SEND worker_done ===

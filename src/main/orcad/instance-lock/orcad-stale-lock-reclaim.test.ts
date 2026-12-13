@@ -272,7 +272,7 @@ describe.skipIf(process.platform === 'win32')('reclaimStaleOrcadInstanceLock (#3
     const lock = writeLock(root, holderRecord())
     const endpoint = join(root, 'nonstandard.sock')
     writeFileSync(
-      join(root, 'loupist-aie-runtime.json'),
+      join(root, 'loupist-runtime.json'),
       JSON.stringify({
         pid: HOLDER_PID,
         runtimeId: 'fixture',

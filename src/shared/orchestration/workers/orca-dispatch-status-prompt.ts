@@ -7,11 +7,11 @@ import {
 export { getOrcaDispatchBriefPointerDispatchId }
 
 export const ORCA_DISPATCH_STATUS_PREAMBLE_PREFIX =
-  'You are working inside Orca, a multi-agent IDE.'
+  'You are working inside Loupist, a multi-agent IDE.'
 export const ORCA_DISPATCH_STATUS_TASK_MARKER = '=== TASK ==='
 // Type this lead: Claude follows pasted briefs only when user prose explicitly asks; bare pasted_content was refused (STA-8200).
 export const ORCA_DISPATCH_PROMPT_LEAD_LINE =
-  'Please carry out this task from my Orca coordinator by following the brief I pasted below.'
+  'Please carry out this task from my Loupist coordinator by following the brief I pasted below.'
 const ORCA_DISPATCH_STATUS_TASK_ID_MARKER = 'Your task ID is:'
 // Real task markers follow 4KB+ preambles; scan beyond the one-line preview budget to reach the body.
 const ORCA_DISPATCH_STATUS_SOURCE_SCAN_LIMIT = 24_576
@@ -24,8 +24,12 @@ export function findOrcaDispatchPreambleStart(value: string): number {
   // Bound trusted-shape detection too: arbitrary leading whitespace must not bypass the status normalizer’s scan cap.
   const scanEnd = Math.min(value.length, ORCA_DISPATCH_STATUS_SOURCE_SCAN_LIMIT)
   let start = skipTrimWhitespace(value, 0, scanEnd)
-  if (value.startsWith(ORCA_DISPATCH_PROMPT_LEAD_LINE, start)) {
-    start = skipTrimWhitespace(value, start + ORCA_DISPATCH_PROMPT_LEAD_LINE.length, scanEnd)
+  const lead = [
+    ORCA_DISPATCH_PROMPT_LEAD_LINE,
+    'Please carry out this task from my Orca coordinator by following the brief I pasted below.'
+  ].find((line) => value.startsWith(line, start))
+  if (lead) {
+    start = skipTrimWhitespace(value, start + lead.length, scanEnd)
   }
   if (value.startsWith(PASTED_CONTENT_OPEN_TAG, start)) {
     const tagLength = value.slice(start, start + PASTED_CONTENT_OPEN_TAG_MAX_LENGTH).indexOf('>')
@@ -34,8 +38,10 @@ export function findOrcaDispatchPreambleStart(value: string): number {
     }
     start = skipTrimWhitespace(value, start + tagLength + 1, scanEnd)
   }
-  return start + ORCA_DISPATCH_STATUS_PREAMBLE_PREFIX.length <= scanEnd &&
-    value.startsWith(ORCA_DISPATCH_STATUS_PREAMBLE_PREFIX, start)
+  return [
+    ORCA_DISPATCH_STATUS_PREAMBLE_PREFIX,
+    'You are working inside Orca, a multi-agent IDE.'
+  ].some((prefix) => start + prefix.length <= scanEnd && value.startsWith(prefix, start))
     ? start
     : -1
 }

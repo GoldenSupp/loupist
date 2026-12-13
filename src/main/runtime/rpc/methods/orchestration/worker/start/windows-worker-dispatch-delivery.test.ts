@@ -26,9 +26,9 @@ const FIXED_TEST_TIME_MS = 1_767_225_600_000
 
 const DISPATCH_ID = 'ctx_7a1e3c9b4d2f'
 const EXPECTED_POINTER =
-  'You are a worker started by Orca, the multi-agent IDE you are running in. Get your task from Orca by running `orca orchestration brief --dispatch ctx_7a1e3c9b4d2f`, then follow it.'
+  'You are a worker started by Loupist, the multi-agent IDE you are running in. Get your task from Loupist by running `loupist orchestration brief --dispatch ctx_7a1e3c9b4d2f`, then follow it.'
 const EXPECTED_DEV_POINTER =
-  'You are a worker started by Orca, the multi-agent IDE you are running in. Get your task from Orca by running `orca-dev orchestration brief --dispatch ctx_7a1e3c9b4d2f`, then follow it.'
+  'You are a worker started by Loupist, the multi-agent IDE you are running in. Get your task from Loupist by running `loupist-dev orchestration brief --dispatch ctx_7a1e3c9b4d2f`, then follow it.'
 
 const TERMINAL_MODE: AgentLaunchModeReceipt = {
   mode: 'terminal',
@@ -366,7 +366,7 @@ describe('Windows worker dispatch brief pointer launch and delivery', () => {
 
     // Native Windows paste path (reused terminal / stdin-after-start like Muse)
     vi.spyOn(runtime, 'getTerminalOrchestrationCliTarget').mockReturnValue({
-      cliCommand: 'orca',
+      cliCommand: 'loupist',
       runsOnNativeWindows: true
     })
     await deliverWorkerDispatchPreamble({
@@ -397,13 +397,13 @@ describe('Windows worker dispatch brief pointer launch and delivery', () => {
       coordinatorHandle: 'term_coord',
       workerHandle: 'term_worker',
       devMode: false,
-      cliCommand: 'orca',
+      cliCommand: 'loupist',
       runsOnNativeWindows: false,
       runsInAntigravity: false,
       unreadMail: false
     })
     vi.spyOn(runtime, 'getTerminalOrchestrationCliTarget').mockReturnValue({
-      cliCommand: 'orca',
+      cliCommand: 'loupist',
       runsOnNativeWindows: false
     })
     await deliverWorkerDispatchPreamble({
@@ -509,7 +509,7 @@ describe('Windows worker dispatch brief pointer launch and delivery', () => {
       onStage: () => undefined
     })
 
-    // Simulate the launched worker running `orca orchestration brief --dispatch <id>`.
+    // Simulate the launched worker running `loupist orchestration brief --dispatch <id>`.
     queueMicrotask(() => {
       db.recordDispatchBriefFetched(dispatch.id)
     })

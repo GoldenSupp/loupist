@@ -70,7 +70,7 @@ function pairedSendsTo(name: string, paired: readonly CachedPairedBotRoster[]): 
 export const BOT_REQUEST_TYPE_REFUSAL: BotRequestRefusal = {
   code: 'bot_request_type',
   message:
-    'A bot takes --type question (it answers you), --type handoff (it takes over the job) or --type status (information with no job; a bot here records it on your item instead of waking the other bot, and refused while the other bot waits on your answer), so send it again as one of those. To answer a bot, reply to its message: orca orchestration reply --id <msg>.'
+    'A bot takes --type question (it answers you), --type handoff (it takes over the job) or --type status (information with no job; a bot here records it on your item instead of waking the other bot, and refused while the other bot waits on your answer), so send it again as one of those. To answer a bot, reply to its message: loupist orchestration reply --id <msg>.'
 }
 
 export const BOT_REQUEST_WORKER_HANDOFF_REFUSAL: BotRequestRefusal = {
@@ -117,7 +117,7 @@ export function botRequestRefusal(check: BotRequestCheck): BotRequestRefusal | n
           code: 'bot_self',
           message: check.inGroup
             ? 'You are already in that chat; nothing was sent. Do the work here.'
-            : 'You are already in that chat; nothing was sent. Do the work here, or send it to another of your chats with --chat <id> (`orca bot chats` lists them) or --chat new.'
+            : 'You are already in that chat; nothing was sent. Do the work here, or send it to another of your chats with --chat <id> (`loupist bot chats` lists them) or --chat new.'
         }
   }
   if (target.paused) {

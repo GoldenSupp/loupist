@@ -1,3 +1,4 @@
+import product from '../../../shared/app-lifecycle/identity/aie-product.json'
 import { net } from 'electron'
 import { parse } from 'yaml'
 import {
@@ -78,7 +79,7 @@ export function requestReleaseHead(
   redirect: 'manual' | 'follow' = 'manual',
   signal?: AbortSignal
 ): Promise<ReleaseHeadResponse | null> {
-  if (signal?.aborted) {
+  if (!product.updatesEnabled || signal?.aborted) {
     return Promise.resolve(null)
   }
   return new Promise((resolve) => {
@@ -130,7 +131,7 @@ async function getReleaseAssetReadiness(
   forceManualRedirect = false,
   signal?: AbortSignal
 ): Promise<ReleaseReadiness> {
-  if (signal?.aborted) {
+  if (!product.updatesEnabled || signal?.aborted) {
     return 'unavailable'
   }
   const key = `${tag}\0${assetName}\0${forceManualRedirect ? 1 : 0}`
@@ -211,7 +212,7 @@ export async function getPlatformManifestStatus(
     readiness,
     daemonProtocolVersion
   })
-  if (signal?.aborted) {
+  if (!product.updatesEnabled || signal?.aborted) {
     return status('unavailable')
   }
   try {

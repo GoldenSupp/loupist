@@ -1,12 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto'
-import * as z from 'zod'
+import type * as z from 'zod'
 import { searchAssetCatalog, type CatalogAsset } from '../../shared/asset-catalog'
-import type { AssetMatch, AssetReply, WatchEntry } from '../../shared/desktop-assets'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import type { AssetMatch, AssetReply, WatchEntry, WatchChange } from '../../shared/desktop-assets'
+import { assetCommand } from './asset-command'
 import type { WorkerThreadFactory } from '../worker-threads/worker-thread-transport'
 import { choiceForReuse, savedSelection, type Choice } from './asset-selection'
 import { AssetCache, type AssetGrant } from './asset-cache'
-import { accessWatchlist, assetFields, assetText, type SavedAsset } from './asset-watchlist'
+import { accessWatchlist, StaleRevision, type SavedAsset } from './asset-watchlist'
 
 export type AssetRoute = {
   scope: string
@@ -14,36 +14,6 @@ export type AssetRoute = {
   current(): boolean
   close(): void
 }
-
-const command = lazyZodSchema(() => {
-  const grantId = z.uuid()
-  return z.discriminatedUnion('action', [
-    z.strictObject({ action: z.enum(['read', 'close']), grantId }),
-    z.strictObject({
-      action: z.literal('search'),
-      grantId,
-      query: z
-        .string()
-        .max(256)
-        .transform((value) => value.replace(/[\t\n\r]/g, ' '))
-        .pipe(assetText),
-      limit: z.number().optional()
-    }),
-    z.strictObject({
-      action: z.literal('save'),
-      grantId,
-      entry: assetFields,
-      token: z.uuid().optional()
-    }),
-    z.strictObject({
-      action: z.literal('reuse'),
-      grantId,
-      id: z.uuid(),
-      revision: z.string().regex(/^[a-f0-9]{64}$/)
-    }),
-    z.strictObject({ action: z.literal('remove'), grantId, id: z.uuid() })
-  ])
-})
 
 function fingerprint(candidate: CatalogAsset, source: string, revision: number | null) {
   return createHash('sha256')
@@ -53,8 +23,12 @@ function fingerprint(candidate: CatalogAsset, source: string, revision: number |
 
 class WithdrawnReference extends Error {}
 
-export function createAssetProfile(directory: string, worker: WorkerThreadFactory) {
-  let active: { grant: AssetGrant; current(): boolean; close(): void } | undefined
+export function createAssetProfile(
+  directory: string,
+  worker: WorkerThreadFactory,
+  publish?: (change: WatchChange) => void
+) {
+  const grants = new Map<AssetGrant, { current(): boolean; close(): void }>()
   let cache: AssetCache | undefined
   let stopped = false
   const pending = new Set<Promise<AssetReply | null>>()
@@ -64,7 +38,6 @@ export function createAssetProfile(directory: string, worker: WorkerThreadFactor
       route.close()
       return null
     }
-    active?.close()
     const grantId = randomUUID()
     const grant = Object.freeze({ scope: route.scope, signal: route.signal })
     const choices = new Map<string, Choice>()
@@ -77,14 +50,14 @@ export function createAssetProfile(directory: string, worker: WorkerThreadFactor
       return token
     }
     function close() {
-      if (active?.grant === grant) {
-        active = undefined
+      if (!grants.delete(grant)) {
+        return
       }
       choices.clear()
       route.close()
     }
     function current() {
-      if (stopped || active?.grant !== grant || route.signal.aborted) {
+      if (stopped || !grants.has(grant) || route.signal.aborted) {
         return false
       }
       if (!route.current()) {
@@ -93,7 +66,7 @@ export function createAssetProfile(directory: string, worker: WorkerThreadFactor
       }
       return true
     }
-    active = { grant, current, close }
+    grants.set(grant, { current, close })
     route.signal.addEventListener('abort', close, { once: true })
 
     async function evidence(figi: string) {
@@ -103,10 +76,7 @@ export function createAssetProfile(directory: string, worker: WorkerThreadFactor
       cache ??= new AssetCache({
         worker,
         authorize: (request, query, action) =>
-          action === 'local' &&
-          query.kind === 'figi' &&
-          active?.grant === request &&
-          active.current()
+          action === 'local' && query.kind === 'figi' && grants.get(request)?.current() === true
       })
       const result = await cache.lookup(grant, { kind: 'figi', value: figi }, 'local')
       if (!current()) {
@@ -174,7 +144,10 @@ export function createAssetProfile(directory: string, worker: WorkerThreadFactor
       }
     }
 
-    async function run(request: z.infer<typeof command>): Promise<AssetReply | null> {
+    async function run(
+      request: z.infer<typeof assetCommand>,
+      requestId: string
+    ): Promise<AssetReply | null> {
       if (!current()) {
         return null
       }
@@ -234,17 +207,33 @@ export function createAssetProfile(directory: string, worker: WorkerThreadFactor
           rows.splice(index, 1)
         }
       }
-      let rows: SavedAsset[]
+      let book
       try {
-        rows = await accessWatchlist(directory, grant.scope, current, change)
+        book = await accessWatchlist(
+          directory,
+          grant.scope,
+          current,
+          requestId,
+          change,
+          'expectedRevision' in request ? request.expectedRevision : undefined
+        )
       } catch (error) {
-        if (error instanceof WithdrawnReference) {
+        if (error instanceof WithdrawnReference || error instanceof StaleRevision) {
           return { action: 'changed', grantId }
         }
         throw error
       }
+      const receipt: WatchChange = {
+        objectRef: { kind: 'watchlist', id: grant.scope },
+        revision: book.revision,
+        cursor: book.revision,
+        requestId: book.requestId ?? requestId
+      }
+      if (change && current()) {
+        publish?.(receipt)
+      }
       const entries: WatchEntry[] = []
-      for (const row of rows) {
+      for (const row of book.rows) {
         if (!current()) {
           return null
         }
@@ -255,17 +244,18 @@ export function createAssetProfile(directory: string, worker: WorkerThreadFactor
         if (choice) {
           return {
             action: 'list',
+            ...receipt,
             grantId,
             entries,
             reused: { id: request.id, token: remember(choice) }
           }
         }
       }
-      return { action: 'list', grantId, entries }
+      return { action: 'list', ...receipt, grantId, entries }
     }
     let tail = Promise.resolve()
-    function request(input: unknown) {
-      const parsed = command.safeParse(input)
+    function request(input: unknown, requestId: string = randomUUID()) {
+      const parsed = assetCommand.safeParse(input)
       if (!parsed.success || parsed.data.grantId !== grantId || !current()) {
         return Promise.resolve(null)
       }
@@ -277,7 +267,8 @@ export function createAssetProfile(directory: string, worker: WorkerThreadFactor
       if (pending.size >= 8) {
         return Promise.resolve(null)
       }
-      const work = value.action === 'search' ? run(value) : tail.then(() => run(value))
+      const work =
+        value.action === 'search' ? run(value, requestId) : tail.then(() => run(value, requestId))
       const task = work.then(
         (reply) => (current() ? reply : null),
         (): AssetReply | null => (current() ? { action: 'unavailable', grantId } : null)
@@ -292,14 +283,16 @@ export function createAssetProfile(directory: string, worker: WorkerThreadFactor
       )
       return task
     }
-    return { grantId, current, close, request }
+    return { grantId, scope: grant.scope, current, close, request }
   }
 
   return {
     connect,
     async close() {
       stopped = true
-      active?.close()
+      for (const session of grants.values()) {
+        session.close()
+      }
       await Promise.allSettled(pending)
       await cache?.close()
     }

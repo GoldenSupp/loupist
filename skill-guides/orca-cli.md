@@ -1,27 +1,11 @@
 ---
 name: orca-cli
-description: >-
-  Operate Orca-managed worktrees, folder contexts, terminals, repos, automations, worktree
-  comments, and Orca's embedded browser through the `orca` CLI. Use when the user says
-  "$orca-cli", "Orca worktree", "child worktree", "spawn codex/claude in a worktree",
-  "read/wait/send Orca terminal", "handoff" / "handover" / "give this to another agent",
-  "ask/tell/message another agent" (including an agent on a paired Orca server), or
-  "Orca browser". Also use for opening, testing, screenshotting, or checking how a local or
-  external web page renders while working in Orca, unless the user or project names another
-  browser tool; plain HTTP or API calls (curl, fetch) do not need it. Prefer it over raw git
-  worktree, ad hoc PTYs, or Computer Use when Orca state is involved. Use Computer Use only
-  when a visible window needs GUI control that a CLI, filesystem, or API cannot do.
+description: Operate Loupist workspaces, terminals, agents and browser. Discover investment commands and domain guides.
 ---
 
-# Orca CLI
+# Loupist CLI
 
-Use `orca` when Orca's running editor/runtime is the source of truth. Use plain shell tools when Orca state does not matter.
-
-## Start Here
-
-`ORCA` is a placeholder for the executable you resolved in the stub; substitute it before running.
-
-**Dev builds (`pnpm dev`):** after `pnpm build:cli` the dev CLI is `orca-dev`, and `./config/scripts/orca-dev.mjs` invokes it worktree-locally without depending on the /usr/local/bin symlink. Plain `orca` targets any installed production Orca.
+Use `loupist skills get loupist-assets` for offline search and Watchlist edits. Load `loupist-portfolio`, `loupist-research` (chart and knowledge), or `loupist-automation` only for the relevant task. Use `loupist --help` for the installed command list.
 
 Prefer `--json` for agent-driven calls, but run `skills get` without it so the guide stays Markdown. If the CLI is missing, say so explicitly instead of inspecting source files first.
 

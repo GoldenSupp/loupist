@@ -26,7 +26,7 @@ function getPackagedCliPath(appDir) {
     return join(appDir, 'Contents', 'Resources', 'bin', 'orca')
   }
   if (process.platform === 'win32') {
-    return join(appDir, 'resources', 'bin', 'loupist-aie.exe')
+    return join(appDir, 'resources', 'bin', 'loupist.exe')
   }
   return join(appDir, 'resources', 'bin', 'orca-ide')
 }

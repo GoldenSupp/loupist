@@ -1,0 +1,80 @@
+import { resolveWatchOwner } from './watchlist-owner'
+import { registerInvestmentControl, runWatchCommand } from './watchlist-control'
+import { requireThat } from './contract'
+import { watchlistScope } from './investment-storage'
+import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
+import { readStoreInstallationId } from '../runtime/hosts/platform-probe/host-descriptor'
+import type { mainProcessState } from '../startup/main-process-state'
+import { isHostShuttingDown } from '../startup/quit/host-shutdown-state'
+import type { createAssetProfile } from './asset-session'
+
+export function bindWorkspaceAssets(
+  state: typeof mainProcessState,
+  assets: ReturnType<typeof createAssetProfile>,
+  stopped: () => boolean
+) {
+  const { store, activeOrcaProfile: active, profileStateAdmission: admission } = state
+  const { runtime, orcaAccount: account } = state.core
+  requireThat(store && active && admission && runtime && account, 'Profile unavailable')
+  const { profile, profileDirectory: directory } = active
+  const profileCurrent = () => {
+    admission.assertActive()
+    const auth = account.getAuthStatus()
+    return (
+      !stopped() &&
+      !state.isQuitting &&
+      !isHostShuttingDown() &&
+      state.store === store &&
+      state.activeOrcaProfile === active &&
+      state.profileStateAdmission === admission &&
+      state.core.runtime === runtime &&
+      state.core.orcaAccount === account &&
+      store.getProfileStorageDirectory() === directory &&
+      auth.activeProfileId === profile.id &&
+      !auth.managedGate?.blocked &&
+      !auth.credentialError &&
+      !auth.cloud &&
+      (auth.state === 'local' || auth.state === 'unconfigured')
+    )
+  }
+
+  const workspaceSession = async (
+    selector: string | undefined,
+    attached: () => boolean,
+    controller: AbortController,
+    close: () => void
+  ) => {
+    requireThat(attached(), 'Profile unavailable')
+    const binding = selector ? await resolveWatchOwner(runtime, store, selector) : undefined
+    const installation = await readStoreInstallationId(
+      runtime.getRuntimeId(),
+      getCanonicalUserDataPath()
+    )
+    requireThat(installation, 'Installation unavailable')
+    const scope = binding
+      ? watchlistScope(installation, profile, 'project', binding.owner)
+      : 'catalog'
+    return assets.connect({
+      scope,
+      signal: controller.signal,
+      current: () => attached() && (!binding || binding.current()),
+      close
+    })
+  }
+  const unregister = registerInvestmentControl(async (command) => {
+    const controller = new AbortController()
+    const session = await workspaceSession(
+      command.action === 'search' ? undefined : command.selector,
+      profileCurrent,
+      controller,
+      () => controller.abort()
+    )
+    requireThat(session, 'Investment service unavailable')
+    try {
+      return await runWatchCommand(session, command)
+    } finally {
+      session.close()
+    }
+  })
+  return { profileCurrent, workspaceSession, unregister }
+}

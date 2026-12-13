@@ -6,11 +6,11 @@ function windowsDesktopLauncher(product) {
     files: [
       {
         from: enabled
-          ? 'resources/win32/bin/loupist-aie.cmd'
-          : 'resources/win32/bin/loupist-aie-disabled.cmd',
-        to: 'bin/loupist-aie.cmd'
+          ? 'resources/win32/bin/loupist.cmd'
+          : 'resources/win32/bin/loupist-disabled.cmd',
+        to: 'bin/loupist.cmd'
       },
-      { from: 'native/windows-cli-launcher/.build/loupist-aie.exe', to: 'bin/loupist-aie.exe' }
+      { from: 'native/windows-cli-launcher/.build/loupist.exe', to: 'bin/loupist.exe' }
     ]
   }
 }

@@ -135,7 +135,7 @@ describe('bot folder names', () => {
     expect(folder).toBe('a'.repeat(39))
   })
 
-  it.each(['loupist-aie', 'loupist-aie-dev', 'loupist-aie-server'])(
+  it.each(['loupist-desktop', 'loupist-dev', 'loupist-server'])(
     'keeps bots and connectors in the %s profile',
     (profile) => {
       const home = join('home', 'me')

@@ -6,7 +6,7 @@ import type { InvestmentModel } from './investment-context'
 import { SessionChoices } from './SessionChoices'
 import { WatchEditor } from './WatchEditor'
 import { connectWatch } from './watch-target'
-import type { WatchState } from './watch-session'
+import { openWatchSession, type WatchState } from './watch-session'
 
 export function Watchlist({ model }: { model: InvestmentModel }) {
   const t = useTranslate()
@@ -17,6 +17,20 @@ export function Watchlist({ model }: { model: InvestmentModel }) {
     model.scope.host === 'local' && Object.hasOwn(window.api ?? {}, 'assets')
       ? window.api.assets
       : undefined
+  const workspace = model.scope.workspace
+  const persistent = !!api && model.scope.kind === 'project'
+  useLayoutEffect(() => {
+    if (persistent && api) {
+      return openWatchSession(
+        api,
+        { workspace },
+        () => true,
+        () => () => {},
+        setState
+      )
+    }
+    return undefined
+  }, [api, persistent, workspace])
   const saved = state && typeof state === 'object' ? state : undefined
   const sessions = model.sessions.filter(
     ({ id }) => model.scope.kind === 'project' || id === model.scope.agent?.chatSessionId
@@ -52,11 +66,20 @@ export function Watchlist({ model }: { model: InvestmentModel }) {
           <h2 className="font-medium">
             {saved
               ? t('investment.savedWatch', 'Saved on this device · {{name}}', {
-                  name: sessions.find((item) => item.id === saved.session.sessionId)?.label ?? ''
+                  name: persistent
+                    ? model.scope.title
+                    : (sessions.find((item) => item.id === saved.session.sessionId)?.label ?? '')
                 })
-              : t('investment.temporaryWatch', 'Temporary list · this window only')}
+              : persistent
+                ? state === 'denied'
+                  ? t(
+                      'investment.unavailable',
+                      'This view is unavailable in the current workspace.'
+                    )
+                  : t('investment.watchOpening', 'Opening saved list…')
+                : t('investment.temporaryWatch', 'Temporary list · this window only')}
           </h2>
-          {api && (
+          {api && !persistent && (
             <>
               {!saved && (
                 <p className="text-settings-detail text-muted-foreground">
@@ -110,7 +133,7 @@ export function Watchlist({ model }: { model: InvestmentModel }) {
           )}
         </section>
       </SecuritySurface>
-      {!switching && (
+      {!switching && (!persistent || saved) && (
         <WatchEditor key={saved ? 'saved' : 'temporary'} model={model} saved={saved} />
       )}
     </div>

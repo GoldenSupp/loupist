@@ -16,7 +16,7 @@ it('changes only the requested launch choices and preserves them when an edit is
   for (const key of ['HOME', 'USERPROFILE', 'APPDATA', 'XDG_CONFIG_HOME']) {
     vi.stubEnv(key, home)
   }
-  const profile = join(aieAppData(), 'loupist-aie')
+  const profile = join(aieAppData(), 'loupist-desktop')
   const windows = process.platform === 'win32'
   const endpoint = windows
     ? `\\\\.\\pipe\\orca-bot-set-${randomUUID()}`

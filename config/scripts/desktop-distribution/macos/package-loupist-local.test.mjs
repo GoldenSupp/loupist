@@ -60,7 +60,7 @@ function archiveFixture() {
   }
   put(
     'package.json',
-    '{"name":"loupist-aie","version":"1.0.0","productName":"Loupist","main":"./out/main/index.js","scripts":{"start":"invalid"}}'
+    '{"name":"loupist","version":"1.0.0","productName":"Loupist","main":"./out/main/index.js","scripts":{"start":"invalid"}}'
   )
   put('LICENSE')
   for (const name of [
@@ -134,9 +134,9 @@ describe.skipIf(process.platform === 'win32')('Mac local package boundaries', ()
       createHash('sha256').update(asar.getRawHeader(archive).headerString).digest('hex')
     )
     expect(JSON.parse(asar.extractFile(archive, 'package.json').toString())).toEqual({
-      name: 'loupist-aie',
+      name: 'loupist',
       version: '1.0.0',
-      productName: 'Loupist AIE Local',
+      productName: 'Loupist',
       main: './out/main/mac-local.mjs'
     })
     expect(asar.extractFile(archive, 'out/main/mac-local.mjs').toString()).toBe(macEntry)
@@ -237,7 +237,7 @@ describe.skipIf(process.platform === 'win32')('Mac local package boundaries', ()
       )
       await configureLocalIdentity(join(root, 'metadata.app'), '1.0.0', 'f'.repeat(64))
       const xml = readFileSync(info, 'utf8')
-      expect(xml).toMatch(/<key>CFBundleName<\/key>\s*<string>Loupist AIE Local<\/string>/)
+      expect(xml).toMatch(/<key>CFBundleName<\/key>\s*<string>Loupist<\/string>/)
       expect(xml).toMatch(/<key>CFBundleDisplayName<\/key>\s*<string>Loupist<\/string>/)
       expect(xml).toMatch(/<key>CFBundleExecutable<\/key>\s*<string>Loupist<\/string>/)
       expect(xml).toMatch(

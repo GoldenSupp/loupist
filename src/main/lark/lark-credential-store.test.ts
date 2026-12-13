@@ -181,7 +181,7 @@ describe('LarkCredentialStore', () => {
 
   it('keeps Lark credentials and state in the selected profile even when legacy data exists', async () => {
     const appData = join(home.dir, 'appData')
-    const desktop = join(appData, 'loupist-aie')
+    const desktop = join(appData, 'loupist-desktop')
     installFakeAppEnvironment({
       getPath: (name) => (name === 'appData' ? appData : name === 'home' ? home.dir : desktop)
     })
@@ -203,8 +203,8 @@ describe('LarkCredentialStore', () => {
     expect(defaultLarkCredentialStorePath()).toBe(join(desktop, 'lark', 'apps.enc'))
     for (const userDataPath of [
       desktop,
-      join(appData, 'loupist-aie-dev'),
-      join(appData, 'loupist-aie-server'),
+      join(appData, 'loupist-dev'),
+      join(appData, 'loupist-server'),
       join(appData, 'Orca'),
       join(appData, 'orca-dev'),
       legacy

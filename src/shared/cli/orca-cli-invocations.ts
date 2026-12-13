@@ -6,7 +6,7 @@ import { tokenizeCommandLine } from '../agent-status/process/agent-command-line-
 import { orcaCliDisplayToolInput } from './orca-cli-display-command'
 
 // The published launcher names per platform, plus the dev build's.
-const ORCA_CLI_BASENAME = /^orca(?:-dev|-ide)?(?:\.cmd|\.exe)?$/i
+const ORCA_CLI_BASENAME = /^(?:orca(?:-dev|-ide)?|loupist(?:-dev)?)(?:\.cmd|\.exe)?$/i
 const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/
 const TIMEOUT_VALUE_FLAG = /^(?:-[sk]|--signal|--kill-after)$/
 
@@ -42,9 +42,9 @@ export function orcaCliInvocations(command: string): string[][] {
 }
 
 /** Canonical form a child row carries for a worker wait; raw commands outgrow the operation preview. */
-export const ORCA_ORCHESTRATION_WAIT_COMMAND = 'orca orchestration check --wait'
+export const ORCA_ORCHESTRATION_WAIT_COMMAND = 'loupist orchestration check --wait'
 /** Canonical form a child row carries for a backgrounded worker-start command. */
-export const ORCA_ORCHESTRATION_WORKER_START_COMMAND = 'orca orchestration worker-start'
+export const ORCA_ORCHESTRATION_WORKER_START_COMMAND = 'loupist orchestration worker-start'
 
 /** A command that blocks on `orca orchestration check --wait` is waiting on worker agents, not monitoring. */
 export function runsOrcaOrchestrationWait(command: unknown): boolean {

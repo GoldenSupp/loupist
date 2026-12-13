@@ -47,7 +47,7 @@ it('recomputes the profile before following a stale checkout record or inherited
     ORCA_OPEN_COMMAND: 'orca open'
   })
   expect(resolveDevCliUserDataPath({ repoRoot, env, platform: 'linux' })).toBe(
-    join(root, 'loupist-aie-dev')
+    join(root, 'loupist-dev')
   )
   expect(env).toEqual({ HOME: root, USERPROFILE: root, APPDATA: root, XDG_CONFIG_HOME: root })
   expect(readdirSync(old)).toEqual([])
@@ -56,7 +56,7 @@ it('recomputes the profile before following a stale checkout record or inherited
 it('rejects a worktree parent that links into another application before creating a profile', () => {
   const old = join(root, '.orca')
   mkdirSync(old)
-  symlinkSync(old, join(root, 'loupist-aie-dev-wt'), 'junction')
+  symlinkSync(old, join(root, 'loupist-dev-wt'), 'junction')
   expect(() => resolveDevProfile({ repoRoot, env, mode: 'worktree', platform: 'linux' })).toThrow(
     /linked/
   )
@@ -102,7 +102,7 @@ it.each(['darwin', 'linux', 'win32'])(
     expect(binDir).toBe(bin)
     expect(readdirSync(join(repoRoot, 'out'))).toEqual(['cli'])
     expect(readdirSync(bin).sort()).toEqual(
-      [`loupist-aie-dev${suffix}`, `loupist-aie${suffix}`, `orca-dev${suffix}`].sort()
+      [`loupist-dev${suffix}`, `loupist${suffix}`, `orca-dev${suffix}`].sort()
     )
     expect(readFileSync(original, 'utf8')).toBe('other installation')
   }

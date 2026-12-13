@@ -217,7 +217,7 @@ export function botRequestView(
     }
   }
   const reply = (body: string) =>
-    `orca orchestration reply --id ${passedId ?? messageId} --body '${body}'`
+    `loupist orchestration reply --id ${passedId ?? messageId} --body '${body}'`
   const kind =
     record.purpose === 'handoff'
       ? 'handoff: the job is yours now'

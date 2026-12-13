@@ -38,7 +38,7 @@ describe('launchOrcaApp', () => {
     }
     const appData =
       process.platform === 'darwin' ? join(home, 'Library', 'Application Support') : home
-    const profile = join(appData, 'loupist-aie')
+    const profile = join(appData, 'loupist-desktop')
     vi.stubEnv('ORCA_APP_EXECUTABLE', '/opt/orca/orca')
     vi.stubEnv('ORCA_USER_DATA_PATH', '/tmp/orca-launch-test-profile')
     vi.stubEnv('ORCA_CLI_CWD', '/home/me/repo')
@@ -57,8 +57,8 @@ describe('launchOrcaApp', () => {
 
   it('refuses a server pin before spawning', () => {
     vi.stubEnv('LOUPIST_AIE_OPEN_COMMAND', undefined)
-    vi.stubEnv('LOUPIST_AIE_SERVER_DATA_PATH', join(tmpdir(), 'loupist-aie-server'))
-    expect(launchOrcaApp).toThrow('server-only AIE CLI identity')
+    vi.stubEnv('LOUPIST_AIE_SERVER_DATA_PATH', join(tmpdir(), 'loupist-server'))
+    expect(launchOrcaApp).toThrow('server-only Loupist CLI identity')
     expect(spawnMock).not.toHaveBeenCalled()
   })
 })

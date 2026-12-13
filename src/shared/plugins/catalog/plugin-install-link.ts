@@ -9,7 +9,7 @@ import {
 
 export const PLUGIN_INSTALL_LINK_MAX_LENGTH = 2048
 const CATALOG_URL_MAX_LENGTH = 512
-const PLUGIN_INSTALL_LINK_PREFIX = 'loupist-aie://plugins'
+const PLUGIN_INSTALL_LINK_PREFIX = 'loupist://plugins'
 
 export const COMMUNITY_MARKETPLACE_GIT_SOURCE: PluginMarketplaceGitSource = {
   kind: 'git',
@@ -52,9 +52,8 @@ export function parsePastedPlugin(value: string): {
     return { pluginKey: input, catalog: null }
   }
   // Check the literal path before URL can collapse dot segments or strip control characters.
-  const match = /^(?:orca|loupist-aie):\/\/plugins\/([^/?#]+)\/?(?:\?catalog=([^&#?\s]+))?$/.exec(
-    input
-  )
+  const match =
+    /^(?:orca|loupist|loupist-aie):\/\/plugins\/([^/?#]+)\/?(?:\?catalog=([^&#?\s]+))?$/.exec(input)
   if (!match || !isQualifiedPluginKey(match[1]!)) {
     return null
   }
@@ -88,7 +87,7 @@ function parseCatalog(value: string | null): PluginInstallLinkCatalog | null {
   return isOfficialMarketplaceGitSource(source.url) ? { kind: 'official' } : { kind: 'url', source }
 }
 
-/** `loupist-aie://plugins/<publisher.id>?catalog=<official|community|https or ssh URL>`; null when malformed. */
+/** `loupist://plugins/<publisher.id>?catalog=<official|community|https or ssh URL>`; null when malformed. */
 export function parsePluginInstallLink(value: string): PluginInstallLink | null {
   if (value.length > PLUGIN_INSTALL_LINK_MAX_LENGTH || !isPluginInstallLinkArgument(value)) {
     return null

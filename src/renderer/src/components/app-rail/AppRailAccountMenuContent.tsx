@@ -1,3 +1,4 @@
+import product from '../../../../shared/app-lifecycle/identity/aie-product.json'
 import React from 'react'
 import { Loader2, LogIn, LogOut, Settings } from 'lucide-react'
 import { useAppStore } from '@/store/index'
@@ -42,8 +43,12 @@ export function AppRailAccountMenuContent({
   viewAtOpenRef
 }: AppRailAccountMenuContentProps): React.JSX.Element {
   const t = useTranslate()
-  const canSignIn = useAppStore((s) => s.orcaProfileAuthStatus?.configured === true)
-  const reconnect = useAppStore((s) => s.orcaProfileAuthStatus?.state === 'reconnect-required')
+  const canSignIn = useAppStore(
+    (s) => product.hostedServicesEnabled && s.orcaProfileAuthStatus?.configured === true
+  )
+  const reconnect = useAppStore(
+    (s) => product.hostedServicesEnabled && s.orcaProfileAuthStatus?.state === 'reconnect-required'
+  )
   const signingIn = useAppStore((s) => Boolean(s.orcaProfileSignInProgress))
   const settingsShortcut = useOptionalShortcutLabel('app.settings')
 

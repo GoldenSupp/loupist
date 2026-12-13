@@ -1,0 +1,73 @@
+import type { mainProcessState } from '../startup/main-process-state'
+import { requireThat } from './contract'
+
+type Core = typeof mainProcessState.core
+
+export async function resolveWatchOwner(
+  runtime: NonNullable<Core['runtime']>,
+  store: NonNullable<typeof mainProcessState.store>,
+  selector: string
+) {
+  const workspace = await runtime.resolveTerminalWorkspaceLaunchScope(selector, undefined, {
+    readOnly: true
+  })
+  const { repo, folderWorkspace: folder } = workspace
+  requireThat(!workspace.connectionId && (folder || repo), 'Local workspace required')
+  const resolve = () => {
+    let projectId: string | undefined
+    if (folder) {
+      const current = store.getFolderWorkspace(folder.id)
+      if (
+        !current ||
+        current.isArchived ||
+        current.botOwner ||
+        current.connectionId ||
+        (current.executionHostId ?? 'local') !== 'local' ||
+        current.folderPath !== folder.folderPath ||
+        current.createdAt !== folder.createdAt
+      ) {
+        return
+      }
+      projectId = current.projectId
+      if (!projectId) {
+        return { id: JSON.stringify(['folder', folder.id]), createdAt: current.createdAt }
+      }
+    } else if (repo) {
+      const current = store.getRepoForHost(repo.id, 'local')
+      if (
+        !current ||
+        current.connectionId ||
+        current.orcadRetained ||
+        current.path !== repo.path ||
+        current.addedAt !== repo.addedAt
+      ) {
+        return
+      }
+      const setups = store
+        .getProjectHostSetups()
+        .filter((s) => s.hostId === 'local' && s.repoId === repo.id)
+      if (!setups.length) {
+        return { id: JSON.stringify(['repo', repo.id]), createdAt: current.addedAt }
+      }
+      if (
+        setups.length !== 1 ||
+        setups[0].path !== current.path ||
+        setups[0].runtimeOwnerEnvironmentId ||
+        setups[0].setupState !== 'ready'
+      ) {
+        return
+      }
+      projectId = setups[0].projectId
+    }
+    return store.getProjects().find((p) => p.id === projectId && !p.cloudTarget)
+  }
+  const owner = resolve()
+  requireThat(owner, 'Local workspace owner unavailable')
+  return {
+    owner,
+    current: () => {
+      const live = resolve()
+      return live?.id === owner.id && live.createdAt === owner.createdAt
+    }
+  }
+}

@@ -45,9 +45,11 @@ export async function ensureDevLauncher(args: {
     encoding: 'utf8',
     mode: args.platform === 'win32' ? undefined : 0o755
   })
-  if (args.commandName === DEV_COMMAND_NAME && args.platform !== 'win32') {
-    const aliasPath = join(dirname(launcherPath), 'loupist-aie')
-    // Why: dev PTYs prepend this dir to PATH, so keep a local `loupist-aie` alias with its own pinned ORCA_CLI_COMMAND.
+  if (args.commandName === DEV_COMMAND_NAME && args.platform === 'win32') {
+    await writeFile(join(dirname(launcherPath), 'loupist.cmd'), content, 'utf8')
+  } else if (args.commandName === DEV_COMMAND_NAME) {
+    const aliasPath = join(dirname(launcherPath), 'loupist')
+    // Why: dev PTYs prepend this dir to PATH, so keep a local `loupist` alias with its own pinned ORCA_CLI_COMMAND.
     const aliasContent = buildUnixCliLauncher(
       args.execPath,
       args.cliEntryPath,
@@ -118,6 +120,7 @@ export function buildWindowsDevLauncher(
 ): string {
   return `@echo off
 setlocal DisableDelayedExpansion
+set "ORCA_CLI_COMMAND=%~f0"
 set "ELECTRON=${escapeWindowsBatchValue(execPathValue)}"
 set "CLI=${escapeWindowsBatchValue(cliEntryPath)}"
 set "ORCA_USER_DATA_PATH=${escapeWindowsBatchValue(userDataPath)}"

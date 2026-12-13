@@ -1,3 +1,4 @@
+import { brandCatalog } from '../../../shared/i18n/product-copy'
 import type { TOptions } from 'i18next'
 import { initReactI18next } from 'react-i18next'
 
@@ -157,7 +158,9 @@ export async function loadRendererUiLanguage(language: UiLanguage): Promise<stri
     const completion = request.then((catalog) => {
       if (!i18n.hasResourceBundle(locale, 'translation')) {
         // Freshly parsed and never mutated, so skip i18next's defensive deep copy.
-        i18n.addResourceBundle(locale, 'translation', catalog, false, false, { skipCopy: true })
+        i18n.addResourceBundle(locale, 'translation', brandCatalog(catalog), false, false, {
+          skipCopy: true
+        })
       }
       return locale
     })

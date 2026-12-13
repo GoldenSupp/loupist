@@ -1,3 +1,7 @@
+import { resolveConsent } from '../../telemetry/consent'
+import { loadPostHogSdk, isPostHogSdkLoaded } from '../../telemetry/posthog-transport'
+import { resolveArtifactCloudApiUrl } from '../../artifacts/artifact-cloud-config'
+import { blockedUpstream } from '../../network/upstream-policy'
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
@@ -66,13 +70,13 @@ it('starts from empty AIE roots regardless of prior Orca and Loupist profile inp
   vi.stubEnv('ORCA_USER_DATA_PATH', old)
   vi.stubEnv('ORCA_USER_DATA', join(home, '.orca'))
   vi.stubEnv('ORCA_DEV_USER_DATA_PATH', join(appData, 'orca-dev'))
-  const desktop = join(appData, 'loupist-aie')
+  const desktop = join(appData, 'loupist-desktop')
   expect(getDefaultUserDataPath()).toBe(desktop)
   expect(resolveLaunchUserDataPath()).toBe(desktop)
-  expect(await resolveUserDataPath()).toBe(join(appData, 'loupist-aie-server'))
+  expect(await resolveUserDataPath()).toBe(join(appData, 'loupist-server'))
   expect(await getWorkspaceTokenDir()).toBe(join(desktop, 'credentials', 'linear-tokens'))
   vi.stubEnv('ORCA_DEV_CLI_INVOCATION', '1')
-  expect(getDefaultUserDataPath()).toBe(join(appData, 'loupist-aie-dev'))
+  expect(getDefaultUserDataPath()).toBe(join(appData, 'loupist-dev'))
   expect(resolveLaunchUserDataPath()).toBe(getDefaultUserDataPath())
   expect(readdirSync(appData)).toEqual(['Loupist'])
   expect(readdirSync(old)).toEqual(['state.db'])
@@ -84,9 +88,9 @@ it('refuses a foreign override, an escaping worktree profile and a linked root',
   vi.stubEnv('LOUPIST_AIE_USER_DATA_PATH', old)
   expect(() => getDefaultUserDataPath()).toThrow(/outside/)
   await expect(
-    aieProfilePath(appData, 'dev', join(appData, 'loupist-aie-dev-wt', '..', 'orca'))
+    aieProfilePath(appData, 'dev', join(appData, 'loupist-dev-wt', '..', 'orca'))
   ).rejects.toThrow(/outside/)
-  const root = join(appData, 'loupist-aie-dev-wt')
+  const root = join(appData, 'loupist-dev-wt')
   const worktree = join(root, '0123456789')
   expect(await aieProfilePath(appData, 'dev', worktree)).toBe(worktree)
   symlinkSync(old, root, 'junction')
@@ -107,7 +111,7 @@ it('does not discover Orca metadata or sweep its sockets', () => {
   expect(basename(socket.endpoint)).toBe('aie-123-abcd.sock')
   expect(RUNTIME_SOCKET_NAME_REGEX.test(basename(socket.endpoint))).toBe(true)
   expect(createRuntimeTransportMetadata(home, 123, 'win32', 'abcd').endpoint).toBe(
-    '\\\\.\\pipe\\loupist-aie-123-abcd'
+    '\\\\.\\pipe\\loupist-123-abcd'
   )
   if (process.getuid) {
     expect(createRuntimeTransportMetadata(home.repeat(20), 123, 'darwin').endpoint).toMatch(
@@ -138,7 +142,7 @@ it('blocks release access even with inherited development overrides', async () =
 
 it('ignores upstream share links and inherited cloud clients in packaged and dev builds', () => {
   expect(skillShareIdFromArguments(['orca://skills/share/abc'])).toBeNull()
-  expect(skillShareIdFromArguments(['loupist-aie://skills/share/abc'])).toBe('abc')
+  expect(skillShareIdFromArguments(['loupist://skills/share/abc'])).toBe('abc')
   const env = {
     ORCA_CLOUD_DEV_AUTH: '1',
     ORCA_CLOUD_API_URL: 'https://example.invalid',
@@ -166,4 +170,28 @@ it('rejects a credential directory redirected to a prior installation', async ()
   await expect(store.clear()).rejects.toThrow(/linked/)
   await expect(getWorkspaceTokenDir()).rejects.toThrow(/linked/)
   expect(readdirSync(old)).toEqual([])
+})
+
+it('denies hosted traffic despite opt-in and development overrides', async () => {
+  expect(
+    resolveConsent({
+      telemetry: { optedIn: true, installId: 'test', existedBeforeTelemetryRelease: false }
+    }).effective
+  ).toBe('disabled')
+  await loadPostHogSdk()
+  expect(isPostHogSdkLoaded()).toBe(false)
+  expect(() => resolveArtifactCloudApiUrl('https://share.onorca.dev', {}, false)).toThrow(
+    /disabled/
+  )
+  for (const url of [
+    'https://login.onorca.dev',
+    'https://orca.dev/v1/feedback',
+    'https://us.i.posthog.com',
+    'https://o1.ingest.sentry.io',
+    'https://raw.githubusercontent.com/stablyai/orca/main/x',
+    'https://api.github.com/repos/stablyai/orca/releases'
+  ]) {
+    expect(blockedUpstream(url)).toBe(true)
+  }
+  expect(blockedUpstream('https://github.com/loupistai/loupist')).toBe(false)
 })

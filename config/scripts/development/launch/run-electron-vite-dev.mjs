@@ -299,7 +299,7 @@ function prepareMacDevElectronApp(title) {
     existsSync(chromiumResourcePath)
   ) {
     console.warn(
-      `[loupist-aie-dev] Another dev instance is running from this bundle; reusing it instead of rebuilding. Quit the other instance (or delete ${distDir}) to force a rebuild.`
+      `[loupist-dev] Another dev instance is running from this bundle; reusing it instead of rebuilding. Quit the other instance (or delete ${distDir}) to force a rebuild.`
     )
     process.env.ELECTRON_EXEC_PATH = executablePath
     return
@@ -351,7 +351,7 @@ function prepareMacDevElectronApp(title) {
     )
   } catch (error) {
     console.warn(
-      `[loupist-aie-dev] notification-status helper build failed (permission card falls back to probes): ${error?.message ?? error}`
+      `[loupist-dev] notification-status helper build failed (permission card falls back to probes): ${error?.message ?? error}`
     )
   }
 
@@ -375,7 +375,7 @@ function prepareMacDevElectronApp(title) {
   } catch (error) {
     signed = false
     console.warn(
-      `[loupist-aie-dev] ad-hoc codesign failed (dev notifications will not deliver): ${error?.message ?? error}`
+      `[loupist-dev] ad-hoc codesign failed (dev notifications will not deliver): ${error?.message ?? error}`
     )
   }
   // Write reuse marker only after signing: otherwise unsigned cache permanently loses notifications/stable Keychain identity; retry copying next launch instead.
@@ -451,7 +451,7 @@ function prepareDevCliWrapper(userDataPath) {
   })
 
   process.env.PATH = `${binDir}${path.delimiter}${process.env.PATH ?? ''}`
-  console.log(`[loupist-aie-dev] Prepared wrapper in ${binDir}`)
+  console.log(`[loupist-dev] Prepared wrapper in ${binDir}`)
 }
 
 function getElectronExecutable() {
@@ -467,7 +467,7 @@ const devProfile = resolveDevProfile({
   instanceKey: fresh ? randomUUID() : process.env.ORCA_DEV_INSTANCE_KEY,
   mode: fresh ? 'worktree' : requestedProfileMode
 })
-// Why: Electron main reads this; without it main falls back to the shared loupist-aie-dev profile.
+// Why: Electron main reads this; without it main falls back to the shared loupist-dev profile.
 process.env.LOUPIST_AIE_USER_DATA_PATH = devProfile.userDataPath
 process.env.ORCA_DEV_USER_DATA_PATH = devProfile.userDataPath
 // Why: ORCA_DEV_PROFILE is a launch input; clear it so an overridden mode does not leak into dev terminals.
@@ -510,7 +510,7 @@ function prepareDevWebClient() {
   // Start fresh worktree immediately: pairing can use non-browser URLs while optional web bundle is unavailable.
   if (!existsSync(getDevWebClientIndexPath()) && process.env.ORCA_DEV_WEB_PREPARE !== '1') {
     console.error(
-      '[loupist-aie-dev] Web client bundle missing; skipping pairing web build. Run `pnpm run build:web` or set ORCA_DEV_WEB_PREPARE=1 when you need browser pairing.'
+      '[loupist-dev] Web client bundle missing; skipping pairing web build. Run `pnpm run build:web` or set ORCA_DEV_WEB_PREPARE=1 when you need browser pairing.'
     )
     return
   }
@@ -518,7 +518,7 @@ function prepareDevWebClient() {
     return
   }
   const inputs = captureDevWebClientInputs(repoRoot)
-  console.error('[loupist-aie-dev] Building web client for pairing in the background...')
+  console.error('[loupist-dev] Building web client for pairing in the background...')
   // Pairing reads out/web per request, so a stale bundle must not delay Electron startup.
   // Stage then swap, so an interrupted build never leaves out/web empty.
   const stagingDir = path.join(repoRoot, 'out', '.web-next')
@@ -547,14 +547,14 @@ function prepareDevWebClient() {
     // Priority is best effort; the build still runs at normal priority.
   }
   build.once('error', (error) => {
-    console.error(`[loupist-aie-dev] Web client build failed to start: ${error.message}`)
+    console.error(`[loupist-dev] Web client build failed to start: ${error.message}`)
   })
   build.once('exit', (code, signal) => {
     webClientBuild = null
     if (code !== 0) {
       if (!isShuttingDown) {
         console.error(
-          `[loupist-aie-dev] Web client build failed (${signal ?? code}); pairing serves the previous bundle`
+          `[loupist-dev] Web client build failed (${signal ?? code}); pairing serves the previous bundle`
         )
       }
       return
@@ -564,21 +564,19 @@ function prepareDevWebClient() {
       rmSync(outDir, { recursive: true, force: true })
       renameSync(stagingDir, outDir)
       recordDevWebClientInputs(repoRoot, inputs)
-      console.error('[loupist-aie-dev] Web client for pairing is ready')
+      console.error('[loupist-dev] Web client for pairing is ready')
     } catch (error) {
-      console.error(`[loupist-aie-dev] Could not install the web client build: ${error.message}`)
+      console.error(`[loupist-dev] Could not install the web client build: ${error.message}`)
     }
   })
 }
 
 if (!isHelpOrVersion && process.env.ORCA_DEV_INSTANCE_LABEL) {
-  console.error(`[loupist-aie-dev] Instance: ${process.env.ORCA_DEV_INSTANCE_LABEL}`)
+  console.error(`[loupist-dev] Instance: ${process.env.ORCA_DEV_INSTANCE_LABEL}`)
 }
 // Log background-launch mode so automation’s focus-preserving behavior is visible.
 if (!isHelpOrVersion && process.env.ORCA_BACKGROUND_LAUNCH === '1') {
-  console.error(
-    '[loupist-aie-dev] Background launch: window stays off screen; automate through CDP'
-  )
+  console.error('[loupist-dev] Background launch: window stays off screen; automate through CDP')
 }
 let forwardedExtras = []
 if (!isHelpOrVersion) {

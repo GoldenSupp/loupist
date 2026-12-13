@@ -13,14 +13,14 @@ function readArg(name) {
 
 export function windowsCliLauncherTarget(
   crateRoot,
-  output = join(crateRoot, '.build', 'loupist-aie.exe')
+  output = join(crateRoot, '.build', 'loupist.exe')
 ) {
   // Only the standalone server distribution requests the orca.exe target.
   switch (basename(output)) {
     case 'orca.exe':
       return { cli: 'orca', output }
-    case 'loupist-aie.exe':
-      return { cli: 'loupist-aie', output }
+    case 'loupist.exe':
+      return { cli: 'loupist', output }
     default:
       throw new Error(`Unknown Windows CLI launcher filename: ${basename(output)}`)
   }
@@ -53,7 +53,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         ORCA_LAUNCHER_ICON: iconPath,
         ORCA_LAUNCHER_FILENAME: `${binName}.exe`,
         LOUPIST_AIE_COMPILED_DESKTOP_CLI:
-          binName === 'loupist-aie' && windowsDesktopLauncher(product).enabled ? '1' : '0'
+          binName === 'loupist' && windowsDesktopLauncher(product).enabled ? '1' : '0'
       })
     })
   }

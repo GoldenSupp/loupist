@@ -7,4 +7,4 @@ export const macLocalQa =
   isolatedDesktop && process.platform === 'darwin' && process.env.ORCA_BACKGROUND_LAUNCH === '1'
 
 export const macLocalId = 'ai.loupist.aie.local'
-export const macLocalName = 'Loupist AIE Local'
+export const macLocalName = 'Loupist'

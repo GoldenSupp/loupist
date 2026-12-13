@@ -1,3 +1,4 @@
+import product from '../../../shared/app-lifecycle/identity/aie-product.json'
 import { posix } from 'node:path'
 import type { OrcaManagedPolicyLoadState } from '../../../shared/orca-profiles/orca-managed-policy'
 import { macLocalBuild, macLocalId } from '../../startup/mac-local-build'
@@ -9,10 +10,10 @@ import {
   type WindowsNativeRegistryValue
 } from '../../windows/windows-native-registry'
 
-export const MACOS_MANAGED_PREFERENCES_BUNDLE_ID = macLocalBuild ? macLocalId : 'com.stablyai.orca'
+export const MACOS_MANAGED_PREFERENCES_BUNDLE_ID = macLocalBuild ? macLocalId : product.id
 export const MACOS_MANAGED_PREFERENCES_DIR = '/Library/Managed Preferences'
-export const WINDOWS_MANAGED_POLICY_REG_KEY = 'HKLM\\SOFTWARE\\Policies\\StablyAI\\Orca'
-export const LINUX_MANAGED_POLICY_PATH = '/etc/orca/managed-policy.json'
+export const WINDOWS_MANAGED_POLICY_REG_KEY = 'HKLM\\SOFTWARE\\Policies\\Loupist'
+export const LINUX_MANAGED_POLICY_PATH = '/etc/loupist/managed-policy.json'
 
 /** Machine-level Managed Preferences take precedence over user-level Managed Preferences. */
 export function getMacOsManagedPreferencesPaths(username: string | undefined): string[] {

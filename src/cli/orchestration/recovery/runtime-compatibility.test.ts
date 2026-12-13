@@ -15,19 +15,19 @@ describe('resolvePackagedWindowsCompatibilityCommand', () => {
       'ORCA_CLI_COMMAND',
       'C:\\Users\\alice\\AppData\\Local\\Programs\\orca\\resources\\bin\\orca.exe'
     )
-    expect(resolvePackagedWindowsCompatibilityCommand()).toBe('orca')
+    expect(resolvePackagedWindowsCompatibilityCommand()).toBe('loupist')
   })
 
   it('accepts a POSIX orca-ide path', () => {
     vi.stubEnv('ORCA_WINDOWS_PACKAGED_CLI_LAUNCHER', '1')
     vi.stubEnv('ORCA_CLI_COMMAND', '/opt/stably-orca/orca-ide')
-    expect(resolvePackagedWindowsCompatibilityCommand()).toBe('orca-ide')
+    expect(resolvePackagedWindowsCompatibilityCommand()).toBe('loupist')
   })
 
   it('accepts mixed-case Windows executable basenames', () => {
     vi.stubEnv('ORCA_WINDOWS_PACKAGED_CLI_LAUNCHER', '1')
     vi.stubEnv('ORCA_CLI_COMMAND', 'C:\\Program Files\\Orca\\resources\\bin\\Orca.exe')
-    expect(resolvePackagedWindowsCompatibilityCommand()).toBe('orca')
+    expect(resolvePackagedWindowsCompatibilityCommand()).toBe('loupist')
   })
 
   it('still refuses anything that is not the Orca launcher', () => {
@@ -40,8 +40,8 @@ describe('resolvePackagedWindowsCompatibilityCommand', () => {
 })
 
 describe('resolveCompatibilityCliCommand', () => {
-  it('names a dev launcher path as orca-dev', () => {
+  it('names a dev launcher path as loupist-dev', () => {
     vi.stubEnv('ORCA_CLI_COMMAND', '/home/alice/orca/out/orca-dev')
-    expect(resolveCompatibilityCliCommand()).toBe('orca-dev')
+    expect(resolveCompatibilityCliCommand()).toBe('loupist-dev')
   })
 })

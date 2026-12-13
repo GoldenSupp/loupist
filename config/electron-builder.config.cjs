@@ -441,7 +441,7 @@ module.exports = {
     '!resources/plugins/launch/**',
     // extraResources/afterPack copy pruned runtime deps to resources/node_modules; exclude node_modules from app.asar so CI does not duplicate unpruned deps.
     '!node_modules{,/**/*}',
-    // CLI shim belongs beside resources/bin/loupist-aie.exe; unpacking source creates a second .cmd without its executable (#7351).
+    // CLI shim belongs beside resources/bin/loupist.exe; unpacking source creates a second .cmd without its executable (#7351).
     '!resources/win32{,/**/*}',
     // Platform CLI launchers/scripts and ripgrep licenses ship via extraResources, not app.asar.
     '!resources/darwin{,/**/*}',
@@ -920,8 +920,8 @@ module.exports = {
   },
   nsis: {
     artifactName: isWindowsArm64Build()
-      ? 'loupist-aie-windows-setup-arm64.${ext}'
-      : 'loupist-aie-windows-setup.${ext}',
+      ? 'loupist-windows-setup-arm64.${ext}'
+      : 'loupist-windows-setup.${ext}',
     shortcutName: product.nativeName,
     uninstallDisplayName: product.nativeName,
     createDesktopShortcut: false,
@@ -982,7 +982,7 @@ module.exports = {
       ...createPackagedRuntimeNodeModuleResources('darwin'),
       {
         from: 'resources/darwin/bin/orca',
-        to: 'bin/orca'
+        to: 'bin/loupist'
       },
       {
         from: 'node_modules/@agent-browser/cli-darwin-${arch}/bin/agent-browser',
@@ -1045,9 +1045,9 @@ module.exports = {
     protocols: desktopProtocols,
     // No document MIME types: registering a handler for a subtype no other app claims (like text/markdown on stock GNOME)
     // makes Orca the double-click default because GLib picks the first registered handler before parent-type defaults (#33916).
-    // The loupist-aie:// scheme still registers via `protocols`.
+    // The loupist:// scheme still registers via `protocols`.
     // Avoid GNOME Orca’s orca package and /usr/bin/orca names.
-    executableName: 'orca-ide',
+    executableName: 'loupist',
     // Keep the desktop filename aligned with Electron's Wayland app_id and X11 WM_CLASS (#29171).
     syncDesktopName: true,
     // Use icns to generate hicolor sizes; some Linux docks ignore a lone 1024px PNG.
@@ -1075,7 +1075,7 @@ module.exports = {
       },
       {
         from: 'resources/linux/bin/orca-ide',
-        to: 'bin/orca-ide'
+        to: 'bin/loupist'
       },
       {
         from: 'node_modules/@agent-browser/cli-linux-${arch}-gnu/bin/agent-browser',

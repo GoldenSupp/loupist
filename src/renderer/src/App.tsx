@@ -1,3 +1,4 @@
+import product from '../../shared/app-lifecycle/identity/aie-product.json'
 import { PluginUpdateReviewHost } from './components/plugins/dialogs/PluginUpdateReviewHost'
 import { useCallback, useEffect, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
@@ -142,7 +143,7 @@ function App(): React.JSX.Element {
       style={layoutStyle}
     >
       <TooltipProvider>
-        {managedAuthBlocked ? (
+        {product.hostedServicesEnabled && managedAuthBlocked ? (
           <ManagedSignInGate />
         ) : (
           <>
@@ -174,7 +175,7 @@ function App(): React.JSX.Element {
           document.body
         )}
       </TooltipProvider>
-      {!managedAuthBlocked && (
+      {(!product.hostedServicesEnabled || !managedAuthBlocked) && (
         <>
           <SkillFreshnessNudge />
           {/* One account-link confirm at a time, over whatever screen the owner is on. */}

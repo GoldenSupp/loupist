@@ -71,7 +71,7 @@ export abstract class CliInstallLocation {
       // Why: development builds must not claim the production shell command.
       return DEV_COMMAND_NAME
     }
-    return this.platform === 'linux' ? LINUX_CLI_COMMAND_NAME : 'loupist-aie'
+    return this.platform === 'linux' ? LINUX_CLI_COMMAND_NAME : 'loupist'
   }
 
   constructor(options: CliInstallerOptions = {}) {
@@ -92,7 +92,7 @@ export abstract class CliInstallLocation {
     const candidateMacPath = options.defaultMacCommandPath ?? DEFAULT_MAC_COMMAND_PATH
     this.macCommandPath = existsSync(dirname(candidateMacPath))
       ? candidateMacPath
-      : join(this.homePath, '.local', 'bin', 'loupist-aie')
+      : join(this.homePath, '.local', 'bin', 'loupist')
     this.privilegedRunner = options.privilegedRunner ?? runMacPrivilegedCommand
     this.userPathReader = options.userPathReader ?? readWindowsUserPathRegistry
     this.userPathMutationReader =
@@ -227,7 +227,7 @@ export abstract class CliInstallLocation {
         return join(
           this.localAppDataPath,
           'Programs',
-          'Loupist AIE Dev',
+          'Loupist Dev',
           'bin',
           `${DEV_COMMAND_NAME}.cmd`
         )

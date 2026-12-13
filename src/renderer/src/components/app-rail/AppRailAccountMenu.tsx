@@ -1,3 +1,4 @@
+import product from '../../../../shared/app-lifecycle/identity/aie-product.json'
 import React, { useId, useMemo, useRef, useState } from 'react'
 import { Settings } from 'lucide-react'
 import { useAppStore } from '@/store/index'
@@ -67,7 +68,9 @@ export function AppRailAccountMenu({
   tabStop: boolean
 }): React.JSX.Element {
   const t = useTranslate()
-  const signedIn = useAppStore((s) => s.orcaProfileAuthStatus?.state === 'connected')
+  const signedIn = useAppStore(
+    (s) => product.hostedServicesEnabled && s.orcaProfileAuthStatus?.state === 'connected'
+  )
   // A stable store reference, so the rail re-renders only when the auth status changes.
   const cloud = useAppStore((s) => s.orcaProfileAuthStatus?.cloud)
   const fallbackName = t('auto.components.settings.orcaAccount.account', 'Orca account')

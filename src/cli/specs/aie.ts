@@ -6,7 +6,7 @@ function spec(path: string, summary: string, flags: string[], destructive = fals
   return {
     path: path.split(' '),
     summary,
-    usage: `orca ${path} --workspace <id> --session <id> --json ${
+    usage: `loupist ${path} --workspace <id> --session <id> --json ${
       path === 'execution run show'
         ? '(--request-id <id> | --run <id>)'
         : flags.map((flag) => `--${flag} <value>`).join(' ')
@@ -17,7 +17,43 @@ function spec(path: string, summary: string, flags: string[], destructive = fals
   }
 }
 
+function investment(
+  path: string,
+  summary: string,
+  positional?: string,
+  write = false
+): CommandSpec {
+  const workspace = path.startsWith('watchlist')
+  const values = [
+    ...(positional ? [positional] : []),
+    ...(workspace ? ['workspace'] : []),
+    ...(write ? ['expected-revision'] : [])
+  ]
+  return {
+    path: path.split(' '),
+    summary,
+    usage: [
+      'loupist',
+      path,
+      positional && `<${positional}>`,
+      workspace && '[--workspace <id>]',
+      write && '[--expected-revision <number>]',
+      '[--json]'
+    ]
+      .filter(Boolean)
+      .join(' '),
+    positionalArgs: positional ? [positional] : [],
+    allowedFlags: [...CLI_GLOBAL_FLAGS, ...values],
+    valueFlags: values,
+    destructive: write
+  }
+}
+
 export const AIE_COMMAND_SPECS = [
+  investment('asset search', 'Search the offline OpenFIGI catalog.', 'query'),
+  investment('watchlist list', 'Read this workspace’s saved list and revision.'),
+  investment('watchlist add', 'Add a listing FIGI or a manual name.', 'name', true),
+  investment('watchlist remove', 'Remove one entry by row ID.', 'id', true),
   spec(
     'execution agent call',
     'Send one request to an existing chat. Read JSON from stdin.',

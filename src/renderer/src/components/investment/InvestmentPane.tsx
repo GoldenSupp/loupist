@@ -124,12 +124,14 @@ function Surface({
             {[scope.hostName, scope.title, workspaceName].filter(Boolean).join(' · ')}
           </p>
           <h1 className="text-lg font-semibold">{title}</h1>
-          <p className="text-xs text-muted-foreground">
-            {t(
-              'investment.viewStorage',
-              'Private view settings persist in this profile. Direct designs and temporary watchlists stay in this window until reload.'
-            )}
-          </p>
+          {view !== 'watch' && (
+            <p className="text-xs text-muted-foreground">
+              {t(
+                'investment.viewStorage',
+                'Private view settings persist in this profile. Direct designs and temporary watchlists stay in this window until reload.'
+              )}
+            </p>
+          )}
         </header>
         {pin && !pin.grantId && isFocused && (
           <aside className="space-y-2 rounded-lg border p-3">

@@ -12,7 +12,15 @@ const target = {
   owner: 'test',
   workspace: 'workspace'
 }
-const list = { action: 'list' as const, grantId: 'grant', entries: [] }
+const list = {
+  action: 'list' as const,
+  grantId: 'grant',
+  entries: [],
+  cursor: 0,
+  revision: 0,
+  objectRef: { kind: 'watchlist' as const, id: 'scope' },
+  requestId: 'open'
+}
 
 it('does not expose a private list when revocation beats the open reply', async () => {
   const opening = Promise.withResolvers<AssetReply>()
@@ -24,6 +32,7 @@ it('does not expose a private list when revocation beats the open reply', async 
       async request(command) {
         return command.action === 'open' ? opening.promise : null
       },
+      onChanged: () => () => {},
       onRevoked(listener) {
         events.add(listener)
         return () => events.delete(listener)
@@ -70,6 +79,7 @@ it('drops a late saved list and candidate matches when the current workspace cha
             return null
         }
       },
+      onChanged: () => () => {},
       onRevoked: () => () => {}
     },
     target,
@@ -118,6 +128,7 @@ it('requires reconciliation after an ambiguous save and drops the read if the gr
         }
         return null
       },
+      onChanged: () => () => {},
       onRevoked: () => () => {}
     },
     target,

@@ -1,14 +1,15 @@
+import { bindWorkspaceAssets } from './watchlist-workspace'
+import { z } from 'zod'
 import { watchlistScope } from './investment-storage'
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { isOrcaSessionId } from '../../shared/agent-session/identity/orca-session-address'
-import type { AssetDelivery } from '../../shared/desktop-assets'
-import type { PortfolioTarget } from '../../shared/portfolio/desktop'
+import type { AssetDelivery, WatchTarget } from '../../shared/desktop-assets'
+
 import { getTrustedUIRendererWebContents, isTrustedUIRendererMainFrame } from '../ipc/ui'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
 import { readStoreInstallationId } from '../runtime/hosts/platform-probe/host-descriptor'
 import type { mainProcessState } from '../startup/main-process-state'
-import { isHostShuttingDown } from '../startup/quit/host-shutdown-state'
 import {
   currentWorkerEntryLayout,
   resolveWorkerThreadEntryPath
@@ -47,73 +48,45 @@ export function registerDesktopAssets(state: typeof mainProcessState) {
   }
   const { profile, profileDirectory: directory } = active
   const { bindOwner } = createDesktopPortfolio(store, runtime, account)
-  const assets = createAssetProfile(directory, () =>
-    spawnWorkerThread(
-      resolveWorkerThreadEntryPath(
-        currentWorkerEntryLayout(__dirname),
-        'asset-cache-worker-entry.js'
+  const assets = createAssetProfile(
+    directory,
+    () =>
+      spawnWorkerThread(
+        resolveWorkerThreadEntryPath(
+          currentWorkerEntryLayout(__dirname),
+          'asset-cache-worker-entry.js'
+        ),
+        { name: 'orca-asset-cache', workerData: { directory } }
       ),
-      { name: 'orca-asset-cache', workerData: { directory } }
-    )
+    (change) => {
+      if (connection?.session?.current() && connection.session.scope === change.objectRef.id) {
+        try {
+          getTrustedUIRendererWebContents()?.send('assets:changed', change)
+        } catch {
+          // Navigation can detach the frame after the commit.
+        }
+      }
+    }
   )
   let stopped = false
   let connection: Lease | undefined
   const pending = new Set<Promise<AssetDelivery | null>>()
 
-  const profileCurrent = () => {
-    admission.assertActive()
-    const auth = account.getAuthStatus()
-    return (
-      !stopped &&
-      !state.isQuitting &&
-      !isHostShuttingDown() &&
-      state.store === store &&
-      state.activeOrcaProfile === active &&
-      state.profileStateAdmission === admission &&
-      state.core.runtime === runtime &&
-      state.core.orcaAccount === account &&
-      store.getProfileStorageDirectory() === directory &&
-      auth.activeProfileId === profile.id &&
-      !auth.managedGate?.blocked &&
-      !auth.credentialError &&
-      !auth.cloud &&
-      (auth.state === 'local' || auth.state === 'unconfigured')
-    )
-  }
+  const { profileCurrent, workspaceSession, unregister } = bindWorkspaceAssets(
+    state,
+    assets,
+    () => stopped
+  )
+  const workspaceOpen = z.strictObject({
+    action: z.literal('open'),
+    target: z.strictObject({ workspace: z.string().min(1).max(4096) })
+  })
 
-  const open = async (event: IpcMainInvokeEvent, target: PortfolioTarget, openingId: string) => {
+  const openCommand = workspaceOpen.or(paperCommand)
+  const open = async (event: IpcMainInvokeEvent, target: WatchTarget, openingId: string) => {
     connection?.close()
     const { sender, senderFrame } = event
-    const { sessionId } = target
-    const host = getStructuredAgentSessionHost()
-    const row = host?.deps.store.getConversation(sessionId)
-    if (
-      !senderFrame ||
-      !host ||
-      !row ||
-      !isOrcaSessionId(sessionId) ||
-      target.paneTabId === target.sessionTabId ||
-      !profileCurrent()
-    ) {
-      return null
-    }
-    const resolveOwner = () =>
-      target.kind === 'project'
-        ? store
-            .getProjects()
-            .find((project) => JSON.stringify(['project', project.id]) === target.owner)
-        : store
-            .getBots()
-            .find(
-              (bot) =>
-                bot.id === target.owner &&
-                !bot.projectId &&
-                !bot.shareViewer &&
-                bot.hostId === 'local' &&
-                bot.chatSessionId === sessionId
-            )
-    const owner = resolveOwner()
-    if (!owner) {
+    if (!senderFrame || !profileCurrent()) {
       return null
     }
     const cleanup: (() => void)[] = []
@@ -148,11 +121,7 @@ export function registerDesktopAssets(state: typeof mainProcessState) {
         close()
       }
     }
-    const valid = () =>
-      connection === lease &&
-      trusted(event) &&
-      profileCurrent() &&
-      resolveOwner()?.createdAt === owner.createdAt
+    const attached = () => connection === lease && trusted(event) && profileCurrent()
     try {
       sender.on('did-start-navigation', navigation)
       sender.once('destroyed', close)
@@ -163,6 +132,53 @@ export function registerDesktopAssets(state: typeof mainProcessState) {
         sender.off('render-process-gone', close)
       })
       cleanup.push(account.onSignOutStarted(close))
+      if (!('sessionId' in target)) {
+        const controller = new AbortController()
+        cleanup.push(() => controller.abort())
+        const session = await workspaceSession(
+          `id:${target.workspace}`,
+          attached,
+          controller,
+          close
+        )
+        if (!session) {
+          return null
+        }
+        lease.session = session
+        return await session.request({ action: 'read', grantId: session.grantId })
+      }
+      const { sessionId } = target
+      const host = getStructuredAgentSessionHost()
+      const row = host?.deps.store.getConversation(sessionId)
+      if (
+        !host ||
+        !row ||
+        !isOrcaSessionId(sessionId) ||
+        target.paneTabId === target.sessionTabId ||
+        !attached()
+      ) {
+        return null
+      }
+      const resolveOwner = () =>
+        target.kind === 'project'
+          ? store
+              .getProjects()
+              .find((project) => JSON.stringify(['project', project.id]) === target.owner)
+          : store
+              .getBots()
+              .find(
+                (bot) =>
+                  bot.id === target.owner &&
+                  !bot.projectId &&
+                  !bot.shareViewer &&
+                  bot.hostId === 'local' &&
+                  bot.chatSessionId === sessionId
+              )
+      const owner = resolveOwner()
+      if (!owner) {
+        return null
+      }
+      const valid = () => attached() && resolveOwner()?.createdAt === owner.createdAt
       const route = bindOwner(target, valid, close)
       if (!route) {
         return null
@@ -229,11 +245,11 @@ export function registerDesktopAssets(state: typeof mainProcessState) {
       if (!trusted(event) || stopped || typeof requestId !== 'string' || requestId.length !== 36) {
         return null
       }
-      const parsed = paperCommand.safeParse(input)
+      const parsed = openCommand.safeParse(input)
       const reply =
         parsed.success && parsed.data.action === 'open'
           ? await open(event, parsed.data.target, requestId)
-          : await connection?.session?.request(input)
+          : await connection?.session?.request(input, requestId)
       const lease = connection
       const session = lease?.session
       if (
@@ -259,6 +275,7 @@ export function registerDesktopAssets(state: typeof mainProcessState) {
 
   ownDesktopAssets(async () => {
     stopped = true
+    unregister()
     ipcMain.removeHandler('assets:request')
     ipcMain.removeHandler('assets:verifyDelivery')
     ipcMain.removeHandler('assets:release')

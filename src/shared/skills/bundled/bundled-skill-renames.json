@@ -1,3 +1,12 @@
 {
-  "orca-computer-use": ["computer-use"]
+  "loupist-execution": ["aie-execution"],
+  "loupist-setup": ["aie-setup"],
+  "loupist-cli": ["orca-cli"],
+  "loupist-computer-use": ["orca-computer-use", "computer-use"],
+  "loupist-emulator-android": ["orca-emulator-android"],
+  "loupist-emulator": ["orca-emulator"],
+  "loupist-jira": ["orca-jira"],
+  "loupist-linear": ["orca-linear"],
+  "loupist-per-workspace-env": ["orca-per-workspace-env"],
+  "loupist-plugin-authoring": ["orca-plugin-authoring"]
 }

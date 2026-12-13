@@ -131,7 +131,7 @@ describe('sidebar and tab labels for brief-pointer prompts and legacy saved prom
       normalizeSingleLine
     )
     expect(legacyCompacted).toBe(
-      'You are working inside Orca, a multi-agent IDE. Your task ID is: task_legacy_42 === TASK === Audit legacy sidebar title compatibility'
+      'You are working inside Loupist, a multi-agent IDE. Your task ID is: task_legacy_42 === TASK === Audit legacy sidebar title compatibility'
     )
 
     for (const savedPrompt of [legacyMultiline, legacyCompacted!]) {

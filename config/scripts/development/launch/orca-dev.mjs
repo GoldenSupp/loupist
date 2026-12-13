@@ -21,7 +21,7 @@ const cliEntry = path.join(repoRoot, 'out', 'cli', 'index.js')
 delete process.env.ORCA_CLI_HANDOFF
 
 if (!existsSync(cliEntry)) {
-  console.error("loupist-aie-dev: CLI not built yet. Run 'pnpm run build:cli' first.")
+  console.error("loupist-dev: CLI not built yet. Run 'pnpm run build:cli' first.")
   process.exit(1)
 }
 

@@ -63,8 +63,8 @@ function getInstallDescription(platform: string, t: Translate = translate): stri
   )
 }
 
-function getFallbackCommandName(platform: string): string {
-  return platform === 'linux' ? 'orca-ide' : 'orca'
+function getFallbackCommandName(_platform: string): string {
+  return 'loupist'
 }
 
 export function CliSection({

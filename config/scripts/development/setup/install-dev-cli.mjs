@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import product from '../../../../src/shared/app-lifecycle/identity/aie-product.json' with { type: 'json' }
-// Symlink loupist-aie-dev into /usr/local/bin after build:cli for global dev access.
+// Symlink loupist-dev into /usr/local/bin after build:cli for global dev access.
 import { existsSync, lstatSync, readlinkSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
@@ -14,7 +14,7 @@ const source = path.join(scriptDir, '../launch/orca-dev.mjs')
 
 const commandPath =
   process.platform === 'darwin' || process.platform === 'linux'
-    ? '/usr/local/bin/loupist-aie-dev'
+    ? '/usr/local/bin/loupist-dev'
     : null
 
 if (!commandPath) {

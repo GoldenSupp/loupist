@@ -1,14 +1,17 @@
 {
-  "name": "loupist-aie",
+  "name": "loupist",
   "version": "1.4.214",
   "private": true,
-  "description": "Next-gen IDE for parallel agentic development",
-  "homepage": "https://github.com/stablyai/orca",
+  "description": "Local investment research and multi-agent workspace",
+  "homepage": "https://github.com/loupistai/loupist",
   "license": "MIT",
-  "author": "stablyai",
+  "author": "Loupist",
+  "contributors": [
+    "stablyai"
+  ],
   "bin": {
-    "loupist-aie": "./out/cli/index.js",
-    "loupist-aie-dev": "./config/scripts/development/launch/orca-dev.mjs"
+    "loupist": "./out/cli/index.js",
+    "loupist-dev": "./config/scripts/development/launch/orca-dev.mjs"
   },
   "main": "./out/main/index.js",
   "scripts": {
@@ -427,6 +430,7 @@
   },
   "packageManager": "pnpm@12.18.0+sha512.9d7882d5dc82147ecfc4e062aa34834e0ad0296710a1837a1115ae012127d36b7109e321ac1598a1dd0a65597681b1e99917e12ed0d749eae91187943363beb3",
   "desktopName": "orca-ide.desktop",
+  "productName": "Loupist",
   "reactDoctor": {
     "ignore": {
       "overrides": [

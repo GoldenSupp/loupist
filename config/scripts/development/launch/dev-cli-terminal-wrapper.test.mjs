@@ -137,8 +137,8 @@ describe('dev-cli-terminal-wrapper quoting and shim ownership', { timeout: 60_00
     expect(() => prepare(checkoutA, ['status'])).toThrow('No matching profile-local')
     const { binDir, launcherPath } = prepare(checkoutA, ['open'])
     const suffix = process.platform === 'win32' ? '.cmd' : ''
-    expect(launcherPath).toBe(path.join(profileP, 'cli', 'bin', `loupist-aie-dev${suffix}`))
-    const shims = [launcherPath, path.join(binDir, `loupist-aie${suffix}`)]
+    expect(launcherPath).toBe(path.join(profileP, 'cli', 'bin', `loupist-dev${suffix}`))
+    const shims = [launcherPath, path.join(binDir, `loupist${suffix}`)]
     const original = readFileSync(launcherPath, 'utf8')
     expect(original).toContain(path.join(checkoutA.dir, 'out', 'cli', 'index.js'))
 

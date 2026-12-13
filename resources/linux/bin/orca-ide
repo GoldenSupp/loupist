@@ -13,7 +13,7 @@ function real_file() {
 	echo "$(cd -P "$(dirname "$source")" >/dev/null 2>&1 && pwd)/$(basename "$source")"
 }
 SESSION_CLI="${ORCA_CLI_COMMAND:-}"
-if [[ $SESSION_CLI == /* ]] && [ "${ORCA_CLI_HANDOFF:-}" != "$SESSION_CLI" ] &&
+if [[ $SESSION_CLI == /*/loupist || $SESSION_CLI == /*/loupist-dev ]] && [ "${ORCA_CLI_HANDOFF:-}" != "$SESSION_CLI" ] &&
 	[ -f "$SESSION_CLI" ] && [ -x "$SESSION_CLI" ] &&
 	[ "$(real_file "$SESSION_CLI")" != "$(real_file "${BASH_SOURCE[0]}")" ]; then
 	export ORCA_CLI_HANDOFF="$SESSION_CLI"
@@ -34,7 +34,7 @@ APP_DIR="$(cd "$RESOURCES_DIR/.." >/dev/null 2>&1 && pwd)"
 
 # orca-ide avoids the GNOME Orca name; -f excludes executable directories.
 ELECTRON=""
-for candidate in orca-ide orca Orca; do
+for candidate in loupist Loupist; do
 	if [ -f "$APP_DIR/$candidate" ] && [ -x "$APP_DIR/$candidate" ]; then
 		ELECTRON="$APP_DIR/$candidate"
 		break
@@ -70,7 +70,7 @@ if [ -z "$ELECTRON" ] && [ -n "${PATH:-}" ]; then
 fi
 
 if [ -z "$ELECTRON" ]; then
-	echo "Unable to locate the Orca executable next to $RESOURCES_DIR or a system Electron binary on PATH" >&2
+	echo "Unable to locate the Loupist executable next to $RESOURCES_DIR or a system Electron binary on PATH" >&2
 	exit 1
 fi
 

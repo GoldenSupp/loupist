@@ -1,3 +1,4 @@
+import { blockedUpstream } from './upstream-policy'
 import type { Session } from 'electron'
 import {
   buildConfiguredProxyEnv,
@@ -58,10 +59,38 @@ const nodeHttpClient: MainHttpClient = {
   proxySession: () => null
 }
 
-let current: MainHttpClient = nodeHttpClient
+function guard(client: MainHttpClient): MainHttpClient {
+  function check(url: string) {
+    if (blockedUpstream(url)) {
+      throw new Error('Upstream service disabled in Loupist')
+    }
+  }
+  return {
+    ...client,
+    proxySession: () => client.proxySession(),
+    fetch: async (url, init) => {
+      check(url)
+      return client.fetch(url, init)
+    },
+    fetchThroughProxy:
+      client.fetchThroughProxy &&
+      (async (proxy, url, init) => {
+        check(url)
+        return client.fetchThroughProxy!(proxy, url, init)
+      }),
+    fetchFromPartition:
+      client.fetchFromPartition &&
+      (async (partition, url, init, proxy) => {
+        check(url)
+        return client.fetchFromPartition!(partition, url, init, proxy)
+      })
+  }
+}
+
+let current: MainHttpClient = guard(nodeHttpClient)
 
 export function setMainHttpClient(client: MainHttpClient | null): void {
-  current = client ?? nodeHttpClient
+  current = guard(client ?? nodeHttpClient)
 }
 
 export function getMainHttpClient(): MainHttpClient {

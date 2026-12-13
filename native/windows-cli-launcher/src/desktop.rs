@@ -12,17 +12,17 @@ fn main() {
     administrator_status::run_if_requested();
 
     if option_env!("LOUPIST_AIE_COMPILED_DESKTOP_CLI") != Some("1") {
-        fail("Loupist AIE native launch is unavailable pending isolation checks");
+        fail("Loupist native launch is unavailable pending isolation checks");
     }
     let launcher = env::current_exe().unwrap_or_else(|error| fail(&error.to_string()));
     let Some(app) = launcher.ancestors().nth(3) else {
-        fail("Invalid Loupist AIE launcher location");
+        fail("Invalid Loupist launcher location");
     };
-    let expected = Path::new("resources").join("bin").join("loupist-aie.exe");
+    let expected = Path::new("resources").join("bin").join("loupist.exe");
     if !launcher.is_absolute() || !launcher.ends_with(expected) {
-        fail("Invalid Loupist AIE launcher location");
+        fail("Invalid Loupist launcher location");
     }
-    let electron = app.join("Loupist AIE.exe");
+    let electron = app.join("Loupist.exe");
     let cli = app
         .join("resources")
         .join("app.asar.unpacked")
@@ -30,7 +30,7 @@ fn main() {
         .join("cli")
         .join("index.js");
     if !electron.is_file() || !cli.is_file() {
-        fail("Missing packaged Loupist AIE runtime or CLI");
+        fail("Missing packaged Loupist runtime or CLI");
     }
 
     // Inherit PATH/Path verbatim while pinning command and runtime to this desktop.
@@ -75,7 +75,7 @@ fn main() {
         .status()
     {
         Ok(status) => exit(status.code().unwrap_or(1)),
-        Err(error) => fail(&format!("Unable to start the Loupist AIE CLI: {error}")),
+        Err(error) => fail(&format!("Unable to start the Loupist CLI: {error}")),
     }
 }
 

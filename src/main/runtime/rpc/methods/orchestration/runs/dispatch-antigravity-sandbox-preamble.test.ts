@@ -181,7 +181,7 @@ describe('orchestration.dispatch Antigravity sandbox bypass preamble', () => {
       receipt.preamble.indexOf('```sh')
     )
     expect(bypassSection).toContain(
-      'Run only these `orca-dev orchestration` commands (`check`, `ask`, `send`, `task-update`, `reply`)'
+      'Run only these `loupist-dev orchestration` commands (`check`, `ask`, `send`, `task-update`, `reply`)'
     )
     expect(bypassSection).toContain('with the terminal sandbox bypassed (`BypassSandbox: true`)')
     expect(bypassSection).not.toContain('such as')
@@ -237,8 +237,8 @@ describe('orchestration.dispatch Antigravity sandbox bypass preamble', () => {
     expect(agyReceipt.injected).toBe(true)
     expect(agy.delivered).toHaveLength(1)
     expect(agy.delivered[0]).toBe(
-      'You are a worker started by Orca, the multi-agent IDE you are running in. Get your task ' +
-        `from Orca by running \`orca-dev orchestration brief --dispatch ${agyReceipt.dispatchId}\`, ` +
+      'You are a worker started by Loupist, the multi-agent IDE you are running in. Get your task ' +
+        `from Loupist by running \`loupist-dev orchestration brief --dispatch ${agyReceipt.dispatchId}\`, ` +
         'then follow it.'
     )
     expect(getOrcaDispatchBriefPointerDispatchId(agy.delivered[0])).toBe(agyReceipt.dispatchId)
@@ -482,7 +482,7 @@ describe('orchestration.dispatch Antigravity sandbox bypass preamble', () => {
       packaged.indexOf('```sh')
     )
     expect(bypassSection).toContain(
-      'Run only these `orca orchestration` commands (`check`, `ask`, `send`, `task-update`, `reply`)'
+      'Run only these `loupist orchestration` commands (`check`, `ask`, `send`, `task-update`, `reply`)'
     )
     expect(bypassSection).not.toContain('such as')
     expect(bypassSection).not.toContain('Run `orca` commands')
@@ -523,7 +523,7 @@ describe('orchestration.dispatch Antigravity sandbox bypass preamble', () => {
       runsInAntigravity: true
     })
     expect(dev).toContain(
-      'Run only these `orca-dev orchestration` commands (`check`, `ask`, `send`, `task-update`, `reply`)'
+      'Run only these `loupist-dev orchestration` commands (`check`, `ask`, `send`, `task-update`, `reply`)'
     )
     expect(dev).not.toContain('Run `orca-dev` commands')
   })

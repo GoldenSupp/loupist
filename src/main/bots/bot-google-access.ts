@@ -15,7 +15,7 @@ export function botGoogleRefusal(bot: Pick<Bot, 'name' | 'google'> | null): stri
   if (!bot || bot.google === true) {
     return null
   }
-  return `Google is off for ${bot.name}. Run \`orca bot connectors --offer google\` to ask your owner.`
+  return `Google is off for ${bot.name}. Run \`loupist bot connectors --offer google\` to ask your owner.`
 }
 
 /** Null when the calling run may use Google; else why not. The run is named by its bot token. */
@@ -32,7 +32,7 @@ export function readGoogleRefusal(
 
 /** Owner-only changes to this host's Google setup are refused from a bot's chat and agents' CLI. */
 export const GOOGLE_OWNER_ONLY =
-  'Only your owner can change Google on this computer; ask them in Orca.'
+  'Only your owner can change Google on this computer; ask them in Loupist.'
 
 /** This host's Google, read for one bot: only the accounts it may use. A host without Google has no app. */
 export async function hostGoogleBotState(

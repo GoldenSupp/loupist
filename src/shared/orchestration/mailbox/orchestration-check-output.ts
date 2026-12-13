@@ -125,7 +125,7 @@ export function formatOrchestrationCheckText(
 
 export function formatUnacknowledgedDeliveryNotice(deliveryId: string | null | undefined): string {
   return deliveryId
-    ? `\nThis Orca version does not acknowledge batches automatically. After handling every message, rerun this check with --ack ${deliveryId}.`
+    ? `\nThis Loupist version does not acknowledge batches automatically. After handling every message, rerun this check with --ack ${deliveryId}.`
     : ''
 }
 
@@ -189,7 +189,9 @@ function formatLegacyAwareCheckMessages(
           replyTarget.startsWith('run:') || replyTarget.startsWith('dispatch:')
             ? ''
             : ` --from ${replyTarget}`
-        lines.push(`[Reply: orca orchestration reply --id ${message.id}${replyFrom} --body '...']`)
+        lines.push(
+          `[Reply: loupist orchestration reply --id ${message.id}${replyFrom} --body '...']`
+        )
       }
       if (!legacyReadOnly && message.for_item) {
         lines.push(

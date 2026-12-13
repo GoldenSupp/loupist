@@ -1,3 +1,4 @@
+import product from '../../../shared/app-lifecycle/identity/aie-product.json'
 import { net } from 'electron'
 import { normalizeTagToVersion } from '../../../shared/updater/release-channel'
 import { compareVersions, isValidVersion } from './updater-fallback'
@@ -19,7 +20,7 @@ let inFlightFeedFetch: Promise<DatedReleaseTag[] | null> | null = null
 export async function fetchReleaseFeedTags(
   signal?: AbortSignal
 ): Promise<DatedReleaseTag[] | null> {
-  if (signal?.aborted) {
+  if (!product.updatesEnabled || signal?.aborted) {
     return null
   }
   const existing = inFlightFeedFetch

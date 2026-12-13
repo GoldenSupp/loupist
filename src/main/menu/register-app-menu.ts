@@ -123,7 +123,7 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
     label: options.appMenuLabel ?? product.name,
     submenu: [
       labeledAppMenuRole('about', 'menu.about', 'About Loupist'),
-      checkForUpdatesItem,
+      ...(product.updatesEnabled ? [checkForUpdatesItem] : []),
       settingsItem,
       { type: 'separator' },
       labeledAppMenuRole('services', 'menu.services', 'Services'),
@@ -276,8 +276,7 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
   const helpMenu: Electron.MenuItemConstructorOptions = {
     label: translateMain('menu.help', 'Help'),
     submenu: [
-      crashReportItem,
-      { type: 'separator' },
+      ...(product.hostedServicesEnabled ? [crashReportItem, { type: 'separator' as const }] : []),
       featureTourItem,
       setupGuideItem,
       ...(isMac
@@ -285,7 +284,7 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
         : ([
             { type: 'separator' },
             labeledAppMenuRole('about', 'menu.about', 'About Loupist'),
-            checkForUpdatesItem
+            ...(product.updatesEnabled ? [checkForUpdatesItem] : [])
           ] satisfies Electron.MenuItemConstructorOptions[]))
     ]
   }

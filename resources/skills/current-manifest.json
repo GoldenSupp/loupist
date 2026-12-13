@@ -2,66 +2,178 @@
   "schemaVersion": 3,
   "skills": [
     {
-      "name": "aie-execution",
-      "sourcePath": "skills/aie-execution",
-      "packageDigest": "3121d7b4563c420171bad4fd7da1905eadf61a9f0918da74c51196d18d6fd23a",
-      "files": [
-        {
-          "path": "SKILL.md",
-          "size": 378,
-          "executable": false,
-          "classification": "text",
-          "exactSha256": "a1f760a6b297472222613ae51824e7d7269f66e3d35f63389452efa0a3fe8a3a",
-          "textNormalizedSha256": "a1f760a6b297472222613ae51824e7d7269f66e3d35f63389452efa0a3fe8a3a",
-          "identitySha256": "a1f760a6b297472222613ae51824e7d7269f66e3d35f63389452efa0a3fe8a3a"
-        }
-      ]
-    },
-    {
-      "name": "aie-setup",
-      "sourcePath": "skills/aie-setup",
-      "packageDigest": "eff61ca992abc700f1ba10e1d1c6cb46dc52fcabd16c0f16edce4a7c239955f9",
-      "files": [
-        {
-          "path": "SKILL.md",
-          "size": 599,
-          "executable": false,
-          "classification": "text",
-          "exactSha256": "6d3e998f4f449be5926ac0e1d69b2df401fc76a42b08765983ee37bdb62ef1c8",
-          "textNormalizedSha256": "6d3e998f4f449be5926ac0e1d69b2df401fc76a42b08765983ee37bdb62ef1c8",
-          "identitySha256": "6d3e998f4f449be5926ac0e1d69b2df401fc76a42b08765983ee37bdb62ef1c8"
-        }
-      ]
-    },
-    {
       "name": "jira-tickets",
       "sourcePath": "skills/jira-tickets",
-      "packageDigest": "4b6de414b46818864a26006bb2d8f247d6ace24f521ffeaadb864e427382edf0",
+      "packageDigest": "008d5ef4082717d0451721ee9eeae4444202af582d9a8f8d98452783cb52c52c",
       "files": [
         {
           "path": "SKILL.md",
-          "size": 3297,
+          "size": 992,
           "executable": false,
           "classification": "text",
-          "exactSha256": "0be31d17b3a504165b231b035600df03769d866ad365b72a869f0ba76cfa3d6a",
-          "textNormalizedSha256": "0be31d17b3a504165b231b035600df03769d866ad365b72a869f0ba76cfa3d6a",
-          "identitySha256": "0be31d17b3a504165b231b035600df03769d866ad365b72a869f0ba76cfa3d6a"
+          "exactSha256": "a93a0c08b50b61d8acddd8eb387f4c20e3c77d891e22456bc8447477eff8e582",
+          "textNormalizedSha256": "a93a0c08b50b61d8acddd8eb387f4c20e3c77d891e22456bc8447477eff8e582",
+          "identitySha256": "a93a0c08b50b61d8acddd8eb387f4c20e3c77d891e22456bc8447477eff8e582"
         }
       ]
     },
     {
       "name": "linear-tickets",
       "sourcePath": "skills/linear-tickets",
-      "packageDigest": "dfdfb9b6a1f23314fe899823e98b80dccdaa67ea36511024338d1aa5a7b26269",
+      "packageDigest": "fc67e74f12085c9164ba2957251d0247998d9b4f959204df5c2efc13f8b84fe6",
       "files": [
         {
           "path": "SKILL.md",
-          "size": 3399,
+          "size": 1100,
           "executable": false,
           "classification": "text",
-          "exactSha256": "6c915c7fab93d7291bddedb19d9f8cb86db8868dfc37166cbcb41d2b7de1a9fe",
-          "textNormalizedSha256": "6c915c7fab93d7291bddedb19d9f8cb86db8868dfc37166cbcb41d2b7de1a9fe",
-          "identitySha256": "6c915c7fab93d7291bddedb19d9f8cb86db8868dfc37166cbcb41d2b7de1a9fe"
+          "exactSha256": "ef2ce6f49a1b0133679e2d76e634ffeb86917c10db6509163568cce8fd3f29d8",
+          "textNormalizedSha256": "ef2ce6f49a1b0133679e2d76e634ffeb86917c10db6509163568cce8fd3f29d8",
+          "identitySha256": "ef2ce6f49a1b0133679e2d76e634ffeb86917c10db6509163568cce8fd3f29d8"
+        }
+      ]
+    },
+    {
+      "name": "loupist-assets",
+      "sourcePath": "skills/loupist-assets",
+      "packageDigest": "b524b0c231a5be6fb6b0a1735a634deda96fd09c72912c776be2de4f96eb7d0c",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 496,
+          "executable": false,
+          "classification": "text",
+          "exactSha256": "5e6dfd518035b4d8bb679c03eb1036f37affd206ac4043ce88ba67619c53d803",
+          "textNormalizedSha256": "5e6dfd518035b4d8bb679c03eb1036f37affd206ac4043ce88ba67619c53d803",
+          "identitySha256": "5e6dfd518035b4d8bb679c03eb1036f37affd206ac4043ce88ba67619c53d803"
+        }
+      ]
+    },
+    {
+      "name": "loupist-automation",
+      "sourcePath": "skills/loupist-automation",
+      "packageDigest": "a634ace68e0b4a6c8d42158bec7256cd8f54803889d13e685b5456a1c6d1fa25",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 488,
+          "executable": false,
+          "classification": "text",
+          "exactSha256": "c6b71b72387db06aa50ff54dbe66623a5c9649f30c3211b0448076c7f4544013",
+          "textNormalizedSha256": "c6b71b72387db06aa50ff54dbe66623a5c9649f30c3211b0448076c7f4544013",
+          "identitySha256": "c6b71b72387db06aa50ff54dbe66623a5c9649f30c3211b0448076c7f4544013"
+        }
+      ]
+    },
+    {
+      "name": "loupist-cli",
+      "sourcePath": "skills/loupist-cli",
+      "packageDigest": "c6aa77bf82ab7f07df74c0535fc1bc61016f000e3794fcc053f13757ca9b462e",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 712,
+          "executable": false,
+          "classification": "text",
+          "exactSha256": "7ddfe58e50aaceb72dc9284050e0822a4c12f492417be8a0f581a4d30a902368",
+          "textNormalizedSha256": "7ddfe58e50aaceb72dc9284050e0822a4c12f492417be8a0f581a4d30a902368",
+          "identitySha256": "7ddfe58e50aaceb72dc9284050e0822a4c12f492417be8a0f581a4d30a902368"
+        }
+      ]
+    },
+    {
+      "name": "loupist-computer-use",
+      "sourcePath": "skills/loupist-computer-use",
+      "packageDigest": "1a7578ae99211f19e14461862584771c0214352f572323909c0899df1ace6dd2",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 1202,
+          "executable": false,
+          "classification": "text",
+          "exactSha256": "49409b5b54b1de9e4ac2d959a058d028a1757f8744a3c0af8d1d5bf42f1ea41e",
+          "textNormalizedSha256": "49409b5b54b1de9e4ac2d959a058d028a1757f8744a3c0af8d1d5bf42f1ea41e",
+          "identitySha256": "49409b5b54b1de9e4ac2d959a058d028a1757f8744a3c0af8d1d5bf42f1ea41e"
+        }
+      ]
+    },
+    {
+      "name": "loupist-emulator",
+      "sourcePath": "skills/loupist-emulator",
+      "packageDigest": "557025e7c4a162bed9709312f4df7641a9fec8f4bc230b898b9266d4d573199a",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 1218,
+          "executable": false,
+          "classification": "text",
+          "exactSha256": "b7a1abd24918df152151edf99ab2f55634af227822d5a3a987e3304aa515f7f0",
+          "textNormalizedSha256": "b7a1abd24918df152151edf99ab2f55634af227822d5a3a987e3304aa515f7f0",
+          "identitySha256": "b7a1abd24918df152151edf99ab2f55634af227822d5a3a987e3304aa515f7f0"
+        }
+      ]
+    },
+    {
+      "name": "loupist-emulator-android",
+      "sourcePath": "skills/loupist-emulator-android",
+      "packageDigest": "c53478ffb32f662aea4f566497d01815aba3f529ee177bfeb768c818bb652289",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 1109,
+          "executable": false,
+          "classification": "text",
+          "exactSha256": "9fbae63b6a24d3298e75d90f71286aa926119c28b6d441e63875c1cffe27bf73",
+          "textNormalizedSha256": "9fbae63b6a24d3298e75d90f71286aa926119c28b6d441e63875c1cffe27bf73",
+          "identitySha256": "9fbae63b6a24d3298e75d90f71286aa926119c28b6d441e63875c1cffe27bf73"
+        }
+      ]
+    },
+    {
+      "name": "loupist-execution",
+      "sourcePath": "skills/loupist-execution",
+      "packageDigest": "a935b056741ccab78bef7881476fe10e274129b2f35d637a854ab519f4f2ac5e",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 390,
+          "executable": false,
+          "classification": "text",
+          "exactSha256": "99789a9c5dbd2a92381f15051a4711a3806bc7e285589cdc81d25c43be62d8c1",
+          "textNormalizedSha256": "99789a9c5dbd2a92381f15051a4711a3806bc7e285589cdc81d25c43be62d8c1",
+          "identitySha256": "99789a9c5dbd2a92381f15051a4711a3806bc7e285589cdc81d25c43be62d8c1"
+        }
+      ]
+    },
+    {
+      "name": "loupist-jira",
+      "sourcePath": "skills/loupist-jira",
+      "packageDigest": "214ee13700c6a54a7ae096f74beec19ecdd1c0fad69f83c5f4054eb536b02420",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 952,
+          "executable": false,
+          "classification": "text",
+          "exactSha256": "d87d6005750a74ffc576df967e9ba0d576dae2b30ba6761d8bc11dd654be4fff",
+          "textNormalizedSha256": "d87d6005750a74ffc576df967e9ba0d576dae2b30ba6761d8bc11dd654be4fff",
+          "identitySha256": "d87d6005750a74ffc576df967e9ba0d576dae2b30ba6761d8bc11dd654be4fff"
+        }
+      ]
+    },
+    {
+      "name": "loupist-linear",
+      "sourcePath": "skills/loupist-linear",
+      "packageDigest": "cce43eefba8041c2a992f9a027a94d21afa44207d7125db4e4323af1cafd16e9",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 960,
+          "executable": false,
+          "classification": "text",
+          "exactSha256": "7a81cdea8b4aec5b1555080baff0d10c2cfb834a39f9b8988297f6de139029d5",
+          "textNormalizedSha256": "7a81cdea8b4aec5b1555080baff0d10c2cfb834a39f9b8988297f6de139029d5",
+          "identitySha256": "7a81cdea8b4aec5b1555080baff0d10c2cfb834a39f9b8988297f6de139029d5"
         }
       ]
     },
@@ -82,146 +194,98 @@
       ]
     },
     {
-      "name": "orca-cli",
-      "sourcePath": "skills/orca-cli",
-      "packageDigest": "4df0d371e72223a64ba548dbc9acc54e9c25e67d4b209a0ae331efa0d0640058",
+      "name": "loupist-per-workspace-env",
+      "sourcePath": "skills/loupist-per-workspace-env",
+      "packageDigest": "f9f09fbe321574195f2e569b497fae913fb02926412346ff5a952f149deb2229",
       "files": [
         {
           "path": "SKILL.md",
-          "size": 3797,
+          "size": 1134,
           "executable": false,
           "classification": "text",
-          "exactSha256": "9aa54d4af8bb639986a385e3a20952012b66dfeb6519a4729e3964fc185ab2f2",
-          "textNormalizedSha256": "9aa54d4af8bb639986a385e3a20952012b66dfeb6519a4729e3964fc185ab2f2",
-          "identitySha256": "9aa54d4af8bb639986a385e3a20952012b66dfeb6519a4729e3964fc185ab2f2"
+          "exactSha256": "2296af8d7d354e5df642f74fa0c8102ddda2b7b11e64664ae04f56d302f310fb",
+          "textNormalizedSha256": "2296af8d7d354e5df642f74fa0c8102ddda2b7b11e64664ae04f56d302f310fb",
+          "identitySha256": "2296af8d7d354e5df642f74fa0c8102ddda2b7b11e64664ae04f56d302f310fb"
         }
       ]
     },
     {
-      "name": "orca-computer-use",
-      "sourcePath": "skills/orca-computer-use",
-      "packageDigest": "35d1d2209da660a3d1a6bfd75bf76dcf7c880d7dd9665b0f1f68d3b26d6dcd52",
+      "name": "loupist-plugin-authoring",
+      "sourcePath": "skills/loupist-plugin-authoring",
+      "packageDigest": "3a1217799ac54b8c34fa3ac4cdfd0834c8ebc0164b392822398190807fd5388a",
       "files": [
         {
           "path": "SKILL.md",
-          "size": 3495,
+          "size": 1200,
           "executable": false,
           "classification": "text",
-          "exactSha256": "f15e6e66e1f5e6e1152bc0c9000062d0ed3a696618d25a31a641539492a6a721",
-          "textNormalizedSha256": "f15e6e66e1f5e6e1152bc0c9000062d0ed3a696618d25a31a641539492a6a721",
-          "identitySha256": "f15e6e66e1f5e6e1152bc0c9000062d0ed3a696618d25a31a641539492a6a721"
+          "exactSha256": "4951a445883d0ce8c84a15f2a521a664bd094fd13b95af2f998dbb1b5985e1ee",
+          "textNormalizedSha256": "4951a445883d0ce8c84a15f2a521a664bd094fd13b95af2f998dbb1b5985e1ee",
+          "identitySha256": "4951a445883d0ce8c84a15f2a521a664bd094fd13b95af2f998dbb1b5985e1ee"
         }
       ]
     },
     {
-      "name": "orca-emulator",
-      "sourcePath": "skills/orca-emulator",
-      "packageDigest": "c9e3ed338ce500c663d9d170a1b1c11625dd92188e068afe17398186ebe54ce0",
+      "name": "loupist-portfolio",
+      "sourcePath": "skills/loupist-portfolio",
+      "packageDigest": "75af28b36a8fbe49db5b20547b895a0e2b02799a79829b366e8525a61abdf9c8",
       "files": [
         {
           "path": "SKILL.md",
-          "size": 3505,
+          "size": 495,
           "executable": false,
           "classification": "text",
-          "exactSha256": "fd7fc9854ab163a6d2d32727db763fc2ae50896f48530ed8d6846be86be29b33",
-          "textNormalizedSha256": "fd7fc9854ab163a6d2d32727db763fc2ae50896f48530ed8d6846be86be29b33",
-          "identitySha256": "fd7fc9854ab163a6d2d32727db763fc2ae50896f48530ed8d6846be86be29b33"
+          "exactSha256": "3e1b4ff8c757899a30219c9bd87c989e80c45fbddb46fcf7f09daffa3b350188",
+          "textNormalizedSha256": "3e1b4ff8c757899a30219c9bd87c989e80c45fbddb46fcf7f09daffa3b350188",
+          "identitySha256": "3e1b4ff8c757899a30219c9bd87c989e80c45fbddb46fcf7f09daffa3b350188"
         }
       ]
     },
     {
-      "name": "orca-emulator-android",
-      "sourcePath": "skills/orca-emulator-android",
-      "packageDigest": "324cb06969ffdf7e3720f71ab25f340c4898d8f186f0d228705d77954d707078",
+      "name": "loupist-research",
+      "sourcePath": "skills/loupist-research",
+      "packageDigest": "d28a0cb19930fe2d58b3c9f94d3b9d76100aa1a9829ce8291a87efbda89e10a7",
       "files": [
         {
           "path": "SKILL.md",
-          "size": 3402,
+          "size": 491,
           "executable": false,
           "classification": "text",
-          "exactSha256": "223c934242a48d9fc8f11c60b4311d36f8d1b81a3b402237938b35c7f1c93459",
-          "textNormalizedSha256": "223c934242a48d9fc8f11c60b4311d36f8d1b81a3b402237938b35c7f1c93459",
-          "identitySha256": "223c934242a48d9fc8f11c60b4311d36f8d1b81a3b402237938b35c7f1c93459"
+          "exactSha256": "519380b1d5524cb8edd5dd7a1af2364c3ad30702d22db15b46131c78ec1365e1",
+          "textNormalizedSha256": "519380b1d5524cb8edd5dd7a1af2364c3ad30702d22db15b46131c78ec1365e1",
+          "identitySha256": "519380b1d5524cb8edd5dd7a1af2364c3ad30702d22db15b46131c78ec1365e1"
         }
       ]
     },
     {
-      "name": "orca-jira",
-      "sourcePath": "skills/orca-jira",
-      "packageDigest": "207701c99f3032e6ba4b54acf0180899b92f960785ed9bd5e80cfdc51419ba14",
+      "name": "loupist-setup",
+      "sourcePath": "skills/loupist-setup",
+      "packageDigest": "93924fc3032b76858f4f6e6e688d22958f94291b7e6d170eb67ae9a3cfb0f22e",
       "files": [
         {
           "path": "SKILL.md",
-          "size": 3248,
+          "size": 603,
           "executable": false,
           "classification": "text",
-          "exactSha256": "a71f7a82ec9ca43d2f771b83c585d543b0ee8b9b1f3c690df559cec88fd873b4",
-          "textNormalizedSha256": "a71f7a82ec9ca43d2f771b83c585d543b0ee8b9b1f3c690df559cec88fd873b4",
-          "identitySha256": "a71f7a82ec9ca43d2f771b83c585d543b0ee8b9b1f3c690df559cec88fd873b4"
-        }
-      ]
-    },
-    {
-      "name": "orca-linear",
-      "sourcePath": "skills/orca-linear",
-      "packageDigest": "52fd04d60851f17579deda65bfcf0896e8a0cc742c7d949dbf89d0ead4426a71",
-      "files": [
-        {
-          "path": "SKILL.md",
-          "size": 3256,
-          "executable": false,
-          "classification": "text",
-          "exactSha256": "9515a4493f105dcd1c61dba175e6a86222fdb71b5a65557205fe8fdb301524eb",
-          "textNormalizedSha256": "9515a4493f105dcd1c61dba175e6a86222fdb71b5a65557205fe8fdb301524eb",
-          "identitySha256": "9515a4493f105dcd1c61dba175e6a86222fdb71b5a65557205fe8fdb301524eb"
-        }
-      ]
-    },
-    {
-      "name": "orca-per-workspace-env",
-      "sourcePath": "skills/orca-per-workspace-env",
-      "packageDigest": "52054c5be98ebc71ce309cca5df2e1d6481c07f05c43f55a42c830e3e9f85eff",
-      "files": [
-        {
-          "path": "SKILL.md",
-          "size": 3425,
-          "executable": false,
-          "classification": "text",
-          "exactSha256": "7b449975d16efe714c9a43c1f03e36ca616bf363c128fe381393b6b87c0c9dbe",
-          "textNormalizedSha256": "7b449975d16efe714c9a43c1f03e36ca616bf363c128fe381393b6b87c0c9dbe",
-          "identitySha256": "7b449975d16efe714c9a43c1f03e36ca616bf363c128fe381393b6b87c0c9dbe"
-        }
-      ]
-    },
-    {
-      "name": "orca-plugin-authoring",
-      "sourcePath": "skills/orca-plugin-authoring",
-      "packageDigest": "eb802d947b825b93782720f5a3116a556c50f4e14463571240494e0c1ee1c3aa",
-      "files": [
-        {
-          "path": "SKILL.md",
-          "size": 3488,
-          "executable": false,
-          "classification": "text",
-          "exactSha256": "84a130b9b5fcf26b19bd0e146c1110a11ecaba38140ddaab4bef7508449f8cdb",
-          "textNormalizedSha256": "84a130b9b5fcf26b19bd0e146c1110a11ecaba38140ddaab4bef7508449f8cdb",
-          "identitySha256": "84a130b9b5fcf26b19bd0e146c1110a11ecaba38140ddaab4bef7508449f8cdb"
+          "exactSha256": "c979e03b850836f07cf43f89c0eba1fee987e30baff9ef1ddcca27c97588bc23",
+          "textNormalizedSha256": "c979e03b850836f07cf43f89c0eba1fee987e30baff9ef1ddcca27c97588bc23",
+          "identitySha256": "c979e03b850836f07cf43f89c0eba1fee987e30baff9ef1ddcca27c97588bc23"
         }
       ]
     },
     {
       "name": "orchestration",
       "sourcePath": "skills/orchestration",
-      "packageDigest": "36500960170bf0ffa91aed78c7a5044bc218b186aa4192d3f075c07407dd5784",
+      "packageDigest": "3b8660a18d29a8a0784b03f6e4cd5bc21808b445bc170bc74e62dab82c431485",
       "files": [
         {
           "path": "SKILL.md",
-          "size": 4350,
+          "size": 3245,
           "executable": false,
           "classification": "text",
-          "exactSha256": "ce16ea779956800f0664027cae97ea1df14a75a912d3136c29027bae3c1e63a3",
-          "textNormalizedSha256": "ce16ea779956800f0664027cae97ea1df14a75a912d3136c29027bae3c1e63a3",
-          "identitySha256": "ce16ea779956800f0664027cae97ea1df14a75a912d3136c29027bae3c1e63a3"
+          "exactSha256": "83769d3687a2bdfac4adf8a196d5700557678a13b42f1215c1dc325c1dd33b2a",
+          "textNormalizedSha256": "83769d3687a2bdfac4adf8a196d5700557678a13b42f1215c1dc325c1dd33b2a",
+          "identitySha256": "83769d3687a2bdfac4adf8a196d5700557678a13b42f1215c1dc325c1dd33b2a"
         }
       ]
     }
