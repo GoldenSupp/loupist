@@ -42,6 +42,8 @@ export function normalizeRightSidebarRoute(
     return { rightSidebarTab: tab, rightSidebarExplorerView: 'files' }
   }
   if (
+    tab === 'source-details' ||
+    tab === 'watchlist' ||
     tab === 'explorer' ||
     tab === 'vault' ||
     tab === 'workspaces' ||

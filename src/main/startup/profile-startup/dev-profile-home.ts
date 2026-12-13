@@ -1,9 +1,11 @@
 import { app } from 'electron'
+import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 export function configureDevProfileHome(profile: string): void {
   // Provider discovery can create config and history even without a signed-in account.
   const home = join(profile, 'home')
+  mkdirSync(home, { recursive: true, mode: 0o700 })
   app.setPath('home', home)
   Object.assign(process.env, {
     HOME: home,

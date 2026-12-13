@@ -52,6 +52,8 @@ export type Workspace = {
   pinned?: Reference
   asset: Asset
   statements: ReadonlyMap<string, string>
+  sampleEnabled?: boolean
+  openChartSymbols?: readonly string[]
 }
 type State = {
   history: Configuration[]
@@ -175,7 +177,11 @@ export function workspaceActions(book: Book, scope: InvestmentScope) {
     })
   }
   return {
-    update(patch: Partial<Pick<Workspace, 'editing' | 'pinned' | 'asset'>>) {
+    update(
+      patch: Partial<
+        Pick<Workspace, 'editing' | 'pinned' | 'asset' | 'sampleEnabled' | 'openChartSymbols'>
+      >
+    ) {
       if (patch.pinned && (patch.pinned.grantId !== undefined || !authorized(null, patch.pinned))) {
         return
       }

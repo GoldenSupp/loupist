@@ -15255,7 +15255,6 @@
           "80611a8b10": "Buscar",
           "0c3395fd32": "Buscar worktrees e abas do navegador",
           "c86d83b5c3": "Novo",
-          "1b5c41caee": "Orca Mobile",
           "f323383e9a": "Automações",
           "e7ad3c540d": "Abrir tarefas do Jira",
           "c39ab10000": "Abrir tarefas do Linear",
@@ -22574,21 +22573,14 @@
         }
       },
       "Landing": {
-        "f9eaa9e12d": "Adicionar projeto",
-        "6ca6ff404e": "ORCA",
         "520304a067": "Logo do Loupist",
-        "c1cf168479": "Ocultar",
         "00cee697c1": "Execute \"gh auth login\" em um terminal para conectar sua conta do GitHub.",
         "9f96d018b7": "A CLI do GitHub não está autenticada",
         "73e1ad4282": "O Orca usa a CLI do GitHub (gh) para mostrar pull requests, issues e verificações.",
         "5beaef5f9e": "A CLI do GitHub não está instalada",
         "b673e7cf1b": "O Git é necessário para projetos Git, controle de código-fonte e gerenciamento de espaços de trabalho.",
         "e5b7296d9d": "O Git não está instalado",
-        "cd21242762": "Adicione um projeto para começar.",
         "9c00bd4adf": "Selecione um espaço de trabalho na barra lateral para começar.",
-        "0d0ace8861": "Dar estrela no GitHub",
-        "ec43b38ba7": "Com estrela no GitHub",
-        "157bb5ecbb": "Abrir GitHub",
         "preflightDismiss": "Descartar",
         "moveUpWorkspace": "Selecionar espaço de trabalho anterior",
         "moveDownWorkspace": "Selecionar próximo espaço de trabalho",
@@ -23754,7 +23746,6 @@
           "agentSurface": "Bate-papo ou Terminal"
         },
         "actions": {
-          "addFirstProject": "Adicione seu primeiro projeto",
           "continue": "Continuar",
           "openingAddProject": "Abrindo Adicionar Projeto..."
         },
@@ -23790,8 +23781,6 @@
           "lightLooks": "Visuais claros",
           "moreThemes": "Mais temas",
           "next": "Mais visuais",
-          "orcaDark": "Orca escuro",
-          "orcaLight": "Orca claro",
           "pluginsHint": "Há mais temas disponíveis como plugins.",
           "previous": "Visuais anteriores",
           "showsWhenDark": "Aparece quando o sistema está no modo escuro",

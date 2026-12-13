@@ -1,3 +1,4 @@
+import product from '../../../../../shared/app-lifecycle/identity/aie-product.json'
 import { ShortcutKeyCombo } from '../../ui/ShortcutKeyCombo'
 import type { ShortcutKeyComboDetails } from '@/lib/keyboard/useShortcutLabel'
 import logo from '../../../../../../resources/logo.svg'
@@ -16,19 +17,14 @@ export function LandingBrand(): React.JSX.Element {
   const t = useTranslate()
   return (
     <>
-      <div
-        className="flex items-center justify-center size-20 rounded-2xl border border-border/80 shadow-lg shadow-black/40"
-        style={{ backgroundColor: '#12181e' }}
-      >
+      <div className="flex size-20 items-center justify-center rounded-2xl border border-border bg-card shadow-xs">
         <img
           src={logo}
           alt={t('auto.components.Landing.520304a067', 'Loupist logo')}
-          className="size-12"
+          className="size-12 invert dark:invert-0"
         />
       </div>
-      <h1 className="text-4xl font-bold text-foreground tracking-tight">
-        {t('auto.components.Landing.6ca6ff404e', 'ORCA')}
-      </h1>
+      <h1 className="text-4xl font-bold tracking-tight text-foreground">{product.name}</h1>
     </>
   )
 }

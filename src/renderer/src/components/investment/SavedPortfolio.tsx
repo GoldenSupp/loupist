@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
-import type { Holding } from '../../../../shared/portfolio/portfolio'
 import { Button } from '../ui/button'
 import { SecuritySurface } from '../ui/security-surface'
 import type { InvestmentModel } from './investment-context'
 import { EntryForm, type PaperPane } from './PaperPortfolio'
 import { PortfolioSource } from './portfolio-source'
-import { PortfolioReadout } from './PortfolioReadout'
+import { PortfolioLedgerTable } from './PortfolioLedgerTable'
+import { savedReviewToGhostRow } from './portfolio-ghost-diff'
 import { openSavedSession, type SavedState } from './saved-session'
 import { SessionChoices } from './SessionChoices'
 
@@ -70,26 +70,13 @@ export function SavedPortfolio({
   )
 }
 
-function OpenSaved({
-  model,
-  state
-}: {
-  model: InvestmentModel
-  state: Exclude<SavedState, string>
-}) {
+function OpenSaved({ state }: { model: InvestmentModel; state: Exclude<SavedState, string> }) {
   const t = useTranslate()
   const { source, reply, busy, committed, send } = state
   const { view, review, destination, references } = reply
-  const { grantId, kind, sessionId } = source.current
+  const { grantId, kind } = source.current
   const revision = view.head?.revision ?? 0
-  function row(holding: Holding) {
-    return (
-      <p>
-        <bdi>{holding.name}</bdi> · <bdi dir="ltr">{holding.quantity.value}</bdi>{' '}
-        <bdi>{holding.unit}</bdi>
-      </p>
-    )
-  }
+  const destinationLabel = `${destination.profile} · ${destination.owner}`
   return (
     <>
       <p className="font-medium">
@@ -106,9 +93,25 @@ function OpenSaved({
           'Enter your quantity and unit. A public reference is optional. Currency, price, cost basis and gains remain unknown. Nothing is sent to chat or a broker.'
         )}
       </p>
-      {view.head ? (
+      {view.head || review ? (
         <PortfolioSource.Provider value={source}>
-          <PortfolioReadout model={model} paneTabId={source.paneTabId} target={sessionId} />
+          <PortfolioLedgerTable
+            positions={view.positions}
+            ghostRows={review ? [savedReviewToGhostRow(review, 'saved', destinationLabel)] : []}
+            defaultSourceKind="saved"
+            destinationLabel={destinationLabel}
+            busy={busy}
+            onSave={
+              review
+                ? () => send({ action: 'confirm', grantId, reviewId: review.reviewId })
+                : undefined
+            }
+            onDiscard={
+              review
+                ? () => send({ action: 'discard', grantId, reviewId: review.reviewId })
+                : undefined
+            }
+          />
         </PortfolioSource.Provider>
       ) : (
         <p>{t('investment.savedEmpty', 'No saved holdings yet.')}</p>
@@ -130,54 +133,31 @@ function OpenSaved({
       <p role="status">{committed && t('investment.savedDone', 'Changes saved locally.')}</p>
       <fieldset disabled={busy} className="min-w-0 space-y-3">
         {review ? (
-          <section className="space-y-2 rounded-lg border p-3" aria-live="polite">
-            <h3 className="font-medium">
-              {!review.after
-                ? t('investment.reviewRemoval', 'Review removal')
-                : review.before
-                  ? t('investment.reviewCorrection', 'Review correction')
-                  : t('investment.reviewSave', 'Review new holding')}
-            </h3>
-            {review.before && (
-              <>
-                <p>
-                  {t('investment.oldHolding', 'Saved row {{number}}', {
-                    number:
-                      1 +
-                      view.positions.findIndex(
-                        (p) => p.holding.positionId === review.before?.positionId
-                      )
-                  })}
+          review.after ? (
+            <section className="space-y-2 rounded-lg border p-3" aria-live="polite">
+              {review.selected ? (
+                <p className="text-xs">
+                  <bdi>
+                    {t('investment.openFigi', 'OpenFIGI')} · {review.selected.selection.name} ·{' '}
+                    {review.selected.selection.id} · {review.selected.selection.market} ·{' '}
+                    {review.selected.selection.revision}
+                  </bdi>
                 </p>
-                {row(review.before)}
-              </>
-            )}
-            {review.after && (
-              <>
-                <p>{t('investment.newHolding', 'Save as')}</p>
-                {row(review.after)}
-                {review.selected ? (
-                  <p>
-                    <bdi>
-                      {t('investment.openFigi', 'OpenFIGI')} · {review.selected.selection.name} ·{' '}
-                      {review.selected.selection.id} · {review.selected.selection.market} ·{' '}
-                      {review.selected.selection.revision}
-                    </bdi>
-                  </p>
-                ) : (
-                  <>
-                    {review.before &&
-                      references.some((r) => r.positionId === review.before?.positionId) && (
-                        <p>
-                          {t(
-                            'investment.referenceReplaced',
-                            'Saving without a new reference removes the previous reference.'
-                          )}
-                        </p>
-                      )}
-                    {review.choices ? (
-                      review.choices.length ? (
-                        review.choices.map(({ rowId, selection }) => (
+              ) : (
+                <>
+                  {review.before &&
+                    references.some((r) => r.positionId === review.before?.positionId) && (
+                      <p className="text-xs text-muted-foreground">
+                        {t(
+                          'investment.referenceReplaced',
+                          'Saving without a new reference removes the previous reference.'
+                        )}
+                      </p>
+                    )}
+                  {review.choices ? (
+                    review.choices.length ? (
+                      <div className="flex flex-wrap gap-2">
+                        {review.choices.map(({ rowId, selection }) => (
                           <Button
                             key={rowId}
                             className="h-auto max-w-full whitespace-normal"
@@ -199,51 +179,28 @@ function OpenSaved({
                               {selection.id} · {selection.market}
                             </bdi>
                           </Button>
-                        ))
-                      ) : (
-                        <p>
-                          {t(
-                            'investment.noFreshAsset',
-                            'No current saved references for this chat.'
-                          )}
-                        </p>
-                      )
+                        ))}
+                      </div>
                     ) : (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() =>
-                          send({ action: 'choices', grantId, reviewId: review.reviewId })
-                        }
-                      >
-                        {t('investment.optionalReference', 'Choose a saved Watchlist reference')}
-                      </Button>
-                    )}
-                  </>
-                )}
-              </>
-            )}
-            <div className="flex flex-wrap gap-2">
-              <Button
-                size="sm"
-                variant={review.after ? 'default' : 'destructive'}
-                onClick={() => send({ action: 'confirm', grantId, reviewId: review.reviewId })}
-              >
-                {review.selected
-                  ? t('investment.saveWithReference', 'Save holding and reference')
-                  : review.after
-                    ? t('investment.saveLocally', 'Save to this portfolio')
-                    : t('investment.deleteLocally', 'Remove from this portfolio')}
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => send({ action: 'discard', grantId, reviewId: review.reviewId })}
-              >
-                {t('investment.cancel', 'Cancel')}
-              </Button>
-            </div>
-          </section>
+                      <p className="text-xs text-muted-foreground">
+                        {t('investment.noFreshAsset', 'No current saved references for this chat.')}
+                      </p>
+                    )
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        send({ action: 'choices', grantId, reviewId: review.reviewId })
+                      }
+                    >
+                      {t('investment.optionalReference', 'Choose a saved Watchlist reference')}
+                    </Button>
+                  )}
+                </>
+              )}
+            </section>
+          ) : null
         ) : (
           <EntryForm
             view={view}

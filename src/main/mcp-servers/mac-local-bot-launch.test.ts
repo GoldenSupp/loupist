@@ -6,7 +6,7 @@ import { sessionMcpLaunchTools } from './session-mcp-launch'
 
 vi.mock(import('../startup/mac-local-build'), async (importOriginal) => ({
   ...(await importOriginal()),
-  macLocalBuild: true
+  isolatedDesktop: true
 }))
 
 it('keeps Mac bot launches scoped to their bot without granting tools or a relay', async () => {

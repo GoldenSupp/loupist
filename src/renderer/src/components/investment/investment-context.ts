@@ -14,10 +14,6 @@ import {
   findIndexedWorktreeOwnerForHost
 } from '@/lib/workspace/ownership/worktree-runtime-owner-index'
 import { recordedWorkspaceOwner } from '@/lib/workspace/ownership/recorded-workspace-owner'
-import { resolveLinkOpenSidePlacement } from '@/lib/links/placement/adjacent-link-open-group'
-import { cancelPendingBotThreadOpen } from '@/lib/agent-session/open/bot-thread-open-lifecycle'
-import { cancelPendingChatOpen } from '@/lib/agent-session/open/chat-open-intent'
-import { clearClientHostedBrowserRowSelection } from '@/runtime/browser/client-hosting/client-hosted-browser-row-state'
 import { isOwnWorkspaceKey } from '@/lib/workspace/ownership/own-workspace-entries'
 import {
   selectFolderWorkspaces,
@@ -28,11 +24,17 @@ import { investmentSessionTabs, type SessionScope } from './investment-sessions'
 import { activeViews, useRegisteredViews } from './registered-views'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
 import {
+  openWorkspaceObject,
+  type OpenWorkspaceObjectResult,
+  type WorkspaceObjectIntent,
+  type WorkspaceObjectOrigin
+} from './workspace-object-opener'
+import type { WorkspaceObjectRef } from './workspace-object-ref'
+import {
   createInvestmentState,
   emptyWorkspace,
   ownerKey,
   workspaceKey,
-  viewEntity,
   workspaceActions,
   type InvestmentScope,
   type InvestmentView,
@@ -50,6 +52,10 @@ function bookFor(scope: InvestmentScope) {
   return book
 }
 
+export function setWorkspaceSampleEnabled(scope: InvestmentScope, enabled: boolean): void {
+  workspaceActions(bookFor(scope), scope).update({ sampleEnabled: enabled })
+}
+
 export type Context = SessionScope & {
   title: string
   workspaceName: string
@@ -61,6 +67,16 @@ function activeHost(state: AppState) {
   return id && isOwnWorkspaceKey(id)
     ? (state.activeWorkspaceExecutionHostId ?? recordedWorkspaceOwner(state, id))
     : null
+}
+
+export function resolveInvestmentContextSnapshot(state: AppState): Context | null {
+  const id = selectActiveTabBucket(state)
+  const host = activeHost(state)
+  if (!id || !host) {
+    return null
+  }
+  const bot = readBotsEnabled() ? resolveWorkspaceAgent(readBots(), id, host) : null
+  return resolveContext(state, bot)
 }
 
 export function useInvestmentContext(): Context | null {
@@ -187,42 +203,19 @@ export function useInvestment(scope: Context) {
       .join(' · ')
   }))
   const actions = workspaceActions(book, scope)
+  function openObject(
+    ref: WorkspaceObjectRef,
+    intent: WorkspaceObjectIntent = 'focus',
+    origin: WorkspaceObjectOrigin = { kind: 'user' }
+  ): OpenWorkspaceObjectResult {
+    return openWorkspaceObject(scope, ref, intent, origin, (latest) => matches(latest, scope))
+  }
   function open(view: InvestmentView, label: string, beside = false) {
-    const state = useAppStore.getState()
-    if (!matches(state, scope)) {
-      return
-    }
-    const id = scope.workspace
-    const entityId = viewEntity(scope, view)
-    cancelPendingBotThreadOpen()
-    cancelPendingChatOpen()
-    clearClientHostedBrowserRowSelection()
-    const placement = beside
-      ? resolveLinkOpenSidePlacement({
-          groups: state.groupsByWorktree[id] ?? [],
-          layout: state.layoutByWorktree[id],
-          sourceGroupId: state.activeGroupIdByWorktree[id]
-        })
-      : null
-    const existing = state.unifiedTabsByWorktree[id]?.find(
-      (tab) =>
-        tab.contentType === 'investment' &&
-        tab.executionHostId === scope.host &&
-        tab.entityId === entityId &&
-        (!placement || ('groupId' in placement && placement.groupId === tab.groupId))
+    openObject(
+      { kind: view === 'watch' ? 'watchlist' : view, objectId: view, label },
+      beside ? 'open-beside' : 'focus',
+      { kind: 'user' }
     )
-    const tab =
-      existing ??
-      state.createUnifiedTab(id, 'investment', {
-        entityId,
-        label,
-        executionHostId: scope.host,
-        ...(placement && 'split' in placement
-          ? { split: { ...placement.split, activate: true } }
-          : { targetGroupId: placement?.groupId })
-      })
-    state.activateTab(tab.id, { worktreeId: id })
-    state.focusGroup(id, tab.groupId)
   }
   function target(session: string) {
     const state = useAppStore.getState()
@@ -252,6 +245,7 @@ export function useInvestment(scope: Context) {
     active,
     assets,
     open,
+    openObject,
     returnTo,
     canUseSession
   }

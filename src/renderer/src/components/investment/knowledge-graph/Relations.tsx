@@ -1,9 +1,12 @@
 import { useState } from 'react'
+import { useTranslate } from '@/i18n/use-translate'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { Badge } from '../../ui/badge'
 import { Button } from '../../ui/button'
 import type { GraphNode, GraphRecord } from './input'
 import type { Labels } from './labels'
 import { branches, refKey, type Cluster, type Projection, type Selection } from './projection'
+import type { ProposedWorldEdge } from './world-proposal-state'
 
 export const pageSize = 6
 
@@ -85,19 +88,26 @@ function Fan({ length }: { length: number }) {
   )
 }
 
+const EMPTY_PROPOSED_EDGES: readonly ProposedWorldEdge[] = []
+
 export function Relations({
   graph,
   selection,
   list,
   labels,
+  proposedEdges = EMPTY_PROPOSED_EDGES,
+  onDismissProposedEdge,
   select
 }: {
   graph: Projection
   selection: Selection
   list: boolean
   labels: Labels
+  proposedEdges?: readonly ProposedWorldEdge[]
+  onDismissProposedEdge?: (proposalId: string) => void
   select: (selection: Selection) => void
 }) {
+  const t = useTranslate()
   const [start, setStart] = useState(0)
   const links = branches(graph, selection)
   const offset = start < links.length ? start : 0
@@ -130,32 +140,34 @@ export function Relations({
       >
         <Button
           type="button"
-          variant="secondary"
+          variant="outline"
           size="sm"
-          className="h-auto min-h-10 w-full flex-col whitespace-normal wrap-anywhere"
+          className="h-auto min-h-14 w-full flex-col items-start justify-center whitespace-normal wrap-anywhere text-left"
           onClick={() => select({ node: selection.node, zoom: summary ? 'records' : 'evidence' })}
         >
-          <span>{title}</span>
-          <span className="text-xs">{summary ? labels.explore : labels.evidence}</span>
+          <span className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
+            {summary ? labels.overview : labels.records}
+          </span>
+          <span className="font-medium text-foreground">{title}</span>
+          <span className="text-2xs text-muted-foreground">
+            {summary ? labels.explore : labels.evidence}
+          </span>
         </Button>
         {diagram && (
           <div className="relative hidden self-stretch @md:block">
             <Fan length={rows.length} />
           </div>
         )}
-        <ul
-          className={
-            diagram
-              ? 'grid divide-y border-s ps-2 @md:auto-rows-fr @md:border-s-0 @md:ps-0'
-              : 'divide-y'
-          }
-        >
+        <ul className={diagram ? 'grid gap-2 @md:auto-rows-fr' : 'space-y-2'}>
           {rows.map(({ node, direction, count, edge }) => {
             const internal = summary && group(node) === group(current)
             const incoming = direction === 'inbound'
             const neighbor = summary ? groupName(group(node), labels) : recordName(node, labels)
             return (
-              <li key={refKey(edge)} className="flex min-w-0 flex-wrap items-center gap-1 py-1">
+              <li
+                key={refKey(edge)}
+                className="flex min-w-0 flex-wrap items-center gap-2 rounded-md border border-border bg-card px-2.5 py-2"
+              >
                 <Button
                   type="button"
                   variant="ghost-inset"
@@ -170,11 +182,11 @@ export function Relations({
                       <ArrowRight aria-hidden="true" />
                     ))}
                   <span className="min-w-0">
-                    <span className="block text-xs text-muted-foreground">
+                    <span className="block text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
                       {internal ? labels.internal : labels[direction]} ·{' '}
                       {summary ? labels.number(count) : recordName(edge, labels)}
                     </span>
-                    {neighbor}
+                    <span className="font-medium text-foreground">{neighbor}</span>
                   </span>
                 </Button>
                 {!summary && (
@@ -191,6 +203,34 @@ export function Relations({
               </li>
             )
           })}
+          {proposedEdges.map((edge) => (
+            <li
+              key={edge.proposalId}
+              data-world-proposed-edge="true"
+              className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-md border border-dashed border-status-warning-border bg-status-warning-background/30 px-3 py-2 text-xs"
+            >
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex items-center gap-1.5">
+                  <Badge variant="secondary">{t('investment.ledger.proposed', 'Proposed')}</Badge>
+                  <span className="text-2xs uppercase tracking-wider text-muted-foreground">
+                    {edge.relation}
+                  </span>
+                </div>
+                <p className="truncate font-medium text-foreground">{edge.toTitle}</p>
+                <p className="truncate text-2xs text-muted-foreground">{edge.sourceDetail}</p>
+              </div>
+              {onDismissProposedEdge ? (
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  onClick={() => onDismissProposedEdge(edge.proposalId)}
+                >
+                  {t('investment.world.dismiss', 'Dismiss')}
+                </Button>
+              ) : null}
+            </li>
+          ))}
         </ul>
       </div>
     </section>

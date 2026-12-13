@@ -10,7 +10,7 @@ import {
   botToolsEpoch,
   type BotLaunchedTools
 } from '../bots/bot-tools-revision'
-import { macLocalBuild } from '../startup/mac-local-build'
+import { isolatedDesktop } from '../startup/mac-local-build'
 import { onMcpHostListSignInChanged } from './mcp-host-list-sign-in'
 import { botToolRelay, type BotToolRelay } from '../bots/tool-relay/bot-tool-relay'
 import {
@@ -110,7 +110,7 @@ export async function sessionMcpLaunchTools(
   } = {}
 ): Promise<{ tools: SessionMcpTools; launched: SessionLaunchedTools | null }> {
   // A Mac bot cannot use the relay. Keep its identity without consulting either tool list.
-  if (macLocalBuild && bot) {
+  if (isolatedDesktop && bot) {
     return { tools: SessionMcpTools.emptyForBot(bot.id), launched: null }
   }
   const relay = deps.relay ?? botToolRelay

@@ -1,5 +1,6 @@
 import {
   Activity,
+  FileSearch,
   Files,
   GitBranch,
   House,
@@ -39,6 +40,18 @@ export function getDefaultRightSidebarActivityItems({
 }): ActivityBarItem[] {
   return [
     {
+      id: 'source-details',
+      icon: FileSearch,
+      title: t('rightSidebar.sourceDetails', 'Source details'),
+      shortcut: ''
+    },
+    {
+      id: 'watchlist',
+      icon: ListChecks,
+      title: t('investment.watch', 'Watchlist'),
+      shortcut: ''
+    },
+    {
       id: 'explorer',
       icon: Files,
       title: isBot
@@ -46,6 +59,7 @@ export function getDefaultRightSidebarActivityItems({
         : t('auto.components.right.sidebar.index.8bc2bbc3a0', 'Explorer'),
       shortcut: explorerShortcut === 'Unassigned' ? '' : explorerShortcut,
       onBotPage: true,
+      devToolOnly: true,
       labeledTab: isBot
     },
     {
@@ -113,28 +127,32 @@ export function getDefaultRightSidebarActivityItems({
       icon: Workflow,
       title: t('auto.components.right.sidebar.index.folderWorkspaces', 'Attached worktrees'),
       shortcut: '',
-      folderOnly: true
+      folderOnly: true,
+      devToolOnly: true
     },
     {
       id: 'pr-checks',
       icon: ListChecks,
       title: t('auto.components.right.sidebar.index.parentPrChecks', 'PR Checks'),
       shortcut: '',
-      folderOnly: true
+      folderOnly: true,
+      devToolOnly: true
     },
     {
       id: 'source-control',
       icon: GitBranch,
       title: t('auto.components.right.sidebar.index.0314901467', 'Source Control'),
       shortcut: sourceControlShortcut === 'Unassigned' ? '' : sourceControlShortcut,
-      gitOnly: true
+      gitOnly: true,
+      devToolOnly: true
     },
     {
       id: 'checks',
       icon: ListChecks,
       title: t('auto.components.right.sidebar.index.83a10e3c44', 'Checks'),
       shortcut: checksShortcut === 'Unassigned' ? '' : checksShortcut,
-      gitOnly: true
+      gitOnly: true,
+      devToolOnly: true
     },
     {
       id: 'ports',

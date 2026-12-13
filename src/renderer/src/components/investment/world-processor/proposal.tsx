@@ -80,7 +80,7 @@ export function Provenance({
     original.relation !== fact.relation ||
     original.to !== fact.to
   return (
-    <div className="min-w-0 space-y-2 border-l-2 pl-3 text-settings-detail">
+    <div className="min-w-0 space-y-2 rounded-md border border-dashed border-status-warning-border bg-status-warning-background/30 p-3 text-settings-detail">
       <p
         role="status"
         tabIndex={reject ? -1 : undefined}
@@ -89,7 +89,7 @@ export function Provenance({
         {labels.suggestion} · <bdi>{routeName(original)}</bdi> · {labels.run}{' '}
         <bdi>{original.runId}</bdi>
       </p>
-      <p dir="ltr" className="whitespace-pre-wrap">
+      <p dir="ltr" className="whitespace-pre-wrap font-medium text-foreground">
         <bdi>{original.from}</bdi> → <bdi>{original.relation}</bdi> → <bdi>{original.to}</bdi>
       </p>
       {edited && <p>{labels.edited}</p>}
@@ -98,7 +98,7 @@ export function Provenance({
           <p className="text-muted-foreground">{labels.review}</p>
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="sm"
             className="h-auto min-h-8 max-w-full whitespace-normal"
             onClick={reject}

@@ -1,10 +1,16 @@
-import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
-import type { Holding, PortfolioView } from '../../../../shared/portfolio/portfolio'
 import { Badge } from '../ui/badge'
 import type { InvestmentModel } from './investment-context'
-import { ConversationHolding, useConversationHolding } from './ConversationHolding'
+import { useConversationHolding } from './ConversationHolding'
+import { PortfolioLedgerTable } from './PortfolioLedgerTable'
+import {
+  conversationProposalToGhostRow,
+  PORTFOLIO_SOURCE_LABELS,
+  resolvePortfolioSourceKind,
+  type PortfolioGhostRow
+} from './portfolio-ghost-diff'
 import type { ConversationPortfolio } from '../../../../shared/portfolio/conversation'
 import { usePanePortfolio } from './portfolio-source'
 import { canDisplayPortfolio, type PortfolioInput, type PortfolioReport } from './portfolio-input'
@@ -40,18 +46,54 @@ function ConversationReadout({
 }) {
   const t = useTranslate()
   const status = useRef<HTMLParagraphElement>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
   const result = useConversationHolding(model, source, target)
   const session = model.sessions.find((item) => item.id === source.current.sessionId)
   const reviewingManual = source.current.sourceId === 'local-entry' && !!result?.proposal
+  const proposal = result?.proposal ?? null
+  const decide = result?.decide
+  const handleDiscard = useCallback((): void => {
+    decide?.('discard')
+    status.current?.focus()
+  }, [decide])
   useLayoutEffect(() => {
     if (reviewingManual) {
       status.current?.focus()
     }
   }, [reviewingManual])
+  useEffect(() => {
+    const node = containerRef.current
+    const pane = node?.closest<HTMLElement>('section[tabindex="-1"][aria-label]')
+    if (!node || !pane || !proposal) {
+      return
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.key !== 'Escape' ||
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.keyCode === 229 ||
+        !(
+          event.target === pane ||
+          event.target === status.current ||
+          (event.target instanceof Node && node.contains(event.target))
+        )
+      ) {
+        return
+      }
+      event.preventDefault()
+      event.stopPropagation()
+      if (!event.repeat) {
+        handleDiscard()
+      }
+    }
+    pane.addEventListener('keydown', onKeyDown)
+    return () => pane.removeEventListener('keydown', onKeyDown)
+  }, [handleDiscard, proposal])
   if (!result || !session) {
     return <Report model={model} target={target} />
   }
-  const { view, proposal, outcome, decide } = result
+  const { view, outcome } = result
   const input: PortfolioReport = {
     current: source.current,
     agent: source.agent,
@@ -60,9 +102,37 @@ function ConversationReadout({
       source.current.sourceId === 'local-entry' ? t('investment.manualSource', 'Manual entry') : '',
     view
   }
+  const handleSave = (): void => {
+    result.decide('confirm')
+    status.current?.focus()
+  }
+  const ghostRows: PortfolioGhostRow[] = proposal
+    ? [conversationProposalToGhostRow(proposal, view.positions, 'chat')]
+    : []
   return (
-    <>
-      {view.head && <Report model={model} target={target} input={input} />}
+    <div ref={containerRef} className="space-y-3">
+      {view.head ? (
+        <Report
+          model={model}
+          target={target}
+          input={input}
+          ghostRows={ghostRows}
+          destinationLabel={session.label}
+          onSave={proposal ? handleSave : undefined}
+          onDiscard={proposal ? handleDiscard : undefined}
+        />
+      ) : proposal ? (
+        <PortfolioLedgerTable
+          positions={[]}
+          ghostRows={ghostRows}
+          defaultSourceKind={resolvePortfolioSourceKind(view.scope)}
+          destinationLabel={session.label}
+          onSave={handleSave}
+          onDiscard={handleDiscard}
+        />
+      ) : (
+        <Report model={model} target={target} />
+      )}
       <p
         ref={status}
         role="status"
@@ -82,33 +152,28 @@ function ConversationReadout({
                 ? t('investment.holdingWaiting', 'No current holding to review.')
                 : null}
       </p>
-      {proposal && (
-        <ConversationHolding
-          key={proposal.sequence}
-          proposal={proposal}
-          status={status}
-          decide={(action) => {
-            decide(action)
-            status.current?.focus()
-          }}
-          label={session.label}
-          replacing={view.positions.findIndex(
-            ({ holding }) => holding.positionId === proposal.statement.holdings[0].positionId
-          )}
-        />
-      )}
-    </>
+    </div>
   )
 }
+
+const EMPTY_GHOST_ROWS: readonly PortfolioGhostRow[] = []
 
 function Report({
   input,
   model,
-  target
+  target,
+  ghostRows = EMPTY_GHOST_ROWS,
+  destinationLabel,
+  onSave,
+  onDiscard
 }: {
   input?: PortfolioReport | null
   model: InvestmentModel
   target: string | null
+  ghostRows?: readonly PortfolioGhostRow[]
+  destinationLabel?: string
+  onSave?: () => void
+  onDiscard?: () => void
 }) {
   const t = useTranslate()
   const locale = useIntlLocale()
@@ -136,6 +201,7 @@ function Report({
   }
 
   const { head, positions, scope } = input.view
+  const sourceKind = resolvePortfolioSourceKind(scope)
   if (
     (target !== null && target !== scope.sessionId) ||
     (model.active?.contentType === 'agent-session' && model.active.entityId !== scope.sessionId)
@@ -155,35 +221,6 @@ function Report({
   const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'long' })
   const asOf = (us: number) =>
     t('investment.asOf', 'As of {{time}}', { time: dates.format(Math.floor(us / 1000)) })
-  const freshness = {
-    current: t('investment.valueCurrent', 'Current'),
-    stale: t('investment.valueStale', 'Stale'),
-    missing: t('investment.notReported', 'Not reported'),
-    'unknown-currency': t('investment.unrecognizedCurrency', 'Unknown currency')
-  }
-  function amount(
-    value: Holding['unrealizedPnl'],
-    status: PortfolioView['positions'][number]['valuationStatus']
-  ) {
-    if (!value || status === 'missing') {
-      return <dd>{freshness.missing}</dd>
-    }
-    return (
-      <dd>
-        <p className="tabular-nums">
-          <bdi>
-            {value.amount.value} {value.unit}
-          </bdi>
-          {value.currency && value.currency !== value.unit && <> · {value.currency}</>}
-        </p>
-        <p className="text-xs">
-          {freshness[status]}
-          {' · '}
-          <span className="text-muted-foreground">{asOf(value.observedUs)}</span>
-        </p>
-      </dd>
-    )
-  }
   return (
     <div className="space-y-4">
       <header className="space-y-1">
@@ -191,6 +228,7 @@ function Report({
           <h2 className="font-semibold">
             <bdi>{showLabel ? label : origin}</bdi>
           </h2>
+          <Badge variant="outline">{PORTFOLIO_SOURCE_LABELS[sourceKind]}</Badge>
           <Badge variant="secondary">
             {saved
               ? t('investment.localSaved', 'Saved locally')
@@ -207,61 +245,17 @@ function Report({
           {asOf(head.observedUs)}
         </p>
       </header>
-      {positions.length === 0 ? (
+      {positions.length === 0 && ghostRows.length === 0 ? (
         <p>{t('investment.noPositions', 'No holdings reported.')}</p>
       ) : (
-        <ol className="divide-y border-y">
-          {positions.map(
-            ({ holding, observation, valuationStatus, unrealizedPnlStatus }, index) => (
-              <li key={holding.positionId} className="space-y-2 py-3">
-                <div className="flex flex-wrap items-baseline gap-x-2">
-                  <h3 className="font-medium">
-                    <span className="text-xs text-muted-foreground">{index + 1}. </span>
-                    <bdi>{holding.name}</bdi>
-                  </h3>
-                  <p className="text-xs text-muted-foreground">
-                    <bdi>
-                      {holding.market ?? t('investment.unknownMarket', 'Market unspecified')}
-                    </bdi>
-                    {' · '}
-                    {holding.currency ?? t('investment.unknownCurrency', 'Currency unspecified')}
-                  </p>
-                </div>
-                <dl className="flex flex-col gap-2 @xl:flex-row @xl:gap-4">
-                  <div className="min-w-0 @xl:flex-1">
-                    <dt className="text-xs text-muted-foreground">
-                      {holding.isCash === true
-                        ? t('investment.cashBalance', 'Cash balance')
-                        : holding.isCash === false
-                          ? t('investment.nonCashQuantity', 'Non-cash quantity')
-                          : t('investment.quantity', 'Quantity')}
-                    </dt>
-                    <dd>
-                      <p className="tabular-nums">
-                        <bdi dir="ltr">{holding.quantity.value}</bdi> <bdi>{holding.unit}</bdi>
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {asOf(observation.observedUs)}
-                      </p>
-                    </dd>
-                  </div>
-                  <div className="min-w-0 @xl:flex-1">
-                    <dt className="text-xs text-muted-foreground">
-                      {t('investment.valuation', 'Reported value')}
-                    </dt>
-                    {amount(holding.valuation, valuationStatus)}
-                  </div>
-                  <div className="min-w-0 @xl:flex-1">
-                    <dt className="text-xs text-muted-foreground">
-                      {t('investment.unrealizedPnl', 'Reported unrealized P&L')}
-                    </dt>
-                    {amount(holding.unrealizedPnl, unrealizedPnlStatus)}
-                  </div>
-                </dl>
-              </li>
-            )
-          )}
-        </ol>
+        <PortfolioLedgerTable
+          positions={positions}
+          ghostRows={ghostRows}
+          defaultSourceKind={sourceKind}
+          destinationLabel={destinationLabel}
+          onSave={onSave}
+          onDiscard={onDiscard}
+        />
       )}
       <p className="text-settings-detail text-muted-foreground">
         {t('investment.privateReport', 'This report stays out of chat drafts unless you copy it.')}

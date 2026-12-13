@@ -23,6 +23,16 @@ const BotActivityPanel = lazy(() => import('../bots/BotActivityPanel'))
 const BotConnectorsPanel = lazy(() => import('../bots/BotConnectorsPanel'))
 const BotChatsPanel = lazy(() => import('../bots/BotChatsPanel'))
 const BotPeoplePanel = lazy(() => import('../bots/people/BotPeoplePanel'))
+const SourceDetailsPanel = lazy(() =>
+  import('./investment/SourceDetailsPanel').then((module) => ({
+    default: module.SourceDetailsPanel
+  }))
+)
+const WatchlistQuickStripPanel = lazy(() =>
+  import('./investment/WatchlistQuickStripPanel').then((module) => ({
+    default: module.WatchlistQuickStripPanel
+  }))
+)
 
 type RightSidebarPanelContentProps = {
   effectiveTab: ActiveRightSidebarTab
@@ -49,6 +59,8 @@ export function RightSidebarPanelContent({
       data-right-sidebar-panel=""
     >
       <Suspense fallback={effectiveTab === 'bot-chats' ? <BotChatsSkeleton toolbar /> : null}>
+        {effectiveTab === 'source-details' && <SourceDetailsPanel />}
+        {effectiveTab === 'watchlist' && <WatchlistQuickStripPanel />}
         {effectiveTab === 'explorer' && <FileExplorer />}
         {effectiveTab === 'source-control' &&
           (isFolderWorkspace ? (

@@ -3927,21 +3927,14 @@
         "commentTooLarge": "评论过长，无法安全提交"
       },
       "Landing": {
-        "f9eaa9e12d": "添加项目",
-        "6ca6ff404e": "ORCA",
         "520304a067": "Loupist 标志",
-        "c1cf168479": "隐藏",
         "00cee697c1": "在终端中运行\"gh auth login\"以连接你的 GitHub 账户",
         "9f96d018b7": "GitHub CLI 未经过身份验证",
         "73e1ad4282": "Orca 使用 GitHub CLI (gh) 来显示 PR、议题和检查",
         "5beaef5f9e": "GitHub CLI 未安装",
         "b673e7cf1b": "Git 项目、源代码控制和工作区管理需要 Git",
         "e5b7296d9d": "未安装 Git",
-        "cd21242762": "添加一个项目即可开始",
         "9c00bd4adf": "从侧边栏中选择一个工作区开始",
-        "0d0ace8861": "在 GitHub 上 Star",
-        "ec43b38ba7": "感谢你的 Star",
-        "157bb5ecbb": "打开 GitHub",
         "preflightDismiss": "关闭",
         "moveUpWorkspace": "上移工作区",
         "moveDownWorkspace": "下移工作区",
@@ -7928,7 +7921,6 @@
           "80611a8b10": "搜索",
           "0c3395fd32": "搜索工作树和浏览器标签页",
           "c86d83b5c3": "新功能",
-          "1b5c41caee": "Orca 手机端",
           "f323383e9a": "自动化",
           "e7ad3c540d": "打开 Jira 任务",
           "c39ab10000": "打开 Linear 任务",
@@ -24315,7 +24307,6 @@
           "agentSurface": "聊天或终端"
         },
         "actions": {
-          "addFirstProject": "添加第一个项目",
           "continue": "继续",
           "openingAddProject": "正在打开添加项目…"
         },
@@ -24351,8 +24342,6 @@
           "lightLooks": "浅色外观",
           "moreThemes": "更多主题",
           "next": "更多外观",
-          "orcaDark": "Orca 深色",
-          "orcaLight": "Orca 浅色",
           "pluginsHint": "更多主题以插件形式提供",
           "previous": "上一组外观",
           "showsWhenDark": "系统为深色时显示",

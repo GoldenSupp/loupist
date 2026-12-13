@@ -175,7 +175,7 @@ export function buildDefaultSettings(args: {
     // New chats of agents on their own settings; others start in their agent permission.
     nativeChatPermissionMode: 'full-access',
     openInApplications: [...DEFAULT_OPEN_IN_APPLICATIONS],
-    rightSidebarOpenByDefault: true,
+    rightSidebarOpenByDefault: false,
     showGitIgnoredFiles: true,
     followSymlinkedDirectories: false,
     sourceControlViewMode: 'list',
@@ -184,7 +184,7 @@ export function buildDefaultSettings(args: {
     prAutoRefresh: 'default',
     showTitlebarAppName: true,
     linuxTilingWindowMode: false,
-    showTasksButton: true,
+    showTasksButton: false,
     showAutomationsButton: true,
     artifactsEnabled: true,
     // New profiles only; stored profiles without the key load as false (normalizeLoadedGlobalSettings).

@@ -95,6 +95,8 @@ export type TaskResumeState = {
 }
 
 export const STATIC_RIGHT_SIDEBAR_TABS = [
+  'source-details',
+  'watchlist',
   'explorer',
   'search',
   'vault',

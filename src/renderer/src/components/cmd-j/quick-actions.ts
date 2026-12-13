@@ -9,6 +9,7 @@ import {
   SquareTerminal,
   Trash2
 } from 'lucide-react'
+import { getWorkspaceObjectQuickActions } from '@/components/investment/workspace-object-quick-actions'
 import type { LucideIcon } from 'lucide-react'
 import type { CmdJQuickActionAvailability, CmdJQuickActionContext } from './quick-action-context'
 import {
@@ -82,6 +83,7 @@ export async function runBrowserWorkspaceAction(
 
 // Keep context-heavy imports in Settings, where explanatory UI and failure states fit.
 export const getCmdJQuickActions = createLocalizedCatalog((): CmdJQuickAction[] => [
+  ...getWorkspaceObjectQuickActions(),
   {
     id: 'git-graph',
     kind: 'action',

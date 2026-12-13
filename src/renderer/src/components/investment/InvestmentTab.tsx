@@ -1,9 +1,10 @@
-import { ChartNoAxesCombined } from 'lucide-react'
 import { useAppStore } from '@/store'
 import type { Tab } from '../../../../shared/workspace-layout/tab-groups/tab-types'
 import SortableTab from '../tab-bar/terminal-tabs/SortableTab'
 import type { SortableTabProps } from '../tab-bar/terminal-tabs/sortable-tab-props'
 import type { TabBarItemActions } from '../tab-bar/model/use-tab-bar-item-actions'
+import { parseInvestmentEntityId } from './workspace-object-ref'
+import { WorkspaceObjectIcon } from './workspace-object-icons'
 
 type Props = Omit<
   SortableTabProps,
@@ -11,13 +12,15 @@ type Props = Omit<
 > & { item: Tab; actions: TabBarItemActions }
 
 export function InvestmentTab({ item, actions, ...props }: Props) {
+  const parsed = parseInvestmentEntityId(item.entityId)
+  const title = parsed?.ref.revision ? `${item.label} · ${parsed.ref.revision}` : item.label
   return (
     <SortableTab
       {...props}
       tab={{
         id: item.id,
         worktreeId: item.worktreeId,
-        title: item.label,
+        title,
         customTitle: item.customLabel,
         color: item.color
       }}
@@ -29,7 +32,7 @@ export function InvestmentTab({ item, actions, ...props }: Props) {
       onSetTabColor={(id, color) => useAppStore.getState().setUnifiedTabColor(id, color)}
       onToggleExpand={() => {}}
       canSplitTerminal={false}
-      identityIcon={<ChartNoAxesCombined className="size-3.5" />}
+      identityIcon={<WorkspaceObjectIcon kind={parsed?.ref.kind} className="size-3.5" />}
     />
   )
 }

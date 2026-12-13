@@ -1,5 +1,6 @@
 import { publishedLegacyChatPermissionMode } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { getClaudeAgentViewService } from '../../../claude/agent-view/agent-view-service'
+import { isolatedDesktop } from '../../../startup/mac-local-build'
 import { getAppEnvironment } from '../../../../shared/app-lifecycle/app-environment'
 import { ORCA_CLOUD_TEAM_POLICY_FLAGS } from '../../../../shared/orca-profiles/orca-cloud-team-policy'
 import { SharingUnavailableOnHostError } from '../../../../shared/remote-runtime/host-status/sharing-unavailable-on-host'
@@ -168,10 +169,22 @@ export class RuntimeClientSettingsController {
     }
   }
 
-  async update(updates: RuntimeClientSettingsUpdate) {
-    if (!this.store?.getSettings || !this.store.updateSettings) {
+  private requireWritableStore() {
+    const store = this.store
+    const read = store?.getSettings
+    const write = store?.updateSettings
+    if (!store || !read || !write) {
       throw new Error('runtime_unavailable')
     }
+    return {
+      read: () => read.call(store),
+      write: (patch: Parameters<typeof write>[0]) =>
+        write.call(store, patch, { notifyListeners: true })
+    }
+  }
+
+  async update(updates: RuntimeClientSettingsUpdate) {
+    const { read, write } = this.requireWritableStore()
     if (
       updates.agentSkillSharingEnabled !== undefined &&
       this.sharingServices?.skills() === false
@@ -186,13 +199,10 @@ export class RuntimeClientSettingsController {
         throw new Error('Artifact sharing is turned off by your team.')
       }
     }
-    const beforeSettings = this.store.getSettings()
+    const beforeSettings = read()
     // Legacy clients can select an agent or a shell, but cannot select None.
-    this.store.updateSettings(
-      buildRuntimeClientSettingsPatch(beforeSettings, updates, process.platform),
-      { notifyListeners: true }
-    )
-    const settings = this.store.getSettings()
+    write(buildRuntimeClientSettingsPatch(beforeSettings, updates, process.platform))
+    const settings = read()
     trackAutomaticAccountSwitchingSettingUpdate(beforeSettings, settings, updates)
     await getClaudeAgentViewService().reconcile(settings)
     // Nesting moves the worktree roots the base-directory watcher follows.
@@ -200,7 +210,7 @@ export class RuntimeClientSettingsController {
       this.notifyReposChanged?.()
     }
     const reconcile = settingsUpdateHookReconcile(beforeSettings, settings, updates)
-    if (reconcile) {
+    if (reconcile && !isolatedDesktop) {
       await this.reconcileManagedAgentHooks({ hermesOnly: reconcile === 'hermes' })
     }
     return projectRuntimeClientSettingsUpdateReply(this.get(), updates)
@@ -252,56 +262,49 @@ export class RuntimeClientSettingsController {
         }
       }
     })
-    if (committed.reconcileHooks || committed.reconcileHermesHooks) {
+    if (!isolatedDesktop && (committed.reconcileHooks || committed.reconcileHermesHooks)) {
       void this.reconcileManagedAgentHooks({ hermesOnly: !committed.reconcileHooks }).catch(
-        (error) => {
-          console.error(
-            '[agent-hooks] Failed to reconcile managed hooks after saving launch settings:',
-            error
-          )
-        }
+        (error) => console.error('[agent-hooks] Failed to reconcile managed hooks:', error)
       )
     }
     return committed.settings
   }
 
   updateTerminalQuickCommands(mutation: TerminalQuickCommandMutation): TerminalQuickCommand[] {
-    if (!this.store?.getSettings || !this.store.updateSettings) {
-      throw new Error('runtime_unavailable')
-    }
-    const current = this.getTerminalQuickCommands()
-    const next = applyTerminalQuickCommandMutation(current, mutation)
-    this.store.updateSettings({ terminalQuickCommands: next }, { notifyListeners: true })
+    const { read, write } = this.requireWritableStore()
+    const next = applyTerminalQuickCommandMutation(read().terminalQuickCommands ?? [], mutation)
+    write({ terminalQuickCommands: next })
     return this.getTerminalQuickCommands()
   }
 
   updatePRBotAuthorOverride(args: { author: string; isBot: boolean }): RuntimeClientSettings {
-    if (!this.store?.getSettings || !this.store.updateSettings) {
-      throw new Error('runtime_unavailable')
-    }
-    const current = this.store.getSettings().prBotAuthorOverrides
-    this.store.updateSettings(
-      { prBotAuthorOverrides: applyPRBotAuthorOverride(current, args.author, args.isBot) },
-      { notifyListeners: true }
-    )
+    const { read, write } = this.requireWritableStore()
+    write({
+      prBotAuthorOverrides: applyPRBotAuthorOverride(
+        read().prBotAuthorOverrides,
+        args.author,
+        args.isBot
+      )
+    })
     return this.get()
   }
 
   updateNativeChatSessionOptions(mutation: NativeChatSessionOptionSettingsMutation): void {
-    if (!this.store?.getSettings || !this.store.updateSettings) {
-      throw new Error('runtime_unavailable')
-    }
+    const { read, write } = this.requireWritableStore()
     const next = applyNativeChatSessionOptionSettingsMutation(
-      this.store.getSettings().nativeChatSessionOptions,
+      read().nativeChatSessionOptions,
       mutation
     )
     if (next) {
-      this.store.updateSettings({ nativeChatSessionOptions: next }, { notifyListeners: true })
+      write({ nativeChatSessionOptions: next })
     }
   }
 
   /** `hermesOnly` leaves other agents alone; a full reconcile queued after it covers Hermes too. */
   private reconcileManagedAgentHooks({ hermesOnly = false } = {}): Promise<void> {
+    if (isolatedDesktop) {
+      return Promise.resolve()
+    }
     const generation = hermesOnly ? this.reconciliationGeneration : ++this.reconciliationGeneration
     const reconciliation = this.reconciliationTail.then(async () => {
       const settings = this.store?.getSettings()

@@ -1,3 +1,4 @@
+import { isolatedDesktop } from '../../startup/mac-local-build'
 import { app } from 'electron'
 import type { Store } from '../../persistence/loading-store/store'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
@@ -82,7 +83,7 @@ export async function applySettingsUpdateSideEffects(args: {
     ('disabledTuiAgents' in sanitizedArgs &&
       !haveSameDisabledTuiAgents(before.disabledTuiAgents, result.disabledTuiAgents))
   const hermesOnly = !hookSettingChanged && hermesLaunchNeedsPlugin(before, result)
-  if (hookSettingChanged || hermesOnly) {
+  if (!isolatedDesktop && (hookSettingChanged || hermesOnly)) {
     try {
       const [{ applyAgentStatusHooksEnabled }, { recordManagedHookInstallFailure }] =
         await Promise.all([

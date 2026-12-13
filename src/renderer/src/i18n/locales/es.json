@@ -4004,21 +4004,14 @@
         "commentTooLarge": "El comentario es demasiado grande para enviarlo de forma segura."
       },
       "Landing": {
-        "f9eaa9e12d": "Agregar proyecto",
-        "6ca6ff404e": "ORCA",
         "520304a067": "logotipo de Loupist",
-        "c1cf168479": "Ocultar",
         "00cee697c1": "Ejecuta \"gh auth login\" en una terminal para conectar tu cuenta de GitHub.",
         "9f96d018b7": "La CLI de GitHub no está autenticada",
         "73e1ad4282": "Orca usa GitHub CLI (gh) para mostrar pull requests, issues y checks.",
         "5beaef5f9e": "La CLI de GitHub no está instalada",
         "b673e7cf1b": "Se requiere Git para proyectos Git, control de código fuente y gestión del espacio de trabajo.",
         "e5b7296d9d": "Git no está instalado",
-        "cd21242762": "Agrega un proyecto para comenzar.",
         "9c00bd4adf": "Selecciona un espacio de trabajo en la barra lateral para comenzar.",
-        "0d0ace8861": "Dar estrella en GitHub",
-        "ec43b38ba7": "Con estrella en GitHub",
-        "157bb5ecbb": "Abrir GitHub",
         "preflightDismiss": "Descartar",
         "moveUpWorkspace": "Seleccionar espacio de trabajo anterior",
         "moveDownWorkspace": "Seleccionar espacio de trabajo siguiente",
@@ -8132,7 +8125,6 @@
           "80611a8b10": "Buscar",
           "0c3395fd32": "Buscar worktrees y pestañas del navegador",
           "c86d83b5c3": "Nuevo",
-          "1b5c41caee": "Orca Móvil",
           "f323383e9a": "Automatizaciones",
           "e7ad3c540d": "Abrir tareas de Jira",
           "c39ab10000": "Abrir tareas de Linear",
@@ -25493,7 +25485,6 @@
       "flow": {
         "actions": {
           "continue": "Continuar",
-          "addFirstProject": "Añade tu primer proyecto",
           "openingAddProject": "Abriendo Añadir proyecto..."
         },
         "stepTooltip": {
@@ -25536,8 +25527,6 @@
           "lightLooks": "Estilos claros",
           "moreThemes": "Más temas",
           "next": "Más estilos",
-          "orcaDark": "Orca oscuro",
-          "orcaLight": "Orca claro",
           "pluginsHint": "Hay más temas disponibles como plugins.",
           "previous": "Estilos anteriores",
           "showsWhenDark": "Se muestra cuando tu sistema está en modo oscuro",

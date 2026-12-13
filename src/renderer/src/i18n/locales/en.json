@@ -1,7 +1,6 @@
 {
   "investment": {
     "version": "v{{number}}",
-    "invest": "Investing",
     "setup": "Investment setup",
     "watch": "Watchlist",
     "portfolio": "Portfolio",
@@ -131,10 +130,6 @@
     "paperFull": "This session is full. Choose an existing row to correct it.",
     "hiddenPortfolio": "Portfolio hidden for this conversation.",
     "asOf": "As of {{time}}",
-    "valueCurrent": "Current",
-    "valueStale": "Stale",
-    "notReported": "Not reported",
-    "unrecognizedCurrency": "Unknown currency",
     "paperMode": "Paper mode",
     "liveMode": "Live mode",
     "readOnly": "Read-only",
@@ -143,8 +138,6 @@
     "noPositions": "No holdings reported.",
     "cashBalance": "Cash balance",
     "quantity": "Quantity",
-    "valuation": "Reported value",
-    "unrealizedPnl": "Reported unrealized P&L",
     "privateReport": "This report stays out of chat drafts unless you copy it.",
     "record": "Describe holdings in chat",
     "connect": "Ask about connecting",
@@ -159,7 +152,6 @@
     "viewDisabled": "This view is off. You can re-enable it in Investment setup.",
     "cite": "Cite this revision",
     "toDesign": "Add to design draft",
-    "viewStorage": "Private view settings persist in this profile. Direct designs and temporary watchlists stay in this window until reload.",
     "savedOpen": "Open saved holdings",
     "registrationPriority": "Private view settings control the sidebar. Direct and guided designs only change criteria in this window.",
     "editSavedRow": "Edit or remove row {{number}}",
@@ -197,16 +189,10 @@
     "savedReference": "Row {{number}} · Saved reference only · Current status unknown",
     "openFigi": "OpenFIGI",
     "savedDone": "Changes saved locally.",
-    "reviewCorrection": "Review correction",
-    "reviewSave": "Review new holding",
-    "oldHolding": "Saved row {{number}}",
-    "newHolding": "Save as",
     "referenceReplaced": "Saving without a new reference removes the previous reference.",
     "confirmReference": "Confirm reference",
     "noFreshAsset": "No current saved references for this chat.",
     "optionalReference": "Choose a saved Watchlist reference",
-    "saveWithReference": "Save holding and reference",
-    "saveLocally": "Save to this portfolio",
     "deleteLocally": "Remove from this portfolio",
     "graph": {
       "configure": "Configure this view in Investment setup first.",
@@ -240,7 +226,8 @@
       "recordedAt": "Recorded",
       "sources": "Source passages",
       "inspect": "Relationship evidence",
-      "explore": "Open group"
+      "explore": "Open group",
+      "snapshotLabel": "Published World snapshot"
     },
     "settingsUnavailable": "Settings unavailable. Reopen this chat to check the saved revision.",
     "settingsCancelled": "No changes saved.",
@@ -366,6 +353,142 @@
       "review": "Check the suggestion against the passage. Correct the fields below. Rejecting or changing the title, source or passage restores your own labels.",
       "retrySave": "Retrying the same reviewed suggestion. Check the saved history first.",
       "unsaved": "Save the new choice before sending a passage."
+    },
+    "chart": {
+      "csvSource": "Local CSV",
+      "sampleBadge": "Sample · Read-only",
+      "sessions": "sessions",
+      "openCsv": "Open CSV",
+      "rows": "Rows",
+      "compare": "Compare",
+      "ariaLabel": "{{symbol}} price chart",
+      "closeReadout": "Close ${{price}}",
+      "volReadout": "Vol {{volume}}",
+      "eventBanner": "Event {{eventDate}} · Published {{publishedAt}} (no look-ahead)",
+      "colDate": "Date",
+      "colOpen": "Open",
+      "colHigh": "High",
+      "colLow": "Low",
+      "colClose": "Close",
+      "colVolume": "Volume",
+      "err": {
+        "empty": "File is empty.",
+        "jsonArray": "JSON must contain an array of { date, close } rows.",
+        "expectedObject": "Invalid row {{row}}: expected object.",
+        "invalidRow": "Invalid row {{row}}: date and positive close required.",
+        "duplicateDate": "Duplicate date on row {{row}}: {{date}}",
+        "malformedJson": "Malformed JSON price file.",
+        "csvMinRows": "CSV requires a header row and at least one data row.",
+        "csvColumns": "CSV header must include date and close columns.",
+        "invalidCsvRow": "Invalid CSV row {{row}}: date and positive close required.",
+        "duplicateCsvDate": "Duplicate date on CSV row {{row}}: {{date}}"
+      }
+    },
+    "knowledge": "Knowledge",
+    "samplePortfolioPrompt": "Preview source provenance and ghost diffs locally with read-only sample holdings.",
+    "exploreReadOnlySample": "Explore read-only sample",
+    "sampleWorldPrompt": "Preview rectangular hairline World entity cards and proposed edges locally.",
+    "loadSampleWorld": "Load sample World graph",
+    "knowledgeView": {
+      "readOnly": "Read-only knowledge excerpt",
+      "sampleHeading": "Briefing.md · Lines 12–14",
+      "sampleExcerpt": "“Optical engine qualification for HBM4 packaging lines accelerated into Q4 shipments; capacity constraints remain in substrate testing rather than laser yield.”",
+      "sampleMeta": "{{title}} · Event 2026-10-19 · Published 2026-10-20",
+      "backToWorld": "Back to World"
+    },
+    "ledger": {
+      "asset": "Asset",
+      "source": "Source",
+      "quantity": "Quantity",
+      "status": "Status",
+      "proposed": "Proposed",
+      "confirmed": "Confirmed",
+      "proposedRemove": "Proposed removal",
+      "proposedEdit": "Proposed adjustment",
+      "confirmedTotal": "Confirmed: {{count}} positions",
+      "excludedNote": "Proposed ghost rows are excluded from confirmed totals & exports until saved."
+    },
+    "saveHolding": "Save holding",
+    "alertRule": {
+      "title": "Close alert rule",
+      "enabled": "Armed",
+      "disabled": "Off",
+      "separateNote": "Separate authority from saving holdings. Alerts never place orders or transmit positions.",
+      "enable": "Enable alert",
+      "manage": "Manage alerts"
+    },
+    "sample": {
+      "resetDiff": "Reset sample diff"
+    },
+    "world": {
+      "previewLabel": "World graph preview",
+      "publishedHeading": "Published World",
+      "counts": "{{nodes}} nodes · {{edges}} edges",
+      "resetGraph": "Reset sample graph",
+      "eventPublished": "Event {{eventDate}} · Published {{publishedAt}}",
+      "confirmedEdge": "Confirmed edge · {{relation}}",
+      "saveEdge": "Save edge",
+      "dismiss": "Dismiss",
+      "sample": {
+        "lumaTitle": "LUMA · Luma Photonics Corp.",
+        "briefingTitle": "Q3 Investor Briefing",
+        "noteTitle": "Briefing.md · Lines 12–14"
+      }
+    },
+    "menu": {
+      "research": "Research"
+    },
+    "tree": {
+      "openChart": "Open Chart",
+      "newObject": "Add research view",
+      "collapse": "Collapse",
+      "expand": "Expand",
+      "sessions": "Sessions",
+      "charts": "Charts",
+      "worldSampleNodes": "3 nodes",
+      "proposed": "1 proposed"
+    },
+    "worldLabel": "World",
+    "inThisWorkspace": "In this workspace",
+    "palette": {
+      "lumaChartTitle": "{{symbol}} · {{market}} Chart",
+      "chartSubtitle": "Chart · Daily prices",
+      "worldSubtitle": "Thesis & event graph",
+      "knowledgeSubtitle": "Notes & definitions",
+      "portfolioSubtitle": "Holdings & proposed diffs",
+      "watchlistSubtitle": "Tracked symbols"
+    },
+    "cmdJ": {
+      "openChart": "Open Chart",
+      "openChartDesc": "Open a price chart in the active workspace.",
+      "openWorld": "Open World",
+      "openWorldDesc": "Open the World graph in the active workspace.",
+      "openPortfolio": "Open Portfolio",
+      "openPortfolioDesc": "Open the Portfolio ledger in the active workspace.",
+      "showSource": "Show Source Details",
+      "showSourceDesc": "Open the right inspector on Source details."
+    },
+    "watchOpenFull": "Manage",
+    "kw": {
+      "chart": "chart",
+      "ticker": "ticker",
+      "csv": "csv",
+      "price": "price",
+      "luma": "luma",
+      "world": "world",
+      "graph": "graph",
+      "events": "events",
+      "thesis": "thesis",
+      "knowledge": "knowledge",
+      "notes": "notes",
+      "obsidian": "obsidian",
+      "lens": "lens",
+      "portfolio": "portfolio",
+      "holdings": "holdings",
+      "positions": "positions",
+      "watchlist": "watchlist",
+      "watch": "watch",
+      "symbols": "symbols"
     }
   },
   "queueBatch": {
@@ -701,6 +824,9 @@
     },
     "agentMarkStack": {
       "summary": "{{agents}} · {{status}}"
+    },
+    "nav": {
+      "loupistMobile": "Loupist Mobile"
     }
   },
   "app": {
@@ -5294,21 +5420,14 @@
         "commentTooLarge": "Comment is too large to submit safely."
       },
       "Landing": {
-        "f9eaa9e12d": "Add project",
-        "6ca6ff404e": "ORCA",
         "520304a067": "Loupist logo",
-        "c1cf168479": "Hide",
         "00cee697c1": "Run \"gh auth login\" in a terminal to connect your GitHub account.",
         "9f96d018b7": "GitHub CLI is not authenticated",
         "73e1ad4282": "Orca uses the GitHub CLI (gh) to show pull requests, issues, and checks.",
         "5beaef5f9e": "GitHub CLI is not installed",
         "b673e7cf1b": "Git is required for Git projects, source control, and workspace management.",
         "e5b7296d9d": "Git is not installed",
-        "cd21242762": "Add a project to get started.",
         "9c00bd4adf": "Select a workspace from the sidebar to begin.",
-        "0d0ace8861": "Star on GitHub",
-        "ec43b38ba7": "Starred on GitHub",
-        "157bb5ecbb": "Open GitHub",
         "preflightDismiss": "Dismiss",
         "moveUpWorkspace": "Move up workspace",
         "moveDownWorkspace": "Move down workspace",
@@ -9350,7 +9469,6 @@
           "80611a8b10": "Search",
           "0c3395fd32": "Search worktrees and browser tabs",
           "c86d83b5c3": "New",
-          "1b5c41caee": "Orca Mobile",
           "f323383e9a": "Automations",
           "e7ad3c540d": "Open Jira tasks",
           "c39ab10000": "Open Linear tasks",
@@ -22960,7 +23078,6 @@
           "agentSurface": "Chat or Terminal"
         },
         "actions": {
-          "addFirstProject": "Add your first project",
           "continue": "Continue",
           "openingAddProject": "Opening Add Project..."
         },
@@ -22996,8 +23113,6 @@
           "lightLooks": "Light looks",
           "moreThemes": "More themes",
           "next": "More looks",
-          "orcaDark": "Orca Dark",
-          "orcaLight": "Orca Light",
           "pluginsHint": "More themes are available as plugins.",
           "previous": "Previous looks",
           "showsWhenDark": "Shows when your system is dark",
@@ -29303,6 +29418,21 @@
       "settingsError": "Could not load your settings.",
       "loadingSettings": "Loading settings…",
       "loading": "Loading language…"
+    },
+    "welcome": {
+      "eyebrow": "Local workspace · My Research",
+      "subtitle": "Explore charts, evidence graphs, and portfolios locally with zero account, Git, or broker setup.",
+      "appearance": "Appearance",
+      "themeDark": "Loupist Dark",
+      "themeLight": "Loupist Light",
+      "systemTheme": "System",
+      "agents": "Detected local agents",
+      "scanning": "Checking…",
+      "noAgents": "No local agent CLI required to start. Connect Codex, Claude, Gemini, Grok, or Pi any time in Settings.",
+      "optional": "Optional",
+      "exploreSample": "Explore sample",
+      "openCsv": "Open CSV",
+      "startBlank": "Start blank"
     }
   },
   "resourceManager": {
@@ -35213,5 +35343,22 @@
     "lines": "L{{start}}–{{end}}",
     "digest": "SHA-256",
     "partial": "Excerpt only"
+  },
+  "rightSidebar": {
+    "sourceDetails": "Source details",
+    "noSelection": "Active workspace",
+    "evidenceSource": "Source",
+    "localProfilePaper": "Local profile / paper",
+    "workspaceLocal": "Local workspace",
+    "revision": "Revision",
+    "eventDate": "Event date",
+    "publishedAt": "Published",
+    "scopeBoundary": "Scope & permissions",
+    "scopeBoundaryCopy": "Read-only inspection follows the focused pane. Portfolio writes and automation triggers require explicit confirmation in their destination surface.",
+    "showDevTools": "Show Files & dev tools"
+  },
+  "landing": {
+    "welcomeSubtitle": "Explore a read-only sample, open a local CSV, or open a folder.",
+    "openFolder": "Open folder"
   }
 }

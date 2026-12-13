@@ -31,6 +31,8 @@ export type ActivityBarItem = {
   title: string
   accessibleTitle?: string
   shortcut: string
+  /** When true, hidden for pure research workspaces unless user toggles dev tools. */
+  devToolOnly?: boolean
   /** When true, hidden for non-git (folder-mode) repos. */
   gitOnly?: boolean
   /** When true, shown only for folder workspaces. */

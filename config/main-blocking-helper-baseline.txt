@@ -784,7 +784,7 @@
 15 src/main/orca-profiles/project-transfer/profile-project-state-file.ts
 2 src/main/orca-profiles/project-transfer/profile-project-transfer-migration.ts
 13 src/main/orca-profiles/project-transfer/profile-project-transfer.ts
-2 src/main/orca-profiles/storage/new-profile-state.ts
+3 src/main/orca-profiles/storage/new-profile-state.ts # +1 one-shot startup: createInitialHomeWorkspaceState creates My Research dir
 3 src/main/orca-profiles/storage/profile-legacy-state-import.ts
 3 src/main/orcad/account-launch/orcad-account-services.ts
 4 src/main/orcad/account-launch/orcad-codex-account-homes.ts
@@ -858,6 +858,7 @@
 8 src/main/persistence/loading-store/profile-loading/loaded-state-parsing.ts
 2 src/main/persistence/loading-store/profile-loading/prepare-loaded-terminal-settings.ts
 1 src/main/persistence/loading-store/project-catalog/repo-lifecycle-operations.ts
+1 src/main/persistence/loading-store/store.ts # one-shot startup: createInitialHomeWorkspaceState creates My Research dir on fresh profile
 1 src/main/persistence/loading-store/store-runtime-state.ts
 1 src/main/persistence/loading-store/user-data-path.ts
 2 src/main/persistence/loading-store/workspace-sessions/session-snapshot-operations.ts
@@ -1243,7 +1244,7 @@
 1 src/main/startup/agent-accounts/codex-launch-preparation.ts
 1 src/main/startup/agent-accounts/codex-session-resume-launch.ts
 1 src/main/startup/cloud-startup/main-process-connector-startup.ts
-7 src/main/startup/configure-process.ts
+8 src/main/startup/configure-process.ts # +1 one-shot startup: configureDevProfileHome ensures isolated home dir exists
 1 src/main/startup/diagnostics/event-loop-stall-probe.ts
 2 src/main/startup/diagnostics/startup-diagnostics.ts
 3 src/main/startup/gpu-recovery/gpu-fallback-marker.ts

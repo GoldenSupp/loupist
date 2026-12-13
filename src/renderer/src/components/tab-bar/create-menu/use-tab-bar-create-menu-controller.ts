@@ -1,4 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
+import { useTranslate } from '@/i18n/use-translate'
+import { useAppStore } from '@/store'
 import { useAgentLaunchPickerInventorySource } from '../../agent/use-agent-launch-picker-inventory'
 import type { AgentPickerEntry } from '../../../../../shared/agent-launch/picker/agent-launch-picker'
 import type { WindowsTerminalCapabilities } from '@/runtime/hosts/capabilities/windows-terminal-capabilities'
@@ -21,6 +23,9 @@ import type {
 import type { TabBarCreateMenuController } from './tab-bar-create-menu-contract'
 import type { TabBarCreateMenuShell } from './use-tab-bar-create-menu-shell'
 import { usePluginNewFileMenuOptions } from './use-plugin-new-file-menu-options'
+import { resolveInvestmentContextSnapshot } from '../../investment/investment-context'
+import { openWorkspaceObject } from '../../investment/workspace-object-opener'
+import { SAMPLE_SERIES_META } from '../../investment/sample-research-data'
 
 export function useTabBarCreateMenuController({
   worktreeId,
@@ -78,6 +83,7 @@ export function useTabBarCreateMenuController({
   | 'queueTerminalTabFocusAfterNewTabMenuClose'
   | 'queueFocusAfterNewTabMenuClose'
 >): TabBarCreateMenuController {
+  const t = useTranslate()
   // Only whether the search holds a query: the search keeps its own text, so a keystroke that
   // leaves this unchanged doesn't re-render the menu body and rebuild its agent menu.
   const [createMenuHasQuery, setCreateMenuHasQuery] = useState(false)
@@ -191,6 +197,48 @@ export function useTabBarCreateMenuController({
       case 'go-to-simulator':
         onNewSimulatorTab?.()
         break
+      case 'open-chart':
+      case 'open-world':
+      case 'open-knowledge':
+      case 'open-portfolio':
+      case 'open-watchlist': {
+        const scope = resolveInvestmentContextSnapshot(useAppStore.getState())
+        if (!scope) {
+          break
+        }
+        const refMap = {
+          'open-chart': {
+            kind: 'chart' as const,
+            objectId: SAMPLE_SERIES_META.symbol,
+            label: SAMPLE_SERIES_META.symbol
+          },
+          'open-world': {
+            kind: 'world' as const,
+            objectId: 'world',
+            label: t('investment.worldLabel', 'World')
+          },
+          'open-knowledge': {
+            kind: 'knowledge' as const,
+            objectId: 'knowledge',
+            label: t('investment.knowledge', 'Knowledge')
+          },
+          'open-portfolio': {
+            kind: 'portfolio' as const,
+            objectId: 'portfolio',
+            label: t('investment.portfolio', 'Portfolio')
+          },
+          'open-watchlist': {
+            kind: 'watchlist' as const,
+            objectId: 'watch',
+            label: t('investment.watch', 'Watchlist')
+          }
+        }
+        openWorkspaceObject(scope, refMap[option.kind], 'focus', {
+          kind: 'user',
+          targetGroupId: resolvedGroupId
+        })
+        break
+      }
       case 'new-plugin-file': // usePluginNewFileMenuOptions handles these first.
     }
   }

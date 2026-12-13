@@ -1,6 +1,6 @@
 // Reading the host's MCP server list for a launch: each server's agent and workspace switches, and
 // the servers a new session gets. Read only, so a launch never writes the list.
-import { macLocalBuild } from '../startup/mac-local-build'
+import { isolatedDesktop } from '../startup/mac-local-build'
 import { macLocalToolRefusal } from './mac-local-tools'
 import { createHash } from 'node:crypto'
 import { lstat, stat } from 'node:fs/promises'
@@ -185,7 +185,7 @@ async function launchEntries(
   const snapshot = await read(folder)
   const all = botToolEntries(snapshot)
   const on = all.filter(({ extras }) => isOnForLaunch(extras, agent, workspace))
-  if (macLocalBuild) {
+  if (isolatedDesktop) {
     const refusals = await Promise.all(on.map(macLocalToolRefusal))
     return { snapshot, all, on: on.filter((_, i) => !refusals[i]) }
   }

@@ -74,6 +74,16 @@ export function useRightSidebarActivityItems({
   const isBot = bot !== null
   const group = useBotGroupForWorkspace(isFolderWorkspace ? physicalActiveWorktreeId : null)
   const isGroupHome = group !== null
+  const isPureResearchWorkspace = isFolder && !isBot && !isGroupHome && !hasMultiRepoGitMembers
+  const showDevTools = useAppStore(
+    (s) =>
+      s.rightSidebarRouteRequestId > 0 &&
+      (s.rightSidebarTab === 'explorer' ||
+        s.rightSidebarTab === 'source-control' ||
+        s.rightSidebarTab === 'checks' ||
+        s.rightSidebarTab === 'workspaces' ||
+        s.rightSidebarTab === 'pr-checks')
+  )
   const groupMembers = useBotGroupMembers(group)
   const now = useBotNow(bot)
   const { needs } = now
@@ -166,7 +176,9 @@ export function useRightSidebarActivityItems({
           hasRemoteHost,
           isBot,
           isGroupHome,
-          hasChatWorkers
+          hasChatWorkers,
+          isPureResearchWorkspace,
+          showDevTools
         }),
         (item) => activityItemStatus(item, checksStatus)
       ),
@@ -178,6 +190,8 @@ export function useRightSidebarActivityItems({
       isBot,
       isGroupHome,
       hasChatWorkers,
+      isPureResearchWorkspace,
+      showDevTools,
       checksStatus
     ]
   )

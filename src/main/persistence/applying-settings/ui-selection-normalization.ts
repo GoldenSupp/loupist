@@ -72,6 +72,8 @@ export function normalizeProjectOrderBy(
 
 export function normalizeRightSidebarTab(tab: unknown): PersistedState['ui']['rightSidebarTab'] {
   if (
+    tab === 'source-details' ||
+    tab === 'watchlist' ||
     tab === 'explorer' ||
     tab === 'search' ||
     tab === 'vault' ||

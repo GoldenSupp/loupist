@@ -311,6 +311,7 @@
 2 src/main/orcad/serve-startup/orcad-cli-launcher.ts
 1 src/main/orcad/serve-startup/orcad-command-arguments.ts
 5 src/main/persistence/atomic-snapshot-writer.ts
+1 src/main/persistence/loading-store/profile-loading/initial-home-workspace.ts # one-shot startup: creates default My Research workspace dir on new profile init
 5 src/main/persistence/loading-store/user-data-path.ts
 4 src/main/persistence/migrating-orcad-catalog/blob-transfer/orcad-migration-blob-installers.ts
 3 src/main/persistence/migrating-orcad-catalog/blob-transfer/orcad-migration-blob-staging.ts
@@ -451,6 +452,7 @@
 1 src/main/startup/linux-runtime/linux-rttime-limit.ts
 2 src/main/startup/network-compatibility/http1-compatibility-marker.ts
 5 src/main/startup/network-compatibility/http1-compatibility-profile-state.ts
+1 src/main/startup/profile-startup/dev-profile-home.ts # one-shot startup: creates isolated dev profile home dir before app.setPath('home')
 2 src/main/startup/profile-startup/profile-state-recovery-preflight.ts
 4 src/main/startup/quit/appimage-mount-exit.ts # moved from appimage-crashpad-handler-exit.ts (net 0); Node exit hook requires sync /proc & mount stat reads (#18200)
 5 src/main/startup/windows-install-permissions/windows-install-dir-acl-poison-marker.ts

@@ -1,0 +1,191 @@
+import {
+  knowledgeViews,
+  viewEntity,
+  type InvestmentScope,
+  type InvestmentView
+} from './investment-state'
+
+export type WorkspaceObjectKind =
+  | 'chart'
+  | 'world'
+  | 'knowledge'
+  | 'portfolio'
+  | 'watchlist'
+  | 'lens'
+  | 'custom'
+  | 'setup'
+
+export type WorkspaceObjectRef = {
+  kind: WorkspaceObjectKind
+  objectId: string
+  revision?: string
+  label?: string
+  viewId?: string
+  sampleId?: string
+}
+
+export type ParsedInvestmentEntity = {
+  host: string
+  ownerKind: 'project' | 'bot'
+  owner: string
+  instance?: string
+  ref: WorkspaceObjectRef
+  legacyView?: InvestmentView
+}
+
+const SINGLETON_TO_LEGACY_VIEW: Partial<Record<WorkspaceObjectKind, InvestmentView>> = {
+  setup: 'setup',
+  watchlist: 'watch',
+  portfolio: 'portfolio',
+  world: 'world',
+  lens: 'lens',
+  custom: 'custom'
+}
+
+function legacyViewToObjectKind(view: InvestmentView): WorkspaceObjectKind {
+  return view === 'watch' ? 'watchlist' : view
+}
+
+function isDefaultSingletonRef(ref: WorkspaceObjectRef): InvestmentView | null {
+  const legacy = SINGLETON_TO_LEGACY_VIEW[ref.kind]
+  if (!legacy) {
+    return null
+  }
+  const matchesSingletonId =
+    ref.objectId === ref.kind || (ref.kind === 'watchlist' && ref.objectId === 'watch')
+  if (!matchesSingletonId || ref.revision || ref.viewId || ref.sampleId) {
+    return null
+  }
+  return legacy
+}
+
+/** Encodes a workspace object ref into a tab entityId while preserving legacy singleton routes. */
+export function objectEntityId(scope: InvestmentScope, ref: WorkspaceObjectRef): string {
+  const legacy = isDefaultSingletonRef(ref)
+  if (legacy) {
+    return viewEntity(scope, legacy)
+  }
+  // Never serialize private file paths, excerpts, or holdings into layout identity.
+  return JSON.stringify([
+    'investment-v2',
+    scope.host,
+    scope.kind,
+    scope.owner,
+    scope.instance ?? null,
+    ref.kind,
+    ref.objectId,
+    ref.revision ?? '',
+    ref.viewId ?? '',
+    ref.sampleId ?? ''
+  ])
+}
+
+const ALL_LEGACY_VIEWS: readonly InvestmentView[] = [
+  'setup',
+  'watch',
+  'portfolio',
+  ...knowledgeViews
+]
+
+const KIND_BY_NAME: Record<string, WorkspaceObjectKind> = {
+  chart: 'chart',
+  world: 'world',
+  knowledge: 'knowledge',
+  portfolio: 'portfolio',
+  watchlist: 'watchlist',
+  lens: 'lens',
+  custom: 'custom',
+  setup: 'setup'
+}
+
+function asLegacyView(value: unknown): InvestmentView | null {
+  return typeof value === 'string'
+    ? (ALL_LEGACY_VIEWS.find((candidate) => candidate === value) ?? null)
+    : null
+}
+
+function asObjectKind(value: unknown): WorkspaceObjectKind | null {
+  return typeof value === 'string' && Object.hasOwn(KIND_BY_NAME, value)
+    ? KIND_BY_NAME[value]
+    : null
+}
+
+/** Parses legacy `investment` and versioned `investment-v2` tab entityIds. */
+export function parseInvestmentEntityId(entityId: string): ParsedInvestmentEntity | null {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(entityId)
+  } catch {
+    return null
+  }
+  if (!Array.isArray(parsed)) {
+    return null
+  }
+  if (parsed[0] === 'investment' && parsed.length === 6) {
+    const [, host, ownerKind, owner, instance, rawView] = parsed
+    const legacyView = asLegacyView(rawView)
+    if (
+      typeof host !== 'string' ||
+      (ownerKind !== 'project' && ownerKind !== 'bot') ||
+      typeof owner !== 'string' ||
+      (instance !== undefined && instance !== null && typeof instance !== 'string') ||
+      !legacyView
+    ) {
+      return null
+    }
+    const kind = legacyViewToObjectKind(legacyView)
+    return {
+      host,
+      ownerKind,
+      owner,
+      instance: instance ?? undefined,
+      ref: { kind, objectId: legacyView },
+      legacyView
+    }
+  }
+  if (parsed[0] === 'investment-v2' && parsed.length === 10) {
+    const [, host, ownerKind, owner, instance, kind, objectId, revision, viewId, sampleId] = parsed
+    const objectKind = asObjectKind(kind)
+    if (
+      typeof host !== 'string' ||
+      (ownerKind !== 'project' && ownerKind !== 'bot') ||
+      typeof owner !== 'string' ||
+      (instance !== null && typeof instance !== 'string') ||
+      !objectKind ||
+      typeof objectId !== 'string' ||
+      !objectId
+    ) {
+      return null
+    }
+    return {
+      host,
+      ownerKind,
+      owner,
+      instance: instance ?? undefined,
+      ref: {
+        kind: objectKind,
+        objectId,
+        ...(typeof revision === 'string' && revision ? { revision } : {}),
+        ...(typeof viewId === 'string' && viewId ? { viewId } : {}),
+        ...(typeof sampleId === 'string' && sampleId ? { sampleId } : {})
+      },
+      ...(SINGLETON_TO_LEGACY_VIEW[objectKind]
+        ? { legacyView: SINGLETON_TO_LEGACY_VIEW[objectKind] }
+        : {})
+    }
+  }
+  return null
+}
+
+export function matchesScopeEntityId(scope: InvestmentScope, entityId: string): boolean {
+  const parsed = parseInvestmentEntityId(entityId)
+  if (!parsed) {
+    return false
+  }
+  return (
+    parsed.host === scope.host &&
+    parsed.ownerKind === scope.kind &&
+    parsed.owner === scope.owner &&
+    (parsed.instance ?? undefined) === (scope.instance ?? undefined)
+  )
+}

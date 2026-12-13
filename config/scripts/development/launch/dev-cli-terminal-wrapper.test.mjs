@@ -35,6 +35,7 @@ const fixtureCli = `
     pin: env.LOUPIST_AIE_USER_DATA_PATH,
     command: env.ORCA_CLI_COMMAND,
     remote: env.ORCA_ENVIRONMENT,
+    runtimeSocket: env.ORCA_RUNTIME_SOCKET,
     pairing: env.ORCA_PAIRING_CODE,
     open: env.LOUPIST_AIE_OPEN_COMMAND
   }))
@@ -190,6 +191,7 @@ describe('dev-cli-terminal-wrapper quoting and shim ownership', { timeout: 60_00
           ...homeEnv,
           PATH: `${path.dirname(nodeExecutable)}${path.delimiter}${process.env.PATH ?? '/usr/bin:/bin'}`,
           ORCA_ENVIRONMENT: 'remote',
+          ORCA_RUNTIME_SOCKET: '/tmp/stale-orca.sock',
           ORCA_PAIRING_CODE: 'stale',
           LOUPIST_AIE_OPEN_COMMAND: 'stale',
           EXPANDED: 'SHOULD_NOT_EXPAND'

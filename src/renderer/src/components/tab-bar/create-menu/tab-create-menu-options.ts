@@ -13,6 +13,11 @@ export type TabCreateMenuOptionKind =
   | 'new-terminal-shell'
   | 'open-markdown'
   | 'new-plugin-file'
+  | 'open-chart'
+  | 'open-world'
+  | 'open-knowledge'
+  | 'open-portfolio'
+  | 'open-watchlist'
 
 /** A plugin's new-file type, as the + menu offers it. */
 export type TabCreateMenuPluginNewFile = {
@@ -159,6 +164,63 @@ export function buildTabCreateMenuOptions(
       ]
     })
   }
+
+  options.push(
+    {
+      id: 'open-chart',
+      kind: 'open-chart',
+      label: t('investment.tree.openChart', 'Open Chart'),
+      keywords: [
+        t('investment.kw.chart', 'chart'),
+        t('investment.kw.ticker', 'ticker'),
+        t('investment.kw.csv', 'csv'),
+        t('investment.kw.price', 'price'),
+        t('investment.kw.luma', 'luma')
+      ]
+    },
+    {
+      id: 'open-world',
+      kind: 'open-world',
+      label: t('investment.worldLabel', 'World'),
+      keywords: [
+        t('investment.kw.world', 'world'),
+        t('investment.kw.graph', 'graph'),
+        t('investment.kw.events', 'events'),
+        t('investment.kw.thesis', 'thesis')
+      ]
+    },
+    {
+      id: 'open-knowledge',
+      kind: 'open-knowledge',
+      label: t('investment.knowledge', 'Knowledge'),
+      keywords: [
+        t('investment.kw.knowledge', 'knowledge'),
+        t('investment.kw.notes', 'notes'),
+        t('investment.kw.obsidian', 'obsidian'),
+        t('investment.kw.lens', 'lens')
+      ]
+    },
+    {
+      id: 'open-portfolio',
+      kind: 'open-portfolio',
+      label: t('investment.portfolio', 'Portfolio'),
+      keywords: [
+        t('investment.kw.portfolio', 'portfolio'),
+        t('investment.kw.holdings', 'holdings'),
+        t('investment.kw.positions', 'positions')
+      ]
+    },
+    {
+      id: 'open-watchlist',
+      kind: 'open-watchlist',
+      label: t('investment.watch', 'Watchlist'),
+      keywords: [
+        t('investment.kw.watchlist', 'watchlist'),
+        t('investment.kw.watch', 'watch'),
+        t('investment.kw.symbols', 'symbols')
+      ]
+    }
+  )
 
   if (context.hasSimulator) {
     const label = context.simulatorIsGoTo

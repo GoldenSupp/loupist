@@ -1,9 +1,10 @@
 import { shallow } from 'zustand/shallow'
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useCallback, useRef, useState } from 'react'
-import { FilePlus, Globe, Smartphone, TerminalSquare, X } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
 import { useAppStore } from '../../../store/index'
+import { FilePlus, Globe, Smartphone, TerminalSquare, X } from 'lucide-react'
+import { getSplitPaneResearchActions } from '@/components/investment/split-pane-research-actions'
+import type { LucideIcon } from 'lucide-react'
 import { useOptionalShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
 import { isImeCompositionKeyDown } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { useTranslate } from '@/i18n/use-translate'
@@ -113,6 +114,7 @@ export function SplitPaneLanding({
   }
 
   const actions: LandingAction[] = [
+    ...getSplitPaneResearchActions(groupId, t),
     {
       id: 'terminal',
       icon: TerminalSquare,
