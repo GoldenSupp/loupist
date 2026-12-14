@@ -110,6 +110,29 @@ export const KnowledgeParams = lazyZodSchema(() => {
     z.strictObject({ ...base, action: z.literal('sources') }),
     z.strictObject({
       ...base,
+      action: z.literal('ingest'),
+      input: z
+        .string()
+        .min(1)
+        .max(1048576)
+        .refine((s) => s.isWellFormed() && new TextEncoder().encode(s).length <= 1048576),
+      source: id.optional()
+    }),
+    z.strictObject({
+      ...base,
+      action: z.literal('setRank'),
+      source: id,
+      rank: z.union([z.literal(15), z.literal(30), z.literal(40)])
+    }),
+    z.strictObject({ ...base, action: z.enum(['previewImport', 'discardImport']), ref: z.uuid() }),
+    z.strictObject({
+      ...base,
+      action: z.literal('approveImport'),
+      ref: z.uuid(),
+      review: z.string().regex(/^[0-9a-f]{64}$/)
+    }),
+    z.strictObject({
+      ...base,
       action: z.literal('connect'),
       preset: z.enum(['markdown', 'obsidian', 'obsidian-mcp', 'neo4j', 'rag', 'notion', 'mcp'])
     }),

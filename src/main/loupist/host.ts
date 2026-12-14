@@ -1,9 +1,10 @@
 import { desktopPrograms } from './desktop-programs'
 import { randomUUID } from 'node:crypto'
-import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import {
   control,
   focused,
+  sourceActions,
   notify,
   confirmSharing,
   needsFocus,
@@ -17,7 +18,7 @@ import {
 } from '../../shared/rpc-contract/loupist-params'
 import type { Domain, Access as GrantStatus } from '../../shared/loupist/bridge'
 import { registerDesktopAssets } from '../aie/desktop-assets'
-import { requireThat } from '../aie/contract'
+import { key, requireThat } from '../aie/contract'
 import { workspaceKnowledgeClient } from '../aie/desktop-knowledge-graph'
 import type { mainProcessState } from '../startup/main-process-state'
 import type { RpcContext } from '../runtime/rpc/core'
@@ -55,7 +56,13 @@ function bind(
     let reader: ReturnType<typeof desktopReader> | undefined
     let setup: string | undefined
     const changed = (domain: Domain, revoked = false) => notify({ workspace, domain, revoked })
-    const hub = knowledgeHub(storage, scope, workspace, () => changed('knowledge'))
+    const hub = knowledgeHub(
+      storage,
+      scope,
+      workspace,
+      () => changed('knowledge'),
+      key('chart', project, workspace)
+    )
     const research = builtin(
       storage,
       scope,
@@ -80,6 +87,7 @@ function bind(
       grants.get(domain)?.abort()
       grants.delete(domain)
       if (domain === 'knowledge') {
+        hub.clear()
         reader = undefined
       }
       changed(domain, true)
@@ -92,16 +100,8 @@ function bind(
     ) {
       return hub.run(req, live, lifetime, {
         native: !!workspaceKnowledgeClient(),
+        ...sourceActions(editor, desktop, live),
         list: async () => (await sessionMcpServerList()).servers,
-        pick: desktop
-          ? async () => {
-              const result = await dialog.showOpenDialog(focused(), {
-                properties: ['openDirectory'],
-                title: 'Connect a read-only Markdown folder'
-              })
-              return result.canceled ? undefined : result.filePaths[0]
-            }
-          : undefined,
         setup: async () => {
           requireThat(req.action === 'connect', 'invalid_request')
           setup = req.preset

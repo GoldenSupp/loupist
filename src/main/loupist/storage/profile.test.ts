@@ -1,3 +1,4 @@
+import { knowledgeHub } from '../knowledge/hub'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { unlinkSync } from 'node:fs'
@@ -21,7 +22,11 @@ import { getActiveRpcCaller, runWithActiveRpcCaller } from '../../runtime/rpc/ca
 import { ChartStore } from '../../aie/chart-store'
 import { portfolio } from '../portfolio/books'
 import { pinScript, supervise, verifyScript } from '../portfolio/feed'
-import { PortfolioParams, portfolioFrame } from '../../../shared/rpc-contract/loupist-params'
+import {
+  KnowledgeParams,
+  PortfolioParams,
+  portfolioFrame
+} from '../../../shared/rpc-contract/loupist-params'
 import { runSaved } from '../../aie/portfolio/saved-store'
 import { readSettings, changeSettings } from '../../aie/view-settings/store'
 
@@ -677,6 +682,58 @@ it('imports a WAL chart with its live tail, exact citation and private records o
     expect(await runSaved(directory, { scope }, live)).toEqual(prior)
   } finally {
     chart.close()
+    await retireStorage(directory)
+  }
+})
+
+it('keeps connector rank local to the workspace and rejects attribution from CLI callers', async () => {
+  const directory = await mkdtemp(join(root, 'rank-'))
+  const source = 'mcp:sample'
+  const server = {
+    id: 'sample',
+    name: 'Sample',
+    transport: 'http' as const,
+    detail: '',
+    remote: false,
+    sharedProcess: false,
+    agentsOff: [],
+    workspaces: { later: true, on: [], off: [] }
+  }
+  const ports = {
+    list: async () => [server],
+    native: true,
+    setup: async () => {},
+    builtin: async () => {},
+    process: async () => {
+      throw new Error('unexpected processing')
+    }
+  }
+  const request = (action: string, params: object = {}, desktop = true, workspace = scope) => {
+    const hub = knowledgeHub(open(directory), workspace, workspace, notify, scope)
+    return hub.run(
+      KnowledgeParams.parse({ selector, requestId: randomUUID(), action, ...params }),
+      live,
+      auth.signal,
+      { ...ports, pick: desktop ? async () => undefined : undefined }
+    )
+  }
+  try {
+    await expect(request('setRank', { source, rank: 40 }, false)).rejects.toThrow(
+      'desktop_required'
+    )
+    await expect(request('ingest', { input: '{}', source }, false)).rejects.toThrow(
+      'desktop_required'
+    )
+    expect(() => request('setRank', { source, rank: 50 })).toThrow()
+    await request('setRank', { source, rank: 40 })
+    await retireStorage(directory)
+    await expect(request('sources')).resolves.toMatchObject({
+      sources: [{ id: 'builtin' }, { id: source, rank: 40 }]
+    })
+    await expect(request('sources', {}, true, 'c'.repeat(64))).resolves.toMatchObject({
+      sources: [{ id: 'builtin' }, { id: source, rank: 30 }]
+    })
+  } finally {
     await retireStorage(directory)
   }
 })

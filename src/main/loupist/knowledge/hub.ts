@@ -1,3 +1,5 @@
+import type { ConnectorRank, ImportPreview, StructuredInput } from '../../../shared/loupist/import'
+import { importQueue } from './ingest'
 import { fence } from './disclosure'
 import { requireThat } from '../../aie/contract'
 import type { StorageClient } from '../storage/client'
@@ -10,8 +12,10 @@ export function knowledgeHub(
   storage: StorageClient,
   scope: string,
   workspace: string,
-  notify: () => void
+  notify: () => void,
+  chartScope: string
 ) {
+  const imports = importQueue(storage, chartScope, notify)
   const record = { family: 'sources' as const, scope }
   const revoked = new Set<string>()
   const pending = new Map<string, Set<AbortController>>()
@@ -28,6 +32,7 @@ export function knowledgeHub(
     current: () => boolean,
     signal: AbortSignal,
     ports: {
+      process: (input: StructuredInput, review?: string) => Promise<ImportPreview>
       list: () => Promise<McpServer[]>
       native: boolean
       pick?: () => Promise<string | undefined>
@@ -37,7 +42,11 @@ export function knowledgeHub(
   ) {
     requireThat(!('authority' in request), 'invalid_request')
     const { body, version } = await storage.read(record, current)
-    const all: Mount[] = body ? JSON.parse(body.toString()) : []
+    const data: Mount[] | { mounts: Mount[]; ranks: Record<string, ConnectorRank> } = body
+      ? JSON.parse(body.toString())
+      : []
+    const { mounts: all, ranks }: { mounts: Mount[]; ranks: Record<string, ConnectorRank> } =
+      Array.isArray(data) ? { mounts: data, ranks: {} } : data
     const mounts = all.filter((m) => !revoked.has(m.id))
     const check = () => requireThat(current() && !signal.aborted, 'denied')
     check()
@@ -46,11 +55,40 @@ export function knowledgeHub(
       await storage.write(
         record,
         version,
-        Buffer.from(JSON.stringify(next.filter((m) => !revoked.has(m.id)))),
+        Buffer.from(JSON.stringify({ mounts: next.filter((m) => !revoked.has(m.id)), ranks })),
         current,
         { signal }
       )
       notify()
+    }
+    const rank = async (id: string) => {
+      const connected = sources(workspace, [], await ports.list()).find(
+        (s) => s.id === id && s.kind === 'mcp'
+      )
+      check()
+      requireThat(connected && connected.status !== 'unavailable', 'unknown_source')
+      return ranks[id] ?? 30
+    }
+    if (request.action === 'setRank') {
+      requireThat(ports.pick, 'desktop_required')
+      await rank(request.source)
+      ranks[request.source] = request.rank
+      await save(mounts)
+      return { status: 'saved' }
+    }
+    if (
+      request.action === 'ingest' ||
+      request.action === 'previewImport' ||
+      request.action === 'approveImport' ||
+      request.action === 'discardImport'
+    ) {
+      return imports.run(
+        request,
+        !!ports.pick,
+        rank,
+        ports.process,
+        () => current() && !signal.aborted
+      )
     }
     if (request.action === 'sources') {
       const servers = await ports.list().catch(() => [])
@@ -61,8 +99,15 @@ export function knowledgeHub(
           mounts.filter((m) => !revoked.has(m.id)),
           servers
         ).map((source) =>
-          !ports.pick && source.kind === 'mcp' ? { ...source, name: source.id } : source
+          source.kind === 'mcp'
+            ? {
+                ...source,
+                name: ports.pick ? source.name : source.id,
+                rank: ranks[source.id] ?? 30
+              }
+            : source
         ),
+        ...(ports.pick ? { imports: imports.list() } : {}),
         native: ports.native
       }
     }
@@ -166,5 +211,5 @@ export function knowledgeHub(
       }
     }
   }
-  return { run }
+  return { run, clear: imports.clear }
 }

@@ -80,56 +80,79 @@ impl Store {
         } else {
             crate::belief::Trust::paste()
         };
+        self.author_transaction(ctx, Some(expected), live, |s, _| {
+            s.retain_author(object, source, selection, &trust)
+        })
+    }
+}
+impl Session<'_> {
+    pub(crate) fn retain_author(
+        &self,
+        object: ObjectRef,
+        source: &str,
+        selection: Selection,
+        trust: &crate::belief::Trust,
+    ) -> Result<Pin> {
+        let s = self;
+        let ctx = s.ctx;
         let route = object.author_route(selection)?;
         if source.len() > MAX_SOURCE {
             return Err(Error::Invalid);
         }
         let selected = selection.select(source.as_bytes())?;
-        self.author_transaction(ctx, Some(expected), live, |s, _| {
-            let key = object.key(&ctx.scope.host_id)?;
-            let prior: bool = s.db.query_row(
-                "SELECT EXISTS(SELECT 1 FROM binding WHERE scope=? AND
+        let key = object.key(&ctx.scope.host_id)?;
+        let prior: bool = s.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM binding WHERE scope=? AND
                  (source=? OR route GLOB ?))",
-                params![s.scope, object.source_id, format!("world.{}.*", object.source_id)],
-                |row| row.get(0),
+            params![
+                s.scope,
+                object.source_id,
+                format!("world.{}.*", object.source_id)
+            ],
+            |row| row.get(0),
+        )?;
+        let hash = digest(source.as_bytes());
+        // An existing or detached route is evidence of a prior attempt, never permission to repair.
+        if !prior {
+            s.db.execute(
+                "INSERT INTO binding (scope,route,generation,source) VALUES (?,?,1,?)",
+                params![s.scope, route, object.source_id],
             )?;
-            let hash = digest(source.as_bytes());
-            // An existing or detached route is evidence of a prior attempt, never permission to repair.
-            if !prior {
-                s.db.execute(
-                    "INSERT INTO binding (scope,route,generation,source) VALUES (?,?,1,?)",
-                    params![s.scope, route, object.source_id],
-                )?;
-                s.db.execute(
-                    "INSERT INTO route_access (scope,route,viewer,generation,scope_epoch,epoch,enabled)
+            s.db.execute(
+                "INSERT INTO route_access (scope,route,viewer,generation,scope_epoch,epoch,enabled)
                      VALUES (?,?,?,1,?,1,1)",
-                    params![s.scope, route, ctx.viewer_id, s.epoch],
-                )?;
-                if s.db.execute(
-                    "INSERT INTO passage (object_key,digest,payload,origin_taint_json) VALUES (?,?,?,?)
+                params![s.scope, route, ctx.viewer_id, s.epoch],
+            )?;
+            if s.db.execute(
+                    "INSERT INTO passage (object_key,digest,payload,origin_taint_json,authority_rank) VALUES (?,?,?,?,?)
                      ON CONFLICT(object_key) DO NOTHING",
-                    params![key, hash, source.as_bytes(), crate::json(&trust.origins)?],
+                    params![key, hash, source.as_bytes(), crate::json(&trust.origins)?,trust.rank as u8],
                 )? != 1 {
                     return Err(Error::Unavailable);
                 }
-                s.db.execute(
-                    "INSERT INTO acquisition (scope,route,viewer,epoch,object_key) VALUES (?,?,?,1,?)",
-                    params![s.scope, route, ctx.viewer_id, key],
-                )?;
-            }
-            if restricted && !s.trust(&object)?.origins.contains(&crate::belief::TaintClass::CustomConnection) {
-                return Err(Error::Denied);
-            }
-            let (binding, grant_epoch) = s.route(&route, &object.source_id)?;
-            let pin = Pin {
-                object, route_id: route, binding, grant_epoch, digest: hash, selection,
-                selected_digest: digest(selected.as_bytes()),
-            };
-            s.verify_author_pin(&pin)?;
-            Ok(pin)
-        })
+            s.db.execute(
+                "INSERT INTO acquisition (scope,route,viewer,epoch,object_key) VALUES (?,?,?,1,?)",
+                params![s.scope, route, ctx.viewer_id, key],
+            )?;
+        }
+        if &s.trust(&object)? != trust {
+            return Err(Error::Denied);
+        }
+        let (binding, grant_epoch) = s.route(&route, &object.source_id)?;
+        let pin = Pin {
+            object,
+            route_id: route,
+            binding,
+            grant_epoch,
+            digest: hash,
+            selection,
+            selected_digest: digest(selected.as_bytes()),
+        };
+        s.verify_author_pin(&pin)?;
+        Ok(pin)
     }
-
+}
+impl Store {
     pub(crate) fn author_transaction<T>(
         &mut self,
         ctx: &Context,

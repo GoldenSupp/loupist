@@ -92,6 +92,7 @@ export const workspaceCommands = [
   command('portfolio discard', [], 'proposal-id'),
   command('portfolio undo', ['book', 'expected-revision']),
   command('knowledge sources'),
+  command('knowledge ingest', [], undefined, true),
   command('knowledge connect', ['preset']),
   command('knowledge disconnect', ['source']),
   command('knowledge browse', ['source', 'cursor']),

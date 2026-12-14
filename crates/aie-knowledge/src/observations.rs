@@ -19,7 +19,7 @@ pub struct Decimal {
 }
 
 impl Decimal {
-    fn validate(&self) -> Result<()> {
+    pub(crate) fn validate(&self) -> Result<()> {
         let unsigned = self.value.strip_prefix('-').unwrap_or(&self.value);
         let (integer, fraction) = match unsigned.split_once('.') {
             Some((_, "")) => return Err(Error::Invalid),

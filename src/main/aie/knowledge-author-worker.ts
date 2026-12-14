@@ -57,11 +57,18 @@ export async function authorTurn(
               value.purpose !== 'processing' &&
               (operation.kind === 'page' ||
                 operation.kind === 'import' ||
-                (value.purpose === 'editor' &&
-                  edit &&
-                  (operation.kind === 'reserve'
-                    ? edit.op === 'save' && operation.requestId === edit.requestId
-                    : same(operation.change.edit, JSON.parse(JSON.stringify(edit)))))),
+                (operation.kind === 'structured'
+                  ? value.purpose === 'editor' &&
+                    !!value.structured &&
+                    same(operation.input, value.structured.input) &&
+                    (!operation.approval ||
+                      (!!value.structured.review &&
+                        operation.approval.review === value.structured.review))
+                  : value.purpose === 'editor' &&
+                    edit &&
+                    (operation.kind === 'reserve'
+                      ? edit.op === 'save' && operation.requestId === edit.requestId
+                      : same(operation.change.edit, JSON.parse(JSON.stringify(edit)))))),
             'denied'
           )
         } else {

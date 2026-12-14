@@ -1,3 +1,5 @@
+import { importPreview } from '../../../shared/loupist/import'
+import { reviewedChanges } from './structured'
 import { createHash } from 'node:crypto'
 import { isDeepStrictEqual as same } from 'node:util'
 import { isMainThread } from 'node:worker_threads'
@@ -186,6 +188,18 @@ export async function execute(turn: AuthorTurn): Promise<AuthorResult> {
   verify()
   if (purpose === 'graph') {
     return { revisions: [], origins, ...history.publication(turn, config) }
+  }
+  if (value.structured) {
+    requireThat(purpose === 'editor' && !edit && !approvalInput && scope.view === 'world', 'denied')
+    const { input, review } = value.structured
+    const operation = { kind: 'structured' as const, generation, input }
+    const preview = importPreview.parse(journal(operation))
+    if (review !== undefined) {
+      requireThat(review === preview.review && preview.batch.figures.length > 0, 'stale')
+      const changes = reviewedChanges(input, preview, author, destination, history)
+      commit({ ...operation, approval: { review, changes } })
+    }
+    return { revisions: [], preview }
   }
   let receipt: AuthorResult['receipt']
   if (edit) {

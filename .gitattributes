@@ -11,6 +11,8 @@
 *.ts text eol=lf
 *.tsx text eol=lf
 *.html text eol=lf
+# The offline issuer pack is verified against a SHA-256 digest.
+/crates/aie-knowledge/data/global_issuers.v1.json* linguist-generated=true text eol=lf
 # Bundled plugin trees are byte-hashed; CRLF checkout would break the pinned hash.
 /resources/plugins/** text eol=lf
 # Keep patch diffs stable; pnpm hashes them with LF normalization.

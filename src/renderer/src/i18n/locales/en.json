@@ -1,5 +1,26 @@
 {
   "investment": {
+    "import": {
+      "bytes": "{{size}} bytes",
+      "digest": "SHA-256 digest",
+      "scale": "{{value}} × 10",
+      "export": "Import MCP file",
+      "file": "Import CSV or JSON",
+      "authority": "Source authority",
+      "low": "Low secondary",
+      "standard": "Standard connector",
+      "verified": "Verified dataset",
+      "restricted": "Restricted origin retained",
+      "chart": "New chart",
+      "ambiguous": "Check the issuer or listing",
+      "incomplete": "Preview only. Check the subject, period, number and units before importing again.",
+      "conflict": "Conflicting value",
+      "review": "Review import",
+      "unverified": "Unverified input",
+      "preview": "Preview",
+      "approveChart": "Create chart",
+      "approveWorld": "Approve World import"
+    },
     "programs": {
       "scheduleExample": "*/5 * * * * or 5m",
       "commandExample": "Example · python3",

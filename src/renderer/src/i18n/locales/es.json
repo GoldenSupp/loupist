@@ -1,4 +1,27 @@
 {
+  "investment": {
+    "import": {
+      "bytes": "{{size}} bytes",
+      "digest": "Resumen SHA-256",
+      "scale": "{{value}} × 10",
+      "export": "Importar archivo MCP",
+      "file": "Importar CSV o JSON",
+      "authority": "Fiabilidad de la fuente",
+      "low": "Secundaria baja",
+      "standard": "Conector estándar",
+      "verified": "Datos verificados",
+      "restricted": "Se mantiene la restricción de origen",
+      "chart": "Nuevo gráfico",
+      "ambiguous": "Revisa el emisor o la cotización",
+      "incomplete": "Solo vista previa. Revisa la entidad, el período, la cifra y las unidades antes de volver a importar.",
+      "conflict": "Valor en conflicto",
+      "review": "Revisar importación",
+      "unverified": "Entrada sin verificar",
+      "preview": "Vista previa",
+      "approveChart": "Crear gráfico",
+      "approveWorld": "Aprobar importación a World"
+    }
+  },
   "agentLaunch": {
     "connectSsh": "Conéctate al host SSH de este espacio de trabajo e inténtalo de nuevo.",
     "sshUnavailable": "El inicio en terminal no está disponible en este host SSH. Abre un terminal en el espacio de trabajo e inicia el agente allí.",

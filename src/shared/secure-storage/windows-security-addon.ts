@@ -188,7 +188,7 @@ function prepare(raw: RawWindowsSecurityBinding): WindowsSecurity {
     userSid: raw.currentUserSid(),
     addon: {
       pinPath: (path, directory, readOnly) => {
-        if (!raw.pinPath) {
+        if (!raw.pinPath || raw.hasNativeExport?.('pinPath') === false) {
           throw new Error('Windows path protection unavailable')
         }
         return raw.pinPath(toNamespacedPath(path), directory, readOnly)

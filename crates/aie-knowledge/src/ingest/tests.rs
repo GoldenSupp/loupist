@@ -1,0 +1,159 @@
+use super::*;
+
+const HEADER: &str = "symbol,period,metric,unit,currency,basis,scope,lang,scale,value\r\n";
+fn batch(s: &str) -> Batch {
+    prepare(s, &Trust::custom(Some(40)).unwrap()).unwrap()
+}
+
+#[test]
+fn exact_across_formats() {
+    let mut csv = HEADER.to_string();
+    let mut json = String::from(
+        r#"{"entity":"삼성전자","date":"2024-02-29","currency":"KRW","unit":"통화","scope":"group","basis":"reported","scale":"억","lang":"ko","a~/b":["#,
+    );
+    for i in 0..200 {
+        csv.push_str(&format!(
+            "005930,2024-Q1,매출액,통화,KRW,reported,group,ko,억,\"{i}.010\"\r\n"
+        ));
+        if i != 0 {
+            json.push(',')
+        }
+        json.push_str(&format!(r#"{{"metric":"매출액","value":{i}.010}}"#));
+    }
+    json.push_str("]}");
+    for raw in [csv, json] {
+        let start = std::time::Instant::now();
+        let result = batch(&raw);
+        eprintln!("200 rows ({}) {:?}", &raw[..1], start.elapsed());
+        assert_eq!(result.figures.len(), 200);
+        for (i, f) in result.figures.iter().enumerate() {
+            assert_eq!(&raw[f.start..f.end], format!("{i}.010"));
+            assert_eq!(f.observation.measurement.metric, "revenue");
+            if raw.starts_with('{') {
+                assert_eq!(f.pointer, format!("/a~0~1b/{i}/value"))
+            } else {
+                assert_eq!(f.row, i + 2)
+            }
+        }
+        assert_eq!(result.figures[199].observation.value.value, "19901000000");
+    }
+}
+#[test]
+fn ambiguous_inputs_never_publish() {
+    for s in [
+        r#"{"x":[{"a":1,"\u0061":2}]}"#,
+        "x,y;y\n1,2",
+        "x,x\n1,2",
+        "x,y\n1,\"2",
+    ] {
+        assert!(prepare(s, &Trust::paste()).is_err(), "{s}")
+    }
+    let data = format!(
+        r#"{{"symbol":"GOOG","currency":"USD","results":[{}]}}"#,
+        vec![r#"{"nested":{"unclassified":3}}"#; 25].join(",")
+    );
+    let result = batch(&data);
+    assert_eq!(result.blocks.len(), 2);
+    for item in ["GOOG", "USD", "/results/24/nested"] {
+        assert!(result.blocks[1].contains(item))
+    }
+    assert!(
+        batch("symbol,date,open,high,low,close,volume\nTM,2024-01-02,1,3,1,2,50")
+            .chart
+            .is_some()
+    );
+    for v in ["1e6", "1.3%", "3.4.5", "-", "0x10"] {
+        assert!(batch(&format!(
+            "{HEADER}GOOG,2024,revenue,USD,USD,GAAP,group,en,1,{v}"
+        ))
+        .figures
+        .is_empty())
+    }
+}
+#[test]
+fn incompatible_scales_and_definitions() {
+    use metrics::{metric, scale};
+    for (lang, label, token, power) in [
+        ("en", "Revenue", "billion", 9),
+        ("de", "Umsatz", "Billion", 12),
+        ("es", "Ingresos", "billón", 12),
+        ("fr", "Chiffre d’affaires", "milliard", 9),
+        ("ko", "매출액", "억", 8),
+        ("ja", "売上高", "万", 4),
+        ("zh-Hant", "營業收入", "億", 8),
+        ("zh-Hans", "营业收入", "仟", 3),
+    ] {
+        assert_eq!(metric(lang, label).as_deref(), Some("revenue"));
+        assert_eq!(scale(lang, token), Some(power));
+    }
+    assert_eq!(
+        metric("ko", "조정 영업이익").unwrap(),
+        "adjusted:operating_income"
+    );
+    assert_eq!(metric("en", "Adjusted EBITDA").unwrap(), "adjusted:ebitda");
+    assert_eq!(metric("en", "Non-GAAP EPS").unwrap(), "non-gaap:eps");
+}
+#[test]
+fn never_coalesce_siblings() {
+    for (a, b) in [
+        ("005930", "005935"),
+        ("GOOG", "GOOGL"),
+        ("BRK.A", "BRK.B"),
+        ("VOW.DE", "VOW3.DE"),
+        ("7203.T", "TM"),
+        ("2330.TW", "TSM"),
+        ("9988.HK", "BABA"),
+    ] {
+        let find = |symbol: &str| {
+            batch(&format!(
+                "{HEADER}{symbol},2024,revenue,USD,USD,GAAP,group,en,1,42"
+            ))
+            .figures
+            .remove(0)
+            .subject
+        };
+        let (x, y) = (find(a), find(b));
+        assert_eq!(x.assets[0], y.assets[0]);
+        assert_ne!(x.asset_id, y.asset_id);
+        assert_ne!(x.assets[x.assets.len() - 2], y.assets[y.assets.len() - 2]);
+        if b == "TM" {
+            assert!(
+                matches!(&y.assets[2].1,crate::AssetKind::Security{underlying:Some(link),..} if link.security_id==x.assets[1].0)
+            )
+        }
+    }
+    for name in [
+        "Samsung",
+        "삼성",
+        "Mitsubishi",
+        "Alibaba",
+        "Tata",
+        "Siemens",
+        "SK",
+        "BYD",
+        "Reliance",
+        "Ping An",
+    ] {
+        let result=batch(&format!("entity,period,metric,unit,currency,basis,scope,value\n{name},2024,revenue,USD,USD,GAAP,group,1"));
+        assert_eq!(result.identity_review, [name]);
+        assert!(result.figures.is_empty())
+    }
+}
+
+#[test]
+fn wide_rows_are_atomic_and_retain_the_raw_cell() {
+    let raw="entity,period,unit,currency,scope,basis,Revenue,Adjusted EBITDA\nToyota,2024,USD,USD,group,reported,1.00,-3";
+    let result = batch(raw);
+    assert_eq!(result.figures.len(), 2);
+    let f = &result.figures[0];
+    assert_eq!(f.label, "Adjusted EBITDA");
+    assert_eq!(&raw[f.start..f.end], "-3");
+    for bad in [
+        raw.replace("Revenue", "unknown"),
+        raw.replace("2024", "2024-Q5"),
+        raw.replace("1.00", "10e2"),
+        raw.replace("group", "unknown"),
+    ] {
+        assert!(batch(&bad).figures.is_empty())
+    }
+}

@@ -9,6 +9,7 @@ mod config;
 mod evidence;
 mod figi;
 mod identity_review;
+pub mod ingest;
 pub mod journal;
 mod local_assets;
 mod observations;

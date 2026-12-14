@@ -1,10 +1,17 @@
+import type { ConnectorRank, ImportTicket, ImportPreview } from './import'
 import type { Program, ProgramRequest, ProgramControl } from '../rpc-contract/program-params'
 import type { WorldRevision } from '../world-editor'
 import type { WorldProcessingState } from '../world-processing'
 import type { KnowledgeRequest, PortfolioRequest } from '../rpc-contract/loupist-params'
 import type { PortfolioSnapshot, PortfolioReceipt } from './portfolio'
 export type Domain = 'knowledge' | 'portfolio'
-export type Source = { id: string; kind: string; name: string; status: string }
+export type Source = {
+  rank?: ConnectorRank
+  id: string
+  kind: string
+  name: string
+  status: string
+}
 export type Notice = {
   workspace: string
   domain: Domain | 'programs'
@@ -37,7 +44,7 @@ export type Access = {
   pending: ResearchDraft[]
   error?: string
 }
-export type HubSnapshot = { sources: Source[]; native: boolean }
+export type HubSnapshot = { imports?: ImportTicket[]; sources: Source[]; native: boolean }
 export type NotePage = {
   hits: { objectId: string; location: string; revision: string; start: number; lineCount: number }[]
   cursor: number | null
@@ -48,6 +55,7 @@ export type WorkspaceApi = {
   programs(request: ProgramRequest | ProgramControl): Promise<Program[]>
   portfolio(request: PortfolioRequest & { action: 'list' }): Promise<PortfolioSnapshot>
   portfolio(request: PortfolioRequest): Promise<PortfolioSnapshot | PortfolioReceipt>
+  knowledge(request: KnowledgeRequest & { action: 'previewImport' }): Promise<ImportPreview>
   knowledge(request: KnowledgeRequest & { action: 'sources' }): Promise<HubSnapshot>
   knowledge(
     request: KnowledgeRequest & { action: 'world' | 'lens'; verb: 'list' }

@@ -293,3 +293,52 @@ fn interrupted_lens_cutover_rolls_back_then_replays_exactly_once() {
     store.remove_passage("local", &first.object).unwrap();
     assert!(store.journal(&ctx, (1, 1), read(), || true).is_err());
 }
+
+#[test]
+fn structured_approval_binds_input_rank_and_generation_and_rolls_back_every_pin() {
+    use crate::journal::{Approval, Journal, Operation, StructuredInput};
+    use serde_json::json;
+    let (dir, mut store, ctx) = fixture();
+    let request = |operation| Journal {
+        view: "world".into(),
+        destination: "e".repeat(64),
+        operation,
+    };
+    let run = |store: &mut Store, op| store.journal(&ctx, (1, 1), request(op), || true);
+    run(
+        &mut store,
+        Operation::Import {
+            source: String::new(),
+            digest: digest(b""),
+        },
+    )
+    .unwrap();
+    let prepare = |rank, approval| {
+        Operation::Structured{generation:1,input:StructuredInput{raw:"symbol,period,metric,value,unit,currency,scope,basis\nGOOG,2024,revenue,1,USD,USD,group,GAAP\nGOOG,2024,revenue,2,USD,USD,group,GAAP".into(),connector:Some("mcp:fixture".into()),rank:Some(rank)},approval}
+    };
+    let preview = run(&mut store, prepare(40, None)).unwrap();
+    assert_eq!(preview["conflicts"], json!(["contested", "contested"]));
+    let approve = |rank, last: &str| {
+        let change = |n: &str, value: &str| json!({"object":{"sourceId":n.repeat(64),"objectId":n.repeat(64),"revision":n.repeat(64),"representation":"text"},"author":"user","edit":{"requestId":n,"op":"save","reviewed":true,"available":true,"source":value,"start":0,"end":1,"from":"GOOG","title":"2024 · revenue","to":format!("{value} USD"),"relation":"revenue"}});
+        prepare(
+            rank,
+            Some(Approval {
+                review: preview["review"].as_str().unwrap().into(),
+                changes: vec![change("1", "1"), change("2", last)],
+            }),
+        )
+    };
+    assert_eq!(
+        run(&mut store, approve(30, "2")),
+        Err(Error::ReviewConflict)
+    );
+    assert_eq!(run(&mut store, approve(40, "3")), Err(Error::Divergent));
+    assert_eq!(counts(&dir), [0; 4]);
+    assert_eq!(run(&mut store, approve(40, "2")).unwrap(), 2);
+    assert_eq!(run(&mut store, approve(40, "2")), Err(Error::HeadConflict));
+    let db = Connection::open(dir.path().join("author.db")).unwrap();
+    for table in ["passage", "world_revision", "world_edge"] {
+        let count:i64=db.query_row(&format!("SELECT count(*) FROM {table} WHERE authority_rank=40 AND origin_taint_json='[\"custom_connection\"]'"),[],|r|r.get(0)).unwrap();
+        assert_eq!(count, 2);
+    }
+}

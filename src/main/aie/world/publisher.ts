@@ -40,7 +40,7 @@ export function invalidateWorldConfiguration(heads: Set<string>) {
 export async function authorized(context: WorldContext, input: AuthorCommand, signal: AbortSignal) {
   const { identity, scope, profileId, client, check } = context
   const value = freeze(structuredClone(input))
-  const writing = value.purpose === 'editor' && !!value.edit
+  const writing = value.purpose === 'editor' && (!!value.edit || !!value.structured?.review)
   const current = () => {
     signal.throwIfAborted()
     check()
@@ -65,6 +65,30 @@ export async function authorized(context: WorldContext, input: AuthorCommand, si
   const answer = await bound.author(value)
   requireThat(current(), 'denied')
   return answer
+}
+
+export async function importWorld(
+  context: WorldContext,
+  structured: NonNullable<Extract<AuthorCommand, { purpose: 'editor' | 'graph' }>['structured']>
+) {
+  return runDesktopKnowledge(async () => {
+    if (structured.review) {
+      withdraw('world')
+    }
+    try {
+      const answer = await authorized(
+        context,
+        { scope: context.scope, purpose: 'editor', structured },
+        context.signal
+      )
+      requireThat(answer.preview, 'unavailable')
+      return answer.preview
+    } finally {
+      if (structured.review) {
+        withdraw('world')
+      }
+    }
+  })
 }
 
 export async function inspectWorld(context: WorldContext) {

@@ -15,6 +15,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import { Badge } from '../ui/badge'
 import { Button } from '../ui/button'
+import { ConnectorControls, ImportFile, ImportReview } from './ImportReview'
 import { AccessControls, FolderNotes, useWorkspaceData } from './WorkspaceData'
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover'
 import type { InvestmentModel } from './investment-context'
@@ -181,6 +182,14 @@ export function KnowledgeSourcesPanel({
         </div>
       </div>
 
+      {data.workspace && (
+        <div className="space-y-2">
+          <ImportFile data={data} />
+          {data.hub?.imports?.map((ticket) => (
+            <ImportReview key={ticket.id} data={data} ticket={ticket} />
+          ))}
+        </div>
+      )}
       <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
         <div className="flex items-center justify-between gap-3 px-3.5 py-3 text-xs">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -211,9 +220,10 @@ export function KnowledgeSourcesPanel({
             ) : (
               <div
                 key={source.id}
-                className="flex items-center justify-between px-3.5 py-3 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-3 text-xs"
               >
                 <span className="truncate font-medium">{source.name}</span>
+                {source.kind === 'mcp' && <ConnectorControls source={source} data={data} />}
                 <Badge variant="secondary">{source.status}</Badge>
               </div>
             )

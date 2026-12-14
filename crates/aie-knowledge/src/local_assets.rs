@@ -244,40 +244,45 @@ impl Store {
         term: &str,
         at_us: i64,
     ) -> Result<Vec<AssetSubject>> {
-        self.transaction(ctx, Deferred, |s| {
-            s.private_user()?;
-            let mut found = BTreeMap::new();
-            for asset in s.asset_candidates(term, at_us)? {
-                found.insert(asset.asset_id.clone(), AssetSubject::Registered(asset));
-            }
-            let mut stmt = s.db.prepare(
-                "SELECT asset_id,kind,original FROM asset_record WHERE scope=? AND viewer=?
+        self.transaction(ctx, Deferred, |s| s.local_candidates(term, at_us))
+    }
+}
+impl Session<'_> {
+    pub(crate) fn local_candidates(&self, term: &str, at_us: i64) -> Result<Vec<AssetSubject>> {
+        let s = self;
+        let ctx = s.ctx;
+        s.private_user()?;
+        let mut found = BTreeMap::new();
+        for asset in s.asset_candidates(term, at_us)? {
+            found.insert(asset.asset_id.clone(), AssetSubject::Registered(asset));
+        }
+        let mut stmt = s.db.prepare(
+            "SELECT asset_id,kind,original FROM asset_record WHERE scope=? AND viewer=?
                  AND lookup_digest=? AND kind IN ('local','alias')",
-            )?;
-            let mut rows = stmt.query(params![s.scope, ctx.viewer_id, digest(term.as_bytes())])?;
-            while let Some(row) = rows.next()? {
-                let key: String = row.get(0)?;
-                if found.contains_key(&key) {
-                    continue;
-                }
-                let subject = match s.subject(&key, 0) {
-                    Ok(asset) if asset.valid_at(at_us) => asset,
+        )?;
+        let mut rows = stmt.query(params![s.scope, ctx.viewer_id, digest(term.as_bytes())])?;
+        while let Some(row) = rows.next()? {
+            let key: String = row.get(0)?;
+            if found.contains_key(&key) {
+                continue;
+            }
+            let subject = match s.subject(&key, 0) {
+                Ok(asset) if asset.valid_at(at_us) => asset,
+                Ok(_) | Err(Error::Denied | Error::Unavailable) => continue,
+                Err(e) => return Err(e),
+            };
+            if row.get::<_, String>(1)? == "alias" {
+                match s.shared_original::<AssetAlias>(&row.get::<_, String>(2)?) {
+                    Ok((a, _)) if a.matches(term, at_us) => (),
                     Ok(_) | Err(Error::Denied | Error::Unavailable) => continue,
                     Err(e) => return Err(e),
-                };
-                if row.get::<_, String>(1)? == "alias" {
-                    match s.shared_original::<AssetAlias>(&row.get::<_, String>(2)?) {
-                        Ok((a, _)) if a.matches(term, at_us) => (),
-                        Ok(_) | Err(Error::Denied | Error::Unavailable) => continue,
-                        Err(e) => return Err(e),
-                    }
-                } else if !matches!(&subject, AssetSubject::Local(a) if a.identity.name == term) {
-                    continue;
                 }
-                found.insert(key, subject);
+            } else if !matches!(&subject, AssetSubject::Local(a) if a.identity.name == term) {
+                continue;
             }
-            Ok(found.into_values().collect())
-        })
+            found.insert(key, subject);
+        }
+        Ok(found.into_values().collect())
     }
 }
 

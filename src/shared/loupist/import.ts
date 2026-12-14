@@ -1,0 +1,58 @@
+import { z } from 'zod'
+import { ChartBarSchema } from '../rpc-contract/chart-params'
+import { lazyZodSchema } from '../schema/lazy-zod-schema'
+
+export type ConnectorRank = 15 | 30 | 40
+export type StructuredInput = { raw: string; connector?: string; rank?: ConnectorRank }
+export type ImportTicket = { id: string; digest: string; connector?: string; bytes: number }
+
+export const importPreview = lazyZodSchema(() => {
+  const hash = z.string().regex(/^[0-9a-f]{64}$/)
+  const figure = z.object({
+    start: z.int().nonnegative(),
+    end: z.int().positive(),
+    row: z.int().positive(),
+    pointer: z.string(),
+    period: z.string(),
+    label: z.string(),
+    power: z.int().nonnegative(),
+    title: z.string(),
+    amount: z.string(),
+    rawValue: z.string(),
+    subject: z.object({
+      name: z.string(),
+      symbol: z.string().nullable(),
+      aliases: z.array(z.strictObject({ lang: z.string(), script: z.string(), name: z.string() }))
+    }),
+    observation: z.object({
+      measurement: z.object({
+        metric: z.string(),
+        unit: z.string(),
+        measurementScope: z.string(),
+        basis: z.string(),
+        denomination: z.union([z.literal('nonMonetary'), z.object({ currency: z.string() })])
+      }),
+      value: z.strictObject({ value: z.string(), scale: z.int().nonnegative() })
+    })
+  })
+  return z.strictObject({
+    review: hash,
+    conflicts: z.array(z.string().nullable()),
+    batch: z.strictObject({
+      digest: hash,
+      authorityRank: z.union([z.literal(10), z.literal(15), z.literal(30), z.literal(40)]),
+      originTaintJson: z.literal('["custom_connection"]'),
+      figures: z.array(figure).max(2048),
+      identityReview: z.array(z.string()),
+      blocks: z.array(z.string()),
+      chart: z
+        .strictObject({
+          symbol: z.string(),
+          bars: z.array(ChartBarSchema),
+          tf: z.enum(['1m', '1D'])
+        })
+        .nullable()
+    })
+  })
+})
+export type ImportPreview = z.infer<typeof importPreview>

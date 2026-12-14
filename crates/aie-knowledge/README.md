@@ -100,3 +100,18 @@ Capture one `FigiReview` original after the user approves the exact target, iden
 - The first `bind` expects revision zero. A `correct` replaces the entire active link, including its verification state. The string `"withdraw"` ends it. Each action names the expected predecessor and appends one successor. A fresh bind after withdrawal must name that withdrawal. Never treat a retry receipt as the current link.
 - `figi_history` resolves every revision through the inclusive recording cutoff. Each successor ends its predecessor's recorded interval. `figi_as_of` and `figi_candidates` first select the latest revision known by that cutoff, then check its evidence and effective interval. Missing validity remains unknown. An expired, inaccessible or withdrawn head never exposes an older binding. An independently evidenced correction remains readable if an earlier original disappears. Reverse lookup returns all authorized matches at the requested level, including duplicate local subjects. Check the returned evidence before use.
 - Use a fresh request ID for each private write. Exact retries under the same scope, viewer, caller key and access epoch recover the original result even after restart. Reusing an ID with changed inputs conflicts. Writes require current pins. Reads require current grants and acquisition of the same immutable bytes, including all target dependencies. Rebinding or removing a passage can withhold results.
+
+## Structured imports
+
+Use `loupist knowledge ingest --stdin --json` for UTF-8 CSV or JSON. The workspace holds up to eight pending inputs (1 MiB each) for 15 minutes in memory. CLI input is restricted at rank 10. Only the desktop can attribute a file to an enabled MCP connection. The chosen rank (15, 30 or 40) never removes the custom connection restriction. Check the original file and digest before approving retention.
+
+Use a comma delimiter, unique headers, a decimal point and no thousands separators. Supply a calendar `period` (year, YYYY-Q1 through YYYY-Q4 or YYYY-MM) or `date` (YYYY-MM-DD). Use one metric and value per row, or metric labels as columns with common dimensions. JSON arrays can inherit metadata from enclosing objects. For example
+
+```csv
+symbol,period,metric,value,unit,currency,scope,basis,lang,scale
+005930,2024-Q1,매출액,1.250,통화,KRW,group,reported,ko,억
+```
+
+A batch accepts up to 2,048 figures. The author worker replays the input against the current destination, generation, mappings and source rank. It commits the original once, with typed observations, asset candidates, byte selectors, row numbers, pointers and verified value pins in World revisions. These are imported witnesses. They do not authorize registering user-authored originals or merging catalog IDs. Unknown or ambiguous input stays in preview. Approved daily or minute price data creates a new chart.
+
+The independent metric and unit tables share the language order in `number_scales_units.v1.json`. The starter issuer pack uses only [Wikidata structured data under CC0](https://www.wikidata.org/wiki/Wikidata:Licensing), with issuer labels, P1278 and P414 statements qualified by P249. Class terms, currency and display suffixes are local conventions. Run `node crates/aie-knowledge/issuer-hints.mjs` to regenerate from the pinned revisions, or pass a directory of the corresponding Q-number JSON files. Review both output files. The loader checks the SHA-256 before use. Hints cover seven issuers and fourteen listings, without any guarantee of historical listing coverage.

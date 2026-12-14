@@ -11,6 +11,11 @@ use serde_json::{json, Value};
     deny_unknown_fields
 )]
 pub enum Operation {
+    Structured {
+        generation: i64,
+        input: StructuredInput,
+        approval: Option<Approval>,
+    },
     Page {
         after: i64,
         generation: Option<i64>,
@@ -29,6 +34,21 @@ pub enum Operation {
         change: Value,
         fingerprint: String,
     },
+}
+
+#[derive(Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct StructuredInput {
+    pub raw: String,
+    pub connector: Option<String>,
+    pub rank: Option<u8>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Approval {
+    pub review: String,
+    pub changes: Vec<Value>,
 }
 
 #[derive(Deserialize)]
@@ -163,7 +183,11 @@ fn transact(
                 {
                     return Err(Error::Storage);
                 }
-                let change: Value = serde_json::from_str(&body).map_err(|_| Error::Storage)?;
+                let mut change: Value = serde_json::from_str(&body).map_err(|_| Error::Storage)?;
+                if let Some(o) = change.as_object_mut() {
+                    o.remove("importSource");
+                    o.remove("figure");
+                }
                 if let Some(pin) = change.get("pin") {
                     s.verify_author_pin(&parse_pin(pin)?)?;
                 }
@@ -239,6 +263,83 @@ fn transact(
                 "INSERT INTO journal_import VALUES(?,?,?,?)",
                 params![d, hash, source.as_bytes(), seq],
             )?;
+        }
+        Operation::Structured {
+            generation: expected,
+            input,
+            approval,
+        } if generation == expected && view == "world" => {
+            let trust = match input.connector.as_deref() {
+                Some(id) if id.starts_with("mcp:") && id.len() > 4 => Trust::custom(input.rank)?,
+                None if input.rank.is_none() => Trust::restricted(),
+                _ => return Err(Error::Invalid),
+            };
+            let batch = crate::ingest::build(&input.raw, &trust, Some(s))?;
+            let conflicts = conflicts(s, d, &batch, &trust)?;
+            let review = crate::fingerprint(
+                "structured",
+                (d, head, generation, &input.connector, &batch, &conflicts),
+            )?;
+            let Some(approval) = approval else {
+                return Ok(json!({"review":review,"batch":batch,"conflicts":conflicts}));
+            };
+            if approval.review != review
+                || batch.figures.is_empty()
+                || approval.changes.len() != batch.figures.len()
+            {
+                return Err(Error::ReviewConflict);
+            }
+            for (i, (mut change, figure)) in
+                approval.changes.into_iter().zip(batch.figures).enumerate()
+            {
+                if !live() {
+                    return Err(Error::Denied);
+                }
+                let source = &input.raw[figure.start..figure.end];
+                let edit = &change["edit"];
+                if field(edit, "source")? != source
+                    || edit["start"] != 0
+                    || edit["end"] != source.len()
+                    || field(edit, "from")?
+                        != figure
+                            .subject
+                            .symbol
+                            .as_ref()
+                            .unwrap_or(&figure.subject.name)
+                    || field(edit, "to")? != figure.amount
+                    || field(edit, "title")? != figure.title
+                    || field(edit, "relation")? != figure.observation.measurement.metric
+                    || edit["available"] != true
+                    || edit.get("previousRevisionId").is_some()
+                {
+                    return Err(Error::Divergent);
+                }
+                let request = field(edit, "requestId")?.to_string();
+                let object =
+                    serde_json::from_value(change["object"].take()).map_err(|_| Error::Invalid)?;
+                let pin = s.retain_author(
+                    object,
+                    source,
+                    crate::Selection {
+                        start: 0,
+                        end: source.len() as u32,
+                    },
+                    &trust,
+                )?;
+                change
+                    .as_object_mut()
+                    .ok_or(Error::Invalid)?
+                    .remove("object");
+                change["pin"] = json!(pin);
+                change["pin"]["grantEpoch"] = json!(pin.grant_epoch.to_string());
+                change["figure"] = json!({"digest":batch.digest,"connector":input.connector,"record":figure,"review":review});
+                if i == 0 {
+                    change["importSource"] = json!(input.raw)
+                }
+                reserve(s, d, &request, &review)?;
+                seq += 1;
+                append(s, d, view, seq, &change, Some(&review))?;
+            }
         }
         Operation::Reserve {
             generation: expected,
@@ -389,4 +490,97 @@ fn append(
         params![d, seq],
     )?;
     Ok(())
+}
+
+fn conflicts(
+    s: &Session<'_>,
+    d: &str,
+    batch: &crate::ingest::Batch,
+    trust: &Trust,
+) -> Result<Vec<Option<crate::belief::Basis>>> {
+    use crate::belief::{evaluate, Regime, Witness};
+    use std::collections::HashMap;
+    fn numeric(value: &Value) -> Result<String> {
+        let raw = field(value, "value")?;
+        let magnitude = raw.trim_start_matches('-').trim_start_matches('0');
+        let magnitude = if magnitude.contains('.') {
+            magnitude.trim_end_matches('0').trim_end_matches('.')
+        } else {
+            magnitude
+        };
+        Ok(if magnitude.is_empty() {
+            "0".into()
+        } else if raw.starts_with('-') {
+            format!("-{magnitude}")
+        } else {
+            magnitude.into()
+        })
+    }
+    let mut values: HashMap<String, HashMap<String, Trust>> = HashMap::new();
+    let mut insert = |key: String, amount: String, prior: Trust| {
+        let current = values
+            .entry(key)
+            .or_default()
+            .entry(amount)
+            .or_insert_with(|| prior.clone());
+        if current.rank < prior.rank {
+            *current = prior
+        }
+    };
+    if batch.figures.is_empty() {
+        return Ok(vec![]);
+    }
+    let mut stmt=s.db.prepare("SELECT body,origin_taint_json,authority_rank FROM world_revision w
+        WHERE destination=? AND json_type(body,'$.figure')='object'
+        AND NOT EXISTS(SELECT 1 FROM world_revision n WHERE n.destination=w.destination AND n.predecessor=w.revision)")?;
+    let mut rows = stmt.query([d])?;
+    while let Some(row) = rows.next()? {
+        let v: Value =
+            serde_json::from_str(&row.get::<_, String>(0)?).map_err(|_| Error::Storage)?;
+        let record = &v["figure"]["record"]["observation"];
+        let prior = Trust::stored(row.get::<_, Option<String>>(1)?.as_deref(), row.get(2)?);
+        insert(
+            json(&record["measurement"])?,
+            numeric(&record["value"])?,
+            prior,
+        );
+    }
+    let mut incoming = vec![];
+    for figure in &batch.figures {
+        let record = json!(figure.observation);
+        let key = json(&record["measurement"])?;
+        let value = numeric(&record["value"])?;
+        insert(key.clone(), value.clone(), trust.clone());
+        incoming.push((key, value));
+    }
+    let mut out = vec![];
+    for (key, value) in incoming {
+        let group = &values[&key];
+        let prior = group
+            .iter()
+            .filter(|(k, _)| **k != value)
+            .max_by_key(|(_, t)| t.rank);
+        let decision = if let Some((_, prior)) = prior {
+            let pair = evaluate(
+                Regime::Observation,
+                &[
+                    Witness {
+                        id: "incoming",
+                        trust: trust.clone(),
+                        published: None,
+                    },
+                    Witness {
+                        id: "prior",
+                        trust: prior.clone(),
+                        published: None,
+                    },
+                ],
+            )?;
+            pair.pairs.get(&("incoming", "prior")).copied()
+        } else {
+            None
+        };
+        out.push(decision);
+    }
+    Ok(out)
 }

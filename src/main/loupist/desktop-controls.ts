@@ -1,3 +1,6 @@
+import { importWorld } from '../aie/world/publisher'
+import type { desktopReader } from './workspace-access'
+import type { StructuredInput } from '../../shared/loupist/import'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { dialog } from 'electron'
 import type { KnowledgeRequest, PortfolioRequest } from '../../shared/rpc-contract/loupist-params'
@@ -60,4 +63,26 @@ export async function confirmSharing(domain: Notice['domain'], workspace: string
     ].join('\n')
   })
   return result.response === 1
+}
+
+export function sourceActions(
+  editor: ReturnType<typeof desktopReader>,
+  desktop: boolean,
+  live: () => boolean
+) {
+  return {
+    process: async (input: StructuredInput, review?: string) => {
+      requireThat(desktop && live(), 'denied')
+      return editor('world', (context) => importWorld(context, { input, review }))
+    },
+    pick: desktop
+      ? async () => {
+          const result = await dialog.showOpenDialog(focused(), {
+            properties: ['openDirectory'],
+            title: 'Connect a read-only Markdown folder'
+          })
+          return result.canceled ? undefined : result.filePaths[0]
+        }
+      : undefined
+  }
 }

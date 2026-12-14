@@ -1,0 +1,593 @@
+{
+  "revenue": [
+    "Revenue",
+    "매출액",
+    "売上高",
+    "营业收入",
+    "營業收入",
+    "Ingresos",
+    "Umsatz",
+    "Chiffre d’affaires"
+  ],
+  "cost_of_sales": [
+    "Cost of sales",
+    "매출원가",
+    "売上原価",
+    "营业成本",
+    "營業成本",
+    "Coste de ventas",
+    "Umsatzkosten",
+    "Coût des ventes"
+  ],
+  "gross_profit": [
+    "Gross profit",
+    "매출총이익",
+    "売上総利益",
+    "毛利",
+    "毛利",
+    "Beneficio bruto",
+    "Bruttogewinn",
+    "Bénéfice brut"
+  ],
+  "operating_income": [
+    "Operating income",
+    "영업이익",
+    "営業利益",
+    "营业利润",
+    "營業利益",
+    "Resultado operativo",
+    "Betriebsergebnis",
+    "Résultat d’exploitation"
+  ],
+  "operating_expenses": [
+    "Operating expenses",
+    "영업비용",
+    "営業費用",
+    "营业费用",
+    "營業費用",
+    "Gastos operativos",
+    "Betriebsaufwand",
+    "Charges d’exploitation"
+  ],
+  "sga": [
+    "Selling general and administrative expenses",
+    "판매비와관리비",
+    "販売費及び一般管理費",
+    "销售及管理费用",
+    "銷售及管理費用",
+    "Gastos de venta y administración",
+    "Vertriebs- und Verwaltungskosten",
+    "Frais commerciaux et administratifs"
+  ],
+  "research": [
+    "Research and development",
+    "연구개발비",
+    "研究開発費",
+    "研发费用",
+    "研發費用",
+    "Gastos de investigación y desarrollo",
+    "Forschungs- und Entwicklungskosten",
+    "Frais de recherche et développement"
+  ],
+  "interest_expense": [
+    "Interest expense",
+    "이자비용",
+    "支払利息",
+    "利息费用",
+    "利息費用",
+    "Gastos por intereses",
+    "Zinsaufwand",
+    "Charges d’intérêts"
+  ],
+  "interest_income": [
+    "Interest income",
+    "이자수익",
+    "受取利息",
+    "利息收入",
+    "利息收入",
+    "Ingresos por intereses",
+    "Zinsertrag",
+    "Produits d’intérêts"
+  ],
+  "pretax": [
+    "Income before tax",
+    "법인세비용차감전순이익",
+    "税引前利益",
+    "利润总额",
+    "稅前淨利",
+    "Beneficio antes de impuestos",
+    "Ergebnis vor Steuern",
+    "Résultat avant impôts"
+  ],
+  "tax": [
+    "Income tax expense",
+    "법인세비용",
+    "法人税等",
+    "所得税费用",
+    "所得稅費用",
+    "Impuesto sobre beneficios",
+    "Ertragsteueraufwand",
+    "Impôt sur les bénéfices"
+  ],
+  "net_income": [
+    "Net income",
+    "당기순이익",
+    "当期純利益",
+    "净利润",
+    "淨利潤",
+    "Beneficio neto",
+    "Nettogewinn",
+    "Résultat net"
+  ],
+  "attributable_income": [
+    "Net income attributable to owners",
+    "지배주주순이익",
+    "親会社株主に帰属する当期純利益",
+    "归母净利润",
+    "歸屬母公司淨利",
+    "Beneficio atribuible a propietarios",
+    "Gewinn der Anteilseigner",
+    "Résultat net part du groupe"
+  ],
+  "comprehensive_income": [
+    "Comprehensive income",
+    "총포괄이익",
+    "包括利益",
+    "综合收益总额",
+    "綜合損益總額",
+    "Resultado global",
+    "Gesamtergebnis",
+    "Résultat global"
+  ],
+  "ebitda": [
+    "EBITDA",
+    "EBITDA",
+    "EBITDA",
+    "息税折旧摊销前利润",
+    "息稅折舊攤銷前利潤",
+    "EBITDA",
+    "EBITDA",
+    "EBITDA"
+  ],
+  "ebit": [
+    "EBIT",
+    "이자세전이익",
+    "利払税引前利益",
+    "息税前利润",
+    "息稅前利潤",
+    "BAII",
+    "EBIT",
+    "BAII"
+  ],
+  "depreciation": [
+    "Depreciation",
+    "감가상각비",
+    "減価償却費",
+    "折旧费",
+    "折舊費",
+    "Depreciación",
+    "Sachabschreibungen",
+    "Amortissement corporel"
+  ],
+  "amortization": [
+    "Amortization",
+    "무형자산상각비",
+    "無形資産償却費",
+    "摊销费",
+    "攤銷費",
+    "Amortización de intangibles",
+    "Abschreibungen auf immaterielle Werte",
+    "Amortissement incorporel"
+  ],
+  "impairment": [
+    "Impairment loss",
+    "손상차손",
+    "減損損失",
+    "资产减值损失",
+    "資產減損損失",
+    "Pérdida por deterioro",
+    "Wertminderung",
+    "Perte de valeur"
+  ],
+  "cash": ["Cash", "현금", "現金", "现金", "現金", "Efectivo", "Barmittel", "Trésorerie"],
+  "cash_equivalents": [
+    "Cash and cash equivalents",
+    "현금및현금성자산",
+    "現金及び現金同等物",
+    "现金及现金等价物",
+    "現金及約當現金",
+    "Efectivo y equivalentes",
+    "Zahlungsmittel und Äquivalente",
+    "Trésorerie et équivalents"
+  ],
+  "receivables": [
+    "Accounts receivable",
+    "매출채권",
+    "売掛金",
+    "应收账款",
+    "應收帳款",
+    "Cuentas por cobrar",
+    "Forderungen aus Lieferungen und Leistungen",
+    "Créances clients"
+  ],
+  "inventory": [
+    "Inventory",
+    "재고자산",
+    "棚卸資産",
+    "存货",
+    "存貨",
+    "Existencias",
+    "Vorräte",
+    "Stocks"
+  ],
+  "current_assets": [
+    "Current assets",
+    "유동자산",
+    "流動資産",
+    "流动资产",
+    "流動資產",
+    "Activo corriente",
+    "Umlaufvermögen",
+    "Actif courant"
+  ],
+  "noncurrent_assets": [
+    "Noncurrent assets",
+    "비유동자산",
+    "固定資産",
+    "非流动资产",
+    "非流動資產",
+    "Activo no corriente",
+    "Langfristige Vermögenswerte",
+    "Actif non courant"
+  ],
+  "ppe": [
+    "Property plant and equipment",
+    "유형자산",
+    "有形固定資産",
+    "固定资产",
+    "不動產廠房及設備",
+    "Inmovilizado material",
+    "Sachanlagen",
+    "Immobilisations corporelles"
+  ],
+  "intangibles": [
+    "Intangible assets",
+    "무형자산",
+    "無形固定資産",
+    "无形资产",
+    "無形資產",
+    "Activos intangibles",
+    "Immaterielle Vermögenswerte",
+    "Immobilisations incorporelles"
+  ],
+  "goodwill": [
+    "Goodwill",
+    "영업권",
+    "のれん",
+    "商誉",
+    "商譽",
+    "Fondo de comercio",
+    "Geschäftswert",
+    "Écart d’acquisition"
+  ],
+  "assets": [
+    "Total assets",
+    "자산총계",
+    "総資産",
+    "资产总计",
+    "資產總計",
+    "Activo total",
+    "Bilanzsumme",
+    "Total de l’actif"
+  ],
+  "payables": [
+    "Accounts payable",
+    "매입채무",
+    "買掛金",
+    "应付账款",
+    "應付帳款",
+    "Cuentas por pagar",
+    "Verbindlichkeiten aus Lieferungen und Leistungen",
+    "Dettes fournisseurs"
+  ],
+  "current_liabilities": [
+    "Current liabilities",
+    "유동부채",
+    "流動負債",
+    "流动负债",
+    "流動負債",
+    "Pasivo corriente",
+    "Kurzfristige Schulden",
+    "Passif courant"
+  ],
+  "noncurrent_liabilities": [
+    "Noncurrent liabilities",
+    "비유동부채",
+    "固定負債",
+    "非流动负债",
+    "非流動負債",
+    "Pasivo no corriente",
+    "Langfristige Verbindlichkeiten",
+    "Passif non courant"
+  ],
+  "liabilities": [
+    "Total liabilities",
+    "부채총계",
+    "負債合計",
+    "负债合计",
+    "負債總計",
+    "Pasivo total",
+    "Gesamtverbindlichkeiten",
+    "Total des dettes"
+  ],
+  "short_debt": [
+    "Short-term borrowings",
+    "단기차입금",
+    "短期借入金",
+    "短期借款",
+    "短期借款",
+    "Préstamos a corto plazo",
+    "Kurzfristige Kredite",
+    "Emprunts à court terme"
+  ],
+  "long_debt": [
+    "Long-term borrowings",
+    "장기차입금",
+    "長期借入金",
+    "长期借款",
+    "長期借款",
+    "Préstamos a largo plazo",
+    "Langfristige Kredite",
+    "Emprunts à long terme"
+  ],
+  "debt": [
+    "Debt",
+    "총차입금",
+    "有利子負債",
+    "有息债务",
+    "有息負債",
+    "Deuda financiera",
+    "Finanzschulden",
+    "Dette financière"
+  ],
+  "net_debt": [
+    "Net debt",
+    "순차입금",
+    "純有利子負債",
+    "净债务",
+    "淨負債",
+    "Deuda neta",
+    "Nettoverschuldung",
+    "Dette nette"
+  ],
+  "equity": [
+    "Total equity",
+    "자본총계",
+    "純資産合計",
+    "所有者权益合计",
+    "權益總計",
+    "Patrimonio neto",
+    "Eigenkapital",
+    "Capitaux propres"
+  ],
+  "capital": [
+    "Share capital",
+    "자본금",
+    "資本金",
+    "股本",
+    "股本",
+    "Capital social",
+    "Gezeichnetes Kapital",
+    "Capital social"
+  ],
+  "retained": [
+    "Retained earnings",
+    "이익잉여금",
+    "利益剰余金",
+    "留存收益",
+    "保留盈餘",
+    "Beneficios retenidos",
+    "Gewinnrücklagen",
+    "Bénéfices non distribués"
+  ],
+  "working_capital": [
+    "Working capital",
+    "운전자본",
+    "運転資本",
+    "营运资本",
+    "營運資金",
+    "Capital circulante",
+    "Nettoumlaufvermögen",
+    "Fonds de roulement"
+  ],
+  "operating_cf": [
+    "Operating cash flow",
+    "영업활동현금흐름",
+    "営業キャッシュフロー",
+    "经营活动现金流量净额",
+    "營業活動現金流量淨額",
+    "Flujo de caja operativo",
+    "Operativer Cashflow",
+    "Flux de trésorerie d’exploitation"
+  ],
+  "investing_cf": [
+    "Investing cash flow",
+    "투자활동현금흐름",
+    "投資キャッシュフロー",
+    "投资活动现金流量净额",
+    "投資活動現金流量淨額",
+    "Flujo de caja de inversión",
+    "Investitionscashflow",
+    "Flux de trésorerie d’investissement"
+  ],
+  "financing_cf": [
+    "Financing cash flow",
+    "재무활동현금흐름",
+    "財務キャッシュフロー",
+    "筹资活动现金流量净额",
+    "籌資活動現金流量淨額",
+    "Flujo de caja de financiación",
+    "Finanzierungscashflow",
+    "Flux de trésorerie de financement"
+  ],
+  "fcf": [
+    "Free cash flow",
+    "잉여현금흐름",
+    "フリーキャッシュフロー",
+    "自由现金流",
+    "自由現金流",
+    "Flujo de caja libre",
+    "Freier Cashflow",
+    "Flux de trésorerie disponible"
+  ],
+  "capex": [
+    "Capital expenditures",
+    "자본적지출",
+    "設備投資額",
+    "资本支出",
+    "資本支出",
+    "Inversiones de capital",
+    "Investitionsausgaben",
+    "Dépenses d’investissement"
+  ],
+  "dividends": [
+    "Dividends paid",
+    "배당금지급",
+    "配当金支払額",
+    "已付股息",
+    "支付股利",
+    "Dividendos pagados",
+    "Gezahlte Dividenden",
+    "Dividendes versés"
+  ],
+  "buybacks": [
+    "Share repurchases",
+    "자기주식취득",
+    "自己株式の取得",
+    "股票回购",
+    "股份回購",
+    "Recompra de acciones",
+    "Aktienrückkäufe",
+    "Rachats d’actions"
+  ],
+  "eps": [
+    "EPS",
+    "주당순이익",
+    "一株当たり利益",
+    "每股收益",
+    "每股盈餘",
+    "Beneficio por acción",
+    "Ergebnis je Aktie",
+    "Bénéfice par action"
+  ],
+  "basic_eps": [
+    "Basic EPS",
+    "기본주당순이익",
+    "基本的1株当たり利益",
+    "基本每股收益",
+    "基本每股盈餘",
+    "Beneficio básico por acción",
+    "Unverwässertes Ergebnis je Aktie",
+    "Bénéfice de base par action"
+  ],
+  "diluted_eps": [
+    "Diluted EPS",
+    "희석주당순이익",
+    "希薄化後1株当たり利益",
+    "稀释每股收益",
+    "稀釋每股盈餘",
+    "Beneficio diluido por acción",
+    "Verwässertes Ergebnis je Aktie",
+    "Bénéfice dilué par action"
+  ],
+  "dps": [
+    "Dividends per share",
+    "주당배당금",
+    "一株当たり配当金",
+    "每股股息",
+    "每股股利",
+    "Dividendo por acción",
+    "Dividende je Aktie",
+    "Dividende par action"
+  ],
+  "shares": [
+    "Shares outstanding",
+    "유통주식수",
+    "発行済株式数（自己株式除く）",
+    "在外流通股数",
+    "流通在外股數",
+    "Acciones en circulación",
+    "Ausstehende Aktien",
+    "Actions en circulation"
+  ],
+  "gross_margin": [
+    "Gross margin",
+    "매출총이익률",
+    "売上総利益率",
+    "毛利率",
+    "毛利率",
+    "Margen bruto",
+    "Bruttomarge",
+    "Marge brute"
+  ],
+  "operating_margin": [
+    "Operating margin",
+    "영업이익률",
+    "営業利益率",
+    "营业利润率",
+    "營業利益率",
+    "Margen operativo",
+    "Operative Marge",
+    "Marge opérationnelle"
+  ],
+  "net_margin": [
+    "Net margin",
+    "순이익률",
+    "純利益率",
+    "净利率",
+    "淨利率",
+    "Margen neto",
+    "Nettomarge",
+    "Marge nette"
+  ],
+  "ebitda_margin": [
+    "EBITDA margin",
+    "EBITDA 마진",
+    "EBITDAマージン",
+    "EBITDA利润率",
+    "EBITDA利潤率",
+    "Margen EBITDA",
+    "EBITDA-Marge",
+    "Marge EBITDA"
+  ],
+  "roe": [
+    "Return on equity",
+    "자기자본이익률",
+    "自己資本利益率",
+    "净资产收益率",
+    "股東權益報酬率",
+    "Rentabilidad financiera",
+    "Eigenkapitalrendite",
+    "Rentabilité des capitaux propres"
+  ],
+  "roa": [
+    "Return on assets",
+    "총자산이익률",
+    "総資産利益率",
+    "总资产收益率",
+    "資產報酬率",
+    "Rentabilidad del activo",
+    "Gesamtkapitalrendite",
+    "Rentabilité des actifs"
+  ],
+  "tax_rate": [
+    "Effective tax rate",
+    "유효세율",
+    "実効税率",
+    "实际税率",
+    "有效稅率",
+    "Tipo impositivo efectivo",
+    "Effektiver Steuersatz",
+    "Taux effectif d’imposition"
+  ]
+}

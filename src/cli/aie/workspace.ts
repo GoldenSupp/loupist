@@ -19,7 +19,11 @@ function handler(path: string[]): CommandHandler {
   return async ({ client, flags, cwd, json }) => {
     const [group, action, verb] =
       path[0] === 'world' || path[0] === 'lens' ? ['knowledge', ...path] : path
-    if (group === 'knowledge' && flags.has('authority')) {
+    if (
+      group === 'knowledge' &&
+      (flags.has('authority') ||
+        (action === 'ingest' && (!flags.has('stdin') || flags.has('source'))))
+    ) {
       invalid()
     }
     const flag = (key: string) => getOptionalStringFlag(flags, key)
@@ -115,6 +119,7 @@ function handler(path: string[]): CommandHandler {
         const parsed = KnowledgeParams.safeParse({
           ...params,
           ...args,
+          ...(action === 'ingest' ? { input } : {}),
           ...(verb
             ? { verb, input, expectedRevision: num('expected-revision') }
             : flags.has('cursor')

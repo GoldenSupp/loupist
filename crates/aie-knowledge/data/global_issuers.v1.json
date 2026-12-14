@@ -1,0 +1,435 @@
+[
+  {
+    "id": "Q20718",
+    "revision": 2578653970,
+    "modified": "2026-12-06T17:49:57Z",
+    "lei": "9884007ER46L6N7EI764",
+    "aliases": [
+      {
+        "lang": "en",
+        "script": "Latn",
+        "name": "Samsung Electronics"
+      },
+      {
+        "lang": "ko",
+        "script": "Kore",
+        "name": "삼성전자"
+      },
+      {
+        "lang": "ja",
+        "script": "Jpan",
+        "name": "サムスン電子"
+      },
+      {
+        "lang": "zh-Hans",
+        "script": "Hans",
+        "name": "三星电子"
+      },
+      {
+        "lang": "zh-Hant",
+        "script": "Hant",
+        "name": "三星電子"
+      },
+      {
+        "lang": "es",
+        "script": "Latn",
+        "name": "Samsung Electronics"
+      },
+      {
+        "lang": "de",
+        "script": "Latn",
+        "name": "Samsung Electronics"
+      },
+      {
+        "lang": "fr",
+        "script": "Latn",
+        "name": "Samsung Electronics"
+      }
+    ],
+    "listings": [
+      {
+        "venue": "Q495372",
+        "ticker": "005930",
+        "symbol": "005930",
+        "currency": "KRW",
+        "terms": "ordinary"
+      },
+      {
+        "venue": "Q495372",
+        "ticker": "005935",
+        "symbol": "005935",
+        "currency": "KRW",
+        "terms": "preferred"
+      }
+    ]
+  },
+  {
+    "id": "Q20800404",
+    "revision": 2575622906,
+    "modified": "2026-11-28T00:11:32Z",
+    "lei": "5493006MHB84DD0ZWV18",
+    "aliases": [
+      {
+        "lang": "en",
+        "script": "Latn",
+        "name": "Alphabet Inc."
+      },
+      {
+        "lang": "ko",
+        "script": "Kore",
+        "name": "알파벳"
+      },
+      {
+        "lang": "ja",
+        "script": "Latn",
+        "name": "Alphabet Inc."
+      },
+      {
+        "lang": "zh-Hant",
+        "script": "Hant",
+        "name": "Alphabet公司"
+      },
+      {
+        "lang": "es",
+        "script": "Latn",
+        "name": "Alphabet Inc."
+      },
+      {
+        "lang": "de",
+        "script": "Latn",
+        "name": "Alphabet Inc."
+      },
+      {
+        "lang": "fr",
+        "script": "Latn",
+        "name": "Alphabet Inc."
+      }
+    ],
+    "listings": [
+      {
+        "venue": "Q82059",
+        "ticker": "GOOG",
+        "symbol": "GOOG",
+        "currency": "USD",
+        "terms": "C"
+      },
+      {
+        "venue": "Q82059",
+        "ticker": "GOOGL",
+        "symbol": "GOOGL",
+        "currency": "USD",
+        "terms": "A"
+      }
+    ]
+  },
+  {
+    "id": "Q217583",
+    "revision": 2578072685,
+    "modified": "2026-12-05T08:25:59Z",
+    "lei": "5493000C01ZX7D35SD85",
+    "aliases": [
+      {
+        "lang": "en",
+        "script": "Latn",
+        "name": "Berkshire Hathaway"
+      },
+      {
+        "lang": "ko",
+        "script": "Kore",
+        "name": "버크셔 해서웨이"
+      },
+      {
+        "lang": "ja",
+        "script": "Jpan",
+        "name": "バークシャー・ハサウェイ"
+      },
+      {
+        "lang": "zh-Hans",
+        "script": "Hans",
+        "name": "伯克希尔·哈撒韦"
+      },
+      {
+        "lang": "zh-Hant",
+        "script": "Hant",
+        "name": "波克夏·哈薩威"
+      },
+      {
+        "lang": "es",
+        "script": "Latn",
+        "name": "Berkshire Hathaway"
+      },
+      {
+        "lang": "de",
+        "script": "Latn",
+        "name": "Berkshire Hathaway"
+      },
+      {
+        "lang": "fr",
+        "script": "Latn",
+        "name": "Berkshire Hathaway"
+      }
+    ],
+    "listings": [
+      {
+        "venue": "Q13677",
+        "ticker": "BRK.A",
+        "symbol": "BRK.A",
+        "currency": "USD",
+        "terms": "A"
+      },
+      {
+        "venue": "Q13677",
+        "ticker": "BRK.B",
+        "symbol": "BRK.B",
+        "currency": "USD",
+        "terms": "B"
+      }
+    ]
+  },
+  {
+    "id": "Q156578",
+    "revision": 2564546041,
+    "modified": "2026-11-04T04:36:27Z",
+    "lei": "529900NNUPAGGOMPXZ31",
+    "aliases": [
+      {
+        "lang": "en",
+        "script": "Latn",
+        "name": "Volkswagen Group"
+      },
+      {
+        "lang": "ko",
+        "script": "Kore",
+        "name": "폭스바겐 AG"
+      },
+      {
+        "lang": "ja",
+        "script": "Jpan",
+        "name": "フォルクスワーゲン・グループ"
+      },
+      {
+        "lang": "zh-Hans",
+        "script": "Hans",
+        "name": "大众集团"
+      },
+      {
+        "lang": "zh-Hant",
+        "script": "Hant",
+        "name": "福斯集團"
+      },
+      {
+        "lang": "es",
+        "script": "Latn",
+        "name": "Grupo Volkswagen"
+      },
+      {
+        "lang": "de",
+        "script": "Latn",
+        "name": "Volkswagen AG"
+      },
+      {
+        "lang": "fr",
+        "script": "Latn",
+        "name": "Volkswagen"
+      }
+    ],
+    "listings": [
+      {
+        "venue": "Q151139",
+        "ticker": "VOW",
+        "symbol": "VOW.DE",
+        "currency": "EUR",
+        "terms": "ordinary"
+      },
+      {
+        "venue": "Q151139",
+        "ticker": "VOW3",
+        "symbol": "VOW3.DE",
+        "currency": "EUR",
+        "terms": "preferred"
+      }
+    ]
+  },
+  {
+    "id": "Q53268",
+    "revision": 2582173424,
+    "modified": "2026-12-13T22:26:13Z",
+    "lei": "5493006W3QUS5LMH6R84",
+    "aliases": [
+      {
+        "lang": "en",
+        "script": "Latn",
+        "name": "Toyota"
+      },
+      {
+        "lang": "ko",
+        "script": "Kore",
+        "name": "토요타 자동차"
+      },
+      {
+        "lang": "ja",
+        "script": "Jpan",
+        "name": "トヨタ自動車"
+      },
+      {
+        "lang": "zh-Hans",
+        "script": "Hans",
+        "name": "丰田汽车"
+      },
+      {
+        "lang": "zh-Hant",
+        "script": "Hant",
+        "name": "豐田汽車"
+      },
+      {
+        "lang": "es",
+        "script": "Latn",
+        "name": "Toyota"
+      },
+      {
+        "lang": "de",
+        "script": "Latn",
+        "name": "Toyota"
+      }
+    ],
+    "listings": [
+      {
+        "venue": "Q217475",
+        "ticker": "7203",
+        "symbol": "7203.T",
+        "currency": "JPY",
+        "terms": "ordinary"
+      },
+      {
+        "venue": "Q13677",
+        "ticker": "TM",
+        "symbol": "TM",
+        "currency": "USD",
+        "terms": "ADR"
+      }
+    ]
+  },
+  {
+    "id": "Q713418",
+    "revision": 2582152339,
+    "modified": "2026-12-13T21:26:38Z",
+    "lei": "549300KB6NK5SBD14S87",
+    "aliases": [
+      {
+        "lang": "en",
+        "script": "Latn",
+        "name": "TSMC"
+      },
+      {
+        "lang": "ko",
+        "script": "Latn",
+        "name": "TSMC"
+      },
+      {
+        "lang": "ja",
+        "script": "Latn",
+        "name": "TSMC"
+      },
+      {
+        "lang": "zh-Hans",
+        "script": "Hans",
+        "name": "台湾积体电路制造公司"
+      },
+      {
+        "lang": "zh-Hant",
+        "script": "Hant",
+        "name": "台灣積體電路製造公司"
+      },
+      {
+        "lang": "es",
+        "script": "Latn",
+        "name": "TSMC"
+      },
+      {
+        "lang": "de",
+        "script": "Latn",
+        "name": "TSMC"
+      },
+      {
+        "lang": "fr",
+        "script": "Latn",
+        "name": "TSMC"
+      }
+    ],
+    "listings": [
+      {
+        "venue": "Q548621",
+        "ticker": "2330",
+        "symbol": "2330.TW",
+        "currency": "TWD",
+        "terms": "ordinary"
+      },
+      {
+        "venue": "Q13677",
+        "ticker": "TSM",
+        "symbol": "TSM",
+        "currency": "USD",
+        "terms": "ADR"
+      }
+    ]
+  },
+  {
+    "id": "Q1359568",
+    "revision": 2557707384,
+    "modified": "2026-10-16T18:01:46Z",
+    "lei": "5493001NTNQJDH60PM02",
+    "aliases": [
+      {
+        "lang": "en",
+        "script": "Latn",
+        "name": "Alibaba Group"
+      },
+      {
+        "lang": "ko",
+        "script": "Kore",
+        "name": "알리바바 그룹"
+      },
+      {
+        "lang": "ja",
+        "script": "Jpan",
+        "name": "アリババグループ"
+      },
+      {
+        "lang": "zh-Hans",
+        "script": "Hans",
+        "name": "阿里巴巴集团"
+      },
+      {
+        "lang": "zh-Hant",
+        "script": "Hant",
+        "name": "阿里巴巴集團"
+      },
+      {
+        "lang": "de",
+        "script": "Latn",
+        "name": "Alibaba Group"
+      },
+      {
+        "lang": "fr",
+        "script": "Latn",
+        "name": "Alibaba Group"
+      }
+    ],
+    "listings": [
+      {
+        "venue": "Q496672",
+        "ticker": "9988",
+        "symbol": "9988.HK",
+        "currency": "HKD",
+        "terms": "ordinary"
+      },
+      {
+        "venue": "Q13677",
+        "ticker": "BABA",
+        "symbol": "BABA",
+        "currency": "USD",
+        "terms": "ADR"
+      }
+    ]
+  }
+]

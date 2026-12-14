@@ -1,3 +1,4 @@
+import type { StructuredInput, ImportPreview } from '../../../shared/loupist/import'
 import type { Change } from './history'
 import type { WorldEdit, WorldRevision } from '../../../shared/world-editor'
 import type { GraphDestination } from '../graph/desktop'
@@ -8,6 +9,20 @@ import type { Review } from './proposal'
 import { execute } from './journal'
 
 export type JournalOperation =
+  | {
+      kind: 'structured'
+      generation: number
+      input: StructuredInput
+      approval?: {
+        review: string
+        changes: {
+          object: PassagePin['object']
+          author: string
+          recordedAt: string
+          edit: WorldEdit
+        }[]
+      }
+    }
   | { kind: 'page'; after: number; generation?: number }
   | { kind: 'import'; source: string; digest: string }
   | { kind: 'reserve'; generation: number; requestId: string; fingerprint: string }
@@ -33,10 +48,17 @@ export type AuthorNativeCommand = { op: 'author'; version: 1; identity: Identity
   | (Header & { action: 'verify'; pins: PassagePin[] })
 )
 export type AuthorCommand = { scope: GraphDestination } & (
-  | { purpose: 'editor' | 'graph'; edit?: WorldEdit; review?: Review; restricted?: boolean }
+  | {
+      purpose: 'editor' | 'graph'
+      structured?: { input: StructuredInput; review?: string }
+      edit?: WorldEdit
+      review?: Review
+      restricted?: boolean
+    }
   | { purpose: 'processing'; edit?: never; command: ProcessingCommand }
 )
 export type AuthorResult = {
+  preview?: ImportPreview
   origins?: Record<string, string[]>
   processing?: ProcessingSnapshot
   reviewHead?: string

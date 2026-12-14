@@ -1,5 +1,26 @@
 {
   "investment": {
+    "import": {
+      "bytes": "{{size}}바이트",
+      "digest": "SHA-256 해시",
+      "scale": "{{value}} × 10",
+      "export": "MCP 파일 가져오기",
+      "file": "CSV 또는 JSON 가져오기",
+      "authority": "출처 신뢰도",
+      "low": "낮은 신뢰도",
+      "standard": "일반 연결",
+      "verified": "검증된 데이터",
+      "restricted": "출처 제한 유지",
+      "chart": "새 차트",
+      "ambiguous": "발행사 또는 상장 종목을 확인하세요",
+      "incomplete": "미리보기만 가능합니다. 대상, 기간, 수치와 단위를 확인한 후 다시 가져오세요.",
+      "conflict": "기존 수치와 다름",
+      "review": "가져오기 검토",
+      "unverified": "미검증 입력",
+      "preview": "미리보기",
+      "approveChart": "차트 만들기",
+      "approveWorld": "World 가져오기 승인"
+    },
     "programs": {
       "scheduleExample": "*/5 * * * * 또는 5m",
       "commandExample": "예시 · python3",
