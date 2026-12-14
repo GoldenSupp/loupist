@@ -1,5 +1,7 @@
 import { tmpdir } from 'node:os'
+import { onlineCatalogs } from './marketplace-network-policy'
 import {
+  isOfficialOrganizationGitSource,
   PLUGIN_MARKETPLACE_FILENAME,
   pluginMarketplaceSchema,
   type PluginMarketplace
@@ -77,6 +79,10 @@ export async function fetchPluginMarketplace(
   options: FetchPluginMarketplaceOptions = {}
 ): Promise<PluginMarketplaceFetchResult> {
   const { url } = source.source
+  // System Git does not pass through the Electron request guard.
+  if (!onlineCatalogs && isOfficialOrganizationGitSource(url)) {
+    throw new Error('Upstream plugin catalogs are disabled in this build.')
+  }
   const cached = options.cachedSnapshot
   if (cached?.schemaVersion === 2) {
     const remoteCommit = await resolvePluginGitRefCommit({ url, ref: source.source.ref })

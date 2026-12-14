@@ -3,6 +3,7 @@ import {
   readPreviewAccessGrowth
 } from '../../plugins/catalog/plugin-update-approval'
 import { ipcMain } from 'electron'
+import { onlineCatalogs } from '../../plugins/catalog/marketplace-network-policy'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
@@ -100,7 +101,7 @@ export function registerPluginMarketplaceHandlers(
   const refreshStaleCatalogs = createStaleMarketplaceRefresh(services.marketplace)
   // Startup defers the official seed; a marketplace view must not wait for that timer.
   const ensureOfficialSeed = async (waitForRefresh: boolean): Promise<void> => {
-    if (getSettings().pluginSystemEnabled !== true) {
+    if (!onlineCatalogs || getSettings().pluginSystemEnabled !== true) {
       return
     }
     void services.marketplace.seedOfficialSource().catch(() => undefined)
@@ -139,6 +140,10 @@ export function registerPluginMarketplaceHandlers(
   })
   ipc.handle('plugins:refreshMarketplaces', async (_event, args: unknown) => {
     const { sourceId } = refreshMarketplaceSchema.parse(args ?? {})
+    if (!onlineCatalogs) {
+      const cached = await services.marketplace.listSources()
+      return sourceId ? cached.filter(({ id }) => id === sourceId) : cached
+    }
     return sourceId
       ? [await services.marketplace.refreshSource(sourceId)]
       : services.marketplace.refreshAll()
@@ -169,7 +174,9 @@ export function registerPluginMarketplaceHandlers(
     const { pluginKey } = installedPluginSchema.parse(args)
     // Why refresh: when the cache offers nothing newer, the review is the user checking for
     // updates, and a stale catalog would offer the installed version back ("2.3.1 → 2.3.1").
-    await refreshInstalledPluginCatalog(services, pluginKey)
+    if (onlineCatalogs) {
+      await refreshInstalledPluginCatalog(services, pluginKey)
+    }
     const preview = await services.installer.previewInstalledUpdate(pluginKey)
     const installed = pluginService.findValidPlugin(pluginKey)
     if (!installed) {

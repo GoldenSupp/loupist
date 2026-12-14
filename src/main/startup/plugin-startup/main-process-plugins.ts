@@ -1,4 +1,5 @@
 import product from '../../../shared/app-lifecycle/identity/aie-product.json'
+import { onlineCatalogs } from '../../plugins/catalog/marketplace-network-policy'
 import { join } from 'node:path'
 import { PluginImageCache } from '../../plugins/media/plugin-image-cache'
 import type { CatalogImageLoader } from '../../plugins/catalog/plugin-catalog-image-on-demand'
@@ -93,7 +94,7 @@ export async function initializeMainProcessPlugins(core: DesktopCore, store: Sto
   core.ensurePluginMarketplaceServices = ensureMarketplaceServices
   const requestOfficialMarketplaceSeed = (): void => {
     if (
-      !product.updatesEnabled ||
+      !onlineCatalogs ||
       store.getSettings().pluginSystemEnabled !== true ||
       core.ensurePluginMarketplaceServices !== ensureMarketplaceServices
     ) {
@@ -165,7 +166,7 @@ export async function initializeMainProcessPlugins(core: DesktopCore, store: Sto
   core.pluginUpdateReviewNotices = { take: () => pluginAutoUpdater.takeReviewNotices() }
   // Why packaged only (like the safety list): dev and e2e runs must not update fixtures unasked.
   const autoUpdateScheduled =
-    product.updatesEnabled && (app.isPackaged || process.env.ORCA_PLUGIN_AUTO_UPDATE === '1')
+    onlineCatalogs && (app.isPackaged || process.env.ORCA_PLUGIN_AUTO_UPDATE === '1')
   const syncPluginAutoUpdate = (runNow: boolean): void => {
     if (!autoUpdateScheduled) {
       return

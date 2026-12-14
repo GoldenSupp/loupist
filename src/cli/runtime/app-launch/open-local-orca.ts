@@ -45,7 +45,7 @@ export async function openLocalOrca(
 
   throw new RuntimeClientError(
     'runtime_open_timeout',
-    'Timed out waiting for an Orca desktop window. The runtime may still be running headlessly.'
+    'Timed out waiting for a Loupist desktop window. The runtime may still be running headlessly.'
   )
 }
 
@@ -81,7 +81,7 @@ async function askToOpenWindow(openWindowInBackground: OpenWindowInBackground): 
 function throwDesktopActivationBlocked(): never {
   throw new RuntimeClientError(
     'desktop_activation_blocked',
-    'Orca is running headlessly, but it cannot open a desktop window safely because the persistent terminal provider is unavailable. Quit Orca normally and start the app again; do not use open -n.'
+    'Loupist is running headlessly, but it cannot open a desktop window safely because the persistent terminal provider is unavailable. Quit Loupist normally and start the app again. Avoid open -n.'
   )
 }
 

@@ -1,4 +1,5 @@
 import { translateMain } from '../i18n/main-i18n'
+import product from '../../shared/app-lifecycle/identity/aie-product.json'
 import { quitAndStopAllSessionsMenuText } from '../menu/app-menu-quit-item'
 import type { TrayMenuItem } from './mac-menu-bar-tray'
 import type { SystemTrayOptions } from './system-tray'
@@ -37,11 +38,15 @@ export function buildTrayMenu(opts: SystemTrayOptions, devLabel: string | null):
             label: translateMain('menu.settings', 'Settings'),
             click: safeMenuAction(() => opts.onOpenSettings())
           },
-          {
-            id: 'updates',
-            label: translateMain('menu.checkForUpdates', 'Check for Updates...'),
-            click: safeMenuAction(() => opts.onCheckForUpdates())
-          },
+          ...(product.updatesEnabled
+            ? ([
+                {
+                  id: 'updates',
+                  label: translateMain('menu.checkForUpdates', 'Check for Updates...'),
+                  click: safeMenuAction(() => opts.onCheckForUpdates())
+                }
+              ] satisfies TrayMenuItem[])
+            : []),
           { type: 'separator' }
         ] satisfies TrayMenuItem[])
       : []),

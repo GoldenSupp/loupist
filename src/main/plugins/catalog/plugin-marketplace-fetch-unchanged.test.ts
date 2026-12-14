@@ -90,6 +90,20 @@ async function uncachedImageCache(): Promise<{
   return { cache, has: vi.spyOn(cache, 'has') }
 }
 
+it('refuses upstream Git catalogs even when a cached commit could be reused', async () => {
+  for (const url of [
+    'https://github.com/stablyai/orca-plugins.git',
+    'git@github.com:StablyAI/orca-community-plugins.git'
+  ]) {
+    const upstream = { ...source, source: { ...source.source, url } }
+    await expect(
+      fetchPluginMarketplace(upstream, {
+        cachedSnapshot: { ...cachedSnapshot, source: upstream.source }
+      })
+    ).rejects.toThrow(/disabled/)
+  }
+})
+
 it('keeps an unchanged catalog read blobless this session without checking its images', async () => {
   catalogReads.set(CATALOG_URL, { commit: COMMIT, blobless: true })
   const { cache, has } = await uncachedImageCache()

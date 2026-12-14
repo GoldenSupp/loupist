@@ -20,7 +20,7 @@ export function readMetadata(userDataPath: string): RuntimeMetadata {
     if (!metadata || !findTransport(metadata, 'unix', 'named-pipe') || !metadata.authToken) {
       throw new RuntimeClientError(
         'runtime_unavailable',
-        `Orca runtime metadata is incomplete at ${metadataPath}`
+        `Loupist runtime metadata is incomplete at ${metadataPath}`
       )
     }
     return metadata
@@ -33,7 +33,7 @@ export function readMetadata(userDataPath: string): RuntimeMetadata {
       denied ??
       new RuntimeClientError(
         'runtime_unavailable',
-        `Could not read Orca runtime metadata at ${metadataPath}.`
+        `Could not read Loupist runtime metadata at ${metadataPath}.`
       )
     )
   }

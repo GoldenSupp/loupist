@@ -1,4 +1,5 @@
 import { ipcRenderer } from 'electron'
+import product from '../../../shared/app-lifecycle/identity/aie-product.json'
 import type { UpdateStatus } from '../../../shared/updater/update-status-types'
 import { prepareAndInvokeUpdaterInstall } from '../../renderer/restart/renderer-restart-wiring'
 import { awaitBeforeUnloadCheckpoint, updaterQuitAbortRelay } from '../../renderer/renderer-runtime'
@@ -17,12 +18,14 @@ export const updaterApi = {
   showLinuxPackage: () => ipcRenderer.invoke('updater:showLinuxPackage'),
   listBuilds: (channel, options) => ipcRenderer.invoke('updater:listBuilds', channel, options),
   quitAndInstall: (): Promise<void> =>
-    prepareAndInvokeUpdaterInstall(
-      window,
-      updaterQuitAbortRelay,
-      () => ipcRenderer.invoke('updater:quitAndInstall'),
-      awaitBeforeUnloadCheckpoint
-    ),
+    product.updatesEnabled
+      ? prepareAndInvokeUpdaterInstall(
+          window,
+          updaterQuitAbortRelay,
+          () => ipcRenderer.invoke('updater:quitAndInstall'),
+          awaitBeforeUnloadCheckpoint
+        )
+      : Promise.resolve(),
 
   onStatus: (callback) => {
     const listener = (_event: Electron.IpcRendererEvent, status: UpdateStatus) => callback(status)
