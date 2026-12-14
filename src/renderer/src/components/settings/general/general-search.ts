@@ -143,7 +143,7 @@ export const getGeneralNavigationSearchEntries = createLocalizedCatalog(() => [
 export const getGeneralCliSearchEntries = createLocalizedCatalog(() => [
   {
     title: translate('settings.general.cli.otherTerminals', '{{command}} in other terminals', {
-      command: 'orca'
+      command: 'loupist'
     }),
     description: translate(
       'auto.components.settings.general.search.ca529079bf',

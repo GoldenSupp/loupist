@@ -206,6 +206,12 @@ export function buildLocalHelpers(root, contents) {
       { stdio: 'inherit' }
     )
   mkdirSync(join(resources, 'bin'))
+  copyResource(join(root, 'resources/darwin/bin/loupist-local'), join(resources, 'bin/loupist'))
+  chmodSync(join(resources, 'bin/loupist'), 0o755)
+  copyResource(
+    join(root, 'resources/darwin/mac-local-cli.cjs'),
+    join(resources, 'mac-local-cli.cjs')
+  )
   compile('journal-file-lock/main.c', join(resources, 'bin/journal-file-lock'))
   compile('provider-exec/provider-exec.c', join(mac, 'orca-provider-exec'), ['-std=c11'])
   const headers = join(dirname(process.execPath), '../include/node')

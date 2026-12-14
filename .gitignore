@@ -61,6 +61,7 @@ desktop.ini
 
 .oxlintcache
 /.cache/vite/
+/.cache/mac-local/
 /.cache/vite.lock/
 /.cache/typecheck/
 /.cache/fixtures/

@@ -116,13 +116,15 @@ require("./chunks/main-startup.js")
   emit('renderer/standard_fonts/example.ttf')
   emit('renderer/wasm/example.wasm')
   emit('main/chunks/kernel-bridge-example.py')
+  put('cli-output/cli/index.js', 'require("../shared/runtime.js")')
+  put('cli-output/shared/runtime.js', 'module.exports=42')
   const dest = join(root, 'Resources')
   return {
     root,
     emit,
     worker,
     archive: join(dest, 'app.asar'),
-    pack: () => writeArchive(root, dest, layout)
+    pack: () => writeArchive(root, dest, layout, join(root, 'cli-output'))
   }
 }
 
@@ -147,6 +149,12 @@ describe.skipIf(process.platform === 'win32')('Mac local package boundaries', ()
       expect(asar.statFile(archive, `out/main/${file}`).unpacked).toBeFalsy()
     }
     expect(asar.listPackage(archive).some((path) => path.endsWith('.map'))).toBe(false)
+    expect(readFileSync(join(`${archive}.unpacked`, 'out/cli/index.js'), 'utf8')).toBe(
+      'require("../shared/runtime.js")'
+    )
+    expect(readFileSync(join(`${archive}.unpacked`, 'out/shared/runtime.js'), 'utf8')).toBe(
+      'module.exports=42'
+    )
     expect(existsSync(join(`${archive}.unpacked`, 'out/main/chunks/main-startup.js'))).toBe(false)
     expect(
       existsSync(join(`${archive}.unpacked`, 'out/main/chunks/kernel-bridge-example.py'))

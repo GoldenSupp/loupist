@@ -196,7 +196,7 @@ function verifyArchive(resources, streams, layout) {
   return createHash('sha256').update(headerString).digest('hex')
 }
 
-export async function writeArchive(root, resources, layout, knowledgeSha256) {
+export async function writeArchive(root, resources, layout, cliOutput, knowledgeSha256) {
   const { name, version, author, homepage } = JSON.parse(
     readFileSync(join(root, 'package.json'), 'utf8')
   )
@@ -212,7 +212,7 @@ export async function writeArchive(root, resources, layout, knowledgeSha256) {
     }),
     generated('out/package.json', { type: 'commonjs', version }, true)
   ]
-  function collect(source, path) {
+  function collect(source, path, nodeOnly = false) {
     const stat = lstatSync(source)
     if (stat.isDirectory()) {
       for (const child of readdirSync(source).sort()) {
@@ -226,7 +226,7 @@ export async function writeArchive(root, resources, layout, knowledgeSha256) {
         ) {
           throw new Error(`Unexpected file in desktop output: ${child}`)
         }
-        collect(join(source, child), `${path}/${child}`)
+        collect(join(source, child), `${path}/${child}`, nodeOnly)
       }
       return
     }
@@ -234,6 +234,7 @@ export async function writeArchive(root, resources, layout, knowledgeSha256) {
       throw new Error(`Expected a regular desktop file: ${source}`)
     }
     const unpacked =
+      nodeOnly ||
       path.startsWith('out/renderer/') ||
       path.startsWith('resources/') ||
       layout.unpacked.has(path) ||
@@ -252,6 +253,10 @@ export async function writeArchive(root, resources, layout, knowledgeSha256) {
   }
   for (const dir of ['main', 'preload', 'renderer']) {
     collect(join(root, '.cache/mac-local/out', dir), `out/${dir}`)
+  }
+  // Electron Vite already emitted the CLI's main-process imports and worker entries.
+  for (const dir of ['cli', 'shared']) {
+    collect(join(cliOutput, dir), `out/${dir}`, true)
   }
   for (const resource of [
     'app-icons',

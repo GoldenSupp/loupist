@@ -6,31 +6,21 @@ import type { InvestmentModel } from './investment-context'
 import { SessionChoices } from './SessionChoices'
 import { WatchEditor } from './WatchEditor'
 import { connectWatch } from './watch-target'
-import { openWatchSession, type WatchState } from './watch-session'
+import type { WatchState } from './watch-session'
+import { useProjectWatch } from './use-project-watch'
 
 export function Watchlist({ model }: { model: InvestmentModel }) {
   const t = useTranslate()
-  const [state, setState] = useState<WatchState | 'choose' | null>(null)
+  const [temporary, setState] = useState<WatchState | 'choose' | null>(null)
+  const project = useProjectWatch(model.scope)
+  const state = project ?? temporary
   const stop = useRef<(() => void) | undefined>(undefined)
   const trigger = useRef<HTMLButtonElement>(null)
   const api =
     model.scope.host === 'local' && Object.hasOwn(window.api ?? {}, 'assets')
       ? window.api.assets
       : undefined
-  const workspace = model.scope.workspace
-  const persistent = !!api && model.scope.kind === 'project'
-  useLayoutEffect(() => {
-    if (persistent && api) {
-      return openWatchSession(
-        api,
-        { workspace },
-        () => true,
-        () => () => {},
-        setState
-      )
-    }
-    return undefined
-  }, [api, persistent, workspace])
+  const persistent = project !== null
   const saved = state && typeof state === 'object' ? state : undefined
   const sessions = model.sessions.filter(
     ({ id }) => model.scope.kind === 'project' || id === model.scope.agent?.chatSessionId

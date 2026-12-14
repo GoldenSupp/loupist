@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useInvestment, useInvestmentContext } from '@/components/investment/investment-context'
 import { SAMPLE_WATCHLIST_ITEMS } from '@/components/investment/sample-research-data'
+import { useProjectWatch } from '@/components/investment/use-project-watch'
 
 export function WatchlistQuickStripPanel(): React.JSX.Element {
   const t = useTranslate()
@@ -28,15 +29,20 @@ function WatchlistStripBody({
 }): React.JSX.Element {
   const t = useTranslate()
   const model = useInvestment(scope)
-  const items = model.assets.length
-    ? model.assets.map((entry) => ({
-        symbol: entry.asset.name,
+  const watch = useProjectWatch(scope)
+  const entries = watch && typeof watch === 'object' ? watch.entries : model.assets
+  const items = entries.length
+    ? entries.map((entry) => ({
+        id: entry.id,
+        symbol: entry.asset.candidate?.ticker || entry.asset.name,
         market: entry.asset.market || 'LOCAL',
         lastPrice: '',
         deltaPct: entry.asset.currency || '',
         positive: true
       }))
-    : SAMPLE_WATCHLIST_ITEMS
+    : model.workspace.sampleEnabled
+      ? SAMPLE_WATCHLIST_ITEMS.map((item) => ({ ...item, id: item.symbol }))
+      : []
 
   return (
     <div className="scrollbar-sleek flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3 text-xs">
@@ -66,7 +72,7 @@ function WatchlistStripBody({
             view: item.symbol
           })
           return (
-            <li key={item.symbol} className="group flex items-center gap-1 rounded-md">
+            <li key={item.id} className="group flex items-center gap-1 rounded-md">
               <Button
                 type="button"
                 size="toolbar"

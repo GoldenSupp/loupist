@@ -26,6 +26,7 @@ import { viewLabels } from './investment-labels'
 import { SAMPLE_SERIES_META } from './sample-research-data'
 import type { WorkspaceObjectRef } from './workspace-object-ref'
 import { buildWorkspaceTreeRows } from './workspace-object-tree-rows'
+import { useProjectWatch } from './use-project-watch'
 
 export function WorkspaceObjectTree({
   scope,
@@ -36,6 +37,7 @@ export function WorkspaceObjectTree({
 }): React.JSX.Element {
   const t = useTranslate()
   const model = useInvestment(scope)
+  const watch = useProjectWatch(scope)
   const { current, active, sessions, assets, workspace } = model
   const labels = viewLabels(t)
   const treeRef = useRef<HTMLDivElement>(null)
@@ -123,7 +125,7 @@ export function WorkspaceObjectTree({
     active,
     sessions,
     chartSymbols,
-    assetCount: assets.length,
+    assetCount: watch && typeof watch === 'object' ? watch.entries.length : assets.length,
     automationsCount: 0,
     sampleEnabled,
     expandedSections,

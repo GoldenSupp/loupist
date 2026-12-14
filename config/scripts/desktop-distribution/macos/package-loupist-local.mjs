@@ -4,6 +4,7 @@ import {
   cpSync,
   lstatSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   readdirSync,
   readlinkSync,
@@ -17,6 +18,8 @@ import { dirname, isAbsolute, join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { flipFuses, FuseVersion, FuseV1Options, getCurrentFuseWire } from '@electron/fuses'
 import runtime from '../../../packaged-runtime-node-modules.cjs'
+import { buildCli } from '../../cli-build/build-cli.mjs'
+import skills from '../../runtime-verification/skills-cli/verify-skills-cli-runtime.cjs'
 import { verifyPreloadOutput } from '../../desktop-build/output-contracts/preload-output-contract.mjs'
 import { verifyProductionTestSeamsInTarget } from '../../desktop-build/output-contracts/verify-production-test-seams.mjs'
 import uuid from './macos-executable-uuid.cjs'
@@ -268,7 +271,15 @@ async function packageLocal(output, digest) {
     rmSync(join(contents, 'Frameworks/Squirrel.framework/Versions/A/Resources/ShipIt'))
     const knowledge = copyKnowledge(root, resources, digest)
     copyLocalResources(root, resources)
-    const hash = await writeArchive(root, resources, layout, digest)
+    const cli = mkdtempSync(join(local, 'cli-'))
+    let hash
+    try {
+      await buildCli({ root, outDir: cli })
+      hash = await writeArchive(root, resources, layout, cli, digest)
+    } finally {
+      rmSync(cli, { recursive: true, force: true })
+    }
+    skills.collectRuntimeClosure(join(resources, 'app.asar.unpacked/out'), resources)
     buildLocalHelpers(root, contents)
     await seal(app, pkg.version, hash, knowledge, digest)
     console.log(
