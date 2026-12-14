@@ -7,6 +7,7 @@ import { Worker } from 'node:worker_threads'
 import { build } from 'esbuild'
 import { beforeAll, afterAll, expect, it } from 'vitest'
 import { profileStorage, retireStorage } from './client'
+import { getActiveRpcCaller, runWithActiveRpcCaller } from '../../runtime/rpc/callers/active-call'
 import { ChartStore } from '../../aie/chart-store'
 import { portfolio } from '../portfolio/books'
 import { pinScript, supervise, verifyScript } from '../portfolio/feed'
@@ -44,6 +45,21 @@ function open(directory: string) {
     () => new Worker(join(root, 'worker.cjs'), { workerData: { directory } })
   )
 }
+
+it('checks writes under the submitting caller even when a CLI read started the worker', async () => {
+  const directory = await mkdtemp(join(root, 'caller-'))
+  const storage = open(directory)
+  const row = { family: 'views' as const, scope }
+  try {
+    await runWithActiveRpcCaller({ kind: 'local-cli' }, () => storage.read(row, live))
+    await runWithActiveRpcCaller({ kind: 'desktop' }, () =>
+      storage.write(row, 0, Buffer.from('desktop'), () => getActiveRpcCaller()?.kind === 'desktop')
+    )
+    expect((await storage.read(row, live)).body?.toString()).toBe('desktop')
+  } finally {
+    await retireStorage(directory)
+  }
+})
 
 it('preserves both workers’ writes across concurrent first open and last WAL close', async () => {
   const source = `

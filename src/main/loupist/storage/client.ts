@@ -1,3 +1,4 @@
+import { captureActiveRpcCall } from '../../runtime/rpc/callers/active-call'
 import { WorkerThreadRequestQueue } from '../../worker-threads/worker-thread-request-queue'
 import {
   currentWorkerEntryLayout,
@@ -68,7 +69,10 @@ export class StorageClient {
       describeCrashLoop: () => 'Storage unavailable'
     })
   }
-  private async call(operation: Operation, current: () => boolean, signal?: AbortSignal) {
+  private async call(operation: Operation, authorize: () => boolean, signal?: AbortSignal) {
+    // Worker callbacks may run in the RPC context that first started the shared worker.
+    const withCaller = captureActiveRpcCall()
+    const current = () => withCaller(authorize)
     const stop = signal ? AbortSignal.any([signal, this.lifetime.signal]) : this.lifetime.signal
     stop.throwIfAborted()
     const cancelled = new Int32Array(new SharedArrayBuffer(4))
