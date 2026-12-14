@@ -15,6 +15,19 @@ const AGENT_ID_FLAG_HELP =
 const SKILLS_FORCE_FLAG_HELP =
   '--force                Replace skipped copies where possible, moving each to ~/.agents/.orca-skill-backups first.'
 
+const PROGRAM_FLAG_HELP: Record<string, string> = {
+  workspace:
+    '--workspace <id>       Workspace ID from worktree current (defaults to this workspace)',
+  id: '--id <id>              Program ID from program list',
+  name: '--name <name>          Display name in Automations',
+  command: '--command <executable> Local executable, such as python3 or node',
+  args: '--args <json>          JSON array of literal string arguments',
+  kind: '--kind <kind>          daemon or scheduled',
+  mode: '--mode <label>         paper, live, data or research (label only)',
+  cwd: '--cwd <directory>      Working directory inside the workspace (default .)',
+  schedule: '--schedule <schedule>  Local cron expression or interval such as 10s, 5m or 1h'
+}
+
 const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
   'bot item add': {
     title: BOT_ITEM_TITLE_HELP,
@@ -278,5 +291,8 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
 }
 
 export function formatCommandScopedFlagHelp(command: string, flag: string): string | undefined {
+  if (/^automations? program /.test(command)) {
+    return PROGRAM_FLAG_HELP[flag]
+  }
   return COMMAND_SCOPED_FLAG_HELP[command]?.[flag]
 }

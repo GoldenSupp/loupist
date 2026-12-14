@@ -7,6 +7,8 @@ description: Draft local programs and inspect Loupist automations.
 
 For a user-written bot or collector, write the Python or Node script in the local workspace. Use an executable and literal arguments. Keep secrets out of arguments and logs. Choose a label that describes the script. The paper, live, data and research labels do not change trading behavior.
 
+In the current workspace, omit `--workspace`. To select it explicitly, use the full worktree ID from `loupist worktree current --json`. Omit `--cwd` for scripts in the workspace root.
+
 ```sh
 loupist automations program register --name "Price collector" --command python3 --args '["collector.py"]' --kind scheduled --schedule "*/5 * * * *" --mode data
 loupist automations program register --name "Paper stream" --command node --args '["stream.mjs"]' --kind daemon --mode paper
