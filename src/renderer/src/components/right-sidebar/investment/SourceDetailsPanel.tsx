@@ -34,8 +34,15 @@ export function SourceDetailsPanel(): React.JSX.Element {
           ? t('investment.portfolio', 'Portfolio')
           : rawKind === 'knowledge' || rawKind === 'world' || rawKind === 'lens'
             ? t('investment.knowledge', 'Knowledge')
-            : rawKind
-  const revision = parsed?.ref.revision || SAMPLE_SERIES_META.revision
+            : rawKind === 'agent-session'
+              ? t('investment.portfolioView.source.chat', 'Chat')
+              : rawKind
+  const sample =
+    parsed?.ref.kind === 'chart' &&
+    parsed.ref.objectId === SAMPLE_SERIES_META.symbol &&
+    parsed.ref.sampleId === SAMPLE_SERIES_META.revision &&
+    !parsed.ref.revision
+  const revision = parsed?.ref.revision || (sample ? SAMPLE_SERIES_META.revision : undefined)
   const subtitle = scope
     ? scope.host !== 'local'
       ? `${scope.hostName} · ${scope.title}`
@@ -62,29 +69,39 @@ export function SourceDetailsPanel(): React.JSX.Element {
         <div className="flex items-start justify-between gap-2">
           <dt className="text-muted-foreground">{t('rightSidebar.evidenceSource', 'Source')}</dt>
           <dd className="text-right font-medium">
-            {parsed?.ref.kind === 'chart'
+            {sample
               ? t('rightSidebar.sampleCsvSource', 'Sample CSV · Read-only')
               : parsed?.ref.kind === 'portfolio'
                 ? t('rightSidebar.workspacePortfolio', 'Workspace portfolio')
-                : parsed?.ref.kind === 'world' || parsed?.ref.kind === 'knowledge'
+                : parsed?.ref.kind === 'world' ||
+                    parsed?.ref.kind === 'knowledge' ||
+                    parsed?.ref.kind === 'lens'
                   ? t('rightSidebar.knowledgeGraph', 'Knowledge graph')
                   : t('rightSidebar.workspaceLocal', 'Workspace')}
           </dd>
         </div>
-        <div className="flex items-start justify-between gap-2">
-          <dt className="text-muted-foreground">{t('rightSidebar.revision', 'Revision')}</dt>
-          <dd className="font-mono tabular-nums text-foreground">{revision}</dd>
-        </div>
-        <div className="flex items-start justify-between gap-2">
-          <dt className="text-muted-foreground">{t('rightSidebar.eventDate', 'Event date')}</dt>
-          <dd className="font-mono tabular-nums text-foreground">{SAMPLE_SERIES_META.eventDate}</dd>
-        </div>
-        <div className="flex items-start justify-between gap-2">
-          <dt className="text-muted-foreground">{t('rightSidebar.publishedAt', 'Updated')}</dt>
-          <dd className="font-mono tabular-nums text-foreground">
-            {SAMPLE_SERIES_META.publishedAt}
-          </dd>
-        </div>
+        {revision && (
+          <div className="flex items-start justify-between gap-2">
+            <dt className="text-muted-foreground">{t('rightSidebar.revision', 'Revision')}</dt>
+            <dd className="font-mono tabular-nums text-foreground">{revision}</dd>
+          </div>
+        )}
+        {sample && (
+          <>
+            <div className="flex items-start justify-between gap-2">
+              <dt className="text-muted-foreground">{t('rightSidebar.eventDate', 'Event date')}</dt>
+              <dd className="font-mono tabular-nums text-foreground">
+                {SAMPLE_SERIES_META.eventDate}
+              </dd>
+            </div>
+            <div className="flex items-start justify-between gap-2">
+              <dt className="text-muted-foreground">{t('rightSidebar.publishedAt', 'Updated')}</dt>
+              <dd className="font-mono tabular-nums text-foreground">
+                {SAMPLE_SERIES_META.publishedAt}
+              </dd>
+            </div>
+          </>
+        )}
       </dl>
 
       <div className="mt-auto border-t border-border pt-3">
