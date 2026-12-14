@@ -63,8 +63,9 @@ function archiveFixture() {
     '{"name":"loupist","version":"1.0.0","productName":"Loupist","main":"./out/main/index.js","scripts":{"start":"invalid"}}'
   )
   put('LICENSE')
+  put('NOTICE')
+  put('THIRD_PARTY_NOTICES.md')
   for (const name of [
-    'app-icons/a.png',
     'icon.png',
     'icon-dev.png',
     'icon-dev-mac.png',
@@ -77,7 +78,7 @@ function archiveFixture() {
     put(`resources/${name}`)
   }
   const emit = (path, source) => put(`.cache/mac-local/out/${path}`, source)
-  emit('main/MAC_LOCAL_ONLY', 'ai.loupist.aie.local\n')
+  emit('main/MAC_LOCAL_ONLY', 'ai.loupist.desktop.local\n')
   emit('main/mac-local.mjs', macEntry)
   emit('main/index.js', `${identityDrop}module.exports = require('./main-runtime.js')\n`)
   emit(
@@ -249,7 +250,7 @@ describe.skipIf(process.platform === 'win32')('Mac local package boundaries', ()
       expect(xml).toMatch(/<key>CFBundleDisplayName<\/key>\s*<string>Loupist<\/string>/)
       expect(xml).toMatch(/<key>CFBundleExecutable<\/key>\s*<string>Loupist<\/string>/)
       expect(xml).toMatch(
-        /<key>CFBundleIdentifier<\/key>\s*<string>ai\.loupist\.aie\.local<\/string>/
+        /<key>CFBundleIdentifier<\/key>\s*<string>ai\.loupist\.desktop\.local<\/string>/
       )
       expect(xml).toContain('<key>Resources/app.asar</key>')
       expect(xml).toContain(`<string>${'f'.repeat(64)}</string>`)

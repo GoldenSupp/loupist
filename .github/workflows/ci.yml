@@ -1,0 +1,40 @@
+name: Loupist CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  ORCA_BACKGROUND_LAUNCH: '1'
+
+jobs:
+  check:
+    if: github.repository == 'loupistai/loupist'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: pnpm/setup@v2
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm tc:node
+      - run: pnpm tc:web
+      - run: pnpm tc:cli
+      - run: pnpm verify:localization-catalogs
+      - run: pnpm verify:rpc-params-catalog
+      - run: >
+          pnpm test src/main/loupist/storage/profile.test.ts
+          src/main/loupist/knowledge/markdown.test.ts
+          src/main/loupist/knowledge/world-summary.test.ts
+          config/scripts/desktop-distribution/windows/package-windows-msix.test.mjs
+          --maxWorkers=2
+      - run: cargo check --locked --manifest-path crates/aie-knowledge/Cargo.toml
+      - run: cargo test --locked --manifest-path crates/aie-knowledge/Cargo.toml

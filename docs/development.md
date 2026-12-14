@@ -43,7 +43,7 @@ The [product configuration](../src/shared/app-lifecycle/identity/aie-product.jso
 ## Installs and Builds
 
 - Local installs use pnpm's global virtual store shared by all worktrees. Do not keep a `node_modules` in your home directory: it hides missing-dependency bugs. Set `ORCA_PNPM_GLOBAL_VIRTUAL_STORE=0` in your shell to opt out.
-- Before a cross-architecture build (including `pnpm build:mac`, which builds x64 and arm64), run `pnpm install:release`.
+- Build desktop packages on the target architecture with Rust stable installed. Run `pnpm build:mac` for an ad-hoc DMG or `pnpm build:mac:release` for Developer ID signing and notarization. The release build uses team `FX2J28HNK6` by default and requires a Developer ID Application identity and either `APPLE_KEYCHAIN_PROFILE` or `APPLE_ID` and `APPLE_APP_SPECIFIC_PASSWORD`.
 - On Linux, `pnpm build`, `pnpm build:native`, and packaging need a running Docker daemon for the clipboard helper. See the [clipboard build guide](../native/wayland-clipboard/README.md#building-and-testing).
 
 ## Troubleshooting

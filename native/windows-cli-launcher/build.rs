@@ -31,7 +31,7 @@ fn main() {
         resource.set("FileDescription", "Loupist CLI Launcher");
         resource.set_manifest(
             &include_str!("app.manifest")
-                .replace("StablyAI.Orca.CliLauncher", "ai.loupist.aie.CliLauncher")
+                .replace("StablyAI.Orca.CliLauncher", "ai.loupist.desktop.CliLauncher")
                 .replace("Orca CLI Launcher", "Loupist CLI Launcher"),
         );
     } else {

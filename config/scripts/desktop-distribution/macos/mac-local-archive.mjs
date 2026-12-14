@@ -9,7 +9,7 @@ import runtime from '../../../packaged-runtime-node-modules.cjs'
 import chunks from '../runtime-verification/verify-packaged-main-chunks.cjs'
 import imports from '../../runtime-verification/packaged-main/packaged-main-bare-imports.cjs'
 
-export const bundleId = 'ai.loupist.aie.local'
+export const bundleId = 'ai.loupist.desktop.local'
 // Electron uses this private name before ready. The displayed name switches at ready.
 export const productName = 'Loupist'
 const macMain = 'out/main/mac-local.mjs'
@@ -259,7 +259,6 @@ export async function writeArchive(root, resources, layout, cliOutput, knowledge
     collect(join(cliOutput, dir), `out/${dir}`, true)
   }
   for (const resource of [
-    'app-icons',
     'icon.png',
     'icon-dev.png',
     'icon-dev-mac.png',
@@ -271,7 +270,9 @@ export async function writeArchive(root, resources, layout, cliOutput, knowledge
   ]) {
     collect(join(root, 'resources', resource), `resources/${resource}`)
   }
-  collect(join(root, 'LICENSE'), 'LICENSE')
+  for (const name of ['LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md']) {
+    collect(join(root, name), name)
+  }
   await finished(await asar.createPackageFromStreams(join(resources, 'app.asar'), streams))
   return verifyArchive(resources, streams, layout)
 }

@@ -14,7 +14,6 @@ import {
 
 const require = createRequire(import.meta.url)
 const {
-  buildElectronBuilderExtraMetadata,
   deriveWindowsShortVersionMetadata,
   isWindowsElectronBuilderTarget
 } = require('./windows-pe-short-version.cjs')
@@ -54,42 +53,12 @@ function sha256(buf) {
 }
 
 describe('windows-pe-short-version', () => {
-  it('pins shortVersion and shortVersionWindows to major.minor across patch and prerelease bumps', () => {
-    expect(deriveWindowsShortVersionMetadata('1.4.301')).toEqual({
-      shortVersion: '1.4.0',
-      shortVersionWindows: '1.4.0.0'
-    })
-    expect(deriveWindowsShortVersionMetadata('1.4.302-rc.1')).toEqual({
-      shortVersion: '1.4.0',
-      shortVersionWindows: '1.4.0.0'
-    })
-    expect(deriveWindowsShortVersionMetadata('1.5.0')).toEqual({
-      shortVersion: '1.5.0',
-      shortVersionWindows: '1.5.0.0'
+  it('preserves the patch in PE versions and excludes prerelease suffixes', () => {
+    expect(deriveWindowsShortVersionMetadata('0.3.17-rc.1')).toEqual({
+      shortVersion: '0.3.17.0',
+      shortVersionWindows: '0.3.17.0'
     })
     expect(deriveWindowsShortVersionMetadata('not-a-version')).toEqual({})
-  })
-
-  it('keeps full version override in extraMetadata while pinning Windows PE short versions', () => {
-    expect(
-      buildElectronBuilderExtraMetadata({
-        versionOverride: '1.4.302-hourly.1',
-        packageVersion: '1.4.214'
-      })
-    ).toEqual({
-      version: '1.4.302-hourly.1',
-      shortVersion: '1.4.0',
-      shortVersionWindows: '1.4.0.0'
-    })
-    expect(
-      buildElectronBuilderExtraMetadata({
-        versionOverride: undefined,
-        packageVersion: '1.4.302'
-      })
-    ).toEqual({
-      shortVersion: '1.4.0',
-      shortVersionWindows: '1.4.0.0'
-    })
   })
 
   it('scopes Windows-only electron-builder flags away from macOS and Linux builds', () => {

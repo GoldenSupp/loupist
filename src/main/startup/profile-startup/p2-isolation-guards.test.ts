@@ -41,15 +41,15 @@ afterEach(() => {
 describe('Phase 0 P2 isolation cleanups', () => {
   it('binds managed policy identifiers and fail-closed MDM checks to isolatedDesktop product identity', () => {
     expect(MACOS_MANAGED_PREFERENCES_BUNDLE_ID).toBe(product.id)
-    expect(MACOS_MANAGED_PREFERENCES_BUNDLE_ID).toBe('ai.loupist.aie')
+    expect(MACOS_MANAGED_PREFERENCES_BUNDLE_ID).toBe('ai.loupist.desktop')
     expect(getMacOsManagedPreferencesPaths('alice')).toEqual([
-      '/Library/Managed Preferences/ai.loupist.aie.plist',
-      '/Library/Managed Preferences/alice/ai.loupist.aie.plist'
+      '/Library/Managed Preferences/ai.loupist.desktop.plist',
+      '/Library/Managed Preferences/alice/ai.loupist.desktop.plist'
     ])
     expect(WINDOWS_MANAGED_POLICY_REG_KEY).toBe('HKLM\\SOFTWARE\\Policies\\Loupist')
     expect(LINUX_MANAGED_POLICY_PATH).toBe('/etc/loupist/managed-policy.json')
     expect(
-      missingMacOsManagedPolicy(['/Library/Managed Preferences/ai.loupist.aie.plist']).status
+      missingMacOsManagedPolicy(['/Library/Managed Preferences/ai.loupist.desktop.plist']).status
     ).toBe('invalid')
   })
 

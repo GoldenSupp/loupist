@@ -4,7 +4,6 @@ const {
   lstatSync,
   readdirSync,
   readFileSync,
-  rmSync,
   writeFileSync
 } = require('node:fs')
 const { execFileSync } = require('node:child_process')
@@ -122,12 +121,9 @@ const {
   placeAppImageNodeRuntime,
   verifyAppImageNodeRuntimeServesPty
 } = require('./scripts/desktop-distribution/linux/appimage-node-runtime.cjs')
+const { buildKnowledge, knowledgeDigest } = require('./scripts/native-build/build-knowledge.cjs')
 const {
-  signWindowsUninstallerViaSignPath
-} = require('./scripts/desktop-distribution/windows/windows-uninstaller-signing.cjs')
-const {
-  buildElectronBuilderExtraMetadata,
-  isWindowsElectronBuilderTarget
+  buildElectronBuilderExtraMetadata
 } = require('./scripts/desktop-distribution/windows/windows-pe-short-version.cjs')
 const {
   verifyWindowsInstallerArchive
@@ -147,24 +143,28 @@ const {
 } = require('./scripts/desktop-distribution/macos/thin-macos-fat-binaries.cjs')
 const { generateNodeCompileCache } = require('./scripts/generate-node-compile-cache.cjs')
 
-// Dev channels need release bundle ID/signature/notarization so Squirrel.Mac accepts updates and macOS retains app identity.
-const isMacHourly = process.env.ORCA_MAC_HOURLY === '1'
-const isMacAdhoc = process.env.ORCA_MAC_ADHOC === '1'
-// Keep Windows/Linux dev flags separate: mac flags enable hardened runtime/notarization/global signing, which would demand an unavailable cert.
+const macSign = process.env.LOUPIST_MAC_SIGN || 'adhoc'
+if (!['adhoc', 'developer-id'].includes(macSign)) {
+  throw new Error('LOUPIST_MAC_SIGN must be adhoc or developer-id')
+}
+const isMacRelease = macSign === 'developer-id'
+const macTeamId = process.env.APPLE_TEAM_ID || 'FX2J28HNK6'
+if (isMacRelease) {
+  process.env.APPLE_TEAM_ID = macTeamId
+}
 const isWinHourly = process.env.ORCA_WIN_HOURLY === '1'
 const isWinAdhoc = process.env.ORCA_WIN_ADHOC === '1'
 const isWinDevChannel = isWinHourly || isWinAdhoc
 const isLinuxHourly = process.env.ORCA_LINUX_HOURLY === '1'
 const isLinuxAdhoc = process.env.ORCA_LINUX_ADHOC === '1'
 const isLinuxDevChannel = isLinuxHourly || isLinuxAdhoc
-const isMacRelease = process.env.ORCA_MAC_RELEASE === '1' || isMacHourly || isMacAdhoc
 const isLinuxArm64Release = process.env.ORCA_LINUX_ARM64_RELEASE === '1'
 const localBuildVersion =
   isMacRelease || isWinDevChannel || isLinuxDevChannel
     ? undefined
     : process.env.ORCA_LOCAL_BUILD_VERSION
-const isHourlyChannel = isMacHourly || isWinHourly || isLinuxHourly
-const isAdhocChannel = isMacAdhoc || isWinAdhoc || isLinuxAdhoc
+const isHourlyChannel = isWinHourly || isLinuxHourly
+const isAdhocChannel = isWinAdhoc || isLinuxAdhoc
 const devChannelBuildVersion = isHourlyChannel
   ? process.env.ORCA_HOURLY_BUILD_VERSION
   : isAdhocChannel
@@ -173,7 +173,6 @@ const devChannelBuildVersion = isHourlyChannel
 const rootPackageVersion = JSON.parse(
   readFileSync(join(__dirname, '..', 'package.json'), 'utf8')
 ).version
-const isWindowsBuild = isWindowsElectronBuilderTarget()
 const extraMetadata = buildElectronBuilderExtraMetadata({
   versionOverride: devChannelBuildVersion ?? localBuildVersion,
   packageVersion: rootPackageVersion
@@ -205,7 +204,7 @@ function assertWindowsLauncherLayout(appDir, productFilename) {
     }
   }
   for (const dir of [appDir, bin]) {
-    if (readdirSync(dir).some((name) => /^(orca|loupist)\.(exe|cmd)$/i.test(name))) {
+    if (readdirSync(dir).some((name) => /^orca\.(exe|cmd)$/i.test(name))) {
       throw new Error(`Unexpected legacy executable in Windows package: ${dir}`)
     }
   }
@@ -354,9 +353,6 @@ const macUsageDescriptions = {
   NSBonjourServices: ['_http._tcp', '_https._tcp'],
   ...MACOS_FOLDER_USAGE_DESCRIPTIONS
 }
-// Developer ID team that signs every release-channel mac build.
-const ORCA_MAC_TEAM_ID = '6CX3WHS9HZ'
-
 /** @type {import('electron-builder').Configuration} */
 module.exports = {
   appId,
@@ -364,11 +360,6 @@ module.exports = {
   productName: product.nativeName,
   releaseInfo: createUpdateManifestReleaseInfo(),
   toolsets: { appimage: '1.0.3' },
-  // Temporary while on SignPath quota: omit the INTEGRITY/ELECTRONASAR resource from Orca.exe
-  // so Orca.exe stays byte-identical across patch releases and hits the signed PE cache.
-  // Re-enable once Windows signing moves to Azure Artifact Signing.
-  // electron-builder only accepts disableAsarIntegrity at top level, so scope it to Windows builds.
-  ...(isWindowsBuild ? { disableAsarIntegrity: true } : {}),
   ...(Object.keys(extraMetadata).length > 0 ? { extraMetadata } : {}),
   directories: {
     buildResources: 'resources/build'
@@ -396,6 +387,8 @@ module.exports = {
     '!docs{,/**/*}',
     '!mobile{,/**/*}',
     '!native{,/**/*}',
+    '!crates{,/**/*}',
+    '!resources/build{,/**/*}',
     '!skills{,/**/*}',
     // Authoring guides/stubs compile into runtime artifacts; source trees only duplicate content.
     '!skill-guides{,/**/*}',
@@ -531,7 +524,7 @@ module.exports = {
   },
   // electron-builder calls this with the context alone. The second parameter is the bundle root,
   // so a test can point the guard at a scratch bundle instead of needing the repo's out/ built.
-  beforePack: (
+  beforePack: async (
     context,
     mobileWebBundleDir = MOBILE_WEB_BUNDLE_DIR,
     ensureWaylandClipboard = ensureBundledWaylandClipboard,
@@ -545,6 +538,18 @@ module.exports = {
     assertProcessHostOutputBuilt()
     assertOrcadTemplateBuilt()
     assertMobileWebBundleBuilt(mobileWebBundleDir)
+    const platform = context.electronPlatformName
+    if (platform === 'darwin' || platform === 'win32') {
+      if (platform === 'darwin' && isMacRelease) {
+        await import('./scripts/desktop-distribution/macos/verify-macos-release-env.mjs')
+      }
+      const { digest } = await buildKnowledge(
+        platform,
+        normalizeElectronArchitecture(context.arch),
+        (file) => signMacStandaloneHelper(file, 'Knowledge', context.packager)
+      )
+      context.packager.config.extraMetadata.loupistKnowledgeSha256 = digest
+    }
     if (context.electronPlatformName === 'linux') {
       ensureWaylandClipboard(context.arch)
     }
@@ -627,6 +632,17 @@ module.exports = {
     if (!existsSync(resourcesDir)) {
       throw new Error(`Missing packaged resources directory: ${resourcesDir}`)
     }
+    if (['darwin', 'win32'].includes(context.electronPlatformName)) {
+      const addon = join(resourcesDir, 'aie/knowledge.node')
+      const asar = require('@electron/asar')
+      const manifest = JSON.parse(asar.extractFile(join(resourcesDir, 'app.asar'), 'package.json'))
+      if (
+        !lstatSync(addon).isFile() ||
+        knowledgeDigest(addon) !== manifest.loupistKnowledgeSha256
+      ) {
+        throw new Error('Packaged Knowledge digest mismatch')
+      }
+    }
     // FpmTarget replaces this with deb/rpm while building those artifacts from the shared app tree.
     if (context.electronPlatformName === 'linux') {
       writeFileSync(join(resourcesDir, 'package-type'), 'AppImage')
@@ -693,19 +709,6 @@ module.exports = {
     prunePackagedRuntimeNodeModules(resourcesDir, context.electronPlatformName, context.arch)
     minifyPackagedRuntimeNodeModules(resourcesDir)
     prunePackagedUnusedSharedFiles(resourcesDir)
-    // Platform-specific app icons: macOS uses -mac variants; Windows/Linux use the standard tile.
-    if (context.electronPlatformName === 'darwin') {
-      rmSync(
-        join(resourcesDir, 'app.asar.unpacked', 'resources', 'app-icons/orca-watercolor.png'),
-        {
-          force: true
-        }
-      )
-    } else {
-      for (const macIcon of ['app-icons/orca-watercolor-mac.png', 'icon-dev-mac.png']) {
-        rmSync(join(resourcesDir, 'app.asar.unpacked', 'resources', macIcon), { force: true })
-      }
-    }
     assertNoWindowsExecutablesInRuntimeNodeModules(resourcesDir, context.electronPlatformName)
     // Gate native glibc floor after pruning foreign CPU variants; GLIBC_2.34 once broke Ubuntu 20.04 startup (#9902).
     let appImageNodeRuntime = null
@@ -885,25 +888,19 @@ module.exports = {
   },
   win: {
     executableName: product.nativeName,
-    // SignPath signs Windows installers after packaging, so set release publisherName explicitly.
-    // Unsigned dev channels omit it or updater signature checks reject dev updates and return to stable.
-    // Sign hook signs nothing: it relays transient NSIS uninstaller files to CI SignPath; unset relay env leaves local/dev builds inert.
-    signtoolOptions: {
-      sign: signWindowsUninstallerViaSignPath,
-      ...(isWinDevChannel ? {} : { publisherName: 'SignPath Foundation' })
-    },
-    ...(isWinDevChannel ? { verifyUpdateCodeSignature: false } : {}),
+    protocols: desktopProtocols,
+    icon: 'resources/build/icon.ico',
+    target: ['nsis'],
     extraResources: [
       ...commonExtraResources,
       ...createPlatformRustHelperResources('win32'),
+      { from: '.cache/knowledge/win32-${arch}/knowledge.node', to: 'aie/knowledge.node' },
       ...windowsRuntimeResources,
       ...windowsLauncherFiles,
       {
         from: 'native/windows-cli-launcher/.build/orca-administrator-restart.exe',
         to: 'bin/orca-administrator-restart.exe'
       },
-      // Why resources/bin: SignPath signs every unsigned PE under win-unpacked, and the hook
-      // installer copies this signed file into ~/.orca/agent-hooks (#20913).
       {
         from: 'native/windows-agent-hook/.build/orca-agent-hook.exe',
         to: 'bin/orca-agent-hook.exe'
@@ -921,18 +918,21 @@ module.exports = {
   },
   nsis: {
     artifactName: isWindowsArm64Build()
-      ? 'loupist-windows-setup-arm64.${ext}'
-      : 'loupist-windows-setup.${ext}',
+      ? 'Loupist-Windows-arm64-setup.${ext}'
+      : 'Loupist-Windows-x64-setup.${ext}',
     shortcutName: product.nativeName,
     uninstallDisplayName: product.nativeName,
-    createDesktopShortcut: false,
-    createStartMenuShortcut: false,
-    runAfterFinish: false,
+    createDesktopShortcut: true,
+    createStartMenuShortcut: true,
+    runAfterFinish: true,
     deleteAppDataOnUninstall: false,
-    // The stock template trusts prior uninstall commands and recursively removes the selected directory.
-    include: resolve(__dirname, 'nsis', 'loupist-aie-disabled.nsh')
+    perMachine: false,
+    allowElevation: false,
+    include: resolve(__dirname, 'nsis', 'loupist-installer-hooks.nsh')
   },
   mac: {
+    appId: isMacRelease ? appId : `${appId}.local`,
+    identity: isMacRelease ? macTeamId : '-',
     protocols: desktopProtocols,
     // Alternate rank preserves Finder’s default; one entry per extension because app-builder globs the value as a string.
     fileAssociations: [
@@ -961,6 +961,7 @@ module.exports = {
       ? { sign: resolve(__dirname, './scripts/desktop-distribution/macos/sign-mac-app.mjs') }
       : {}),
     signIgnore: [
+      '/Contents/Resources/aie/knowledge[.]node$',
       ...bundledRipgrepMacSignIgnore,
       ...orcadTemplateMacSignIgnore,
       // afterPack signs it before the orcad template hashes it.
@@ -975,11 +976,11 @@ module.exports = {
     extendInfo: { ...macUsageDescriptions, CFBundleDisplayName: product.name },
     // Local macOS builds need no release credentials; hardening/notarization stay on explicit release paths.
     hardenedRuntime: isMacRelease,
-    // Dev notarization preserves TCC identifier/team identity across cdhash changes; unticketed hourly updates otherwise lose folder grants with EPERM and no prompt.
     notarize: isMacRelease,
     extraResources: [
       ...commonExtraResources,
       ...createPlatformRustHelperResources('darwin'),
+      { from: '.cache/knowledge/darwin-${arch}/knowledge.node', to: 'aie/knowledge.node' },
       ...createPackagedRuntimeNodeModuleResources('darwin'),
       {
         from: 'resources/darwin/bin/orca',
@@ -1023,22 +1024,13 @@ module.exports = {
         to: 'MacOS/orca-provider-exec'
       }
     ],
-    target: [
-      {
-        target: 'dmg',
-        arch: ['x64', 'arm64']
-      },
-      {
-        target: 'zip',
-        arch: ['x64', 'arm64']
-      }
-    ]
+    target: ['dmg']
   },
   // Why: release builds should fail if signing is unavailable instead of
   // silently downgrading to ad-hoc artifacts that look shippable in CI logs.
   forceCodeSigning: isMacRelease,
   dmg: {
-    artifactName: 'orca-macos-${arch}.${ext}',
+    artifactName: 'Loupist-macOS-${arch}.${ext}',
     // LZFSE (macOS 10.11+, app requires 13.4+) is smaller and faster to mount than UDZO.
     format: 'ULFO'
   },
@@ -1094,15 +1086,15 @@ module.exports = {
     ],
     // Keep local artifacts aligned with the release pipeline.
     target: ['AppImage', 'deb', 'rpm'],
-    maintainer: 'stablyai',
+    maintainer: 'loupistai',
     category: 'Development;IDE'
   },
   appImage: {
-    artifactName: isLinuxArm64Release ? 'orca-linux-arm64.${ext}' : 'orca-linux.${ext}'
+    artifactName: isLinuxArm64Release ? 'loupist-linux-arm64.${ext}' : 'loupist-linux.${ext}'
   },
   deb: {
-    packageName: 'orca-ide',
-    artifactName: 'orca-ide_${version}_${arch}.${ext}',
+    packageName: 'loupist',
+    artifactName: 'loupist_${version}_${arch}.${ext}',
     // Headless Chromium still needs display service; orca serve starts packaged Xvfb when available (ensure-virtual-display.ts).
     depends: [
       ...debElectronRuntimeDependencies,
@@ -1121,8 +1113,8 @@ module.exports = {
     fpm: [...appImageNodeRuntimeFpmArgs, ...appImageServeLauncherFpmArgs]
   },
   rpm: {
-    packageName: 'orca-ide',
-    artifactName: 'orca-ide-${version}.${arch}.${ext}',
+    packageName: 'loupist',
+    artifactName: 'loupist-${version}.${arch}.${ext}',
     // Why: see deb depends. RPM distros ship Xvfb as xorg-x11-server-Xvfb (there
     // is no `xvfb` package), so the name differs from the deb here.
     depends: [
@@ -1166,7 +1158,7 @@ function chmodUnixCliLaunchers(resourcesDir, electronPlatformName) {
   if (electronPlatformName === 'win32') {
     return
   }
-  for (const launcherName of ['orca', 'orca-ide']) {
+  for (const launcherName of ['loupist', 'orca', 'orca-ide']) {
     const launcherPath = join(resourcesDir, 'bin', launcherName)
     if (!existsSync(launcherPath)) {
       continue
@@ -1207,11 +1199,9 @@ async function signMacComputerUseHelper(helperAppPath, packager) {
     isMacRelease && process.env.CSC_LINK && packager?.codeSigningInfo?.value
       ? await packager.codeSigningInfo.value
       : null
-  const identity =
-    process.env.ORCA_COMPUTER_MACOS_SIGN_IDENTITY ??
-    process.env.CSC_NAME ??
-    findInstalledMacSigningIdentity(codeSigningInfo?.keychainFile) ??
-    (isMacRelease ? null : '-')
+  const identity = isMacRelease
+    ? findInstalledMacSigningIdentity(codeSigningInfo?.keychainFile)
+    : '-'
   if (!identity) {
     throw new Error('Missing signing identity for Orca Computer Use helper app')
   }
@@ -1253,7 +1243,7 @@ async function packageMacTerminalHost(appPath, context) {
     appPath,
     arch,
     usageDescriptions: macUsageDescriptions,
-    expectedTeamId: isMacRelease ? ORCA_MAC_TEAM_ID : null
+    expectedTeamId: isMacRelease ? macTeamId : null
   })
 }
 
@@ -1268,10 +1258,9 @@ async function signMacStandaloneHelper(helperPath, helperName, packager, entitle
     isMacRelease && process.env.CSC_LINK && packager?.codeSigningInfo?.value
       ? await packager.codeSigningInfo.value
       : null
-  const identity =
-    process.env.CSC_NAME ??
-    findInstalledMacSigningIdentity(codeSigningInfo?.keychainFile) ??
-    (isMacRelease ? null : '-')
+  const identity = isMacRelease
+    ? findInstalledMacSigningIdentity(codeSigningInfo?.keychainFile)
+    : '-'
   if (!identity) {
     throw new Error(`Missing signing identity for ${helperName} helper`)
   }
@@ -1312,15 +1301,11 @@ function findInstalledMacSigningIdentity(keychainFile) {
         encoding: 'utf8'
       }
     )
-    const releaseMatch =
-      output.match(/"([^"]*Developer ID Application:[^"]+)"/) ??
-      output.match(/"([^"]*Apple Distribution:[^"]+)"/)
-    if (releaseMatch?.[1]) {
-      return releaseMatch[1]
-    }
-    if (!isMacRelease) {
-      return output.match(/"([^"]*Apple Development:[^"]+)"/)?.[1] ?? null
-    }
+    return (
+      [...output.matchAll(/"([^"]*Developer ID Application:[^"]+)"/g)]
+        .map((match) => match[1])
+        .find((name) => name.endsWith(`(${macTeamId})`)) ?? null
+    )
   } catch {}
   return null
 }

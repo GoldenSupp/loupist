@@ -37,7 +37,11 @@ async function secure(path: string, kind: 'directory' | 'database' | 'sidecar') 
   }
   checkFormat(directory ? info.isDirectory() : info.isFile() && info.nlink === 1)
   if (process.platform === 'win32') {
-    checkFormat(await hardenWindowsCredentialPath(path, directory))
+    const hardened = await hardenWindowsCredentialPath(path, directory)
+    if (!hardened && kind === 'sidecar' && !(await present(path))) {
+      return
+    }
+    checkFormat(hardened)
   } else {
     checkFormat(info.uid === process.getuid?.())
     if (info.mode & 0o077) {

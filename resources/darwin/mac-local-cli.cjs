@@ -21,7 +21,7 @@ function owned(path, directory = true) {
 if (
   !owned(home) ||
   !owned(marker, false) ||
-  readFileSync(marker, 'utf8') !== JSON.stringify(['ai.loupist.aie.local', uid, background])
+  readFileSync(marker, 'utf8') !== JSON.stringify(['ai.loupist.desktop.local', uid, background])
 ) {
   process.stderr.write('Open Loupist first to initialize the local profile.\n')
   process.exit(1)

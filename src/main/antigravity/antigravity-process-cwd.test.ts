@@ -455,7 +455,11 @@ describe('Antigravity Windows WSL UNC process cwd', () => {
       prefixArgs: [],
       args: ['acp'],
       cwd: wslPath,
-      env: { USERPROFILE: userProfile },
+      env: {
+        USERPROFILE: dataDirectory,
+        HOMEDRIVE: userProfile.slice(0, 2),
+        HOMEPATH: userProfile.slice(2)
+      },
       envToDelete: [],
       fullAccess: false,
       resume: null
@@ -491,13 +495,13 @@ describe('Antigravity Windows WSL UNC process cwd', () => {
           providerHandle: null
         },
         providerSessionId: 'sess-orig',
-        accountHome: { variable: 'GEMINI_HOME', path: 'C:\\Users\\tester\\.gemini' }
+        accountHome: { variable: 'GEMINI_HOME', path: join(dataDirectory, '.gemini') }
       },
       { track: () => {} }
     )
 
     expect(copied.sessionId).toBe('sess-forked')
-    expect(spawnedCwds).toEqual([userProfile])
+    expect(spawnedCwds).toEqual([hostPlatform === 'win32' ? dataDirectory : userProfile])
     expect(forkCwds).toEqual([wslPath])
   })
 })

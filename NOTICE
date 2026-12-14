@@ -1,0 +1,16 @@
+Loupist desktop
+Copyright (c) 2026 Loupist Contributors
+
+Based on Orca (https://github.com/stablyai/orca)
+Copyright (c) 2026 Lovecast Inc.
+
+Retain both copyright notices and the MIT terms in LICENSE.
+Earlier AGPL releases remain under their original terms. The Loupist
+name and logo carry no trademark grant under the MIT license.
+
+Bundled components retain their own licenses. In particular,
+@anthropic-ai/claude-agent-sdk is non-MIT third-party software.
+The offline catalog uses OpenFIGI (Bloomberg) v3 mapping data.
+Redistribution clearance for the complete seed has not been established.
+
+See THIRD_PARTY_NOTICES.md and resources/licenses/loupist/NOTICE.md.

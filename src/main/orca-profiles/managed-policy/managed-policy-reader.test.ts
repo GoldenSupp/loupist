@@ -82,11 +82,11 @@ describe('managed-policy-paths', () => {
 
   it('orders machine-level macOS managed prefs first and rejects path-traversal usernames', () => {
     expect(getMacOsManagedPreferencesPaths('alice')).toEqual([
-      '/Library/Managed Preferences/ai.loupist.aie.plist',
-      '/Library/Managed Preferences/alice/ai.loupist.aie.plist'
+      '/Library/Managed Preferences/ai.loupist.desktop.plist',
+      '/Library/Managed Preferences/alice/ai.loupist.desktop.plist'
     ])
     expect(getMacOsManagedPreferencesPaths('../root')).toEqual([
-      '/Library/Managed Preferences/ai.loupist.aie.plist'
+      '/Library/Managed Preferences/ai.loupist.desktop.plist'
     ])
   })
 })

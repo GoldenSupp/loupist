@@ -19,7 +19,12 @@ import type { AgentSessionCancelOutcome } from '../native-chat/agent-session-wir
 import { key, parseResult, requireThat } from './contract'
 import type { Run } from './receipts'
 
-export function prepareTurn(call: Call, runId: string, epoch: string, fence: number) {
+export function prepareTurn(
+  call: Call,
+  runId: string,
+  epoch: string,
+  fence: number
+): { body: AgentJournalMessageItem; chat: Run['chat'] } {
   const { sessionId } = call
   const operationId = mintAgentSessionOperationId(Date.now())
   const text =

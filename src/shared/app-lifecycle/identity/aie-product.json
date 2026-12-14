@@ -1,7 +1,7 @@
 {
   "name": "Loupist",
   "nativeName": "Loupist",
-  "id": "ai.loupist.aie",
+  "id": "ai.loupist.desktop",
   "slug": "loupist",
   "runtimeMetadataFile": "loupist-runtime.json",
   "profileLockFile": "loupist.lock",

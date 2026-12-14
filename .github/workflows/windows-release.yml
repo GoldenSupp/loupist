@@ -1,0 +1,54 @@
+name: Loupist Windows x64
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+env:
+  ORCA_BACKGROUND_LAUNCH: '1'
+
+jobs:
+  package:
+    if: github.repository == 'loupistai/loupist'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: pnpm/setup@v2
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -C mobile install --frozen-lockfile
+      - run: pnpm tc:node
+      - run: pnpm build:release
+      - run: pnpm ensure:electron-runtime
+      - run: pnpm exec electron-builder --config config/electron-builder.config.cjs --win nsis --x64 --publish never
+      - name: Build Microsoft Store package and checksums
+        shell: pwsh
+        run: |
+          $sdk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" |
+            Sort-Object { [version]$_.Directory.Parent.Name } -Descending | Select-Object -First 1
+          if (!$sdk) { throw "Windows SDK MakeAppx is required" }
+          $env:PATH = "$($sdk.DirectoryName);$env:PATH"
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $pe = (Get-Item dist/win-unpacked/Loupist.exe).VersionInfo
+          if ($pe.FileVersion -ne "$version.0") { throw "Unexpected FileVersion $($pe.FileVersion)" }
+          node config/scripts/desktop-distribution/windows/package-windows-msix.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Set-Location dist
+          Get-FileHash -Algorithm SHA256 -Path "Loupist-Windows-x64-setup.exe", "Loupist-$version-x64-store.msix" |
+            ForEach-Object { "$($_.Hash.ToLowerInvariant())  $(Split-Path $_.Path -Leaf)" } |
+            Set-Content -Encoding ascii SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Loupist-Windows-x64
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+          path: |
+            dist/Loupist-Windows-x64-setup.exe
+            dist/Loupist-*-x64-store.msix
+            dist/SHA256SUMS
