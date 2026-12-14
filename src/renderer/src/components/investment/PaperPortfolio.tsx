@@ -65,12 +65,12 @@ export function PaperPortfolio({
         }}
       >
         <h2 tabIndex={-1} ref={heading} className="font-medium">
-          {t('investment.paperBook', 'Private paper holdings')}
+          {t('investment.paperBook', 'Paper portfolio')}
         </h2>
-        <p className="text-settings-detail text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           {t(
             'investment.paperScope',
-            'Use a local chat visible beside this panel to review manual entries. Nothing is sent to chat or a broker. Leaving this panel or losing access clears all entries.'
+            'Simulate positions alongside an open chat. Cleared automatically when closed.'
           )}
         </p>
         {live ? (

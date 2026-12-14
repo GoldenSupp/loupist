@@ -143,7 +143,7 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
         leftTitlebarChromeLayout.isFloating ? ' w-max' : ' w-full'
       }`}
     >
-      <div className="flex h-full items-center">
+      <div className="flex h-full min-w-0 items-center">
         {hasMacTrafficLights && !isFullScreen ? (
           <div className="titlebar-traffic-light-pad" />
         ) : hasCustomTitleBar ? (
@@ -222,7 +222,7 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
       {/* Show shared workspace/page history wherever its shortcut is available. */}
       {shouldShowWorktreeHistoryControls(activeView) && (
         // Collapsed headers shrink-wrap, so ml-auto alone cannot leave a history-button gutter.
-        <div className="ml-auto mr-3 flex items-center pl-2">
+        <div className="ml-auto mr-2 flex shrink-0 items-center pl-1">
           <Tooltip>
             <TooltipTrigger asChild>
               <button

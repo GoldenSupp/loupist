@@ -1,9 +1,10 @@
+import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import type { Tab } from '../../../../shared/workspace-layout/tab-groups/tab-types'
 import SortableTab from '../tab-bar/terminal-tabs/SortableTab'
 import type { SortableTabProps } from '../tab-bar/terminal-tabs/sortable-tab-props'
 import type { TabBarItemActions } from '../tab-bar/model/use-tab-bar-item-actions'
-import { parseInvestmentEntityId } from './workspace-object-ref'
+import { localizedWorkspaceObjectKindLabel, parseInvestmentEntityId } from './workspace-object-ref'
 import { WorkspaceObjectIcon } from './workspace-object-icons'
 
 type Props = Omit<
@@ -12,8 +13,13 @@ type Props = Omit<
 > & { item: Tab; actions: TabBarItemActions }
 
 export function InvestmentTab({ item, actions, ...props }: Props) {
+  const t = useTranslate()
   const parsed = parseInvestmentEntityId(item.entityId)
-  const title = parsed?.ref.revision ? `${item.label} · ${parsed.ref.revision}` : item.label
+  const displayRevision =
+    parsed?.ref.revision && parsed.ref.revision !== 'csv-pending' ? parsed.ref.revision : undefined
+  const baseLabel =
+    (!item.customLabel && localizedWorkspaceObjectKindLabel(parsed?.ref.kind, t)) || item.label
+  const title = displayRevision ? `${baseLabel} · ${displayRevision}` : baseLabel
   return (
     <SortableTab
       {...props}

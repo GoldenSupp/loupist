@@ -84,13 +84,27 @@ function Surface({
         : objectRef.kind
   const title =
     objectRef.kind === 'chart'
-      ? `${objectRef.objectId} · Chart`
+      ? t('investment.chart.paneTitle', '{{symbol}} · Chart', { symbol: objectRef.objectId })
       : objectRef.kind === 'knowledge'
         ? t('investment.knowledge', 'Knowledge')
         : view === 'custom' && current?.custom.enabled && current.customName
           ? current.customName
           : labels[view]
   const workspaceName = scope.workspaceName === scope.title ? null : scope.workspaceName
+  const hasOwnHeader =
+    objectRef.kind === 'chart' ||
+    objectRef.kind === 'watchlist' ||
+    objectRef.kind === 'portfolio' ||
+    objectRef.kind === 'knowledge' ||
+    objectRef.kind === 'world' ||
+    objectRef.kind === 'lens'
+  const headerSubtitle = [
+    scope.host !== 'local' ? scope.hostName : null,
+    scope.title,
+    workspaceName
+  ]
+    .filter(Boolean)
+    .join(' · ')
   const pin = workspace.pinned
   const stage =
     objectRef.kind === 'setup' && workspace.editing
@@ -128,10 +142,10 @@ function Surface({
             : 'mx-auto flex max-w-4xl flex-col gap-5 p-4 wrap-anywhere @md:p-6'
         }
       >
-        <header className={objectRef.kind === 'chart' ? 'sr-only' : 'space-y-0.5'}>
-          <p className="text-xs text-muted-foreground">
-            {[scope.hostName, scope.title, workspaceName].filter(Boolean).join(' · ')}
-          </p>
+        <header className={hasOwnHeader ? 'sr-only' : 'space-y-0.5'}>
+          {headerSubtitle ? (
+            <p className="text-xs text-muted-foreground">{headerSubtitle}</p>
+          ) : null}
           <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
         </header>
         {pin && !pin.grantId && isFocused && (
@@ -157,7 +171,7 @@ function Surface({
             openCsvOnMount={objectRef.revision === 'csv-pending'}
           />
         ) : objectRef.kind === 'knowledge' ? (
-          <KnowledgeOverview model={model} />
+          <KnowledgeOverview model={model} paneTabId={paneTabId} />
         ) : objectRef.kind === 'setup' ? (
           <InvestmentSetup model={model}>
             {paper && scope.host === 'local' && (
@@ -167,7 +181,7 @@ function Surface({
         ) : objectRef.kind === 'watchlist' ? (
           <Watchlist model={model} />
         ) : objectRef.kind === 'portfolio' ? (
-          <PortfolioSection model={model} paper={paper} />
+          <PortfolioSection model={model} paper={paper} paneTabId={paneTabId} />
         ) : (
           <KnowledgeSection
             view={

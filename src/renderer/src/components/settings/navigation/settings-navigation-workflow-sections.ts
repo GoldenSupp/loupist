@@ -1,4 +1,5 @@
 import product from '../../../../../shared/app-lifecycle/identity/aie-product.json'
+import { mobileCompanionEnabled } from '../../../../../shared/app-lifecycle/identity/aie-mobile-companion'
 import { getArtifactsSettingsSearchEntries } from '@/components/settings/artifacts/artifacts-settings-search'
 import { getAutomationsSettingsSearchEntries } from '@/components/settings/automations/automations-settings-search'
 import { getBrowserPaneCombinedSearchEntries } from '@/components/settings/browser/browser-pane-search'
@@ -103,7 +104,7 @@ export function buildWorkflowSettingsSections(
       title: t('sessionHistory.settings.title', 'Agent Session Search'),
       description: t(
         'sessionHistory.settings.description',
-        'Search everything your agents have said and done, on this computer and on any paired Orca server.'
+        'Search everything your agents have said and done on this computer or paired servers.'
       ),
       icon: History,
       searchEntries: [
@@ -181,14 +182,14 @@ export function buildWorkflowSettingsSections(
           }
         ]
       : []),
-    ...(showDesktopOnlySettings
+    ...(mobileCompanionEnabled && showDesktopOnlySettings
       ? [
           {
             id: 'mobile-emulator',
             title: t('auto.hooks.useSettingsNavigationMetadata.1e761cff2b', 'Mobile Emulator'),
             description: t(
               'auto.hooks.useSettingsNavigationMetadata.3d65d3f1b9',
-              'Configure mobile emulator support for Orca and coding agents.'
+              'Configure mobile emulator support for coding agents.'
             ),
             icon: TabletSmartphone,
             searchEntries: getMobileEmulatorSearchEntries(),

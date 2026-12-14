@@ -73,7 +73,7 @@ export function AppRailAccountMenu({
   )
   // A stable store reference, so the rail re-renders only when the auth status changes.
   const cloud = useAppStore((s) => s.orcaProfileAuthStatus?.cloud)
-  const fallbackName = t('auto.components.settings.orcaAccount.account', 'Orca account')
+  const fallbackName = t('appRail.account', 'Account')
   const account = useMemo(
     () => (signedIn ? appRailAccount(cloud, fallbackName) : null),
     [signedIn, cloud, fallbackName]

@@ -39,8 +39,11 @@ export function PublishedGraph({
   }
   if (!api || model.scope.host !== 'local' || !paneTabId) {
     return (
-      <p className="text-settings-detail text-muted-foreground">
-        {t('investment.graph.local', 'Select this pane on the local desktop to open a graph.')}
+      <p className="text-xs text-muted-foreground">
+        {t(
+          'investment.graph.local',
+          'Open in a local workspace pane to browse stored graph records.'
+        )}
       </p>
     )
   }
@@ -133,12 +136,14 @@ function Reader({
         }
       }}
     >
-      <p className="text-settings-detail text-muted-foreground">
-        {t(
-          'investment.graph.beside',
-          'Open your chat beside this pane to explore reviewed records available to that chat.'
-        )}
-      </p>
+      {choices.length === 0 ? (
+        <p className="text-xs text-muted-foreground">
+          {t(
+            'investment.graph.beside',
+            'Open a chat beside this pane to explore reviewed graph records.'
+          )}
+        </p>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         {choices.map(({ id, label }) => (
           <Button

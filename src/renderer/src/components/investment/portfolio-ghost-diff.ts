@@ -45,6 +45,26 @@ export const PORTFOLIO_SOURCE_LABELS: Record<PortfolioSourceKind, string> = {
   saved: 'Saved'
 }
 
+export function localizedPortfolioSourceLabel(
+  t: (key: string, defaultText: string) => string,
+  kind: PortfolioSourceKind
+): string {
+  switch (kind) {
+    case 'chat':
+      return t('investment.portfolioView.source.chat', 'Chat')
+    case 'script':
+      return t('investment.portfolioView.source.script', 'Script')
+    case 'mcp':
+      return 'MCP'
+    case 'stream':
+      return t('investment.portfolioView.source.stream', 'Stream')
+    case 'paper':
+      return t('investment.portfolioView.source.paper', 'Paper')
+    case 'saved':
+      return t('investment.portfolioView.source.saved', 'Manual')
+  }
+}
+
 export function resolvePortfolioSourceKind(scope: PortfolioView['scope']): PortfolioSourceKind {
   if (scope.origin === 'conversation') {
     if (scope.sourceId === 'saved-manual') {

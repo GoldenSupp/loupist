@@ -69,7 +69,7 @@ export function PrivateKnowledgeSetup({
             <p className="text-settings-detail text-muted-foreground">
               {t(
                 'investment.viewScope',
-                'Optional. Choose a local chat open beside Setup. Applied views belong to this project or standalone bot. Drafts stay with the selected chat. Saving does not share sources, approve edits, run jobs or contact a model.'
+                'Select an adjacent chat to manage saved view visibility for this workspace. Drafts require explicit confirmation before saving.'
               )}
             </p>
             <fieldset disabled={busy} className="grid min-w-0 grid-cols-1 gap-3">
@@ -234,7 +234,7 @@ export function PrivateKnowledgeSetup({
                       <p className="text-settings-detail text-muted-foreground">
                         {t(
                           'investment.separateStorage',
-                          'For a new private knowledge store only. Review access separately using saved World or Lens labels. Unsaved edits will close.'
+                          'Update World or Lens storage permissions with a separate confirmation.'
                         )}
                       </p>
                       <Button

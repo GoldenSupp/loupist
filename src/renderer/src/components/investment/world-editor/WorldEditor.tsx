@@ -256,12 +256,16 @@ export function WorldEditor({ model, paneTabId, view = 'world' }: Props) {
         }
       }}
     >
-      <h3 className="font-medium">{labels.title}</h3>
+      <h3 className="text-xs font-medium text-foreground">{labels.title}</h3>
       {!ready ? (
-        <p role="status">{labels.unavailable}</p>
+        <p role="status" className="text-xs text-muted-foreground">
+          {labels.unavailable}
+        </p>
       ) : (
         <>
-          <p className="text-settings-detail text-muted-foreground">{labels.intro}</p>
+          {choices.length === 0 ? (
+            <p className="text-xs text-muted-foreground">{labels.intro}</p>
+          ) : null}
           <div className="flex flex-wrap gap-2">
             {choices.map(({ id, label }) => (
               <Button

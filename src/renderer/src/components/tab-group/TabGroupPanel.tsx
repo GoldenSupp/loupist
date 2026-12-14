@@ -285,24 +285,26 @@ export default function TabGroupPanel({
           />
         ) : null}
         {isVisible && activeTabContentType === 'investment' && activeTabEntityId && (
-          <div className="absolute inset-0 flex min-h-0 min-w-0">
-            <PaneCard>
-              <Suspense fallback={null}>
-                <InvestmentPane
-                  key={activeTabId}
-                  paneTabId={activeTabId ?? undefined}
-                  paper={
-                    isFocused && activeTabId && window.api?.portfolio
-                      ? { api: window.api.portfolio, paneTabId: activeTabId }
-                      : undefined
-                  }
-                  workspaceId={worktreeId}
-                  entityId={activeTabEntityId}
-                  isFocused={isFocused}
-                />
-              </Suspense>
-            </PaneCard>
-          </div>
+          <PaneCard
+            className="absolute inset-0"
+            surfaceClassName="bg-background"
+            active={isFocused}
+          >
+            <Suspense fallback={null}>
+              <InvestmentPane
+                key={activeTabId}
+                paneTabId={activeTabId ?? undefined}
+                paper={
+                  isFocused && activeTabId && window.api?.portfolio
+                    ? { api: window.api.portfolio, paneTabId: activeTabId }
+                    : undefined
+                }
+                workspaceId={worktreeId}
+                entityId={activeTabEntityId}
+                isFocused={isFocused}
+              />
+            </Suspense>
+          </PaneCard>
         )}
         {activeTabId &&
           activeTabEntityId &&

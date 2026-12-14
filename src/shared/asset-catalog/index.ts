@@ -16,10 +16,33 @@ const aliases = new Map([
   ['BBG000BCY2S8', '삼성전자'],
   ['BBG000BG4Q36', '삼성전자우'],
   ['BBG000GQVT51', 'SK하이닉스'],
+  ['BBG000PF9ZK9', '네이버'],
+  ['BBG000C3SL93', '카카오'],
+  ['BBG000BCVDK5', '현대차'],
+  ['BBG000BCL1T3', '기아'],
+  ['BBG00ZN6CKP8', 'LG에너지솔루션'],
+  ['BBG0060N9DS7', '삼성바이오로직스'],
+  ['BBG000F7P1Y0', '셀트리온'],
+  ['BBG000BDVH79', '포스코홀딩스'],
+  ['BBG000BCY0Q4', '삼성SDI'],
+  ['BBG000HPD1L5', 'LG화학'],
+  ['BBG000D5PS68', '삼성물산'],
+  ['BBG000MND269', 'LG전자'],
+  ['BBG000GRLPS3', '한미반도체'],
+  ['BBG000BLLVM4', '한화에어로스페이스'],
+  ['BBG00CGP9WC7', '레인보우로보틱스'],
+  ['BBG007H0XZW6', '알테오젠'],
+  ['BBG000BPH459', '마이크로소프트'],
+  ['BBG000BD8ZK0', 'TSMC'],
   ['BBG000B9XRY4', '애플'],
   ['BBG000BBJQV0', '엔비디아'],
   ['KKG000000M81', '비트코인']
 ])
+
+/** Returns the localized Korean display name for a seeded asset identifier, when available. */
+export function koreanAliasForFigi(figi: string): string | undefined {
+  return aliases.get(figi)
+}
 
 const catalog = seed.map(
   ([

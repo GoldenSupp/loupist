@@ -198,7 +198,6 @@ export function useTabBarCreateMenuController({
         onNewSimulatorTab?.()
         break
       case 'open-chart':
-      case 'open-world':
       case 'open-knowledge':
       case 'open-portfolio':
       case 'open-watchlist': {
@@ -211,11 +210,6 @@ export function useTabBarCreateMenuController({
             kind: 'chart' as const,
             objectId: SAMPLE_SERIES_META.symbol,
             label: SAMPLE_SERIES_META.symbol
-          },
-          'open-world': {
-            kind: 'world' as const,
-            objectId: 'world',
-            label: t('investment.worldLabel', 'World')
           },
           'open-knowledge': {
             kind: 'knowledge' as const,

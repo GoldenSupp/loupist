@@ -12,6 +12,10 @@ import type { GitFileStatus } from '../../../../../shared/git/status/git-status-
 import { getEditorDisplayLabel } from '@/components/editor/panel/header/editor-labels'
 import { getBrowserTabLabel } from '../browser-tabs/browser-tab-label'
 import { formatSimulatorTabLabel } from '@/lib/simulator/tabs/simulator-tab-label'
+import {
+  localizedWorkspaceObjectKindLabel,
+  parseInvestmentEntityId
+} from '@/components/investment/workspace-object-ref'
 import type { Translate } from '@/i18n/use-translate'
 
 export function tabItemLabel(
@@ -35,8 +39,20 @@ export function tabItemLabel(
   if (item.type === 'agent-session') {
     return savedName ?? item.data.label
   }
-  if (item.type === 'room' || item.type === 'investment') {
+  if (item.type === 'room') {
     return item.data.customLabel ?? item.data.label
+  }
+  if (item.type === 'investment') {
+    return (
+      item.data.customLabel ??
+      (t
+        ? localizedWorkspaceObjectKindLabel(
+            parseInvestmentEntityId(item.data.entityId)?.ref.kind,
+            t
+          )
+        : null) ??
+      item.data.label
+    )
   }
   if (item.type === 'simulator') {
     return formatSimulatorTabLabel(item.data.label, t)

@@ -1,397 +1,225 @@
-import { useId, useRef, useState } from 'react'
-import { ChevronRight } from 'lucide-react'
-import { useTranslate } from '@/i18n/use-translate'
-import type { WatchEntry } from '../../../../shared/desktop-assets'
+import { useMemo, useState } from 'react'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { Button } from '../ui/button'
-import { Input } from '../ui/input'
-import { Candidates, CandidateSummary, CatalogReference, type Choice } from './CatalogReference'
+import type { Choice } from './CatalogReference'
 import type { InvestmentModel } from './investment-context'
-import { emptyWorkspace, type Asset } from './investment-state'
-import type { ReusedEntry, WatchResult, WatchSession, WatchState } from './watch-session'
+import { emptyWorkspace } from './investment-state'
+import {
+  DEFAULT_WATCHLIST_PREFS,
+  useInvestmentViewPrefs,
+  WATCHLIST_PREFS_KEY
+} from './investment-view-prefs'
+import { resolveWatchDisplay } from './watch-display'
+import type { WatchResult, WatchSession, WatchState } from './watch-session'
+import { WatchlistControls } from './WatchlistControls'
+import { WatchlistRow, type WatchListItem } from './WatchlistRow'
 
 type Saved = Extract<WatchState, { session: WatchSession }>
-type Draft = Asset & Partial<ReusedEntry>
 
 export function WatchEditor({ model, saved }: { model: InvestmentModel; saved?: Saved }) {
   const t = useTranslate()
+  const locale = useIntlLocale()
   const { actions } = model
   const session = saved?.session
-  const [draft, setDraft] = useState<Draft>(emptyWorkspace.asset)
+  const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState<'unavailable' | 'refreshed' | 'changed' | null>(null)
-  const [previous, setPrevious] = useState<Omit<Choice, 'token'> | null>(null)
+  const [notice, setNotice] = useState<'unavailable' | 'changed' | null>(null)
+  const [prefs, updatePrefs] = useInvestmentViewPrefs(WATCHLIST_PREFS_KEY, DEFAULT_WATCHLIST_PREFS)
+
   const needsRead = notice === 'unavailable'
   const full = !!saved && saved.entries.length >= 256
-  const asset = session ? draft : model.workspace.asset
-  const assets: (Omit<WatchEntry, 'status'> & { status?: WatchEntry['status'] })[] =
-    saved?.entries ?? model.assets
-  const destination = session?.sessionId
-    ? {
-        ...model,
-        sessions: model.sessions.filter((item) => item.id === session.sessionId),
-        canUseSession: (id: string) =>
-          id === session.sessionId && session.active() && model.canUseSession(id)
+  const assets: WatchListItem[] = saved?.entries ?? model.assets
+
+  const destination = useMemo(
+    () =>
+      session?.sessionId
+        ? {
+            ...model,
+            sessions: model.sessions.filter((item) => item.id === session.sessionId),
+            canUseSession: (id: string) =>
+              id === session.sessionId && session.active() && model.canUseSession(id)
+          }
+        : model,
+    [model, session]
+  )
+
+  const sortedAssets = useMemo(() => {
+    if (prefs.sortBy === 'added') {
+      return assets
+    }
+    return [...assets].sort((left, right) => {
+      const leftDisplay = resolveWatchDisplay(left.asset, locale)
+      const rightDisplay = resolveWatchDisplay(right.asset, locale)
+      if (prefs.sortBy === 'symbol') {
+        return (leftDisplay.ticker || leftDisplay.primaryName).localeCompare(
+          rightDisplay.ticker || rightDisplay.primaryName,
+          locale
+        )
       }
-    : model
-  function change(value: Draft) {
-    if (notice === 'changed') {
-      setNotice(null)
-    }
-    if (session) {
-      setDraft(value)
-    } else {
-      actions.update({ asset: value })
-    }
-  }
-  const [search, setSearch] = useState<'closed' | 'open' | 'navigate'>('closed')
-  const name = useRef<HTMLInputElement>(null)
-  const resultsId = useId()
-  const query = asset.name.trim()
-  const invalid =
-    !!session &&
-    [asset.name, asset.market, asset.currency].some(
-      (value) =>
-        value.length > 256 || !value.isWellFormed() || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value)
-    )
-  const occupied = draft.name || draft.market || draft.currency || draft.candidate || previous
-  const canReuse = !busy && !needsRead && !full && !occupied
-  const canSave = !!query && !invalid && !busy && !needsRead && !previous && !full
-  const showResults =
-    !busy && !needsRead && !invalid && search !== 'closed' && !!query && !asset.candidate
-  const fields = {
-    name: t('investment.asset', 'Asset or symbol'),
-    market: t('investment.market', 'Listing market'),
-    currency: t('investment.currency', 'Currency')
-  }
-  function focusName() {
-    name.current?.focus()
-  }
-  function focusFirst(button: HTMLButtonElement | null) {
-    if (button && document.activeElement === name.current) {
-      button.focus()
-      setSearch('open')
-    }
-  }
-  function select(choice?: Choice) {
-    const { name, market, currency } = asset
-    if (choice) {
-      setPrevious(null)
-    }
-    change({ name, market, currency, ...choice })
-    setSearch('closed')
-    focusName()
-  }
-  async function updateList(
-    operation: Promise<WatchResult | ReusedEntry | null>,
-    action: 'save' | 'remove' | 'read' | 'reuse',
-    removed?: string
-  ) {
-    const focused = document.activeElement
+      return leftDisplay.primaryName.localeCompare(rightDisplay.primaryName, locale)
+    })
+  }, [assets, locale, prefs.sortBy])
+
+  async function runSessionUpdate(operation: Promise<WatchResult | null>): Promise<void> {
     setBusy(true)
     const result = await operation
     if (!session?.active()) {
       return
     }
     setBusy(false)
-    if (!result) {
+    if (!result || result === 'changed') {
       setNotice('changed')
-    } else if (result === 'saved' || typeof result === 'object') {
-      setNotice(action === 'read' ? 'refreshed' : null)
-      if (action === 'read' && previous) {
-        setSearch('open')
-      }
-      if (removed && draft.origin === removed && draft.candidate) {
-        setPrevious({ candidate: draft.candidate, stale: draft.stale })
-        setDraft({ name: draft.name, market: draft.market, currency: draft.currency })
-        setSearch('open')
-      }
-      if (action === 'save' || action === 'reuse') {
-        setDraft(typeof result === 'object' ? result : emptyWorkspace.asset)
-        setSearch('closed')
-      }
-      if (document.activeElement === focused || document.activeElement === document.body) {
-        focusName()
-      }
+    } else if (result === 'unavailable') {
+      setNotice('unavailable')
     } else {
-      setNotice(result === 'unavailable' ? 'unavailable' : null)
-      if (action === 'save' && draft.candidate) {
-        const { name, market, currency } = draft
-        setPrevious({ candidate: draft.candidate, stale: draft.stale })
-        setDraft({ name, market, currency })
-        setSearch('open')
-      }
+      setNotice(null)
+      setQuery('')
     }
   }
-  function add() {
-    if (!canSave) {
+
+  function handleSelectCandidate(queryText: string, choice: Choice): void {
+    if (full || needsRead || busy) {
       return
     }
     if (session) {
-      const { name, market, currency, token } = draft
-      if (asset.candidate && !token) {
-        setPrevious({ candidate: asset.candidate, stale: draft.stale })
-        select()
-        setSearch('open')
+      if (!choice.token) {
         return
       }
-      void updateList(session.save({ name, market, currency }, token), 'save')
+      // Backend verifies `chosen.query === entry.name.trim()`, so keep the matched query text here; display resolves human names from candidate.
+      void runSessionUpdate(
+        session.save({ name: queryText, market: '', currency: '' }, choice.token)
+      )
+      return
+    }
+    const display = resolveWatchDisplay(
+      { name: '', market: '', currency: '', candidate: choice.candidate },
+      locale
+    )
+    actions.update({
+      asset: {
+        name: display.primaryName,
+        market: display.exchange,
+        currency: '',
+        candidate: choice.candidate
+      }
+    })
+    actions.addAsset()
+    actions.update({ asset: emptyWorkspace.asset })
+    setQuery('')
+  }
+
+  function handleAddCustom(fields: { name: string; market: string; currency: string }): void {
+    if (full || needsRead || busy || !fields.name.trim()) {
+      return
+    }
+    if (session) {
+      void runSessionUpdate(session.save(fields))
+      return
+    }
+    actions.update({ asset: fields })
+    actions.addAsset()
+    actions.update({ asset: emptyWorkspace.asset })
+    setQuery('')
+  }
+
+  function handleRemove(id: string): void {
+    if (needsRead || busy) {
+      return
+    }
+    if (session) {
+      void runSessionUpdate(session.remove(id))
     } else {
-      actions.addAsset()
-      setSearch('closed')
-      focusName()
+      actions.removeAsset(id)
     }
   }
+
+  const quickSuggestions = locale.startsWith('ko')
+    ? ['삼성전자', 'SK하이닉스', 'NVDA', 'AAPL']
+    : ['NVDA', 'AAPL', 'Samsung', 'TSM']
+
   return (
     <div className="space-y-4">
-      <div
-        className="space-y-3"
-        onKeyDown={(event) => {
-          if (
-            !busy &&
-            event.key === 'Escape' &&
-            !event.nativeEvent.isComposing &&
-            event.nativeEvent.keyCode !== 229 &&
-            (showResults || asset.candidate)
-          ) {
-            event.stopPropagation()
-            event.preventDefault()
-            select()
+      <WatchlistControls
+        count={assets.length}
+        query={query}
+        setQuery={(next) => {
+          if (notice === 'changed') {
+            setNotice(null)
           }
+          setQuery(next)
         }}
-      >
-        <div className="flex flex-wrap items-end gap-2">
-          {(['name', 'market', 'currency'] as const).map((field) => (
-            <label key={field} className="grid min-w-24 flex-1 gap-1 text-xs">
-              {fields[field]}
-              <Input
-                ref={field === 'name' ? name : undefined}
-                readOnly={busy}
-                required={field === 'name'}
-                aria-controls={field === 'name' && showResults ? resultsId : undefined}
-                autoComplete="off"
-                value={asset[field]}
-                onChange={(event) => {
-                  const value = event.target.value
-                  if (field === 'name') {
-                    if (session && draft.candidate) {
-                      if (value.trim() === query) {
-                        change({ ...draft, name: value })
-                        return
-                      }
-                      setPrevious({ candidate: draft.candidate, stale: draft.stale })
-                    }
-                    setSearch('open')
-                    change({ name: value, market: asset.market, currency: asset.currency })
-                  } else {
-                    change({ ...asset, [field]: value })
-                  }
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault()
-                    if (!event.repeat && query) {
-                      add()
-                    }
-                  } else if (
-                    field === 'name' &&
-                    event.key === 'ArrowDown' &&
-                    query &&
-                    !asset.candidate
-                  ) {
-                    event.preventDefault()
-                    setSearch('navigate')
-                  }
-                }}
-              />
-            </label>
-          ))}
-          <Button disabled={!canSave} size="sm" onClick={add}>
-            {session
-              ? asset.candidate || previous
-                ? t('investment.saveReference', 'Save with reference')
-                : t('investment.saveManual', 'Save as written')
-              : asset.candidate
-                ? t('investment.addReference', 'Add with reference')
-                : t('investment.add', 'Add as written')}
+        busy={busy}
+        disabled={needsRead || full}
+        session={session}
+        prefs={prefs}
+        updatePrefs={updatePrefs}
+        onSelectCandidate={handleSelectCandidate}
+        onAddCustom={handleAddCustom}
+      />
+
+      {session && (needsRead || full) ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-xs">
+          <p role="alert" className="text-foreground">
+            {needsRead
+              ? t('investment.watchFailed', 'Could not confirm the update. Refresh to sync.')
+              : t('investment.watchFull', 'This list has reached the 256-item limit.')}
+          </p>
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={busy}
+            onClick={() => void runSessionUpdate(session.refresh())}
+          >
+            {t('investment.refreshWatch', 'Refresh')}
           </Button>
         </div>
-        {invalid && (
-          <p role="alert">
-            {t(
-              'investment.watchInvalid',
-              'Use up to 256 characters per field without control characters.'
-            )}
+      ) : null}
+
+      {notice === 'changed' ? (
+        <p role="alert" className="text-xs text-destructive">
+          {t('investment.reuseChanged', 'Could not verify this selection. Search again.')}
+        </p>
+      ) : null}
+
+      {sortedAssets.length === 0 ? (
+        <div className="space-y-3 rounded-lg border border-border bg-card p-5 text-center">
+          <p className="text-xs text-muted-foreground">
+            {t('investment.emptyWatch', 'Search above to track equities, ETFs, or custom assets.')}
           </p>
-        )}
-        {session && (needsRead || full) && (
-          <div className="space-y-2">
-            <p role="alert">
-              {needsRead
-                ? t(
-                    'investment.watchFailed',
-                    'Could not confirm the change. Refresh this list to check what was saved. Your edits will stay here.'
-                  )
-                : t('investment.watchFull', 'This list has 256 entries. Remove one to make room.')}
-            </p>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={() => void updateList(session.refresh(), 'read')}
-            >
-              {t('investment.refreshWatch', 'Refresh saved list')}
-            </Button>
-          </div>
-        )}
-        {notice === 'changed' && (
-          <p role="alert">
-            {t(
-              'investment.reuseChanged',
-              'Could not verify this reference. Search again before using it.'
-            )}
-          </p>
-        )}
-        {draft.selection && (
-          <p role="status">
-            {t('investment.reuseDraft', 'Review the copied entry before saving.')}
-          </p>
-        )}
-        {notice === 'refreshed' && (
-          <p role="status">
-            {t(
-              'investment.watchRefreshed',
-              'List refreshed. Check the entries before saving again.'
-            )}
-          </p>
-        )}
-        {previous && (
-          <div className="space-y-1">
-            <p role="status">
-              {t(
-                'investment.watchChanged',
-                'Select the reference again or clear it to save as written. Your previous choice is shown below.'
-              )}
-            </p>
-            <CandidateSummary candidate={previous.candidate} stale={previous.stale} />
-            <Button
-              size="toolbar"
-              variant="ghost"
-              disabled={busy || needsRead}
-              onClick={() => {
-                setPrevious(null)
-                select()
-              }}
-            >
-              {t('investment.clearReference', 'Clear reference')}
-            </Button>
-          </div>
-        )}
-        {asset.candidate ? (
-          <div className="space-y-2">
-            <CatalogReference
-              key={asset.candidate.figi}
-              candidate={asset.candidate}
-              stale={draft.stale}
-              model={destination}
-              keepFocus={!!session}
-            />
-            <Button variant="ghost" size="toolbar" disabled={busy} onClick={() => select()}>
-              {t('investment.clearReference', 'Clear reference')}
-            </Button>
-          </div>
-        ) : (
-          query &&
-          !invalid &&
-          !needsRead &&
-          !busy && (
-            <div className="space-y-1">
+          <div className="flex flex-wrap justify-center gap-1.5">
+            {quickSuggestions.map((symbol) => (
               <Button
-                size="toolbar"
-                variant="ghost"
-                className="group"
-                aria-expanded={showResults}
-                aria-controls={resultsId}
-                onClick={() => setSearch(showResults ? 'closed' : 'open')}
-              >
-                <ChevronRight className="size-3.5 group-aria-expanded:rotate-90" />
-                {t('investment.catalogMatches', 'Local OpenFIGI candidates')}
-              </Button>
-              <div id={resultsId}>
-                {showResults && (
-                  <Candidates
-                    key={query}
-                    session={session}
-                    query={query}
-                    choose={select}
-                    back={focusName}
-                    focusFirst={search === 'navigate' ? focusFirst : undefined}
-                  />
-                )}
-              </div>
-            </div>
-          )
-        )}
-      </div>
-      {!assets.length && <p>{t('investment.emptyWatch', 'No assets on this list.')}</p>}
-      <ul className="divide-y">
-        {assets.map(({ id, asset: item, status, selection, refreshDue }) => (
-          <li key={id} className="space-y-2 py-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <p className="font-medium whitespace-pre-wrap">{item.name}</p>
-                {(!item.candidate || item.market || item.currency) && (
-                  <p className="text-xs whitespace-pre-wrap text-muted-foreground">
-                    {[
-                      item.market || t('investment.unknownMarket', 'Market unspecified'),
-                      item.currency || t('investment.unknownCurrency', 'Currency unspecified')
-                    ].join(' · ')}
-                  </p>
-                )}
-              </div>
-              <Button
-                size="toolbar"
-                variant="ghost"
+                key={symbol}
+                type="button"
+                size="xs"
+                variant="outline"
                 disabled={busy || needsRead}
-                onClick={() => {
-                  if (session) {
-                    void updateList(session.remove(id), 'remove', id)
-                  } else {
-                    actions.removeAsset(id)
-                  }
-                }}
+                onClick={() => setQuery(symbol)}
               >
-                {t('investment.unwatch', 'Remove')}
+                {symbol}
               </Button>
-            </div>
-            {status === 'manual' && (
-              <p className="text-xs text-muted-foreground">
-                {t('investment.manualEntry', 'Manual entry')}
-              </p>
-            )}
-            {(status === 'changed' || status === 'missing') && (
-              <p className="text-xs text-muted-foreground">
-                {status === 'changed'
-                  ? t('investment.referenceChanged', 'Saved reference changed')
-                  : t('investment.referenceMissing', 'Saved reference unavailable')}
-              </p>
-            )}
-            {item.candidate && (!session || status === 'current' || status === 'stale') && (
-              <CatalogReference
-                selection={status === 'current' ? selection : undefined}
-                reuse={
-                  session && canReuse
-                    ? (confirmed) => void updateList(session.reuse(id, confirmed), 'reuse')
-                    : undefined
-                }
-                candidate={item.candidate}
-                stale={status === 'stale' || refreshDue}
-                model={destination}
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-lg border border-border bg-card">
+          <ul className="divide-y divide-border">
+            {sortedAssets.map((entry) => (
+              <WatchlistRow
+                key={entry.id}
+                entry={entry}
+                model={model}
+                destination={destination}
                 keepFocus={!!session}
+                prefs={prefs}
+                busy={busy}
+                disabled={needsRead}
+                onRemove={handleRemove}
               />
-            )}
-          </li>
-        ))}
-      </ul>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   )
 }

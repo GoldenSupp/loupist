@@ -223,10 +223,10 @@ export function HelpMenuItems({
           {t('auto.components.sidebar.SidebarSettingsHelpMenu.29c56f30ee', 'Check for Updates')}
         </DropdownMenuItem>
       )}
-      {innerSeparator}
+      {product.hostedServicesEnabled || product.updatesEnabled ? innerSeparator : null}
       <DropdownMenuItem onSelect={onRestartOrca} disabled={isRestartingOrca}>
         <RotateCw className="size-3.5" />
-        {t('auto.components.sidebar.SidebarSettingsHelpMenu.ad3d3ed7f1', 'Restart Orca')}
+        {t('auto.components.sidebar.SidebarSettingsHelpMenu.ad3d3ed7f1', 'Restart Loupist')}
       </DropdownMenuItem>
     </>
   )

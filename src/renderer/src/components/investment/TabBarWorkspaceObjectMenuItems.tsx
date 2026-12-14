@@ -1,4 +1,4 @@
-import { BookOpen, LineChart, ListChecks, Network, Wallet } from 'lucide-react'
+import { BookOpen, LineChart, ListChecks, Wallet } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import {
@@ -45,18 +45,6 @@ export function TabBarWorkspaceObjectMenuItems({
       >
         <LineChart className="size-4" />
         {t('investment.tree.openChart', 'Open Chart')}
-      </DropdownMenuItem>
-      <DropdownMenuItem
-        onSelect={() =>
-          openInGroup({
-            kind: 'world',
-            objectId: 'world',
-            label: t('investment.worldLabel', 'World')
-          })
-        }
-      >
-        <Network className="size-4" />
-        {t('investment.worldLabel', 'World')}
       </DropdownMenuItem>
       <DropdownMenuItem
         onSelect={() =>

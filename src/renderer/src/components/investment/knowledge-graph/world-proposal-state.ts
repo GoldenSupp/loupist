@@ -1,4 +1,5 @@
 import { translate } from '@/i18n/i18n'
+import type { Translate } from '@/i18n/use-translate'
 
 export type WorldNodeCardType = 'Entity' | 'Event' | 'Thesis' | 'Source' | 'Record'
 
@@ -78,12 +79,15 @@ export function createSampleWorldProposalState(): WorldProposalState {
       {
         proposalId: 'prop-hbm4',
         fromId: 'node-luma',
-        fromTitle: 'LUMA · Luma Photonics Corp.',
+        fromTitle: translate('investment.world.sample.lumaTitle', 'LUMA · Luma Photonics Corp.'),
         relation: 'correlated with',
         toId: 'node-thesis',
-        toTitle: 'HBM4 Packaging Tightness',
+        toTitle: translate('investment.world.sample.thesisTitle', 'HBM4 Packaging Tightness'),
         sourceKind: 'chat',
-        sourceDetail: 'Sample synthesis · Temporal co-occurrence only'
+        sourceDetail: translate(
+          'investment.world.sample.proposalDetail',
+          'Earnings briefing co-occurrence'
+        )
       }
     ],
     dismissedIds: []
@@ -139,5 +143,96 @@ export function acceptProposedWorldEdge(
       }
     ],
     proposedEdges: state.proposedEdges.filter((edge) => edge.proposalId !== proposalId)
+  }
+}
+
+export function localizedWorldNodeType(type: WorldNodeCardType, t: Translate): string {
+  switch (type) {
+    case 'Entity':
+      return t('investment.world.sample.typeEntity', 'Entity')
+    case 'Event':
+      return t('investment.world.sample.typeEvent', 'Event')
+    case 'Source':
+      return t('investment.world.sample.typeSource', 'Source')
+    case 'Thesis':
+      return t('investment.world.sample.typeThesis', 'Thesis')
+    case 'Record':
+      return type
+  }
+}
+
+function localizedSampleRelation(relation: string, t: Translate): string {
+  switch (relation) {
+    case 'disclosed in':
+      return t('investment.world.sample.disclosedRelation', 'disclosed in')
+    case 'excerpted in':
+      return t('investment.world.sample.excerptedRelation', 'excerpted in')
+    case 'correlated with':
+      return t('investment.world.sample.correlatedRelation', 'correlated with')
+    default:
+      return relation
+  }
+}
+
+function localizedSampleNodeTitle(id: string, fallback: string, t: Translate): string {
+  switch (id) {
+    case 'node-luma':
+      return t('investment.world.sample.lumaTitle', fallback)
+    case 'node-briefing':
+      return t('investment.world.sample.briefingTitle', fallback)
+    case 'node-note':
+      return t('investment.world.sample.noteTitle', fallback)
+    case 'node-thesis':
+      return t('investment.world.sample.thesisTitle', fallback)
+    default:
+      return fallback
+  }
+}
+
+function localizedSampleNodeMeta(
+  id: string,
+  fallback: string | undefined,
+  t: Translate
+): string | undefined {
+  switch (id) {
+    case 'node-luma':
+      return t('investment.world.sample.lumaMeta', 'XNAS · Optical interconnects')
+    case 'node-briefing':
+      return t('investment.world.sample.briefingMeta', '+4.97% 1D on 508,000 vol')
+    case 'node-note':
+      return t('investment.world.sample.noteMeta', 'HBM4 packaging lead-time excerpt')
+    case 'node-thesis':
+      return t('investment.world.sample.thesisMeta', 'Published thesis')
+    default:
+      return fallback
+  }
+}
+
+/** Localizes sample graph entities/relations at render time across runtime locale switches. */
+export function displayWorldProposalState(
+  state: WorldProposalState,
+  t: Translate
+): WorldProposalState {
+  return {
+    confirmedNodes: state.confirmedNodes.map((node) => ({
+      ...node,
+      title: localizedSampleNodeTitle(node.id, node.title, t),
+      meta: localizedSampleNodeMeta(node.id, node.meta, t)
+    })),
+    confirmedEdges: state.confirmedEdges.map((edge) => ({
+      ...edge,
+      relation: localizedSampleRelation(edge.relation, t)
+    })),
+    proposedEdges: state.proposedEdges.map((proposal) => ({
+      ...proposal,
+      fromTitle: localizedSampleNodeTitle(proposal.fromId, proposal.fromTitle, t),
+      toTitle: localizedSampleNodeTitle(proposal.toId, proposal.toTitle, t),
+      relation: localizedSampleRelation(proposal.relation, t),
+      sourceDetail:
+        proposal.proposalId === 'prop-hbm4'
+          ? t('investment.world.sample.proposalDetail', proposal.sourceDetail)
+          : proposal.sourceDetail
+    })),
+    dismissedIds: state.dismissedIds
   }
 }

@@ -1,6 +1,6 @@
-import { useTranslate } from '@/i18n/use-translate'
-import { lazy, Suspense, useRef, useState, type KeyboardEvent } from 'react'
-import { ChartNoAxesCombined, FileSpreadsheet, Table2 } from 'lucide-react'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { lazy, Suspense, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { Bookmark, ChartNoAxesCombined, FileSpreadsheet, RotateCcw, Table2 } from 'lucide-react'
 import { feedStatus, supports } from '../../../../shared/chart'
 import { intervals, studies } from '../../../../shared/rpc-contract/chart-params'
 import { Button } from '../ui/button'
@@ -8,17 +8,25 @@ import { Input } from '../ui/input'
 import { ChartTools } from './ChartTools'
 import {
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '../ui/dropdown-menu'
 import type { InvestmentModel } from './investment-context'
+import {
+  CHART_PRESETS_KEY,
+  DEFAULT_CHART_PRESET_PREFS,
+  useInvestmentViewPrefs
+} from './investment-view-prefs'
 import { parseLocalPriceSeries } from './local-price-series-parser'
 import { useChart } from './use-chart'
 import { ChartTable, Legend } from './ChartPrices'
 import { ChartReplay } from './ChartReplay'
 import { ChartCitation } from './ChartCitation'
 import type { Tool } from './ChartCanvas'
+import { lookupChartCatalogMeta } from './watch-display'
 
 const Canvas = lazy(() => import('./ChartCanvas'))
 export function ChartSurface({
@@ -33,6 +41,11 @@ export function ChartSurface({
   openCsvOnMount?: boolean
 }) {
   const t = useTranslate()
+  const locale = useIntlLocale()
+  const [presetPrefs, setPresetPrefs] = useInvestmentViewPrefs(
+    CHART_PRESETS_KEY,
+    DEFAULT_CHART_PRESET_PREFS
+  )
   const { workspace, host, kind } = model.scope
   const api = host === 'local' && kind === 'project' ? window.api?.assets : undefined
   const pinned = openCsvOnMount ? undefined : revision
@@ -51,6 +64,7 @@ export function ChartSurface({
   const [cursor, setCursor] = useState<number>()
   const anchor = useRef<number | undefined>(undefined)
   const input = useRef<HTMLInputElement>(null)
+  const catalogMeta = useMemo(() => lookupChartCatalogMeta(symbol, locale), [locale, symbol])
   if (!api) {
     return (
       <p className="p-4">
@@ -123,7 +137,34 @@ export function ChartSurface({
       select((cursor ?? bars.length - 1) + (e.key === 'ArrowLeft' ? -1 : 1), e.shiftKey)
     }
   }
-  const status = pinned ? 'Snapshot' : state.sample ? 'Sample' : feedStatus(state.feed, now)
+  const rawStatus = pinned ? 'Snapshot' : state.sample ? 'Sample' : feedStatus(state.feed, now)
+  const statusLabel =
+    rawStatus === 'Snapshot'
+      ? t('investment.chart.status.snapshot', 'Snapshot')
+      : rawStatus === 'Sample'
+        ? t('investment.chart.status.sample', 'Sample')
+        : rawStatus === 'Live'
+          ? t('investment.chart.status.live', 'Live')
+          : rawStatus === 'Stale'
+            ? t('investment.chart.status.stale', 'Delayed')
+            : rawStatus === 'Reconnecting'
+              ? t('investment.chart.status.reconnecting', 'Reconnecting')
+              : rawStatus
+  const trimmedSource =
+    !catalogMeta && data.source.startsWith(`${symbol} · `)
+      ? data.source.slice(symbol.length + 3)
+      : data.source
+  const sourceLabel = [catalogMeta?.companyName, catalogMeta?.exchange, trimmedSource]
+    .filter(Boolean)
+    .join(' · ')
+  const applyPreset = (saved: readonly string[]): void => {
+    for (const study of studies) {
+      const want = saved.includes(study) && (study !== 'VOL' || availableVolume)
+      if (data.studies.includes(study) !== want) {
+        run({ action: 'indicator', study, enabled: want })
+      }
+    }
+  }
   return (
     <div
       className="flex min-h-0 flex-1 flex-col outline-none focus-visible:ring-1 focus-visible:ring-ring"
@@ -137,20 +178,24 @@ export function ChartSurface({
       }}
     >
       <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
-        <strong className="max-w-48 truncate font-mono text-sm">{symbol}</strong>
+        <strong className="max-w-48 truncate font-mono text-sm">
+          {catalogMeta?.companyName && catalogMeta.companyName !== symbol
+            ? `${catalogMeta.companyName} · ${symbol}`
+            : symbol}
+        </strong>
         <span className="hidden max-w-56 truncate text-xs text-muted-foreground @xl:block">
-          {data.source}
+          {sourceLabel}
         </span>
         <span
           className={`rounded-full border px-2 py-0.5 text-2xs ${
-            status === 'Live'
+            rawStatus === 'Live'
               ? 'text-status-success'
-              : status === 'Stale' || status === 'Reconnecting'
+              : rawStatus === 'Stale' || rawStatus === 'Reconnecting'
                 ? 'text-status-warning-text'
                 : 'text-muted-foreground'
           }`}
         >
-          {status}
+          {statusLabel}
         </span>
         <div className="ml-auto flex items-center gap-1">
           {!pinned && (
@@ -228,6 +273,25 @@ export function ChartSurface({
                 {study}
               </DropdownMenuCheckboxItem>
             ))}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => setPresetPrefs({ savedStudies: [...data.studies] })}>
+              <Bookmark className="size-3.5" />
+              {t('investment.chart.savePreset', 'Save current as preset')}
+            </DropdownMenuItem>
+            {presetPrefs.savedStudies ? (
+              <>
+                <DropdownMenuItem onSelect={() => applyPreset(presetPrefs.savedStudies ?? [])}>
+                  <ChartNoAxesCombined className="size-3.5" />
+                  {t('investment.chart.applyPreset', 'Apply preset ({{count}})', {
+                    count: presetPrefs.savedStudies.length
+                  })}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setPresetPrefs({ savedStudies: null })}>
+                  <RotateCcw className="size-3.5" />
+                  {t('investment.chart.clearPreset', 'Clear saved preset')}
+                </DropdownMenuItem>
+              </>
+            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
         <Button
@@ -270,8 +334,8 @@ export function ChartSurface({
         </p>
       )}
       {!bars.length ? (
-        <p className="flex-1 p-4">
-          {t('investment.chart.empty', 'Open a price file or load bars with loupist chart load.')}
+        <p className="flex-1 p-4 text-xs text-muted-foreground">
+          {t('investment.chart.empty', 'Import a CSV price file to view bars.')}
         </p>
       ) : table || closeOnly ? (
         <ChartTable data={data} choose={select} />
@@ -309,15 +373,12 @@ export function ChartSurface({
                 ? t('investment.chart.twoPrices', 'Drag between two prices')
                 : t('investment.chart.place', 'Click to place')
             : snapshot
-              ? t('investment.chart.version', '{{total}} bars · Data v{{version}} · UTC', {
+              ? t('investment.chart.version', '{{total}} bars · v{{version}}', {
                   total: bars.length,
                   version: data.revision
                 })
               : [...data.events, ...drawings.flatMap((d) => (agents && d.event ? [d.event] : []))]
-                  .map(
-                    (e) =>
-                      `${e.text} · Event ${e.eventDate} · Published ${e.publishedAt ?? 'unknown'}`
-                  )
+                  .map((e) => (e.eventDate ? `${e.text} (${e.eventDate})` : e.text))
                   .join(' · ') ||
                 t('investment.chart.bars', '{{total}} bars', { total: bars.length })}
         </span>

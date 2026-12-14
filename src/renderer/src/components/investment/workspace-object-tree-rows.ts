@@ -10,10 +10,16 @@ import {
 } from 'lucide-react'
 import type { Translate } from '@/i18n/use-translate'
 import { viewLabels } from './investment-labels'
+import type { SidebarTreePrefs } from './investment-view-prefs'
 import { SAMPLE_SERIES_META } from './sample-research-data'
 import type { Configuration, Session } from './investment-state'
 import { objectEntityId, type WorkspaceObjectRef } from './workspace-object-ref'
 import type { Context } from './investment-context'
+
+export type WorkspaceTreeChartItem = {
+  symbol: string
+  label: string
+}
 
 export type WorkspaceTreeItemRow = {
   id: string
@@ -36,10 +42,11 @@ export function buildWorkspaceTreeRows(params: {
   current: Configuration | undefined
   active: { contentType: string; entityId: string } | null | undefined
   sessions: readonly Session[]
-  chartSymbols: readonly string[]
+  chartItems: readonly WorkspaceTreeChartItem[]
   assetCount: number
   automationsCount: number
   sampleEnabled: boolean
+  hiddenSections?: SidebarTreePrefs
   expandedSections: Record<string, boolean>
   toggleSection: (key: string) => void
   openRef: (ref: WorkspaceObjectRef, beside?: boolean) => void
@@ -52,10 +59,11 @@ export function buildWorkspaceTreeRows(params: {
     current,
     active,
     sessions,
-    chartSymbols,
+    chartItems,
     assetCount,
     automationsCount,
     sampleEnabled,
+    hiddenSections,
     expandedSections,
     toggleSection,
     openRef,
@@ -67,7 +75,7 @@ export function buildWorkspaceTreeRows(params: {
     active?.contentType === 'investment' && active.entityId === objectEntityId(scope, ref)
 
   const knowledgeChildren: WorkspaceObjectRef[] = [
-    { kind: 'knowledge', objectId: 'knowledge', label: t('investment.knowledge', 'Knowledge') },
+    { kind: 'world', objectId: 'world', label: labels.world },
     ...(current?.lens.enabled
       ? [{ kind: 'lens' as const, objectId: 'lens', label: labels.lens }]
       : []),
@@ -82,8 +90,10 @@ export function buildWorkspaceTreeRows(params: {
       : [])
   ]
 
-  return [
-    {
+  const rows: WorkspaceTreeItemRow[] = []
+
+  if (!hiddenSections?.hideSessions) {
+    rows.push({
       id: 'sessions',
       label: t('investment.tree.sessions', 'Sessions'),
       icon: MessagesSquare,
@@ -100,21 +110,26 @@ export function buildWorkspaceTreeRows(params: {
           toggleSection('sessions')
         }
       }
-    },
-    ...(expandedSections.sessions
-      ? sessions.map((session) => ({
+    })
+    if (expandedSections.sessions) {
+      for (const session of sessions) {
+        rows.push({
           id: `session:${session.id}`,
           label: session.label,
           icon: MessagesSquare,
           selected: active?.contentType === 'agent-session' && active.entityId === session.id,
           onOpen: () => openSession(session.id)
-        }))
-      : []),
-    {
+        })
+      }
+    }
+  }
+
+  if (!hiddenSections?.hideCharts) {
+    rows.push({
       id: 'charts',
       label: t('investment.tree.charts', 'Charts'),
       icon: LineChart,
-      meta: chartSymbols.length > 0 ? String(chartSymbols.length) : undefined,
+      meta: chartItems.length > 0 ? String(chartItems.length) : undefined,
       selected: isSelected({ kind: 'chart', objectId: SAMPLE_SERIES_META.symbol }),
       expandable: {
         expanded: expandedSections.charts,
@@ -131,68 +146,75 @@ export function buildWorkspaceTreeRows(params: {
           { kind: 'chart', objectId: SAMPLE_SERIES_META.symbol, label: SAMPLE_SERIES_META.symbol },
           true
         )
-    },
-    ...(expandedSections.charts
-      ? chartSymbols.map((sym) => ({
-          id: `chart:${sym}`,
-          label: sym === SAMPLE_SERIES_META.symbol ? `${sym} · ${SAMPLE_SERIES_META.market}` : sym,
+    })
+    if (expandedSections.charts) {
+      for (const item of chartItems) {
+        rows.push({
+          id: `chart:${item.symbol}`,
+          label: item.label,
           icon: LineChart,
-          delta: sym === SAMPLE_SERIES_META.symbol ? { text: '+8.58%', positive: true } : undefined,
-          selected: isSelected({ kind: 'chart', objectId: sym }),
-          onOpen: () => openRef({ kind: 'chart', objectId: sym, label: sym }),
-          onOpenBeside: () => openRef({ kind: 'chart', objectId: sym, label: sym }, true)
-        }))
-      : []),
-    {
-      id: 'world',
-      label: labels.world,
-      icon: Network,
-      meta: sampleEnabled ? t('investment.tree.worldSampleNodes', '3 nodes') : undefined,
-      selected: isSelected({ kind: 'world', objectId: 'world' }),
-      onOpen: () => openRef({ kind: 'world', objectId: 'world', label: labels.world }),
-      onOpenBeside: () => openRef({ kind: 'world', objectId: 'world', label: labels.world }, true)
+          delta:
+            item.symbol === SAMPLE_SERIES_META.symbol
+              ? { text: '+8.58%', positive: true }
+              : undefined,
+          selected: isSelected({ kind: 'chart', objectId: item.symbol }),
+          onOpen: () => openRef({ kind: 'chart', objectId: item.symbol, label: item.symbol }),
+          onOpenBeside: () =>
+            openRef({ kind: 'chart', objectId: item.symbol, label: item.symbol }, true)
+        })
+      }
+    }
+  }
+
+  rows.push({
+    id: 'knowledge',
+    label: t('investment.knowledge', 'Knowledge'),
+    icon: BookOpen,
+    meta: sampleEnabled
+      ? t('investment.tree.worldSampleNodes', '3 entities')
+      : String(knowledgeChildren.length),
+    selected:
+      isSelected({ kind: 'knowledge', objectId: 'knowledge' }) ||
+      isSelected({ kind: 'world', objectId: 'world' }),
+    expandable: {
+      expanded: expandedSections.knowledge,
+      onToggle: () => toggleSection('knowledge')
     },
-    {
-      id: 'knowledge',
-      label: t('investment.knowledge', 'Knowledge'),
-      icon: BookOpen,
-      meta: String(knowledgeChildren.length),
-      selected: isSelected({ kind: 'knowledge', objectId: 'knowledge' }),
-      expandable: {
-        expanded: expandedSections.knowledge,
-        onToggle: () => toggleSection('knowledge')
-      },
-      onOpen: () =>
-        openRef({
+    onOpen: () =>
+      openRef({
+        kind: 'knowledge',
+        objectId: 'knowledge',
+        label: t('investment.knowledge', 'Knowledge')
+      }),
+    onOpenBeside: () =>
+      openRef(
+        {
           kind: 'knowledge',
           objectId: 'knowledge',
           label: t('investment.knowledge', 'Knowledge')
-        }),
-      onOpenBeside: () =>
-        openRef(
-          {
-            kind: 'knowledge',
-            objectId: 'knowledge',
-            label: t('investment.knowledge', 'Knowledge')
-          },
-          true
-        )
-    },
-    ...(expandedSections.knowledge
-      ? knowledgeChildren.slice(1).map((child) => ({
-          id: `knowledge:${child.kind}:${child.objectId}`,
-          label: child.label ?? child.objectId,
-          icon: child.kind === 'lens' ? Telescope : BookOpen,
-          selected: isSelected(child),
-          onOpen: () => openRef(child),
-          onOpenBeside: () => openRef(child, true)
-        }))
-      : []),
+        },
+        true
+      )
+  })
+  if (expandedSections.knowledge) {
+    for (const child of knowledgeChildren) {
+      rows.push({
+        id: `knowledge:${child.kind}:${child.objectId}`,
+        label: child.label ?? child.objectId,
+        icon: child.kind === 'world' ? Network : child.kind === 'lens' ? Telescope : BookOpen,
+        selected: isSelected(child),
+        onOpen: () => openRef(child),
+        onOpenBeside: () => openRef(child, true)
+      })
+    }
+  }
+
+  rows.push(
     {
       id: 'portfolio',
       label: labels.portfolio,
       icon: Wallet,
-      meta: sampleEnabled ? t('investment.tree.proposed', '1 proposed') : undefined,
+      meta: sampleEnabled ? t('investment.tree.proposed', '1 pending') : undefined,
       selected: isSelected({ kind: 'portfolio', objectId: 'portfolio' }),
       onOpen: () => openRef({ kind: 'portfolio', objectId: 'portfolio', label: labels.portfolio }),
       onOpenBeside: () =>
@@ -207,14 +229,19 @@ export function buildWorkspaceTreeRows(params: {
       onOpen: () => openRef({ kind: 'watchlist', objectId: 'watch', label: labels.watch }),
       onOpenBeside: () =>
         openRef({ kind: 'watchlist', objectId: 'watch', label: labels.watch }, true)
-    },
-    {
+    }
+  )
+
+  if (!hiddenSections?.hideAutomations) {
+    rows.push({
       id: 'automations',
       label: t('auto.components.sidebar.SidebarNav.f323383e9a', 'Automations'),
       icon: CalendarClock,
       meta: automationsCount > 0 ? String(automationsCount) : undefined,
       selected: false,
       onOpen: openAutomations
-    }
-  ]
+    })
+  }
+
+  return rows
 }

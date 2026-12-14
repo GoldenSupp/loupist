@@ -15,7 +15,6 @@ export type TabCreateMenuOptionKind =
   | 'open-markdown'
   | 'new-plugin-file'
   | 'open-chart'
-  | 'open-world'
   | 'open-knowledge'
   | 'open-portfolio'
   | 'open-watchlist'
@@ -180,22 +179,13 @@ export function buildTabCreateMenuOptions(
       ]
     },
     {
-      id: 'open-world',
-      kind: 'open-world',
-      label: t('investment.worldLabel', 'World'),
-      keywords: [
-        t('investment.kw.world', 'world'),
-        t('investment.kw.graph', 'graph'),
-        t('investment.kw.events', 'events'),
-        t('investment.kw.thesis', 'thesis')
-      ]
-    },
-    {
       id: 'open-knowledge',
       kind: 'open-knowledge',
       label: t('investment.knowledge', 'Knowledge'),
       keywords: [
         t('investment.kw.knowledge', 'knowledge'),
+        t('investment.kw.world', 'world'),
+        t('investment.kw.graph', 'graph'),
         t('investment.kw.notes', 'notes'),
         t('investment.kw.obsidian', 'obsidian'),
         t('investment.kw.lens', 'lens')

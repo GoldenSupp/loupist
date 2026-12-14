@@ -1,4 +1,4 @@
-import { BookOpen, LineChart, ListChecks, Network, Wallet, type LucideIcon } from 'lucide-react'
+import { BookOpen, LineChart, ListChecks, Wallet, type LucideIcon } from 'lucide-react'
 import { useAppStore } from '@/store'
 import { resolveInvestmentContextSnapshot } from './investment-context'
 import { openWorkspaceObject } from './workspace-object-opener'
@@ -36,18 +36,6 @@ export function getSplitPaneResearchActions(
           kind: 'chart',
           objectId: SAMPLE_SERIES_META.symbol,
           label: SAMPLE_SERIES_META.symbol
-        })
-    },
-    {
-      id: 'world',
-      icon: Network,
-      label: t('investment.worldLabel', 'World'),
-      shortcut: null,
-      onSelect: () =>
-        openResearchObject({
-          kind: 'world',
-          objectId: 'world',
-          label: t('investment.worldLabel', 'World')
         })
     },
     {

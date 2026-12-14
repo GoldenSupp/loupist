@@ -2758,6 +2758,8 @@ html.native-shell .app-layout {
   align-items: center;
   gap: 4px;
   height: 24px;
+  min-width: 0;
+  flex: 0 1 auto;
   max-width: min(280px, 32vw);
   margin-left: 2px;
   margin-right: 4px;
@@ -2779,7 +2781,10 @@ html.native-shell .app-layout {
 }
 
 .titlebar-app-name-main {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .titlebar-icon-button {

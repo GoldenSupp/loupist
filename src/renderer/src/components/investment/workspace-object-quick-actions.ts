@@ -1,4 +1,4 @@
-import { Info, LineChart, Network, Wallet } from 'lucide-react'
+import { BookOpen, Info, LineChart, ListChecks, Wallet } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store'
 import { resolveInvestmentContextSnapshot } from './investment-context'
@@ -35,15 +35,15 @@ export function getWorkspaceObjectQuickActions(): CmdJQuickAction[] {
       }
     },
     {
-      id: 'open-world',
+      id: 'open-knowledge',
       kind: 'action',
-      title: translate('investment.cmdJ.openWorld', 'Open World'),
+      title: translate('investment.cmdJ.openKnowledge', 'Open Knowledge'),
       description: translate(
-        'investment.cmdJ.openWorldDesc',
-        'Open the World graph in the active workspace.'
+        'investment.cmdJ.openKnowledgeDesc',
+        'Open World graph, lenses, and connected knowledge sources.'
       ),
-      icon: Network,
-      verbKeywords: ['open world', 'world', 'graph'],
+      icon: BookOpen,
+      verbKeywords: ['open knowledge', 'knowledge', 'world', 'graph', 'lens', 'sources'],
       isAvailable: getWorkspaceScopedActionAvailability,
       run: async (ctx) => {
         const scope = resolveInvestmentContextSnapshot(useAppStore.getState())
@@ -52,12 +52,13 @@ export function getWorkspaceObjectQuickActions(): CmdJQuickAction[] {
         }
         openWorkspaceObject(
           scope,
-          { kind: 'world', objectId: 'world', label: translate('investment.worldLabel', 'World') },
-          'focus',
           {
-            kind: 'user',
-            targetGroupId: ctx.activeGroupId ?? undefined
-          }
+            kind: 'knowledge',
+            objectId: 'knowledge',
+            label: translate('investment.knowledge', 'Knowledge')
+          },
+          'focus',
+          { kind: 'user', targetGroupId: ctx.activeGroupId ?? undefined }
         )
         return { status: 'ok' }
       }
@@ -68,7 +69,7 @@ export function getWorkspaceObjectQuickActions(): CmdJQuickAction[] {
       title: translate('investment.cmdJ.openPortfolio', 'Open Portfolio'),
       description: translate(
         'investment.cmdJ.openPortfolioDesc',
-        'Open the Portfolio ledger in the active workspace.'
+        'Open Portfolio holdings in the active workspace.'
       ),
       icon: Wallet,
       verbKeywords: ['open portfolio', 'portfolio', 'holdings'],
@@ -84,6 +85,35 @@ export function getWorkspaceObjectQuickActions(): CmdJQuickAction[] {
             kind: 'portfolio',
             objectId: 'portfolio',
             label: translate('investment.portfolio', 'Portfolio')
+          },
+          'focus',
+          { kind: 'user', targetGroupId: ctx.activeGroupId ?? undefined }
+        )
+        return { status: 'ok' }
+      }
+    },
+    {
+      id: 'open-watchlist',
+      kind: 'action',
+      title: translate('investment.cmdJ.openWatchlist', 'Open Watchlist'),
+      description: translate(
+        'investment.cmdJ.openWatchlistDesc',
+        'Open Watchlist in the active workspace.'
+      ),
+      icon: ListChecks,
+      verbKeywords: ['open watchlist', 'watchlist', 'symbols', 'watch'],
+      isAvailable: getWorkspaceScopedActionAvailability,
+      run: async (ctx) => {
+        const scope = resolveInvestmentContextSnapshot(useAppStore.getState())
+        if (!scope) {
+          return { status: 'unavailable', reason: 'no-active-workspace' }
+        }
+        openWorkspaceObject(
+          scope,
+          {
+            kind: 'watchlist',
+            objectId: 'watch',
+            label: translate('investment.watch', 'Watchlist')
           },
           'focus',
           { kind: 'user', targetGroupId: ctx.activeGroupId ?? undefined }

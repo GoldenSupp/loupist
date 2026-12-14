@@ -7,7 +7,7 @@ import { useConversationHolding } from './ConversationHolding'
 import { PortfolioLedgerTable } from './PortfolioLedgerTable'
 import {
   conversationProposalToGhostRow,
-  PORTFOLIO_SOURCE_LABELS,
+  localizedPortfolioSourceLabel,
   resolvePortfolioSourceKind,
   type PortfolioGhostRow
 } from './portfolio-ghost-diff'
@@ -19,30 +19,63 @@ export function PortfolioReadout({
   input: provided,
   paneTabId,
   model,
-  target
+  target,
+  showSource = false,
+  showCurrency = false,
+  showDetails = false,
+  hideEmpty = false
 }: {
   input?: PortfolioInput | null
   paneTabId?: string
   model: InvestmentModel
   target: string | null
+  showSource?: boolean
+  showCurrency?: boolean
+  showDetails?: boolean
+  hideEmpty?: boolean
 }) {
   const scoped = usePanePortfolio(paneTabId)
   const input = provided ?? scoped
   return input && 'getSnapshot' in input ? (
-    <ConversationReadout key={input.current.grantId} source={input} model={model} target={target} />
+    <ConversationReadout
+      key={input.current.grantId}
+      source={input}
+      model={model}
+      target={target}
+      showSource={showSource}
+      showCurrency={showCurrency}
+      showDetails={showDetails}
+      hideEmpty={hideEmpty}
+    />
   ) : (
-    <Report input={input} model={model} target={target} />
+    <Report
+      input={input}
+      model={model}
+      target={target}
+      showSource={showSource}
+      showCurrency={showCurrency}
+      showDetails={showDetails}
+      hideEmpty={hideEmpty}
+    />
   )
 }
 
 function ConversationReadout({
   source,
   model,
-  target
+  target,
+  showSource = false,
+  showCurrency = false,
+  showDetails = false,
+  hideEmpty = false
 }: {
   source: ConversationPortfolio
   model: InvestmentModel
   target: string | null
+  showSource?: boolean
+  showCurrency?: boolean
+  showDetails?: boolean
+  hideEmpty?: boolean
 }) {
   const t = useTranslate()
   const status = useRef<HTMLParagraphElement>(null)
@@ -91,7 +124,7 @@ function ConversationReadout({
     return () => pane.removeEventListener('keydown', onKeyDown)
   }, [handleDiscard, proposal])
   if (!result || !session) {
-    return <Report model={model} target={target} />
+    return <Report model={model} target={target} hideEmpty={hideEmpty} />
   }
   const { view, outcome } = result
   const input: PortfolioReport = {
@@ -118,6 +151,10 @@ function ConversationReadout({
           input={input}
           ghostRows={ghostRows}
           destinationLabel={session.label}
+          showSource={showSource}
+          showCurrency={showCurrency}
+          showDetails={showDetails}
+          hideEmpty={hideEmpty}
           onSave={proposal ? handleSave : undefined}
           onDiscard={proposal ? handleDiscard : undefined}
         />
@@ -127,11 +164,14 @@ function ConversationReadout({
           ghostRows={ghostRows}
           defaultSourceKind={resolvePortfolioSourceKind(view.scope)}
           destinationLabel={session.label}
+          showSource={showSource}
+          showCurrency={showCurrency}
+          showDetails={showDetails}
           onSave={handleSave}
           onDiscard={handleDiscard}
         />
       ) : (
-        <Report model={model} target={target} />
+        <Report model={model} target={target} hideEmpty={hideEmpty} />
       )}
       <p
         ref={status}
@@ -164,6 +204,10 @@ function Report({
   target,
   ghostRows = EMPTY_GHOST_ROWS,
   destinationLabel,
+  showSource = false,
+  showCurrency = false,
+  showDetails = false,
+  hideEmpty = false,
   onSave,
   onDiscard
 }: {
@@ -172,6 +216,10 @@ function Report({
   target: string | null
   ghostRows?: readonly PortfolioGhostRow[]
   destinationLabel?: string
+  showSource?: boolean
+  showCurrency?: boolean
+  showDetails?: boolean
+  hideEmpty?: boolean
   onSave?: () => void
   onDiscard?: () => void
 }) {
@@ -187,16 +235,13 @@ function Report({
   )
   const visible = useAppStore((state) => !!input && canDisplayPortfolio(state, model.scope, input))
   if (!visible || revoked || !input?.view?.head) {
+    if (hideEmpty) {
+      return null
+    }
     return (
-      <>
-        <h2 className="font-medium">{t('investment.noPortfolio', 'No portfolio connected')}</h2>
-        <p className="text-settings-detail text-muted-foreground">
-          {t(
-            'investment.portfolioHelp',
-            'You can prepare a chat draft without an account. Brokerage balances, prices and gains are unavailable.'
-          )}
-        </p>
-      </>
+      <p className="text-xs text-muted-foreground">
+        {t('investment.noPortfolio', 'No portfolio connected yet.')}
+      </p>
     )
   }
 
@@ -211,55 +256,64 @@ function Report({
 
   const saved = scope.origin === 'conversation' && scope.sourceId === 'saved-manual'
   const origin = saved
-    ? t('investment.savedOrigin', 'Entered by you')
+    ? t('investment.savedOrigin', 'Manual portfolio')
     : scope.origin === 'conversation'
       ? t('investment.conversationSource', 'Conversation')
-      : t('investment.toolSource', 'Tool report')
+      : t('investment.toolSource', 'Connected feed')
   const label = input.sourceLabel.trim()
   const showLabel =
     label && ![scope.accountId, scope.grantId].some((id) => id && label.includes(id))
-  const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'long' })
+  const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
   const asOf = (us: number) =>
     t('investment.asOf', 'As of {{time}}', { time: dates.format(Math.floor(us / 1000)) })
   return (
-    <div className="space-y-4">
-      <header className="space-y-1">
+    <div className="space-y-3">
+      <header className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="font-semibold">
+          <h2 className="text-sm font-medium">
             <bdi>{showLabel ? label : origin}</bdi>
           </h2>
-          <Badge variant="outline">{PORTFOLIO_SOURCE_LABELS[sourceKind]}</Badge>
-          <Badge variant="secondary">
-            {saved
-              ? t('investment.localSaved', 'Saved locally')
-              : scope.mode === 'paper'
-                ? t('investment.paperMode', 'Paper mode')
-                : t('investment.liveMode', 'Live mode')}
-          </Badge>
-          {!saved && scope.sourceId !== 'local-entry' && (
-            <Badge variant="outline">{t('investment.readOnly', 'Read-only')}</Badge>
-          )}
+          {showDetails ? (
+            <>
+              <Badge variant="outline">{localizedPortfolioSourceLabel(t, sourceKind)}</Badge>
+              <Badge variant="secondary">
+                {saved
+                  ? t('investment.localSaved', 'Saved')
+                  : scope.mode === 'paper'
+                    ? t('investment.paperMode', 'Paper')
+                    : t('investment.liveMode', 'Live')}
+              </Badge>
+              {!saved && scope.sourceId !== 'local-entry' && (
+                <Badge variant="outline">{t('investment.readOnly', 'Read-only')}</Badge>
+              )}
+            </>
+          ) : null}
         </div>
-        <p className="text-xs text-muted-foreground">
-          {showLabel && <>{origin} · </>}
-          {asOf(head.observedUs)}
-        </p>
+        {showDetails ? (
+          <p className="text-2xs text-muted-foreground">
+            {showLabel && <>{origin} · </>}
+            {asOf(head.observedUs)}
+          </p>
+        ) : null}
       </header>
       {positions.length === 0 && ghostRows.length === 0 ? (
-        <p>{t('investment.noPositions', 'No holdings reported.')}</p>
+        <p className="text-xs text-muted-foreground">
+          {t('investment.noPositions', 'No holdings yet.')}
+        </p>
       ) : (
         <PortfolioLedgerTable
           positions={positions}
           ghostRows={ghostRows}
           defaultSourceKind={sourceKind}
           destinationLabel={destinationLabel}
+          showSource={showSource}
+          showCurrency={showCurrency}
+          showDetails={showDetails}
+          showFooter={!showDetails}
           onSave={onSave}
           onDiscard={onDiscard}
         />
       )}
-      <p className="text-settings-detail text-muted-foreground">
-        {t('investment.privateReport', 'This report stays out of chat drafts unless you copy it.')}
-      </p>
     </div>
   )
 }

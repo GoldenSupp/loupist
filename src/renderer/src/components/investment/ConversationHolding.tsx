@@ -183,7 +183,7 @@ export function ConversationHolding({
       <header>
         <h2 className="font-semibold">{t('investment.holdingReview', 'Review current holding')}</h2>
         <p className="text-xs text-muted-foreground">
-          {t('investment.paperMode', 'Paper mode')} · <bdi>{label}</bdi>
+          {t('investment.paperMode', 'Paper')} · <bdi>{label}</bdi>
         </p>
       </header>
       <blockquote
@@ -196,10 +196,11 @@ export function ConversationHolding({
         <h3 className="font-medium">
           <bdi>{row.name}</bdi>
         </h3>
-        <p>
-          <bdi>{row.market ?? t('investment.unknownMarket', 'Market unspecified')}</bdi> ·{' '}
-          {row.currency ?? t('investment.unknownCurrency', 'Currency unspecified')}
-        </p>
+        {row.market || row.currency ? (
+          <p className="text-xs text-muted-foreground">
+            <bdi>{[row.market, row.currency].filter(Boolean).join(' · ')}</bdi>
+          </p>
+        ) : null}
         <p>
           {row.isCash === true
             ? t('investment.cashBalance', 'Cash balance')

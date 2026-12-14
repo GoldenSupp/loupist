@@ -3693,6 +3693,17 @@
       "label": "{{distro}} on {{machine}}"
     }
   },
+  "investment": {
+    "world": {
+      "sample": {
+        "briefingTitle": "Q3 Investor Briefing",
+        "lumaTitle": "LUMA · Luma Photonics Corp.",
+        "noteTitle": "Briefing.md · Lines 12–14",
+        "proposalDetail": "Earnings briefing co-occurrence",
+        "thesisTitle": "HBM4 Packaging Tightness"
+      }
+    }
+  },
   "jira": {
     "workspace": {
       "linkedCount_one": "{{count}} workspace linked to {{key}}",

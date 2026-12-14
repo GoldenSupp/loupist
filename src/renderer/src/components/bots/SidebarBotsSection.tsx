@@ -1,3 +1,4 @@
+import { Plus } from 'lucide-react'
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { callBotRpc } from '@/lib/bot-hosts'
 import { useFloatingProjectGroupHeaderDrag } from '@/components/sidebar/worktree-list/drag/use-floating-project-group-header-drag'
@@ -329,7 +330,18 @@ export function SidebarBotsSection({
                   {t('bots.options.noneMatch', 'No bots match these filters.')}
                 </div>
               )
-            ) : entries.length === 0 ? null : collapsed ? null : (
+            ) : entries.length === 0 ? (
+              collapsed || hasRequests ? null : (
+                <button
+                  type="button"
+                  onClick={openNewBot}
+                  className="mx-2 flex items-center gap-1.5 rounded-md px-2 py-1 text-left text-xs text-worktree-sidebar-foreground/55 transition-colors hover:bg-worktree-sidebar-accent/60 hover:text-worktree-sidebar-foreground"
+                >
+                  <Plus className="size-3.5 shrink-0" />
+                  <span className="truncate">{t('bots.section.newBot', 'New bot')}</span>
+                </button>
+              )
+            ) : collapsed ? null : (
               <>
                 <BotSidebarVirtualRows
                   entries={entries}

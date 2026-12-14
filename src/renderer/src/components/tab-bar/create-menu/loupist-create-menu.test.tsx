@@ -65,7 +65,7 @@ it('omits unsupported mobile actions and shares Korean research labels with sear
   const labels = options
     .filter((option) => option.id.startsWith('open-'))
     .map((option) => option.label)
-  expect(labels).toEqual(['차트 열기', 'World', '지식', '포트폴리오', '관심 자산'])
+  expect(labels).toEqual(['차트 열기', '지식', '포트폴리오', '관심 자산'])
   for (const label of labels) {
     expect(view.getByText(label)).toBeTruthy()
   }

@@ -4,6 +4,7 @@ import {
   type InvestmentScope,
   type InvestmentView
 } from './investment-state'
+import type { Translate } from '@/i18n/use-translate'
 
 export type WorkspaceObjectKind =
   | 'chart'
@@ -188,4 +189,25 @@ export function matchesScopeEntityId(scope: InvestmentScope, entityId: string): 
     parsed.owner === scope.owner &&
     (parsed.instance ?? undefined) === (scope.instance ?? undefined)
   )
+}
+
+export function localizedWorkspaceObjectKindLabel(
+  kind: string | undefined,
+  t: Translate
+): string | null {
+  if (!kind) {
+    return null
+  }
+  switch (kind) {
+    case 'watchlist':
+      return t('investment.watch', 'Watchlist')
+    case 'portfolio':
+      return t('investment.portfolio', 'Portfolio')
+    case 'knowledge':
+    case 'world':
+    case 'lens':
+      return t('investment.knowledge', 'Knowledge')
+    default:
+      return null
+  }
 }

@@ -18,20 +18,14 @@ export function ExternalSources() {
           <div className="space-y-2 p-3 text-settings-detail text-muted-foreground">
             <p>
               {t(
-                'investment.obsidianUnavailable',
-                'Investment setup cannot discover vaults or check MCP access yet.'
+                'investment.sources.setupHint',
+                'Connect Obsidian vaults, Neo4j databases, local folders, or custom MCP servers from the Sources tab in Knowledge.'
               )}
             </p>
             <p>
               {t(
                 'investment.approval',
-                'Connecting requires separate approval for the selected location. Creating a note requires a new confirmation showing the destination and full content.'
-              )}
-            </p>
-            <p>
-              {t(
-                'investment.otherUnavailable',
-                'Other external sources and data import are unavailable.'
+                'External writes and folder mounts always require explicit approval before changing files.'
               )}
             </p>
           </div>

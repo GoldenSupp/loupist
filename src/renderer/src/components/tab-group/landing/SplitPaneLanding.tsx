@@ -1,4 +1,5 @@
 import { shallow } from 'zustand/shallow'
+import { mobileCompanionEnabled } from '../../../../../shared/app-lifecycle/identity/aie-mobile-companion'
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useCallback, useRef, useState } from 'react'
 import { useAppStore } from '../../../store/index'
@@ -73,7 +74,8 @@ export function SplitPaneLanding({
     const policy = getWorkspaceClientCreationActionPolicy(state, worktreeId, statuses)
     return [
       policy['managed-browser'].state === 'enabled',
-      state.settings?.mobileEmulatorEnabled !== false &&
+      mobileCompanionEnabled &&
+        state.settings?.mobileEmulatorEnabled !== false &&
         policy['mobile-emulator'].state === 'enabled'
     ] as const
   }, shallow)

@@ -13,11 +13,17 @@ import { SessionChoices } from './SessionChoices'
 export function SavedPortfolio({
   model,
   pane,
-  cancel
+  cancel,
+  showSource = false,
+  showCurrency = false,
+  showDetails = false
 }: {
   model: InvestmentModel
   pane: PaperPane
   cancel: () => void
+  showSource?: boolean
+  showCurrency?: boolean
+  showDetails?: boolean
 }) {
   const t = useTranslate()
   const [state, setState] = useState<SavedState | null>(null)
@@ -29,17 +35,25 @@ export function SavedPortfolio({
   return (
     <SecuritySurface>
       <section className="min-w-0 space-y-3 rounded-lg border p-3">
-        <h2 className="font-medium">{t('investment.savedHeading', 'Saved holdings')}</h2>
-        <p className="text-settings-detail text-muted-foreground">
-          {t(
-            'investment.savedScope',
-            'Choose your local chat in the adjacent pane to open this portfolio. Confirmed entries stay in this profile after restart. Chat drafts and paper holdings stay separate.'
-          )}
-        </p>
+        <div className="space-y-1">
+          <h2 className="font-medium">{t('investment.savedHeading', 'Saved holdings')}</h2>
+          <p className="text-xs text-muted-foreground">
+            {t(
+              'investment.savedScope',
+              'Select an adjacent chat to review and save holdings to this workspace.'
+            )}
+          </p>
+        </div>
         {state === 'opening' ? (
           <p role="status">{t('investment.paperChecking', 'Checking conversation access…')}</p>
         ) : state && state !== 'unavailable' ? (
-          <OpenSaved model={model} state={state} />
+          <OpenSaved
+            model={model}
+            state={state}
+            showSource={showSource}
+            showCurrency={showCurrency}
+            showDetails={showDetails}
+          />
         ) : (
           <>
             {state === 'unavailable' && (
@@ -70,28 +84,28 @@ export function SavedPortfolio({
   )
 }
 
-function OpenSaved({ state }: { model: InvestmentModel; state: Exclude<SavedState, string> }) {
+function OpenSaved({
+  state,
+  showSource,
+  showCurrency,
+  showDetails
+}: {
+  model: InvestmentModel
+  state: Exclude<SavedState, string>
+  showSource: boolean
+  showCurrency: boolean
+  showDetails: boolean
+}) {
   const t = useTranslate()
   const { source, reply, busy, committed, send } = state
   const { view, review, destination, references } = reply
-  const { grantId, kind } = source.current
+  const { grantId } = source.current
   const revision = view.head?.revision ?? 0
-  const destinationLabel = `${destination.profile} · ${destination.owner}`
+  const destinationLabel = destination.owner
   return (
     <>
-      <p className="font-medium">
-        {t('investment.localProfile', 'Local profile')} · <bdi>{destination.profile}</bdi>
-        <br />
-        {kind === 'project'
-          ? t('investment.savedProject', 'Project')
-          : t('investment.savedBot', 'Bot')}{' '}
-        · <bdi>{destination.owner}</bdi>
-      </p>
-      <p className="text-settings-detail text-muted-foreground">
-        {t(
-          'investment.savedLimits',
-          'Enter your quantity and unit. A public reference is optional. Currency, price, cost basis and gains remain unknown. Nothing is sent to chat or a broker.'
-        )}
+      <p className="text-xs font-medium text-foreground">
+        <bdi>{destination.owner}</bdi>
       </p>
       {view.head || review ? (
         <PortfolioSource.Provider value={source}>
@@ -100,6 +114,9 @@ function OpenSaved({ state }: { model: InvestmentModel; state: Exclude<SavedStat
             ghostRows={review ? [savedReviewToGhostRow(review, 'saved', destinationLabel)] : []}
             defaultSourceKind="saved"
             destinationLabel={destinationLabel}
+            showSource={showSource}
+            showCurrency={showCurrency}
+            showDetails={showDetails}
             busy={busy}
             onSave={
               review
@@ -118,19 +135,14 @@ function OpenSaved({ state }: { model: InvestmentModel; state: Exclude<SavedStat
       )}
       {references.map(({ positionId, selection }) => (
         <p className="text-xs text-muted-foreground" key={positionId}>
-          {t(
-            'investment.savedReference',
-            'Row {{number}} · Saved reference only · Current status unknown',
-            { number: 1 + view.positions.findIndex((p) => p.holding.positionId === positionId) }
-          )}
+          {t('investment.savedReference', 'Row {{number}} · Matched watchlist symbol', {
+            number: 1 + view.positions.findIndex((p) => p.holding.positionId === positionId)
+          })}
           {' · '}
-          <bdi>
-            {t('investment.openFigi', 'OpenFIGI')} · {selection.name} · {selection.id} ·{' '}
-            {selection.market} · {selection.revision}
-          </bdi>
+          <bdi>{[selection.name, selection.market].filter(Boolean).join(' · ')}</bdi>
         </p>
       ))}
-      <p role="status">{committed && t('investment.savedDone', 'Changes saved locally.')}</p>
+      <p role="status">{committed && t('investment.savedDone', 'Changes saved.')}</p>
       <fieldset disabled={busy} className="min-w-0 space-y-3">
         {review ? (
           review.after ? (
@@ -138,9 +150,9 @@ function OpenSaved({ state }: { model: InvestmentModel; state: Exclude<SavedStat
               {review.selected ? (
                 <p className="text-xs">
                   <bdi>
-                    {t('investment.openFigi', 'OpenFIGI')} · {review.selected.selection.name} ·{' '}
-                    {review.selected.selection.id} · {review.selected.selection.market} ·{' '}
-                    {review.selected.selection.revision}
+                    {[review.selected.selection.name, review.selected.selection.market]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </bdi>
                 </p>
               ) : (
@@ -150,7 +162,7 @@ function OpenSaved({ state }: { model: InvestmentModel; state: Exclude<SavedStat
                       <p className="text-xs text-muted-foreground">
                         {t(
                           'investment.referenceReplaced',
-                          'Saving without a new reference removes the previous reference.'
+                          'Saving without selecting a match clears the previous symbol link.'
                         )}
                       </p>
                     )}
@@ -160,7 +172,7 @@ function OpenSaved({ state }: { model: InvestmentModel; state: Exclude<SavedStat
                         {review.choices.map(({ rowId, selection }) => (
                           <Button
                             key={rowId}
-                            className="h-auto max-w-full whitespace-normal"
+                            className="max-w-full"
                             size="sm"
                             variant="outline"
                             onClick={() =>
@@ -173,17 +185,19 @@ function OpenSaved({ state }: { model: InvestmentModel; state: Exclude<SavedStat
                               })
                             }
                           >
-                            {t('investment.confirmReference', 'Confirm reference')} ·{' '}
+                            {t('investment.confirmReference', 'Link symbol')} ·{' '}
                             <bdi>
-                              {t('investment.openFigi', 'OpenFIGI')} · {selection.name} ·{' '}
-                              {selection.id} · {selection.market}
+                              {[selection.name, selection.market].filter(Boolean).join(' · ')}
                             </bdi>
                           </Button>
                         ))}
                       </div>
                     ) : (
                       <p className="text-xs text-muted-foreground">
-                        {t('investment.noFreshAsset', 'No current saved references for this chat.')}
+                        {t(
+                          'investment.noFreshAsset',
+                          'No watchlist symbols available for this chat.'
+                        )}
                       </p>
                     )
                   ) : (
@@ -194,7 +208,7 @@ function OpenSaved({ state }: { model: InvestmentModel; state: Exclude<SavedStat
                         send({ action: 'choices', grantId, reviewId: review.reviewId })
                       }
                     >
-                      {t('investment.optionalReference', 'Choose a saved Watchlist reference')}
+                      {t('investment.optionalReference', 'Link a watchlist asset')}
                     </Button>
                   )}
                 </>

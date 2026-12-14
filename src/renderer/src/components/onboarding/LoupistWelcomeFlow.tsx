@@ -194,7 +194,7 @@ export function LoupistWelcomeFlow({
 
           <header className="space-y-2">
             <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-              {t('onboarding.welcome.eyebrow', 'Local workspace · My Research')}
+              {t('onboarding.welcome.eyebrow', 'My Research')}
             </p>
             <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
               {t('auto.components.onboarding.OnboardingFlow.1b5e182e9f', 'Welcome to Loupist')}

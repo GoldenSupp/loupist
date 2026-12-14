@@ -1,11 +1,14 @@
-import { FolderOpen, ShieldCheck } from 'lucide-react'
+import { FolderOpen } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import { selectFrontTab } from '@/store/slices/tabs/active-tab-selection'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useInvestmentContext } from '@/components/investment/investment-context'
-import { parseInvestmentEntityId } from '@/components/investment/workspace-object-ref'
+import {
+  localizedWorkspaceObjectKindLabel,
+  parseInvestmentEntityId
+} from '@/components/investment/workspace-object-ref'
 import { SAMPLE_SERIES_META } from '@/components/investment/sample-research-data'
 
 export function SourceDetailsPanel(): React.JSX.Element {
@@ -17,9 +20,27 @@ export function SourceDetailsPanel(): React.JSX.Element {
   const showRightSidebarFiles = useAppStore((s) => s.showRightSidebarFiles)
 
   const objectTitle =
-    frontTab?.customLabel || frontTab?.label || t('rightSidebar.noSelection', 'Active workspace')
-  const kindLabel = parsed ? parsed.ref.kind : (frontTab?.contentType ?? 'workspace')
+    frontTab?.customLabel ||
+    (parsed ? localizedWorkspaceObjectKindLabel(parsed.ref.kind, t) : null) ||
+    frontTab?.label ||
+    t('rightSidebar.noSelection', 'Active workspace')
+  const rawKind = parsed ? parsed.ref.kind : (frontTab?.contentType ?? 'workspace')
+  const kindLabel =
+    rawKind === 'chart'
+      ? t('investment.kind.chart', 'Chart')
+      : rawKind === 'watchlist'
+        ? t('investment.watch', 'Watchlist')
+        : rawKind === 'portfolio'
+          ? t('investment.portfolio', 'Portfolio')
+          : rawKind === 'knowledge' || rawKind === 'world' || rawKind === 'lens'
+            ? t('investment.knowledge', 'Knowledge')
+            : rawKind
   const revision = parsed?.ref.revision || SAMPLE_SERIES_META.revision
+  const subtitle = scope
+    ? scope.host !== 'local'
+      ? `${scope.hostName} · ${scope.title}`
+      : scope.title
+    : null
 
   return (
     <div
@@ -28,17 +49,13 @@ export function SourceDetailsPanel(): React.JSX.Element {
     >
       <div className="space-y-1 border-b border-border pb-3">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-            {t('rightSidebar.sourceDetails', 'Source details')}
+          <p className="text-2xs font-medium text-muted-foreground">
+            {t('rightSidebar.inspectorTitle', 'Inspector')}
           </p>
           <Badge variant="outline">{kindLabel}</Badge>
         </div>
         <h3 className="truncate text-sm font-medium text-foreground">{objectTitle}</h3>
-        {scope ? (
-          <p className="truncate text-muted-foreground">
-            {scope.hostName} · {scope.title}
-          </p>
-        ) : null}
+        {subtitle ? <p className="truncate text-muted-foreground">{subtitle}</p> : null}
       </div>
 
       <dl className="space-y-2.5">
@@ -46,12 +63,12 @@ export function SourceDetailsPanel(): React.JSX.Element {
           <dt className="text-muted-foreground">{t('rightSidebar.evidenceSource', 'Source')}</dt>
           <dd className="text-right font-medium">
             {parsed?.ref.kind === 'chart'
-              ? SAMPLE_SERIES_META.sourceLabel
+              ? t('rightSidebar.sampleCsvSource', 'Sample CSV · Read-only')
               : parsed?.ref.kind === 'portfolio'
-                ? t('rightSidebar.localProfilePaper', 'Local profile / paper')
-                : parsed?.ref.kind === 'world'
-                  ? t('investment.graph.snapshotLabel', 'Published World snapshot')
-                  : t('rightSidebar.workspaceLocal', 'Local workspace')}
+                ? t('rightSidebar.workspacePortfolio', 'Workspace portfolio')
+                : parsed?.ref.kind === 'world' || parsed?.ref.kind === 'knowledge'
+                  ? t('rightSidebar.knowledgeGraph', 'Knowledge graph')
+                  : t('rightSidebar.workspaceLocal', 'Workspace')}
           </dd>
         </div>
         <div className="flex items-start justify-between gap-2">
@@ -63,25 +80,12 @@ export function SourceDetailsPanel(): React.JSX.Element {
           <dd className="font-mono tabular-nums text-foreground">{SAMPLE_SERIES_META.eventDate}</dd>
         </div>
         <div className="flex items-start justify-between gap-2">
-          <dt className="text-muted-foreground">{t('rightSidebar.publishedAt', 'Published')}</dt>
+          <dt className="text-muted-foreground">{t('rightSidebar.publishedAt', 'Updated')}</dt>
           <dd className="font-mono tabular-nums text-foreground">
             {SAMPLE_SERIES_META.publishedAt}
           </dd>
         </div>
       </dl>
-
-      <div className="space-y-1.5 rounded-md border border-border bg-muted/40 p-2.5">
-        <div className="flex items-center gap-1.5 font-medium text-foreground">
-          <ShieldCheck className="size-3.5 text-muted-foreground" />
-          <span>{t('rightSidebar.scopeBoundary', 'Scope & permissions')}</span>
-        </div>
-        <p className="leading-relaxed text-muted-foreground">
-          {t(
-            'rightSidebar.scopeBoundaryCopy',
-            'Read-only inspection follows the focused pane. Portfolio writes and automation triggers require explicit confirmation in their destination surface.'
-          )}
-        </p>
-      </div>
 
       <div className="mt-auto border-t border-border pt-3">
         <Button
@@ -92,7 +96,7 @@ export function SourceDetailsPanel(): React.JSX.Element {
           onClick={() => showRightSidebarFiles()}
         >
           <FolderOpen className="size-3.5" />
-          {t('rightSidebar.showDevTools', 'Show Files & dev tools')}
+          {t('rightSidebar.showDevTools', 'Show Files & tools')}
         </Button>
       </div>
     </div>

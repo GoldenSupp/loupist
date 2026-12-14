@@ -89,7 +89,7 @@ export function PluginSettingsMenu({
                     'auto.components.settings.PluginSettingsMenu.autoUpdateHint',
                     'Asks again only for new access'
                   )
-                : t('plugins.manualUpdates', 'AIE supports manual plugin updates only.')}
+                : t('plugins.manualUpdates', 'Loupist supports manual plugin updates only.')}
             </span>
           </span>
         </DropdownMenuCheckboxItem>

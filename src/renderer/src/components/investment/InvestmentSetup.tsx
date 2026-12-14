@@ -41,7 +41,7 @@ export function InvestmentSetup({ model, children }: SetupProps) {
         <p className="text-settings-detail text-muted-foreground">
           {t(
             'investment.optional',
-            'Choose what you want to revisit. You can use chat, watchlists and portfolio drafts without setting up knowledge views.'
+            'Customize how Knowledge organizes entities, lenses, and custom views.'
           )}
         </p>
       </div>
@@ -49,7 +49,7 @@ export function InvestmentSetup({ model, children }: SetupProps) {
         <p className="text-settings-detail text-muted-foreground">
           {t(
             'investment.registrationPriority',
-            'Private view settings control the sidebar. Direct and guided designs only change criteria in this window.'
+            'Saved view preferences take priority for sidebar layout.'
           )}
         </p>
       ) : null}

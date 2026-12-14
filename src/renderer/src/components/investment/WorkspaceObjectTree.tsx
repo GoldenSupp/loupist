@@ -1,31 +1,22 @@
 import { useEffectEvent, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  BookOpen,
-  ChevronRight,
-  Columns2,
-  LineChart,
-  ListChecks,
-  Network,
-  Plus,
-  SlidersHorizontal,
-  Wallet
-} from 'lucide-react'
-import { useTranslate } from '@/i18n/use-translate'
+import { ChevronRight, Columns2 } from 'lucide-react'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import { cn } from '@/lib/class-names'
 import { Button } from '../ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger
-} from '../ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip'
 import { useInvestment, type Context } from './investment-context'
 import { viewLabels } from './investment-labels'
+import {
+  DEFAULT_SIDEBAR_TREE_PREFS,
+  SIDEBAR_TREE_PREFS_KEY,
+  useInvestmentViewPrefs
+} from './investment-view-prefs'
 import { SAMPLE_SERIES_META } from './sample-research-data'
+import { resolveWatchDisplay } from './watch-display'
 import type { WorkspaceObjectRef } from './workspace-object-ref'
-import { buildWorkspaceTreeRows } from './workspace-object-tree-rows'
+import { buildWorkspaceTreeRows, type WorkspaceTreeChartItem } from './workspace-object-tree-rows'
+import { WorkspaceObjectTreeHeader } from './WorkspaceObjectTreeHeader'
 import { useProjectWatch } from './use-project-watch'
 
 export function WorkspaceObjectTree({
@@ -36,11 +27,17 @@ export function WorkspaceObjectTree({
   onOpen: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const locale = useIntlLocale()
   const model = useInvestment(scope)
   const watch = useProjectWatch(scope)
   const { current, active, sessions, assets, workspace } = model
   const labels = viewLabels(t)
   const treeRef = useRef<HTMLDivElement>(null)
+  const [treeOpen, setTreeOpen] = useState(true)
+  const [treePrefs, setTreePrefs] = useInvestmentViewPrefs(
+    SIDEBAR_TREE_PREFS_KEY,
+    DEFAULT_SIDEBAR_TREE_PREFS
+  )
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
     sessions: true,
     charts: true,
@@ -66,18 +63,18 @@ export function WorkspaceObjectTree({
       return
     }
     const api = window.api.assets
-    const workspace = scope.workspace
-    let active = true
+    const workspaceId = scope.workspace
+    let mounted = true
     void api
-      .chart({ selector: `id:${workspace}`, objectId: 'LUMA', command: { action: 'list' } })
+      .chart({ selector: `id:${workspaceId}`, objectId: 'LUMA', command: { action: 'list' } })
       .then(({ objects }) => {
-        if (active) {
+        if (mounted) {
           setSaved((prev) => [...new Set([...prev, ...objects])])
         }
       })
       .catch(() => {})
     const stop = api.onChartChanged(({ workspace: id, objectRef, reveal }) => {
-      if (id !== workspace) {
+      if (id !== workspaceId) {
         return
       }
       setSaved((prev) => (prev.includes(objectRef.id) ? prev : [...prev, objectRef.id]))
@@ -87,8 +84,9 @@ export function WorkspaceObjectTree({
       const state = useAppStore.getState()
       const sessionId = reveal.sessionId
       const sourceGroupId = sessionId
-        ? state.unifiedTabsByWorktree[workspace]?.find((t) => t.entityId === sessionId)?.groupId
-        : state.activeGroupIdByWorktree[workspace]
+        ? state.unifiedTabsByWorktree[workspaceId]?.find((tab) => tab.entityId === sessionId)
+            ?.groupId
+        : state.activeGroupIdByWorktree[workspaceId]
       if (!sourceGroupId) {
         return
       }
@@ -101,22 +99,53 @@ export function WorkspaceObjectTree({
       )
     })
     return () => {
-      active = false
+      mounted = false
       stop()
     }
   }, [scope.workspace, scope.host, scope.kind])
-  const chartSymbols = useMemo(() => {
-    const list = new Set<string>([...saved, ...(workspace.openChartSymbols ?? [])])
-    if (sampleEnabled || list.size > 0) {
-      list.add(SAMPLE_SERIES_META.symbol)
-    }
-    for (const item of assets) {
-      if (item.asset.name.trim()) {
-        list.add(item.asset.name.trim().toUpperCase())
+
+  const chartItems = useMemo((): WorkspaceTreeChartItem[] => {
+    const labelsBySymbol = new Map<string, string>()
+    const orderedSymbols: string[] = []
+    const pushSymbol = (sym: string, label?: string): void => {
+      const clean = sym.trim()
+      if (!clean) {
+        return
+      }
+      if (!labelsBySymbol.has(clean)) {
+        orderedSymbols.push(clean)
+        labelsBySymbol.set(clean, label ?? clean)
+      } else if (label && labelsBySymbol.get(clean) === clean) {
+        labelsBySymbol.set(clean, label)
       }
     }
-    return [...list]
-  }, [assets, saved, sampleEnabled, workspace.openChartSymbols])
+
+    for (const sym of [...saved, ...(workspace.openChartSymbols ?? [])]) {
+      pushSymbol(sym)
+    }
+    if (sampleEnabled || orderedSymbols.length > 0) {
+      pushSymbol(
+        SAMPLE_SERIES_META.symbol,
+        `${SAMPLE_SERIES_META.symbol} · ${SAMPLE_SERIES_META.market}`
+      )
+    }
+    const entries = watch && typeof watch === 'object' ? watch.entries : assets
+    for (const entry of entries) {
+      const display = resolveWatchDisplay(entry.asset, locale)
+      if (!display.chartSymbol) {
+        continue
+      }
+      const itemLabel =
+        display.ticker && display.primaryName !== display.ticker
+          ? `${display.primaryName} · ${display.ticker}`
+          : display.primaryName
+      pushSymbol(display.chartSymbol, itemLabel)
+    }
+    return orderedSymbols.map((symbol) => ({
+      symbol,
+      label: labelsBySymbol.get(symbol) ?? symbol
+    }))
+  }, [assets, locale, saved, sampleEnabled, watch, workspace.openChartSymbols])
 
   const rows = buildWorkspaceTreeRows({
     t,
@@ -124,10 +153,11 @@ export function WorkspaceObjectTree({
     current,
     active,
     sessions,
-    chartSymbols,
+    chartItems,
     assetCount: watch && typeof watch === 'object' ? watch.entries.length : assets.length,
     automationsCount: 0,
     sampleEnabled,
+    hiddenSections: treePrefs,
     expandedSections,
     toggleSection,
     openRef,
@@ -174,191 +204,121 @@ export function WorkspaceObjectTree({
       data-workspace-object-tree=""
       className="shrink-0 border-t border-worktree-sidebar-border px-2 py-2 text-worktree-sidebar-foreground"
     >
-      <div className="mb-1 flex items-center justify-between gap-1 px-1">
-        <div className="min-w-0">
-          <p className="text-2xs font-semibold uppercase tracking-wider text-worktree-sidebar-foreground/55">
-            {t('investment.inThisWorkspace', 'In this workspace')}
-          </p>
-          <p className="truncate text-xs text-worktree-sidebar-foreground/80">{scope.title}</p>
-        </div>
-        <div className="flex shrink-0 items-center gap-0.5">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost-muted-inset"
-                size="icon-xs"
-                aria-label={t('investment.tree.newObject', 'Add research view')}
-              >
-                <Plus className="size-3.5" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onSelect={() =>
-                  openRef({
-                    kind: 'chart',
-                    objectId: SAMPLE_SERIES_META.symbol,
-                    label: SAMPLE_SERIES_META.symbol
-                  })
-                }
-              >
-                <LineChart className="size-3.5" />
-                {t('investment.tree.openChart', 'Open Chart')}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => openRef({ kind: 'world', objectId: 'world', label: labels.world })}
-              >
-                <Network className="size-3.5" />
-                {labels.world}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() =>
-                  openRef({
-                    kind: 'knowledge',
-                    objectId: 'knowledge',
-                    label: t('investment.knowledge', 'Knowledge')
-                  })
-                }
-              >
-                <BookOpen className="size-3.5" />
-                {t('investment.knowledge', 'Knowledge')}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() =>
-                  openRef({ kind: 'portfolio', objectId: 'portfolio', label: labels.portfolio })
-                }
-              >
-                <Wallet className="size-3.5" />
-                {labels.portfolio}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() =>
-                  openRef({ kind: 'watchlist', objectId: 'watch', label: labels.watch })
-                }
-              >
-                <ListChecks className="size-3.5" />
-                {labels.watch}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost-muted-inset"
-                size="icon-xs"
-                aria-label={labels.setup}
-                onClick={() => openRef({ kind: 'setup', objectId: 'setup', label: labels.setup })}
-              >
-                <SlidersHorizontal className="size-3.5" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="top" sideOffset={4}>
-              {labels.setup}
-            </TooltipContent>
-          </Tooltip>
-        </div>
-      </div>
+      <WorkspaceObjectTreeHeader
+        scopeTitle={scope.title}
+        setupLabel={labels.setup}
+        treeOpen={treeOpen}
+        onToggleTreeOpen={() => setTreeOpen((prev) => !prev)}
+        treePrefs={treePrefs}
+        setTreePrefs={setTreePrefs}
+        onOpenRef={(ref) => openRef(ref)}
+      />
 
-      <div ref={treeRef} role="tree" className="space-y-0.5" onKeyDown={handleTreeKeyDown}>
-        {rows.map((row) => {
-          const Icon = row.icon
-          const nested = row.id.includes(':')
-          const sideLabel = t('investment.openBeside', 'Open {{view}} to the side', {
-            view: row.label
-          })
-          return (
-            <div
-              key={row.id}
-              role="treeitem"
-              data-workspace-object-row={row.id}
-              aria-selected={row.selected}
-              aria-expanded={row.expandable ? row.expandable.expanded : undefined}
-              tabIndex={row.selected ? 0 : -1}
-              className={cn(
-                'group flex items-center rounded-md',
-                nested && 'pl-3',
-                row.selected && 'bg-worktree-sidebar-accent text-worktree-sidebar-accent-foreground'
-              )}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault()
-                  row.onOpen()
-                }
-              }}
-            >
-              {row.expandable ? (
+      {treeOpen ? (
+        <div
+          ref={treeRef}
+          role="tree"
+          className="scrollbar-sleek worktree-sidebar-scrollbar max-h-[34vh] space-y-0.5 overflow-y-auto"
+          onKeyDown={handleTreeKeyDown}
+        >
+          {rows.map((row) => {
+            const Icon = row.icon
+            const nested = row.id.includes(':')
+            const sideLabel = t('investment.openBeside', 'Open {{view}} to the side', {
+              view: row.label
+            })
+            return (
+              <div
+                key={row.id}
+                role="treeitem"
+                data-workspace-object-row={row.id}
+                aria-selected={row.selected}
+                aria-expanded={row.expandable ? row.expandable.expanded : undefined}
+                tabIndex={row.selected ? 0 : -1}
+                className={cn(
+                  'group flex items-center rounded-md',
+                  nested && 'pl-3',
+                  row.selected
+                    ? 'bg-worktree-sidebar-accent text-worktree-sidebar-accent-foreground'
+                    : 'hover:bg-worktree-sidebar-accent/60'
+                )}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    row.onOpen()
+                  }
+                }}
+              >
+                {row.expandable ? (
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    aria-label={
+                      row.expandable.expanded
+                        ? t('investment.tree.collapse', 'Collapse')
+                        : t('investment.tree.expand', 'Expand')
+                    }
+                    onClick={row.expandable.onToggle}
+                    className="flex size-5 shrink-0 items-center justify-center rounded text-worktree-sidebar-foreground/60 hover:text-worktree-sidebar-foreground"
+                  >
+                    <ChevronRight
+                      className={cn(
+                        'size-3 transition-transform',
+                        row.expandable.expanded && 'rotate-90'
+                      )}
+                    />
+                  </button>
+                ) : (
+                  <span className="w-2 shrink-0" aria-hidden="true" />
+                )}
                 <button
                   type="button"
-                  tabIndex={-1}
-                  aria-label={
-                    row.expandable.expanded
-                      ? t('investment.tree.collapse', 'Collapse')
-                      : t('investment.tree.expand', 'Expand')
-                  }
-                  onClick={row.expandable.onToggle}
-                  className="flex size-5 shrink-0 items-center justify-center rounded text-worktree-sidebar-foreground/60 hover:text-worktree-sidebar-foreground"
+                  aria-current={row.selected ? 'page' : undefined}
+                  onClick={row.onOpen}
+                  className="flex min-w-0 flex-1 items-center gap-1.5 rounded px-1.5 py-1 text-left text-xs text-worktree-sidebar-foreground"
                 >
-                  <ChevronRight
-                    className={cn(
-                      'size-3 transition-transform',
-                      row.expandable.expanded && 'rotate-90'
-                    )}
-                  />
+                  <Icon className="size-3.5 shrink-0 text-worktree-sidebar-foreground/70" />
+                  <span className="min-w-0 flex-1 truncate">{row.label}</span>
+                  {row.delta ? (
+                    <span
+                      className={cn(
+                        'shrink-0 font-mono text-2xs tabular-nums',
+                        row.delta.positive ? 'text-status-success' : 'text-destructive'
+                      )}
+                    >
+                      {row.delta.text}
+                    </span>
+                  ) : row.meta ? (
+                    <span className="shrink-0 font-mono text-2xs tabular-nums text-worktree-sidebar-foreground/55">
+                      {row.meta}
+                    </span>
+                  ) : null}
                 </button>
-              ) : (
-                <span className="w-2 shrink-0" aria-hidden="true" />
-              )}
-              <Button
-                type="button"
-                size="toolbar"
-                variant="ghost-inset"
-                className="min-w-0 flex-1 justify-start"
-                aria-current={row.selected ? 'page' : undefined}
-                onClick={row.onOpen}
-              >
-                <Icon className="size-3.5 shrink-0 text-worktree-sidebar-foreground/70" />
-                <span className="min-w-0 flex-1 truncate text-left">{row.label}</span>
-                {row.delta ? (
-                  <span
-                    className={cn(
-                      'shrink-0 font-mono text-2xs tabular-nums',
-                      row.delta.positive ? 'text-status-success' : 'text-destructive'
-                    )}
-                  >
-                    {row.delta.text}
-                  </span>
-                ) : row.meta ? (
-                  <span className="shrink-0 font-mono text-2xs tabular-nums text-worktree-sidebar-foreground/55">
-                    {row.meta}
+                {row.onOpenBeside ? (
+                  <span className="inline-flex opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="ghost-muted-inset"
+                          size="icon-sm"
+                          aria-label={sideLabel}
+                          onClick={row.onOpenBeside}
+                        >
+                          <Columns2 className="size-3.5" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent side="top" sideOffset={4}>
+                        {sideLabel}
+                      </TooltipContent>
+                    </Tooltip>
                   </span>
                 ) : null}
-              </Button>
-              {row.onOpenBeside ? (
-                <span className="inline-flex opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="ghost-muted-inset"
-                        size="icon-sm"
-                        aria-label={sideLabel}
-                        onClick={row.onOpenBeside}
-                      >
-                        <Columns2 className="size-3.5" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side="top" sideOffset={4}>
-                      {sideLabel}
-                    </TooltipContent>
-                  </Tooltip>
-                </span>
-              ) : null}
-            </div>
-          )
-        })}
-      </div>
+              </div>
+            )
+          })}
+        </div>
+      ) : null}
     </nav>
   )
 }
