@@ -35,6 +35,8 @@ Synthetic example
 }
 ```
 
+Each holding requires `positionId`, `name`, `unit` and `quantity`. Optional fields are `assetId`, `market`, `currency`, `isCash`, `costBasis`, `valuation` and `unrealizedPnl`. Use uppercase three-letter currency codes. For cash include `"isCash":true,"currency":"USD","unit":"USD"` with the cash amount in quantity. A per-share purchase cost can be represented as `"costBasis":{"amount":{"value":"135","scale":0},"unit":"USD/share","currency":"USD","observedUs":1800000000000000}`. Valuation and unrealized P&L use the same shape. Use actual Unix microsecond times no later than the frame observation. Omit unknown values. Never treat cost as current market value.
+
 Use `loupist portfolio ingest --stdin --json` for a single provider frame or `loupist portfolio stream --stdin --json` for NDJSON. Read each acknowledgement before continuing. Untrusted streams pause at review. After a snapshot, a delta uses `"kind":"delta"`, whole-position `upserts` and explicit `removed` IDs instead of holdings and complete. Increase the sequence by one per frame. Send at most 1 MiB and 1,024 changes per frame. Keep exact decimal strings, units, currency and independent observation times. Never infer zero, prices or currency conversions.
 
 Only the owner can preview and pin a self-contained Node script in Portfolio. The rule permits consecutive delta upserts on that process for at most one hour. Snapshots, removals and changed scripts require review. Stop the script in Portfolio to revoke it.

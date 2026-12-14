@@ -11,6 +11,8 @@ Use `loupist knowledge connect --preset <kind> --json` to request setup. Markdow
 
 Use `loupist world list --json`, `loupist world show <revision> --json`, `loupist world graph --json` and `loupist lens evaluate --json` for reviewed records. The longer `loupist knowledge world` and `loupist knowledge lens` forms are equivalent. Disclose gaps, contrary evidence and unavailable records.
 
+If World returns `unavailable` on a fresh profile, ask the owner to open Investment setup alongside the local owner chat. Under Private view settings, enable and label World or Lens, review and apply the views, then separately review private field storage. Folder permission alone does not initialize World. Never retry a proposal until the owner confirms setup and a list call succeeds.
+
 Use `loupist world models --json` and `loupist world configure --agent <agent> --model <option> --json` for independent processing. Send only a user-selected passage of up to 1,024 UTF-8 bytes to `loupist world extract --stdin --json`. The owner must approve disclosure and separately review a resulting draft. Check `loupist world status --json` before retrying. Do not change the chat model.
 
 To propose an edit, pipe a JSON object with title, source, UTF-16 start and exclusive end offsets, from, relation and to into `loupist world propose --stdin --json`. A Lens proposal also requires its measurement, unit, support, dependencies and condition in a lens object. Never supply approval fields. The owner reviews pending requests in Sources. Use `loupist world discard <id> --json` for a requested cancellation.

@@ -18,14 +18,17 @@ function Positions({ rows }: { rows: Position[] }) {
             <span className="text-muted-foreground">
               {[
                 row.market,
-                row.positionId.toLowerCase() !== row.name.toLowerCase() && row.positionId
+                row.positionId.toLowerCase() !== row.name.toLowerCase() &&
+                  !(row.isCash && row.positionId.toUpperCase() === row.currency) &&
+                  row.positionId
               ]
                 .filter(Boolean)
                 .join(' · ')}
             </span>
           </span>
           <span className="font-mono tabular-nums">
-            {row.quantity.value} {row.unit} {row.currency}
+            {row.quantity.value} {row.unit}
+            {row.currency && row.currency !== row.unit.toUpperCase() && ` ${row.currency}`}
           </span>
         </div>
       ))}
