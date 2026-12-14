@@ -22,8 +22,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip'
 import type { SidebarTreePrefs } from './investment-view-prefs'
-import { SAMPLE_SERIES_META } from './sample-research-data'
-import type { WorkspaceObjectRef } from './workspace-object-ref'
+import { defaultChartRef, type WorkspaceObjectRef } from './workspace-object-ref'
 
 export function WorkspaceObjectTreeHeader({
   scopeTitle,
@@ -78,15 +77,7 @@ export function WorkspaceObjectTreeHeader({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              onSelect={() =>
-                onOpenRef({
-                  kind: 'chart',
-                  objectId: SAMPLE_SERIES_META.symbol,
-                  label: SAMPLE_SERIES_META.symbol
-                })
-              }
-            >
+            <DropdownMenuItem onSelect={() => onOpenRef(defaultChartRef(t))}>
               <LineChart className="size-3.5" />
               {t('investment.tree.openChart', 'Open Chart')}
             </DropdownMenuItem>

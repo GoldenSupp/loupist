@@ -25,7 +25,7 @@ import type { TabBarCreateMenuShell } from './use-tab-bar-create-menu-shell'
 import { usePluginNewFileMenuOptions } from './use-plugin-new-file-menu-options'
 import { resolveInvestmentContextSnapshot } from '../../investment/investment-context'
 import { openWorkspaceObject } from '../../investment/workspace-object-opener'
-import { SAMPLE_SERIES_META } from '../../investment/sample-research-data'
+import { defaultChartRef } from '../../investment/workspace-object-ref'
 
 export function useTabBarCreateMenuController({
   worktreeId,
@@ -205,11 +205,11 @@ export function useTabBarCreateMenuController({
         if (!scope) {
           break
         }
+        const emptyChart = defaultChartRef(t)
         const refMap = {
           'open-chart': {
-            kind: 'chart' as const,
-            objectId: SAMPLE_SERIES_META.symbol,
-            label: SAMPLE_SERIES_META.symbol
+            ...emptyChart,
+            kind: 'chart' as const
           },
           'open-knowledge': {
             kind: 'knowledge' as const,

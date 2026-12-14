@@ -31,6 +31,7 @@ import {
   setWorkspaceSampleEnabled
 } from '../../investment/investment-context'
 import { openWorkspaceObject } from '../../investment/workspace-object-opener'
+import { defaultChartRef } from '../../investment/workspace-object-ref'
 import { SAMPLE_SERIES_META } from '../../investment/sample-research-data'
 import {
   selectFolderWorkspaces,
@@ -171,14 +172,17 @@ export default function Landing(): React.JSX.Element {
       if (mode === 'sample' || mode === 'csv') {
         openWorkspaceObject(
           scope,
-          {
-            kind: 'chart',
-            objectId: SAMPLE_SERIES_META.symbol,
-            label: SAMPLE_SERIES_META.symbol,
-            ...(mode === 'sample'
-              ? { sampleId: SAMPLE_SERIES_META.revision }
-              : { revision: 'csv-pending' })
-          },
+          mode === 'sample'
+            ? {
+                kind: 'chart',
+                objectId: SAMPLE_SERIES_META.symbol,
+                label: SAMPLE_SERIES_META.symbol,
+                sampleId: SAMPLE_SERIES_META.revision
+              }
+            : {
+                ...defaultChartRef(t),
+                revision: 'csv-pending'
+              },
           'focus',
           { kind: 'user' }
         )

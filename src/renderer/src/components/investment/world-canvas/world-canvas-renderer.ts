@@ -134,13 +134,15 @@ function drawWorldEdge(
   focusNodeId: string | null,
   focusEdgeId: string | null
 ): void {
-  const fromPos = input.positions[edge.from]
-  const toPos = input.positions[edge.to]
+  const { fromPos, toPos } = {
+    fromPos: input.positions[edge.from],
+    toPos: input.positions[edge.to]
+  }
   if (!fromPos || !toPos) {
     return
   }
-  const fromSize = input.sizes.get(edge.from) ?? { width: 200, height: 74 }
-  const toSize = input.sizes.get(edge.to) ?? { width: 200, height: 74 }
+  const fromSize = input.sizes.get(edge.from) ?? { width: 32, height: 32, radius: 16 }
+  const toSize = input.sizes.get(edge.to) ?? { width: 32, height: 32, radius: 16 }
   const ctrl = edgeControlPoint(fromPos, toPos, input.curveOffsets.get(edge.id) ?? 0)
   const start = clipLineToCardRect(
     fromPos.x,
@@ -160,7 +162,7 @@ function drawWorldEdge(
   const contested = edge.contestedCount > 0
 
   ctx.save()
-  ctx.globalAlpha = dimmed ? 0.28 : active ? 1 : 0.78
+  ctx.globalAlpha = dimmed ? 0.16 : active ? 1 : 0.72
   ctx.strokeStyle = contested
     ? input.theme.warning
     : active

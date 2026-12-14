@@ -1,12 +1,27 @@
 import { useTranslate } from '@/i18n/use-translate'
 import { localizedWorldNodeType, type WorldProposalState } from './world-proposal-state'
 
-const NODE_COORDS: readonly { leftPct: number; topPct: number; cx: number; cy: number }[] = [
-  { leftPct: 3, topPct: 34, cx: 16, cy: 52 },
-  { leftPct: 37, topPct: 8, cx: 50, cy: 26 },
-  { leftPct: 70, topPct: 34, cx: 84, cy: 52 },
-  { leftPct: 37, topPct: 64, cx: 50, cy: 82 }
+const ORB_COORDS: readonly { cx: number; cy: number; hub?: boolean }[] = [
+  { cx: 18, cy: 50 },
+  { cx: 50, cy: 25, hub: true },
+  { cx: 82, cy: 50 },
+  { cx: 50, cy: 76 }
 ]
+
+function curvedEdgePath(
+  from: { cx: number; cy: number },
+  to: { cx: number; cy: number },
+  bend = 4.5
+): string {
+  const mx = (from.cx + to.cx) / 2
+  const my = (from.cy + to.cy) / 2
+  const dx = to.cx - from.cx
+  const dy = to.cy - from.cy
+  const len = Math.hypot(dx, dy) || 1
+  const qx = mx + (-dy / len) * bend
+  const qy = my + (dx / len) * bend
+  return `M ${from.cx} ${from.cy} Q ${qx.toFixed(2)} ${qy.toFixed(2)} ${to.cx} ${to.cy}`
+}
 
 export function SampleWorldGraphDiagram({
   graph,
@@ -25,34 +40,32 @@ export function SampleWorldGraphDiagram({
   const coordsById = new Map(
     graph.confirmedNodes.map((node, index) => [
       node.id,
-      NODE_COORDS[index % NODE_COORDS.length] ?? NODE_COORDS[0]
+      ORB_COORDS[index % ORB_COORDS.length] ?? ORB_COORDS[0]
     ])
   )
 
   return (
     <div className="space-y-3">
-      <div className="relative h-56 overflow-hidden rounded-md border border-border bg-background/60">
+      <div className="relative h-64 overflow-hidden rounded-md border border-border bg-background/70">
         <svg
           aria-hidden="true"
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
           className="pointer-events-none absolute inset-0 size-full"
         >
-          {graph.confirmedEdges.map((edge) => {
+          {graph.confirmedEdges.map((edge, idx) => {
             const from = coordsById.get(edge.fromId)
             const to = coordsById.get(edge.toId)
             if (!from || !to) {
               return null
             }
             return (
-              <line
+              <path
                 key={edge.id}
-                x1={from.cx}
-                y1={from.cy}
-                x2={to.cx}
-                y2={to.cy}
+                d={curvedEdgePath(from, to, idx % 2 === 0 ? 4 : -4)}
+                fill="none"
                 className="stroke-border"
-                strokeWidth={0.7}
+                strokeWidth={0.75}
               />
             )
           })}
@@ -63,14 +76,12 @@ export function SampleWorldGraphDiagram({
               return null
             }
             return (
-              <line
+              <path
                 key={proposal.proposalId}
-                x1={from.cx}
-                y1={from.cy}
-                x2={to.cx}
-                y2={to.cy}
+                d={curvedEdgePath(from, to, -5)}
+                fill="none"
                 className="stroke-status-warning-border"
-                strokeWidth={0.85}
+                strokeWidth={0.9}
                 strokeDasharray="2.2 1.6"
               />
             )
@@ -78,26 +89,42 @@ export function SampleWorldGraphDiagram({
         </svg>
 
         {graph.confirmedNodes.map((node, index) => {
-          const coord = NODE_COORDS[index % NODE_COORDS.length] ?? NODE_COORDS[0]
+          const coord = ORB_COORDS[index % ORB_COORDS.length] ?? ORB_COORDS[0]
           const active = node.id === selectedNodeId
+          const orbSize = coord.hub ? 'size-11' : 'size-9'
           return (
             <button
               key={node.id}
               type="button"
               aria-pressed={active}
               onClick={() => onSelectNode(node.id)}
-              style={{ left: `${coord.leftPct}%`, top: `${coord.topPct}%` }}
-              className={
-                active
-                  ? 'absolute w-[27%] rounded-md border border-ring bg-card px-2.5 py-2 text-left shadow-xs'
-                  : 'absolute w-[27%] rounded-md border border-border bg-card px-2.5 py-2 text-left hover:bg-accent'
-              }
+              style={{
+                left: `${coord.cx}%`,
+                top: `${coord.cy}%`,
+                transform: 'translate(-50%, -22px)'
+              }}
+              className="group absolute flex flex-col items-center gap-1 text-center outline-none"
             >
-              <span className="block truncate text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
-                {localizedWorldNodeType(node.type, t)}
+              <span
+                className={
+                  active
+                    ? `${orbSize} flex items-center justify-center rounded-full border-2 border-ring bg-card shadow-xs ring-4 ring-ring/20`
+                    : `${orbSize} flex items-center justify-center rounded-full border border-border bg-card shadow-xs transition-colors group-hover:border-foreground/50 group-hover:bg-accent`
+                }
+              >
+                <span
+                  className={
+                    active
+                      ? 'size-2.5 rounded-full bg-foreground'
+                      : 'size-2 rounded-full bg-muted-foreground/75 group-hover:bg-foreground'
+                  }
+                />
               </span>
-              <span className="block truncate text-xs font-medium text-foreground">
+              <span className="max-w-36 truncate rounded-md bg-background/85 px-2 py-0.5 text-xs font-medium text-foreground shadow-2xs backdrop-blur-xs">
                 {node.title}
+              </span>
+              <span className="rounded bg-background/75 px-1.5 text-3xs font-medium uppercase tracking-wider text-muted-foreground">
+                {localizedWorldNodeType(node.type, t)}
               </span>
             </button>
           )

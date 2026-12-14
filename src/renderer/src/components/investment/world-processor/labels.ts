@@ -12,11 +12,29 @@ export function useProcessingLabels() {
         ),
     chat: ko ? '대화 모델' : t('investment.processor.chat', 'Conversation model'),
     separate: ko
-      ? '대화 모델은 대화에서 변경하세요. World는 별도의 API 환경 계정을 사용합니다. 대화용 OAuth는 지원하지 않습니다.'
+      ? '대화 모델은 대화에서 변경하세요. World는 선택된 에이전트로 격리된 추출을 실행합니다.'
       : t(
           'investment.processor.separate',
-          'Change the conversation model in the chat. World uses a separate API environment account. Chat OAuth is unsupported.'
+          'Change the conversation model in the chat. World runs isolated extraction with your chosen agent.'
         ),
+    isolationToolFree: t('investment.processor.isolationToolFree', 'Tool-free isolated'),
+    isolationReadOnly: t(
+      'investment.processor.isolationReadOnly',
+      'Read-only sandbox (review-only)'
+    ),
+    isolationReadOnlyHint: t(
+      'investment.processor.isolationReadOnlyHint',
+      'This agent runs in a read-only sandbox instead of tool-free mode. Suggestions require manual review and are marked as restricted provenance.'
+    ),
+    unprovisionedHint: t(
+      'investment.processor.unprovisionedHint',
+      'Connect or save a first World entry in this workspace to persist a default model.'
+    ),
+    sectionTitle: t('investment.processor.sectionTitle', 'AI extraction model'),
+    sectionHint: t(
+      'investment.processor.sectionHint',
+      'Uses configured agents. All extracted facts require review before saving.'
+    ),
     missing: ko ? '모델 확인 불가' : t('investment.processor.missing', 'Model unavailable'),
     choice: ko ? 'World 모델' : t('investment.processor.choice', 'World model'),
     current: ko ? '저장된 World 모델' : t('investment.processor.current', 'Saved World model'),
@@ -45,10 +63,10 @@ export function useProcessingLabels() {
           'No authorized processing models or accounts are available.'
         ),
     account: ko
-      ? '이 제공업체의 API 환경 계정을 사용할 수 없거나 계정이 변경되었습니다.'
+      ? '선택한 에이전트 계정을 사용할 수 없거나 변경되었습니다.'
       : t(
           'investment.processor.account',
-          'The API environment account for this provider is unavailable or has changed.'
+          'The account for this agent is unavailable or has changed.'
         ),
     model: ko
       ? '저장된 모델을 사용할 수 없습니다. 다른 모델을 선택하거나 처리를 끄세요.'
@@ -92,7 +110,7 @@ export function useProcessingLabels() {
           'investment.processor.share',
           'World will send the passage below with instructions to suggest two labels and a directed relation. The provider may retain it.'
         ),
-    target: ko ? 'API 환경 계정' : t('investment.processor.target', 'API environment account'),
+    target: ko ? '선택한 모델' : t('investment.processor.target', 'Selected model'),
     hint: ko
       ? '출처 제목을 입력하고 근거 구절을 먼저 선택하세요.'
       : t(

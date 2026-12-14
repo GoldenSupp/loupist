@@ -2,7 +2,7 @@ import type { WorldEdge, WorldNode } from '../../../../../shared/loupist/world-q
 import type { WorldLayoutPositions } from './world-canvas-layout-protocol'
 
 export type WorldCamera = { x: number; y: number; zoom: number }
-export type WorldCardSize = { width: number; height: number }
+export type WorldCardSize = { width: number; height: number; radius?: number }
 export type WorldLod = {
   showCardMeta: boolean
   showSubLabels: boolean
@@ -17,23 +17,25 @@ export function clampZoom(zoom: number): number {
   return Math.min(MAX_WORLD_ZOOM, Math.max(MIN_WORLD_ZOOM, zoom))
 }
 
-function visualTextWidthScore(text: string): number {
-  let score = 0
-  for (const ch of text) {
-    score += ch.charCodeAt(0) > 0x2e7f ? 1.85 : 1
-  }
-  return score
+export function nodeOrbRadius(size: WorldCardSize): number {
+  return size.radius ?? Math.min(size.width, size.height) / 2
 }
 
-/** Measures deterministic card dimensions for layout and hit-testing. */
-export function measureWorldCard(node: WorldNode, displayLabel?: string): WorldCardSize {
-  const score = visualTextWidthScore(displayLabel ?? node.label)
+/** Computes degree-scaled orb bounding boxes for layout, rim clipping, and hit-testing. */
+export function measureWorldCard(
+  node: WorldNode,
+  _displayLabel?: string,
+  degree = 0
+): WorldCardSize {
   if (node.kind === 'supernode') {
-    const width = Math.min(284, Math.max(244, 178 + Math.round(score * 3.1)))
-    return { width, height: 96 }
+    const radius = Math.round(
+      Math.min(42, Math.max(28, 25 + Math.sqrt(Math.max(1, node.memberCount)) * 3.1))
+    )
+    return { width: radius * 2, height: radius * 2, radius }
   }
-  const width = Math.min(242, Math.max(198, 148 + Math.round(score * 3.2)))
-  return { width, height: 74 }
+  const score = Math.max(1, degree, node.evidenceCount + 1)
+  const radius = Math.round(Math.min(26, Math.max(14, 13 + Math.sqrt(score) * 3)))
+  return { width: radius * 2, height: radius * 2, radius }
 }
 
 export function screenToWorld(
@@ -62,7 +64,7 @@ export function worldToScreen(
   }
 }
 
-/** Fits all cards inside the viewport with comfortable outer padding. */
+/** Fits all orbs and their floating labels inside the viewport with comfortable outer padding. */
 export function fitCameraToNodes(
   nodes: readonly WorldNode[],
   positions: WorldLayoutPositions,
@@ -84,10 +86,11 @@ export function fitCameraToNodes(
       continue
     }
     const size = sizes.get(node.id) ?? measureWorldCard(node)
-    minX = Math.min(minX, pos.x - size.width / 2)
-    maxX = Math.max(maxX, pos.x + size.width / 2)
-    minY = Math.min(minY, pos.y - size.height / 2)
-    maxY = Math.max(maxY, pos.y + size.height / 2)
+    const r = nodeOrbRadius(size)
+    minX = Math.min(minX, pos.x - r - 58)
+    maxX = Math.max(maxX, pos.x + r + 58)
+    minY = Math.min(minY, pos.y - r - 18)
+    maxY = Math.max(maxY, pos.y + r + 34)
   }
   if (!Number.isFinite(minX)) {
     return { x: 0, y: 0, zoom: 1 }
@@ -96,7 +99,7 @@ export function fitCameraToNodes(
   const spanY = Math.max(1, maxY - minY)
   const availW = Math.max(80, width - padding * 2)
   const availH = Math.max(80, height - padding * 2)
-  const zoom = clampZoom(Math.min(availW / spanX, availH / spanY, 1.15))
+  const zoom = clampZoom(Math.min(availW / spanX, availH / spanY, 1.25))
   return {
     x: (minX + maxX) / 2,
     y: (minY + maxY) / 2,
@@ -127,14 +130,14 @@ export function zoomAtPoint(
 
 export function computeWorldLod(zoom: number, edgeCount: number): WorldLod {
   return {
-    showCardMeta: zoom >= 0.54,
-    showSubLabels: zoom >= 0.62,
+    showCardMeta: zoom >= 0.5,
+    showSubLabels: zoom >= 0.6,
     showAllEdgeLabels: zoom >= 0.85 && edgeCount <= 28,
     showGrid: zoom >= 0.45
   }
 }
 
-/** Offsets parallel/bidirectional edges smoothly so multiple links stay legible. */
+/** Gives single edges a gentle organic arc and fans out parallel/bidirectional links cleanly. */
 export function computeEdgeCurveOffsets(edges: readonly WorldEdge[]): Map<string, number> {
   const groups = new Map<string, WorldEdge[]>()
   for (const edge of edges) {
@@ -146,15 +149,15 @@ export function computeEdgeCurveOffsets(edges: readonly WorldEdge[]): Map<string
   const offsets = new Map<string, number>()
   for (const bucket of groups.values()) {
     if (bucket.length === 1) {
-      offsets.set(bucket[0].id, 0)
+      offsets.set(bucket[0].id, 14)
       continue
     }
-    const step = 28
+    const step = 30
     for (let i = 0; i < bucket.length; i += 1) {
       const edge = bucket[i]
       const raw = (i - (bucket.length - 1) / 2) * step
       const direction = edge.from <= edge.to ? 1 : -1
-      offsets.set(edge.id, raw * direction)
+      offsets.set(edge.id, raw === 0 ? 14 * direction : raw * direction)
     }
   }
   return offsets
@@ -179,7 +182,7 @@ export function edgeControlPoint(
   }
 }
 
-/** Finds where a ray from `(cx, cy)` toward `(targetX, targetY)` exits the card rectangle. */
+/** Clips a ray from orb center `(cx, cy)` toward `(targetX, targetY)` cleanly at the orb rim. */
 export function clipLineToCardRect(
   cx: number,
   cy: number,
@@ -190,8 +193,13 @@ export function clipLineToCardRect(
 ): { x: number; y: number } {
   const dx = targetX - cx
   const dy = targetY - cy
-  if (dx === 0 && dy === 0) {
+  const len = Math.hypot(dx, dy)
+  if (len === 0) {
     return { x: cx, y: cy }
+  }
+  if (Math.abs(width - height) <= 1) {
+    const radius = Math.min(len, Math.min(width, height) / 2 + 4)
+    return { x: cx + (dx / len) * radius, y: cy + (dy / len) * radius }
   }
   const hw = width / 2
   const hh = height / 2
@@ -215,12 +223,12 @@ export function hitTestWorldNode(
       continue
     }
     const size = sizes.get(node.id) ?? measureWorldCard(node)
-    if (
-      wx >= pos.x - size.width / 2 &&
-      wx <= pos.x + size.width / 2 &&
-      wy >= pos.y - size.height / 2 &&
-      wy <= pos.y + size.height / 2
-    ) {
+    const r = nodeOrbRadius(size)
+    if (Math.hypot(wx - pos.x, wy - pos.y) <= r + 7) {
+      return node
+    }
+    const labelHalfW = Math.max(r + 28, 62)
+    if (Math.abs(wx - pos.x) <= labelHalfW && wy >= pos.y + r && wy <= pos.y + r + 28) {
       return node
     }
   }
@@ -244,8 +252,8 @@ export function hitTestWorldEdge(
     if (!fromPos || !toPos) {
       continue
     }
-    const fromSize = sizes.get(edge.from) ?? { width: 200, height: 74 }
-    const toSize = sizes.get(edge.to) ?? { width: 200, height: 74 }
+    const fromSize = sizes.get(edge.from) ?? { width: 32, height: 32, radius: 16 }
+    const toSize = sizes.get(edge.to) ?? { width: 32, height: 32, radius: 16 }
     const ctrl = edgeControlPoint(fromPos, toPos, curveOffsets.get(edge.id) ?? 0)
     const start = clipLineToCardRect(
       fromPos.x,

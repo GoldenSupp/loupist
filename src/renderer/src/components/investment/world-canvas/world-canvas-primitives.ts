@@ -8,6 +8,7 @@ export type WorldCanvasContext = Pick<
   | 'beginPath'
   | 'moveTo'
   | 'lineTo'
+  | 'arc'
   | 'quadraticCurveTo'
   | 'closePath'
   | 'stroke'

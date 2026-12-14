@@ -27,13 +27,13 @@ function runDagreLayout(
   edges: WorldLayoutRequest['edges']
 ): WorldLayoutPositions {
   const g = new dagre.graphlib.Graph({ multigraph: false, compound: false })
-  g.setGraph({ rankdir: 'LR', nodesep: 44, ranksep: 96, marginx: 24, marginy: 24 })
+  g.setGraph({ rankdir: 'LR', nodesep: 68, ranksep: 124, marginx: 44, marginy: 44 })
   g.setDefaultEdgeLabel(() => ({}))
 
   const nodeIds = new Set<string>()
   for (const node of nodes) {
     nodeIds.add(node.id)
-    g.setNode(node.id, { width: node.width, height: node.height })
+    g.setNode(node.id, { width: node.width + 64, height: node.height + 38 })
   }
   const edgeWeights = new Map<string, { from: string; to: string; weight: number }>()
   for (const edge of edges) {
@@ -59,6 +59,7 @@ function runDagreLayout(
       y: Number.isFinite(placed?.y) ? placed.y : 0
     }
   }
+  resolveOrbOverlaps(nodes, positions)
   return positions
 }
 
@@ -66,23 +67,13 @@ function runForceAtlas2Layout(
   nodes: readonly WorldLayoutNodeInput[],
   edges: WorldLayoutRequest['edges']
 ): WorldLayoutPositions {
-  // ForceAtlas2 scatters disconnected communities far beyond a readable fit.
-  if (nodes.every((n) => n.kind === 'supernode') && edges.length * 2 < nodes.length) {
-    const connected = new Set(edges.flatMap(({ from, to }) => [from, to]))
-    const ordered = [...nodes].sort(
-      (a, b) => Number(connected.has(b.id)) - Number(connected.has(a.id))
-    )
-    const cols = Math.max(1, Math.round(Math.sqrt(nodes.length * 0.8)))
-    const width = Math.max(...nodes.map((n) => n.width)) + 36
-    const height = Math.max(...nodes.map((n) => n.height)) + 24
-    return Object.fromEntries(
-      ordered.map((node, i) => [
-        node.id,
-        { x: (i % cols) * width, y: Math.floor(i / cols) * height }
-      ])
-    )
-  }
   const seeded = computePresetLayout(nodes, edges, 'forceatlas2')
+  const validEdges = edges.filter((edge) => edge.from !== edge.to)
+  if (!validEdges.length) {
+    resolveOrbOverlaps(nodes, seeded)
+    return seeded
+  }
+
   const graph = new Graph({ multi: true, type: 'directed', allowSelfLoops: false })
   const nodeById = new Map<string, WorldLayoutNodeInput>()
   for (const node of nodes) {
@@ -91,24 +82,24 @@ function runForceAtlas2Layout(
     graph.addNode(node.id, {
       x: seed.x,
       y: seed.y,
-      size: Math.max(node.width, node.height) / 14
+      size: Math.max(node.width, node.height) / 10
     })
   }
-  for (const edge of edges) {
-    if (edge.from !== edge.to && nodeById.has(edge.from) && nodeById.has(edge.to)) {
+  for (const edge of validEdges) {
+    if (nodeById.has(edge.from) && nodeById.has(edge.to)) {
       graph.addEdge(edge.from, edge.to, { weight: Math.max(1, edge.weight) })
     }
   }
 
   const inferred = forceAtlas2.inferSettings(graph)
-  const iterations = nodes.length > 90 ? 60 : 90
+  const iterations = nodes.length > 90 ? 70 : 110
   forceAtlas2.assign(graph, {
     iterations,
     getEdgeWeight: 'weight',
     settings: {
       ...inferred,
-      gravity: 0.55,
-      scalingRatio: Math.max(inferred.scalingRatio ?? 10, 18),
+      gravity: 0.82,
+      scalingRatio: nodes.length <= 24 ? 8.5 : Math.max(inferred.scalingRatio ?? 10, 14),
       strongGravityMode: false,
       barnesHutOptimize: nodes.length > 48,
       adjustSizes: true
@@ -126,50 +117,44 @@ function runForceAtlas2Layout(
     }
   }
 
-  // Spread compactly if ForceAtlas2 collapsed small clusters tighter than card dimensions.
-  const scaleFactor = nodes.length <= 24 ? 1.35 : 1.15
+  const scaleFactor = nodes.length <= 24 ? 1 : 1.08
   for (const node of nodes) {
     positions[node.id].x *= scaleFactor
     positions[node.id].y *= scaleFactor
   }
-  resolveCardOverlaps(nodes, positions)
+  resolveOrbOverlaps(nodes, positions)
   return positions
 }
 
-function resolveCardOverlaps(
+// Radial circle-circle separation leaves headroom for floating Korean/CJK labels and edge pills.
+function resolveOrbOverlaps(
   nodes: readonly WorldLayoutNodeInput[],
   positions: WorldLayoutPositions
 ): void {
-  const gutterX = 28
-  const gutterY = 24
   const sorted = [...nodes].sort((a, b) => a.id.localeCompare(b.id))
-  for (let pass = 0; pass < 8; pass += 1) {
+  for (let pass = 0; pass < 16; pass += 1) {
     let moved = false
     for (let i = 0; i < sorted.length; i += 1) {
       const a = sorted[i]
       const posA = positions[a.id]
+      const rA = Math.max(a.width, a.height) / 2
       for (let j = i + 1; j < sorted.length; j += 1) {
         const b = sorted[j]
         const posB = positions[b.id]
+        const rB = Math.max(b.width, b.height) / 2
+        const padding = a.kind === 'supernode' || b.kind === 'supernode' ? 96 : 56
         const dx = posB.x - posA.x
         const dy = posB.y - posA.y
-        const minDx = (a.width + b.width) / 2 + gutterX
-        const minDy = (a.height + b.height) / 2 + gutterY
-        const overlapX = minDx - Math.abs(dx)
-        const overlapY = minDy - Math.abs(dy)
-        if (overlapX > 0 && overlapY > 0) {
+        const dist = Math.hypot(dx, dy)
+        const minDist = rA + rB + padding
+        if (dist < minDist) {
           moved = true
-          if (overlapX < overlapY) {
-            const sign = dx === 0 ? (i % 2 === 0 ? 1 : -1) : Math.sign(dx)
-            const shift = overlapX / 2 + 1
-            posA.x -= sign * shift
-            posB.x += sign * shift
-          } else {
-            const sign = dy === 0 ? (j % 2 === 0 ? 1 : -1) : Math.sign(dy)
-            const shift = overlapY / 2 + 1
-            posA.y -= sign * shift
-            posB.y += sign * shift
-          }
+          const angle = dist > 0.001 ? Math.atan2(dy, dx) : (i + j) * 1.618
+          const push = (minDist - dist) / 2 + 0.5
+          posA.x -= Math.cos(angle) * push
+          posA.y -= Math.sin(angle) * push
+          posB.x += Math.cos(angle) * push
+          posB.y += Math.sin(angle) * push
         }
       }
     }

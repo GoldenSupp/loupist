@@ -12,6 +12,11 @@ export type WorldCanvasTheme = {
   accentForeground: string
   edgeStroke: string
   edgeActiveStroke: string
+  orbFill: string
+  orbHubFill: string
+  orbSupernodeFill: string
+  orbRing: string
+  labelBackdrop: string
   warning: string
   warningBg: string
   warningBorder: string
@@ -99,6 +104,31 @@ export function readWorldCanvasTheme(element: HTMLElement): WorldCanvasTheme {
         isDark ? 'rgba(255,255,255,0.26)' : 'rgba(10,10,10,0.22)'
       ),
       edgeActiveStroke: resolveCssColor(probe, 'var(--foreground)', isDark ? '#f0f0f0' : '#0a0a0a'),
+      orbFill: resolveCssColor(
+        probe,
+        'color-mix(in srgb, var(--secondary) 78%, var(--card))',
+        isDark ? '#1e1e1e' : '#f4f4f5'
+      ),
+      orbHubFill: resolveCssColor(
+        probe,
+        'color-mix(in srgb, var(--foreground) 14%, var(--card))',
+        isDark ? '#2a2a2a' : '#e7e7ea'
+      ),
+      orbSupernodeFill: resolveCssColor(
+        probe,
+        'color-mix(in srgb, var(--foreground) 10%, var(--secondary))',
+        isDark ? '#242424' : '#ececef'
+      ),
+      orbRing: resolveCssColor(
+        probe,
+        'color-mix(in srgb, var(--foreground) 34%, var(--border))',
+        isDark ? 'rgba(255,255,255,0.28)' : 'rgba(10,10,10,0.26)'
+      ),
+      labelBackdrop: resolveCssColor(
+        probe,
+        'color-mix(in srgb, var(--background) 86%, transparent)',
+        isDark ? 'rgba(10,10,10,0.86)' : 'rgba(255,255,255,0.86)'
+      ),
       warning: resolveCssColor(probe, 'var(--status-warning)', isDark ? '#eab308' : '#ca8a04'),
       warningBg: resolveCssColor(
         probe,

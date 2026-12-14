@@ -45,12 +45,16 @@ export function agentHostFailure(label: string): TextGenerationFailureFields {
 const OPERATIONS_WITHOUT_STDOUT_DETAIL: ReadonlySet<TextGenerationOperation> = new Set([
   'branch-name',
   'conversation-name',
-  'dictation-cleanup'
+  'dictation-cleanup',
+  'world-extraction'
 ])
 
 /** The agent's answer without CLI framing; dictated text keeps the lines and markers Git text drops. */
 export function cleanAgentAnswer(raw: string, operation: TextGenerationOperation): string {
-  return cleanGeneratedText(raw, operation === 'dictation-cleanup' ? 'prose' : 'git')
+  return cleanGeneratedText(
+    raw,
+    operation === 'dictation-cleanup' || operation === 'world-extraction' ? 'prose' : 'git'
+  )
 }
 
 type AgentCliFailureOptions = {

@@ -11,7 +11,11 @@ import { clearClientHostedBrowserRowSelection } from '@/runtime/browser/client-h
 import { investmentSessionTabs } from './investment-sessions'
 import type { Context } from './investment-context'
 import { collectLeafRects, findSafeAdjacentRevealGroup } from './workspace-object-placement'
-import { objectEntityId, type WorkspaceObjectRef } from './workspace-object-ref'
+import {
+  isEmptyChartObjectId,
+  objectEntityId,
+  type WorkspaceObjectRef
+} from './workspace-object-ref'
 
 export type WorkspaceObjectIntent = 'reveal' | 'focus' | 'open-beside' | 'compare'
 
@@ -48,7 +52,7 @@ function defaultLabelForRef(ref: WorkspaceObjectRef): string {
   }
   switch (ref.kind) {
     case 'chart':
-      return ref.objectId
+      return isEmptyChartObjectId(ref.objectId) ? 'Charts' : ref.objectId
     case 'world':
       return 'World'
     case 'knowledge':

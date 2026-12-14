@@ -14,7 +14,11 @@ import {
 } from './investment-view-prefs'
 import { SAMPLE_SERIES_META } from './sample-research-data'
 import { resolveWatchDisplay } from './watch-display'
-import type { WorkspaceObjectRef } from './workspace-object-ref'
+import {
+  isEmptyChartObjectId,
+  parseInvestmentEntityId,
+  type WorkspaceObjectRef
+} from './workspace-object-ref'
 import { buildWorkspaceTreeRows, type WorkspaceTreeChartItem } from './workspace-object-tree-rows'
 import { WorkspaceObjectTreeHeader } from './WorkspaceObjectTreeHeader'
 import { useWorkspaceAutomationCount } from '../automations/workspace-automation-scope'
@@ -69,7 +73,7 @@ export function WorkspaceObjectTree({
     const workspaceId = scope.workspace
     let mounted = true
     void api
-      .chart({ selector: `id:${workspaceId}`, objectId: 'LUMA', command: { action: 'list' } })
+      .chart({ selector: `id:${workspaceId}`, objectId: 'list', command: { action: 'list' } })
       .then(({ objects }) => {
         if (mounted) {
           setSaved((prev) => [...new Set([...prev, ...objects])])
@@ -107,12 +111,20 @@ export function WorkspaceObjectTree({
     }
   }, [scope.workspace, scope.host, scope.kind])
 
+  const activeChartObjectId =
+    active?.contentType === 'investment'
+      ? (() => {
+          const parsed = parseInvestmentEntityId(active.entityId)
+          return parsed?.ref.kind === 'chart' ? parsed.ref.objectId : null
+        })()
+      : null
+
   const chartItems = useMemo((): WorkspaceTreeChartItem[] => {
     const labelsBySymbol = new Map<string, string>()
     const orderedSymbols: string[] = []
     const pushSymbol = (sym: string, label?: string): void => {
       const clean = sym.trim()
-      if (!clean) {
+      if (!clean || isEmptyChartObjectId(clean)) {
         return
       }
       if (!labelsBySymbol.has(clean)) {
@@ -124,9 +136,12 @@ export function WorkspaceObjectTree({
     }
 
     for (const sym of [...saved, ...(workspace.openChartSymbols ?? [])]) {
+      if (!sampleEnabled && sym === SAMPLE_SERIES_META.symbol && activeChartObjectId !== sym) {
+        continue
+      }
       pushSymbol(sym)
     }
-    if (sampleEnabled || orderedSymbols.length > 0) {
+    if (sampleEnabled) {
       pushSymbol(
         SAMPLE_SERIES_META.symbol,
         `${SAMPLE_SERIES_META.symbol} · ${SAMPLE_SERIES_META.market}`
@@ -148,7 +163,7 @@ export function WorkspaceObjectTree({
       symbol,
       label: labelsBySymbol.get(symbol) ?? symbol
     }))
-  }, [assets, locale, saved, sampleEnabled, watch, workspace.openChartSymbols])
+  }, [activeChartObjectId, assets, locale, saved, sampleEnabled, watch, workspace.openChartSymbols])
 
   const rows = buildWorkspaceTreeRows({
     t,

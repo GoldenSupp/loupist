@@ -20,7 +20,10 @@ import { KnowledgeSourcesPanel } from './KnowledgeSourcesPanel'
 import { Cite } from './SessionChoices'
 import { WorkspaceResearch } from './WorkspaceResearch'
 import { WorldEditor } from './world-editor/WorldEditor'
+import { routeName } from './world-processor/Settings'
+import { WorldProcessingSettingsControl } from './world-processor/WorldProcessingSettingsControl'
 import { WorldExplorer } from './world-canvas/WorldExplorer'
+import type { WorldProcessingPreference } from '../../../../shared/world-processing'
 import {
   INITIAL_WORLD_EXPLORER_STATE,
   worldExplorerReducer
@@ -60,6 +63,7 @@ export function KnowledgeHub({
   const [openConnectOnSources, setOpenConnectOnSources] = useState(false)
   const [lensSeed, setLensSeed] = useState<LensComparisonSeed | null>(null)
   const [worldState, dispatchWorld] = useReducer(worldExplorerReducer, INITIAL_WORLD_EXPLORER_STATE)
+  const [processingModel, setProcessingModel] = useState<WorldProcessingPreference>(null)
 
   const { current, history, actions } = model
   const activeView = tab === 'lens' ? 'lens' : tab === 'custom' ? 'custom' : 'world'
@@ -157,12 +161,27 @@ export function KnowledgeHub({
                 size="sm"
                 variant="ghost"
                 aria-label={t('investment.viewOptions', 'View options')}
+                title={t('investment.viewOptions', 'View options')}
               >
                 <Settings2 className="size-3.5" />
+                {processingModel ? (
+                  <span className="hidden max-w-36 truncate text-2xs font-normal text-muted-foreground @lg:inline">
+                    {routeName(processingModel)}
+                  </span>
+                ) : null}
               </Button>
             </PopoverTrigger>
-            <PopoverContent tone="panel" align="end" className="w-64">
+            <PopoverContent tone="panel" align="end" className="w-80">
               <div className="space-y-3 p-3 text-xs">
+                {model.scope.host === 'local' ? (
+                  <div className="border-b border-border pb-3">
+                    <WorldProcessingSettingsControl
+                      workspace={model.scope.workspace}
+                      compact
+                      onPreferenceChange={setProcessingModel}
+                    />
+                  </div>
+                ) : null}
                 <div className="space-y-1.5">
                   <p className="text-2xs font-medium text-muted-foreground">
                     {t('investment.viewOptions', 'View options')}

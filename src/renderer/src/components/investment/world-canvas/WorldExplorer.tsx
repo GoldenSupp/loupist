@@ -160,6 +160,7 @@ export function WorldExplorer({
 
   const isTrulyEmpty =
     !queries.apiAvailable ||
+    (queries.addonUnavailable && !hasActiveWorldFilters(queries.effectiveState)) ||
     (queries.rawPage !== null &&
       queries.rawPage.entityCount === 0 &&
       queries.rawPage.nodes.length === 0 &&

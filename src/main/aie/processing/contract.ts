@@ -7,10 +7,15 @@ import type { ProcessingSnapshot } from './settings'
 
 export const route = lazyZodSchema(() =>
   z.strictObject({
-    agent: z.enum(['pi', 'claude']).optional(),
+    agent: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9_-]{0,63}$/)
+      .optional(),
     option: z.string().min(1).max(512).optional(),
     provider: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/),
-    model: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.:/-]{0,159}$/)
+    model: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.:/-]{0,159}$/),
+    label: z.string().min(1).max(160).optional(),
+    isolation: z.enum(['tool-free', 'read-only-sandbox']).optional()
   })
 )
 

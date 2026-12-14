@@ -23,10 +23,13 @@ import {
 import { parseLocalPriceSeries } from './local-price-series-parser'
 import { useChart } from './use-chart'
 import { ChartTable, Legend } from './ChartPrices'
+import { ChartEmptyState } from './ChartEmptyState'
+import { chartStatusLabel, ChartStatusFooter } from './ChartStatusFooter'
 import { ChartReplay } from './ChartReplay'
 import { ChartCitation } from './ChartCitation'
 import type { Tool } from './ChartCanvas'
 import { lookupChartCatalogMeta } from './watch-display'
+import { isEmptyChartObjectId } from './workspace-object-ref'
 
 const Canvas = lazy(() => import('./ChartCanvas'))
 export function ChartSurface({
@@ -72,15 +75,6 @@ export function ChartSurface({
       </p>
     )
   }
-  if (!state) {
-    return <p className="p-4">{error || t('investment.chart.loading', 'Loading chart…')}</p>
-  }
-  const snapshot = state.selection?.id === dismissed ? undefined : state.selection
-  const data = pinned && snapshot ? snapshot : state
-  const { tf, bars, drawings } = data
-  const selected = snapshot?.tf === tf ? snapshot : undefined
-  const availableVolume = bars.every((b) => b.volume != null)
-  const closeOnly = bars.some((b) => b.open == null)
   async function load(file: File) {
     if (file.size > 2 * 1024 * 1024) {
       setError(t('investment.chart.large', 'File exceeds 2 MiB.'))
@@ -104,6 +98,25 @@ export function ChartSurface({
     })
     model.openObject({ kind: 'chart', objectId })
   }
+  if (isEmptyChartObjectId(symbol)) {
+    return (
+      <ChartEmptyState
+        model={model}
+        openCsvOnMount={openCsvOnMount}
+        error={error}
+        onSelectFile={(file) => void load(file).catch(fail)}
+      />
+    )
+  }
+  if (!state) {
+    return <p className="p-4">{error || t('investment.chart.loading', 'Loading chart…')}</p>
+  }
+  const snapshot = state.selection?.id === dismissed ? undefined : state.selection
+  const data = pinned && snapshot ? snapshot : state
+  const { tf, bars, drawings } = data
+  const selected = snapshot?.tf === tf ? snapshot : undefined
+  const availableVolume = bars.every((b) => b.volume != null)
+  const closeOnly = bars.some((b) => b.open == null)
   function select(index: number, extend: boolean) {
     if (!bars.length || pinned) {
       return
@@ -138,18 +151,7 @@ export function ChartSurface({
     }
   }
   const rawStatus = pinned ? 'Snapshot' : state.sample ? 'Sample' : feedStatus(state.feed, now)
-  const statusLabel =
-    rawStatus === 'Snapshot'
-      ? t('investment.chart.status.snapshot', 'Snapshot')
-      : rawStatus === 'Sample'
-        ? t('investment.chart.status.sample', 'Sample')
-        : rawStatus === 'Live'
-          ? t('investment.chart.status.live', 'Live')
-          : rawStatus === 'Stale'
-            ? t('investment.chart.status.stale', 'Delayed')
-            : rawStatus === 'Reconnecting'
-              ? t('investment.chart.status.reconnecting', 'Reconnecting')
-              : rawStatus
+  const statusLabel = chartStatusLabel(t, rawStatus)
   const trimmedSource =
     !catalogMeta && data.source.startsWith(`${symbol} · `)
       ? data.source.slice(symbol.length + 3)
@@ -364,26 +366,15 @@ export function ChartSurface({
           </Suspense>
         </div>
       )}
-      <div className="flex items-center justify-between gap-2 border-t px-3 py-1 text-2xs text-muted-foreground">
-        <span className="truncate">
-          {tool !== 'pan'
-            ? tool === 'select'
-              ? t('investment.chart.selectHint', 'Drag across bars or use Shift + arrows')
-              : tool === 'trend' || tool === 'zone'
-                ? t('investment.chart.twoPrices', 'Drag between two prices')
-                : t('investment.chart.place', 'Click to place')
-            : snapshot
-              ? t('investment.chart.version', '{{total}} bars · v{{version}}', {
-                  total: bars.length,
-                  version: data.revision
-                })
-              : [...data.events, ...drawings.flatMap((d) => (agents && d.event ? [d.event] : []))]
-                  .map((e) => (e.eventDate ? `${e.text} (${e.eventDate})` : e.text))
-                  .join(' · ') ||
-                t('investment.chart.bars', '{{total}} bars', { total: bars.length })}
-        </span>
-        <span className="shrink-0">{t('investment.chart.credit', 'KLineChart')}</span>
-      </div>
+      <ChartStatusFooter
+        tool={tool}
+        snapshot={!!snapshot}
+        barsCount={bars.length}
+        events={data.events}
+        drawings={drawings}
+        agents={agents}
+        revision={data.revision}
+      />
       {snapshot && (
         <ChartCitation
           model={model}

@@ -191,9 +191,24 @@ export function matchesScopeEntityId(scope: InvestmentScope, entityId: string): 
   )
 }
 
+export const EMPTY_CHART_OBJECT_ID = '__empty__'
+
+export function isEmptyChartObjectId(objectId: string | undefined | null): boolean {
+  return !objectId || objectId === EMPTY_CHART_OBJECT_ID
+}
+
+export function defaultChartRef(t?: Translate): WorkspaceObjectRef {
+  return {
+    kind: 'chart',
+    objectId: EMPTY_CHART_OBJECT_ID,
+    label: t ? t('investment.tree.charts', 'Charts') : 'Charts'
+  }
+}
+
 export function localizedWorkspaceObjectKindLabel(
   kind: string | undefined,
-  t: Translate
+  t: Translate,
+  objectId?: string
 ): string | null {
   if (!kind) {
     return null
@@ -203,6 +218,8 @@ export function localizedWorkspaceObjectKindLabel(
       return t('investment.watch', 'Watchlist')
     case 'portfolio':
       return t('investment.portfolio', 'Portfolio')
+    case 'chart':
+      return isEmptyChartObjectId(objectId) ? t('investment.tree.charts', 'Charts') : null
     case 'knowledge':
     case 'world':
     case 'lens':

@@ -1,4 +1,5 @@
 import { app, dialog, type BrowserWindow } from 'electron'
+import { formatAgentTypeLabel } from '../../../shared/agent-status/presentation/agent-type-label'
 import type { WorldEdit, WorldRevision } from '../../../shared/world-editor'
 import type { WorldProcessingRoute, WorldProcessingRequest } from '../../../shared/world-processing'
 import { describeProposal, type Trace } from './proposal'
@@ -169,13 +170,23 @@ export async function confirmExtraction(
       : ko
         ? '독립 봇'
         : 'Standalone bot'
+  const agentLabel = formatAgentTypeLabel(route.agent ?? 'pi')
+  const modelLabel = route.label || route.model
+  const isolationNote =
+    route.isolation === 'read-only-sandbox'
+      ? ko
+        ? '읽기 전용 샌드박스 실행 · 저장 시 제한 출처(검토 전용)로 기록'
+        : 'Read-only sandbox · saved revisions marked restricted for manual review'
+      : ko
+        ? '도구 차단 격리 실행'
+        : 'Tool-free isolated execution'
   const { response } = await dialog.showMessageBox(window, {
     type: 'question',
     message: ko ? '선택한 구절을 이 모델에 보낼까요?' : 'Send the selected passage to this model?',
     detail: [
       `${owner} ${JSON.stringify(context.identity.principal.projectId)} · ${ko ? '대화' : 'Chat'} ${JSON.stringify(context.scope.sessionId)}`,
       `${ko ? '프로필' : 'Profile'} ${JSON.stringify(context.profileId)} · ${ko ? '작업 공간' : 'Workspace'} ${JSON.stringify(context.scope.workspace)}`,
-      `${route.provider} / ${route.model} · ${ko ? '처리 계정' : 'processing account'}`,
+      `${agentLabel} · ${modelLabel} (${route.provider}) · ${isolationNote}`,
       `UTF-8 [${first}, ${first + Buffer.byteLength(passage)})`,
       JSON.stringify(passage),
       ko

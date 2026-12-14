@@ -346,7 +346,13 @@
       "title": "World processor",
       "info": "Choose a model for this project or standalone bot. You can always enter facts by hand.",
       "chat": "Conversation model",
-      "separate": "Change the conversation model in the chat. World uses a separate API environment account. Chat OAuth is unsupported.",
+      "separate": "Change the conversation model in the chat. World runs isolated extraction with your chosen agent.",
+      "isolationToolFree": "Tool-free isolated",
+      "isolationReadOnly": "Read-only sandbox (review-only)",
+      "isolationReadOnlyHint": "This agent runs in a read-only sandbox instead of tool-free mode. Suggestions require manual review and are marked as restricted provenance.",
+      "unprovisionedHint": "Connect or save a first World entry in this workspace to persist a default model.",
+      "sectionTitle": "AI extraction model",
+      "sectionHint": "Uses configured agents. All extracted facts require review before saving.",
       "missing": "Model unavailable",
       "choice": "World model",
       "current": "Saved World model",
@@ -360,7 +366,7 @@
       "noModel": "No authorized processing model is available.",
       "request": "Request",
       "empty": "No authorized processing models or accounts are available.",
-      "account": "The API environment account for this provider is unavailable or has changed.",
+      "account": "The account for this agent is unavailable or has changed.",
       "model": "The saved model is unavailable. Choose another model or turn processing off.",
       "ready": "Ready",
       "running": "Processing the passage…",
@@ -375,7 +381,7 @@
       "retry": "Retry with selected passage",
       "run": "Run",
       "share": "World will send the passage below with instructions to suggest two labels and a directed relation. The provider may retain it.",
-      "target": "API environment account",
+      "target": "Selected model",
       "hint": "Enter a source title and select a supporting passage first.",
       "history": "Add a fact or edit a revision to select a passage.",
       "stale": "Check settings and access. Refresh the status or reopen records before retrying.",
@@ -389,6 +395,10 @@
       "unsaved": "Save the new choice before sending a passage."
     },
     "chart": {
+      "emptyTitle": "No chart open",
+      "openCsvTitle": "Open a local price CSV",
+      "emptyDescription": "Import a local CSV price file or open a tracked symbol from your Watchlist.",
+      "viewSample": "View sample chart",
       "openFailed": "Could not open the research workspace. Try again.",
       "colOpen": "Open",
       "colHigh": "High",
@@ -449,7 +459,8 @@
         "reconnecting": "Reconnecting",
         "sample": "Sample",
         "snapshot": "Snapshot",
-        "stale": "Delayed"
+        "stale": "Delayed",
+        "offline": "Offline"
       }
     },
     "knowledge": "Knowledge",
@@ -511,7 +522,6 @@
       "entitiesHeading": "Research Graph",
       "access": "Records unavailable. Check the workspace knowledge settings.",
       "emptyWorkspace": "No reviewed records yet.",
-      "proposeModel": "Review model change",
       "passage": "Paste a passage for extraction",
       "proposeExtraction": "Review extraction"
     },
@@ -534,7 +544,6 @@
     },
     "inThisWorkspace": "In this workspace",
     "palette": {
-      "lumaChartTitle": "{{symbol}} · {{market}} Chart",
       "chartSubtitle": "Chart · Daily prices",
       "knowledgeSubtitle": "World Graph, Lens & Sources",
       "portfolioSubtitle": "Holdings & pending changes",
@@ -745,8 +754,8 @@
       "next": "Next page"
     },
     "worldCanvas": {
-      "canvasAriaLabel": "Interactive World graph. Arrow keys select cards, Enter opens cluster, Escape returns.",
-      "showingBounded": "Showing {{nodes}} cards · {{edges}} links",
+      "canvasAriaLabel": "Interactive World graph. Arrow keys select nodes, Enter opens cluster, Escape returns.",
+      "showingBounded": "Showing {{nodes}} nodes · {{edges}} links",
       "loadingMore": "Loading…",
       "loadMore": "Load next page",
       "zoomOut": "Zoom out",
@@ -762,10 +771,10 @@
       "resetFilters": "Reset filters",
       "inspectorTitle": "Citation & authority inspector",
       "inspectorShortTitle": "Inspector",
-      "inspectorIdleHeading": "Select a card or link to inspect sources",
+      "inspectorIdleHeading": "Select a node or link to inspect sources",
       "inspectorClusterHint": "Click any cluster to preview its summary, or press Enter / double-click to drill into members.",
       "inspectorEntityHint": "Click an entity or connection to verify authority tiers, conflicting witnesses, and citations.",
-      "visibleCardsLabel": "Visible cards",
+      "visibleCardsLabel": "Visible nodes",
       "visibleLinksLabel": "Visible connections",
       "contestedItemsLabel": "Contested items",
       "inspectFirstContested": "Inspect contested item",
@@ -842,8 +851,6 @@
       "authorityShort10": "Unverified 10",
       "unlabeledEntity": "Unnamed entity",
       "unlabeledSecurity": "Unlabeled security",
-      "connectorTagShort": "MCP",
-      "drillCue": "Explore ›",
       "factsCountShort": "{{count}} facts",
       "authorityHeading": "Highest source authority",
       "askPromptFooter": "Review the citations above, highlight any unresolved discrepancies, and summarize key investment implications."

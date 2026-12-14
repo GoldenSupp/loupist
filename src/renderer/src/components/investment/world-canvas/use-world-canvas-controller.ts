@@ -35,14 +35,30 @@ export function useWorldCanvasController(args: {
   const [viewport, setViewport] = useState({ width: 760, height: 480, dpr: 1 })
   const [theme, setTheme] = useState<WorldCanvasTheme | null>(null)
   const [cameraState, setCameraState] = useState<{ key: string; camera: WorldCamera } | null>(null)
+  const [draggedState, setDraggedState] = useState<{
+    key: string
+    positions: WorldLayoutPositions
+  } | null>(null)
+
+  const nodeDegrees = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const edge of page.edges) {
+      counts.set(edge.from, (counts.get(edge.from) ?? 0) + 1)
+      counts.set(edge.to, (counts.get(edge.to) ?? 0) + 1)
+    }
+    return counts
+  }, [page.edges])
 
   const cardSizes = useMemo(() => {
     const map = new Map<string, ReturnType<typeof measureWorldCard>>()
     for (const node of page.nodes) {
-      map.set(node.id, measureWorldCard(node, displayLabels.get(node.id)))
+      map.set(
+        node.id,
+        measureWorldCard(node, displayLabels.get(node.id), nodeDegrees.get(node.id) ?? 0)
+      )
     }
     return map
-  }, [displayLabels, page.nodes])
+  }, [displayLabels, nodeDegrees, page.nodes])
 
   const layoutInputs = useMemo(() => {
     const nodes = page.nodes.map((node) => {
@@ -76,14 +92,21 @@ export function useWorldCanvasController(args: {
     positions: WorldLayoutPositions
   } | null>(null)
 
-  const positions =
+  const layoutPositions =
     resolvedLayout?.signature === layoutInputs.signature
       ? resolvedLayout.positions
       : presetPositions
+  const positions = useMemo(
+    () =>
+      draggedState?.key === layoutInputs.signature
+        ? { ...layoutPositions, ...draggedState.positions }
+        : layoutPositions,
+    [draggedState, layoutInputs.signature, layoutPositions]
+  )
   const curveOffsets = useMemo(() => computeEdgeCurveOffsets(page.edges), [page.edges])
   const autoCamera = useMemo(
-    () => fitCameraToNodes(page.nodes, positions, cardSizes, viewport.width, viewport.height),
-    [cardSizes, page.nodes, positions, viewport.height, viewport.width]
+    () => fitCameraToNodes(page.nodes, layoutPositions, cardSizes, viewport.width, viewport.height),
+    [cardSizes, layoutPositions, page.nodes, viewport.height, viewport.width]
   )
   const camera = cameraState?.key === layoutInputs.signature ? cameraState.camera : autoCamera
 
@@ -208,5 +231,27 @@ export function useWorldCanvasController(args: {
     [layoutInputs.signature]
   )
 
-  return { viewport, cardSizes, positions, curveOffsets, camera, autoCamera, applyCamera }
+  const moveNode = useCallback(
+    (nodeId: string, x: number, y: number) => {
+      setDraggedState((prev) => ({
+        key: layoutInputs.signature,
+        positions: {
+          ...(prev?.key === layoutInputs.signature ? prev.positions : {}),
+          [nodeId]: { x, y }
+        }
+      }))
+    },
+    [layoutInputs.signature]
+  )
+
+  return {
+    viewport,
+    cardSizes,
+    positions,
+    curveOffsets,
+    camera,
+    autoCamera,
+    applyCamera,
+    moveNode
+  }
 }

@@ -9,8 +9,7 @@ import {
 import { resolveInvestmentContextSnapshot } from './investment-context'
 import { openWorkspaceObject } from './workspace-object-opener'
 import { workspaceObjectIcon } from './workspace-object-icons'
-import type { WorkspaceObjectRef } from './workspace-object-ref'
-import { SAMPLE_SERIES_META } from './sample-research-data'
+import { defaultChartRef, type WorkspaceObjectRef } from './workspace-object-ref'
 
 type CatalogEntry = {
   id: string
@@ -23,15 +22,13 @@ function getObjectEntries(t: Translate): readonly CatalogEntry[] {
   const knowledgeLabel = t('investment.knowledge', 'Knowledge')
   const portfolioLabel = t('investment.portfolio', 'Portfolio')
   const watchLabel = t('investment.watch', 'Watchlist')
+  const chartsLabel = t('investment.tree.charts', 'Charts')
   return [
     {
-      id: 'loupist-chart-luma',
-      title: t('investment.palette.lumaChartTitle', '{{symbol}} · {{market}} Chart', {
-        symbol: SAMPLE_SERIES_META.symbol,
-        market: SAMPLE_SERIES_META.market
-      }),
+      id: 'loupist-chart',
+      title: chartsLabel,
       subtitle: t('investment.palette.chartSubtitle', 'Chart · Daily prices'),
-      ref: { kind: 'chart', objectId: SAMPLE_SERIES_META.symbol, label: SAMPLE_SERIES_META.symbol }
+      ref: defaultChartRef(t)
     },
     {
       id: 'loupist-knowledge',

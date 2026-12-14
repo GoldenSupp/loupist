@@ -8,8 +8,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { resolveInvestmentContextSnapshot } from './investment-context'
 import { openWorkspaceObject } from './workspace-object-opener'
-import type { WorkspaceObjectRef } from './workspace-object-ref'
-import { SAMPLE_SERIES_META } from './sample-research-data'
+import { defaultChartRef, type WorkspaceObjectRef } from './workspace-object-ref'
 
 export function TabBarWorkspaceObjectMenuItems({
   groupId
@@ -34,15 +33,7 @@ export function TabBarWorkspaceObjectMenuItems({
     <>
       <DropdownMenuSeparator />
       <DropdownMenuLabel>{t('investment.menu.research', 'Research')}</DropdownMenuLabel>
-      <DropdownMenuItem
-        onSelect={() =>
-          openInGroup({
-            kind: 'chart',
-            objectId: SAMPLE_SERIES_META.symbol,
-            label: SAMPLE_SERIES_META.symbol
-          })
-        }
-      >
+      <DropdownMenuItem onSelect={() => openInGroup(defaultChartRef(t))}>
         <LineChart className="size-4" />
         {t('investment.tree.openChart', 'Open Chart')}
       </DropdownMenuItem>

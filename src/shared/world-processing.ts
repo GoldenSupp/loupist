@@ -1,8 +1,12 @@
+export type WorldProcessingIsolation = 'tool-free' | 'read-only-sandbox'
+
 export type WorldProcessingRoute = {
-  agent?: 'pi' | 'claude'
+  agent?: string
   option?: string
   provider: string
   model: string
+  label?: string
+  isolation?: WorldProcessingIsolation
 }
 export type WorldProcessingPreference = WorldProcessingRoute | null
 

@@ -40,7 +40,11 @@ export function useWorldExplorerQueries(args: {
   const selector = `id:${workspace}`
 
   const [debouncedSearch, setDebouncedSearch] = useState('')
-  const [result, setResult] = useState<{ key: QueryKey; page: WorldPage | null } | null>(null)
+  const [result, setResult] = useState<{
+    key: QueryKey
+    page: WorldPage | null
+    unavailable?: boolean
+  } | null>(null)
   const [initialLoading, setInitialLoading] = useState(() => Boolean(api))
   const [showPendingIndicator, setShowPendingIndicator] = useState(false)
   const [pendingPage, setPendingPage] = useState<WorldPage | null>(null)
@@ -109,10 +113,13 @@ export function useWorldExplorerQueries(args: {
     setRefreshTick((n) => n + 1)
   }, [])
 
-  const fail = useCallback(() => {
-    setResult({ key, page: null })
-    setDetailResult(null)
-  }, [key])
+  const fail = useCallback(
+    (unavailable = false) => {
+      setResult({ key, page: null, ...(unavailable ? { unavailable: true } : {}) })
+      setDetailResult(null)
+    },
+    [key]
+  )
 
   useEffect(() => {
     if (!api) {
@@ -133,9 +140,12 @@ export function useWorldExplorerQueries(args: {
           setResult({ key, page: response })
         }
       })
-      .catch(() => {
+      .catch((err: unknown) => {
         if (active) {
-          fail()
+          const msg = err instanceof Error ? err.message.trim() : ''
+          const unavailable =
+            /(?:^|:\s*)(?:unavailable|verified_knowledge_addon_unavailable)\s*$/.test(msg)
+          fail(unavailable)
         }
       })
       .finally(() => {
@@ -223,9 +233,12 @@ export function useWorldExplorerQueries(args: {
           invalidate()
         }
       })
-      .catch(() => {
+      .catch((err: unknown) => {
         if (active) {
-          fail()
+          const msg = err instanceof Error ? err.message.trim() : ''
+          const unavailable =
+            /(?:^|:\s*)(?:unavailable|verified_knowledge_addon_unavailable)\s*$/.test(msg)
+          fail(unavailable)
         }
       })
     return () => {
@@ -273,6 +286,7 @@ export function useWorldExplorerQueries(args: {
 
   return {
     apiAvailable: Boolean(api),
+    addonUnavailable: Boolean(result?.key === key && !result.page && result.unavailable),
     effectiveState,
     queryRequest,
     rawPage: page,
@@ -281,7 +295,7 @@ export function useWorldExplorerQueries(args: {
     showPendingIndicator,
     loadingMore,
     errorMessage:
-      result?.key === key && !result.page
+      result?.key === key && !result.page && !result.unavailable
         ? t('investment.worldCanvas.queryFailed', 'Could not load matching World records.')
         : null,
     detailHits: detail?.hits ?? [],

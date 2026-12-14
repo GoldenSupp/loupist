@@ -13,7 +13,7 @@ import { viewLabels } from './investment-labels'
 import type { SidebarTreePrefs } from './investment-view-prefs'
 import { SAMPLE_SERIES_META } from './sample-research-data'
 import type { Configuration, Session } from './investment-state'
-import { objectEntityId, type WorkspaceObjectRef } from './workspace-object-ref'
+import { defaultChartRef, objectEntityId, type WorkspaceObjectRef } from './workspace-object-ref'
 import type { Context } from './investment-context'
 
 export type WorkspaceTreeChartItem = {
@@ -126,27 +126,24 @@ export function buildWorkspaceTreeRows(params: {
   }
 
   if (!hiddenSections?.hideCharts) {
+    const primaryChartRef = chartItems[0]
+      ? { kind: 'chart' as const, objectId: chartItems[0].symbol, label: chartItems[0].label }
+      : defaultChartRef(t)
     rows.push({
       id: 'charts',
       label: t('investment.tree.charts', 'Charts'),
       icon: LineChart,
       meta: chartItems.length > 0 ? String(chartItems.length) : undefined,
-      selected: isSelected({ kind: 'chart', objectId: SAMPLE_SERIES_META.symbol }),
+      selected:
+        isSelected(defaultChartRef(t)) ||
+        (!expandedSections.charts &&
+          chartItems.some((item) => isSelected({ kind: 'chart', objectId: item.symbol }))),
       expandable: {
         expanded: expandedSections.charts,
         onToggle: () => toggleSection('charts')
       },
-      onOpen: () =>
-        openRef({
-          kind: 'chart',
-          objectId: SAMPLE_SERIES_META.symbol,
-          label: SAMPLE_SERIES_META.symbol
-        }),
-      onOpenBeside: () =>
-        openRef(
-          { kind: 'chart', objectId: SAMPLE_SERIES_META.symbol, label: SAMPLE_SERIES_META.symbol },
-          true
-        )
+      onOpen: () => openRef(primaryChartRef),
+      onOpenBeside: () => openRef(primaryChartRef, true)
     })
     if (expandedSections.charts) {
       for (const item of chartItems) {
@@ -155,7 +152,7 @@ export function buildWorkspaceTreeRows(params: {
           label: item.label,
           icon: LineChart,
           delta:
-            item.symbol === SAMPLE_SERIES_META.symbol
+            sampleEnabled && item.symbol === SAMPLE_SERIES_META.symbol
               ? { text: '+8.58%', positive: true }
               : undefined,
           selected: isSelected({ kind: 'chart', objectId: item.symbol }),

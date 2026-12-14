@@ -1,4 +1,5 @@
 import { disclose, discloseProjection, discloseWorldPage } from './disclosure'
+import { readDesktopModelsOrStatus, resolveProcessingChoice } from './builtin-processing'
 import { worldSummary } from './world-summary'
 import { randomUUID } from 'node:crypto'
 import type { BrowserWindow } from 'electron'
@@ -114,6 +115,9 @@ export function builtin(
         return { status: 'approval_required', proposalId: draft.id }
       }
     }
+    if (desktop && (operation === 'models' || operation === 'status')) {
+      return readDesktopModelsOrStatus(reader, current, signal)
+    }
     const req = approve && draft ? draft.request : request
     const { verb, action: view } = req
     return reader(view, async (context): Promise<unknown> => {
@@ -146,6 +150,11 @@ export function builtin(
       if (verb === 'cancel') {
         requireThat(req.ref, 'invalid_request')
         return worldProcessor.cancel(context, req.ref)
+      }
+      if (desktop && verb === 'configure' && !approve) {
+        const state = await worldProcessor.state(context)
+        const choice = resolveProcessingChoice(state.choices, req.agent, req.model)
+        return worldProcessor.configure(context, choice, state.revision)
       }
       const { revisions, reviewHead, origins } = await authorized(
         context,
@@ -194,11 +203,7 @@ export function builtin(
       if (verb === 'configure' || verb === 'extract') {
         const state = await worldProcessor.state(context)
         if (verb === 'configure') {
-          const choice =
-            req.agent === 'off' && req.model === 'off'
-              ? null
-              : state.choices.find((row) => row.agent === req.agent && row.option === req.model)
-          requireThat(choice !== undefined, 'unknown_model')
+          const choice = resolveProcessingChoice(state.choices, req.agent, req.model)
           if (!approve) {
             return stage(item)
           }
@@ -284,7 +289,7 @@ export function builtin(
         edit,
         trace ? { proposalId: id, trace } : undefined,
         async (ctx, t) => checkCompletion(await worldProcessor.state(ctx), t),
-        draft?.desktop !== true
+        draft?.desktop !== true || trace?.route.isolation === 'read-only-sandbox'
       )
       requireThat(result, 'cancelled')
       await save(version, other)

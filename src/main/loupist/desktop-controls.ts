@@ -42,7 +42,16 @@ export const notify = (notice: Notice) => {
 
 export function needsFocus(req: PortfolioRequest | KnowledgeRequest) {
   if ('verb' in req) {
-    return !['list', 'show', 'models', 'status', 'history', 'graph', 'evaluate'].includes(req.verb)
+    return ![
+      'list',
+      'show',
+      'models',
+      'status',
+      'configure',
+      'history',
+      'graph',
+      'evaluate'
+    ].includes(req.verb)
   }
   return !['sources', 'list', 'browse', 'search', 'read', 'cite'].includes(req.action)
 }

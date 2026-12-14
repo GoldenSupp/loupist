@@ -5,7 +5,11 @@ import { Button } from '../ui/button'
 import { useInvestment, useInvestmentContext, type Context } from './investment-context'
 import { workspaceKey, type InvestmentView } from './investment-state'
 import { viewLabels } from './investment-labels'
-import { parseInvestmentEntityId, type WorkspaceObjectRef } from './workspace-object-ref'
+import {
+  isEmptyChartObjectId,
+  parseInvestmentEntityId,
+  type WorkspaceObjectRef
+} from './workspace-object-ref'
 import { ChartSurface } from './ChartSurface'
 import type { PaperPane } from './PaperPortfolio'
 import { InvestmentSetup } from './InvestmentSetup'
@@ -84,7 +88,9 @@ function Surface({
         : objectRef.kind
   const title =
     objectRef.kind === 'chart'
-      ? t('investment.chart.paneTitle', '{{symbol}} · Chart', { symbol: objectRef.objectId })
+      ? isEmptyChartObjectId(objectRef.objectId)
+        ? t('investment.tree.charts', 'Charts')
+        : t('investment.chart.paneTitle', '{{symbol}} · Chart', { symbol: objectRef.objectId })
       : objectRef.kind === 'knowledge'
         ? t('investment.knowledge', 'Knowledge')
         : view === 'custom' && current?.custom.enabled && current.customName

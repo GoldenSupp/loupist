@@ -2,8 +2,7 @@ import { BookOpen, LineChart, ListChecks, Wallet, type LucideIcon } from 'lucide
 import { useAppStore } from '@/store'
 import { resolveInvestmentContextSnapshot } from './investment-context'
 import { openWorkspaceObject } from './workspace-object-opener'
-import type { WorkspaceObjectRef } from './workspace-object-ref'
-import { SAMPLE_SERIES_META } from './sample-research-data'
+import { defaultChartRef, type WorkspaceObjectRef } from './workspace-object-ref'
 
 export type SplitPaneResearchAction = {
   id: string
@@ -31,12 +30,7 @@ export function getSplitPaneResearchActions(
       icon: LineChart,
       label: t('investment.tree.openChart', 'Open Chart'),
       shortcut: null,
-      onSelect: () =>
-        openResearchObject({
-          kind: 'chart',
-          objectId: SAMPLE_SERIES_META.symbol,
-          label: SAMPLE_SERIES_META.symbol
-        })
+      onSelect: () => openResearchObject(defaultChartRef(t))
     },
     {
       id: 'knowledge',

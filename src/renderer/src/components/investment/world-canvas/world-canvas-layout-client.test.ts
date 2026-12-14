@@ -36,7 +36,10 @@ describe('world-canvas layout engine & worker client', () => {
     const { nodes, edges } = makeDenseClusterGraph(18)
 
     expect(chooseLayoutAlgorithm('paths', nodes, edges)).toBe('dagre')
+    expect(chooseLayoutAlgorithm('compare', nodes, edges)).toBe('dagre')
     expect(chooseLayoutAlgorithm('neighborhood', nodes, edges)).toBe('forceatlas2')
+    expect(chooseLayoutAlgorithm('neighborhood', nodes.slice(0, 6), [])).toBe('forceatlas2')
+    expect(chooseLayoutAlgorithm('ppr', nodes.slice(0, 4), [])).toBe('forceatlas2')
 
     const faFirst = computeWorldLayout({ token: 1, algorithm: 'forceatlas2', nodes, edges })
     const faSecond = computeWorldLayout({ token: 2, algorithm: 'forceatlas2', nodes, edges })

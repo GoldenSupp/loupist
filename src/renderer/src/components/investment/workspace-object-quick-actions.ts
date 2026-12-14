@@ -3,7 +3,7 @@ import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store'
 import { resolveInvestmentContextSnapshot } from './investment-context'
 import { openWorkspaceObject } from './workspace-object-opener'
-import { SAMPLE_SERIES_META } from './sample-research-data'
+import { defaultChartRef } from './workspace-object-ref'
 import type { CmdJQuickAction } from '../cmd-j/quick-actions'
 import { getWorkspaceScopedActionAvailability } from '../cmd-j/quick-action-context'
 
@@ -18,19 +18,17 @@ export function getWorkspaceObjectQuickActions(): CmdJQuickAction[] {
         'Open a price chart in the active workspace.'
       ),
       icon: LineChart,
-      verbKeywords: ['open chart', 'chart', 'luma', 'price'],
+      verbKeywords: ['open chart', 'chart', 'csv', 'price'],
       isAvailable: getWorkspaceScopedActionAvailability,
       run: async (ctx) => {
         const scope = resolveInvestmentContextSnapshot(useAppStore.getState())
         if (!scope) {
           return { status: 'unavailable', reason: 'no-active-workspace' }
         }
-        openWorkspaceObject(
-          scope,
-          { kind: 'chart', objectId: SAMPLE_SERIES_META.symbol, label: SAMPLE_SERIES_META.symbol },
-          'focus',
-          { kind: 'user', targetGroupId: ctx.activeGroupId ?? undefined }
-        )
+        openWorkspaceObject(scope, defaultChartRef(), 'focus', {
+          kind: 'user',
+          targetGroupId: ctx.activeGroupId ?? undefined
+        })
         return { status: 'ok' }
       }
     },

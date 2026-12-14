@@ -39,21 +39,13 @@ export type WorldLayoutResponse =
       error: string
     }
 
-/** Chooses dagre for path traces or compact directed subgraphs, ForceAtlas2 otherwise. */
+/** Chooses dagre for structured path/lens traces and ForceAtlas2 for organic World graphs. */
 export function chooseLayoutAlgorithm(
   mode: 'search' | 'neighborhood' | 'ppr' | 'paths' | 'compare',
   nodes: readonly WorldLayoutNodeInput[],
-  edges: readonly WorldLayoutEdgeInput[]
+  _edges: readonly WorldLayoutEdgeInput[]
 ): WorldLayoutAlgorithm {
-  if (mode === 'paths' && nodes.length > 1) {
-    return 'dagre'
-  }
-  if (
-    nodes.length >= 2 &&
-    nodes.length <= 16 &&
-    edges.length > 0 &&
-    edges.length <= nodes.length * 2
-  ) {
+  if ((mode === 'paths' || mode === 'compare') && nodes.length > 1) {
     return 'dagre'
   }
   return 'forceatlas2'
@@ -163,16 +155,16 @@ function computeLayeredPreset(
 function computeSpiralClusterPreset(nodes: readonly WorldLayoutNodeInput[]): WorldLayoutPositions {
   const ordered = [...nodes].sort(
     (a, b) =>
-      a.communityId.localeCompare(b.communityId) || b.weight - a.weight || a.id.localeCompare(b.id)
+      b.weight - a.weight || a.communityId.localeCompare(b.communityId) || a.id.localeCompare(b.id)
   )
   const positions: WorldLayoutPositions = {}
   const goldenAngle = Math.PI * (3 - Math.sqrt(5))
-  const stepRadius = 155
+  const stepRadius = 82
   for (let i = 0; i < ordered.length; i += 1) {
     const angle = i * goldenAngle
-    const radius = i === 0 ? 0 : stepRadius * Math.sqrt(i + 0.5)
+    const radius = i === 0 ? 0 : stepRadius * Math.sqrt(i + 0.45)
     positions[ordered[i].id] = {
-      x: Math.cos(angle) * radius * 1.28,
+      x: Math.cos(angle) * radius * 1.2,
       y: Math.sin(angle) * radius * 0.92
     }
   }

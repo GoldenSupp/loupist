@@ -47,21 +47,32 @@ export function WorldCanvas({
     startY: number
     camX: number
     camY: number
+    nodeId: string | null
+    nodeX: number
+    nodeY: number
     moved: boolean
   } | null>(null)
   const [hovered, setHovered] = useState<WorldSelection | null>(null)
 
-  const { viewport, cardSizes, positions, curveOffsets, camera, autoCamera, applyCamera } =
-    useWorldCanvasController({
-      containerRef,
-      canvasRef,
-      page,
-      mode,
-      displayLabels,
-      selection,
-      hovered,
-      t
-    })
+  const {
+    viewport,
+    cardSizes,
+    positions,
+    curveOffsets,
+    camera,
+    autoCamera,
+    applyCamera,
+    moveNode
+  } = useWorldCanvasController({
+    containerRef,
+    canvasRef,
+    page,
+    mode,
+    displayLabels,
+    selection,
+    hovered,
+    t
+  })
   const zoomPct = Math.round(camera.zoom * 100)
 
   const pointerWorldCoords = (clientX: number, clientY: number) => {
@@ -209,7 +220,7 @@ export function WorldCanvas({
       role="region"
       aria-label={t(
         'investment.worldCanvas.canvasAriaLabel',
-        'Interactive World graph. Arrow keys select cards, Enter opens cluster, Escape returns.'
+        'Interactive World graph. Arrow keys select nodes, Enter opens cluster, Escape returns.'
       )}
       onKeyDown={handleKeyDown}
       data-world-canvas-container="true"
@@ -231,12 +242,20 @@ export function WorldCanvas({
             return
           }
           event.currentTarget.focus({ preventScroll: true })
+          const coords = pointerWorldCoords(event.clientX, event.clientY)
+          const hit = coords
+            ? hitTestWorldNode(coords.wx, coords.wy, page.nodes, positions, cardSizes)
+            : null
+          const nodePos = hit ? positions[hit.id] : undefined
           dragRef.current = {
             pointerId: event.pointerId,
             startX: event.clientX,
             startY: event.clientY,
             camX: camera.x,
             camY: camera.y,
+            nodeId: hit && nodePos ? hit.id : null,
+            nodeX: nodePos?.x ?? 0,
+            nodeY: nodePos?.y ?? 0,
             moved: false
           }
           event.currentTarget.setPointerCapture?.(event.pointerId)
@@ -250,11 +269,15 @@ export function WorldCanvas({
               drag.moved = true
             }
             if (drag.moved) {
-              applyCamera({
-                ...camera,
-                x: drag.camX - dx / camera.zoom,
-                y: drag.camY - dy / camera.zoom
-              })
+              if (drag.nodeId) {
+                moveNode(drag.nodeId, drag.nodeX + dx / camera.zoom, drag.nodeY + dy / camera.zoom)
+              } else {
+                applyCamera({
+                  ...camera,
+                  x: drag.camX - dx / camera.zoom,
+                  y: drag.camY - dy / camera.zoom
+                })
+              }
               return
             }
           }
@@ -299,7 +322,7 @@ export function WorldCanvas({
           <span>
             {t(
               'investment.worldCanvas.showingBounded',
-              'Showing {{nodes}} cards · {{edges}} links',
+              'Showing {{nodes}} nodes · {{edges}} links',
               {
                 nodes: page.nodes.length,
                 edges: page.edges.length

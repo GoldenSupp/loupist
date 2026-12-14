@@ -18,7 +18,9 @@ export function InvestmentTab({ item, actions, ...props }: Props) {
   const displayRevision =
     parsed?.ref.revision && parsed.ref.revision !== 'csv-pending' ? parsed.ref.revision : undefined
   const baseLabel =
-    (!item.customLabel && localizedWorkspaceObjectKindLabel(parsed?.ref.kind, t)) || item.label
+    (!item.customLabel &&
+      localizedWorkspaceObjectKindLabel(parsed?.ref.kind, t, parsed?.ref.objectId)) ||
+    item.label
   const title = displayRevision ? `${baseLabel} · ${displayRevision}` : baseLabel
   return (
     <SortableTab

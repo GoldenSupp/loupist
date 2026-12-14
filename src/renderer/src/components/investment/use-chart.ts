@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from 'react'
 import type { ChartState } from '../../../../shared/chart'
 import type { DesktopAssets } from '../../../../shared/desktop-assets'
 import type { ChartCommand } from '../../../../shared/rpc-contract/chart-params'
+import { isEmptyChartObjectId } from './workspace-object-ref'
 
 export function useChart(
   api: DesktopAssets | undefined,
@@ -28,7 +29,7 @@ export function useChart(
     invalidate()
     setState(undefined)
     setError('')
-    if (!api) {
+    if (!api || isEmptyChartObjectId(symbol)) {
       return
     }
     let live = true
@@ -100,7 +101,7 @@ export function useChart(
   }, [received, reconnecting, pinned])
 
   const run = (command: ChartCommand) => {
-    if (!api || pinned) {
+    if (!api || pinned || isEmptyChartObjectId(symbol)) {
       return
     }
     setError('')
