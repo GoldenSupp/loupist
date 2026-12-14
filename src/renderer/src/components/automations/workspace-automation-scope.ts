@@ -19,7 +19,7 @@ export function inWorkspace(a: Automation, workspace: string, host: string) {
     : !host.startsWith('ssh:')
 }
 
-export type ProgramGroup = { workspace: string; items?: Program[] }
+export type ProgramGroup = { workspace: string; items?: Program[]; failed?: boolean }
 export function usePrograms(active?: string, all = false) {
   const [snapshot, set] = useState<{ active?: string; all: boolean; groups: ProgramGroup[] }>()
   useEffect(() => {
@@ -38,7 +38,7 @@ export function usePrograms(active?: string, all = false) {
       if (groups.get(workspace) !== group) {
         return
       }
-      groups.set(workspace, { workspace, items })
+      groups.set(workspace, { workspace, items, failed: items === undefined })
       if (workspace !== active && !items?.length) {
         groups.delete(workspace)
       }

@@ -262,7 +262,13 @@ function workspaceInfo(workspace: string) {
   return tree && { name: tree.displayName, path: tree.path }
 }
 
-type Props = { scope: Context | null; groups: ProgramGroup[]; agent: TuiAgent; query: string }
+type Props = {
+  scope: Context | null
+  groups: ProgramGroup[]
+  agent: TuiAgent
+  query: string
+  hasAgentAutomations: boolean
+}
 function Group({
   snapshot,
   agent,
@@ -272,7 +278,7 @@ function Group({
   const t = useTranslate()
   const [adding, setAdding] = useState(false)
   const { workspace } = snapshot
-  const items = snapshot?.items?.filter((p) =>
+  const items = snapshot.items?.filter((p) =>
     [p.name, p.command, ...p.args].join(' ').toLowerCase().includes(query.trim().toLowerCase())
   )
   if (!active && !items?.length) {
@@ -292,7 +298,7 @@ function Group({
         )}
       </div>
       {adding && <ProgramForm selector={`id:${workspace}`} close={() => setAdding(false)} />}
-      {snapshot && !snapshot.items && (
+      {snapshot.failed && (
         <p role="alert" className="text-xs text-destructive">
           {labels(t).failed}
         </p>
@@ -304,7 +310,7 @@ function Group({
   )
 }
 
-export function LocalPrograms({ scope, groups, agent, query }: Props) {
+export function LocalPrograms({ scope, groups, agent, query, hasAgentAutomations }: Props) {
   const t = useTranslate()
   if (!groups.length) {
     return null
@@ -335,9 +341,11 @@ export function LocalPrograms({ scope, groups, agent, query }: Props) {
           query={query}
         />
       ))}
-      <h3 className="border-t pt-4 text-sm font-semibold">
-        {t('investment.programs.native', 'Agent automations')}
-      </h3>
+      {hasAgentAutomations && (
+        <h3 className="border-t pt-4 text-sm font-semibold">
+          {t('investment.programs.native', 'Agent automations')}
+        </h3>
+      )}
     </section>
   )
 }

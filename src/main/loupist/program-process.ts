@@ -1,11 +1,17 @@
 import { createHash } from 'node:crypto'
 import { constants } from 'node:fs'
 import { open, realpath, stat } from 'node:fs/promises'
-import { parseShellArgs } from '../../shared/shell-args'
 import { basename, dirname, join, delimiter, isAbsolute, relative, resolve, sep } from 'node:path'
 import { spawnProcess } from '@orca/process-host'
 import { createPosixGroupTermination } from '@orca/process-host/posix-group-termination'
-import { forceTerminateProcessTree } from '@orca/process-host/process-tree-termination'
+import { parseShellArgs } from '../../shared/shell-args'
+import {
+  hasNativeExecutableMagic,
+  NATIVE_EXECUTABLE_HEAD_BYTES,
+  readFileHead
+} from '../../shared/shell/launch/cli-runtime-pairing-inputs'
+import { windowsJobObjectApi } from '../windows/windows-job-object'
+import { spawnSuspendedChildInJob } from '../windows/windows-job-suspended-child'
 import { getAppEnvironment, hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { getBundledLauncherPath } from '../cli/packaged-assets/bundled-cli-launcher-path'
 import { DEV_COMMAND_NAME, DEV_LAUNCHER_DIR } from '../cli/installation/cli-install-constants'
@@ -62,6 +68,39 @@ function within(root: string, path: string) {
   return !isAbsolute(part) && part !== '..' && !part.startsWith(`..${sep}`)
 }
 
+const shell = /^(?:(?:ba|da|z|k|fi)?sh|cmd|powershell|pwsh)(?:\.exe)?$/i
+
+function programArguments(p: Definition) {
+  // The shell can itself be an argument, e.g. env sh -c 'node collector.js'.
+  const words = [...p.args]
+  const interpreter = [p.command, ...words].findIndex((word) => shell.test(basename(word)))
+  if (interpreter !== -1) {
+    for (let i = interpreter; i < words.length - 1; i++) {
+      if (/^(?:-\w*c|\/c|-command)$/i.test(words[i])) {
+        words.push(...parseShellArgs(words[i + 1], { splitOperators: true }))
+        requireThat(words.length <= 128, 'too_many_arguments')
+      }
+    }
+  }
+  return new Set(words)
+}
+
+async function scriptPath(cwd: string, arg: string, path: string) {
+  const target = await realpath(path).catch((error: NodeJS.ErrnoException) => {
+    if (['ENOENT', 'ENOTDIR', 'ENAMETOOLONG', 'EINVAL'].includes(error.code ?? '')) {
+      return null
+    }
+    throw error
+  })
+  // POSIX follows symlinks before '..', while some interpreters normalize first.
+  if (process.platform !== 'win32' && arg.includes('/../')) {
+    const literal = isAbsolute(arg) ? arg : `${cwd}${sep}${arg}`
+    const actual = await realpath(literal).catch(() => null)
+    requireThat(actual === target, 'invalid_script')
+  }
+  return target
+}
+
 export async function programTarget(workspace: string, p: Definition, approve: boolean) {
   const root = await realpath(workspace)
   const cwd = await realpath(resolve(workspace, p.cwd))
@@ -69,40 +108,46 @@ export async function programTarget(workspace: string, p: Definition, approve: b
   const hash = createHash('sha256').update(JSON.stringify(cwd))
   let file: string | undefined
   const commandPath =
-    p.command.includes('/') || (process.platform === 'win32' && p.command.includes('\\'))
-  const candidates = new Set([...(commandPath ? [p.command] : []), ...p.args])
-  if (/^(?:ba|da|z|k)?sh$|^(?:cmd|powershell|pwsh)(?:\.exe)?$/i.test(basename(p.command))) {
-    const flag = p.args.findIndex((arg) => /^(?:-\w*c|\/c|-command)$/i.test(arg))
-    if (flag !== -1 && p.args[flag + 1]) {
-      for (const word of parseShellArgs(p.args[flag + 1])) {
-        candidates.add(word)
-      }
-      requireThat(candidates.size <= 128, 'too_many_arguments')
-    }
+    p.command.includes('/') || (process.platform === 'win32' && /[\\:]/.test(p.command))
+  const candidates = [...programArguments(p)]
+  if (commandPath) {
+    candidates.unshift(p.command)
   }
   let remaining = 64 * 1024 * 1024
-  for (const raw of candidates) {
-    const arg = raw.startsWith('-') && raw.includes('=') ? raw.slice(raw.indexOf('=') + 1) : raw
+  for (const [index, raw] of candidates.entries()) {
+    const command = commandPath && index === 0
+    const arg =
+      !command && raw.startsWith('-') && raw.includes('=') ? raw.slice(raw.indexOf('=') + 1) : raw
     if (!arg) {
       continue
     }
     const path = resolve(cwd, arg)
-    if (!within(root, path)) {
+    const local = within(root, path)
+    if (process.platform === 'win32' && !local) {
+      requireThat(!path.startsWith('\\\\'), 'invalid_script')
+    }
+    const target = await scriptPath(cwd, arg, path)
+    const info = target && (await stat(target, { bigint: true }))
+    if (!target || !info || !info.isFile()) {
+      requireThat(!command, 'invalid_script')
       continue
     }
-    const target = await realpath(path).catch((error: NodeJS.ErrnoException) => {
-      if (['ENOENT', 'ENOTDIR', 'ENAMETOOLONG', 'EINVAL'].includes(error.code ?? '')) {
-        return null
-      }
-      throw error
-    })
-    if (!target || !(await stat(target)).isFile()) {
+    if (!local) {
+      // Allow absolute native interpreters such as /usr/bin/node, never external scripts.
+      requireThat(command && isAbsolute(arg), 'invalid_script')
+      const head = await readFileHead(target, NATIVE_EXECUTABLE_HEAD_BYTES)
+      requireThat(
+        hasNativeExecutableMagic(head) &&
+          (process.platform === 'win32' ? /\.(?:exe|com)$/i.test(arg) : head[0] !== 0x4d),
+        'invalid_script'
+      )
+      hash.update(JSON.stringify([target, [info.dev, info.ino, info.size, info.ctimeNs].join('-')]))
       continue
     }
     requireThat(within(root, target), 'invalid_script')
     file ??= target
     if (!approve) {
-      break
+      continue
     }
     const handle = await open(
       target,
@@ -123,16 +168,33 @@ export async function programTarget(workspace: string, p: Definition, approve: b
   return { cwd, file, digest: hash.digest('hex') }
 }
 
+function spawnProgram(p: Definition, cwd: string) {
+  const spec = { program: p.command, args: p.args, cwd, env: environment() }
+  if (process.platform !== 'win32') {
+    const child = spawnProcess({ ...spec, detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    return { child, ...createPosixGroupTermination(child, () => {}) }
+  }
+  // Assign before resume, so even a short-lived root cannot leave an unowned tree.
+  const api = windowsJobObjectApi()
+  const job = api?.createKillOnCloseJob(false)
+  requireThat(api && job, 'job_unavailable')
+  try {
+    const started = spawnSuspendedChildInJob(api, job, spec)
+    requireThat(started?.assigned, 'launch_failed')
+    const { child } = started
+    child.stdin?.on('error', () => {})
+    child.once('spawn', () => child.stdin?.end())
+    return { child, stop: async () => api.terminateJob(job), close: () => {} }
+  } catch (error) {
+    api.terminateJob(job)
+    throw error
+  }
+}
+
 const LOG_BYTES = 16384
 export function launch(p: Definition, cwd: string) {
-  const child = spawnProcess({
-    program: p.command,
-    args: p.args,
-    cwd,
-    env: environment(),
-    detached: process.platform !== 'win32',
-    stdio: ['ignore', 'pipe', 'pipe']
-  })
+  const tree = spawnProgram(p, cwd)
+  const { child } = tree
   const ring = Buffer.alloc(LOG_BYTES)
   let cursor = 0
   let length = 0
@@ -144,19 +206,13 @@ export function launch(p: Definition, cwd: string) {
     length = Math.min(LOG_BYTES, length + bytes.length)
   }
   const started = Date.now()
-  const group =
-    process.platform === 'win32' ? undefined : createPosixGroupTermination(child, () => {})
   let cleanup: Promise<boolean> | undefined
-  const stop = () => (cleanup ??= group ? group.stop() : forceTerminateProcessTree(child))
+  const stop = () => (cleanup ??= tree.stop().catch(() => false))
   const done = new Promise<void>((resolve) => {
-    child.once('error', (error: NodeJS.ErrnoException) => append(Buffer.from(error.code ?? 'EIO')))
-    child.once('exit', () => {
-      if (group) {
-        void stop()
-      }
-    })
+    child.on('error', (error: NodeJS.ErrnoException) => append(Buffer.from(error.code ?? 'EIO')))
+    child.once('exit', () => void stop())
     child.once('close', () => {
-      group?.close()
+      tree.close()
       resolve()
     })
     for (const stream of [child.stdout, child.stderr]) {

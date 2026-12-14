@@ -1,5 +1,5 @@
 /** A command line's words, with single or double quotes keeping spaces in one word. */
-export function parseShellArgs(input: string): string[] {
+export function parseShellArgs(input: string, { splitOperators = false } = {}): string[] {
   const args: string[] = []
   let current = ''
   let inDouble = false
@@ -19,7 +19,7 @@ export function parseShellArgs(input: string): string[] {
         wordStarted = true
       }
       inSingle = !inSingle
-    } else if (ch === ' ' && !inDouble && !inSingle) {
+    } else if (!inDouble && !inSingle && (splitOperators ? /[\s;&|<>()]/.test(ch) : ch === ' ')) {
       if (wordStarted) {
         args.push(current)
         current = ''

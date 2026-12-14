@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import { mkdtemp, mkdir, realpath, rm, writeFile, readFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, realpath, rm, symlink, writeFile, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { build } from 'esbuild'
 import { localPrograms } from '../programs'
+import * as processHost from '../program-process'
 import { ProgramParams } from '../../../shared/rpc-contract/program-params'
 import { beforeAll, afterAll, expect, it, vi } from 'vitest'
 import { profileStorage, retireStorage } from './client'
@@ -108,6 +109,164 @@ it('preserves both workers’ writes across concurrent first open and last WAL c
     await Promise.all(workers.map((worker) => worker.terminate()))
   }
 })
+it('rejects external scripts in commands, shell lines and later arguments before approval', async () => {
+  const cwd = await mkdtemp(join(root, 'boundary-'))
+  const outside = join(root, 'outside.js')
+  const script = join(root, 'run.sh')
+  await writeFile(outside, 'console.log(1)')
+  await writeFile(script, '#!/bin/sh\nexit 0')
+  await writeFile(join(cwd, 'ok.js'), 'console.log(2)')
+  const sibling = await mkdtemp(join(root, 'sibling-'))
+  await symlink(root, join(cwd, 'escape'), 'junction')
+  await symlink(sibling, join(cwd, 'link'), 'junction')
+  const owner = { scope, cwd, current: live, workspace: selector }
+  const programs = localPrograms(open(cwd), notify)
+  const definition = {
+    name: 'test',
+    kind: 'daemon' as const,
+    command: 'node',
+    args: ['ok.js'],
+    cwd: '.'
+  }
+  try {
+    const [{ id }] = await programs.request(owner, { selector, program: 'register', definition })
+    for (const changes of [
+      { args: ['../outside.js'] },
+      { args: ['ok.js', outside] },
+      { args: ['ok.js', 'escape/outside.js'] },
+      ...(process.platform === 'win32' ? [] : [{ args: ['link/../outside.js'] }]),
+      { command: '../run.sh', args: [] },
+      { command: script, args: [] },
+      { command: 'env', args: ['sh', '-c', 'node ok.js&&node\t../outside.js; true'] }
+    ]) {
+      await expect(
+        programs.request(owner, {
+          selector,
+          program: 'register',
+          definition: { ...definition, ...changes }
+        })
+      ).rejects.toThrow('invalid_script')
+      await expect(
+        programs.request(owner, { selector, program: 'edit', id, changes })
+      ).rejects.toThrow('invalid_script')
+      await expect(
+        processHost.programTarget(cwd, { ...definition, ...changes }, true)
+      ).rejects.toThrow('invalid_script')
+    }
+  } finally {
+    await programs.close()
+    await retireStorage(cwd)
+  }
+})
+
+it('disarms shell schedules when any referenced script changes', async () => {
+  const cwd = await mkdtemp(join(root, 'shell-'))
+  const owner = { scope, cwd, current: live, workspace: selector }
+  const programs = localPrograms(open(cwd), notify)
+  const script = join(cwd, 'collector.js')
+  await writeFile(script, 'console.log(1)')
+  await writeFile(join(cwd, 'first.js'), 'console.log(0)')
+  try {
+    for (const [command, ...args] of [
+      ['sh', '-c', 'node collector.js; echo ok'],
+      ['env', 'sh', '-c', 'node first.js&&node collector.js&&true'],
+      ['bash', '-lc', 'node\tcollector.js'],
+      ['cmd.exe', '/c', 'node collector.js||echo failed'],
+      ['pwsh', '-Command', 'node "collector.js"|echo ok'],
+      ['sh', '-c', 'true\nnode collector.js>out']
+    ]) {
+      const [{ id, revision }] = await programs.request(owner, {
+        selector,
+        program: 'register',
+        definition: { name: command, command, args, kind: 'scheduled', schedule: '1h', cwd: '.' }
+      })
+      await programs.control(owner, { selector, program: 'start', id, revision }, notify)
+    }
+    await writeFile(script, 'console.log(2)')
+    await programs.tick(Date.UTC(2100, 0, 1))
+    for (const row of await programs.request(owner, { selector, program: 'list' })) {
+      expect(row).toMatchObject({ status: 'modified', next: undefined })
+      expect(row.last).toBeUndefined()
+    }
+  } finally {
+    await programs.close()
+    await retireStorage(cwd)
+  }
+})
+
+it('records failed cleanup, releases the child and allows another start and shutdown', async () => {
+  const cwd = await mkdtemp(join(root, 'cleanup-'))
+  const owner = { scope, cwd, current: live, workspace: selector }
+  const programs = localPrograms(open(cwd), notify)
+  const launch = processHost.launch
+  const fault = vi.spyOn(processHost, 'launch').mockImplementationOnce((p, directory) => {
+    const child = launch(p, directory)
+    return {
+      ...child,
+      done: child.done.then(() => {
+        throw new Error('termination_failed')
+      }),
+      stop: async () => false
+    }
+  })
+  try {
+    const [{ id, revision }] = await programs.request(owner, {
+      selector,
+      program: 'register',
+      definition: {
+        name: 'test',
+        command: process.execPath,
+        args: ['-e', 'console.log("done")'],
+        kind: 'daemon',
+        cwd: '.'
+      }
+    })
+    const start = { selector, program: 'start', id, revision } as const
+    await programs.control(owner, start, notify)
+    await vi.waitFor(async () => {
+      const [row] = await programs.request(owner, { selector, program: 'logs', id })
+      expect(row).toMatchObject({
+        status: 'error',
+        next: undefined,
+        last: { exitCode: 0, log: 'done\n' }
+      })
+    })
+    await programs.control(owner, { ...start, program: 'stop' }, notify)
+    const [again] = await programs.control(owner, start, notify)
+    expect(again.status).toBe('running')
+  } finally {
+    fault.mockRestore()
+    await programs.close()
+    await retireStorage(cwd)
+  }
+})
+
+it('joins descendants on natural root exit and accepts a subsequent stop', async () => {
+  const cwd = await mkdtemp(join(root, 'exited-'))
+  const child = processHost.launch(
+    {
+      name: 'test',
+      kind: 'daemon',
+      cwd: '.',
+      command: process.execPath,
+      args: [
+        '-e',
+        `
+      const sub = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(()=>{},30000)'], {stdio:'ignore'})
+      console.log(sub.pid)
+      sub.unref()
+    `
+      ]
+    },
+    cwd
+  )
+  await child.done
+  expect(await child.stop()).toBe(true)
+  const pid = Number(child.snapshot(true).log)
+  expect(pid).toBeGreaterThan(0)
+  await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow())
+})
+
 it('arms only reviewed versions, pins scheduled code and keeps bounded tails across a cold profile restart', async () => {
   const cwd = await mkdtemp(join(root, 'programs-'))
   const owner = { scope, cwd, current: live, workspace: selector }

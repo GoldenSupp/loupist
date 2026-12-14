@@ -82,27 +82,33 @@ export function localPrograms(storage: StorageClient, changed: (workspace: strin
     const child = launch(item, cwd)
     entry.child = child
     changed(owner.workspace)
-    void child.done
-      .then(() =>
-        enqueue(owner.scope, async () => {
-          if (closed || entry.child !== child) {
-            return
-          }
-          entry.child = undefined
-          item.last = child.snapshot(true)
-          item.status = item.last.exitCode === 0 ? 'stopped' : 'error'
-          if (!entry.next) {
-            forget(entry)
-          }
+    const finish = (failed: boolean) =>
+      enqueue(owner.scope, async () => {
+        if (entry.child !== child) {
+          return
+        }
+        entry.child = undefined
+        item.last = child.snapshot(true)
+        item.status = !failed && (closed || item.last.exitCode === 0) ? 'stopped' : 'error'
+        if (failed || closed) {
+          entry.next = undefined
+        }
+        if (!entry.next) {
+          forget(entry)
+        } else {
           clock.update()
+        }
+        try {
           await record(entry)
-        })
-      )
-      .catch(() => {
-        entry.next = undefined
-        item.status = 'error'
-        changed(owner.workspace)
+        } catch {
+          forget(entry)
+          changed(owner.workspace)
+        }
       })
+    void child.done.then(
+      () => finish(false),
+      () => finish(true)
+    )
   }
   async function due(entry: Active, now: number) {
     const { owner, item } = entry
@@ -134,9 +140,13 @@ export function localPrograms(storage: StorageClient, changed: (workspace: strin
     try {
       await Promise.all(
         [...active.values()].map((entry) =>
-          enqueue(entry.owner.scope, () => due(entry, now)).catch(async () => {
-            if (active.get(key(entry.owner, entry.item.id)) === entry) {
-              await halt(entry)
+          enqueue(entry.owner.scope, async () => {
+            try {
+              await due(entry, now)
+            } catch {
+              if (active.get(key(entry.owner, entry.item.id)) === entry) {
+                await halt(entry)
+              }
             }
           })
         )
@@ -266,12 +276,17 @@ export function localPrograms(storage: StorageClient, changed: (workspace: strin
       }
       await Promise.allSettled(queues.values())
       await Promise.all(
-        [...active.values()].map(async (entry) => {
-          await halt(entry)
-          if (entry.owner.current()) {
-            await enqueue(entry.owner.scope, () => record(entry))
-          }
-        })
+        [...active.values()].map((entry) =>
+          enqueue(entry.owner.scope, async () => {
+            if (active.get(key(entry.owner, entry.item.id)) !== entry) {
+              return
+            }
+            await halt(entry)
+            if (entry.owner.current()) {
+              await record(entry)
+            }
+          })
+        )
       )
     }
   }

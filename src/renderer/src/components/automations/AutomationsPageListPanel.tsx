@@ -1,4 +1,6 @@
 import { usePrograms } from './workspace-automation-scope'
+import { hostStableKey } from '../../../../shared/automations/ownership/automation-owner-key'
+import { automationHostFilterStableKey } from '../../../../shared/automations/ownership/automation-host-filter'
 import { LocalPrograms } from './LocalPrograms'
 import { useAppStore } from '@/store'
 import { Button } from '../ui/button'
@@ -80,11 +82,22 @@ export function AutomationsPageListPanel({
     selectedRow,
     searchCounts
   } = list
+  const localKey = hostStableKey({
+    authority: hostCatalog.desktopAliasEnvironmentId
+      ? { kind: 'runtime', environmentId: hostCatalog.desktopAliasEnvironmentId }
+      : { kind: 'desktop' },
+    selector: { kind: 'self' }
+  })
+  const selectedHost = automationHostFilterStableKey(hostCatalog.resolution.effective)
+  const showPrograms =
+    !listFilter.bot &&
+    (!selectedHost || selectedHost === localKey) &&
+    (!listFilter.hostStableKeys?.length || listFilter.hostStableKeys.includes(localKey))
   const active =
-    list.scope?.host === 'local' && list.scope.kind === 'project' && !listFilter.bot
+    showPrograms && list.scope?.host === 'local' && list.scope.kind === 'project'
       ? list.scope.workspace
       : undefined
-  const groups = usePrograms(active, !list.scoped && !listFilter.bot)
+  const groups = usePrograms(active, !list.scoped && showPrograms)
   const total =
     count === null || groups?.some((group) => !group.items)
       ? null
@@ -163,11 +176,11 @@ export function AutomationsPageListPanel({
             </>
           }
           programs={
-            !listFilter.bot &&
             !!groups?.length && (
               <LocalPrograms
                 scope={list.scope}
                 groups={groups}
+                hasAgentAutomations={hasFilteredListItems}
                 agent={store.defaultAgent}
                 query={listSearchQuery}
               />
