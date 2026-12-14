@@ -5,6 +5,57 @@ fn batch(s: &str) -> Batch {
     prepare(s, &Trust::custom(Some(40)).unwrap()).unwrap()
 }
 
+fn preview_only(raw: &str) -> String {
+    let result = batch(raw);
+    assert!(result.figures.is_empty() && result.chart.is_none(), "{raw}");
+    assert!(!result.blocks.is_empty(), "{raw}");
+    result.blocks.join("\n")
+}
+
+#[test]
+fn parent_amounts_are_shown_once_and_never_assigned_to_children() {
+    let periods = r#"{"symbol":"GOOG","unit":"USD","currency":"USD","scope":"group","basis":"GAAP","Revenue":42,"rows":[{"period":"2023"},{"period":"2024"}]}"#;
+    let prices = r#"{"symbol":"GOOG","last":42,"rows":[{"timestamp":0},{"timestamp":60000}]}"#;
+    for (raw, field) in [(periods, "Revenue"), (prices, "last")] {
+        let block = preview_only(raw);
+        assert_eq!(block.matches(&format!("| {field} | 42 |")).count(), 1);
+        assert!(block.contains("/rows/1"));
+    }
+    preview_only(r#"{"symbol":"GOOG","last":42,"rows":[{"timestamp":0,"close":1}]}"#);
+}
+
+#[test]
+fn chart_detection_only_accepts_complete_bars_in_range() {
+    for fields in [
+        r#""open":1"#,
+        r#""high":2,"low":1"#,
+        r#""open":1,"low":2,"high":3"#,
+        r#""open":3,"low":1,"high":2"#,
+        r#""open":3,"low":3,"high":4"#,
+        r#""open":1,"low":1,"high":1"#,
+        r#""volume":-1"#,
+    ] {
+        preview_only(&format!(
+            r#"{{"symbol":"TM","timestamp":0,"close":2,{fields}}}"#
+        ));
+    }
+    preview_only("symbol,timestamp,last\nTM,8640000000060000,2");
+    let valid = batch("symbol,timestamp,open,low,high,price,volume\nTM,8640000000000000,1,1,2,2,0");
+    assert_eq!(valid.chart.unwrap()["bars"][0]["close"], 2.0);
+}
+
+#[test]
+fn scale_language_and_calendar_month_must_be_unambiguous() {
+    let raw = "symbol,period,metric,unit,currency,basis,scope,scale,value\nGOOG,2024-01,Revenue,USD,USD,GAAP,group,trillion,1";
+    preview_only(raw);
+    let english = raw.replace("scale,value", "scale,value,lang") + ",en";
+    assert_eq!(
+        batch(&english).figures[0].observation.value.value,
+        "1000000000000"
+    );
+    preview_only(&english.replace("2024-01", "2024-+1"));
+}
+
 #[test]
 fn exact_across_formats() {
     let mut csv = HEADER.to_string();
@@ -78,6 +129,7 @@ fn incompatible_scales_and_definitions() {
         ("de", "Umsatz", "Billion", 12),
         ("es", "Ingresos", "billón", 12),
         ("fr", "Chiffre d’affaires", "milliard", 9),
+        ("fr", "Chiffre d'affaires", "milliard", 9),
         ("ko", "매출액", "억", 8),
         ("ja", "売上高", "万", 4),
         ("zh-Hant", "營業收入", "億", 8),

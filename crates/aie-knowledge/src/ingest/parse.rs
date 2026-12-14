@@ -180,14 +180,6 @@ impl Walker<'_> {
                 }
                 row.cells.insert(key, cell);
             }
-            if !children.is_empty()
-                && row
-                    .cells
-                    .keys()
-                    .any(|k| matches!(k.as_str(), "metric" | "value" | "close" | "price"))
-            {
-                row.ambiguous = true
-            }
         } else {
             row.ambiguous = true;
             row.cells.insert(
@@ -205,6 +197,19 @@ impl Walker<'_> {
             row.number = self.rows.len() + 1;
             self.rows.push(row);
         } else {
+            let values: BTreeMap<_, _> = row
+                .cells
+                .extract_if(.., |k, _| !super::figure_dimension(k) && k != "timestamp")
+                .collect();
+            if !values.is_empty() {
+                // Preserve parent values once at their own path and force a preview-only batch.
+                self.rows.push(Row {
+                    cells: values,
+                    pointer: path,
+                    number: self.rows.len() + 1,
+                    ambiguous: true,
+                });
+            }
             let size: usize = row
                 .cells
                 .iter()

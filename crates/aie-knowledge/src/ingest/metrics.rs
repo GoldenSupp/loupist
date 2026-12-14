@@ -23,7 +23,7 @@ static INDEX: LazyLock<HashMap<(String, String), String>> = LazyLock::new(|| {
     let mut index = HashMap::new();
     for (metric, labels) in METRICS.iter() {
         for (lang, label) in DICT.languages.iter().zip(labels) {
-            for alias in [key(label), metric.clone()] {
+            for alias in [metric_key(label), metric.clone()] {
                 if let Some(old) = index.insert((lang.clone(), alias), metric.clone()) {
                     assert_eq!(&old, metric)
                 }
@@ -33,8 +33,12 @@ static INDEX: LazyLock<HashMap<(String, String), String>> = LazyLock::new(|| {
     index
 });
 
+fn metric_key(label: &str) -> String {
+    key(label).replace('’', "'")
+}
+
 pub fn metric(lang: &str, label: &str) -> Option<String> {
-    let normalized = key(label);
+    let normalized = metric_key(label);
     let (prefix, base) = [
         "adjusted ",
         "non-gaap ",
@@ -141,7 +145,7 @@ pub(super) fn figure_check(
     };
     let power = if row.cells.contains_key("scale") {
         let multiplier = exact("scale")?;
-        if row.get("lang").is_none() && key(multiplier) == "billion" {
+        if row.get("lang").is_none() && matches!(key(multiplier).as_str(), "billion" | "trillion") {
             return None;
         }
         scale(lang, multiplier)?

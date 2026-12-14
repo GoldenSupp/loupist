@@ -65,6 +65,18 @@ export async function verifyBinary(module, identity, directory) {
       db.close()
     }
     const word = new Int32Array(new SharedArrayBuffer(4))
+    const author = { op: 'author', identity, version: 1, scopeEpoch: '1', configRevision: '1' }
+    const { verifyImportPreviews } = await import('./knowledge-import-smoke.ts')
+    verifyImportPreviews((operation) => {
+      const command = {
+        ...author,
+        action: 'journal',
+        request: { destination: 'd'.repeat(64), view: 'world', operation }
+      }
+      const reply = JSON.parse(module.knowledgeV1(JSON.stringify({ session, command }), word))
+      assert.ok('Ok' in reply, JSON.stringify(reply))
+      return reply.Ok
+    })
     const source = `${'\t'.repeat(65533)}한`
     const object = {
       sourceId: 'a'.repeat(64),
@@ -73,12 +85,8 @@ export async function verifyBinary(module, identity, directory) {
       representation: 'text'
     }
     const command = {
-      op: 'author',
+      ...author,
       action: 'capture',
-      identity,
-      version: 1,
-      scopeEpoch: '1',
-      configRevision: '1',
       object,
       source,
       selection: { start: 65533, end: 65536 },

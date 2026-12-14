@@ -142,7 +142,7 @@ export function ImportDetails({ preview }: { preview: ImportPreview }) {
             const m = observation.measurement
             const currency = typeof m.denomination === 'string' ? '' : m.denomination.currency
             return (
-              <div key={start} className="space-y-1 p-2 break-words">
+              <div key={`${row}:${start}:${end}:${pointer}`} className="space-y-1 p-2 break-words">
                 <div className="flex flex-wrap justify-between gap-x-3 font-medium">
                   <span>
                     <bdi>{name}</bdi> {subject.symbol} · <bdi>{label}</bdi> · {period}

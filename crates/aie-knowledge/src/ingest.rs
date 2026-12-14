@@ -74,7 +74,9 @@ fn period(row: &Row) -> Option<(&str, (i64, i64))> {
                 "-Q2" => (4, 3),
                 "-Q3" => (7, 3),
                 "-Q4" => (10, 3),
-                v if v.len() == 3 => (v.strip_prefix('-')?.parse().ok()?, 1),
+                v if matches!(v.as_bytes(), [b'-', b'0'..=b'9', b'0'..=b'9']) => {
+                    (v[1..].parse().ok()?, 1)
+                }
                 _ => return None,
             };
             let d = NaiveDate::from_ymd_opt(y, month, 1)?;
@@ -89,6 +91,26 @@ fn period(row: &Row) -> Option<(&str, (i64, i64))> {
     };
     let times = (us(start), us(end));
     (times.0 >= -9007199254740991 && times.1 <= 9007199254740991).then_some((label, times))
+}
+
+fn figure_dimension(key: &str) -> bool {
+    matches!(
+        key,
+        "entity"
+            | "symbol"
+            | "lei"
+            | "venue"
+            | "terms"
+            | "quoteCurrency"
+            | "currency"
+            | "date"
+            | "period"
+            | "lang"
+            | "scope"
+            | "basis"
+            | "scale"
+            | "unit"
+    )
 }
 
 fn chart(rows: &[Row]) -> Option<Value> {
@@ -142,28 +164,38 @@ fn chart(rows: &[Row]) -> Option<Value> {
             (None, Some(s), "1m") => s.parse::<i64>().ok()?,
             _ => return None,
         };
-        if time < 0 || time % 60000 != 0 || prev.is_some_and(|v| v >= time) {
+        if !(0..=8_640_000_000_000_000).contains(&time)
+            || time % 60000 != 0
+            || prev.is_some_and(|v| v >= time)
+        {
             return None;
         }
         prev = Some(time);
-        let mut bar = json!({"timestamp":time});
-        let mut close = 0;
-        for k in ["open", "high", "low", "close", "price", "last", "volume"] {
-            if let Some(v) = row.get(k) {
-                let n = v.parse::<f64>().ok()?;
-                if !n.is_finite() {
-                    return None;
-                }
-                if matches!(k, "close" | "price" | "last") {
-                    close += 1;
-                    bar["close"] = json!(n)
-                } else {
-                    bar[k] = json!(n)
-                }
-            }
-        }
-        if close != 1 {
+        let number = |k: &str| row.get(k)?.parse::<f64>().ok().filter(|n| n.is_finite());
+        let mut prices = ["close", "price", "last"]
+            .into_iter()
+            .filter(|k| row.cells.contains_key(*k));
+        let close = number(prices.next()?)?;
+        if prices.next().is_some() {
             return None;
+        }
+        let mut bar = json!({"timestamp":time,"close":close});
+        if ["open", "high", "low"]
+            .iter()
+            .any(|k| row.cells.contains_key(*k))
+        {
+            let open = number("open")?;
+            let high = number("high")?;
+            let low = number("low")?;
+            if low > open.min(close) || high < open.max(close) {
+                return None;
+            }
+            bar["open"] = json!(open);
+            bar["high"] = json!(high);
+            bar["low"] = json!(low);
+        }
+        if row.cells.contains_key("volume") {
+            bar["volume"] = json!(number("volume").filter(|n| *n >= 0.0)?);
         }
         bars.push(bar);
     }
@@ -213,27 +245,7 @@ pub(crate) fn build(raw: &str, trust: &Trust, session: Option<&Session<'_>>) -> 
             .cells
             .keys()
             .map(String::as_str)
-            .filter(|k| {
-                !matches!(
-                    *k,
-                    "entity"
-                        | "symbol"
-                        | "lei"
-                        | "venue"
-                        | "terms"
-                        | "quoteCurrency"
-                        | "currency"
-                        | "date"
-                        | "period"
-                        | "lang"
-                        | "scope"
-                        | "basis"
-                        | "metric"
-                        | "value"
-                        | "scale"
-                        | "unit"
-                )
-            })
+            .filter(|k| !figure_dimension(k) && !matches!(*k, "metric" | "value"))
             .map(|k| (k, k))
             .collect();
         match (row.get("metric"), row.get("value")) {
