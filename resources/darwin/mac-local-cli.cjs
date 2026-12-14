@@ -4,7 +4,11 @@ const { join } = require('node:path')
 const { homedir, uid } = userInfo()
 const background = process.env.ORCA_BACKGROUND_LAUNCH === '1'
 const support = 'Library/Application Support'
-const home = join(homedir, support, background ? 'loupist-aie-local-qa' : 'loupist-aie-local')
+const home = join(
+  homedir,
+  support,
+  background ? 'loupist-desktop-local-qa' : 'loupist-desktop-local'
+)
 const marker = join(home, '.loupist-local')
 
 function owned(path, directory = true) {

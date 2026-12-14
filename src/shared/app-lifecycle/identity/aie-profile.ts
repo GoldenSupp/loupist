@@ -21,7 +21,7 @@ export function aieAppData(
 export function macLocalUserData(nativeHome: string, background: boolean): string {
   return join(
     aieAppData('darwin', nativeHome),
-    background ? 'loupist-aie-local-qa' : 'loupist-aie-local'
+    background ? 'loupist-desktop-local-qa' : 'loupist-desktop-local'
   )
 }
 

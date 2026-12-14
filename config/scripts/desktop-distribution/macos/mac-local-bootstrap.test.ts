@@ -90,7 +90,7 @@ it.each([false, true])(
     const root = join(
       nativeHome,
       'Library/Application Support',
-      background ? 'loupist-aie-local-qa' : 'loupist-aie-local'
+      background ? 'loupist-desktop-local-qa' : 'loupist-desktop-local'
     )
     expect(Object.fromEntries(paths)).toEqual({
       home: background ? root : nativeHome,
