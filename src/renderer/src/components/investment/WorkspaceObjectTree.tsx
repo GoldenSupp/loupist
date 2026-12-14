@@ -1,5 +1,6 @@
 import { useEffectEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronRight, Columns2 } from 'lucide-react'
+import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import { cn } from '@/lib/class-names'
@@ -65,6 +66,46 @@ export function WorkspaceObjectTree({
 
   const revealChart = useEffectEvent(model.openObject)
   const [saved, setSaved] = useState<string[]>([])
+  const [knowledgeEntityState, setKnowledgeEntityState] = useState<
+    { workspace: string; count: number } | undefined
+  >(undefined)
+  useEffect(() => {
+    const loupistApi = scope.host === 'local' ? window.api?.loupist : undefined
+    if (!loupistApi) {
+      return
+    }
+    const workspaceId = scope.workspace
+    let mounted = true
+    const refresh = () => {
+      void loupistApi
+        .worldQuery({
+          selector: `id:${workspaceId}`,
+          mode: 'neighborhood',
+          limit: 1,
+          requestId: createNonSecureContextUuid()
+        })
+        .then((page) => {
+          if (mounted) {
+            setKnowledgeEntityState({ workspace: workspaceId, count: page.entityCount })
+          }
+        })
+        .catch(() => {
+          if (mounted) {
+            setKnowledgeEntityState(undefined)
+          }
+        })
+    }
+    refresh()
+    const stop = loupistApi.subscribe((notice) => {
+      if (notice.workspace === workspaceId && notice.domain === 'knowledge') {
+        refresh()
+      }
+    })
+    return () => {
+      mounted = false
+      stop()
+    }
+  }, [scope.host, scope.workspace])
   useEffect(() => {
     if (scope.host !== 'local' || scope.kind !== 'project' || !window.api?.assets) {
       return
@@ -173,6 +214,8 @@ export function WorkspaceObjectTree({
     sessions,
     chartItems,
     assetCount: watch && typeof watch === 'object' ? watch.entries.length : assets.length,
+    knowledgeEntityCount:
+      knowledgeEntityState?.workspace === scope.workspace ? knowledgeEntityState.count : undefined,
     automationsCount: count,
     automationsActive,
     sampleEnabled,

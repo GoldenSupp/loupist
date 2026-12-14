@@ -52,8 +52,12 @@ export function drawWorldCanvas(ctx: WorldCanvasContext, input: WorldCanvasDrawI
   ctx.translate(-camera.x, -camera.y)
 
   const { focusNodeId, focusEdgeId, connectedNodes } = collectFocusNeighborhood(input)
+  const edgePills: EdgePillDescriptor[] = []
   for (const edge of edges) {
-    drawWorldEdge(ctx, edge, input, lod, focusNodeId, focusEdgeId)
+    const pill = drawWorldEdge(ctx, edge, input, focusNodeId, focusEdgeId)
+    if (pill) {
+      edgePills.push(pill)
+    }
   }
   for (const node of nodes) {
     const pos = positions[node.id]
@@ -71,7 +75,17 @@ export function drawWorldCanvas(ctx: WorldCanvasContext, input: WorldCanvasDrawI
       dimmed
     )
   }
+  drawFocusedEdgePills(ctx, edgePills, input.theme)
   ctx.restore()
+}
+
+type EdgePillDescriptor = {
+  edge: WorldEdge
+  start: { x: number; y: number }
+  ctrl: { x: number; y: number }
+  end: { x: number; y: number }
+  contested: boolean
+  hovered: boolean
 }
 
 function collectFocusNeighborhood(input: WorldCanvasDrawInput): {
@@ -130,16 +144,15 @@ function drawWorldEdge(
   ctx: WorldCanvasContext,
   edge: WorldEdge,
   input: WorldCanvasDrawInput,
-  lod: ReturnType<typeof computeWorldLod>,
   focusNodeId: string | null,
   focusEdgeId: string | null
-): void {
+): EdgePillDescriptor | null {
   const { fromPos, toPos } = {
     fromPos: input.positions[edge.from],
     toPos: input.positions[edge.to]
   }
   if (!fromPos || !toPos) {
-    return
+    return null
   }
   const fromSize = input.sizes.get(edge.from) ?? { width: 32, height: 32, radius: 16 }
   const toSize = input.sizes.get(edge.to) ?? { width: 32, height: 32, radius: 16 }
@@ -189,34 +202,53 @@ function drawWorldEdge(
   ctx.closePath()
   ctx.fill()
 
-  if (active || lod.showAllEdgeLabels) {
-    drawEdgeMidPill(ctx, edge, start, ctrl, end, contested, input.theme)
-  }
   ctx.restore()
+  return selected || hovered ? { edge, start, ctrl, end, contested, hovered } : null
 }
 
-function drawEdgeMidPill(
+function drawFocusedEdgePills(
   ctx: WorldCanvasContext,
-  edge: WorldEdge,
-  start: { x: number; y: number },
-  ctrl: { x: number; y: number },
-  end: { x: number; y: number },
-  contested: boolean,
+  pills: readonly EdgePillDescriptor[],
   theme: WorldCanvasTheme
 ): void {
-  const midX = 0.25 * start.x + 0.5 * ctrl.x + 0.25 * end.x
-  const midY = 0.25 * start.y + 0.5 * ctrl.y + 0.25 * end.y
-  const labelText = edge.kind === 'meta' ? `${edge.label} · ${edge.evidenceCount}` : edge.label
-  ctx.font = `500 10px ${theme.fontSans}`
-  const pillW = Math.min(150, ctx.measureText(labelText).width) + 12
-  roundedRectPath(ctx, midX - pillW / 2, midY - 9, pillW, 18, 9)
-  ctx.fillStyle = theme.card
-  ctx.fill()
-  ctx.strokeStyle = contested ? theme.warningBorder : theme.border
-  ctx.lineWidth = 1
-  ctx.stroke()
-  ctx.fillStyle = contested ? theme.warningText : theme.mutedForeground
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.fillText(truncateCanvasText(ctx, labelText, pillW - 10), midX, midY + 0.5)
+  if (pills.length === 0) {
+    return
+  }
+  const ordered =
+    pills.length > 1 ? [...pills].sort((a, b) => Number(b.hovered) - Number(a.hovered)) : pills
+  const placed: { x1: number; y1: number; x2: number; y2: number }[] = []
+  ctx.save()
+  for (const pill of ordered) {
+    const { edge, start, ctrl, end, contested } = pill
+    const midX = 0.25 * start.x + 0.5 * ctrl.x + 0.25 * end.x
+    const midY = 0.25 * start.y + 0.5 * ctrl.y + 0.25 * end.y
+    const labelText = edge.kind === 'meta' ? `${edge.label} · ${edge.evidenceCount}` : edge.label
+    ctx.font = `500 10px ${theme.fontSans}`
+    const pillW = Math.min(150, ctx.measureText(labelText).width) + 12
+    const rect = { x1: midX - pillW / 2, y1: midY - 9, x2: midX + pillW / 2, y2: midY + 9 }
+    const overlaps = placed.some(
+      (prev) =>
+        !(
+          rect.x2 + 4 < prev.x1 ||
+          rect.x1 - 4 > prev.x2 ||
+          rect.y2 + 4 < prev.y1 ||
+          rect.y1 - 4 > prev.y2
+        )
+    )
+    if (overlaps) {
+      continue
+    }
+    placed.push(rect)
+    roundedRectPath(ctx, rect.x1, rect.y1, pillW, 18, 9)
+    ctx.fillStyle = theme.card
+    ctx.fill()
+    ctx.strokeStyle = contested ? theme.warningBorder : theme.border
+    ctx.lineWidth = 1
+    ctx.stroke()
+    ctx.fillStyle = contested ? theme.warningText : theme.mutedForeground
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(truncateCanvasText(ctx, labelText, pillW - 10), midX, midY + 0.5)
+  }
+  ctx.restore()
 }

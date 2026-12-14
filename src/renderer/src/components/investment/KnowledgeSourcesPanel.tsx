@@ -239,7 +239,7 @@ export function KnowledgeSourcesPanel({
         <p className="text-xs text-muted-foreground">
           {t(
             'investment.sources.noNative',
-            'World records require the verified knowledge add-on. Folders and native MCP settings remain available.'
+            'World records are unavailable in this build. Folders and MCP connections remain available.'
           )}
         </p>
       )}

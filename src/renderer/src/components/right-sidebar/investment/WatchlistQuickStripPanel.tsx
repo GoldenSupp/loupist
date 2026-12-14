@@ -1,10 +1,8 @@
 import { Columns2, LineChart } from 'lucide-react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
-import { cn } from '@/lib/class-names'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useInvestment, useInvestmentContext } from '@/components/investment/investment-context'
-import { SAMPLE_WATCHLIST_ITEMS } from '@/components/investment/sample-research-data'
 import { useProjectWatch } from '@/components/investment/use-project-watch'
 import { resolveWatchDisplay } from '@/components/investment/watch-display'
 
@@ -33,30 +31,15 @@ function WatchlistStripBody({
   const model = useInvestment(scope)
   const watch = useProjectWatch(scope)
   const entries = watch && typeof watch === 'object' ? watch.entries : model.assets
-  const items = entries.length
-    ? entries.map((entry) => {
-        const display = resolveWatchDisplay(entry.asset, locale)
-        return {
-          id: entry.id,
-          title: display.primaryName,
-          chartSymbol: display.chartSymbol,
-          secondary: [display.ticker, display.exchange].filter(Boolean).join(' · '),
-          lastPrice: '',
-          deltaPct: '',
-          positive: true
-        }
-      })
-    : model.workspace.sampleEnabled
-      ? SAMPLE_WATCHLIST_ITEMS.map((item) => ({
-          id: item.symbol,
-          title: item.symbol,
-          chartSymbol: item.symbol,
-          secondary: item.market,
-          lastPrice: item.lastPrice,
-          deltaPct: item.deltaPct,
-          positive: item.positive
-        }))
-      : []
+  const items = entries.map((entry) => {
+    const display = resolveWatchDisplay(entry.asset, locale)
+    return {
+      id: entry.id,
+      title: display.primaryName,
+      chartSymbol: display.chartSymbol,
+      secondary: [display.ticker, display.exchange].filter(Boolean).join(' · ')
+    }
+  })
 
   return (
     <div className="scrollbar-sleek flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3 text-xs">
@@ -110,23 +93,6 @@ function WatchlistStripBody({
                   {item.secondary ? (
                     <span className="shrink-0 font-mono text-2xs text-muted-foreground">
                       {item.secondary}
-                    </span>
-                  ) : null}
-                  {item.lastPrice || item.deltaPct ? (
-                    <span className="ms-auto flex items-center gap-2 font-mono tabular-nums">
-                      {item.lastPrice ? (
-                        <span className="text-foreground">{item.lastPrice}</span>
-                      ) : null}
-                      {item.deltaPct ? (
-                        <span
-                          className={cn(
-                            'text-2xs',
-                            item.positive ? 'text-status-success' : 'text-destructive'
-                          )}
-                        >
-                          {item.deltaPct}
-                        </span>
-                      ) : null}
                     </span>
                   ) : null}
                 </Button>

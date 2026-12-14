@@ -230,7 +230,6 @@ function makeModel(overrides: Partial<InvestmentModel> = {}): InvestmentModel {
     },
     workspace: { ...emptyWorkspace },
     history: [],
-    registered: undefined,
     current: undefined,
     sessions: [{ id: 'sess-1', label: 'AI Supply Chain Chat' }],
     active: null,

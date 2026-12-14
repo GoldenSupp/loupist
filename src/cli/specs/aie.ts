@@ -82,7 +82,7 @@ function chart(action: string, extra: string[]): CommandSpec {
 export const AIE_COMMAND_SPECS = [
   ...workspaceCommands,
   ...Object.entries(chartFlags).map(([name, flags]) => chart(name, flags)),
-  investment('asset search', 'Search the offline OpenFIGI catalog.', 'query'),
+  investment('asset search', 'Search the cached OpenFIGI asset catalog.', 'query'),
   investment('watchlist list', 'Read this workspace’s saved list and revision.'),
   investment('watchlist add', 'Add a listing FIGI or a manual name.', 'name', true),
   investment('watchlist remove', 'Remove one entry by row ID.', 'id', true),

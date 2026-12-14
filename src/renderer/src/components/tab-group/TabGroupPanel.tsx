@@ -293,12 +293,6 @@ export default function TabGroupPanel({
             <Suspense fallback={null}>
               <InvestmentPane
                 key={activeTabId}
-                paneTabId={activeTabId ?? undefined}
-                paper={
-                  isFocused && activeTabId && window.api?.portfolio
-                    ? { api: window.api.portfolio, paneTabId: activeTabId }
-                    : undefined
-                }
                 workspaceId={worktreeId}
                 entityId={activeTabEntityId}
                 isFocused={isFocused}

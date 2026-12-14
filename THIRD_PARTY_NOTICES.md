@@ -22,6 +22,6 @@ Loupist incorporates [Orca](https://github.com/stablyai/orca), copyright © 2026
 
 The [Knowledge store](crates/aie-knowledge), its boundary and the [Node add-on](native/aie-knowledge-node) use MIT. The [locked dependencies](native/aie-knowledge-node/Cargo.lock) include [rusqlite](resources/licenses/rusqlite/LICENSE) (MIT), bundled SQLite (public domain), and serde, serde_json, sha2 and thiserror (MIT or Apache-2.0). Each crate retains its own terms.
 
-## Offline asset catalog
+## Asset catalog
 
-The seed includes records from [OpenFIGI (Bloomberg) v3 mapping](https://api.openfigi.com/v3/mapping). Permission to redistribute FIGI identifiers does not establish clearance for the full seed, including names, tickers and other metadata. Review the [provider terms](https://www.openfigi.com/docs/terms-of-service) and [seed provenance](config/scripts/development/asset-catalog/README.md) before public redistribution.
+Runtime asset lookup queries [OpenFIGI (Bloomberg) v3 mapping](https://api.openfigi.com/v3/mapping); no asset catalog seed is bundled. Review the [provider terms](https://www.openfigi.com/docs/terms-of-service) before public redistribution of cached metadata.

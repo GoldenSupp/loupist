@@ -2,9 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { requireThat } from './contract'
 import { identity } from './knowledge-boundary'
-import { readGraph } from './graph/reader'
 import { bindAuthor } from './knowledge-author'
-import type { GraphDelivery } from './graph/desktop'
 import type {
   DispatchKnowledge,
   KnowledgeOperation,
@@ -281,9 +279,6 @@ export function createProfileKnowledge<Context>(
     return {
       port,
       author: bindAuthor(profileId, current, active, dispatch, workerSignal),
-      readGraph(destination: GraphDelivery) {
-        return readGraph(profileId, current, active, dispatch, workerSignal, destination)
-      },
       async remember(...args: Extract<KnowledgeOperation, { kind: 'remember' }>['args']) {
         const { result, handoff } = await run({ kind: 'remember', args })
         requireThat(result.kind === 'remembered', 'unavailable')

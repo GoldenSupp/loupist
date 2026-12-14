@@ -1,6 +1,6 @@
 {
   "auto.App.03a14f6b5b": {
-    "ko": "페이지를 다시 시도하거나 다른 Orca 화면으로 이동하세요."
+    "ko": "페이지를 다시 시도하거나 다른 Loupist 화면으로 이동하세요."
   },
   "auto.App.8d1e160ed1": {
     "ko": "사이드바를 다시 시도하거나 탭을 전환해 이 화면을 다시 불러오세요."
@@ -1201,12 +1201,6 @@
   },
   "auto.components.onboarding.IntegrationsStep.0b4a7d23ab": {
     "ko": "로그인 중"
-  },
-  "auto.components.onboarding.OnboardingFlow.windowsTerminalSubtitle": {
-    "ko": "새 창에서 사용할 기본 셸과 터미널에서 오른쪽 클릭이 동작하는 방식을 선택하세요."
-  },
-  "auto.components.onboarding.ThemeStep.7ee9234e54": {
-    "ko": "Ghostty 설정을 찾았습니다."
   },
   "auto.components.repo.NestedRepoScanLimitNotice.642a43c139": {
     "ko": "중첩 저장소 스캔 한도"

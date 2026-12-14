@@ -1,4 +1,4 @@
-import { macLocalBuild } from '../../../startup/mac-local-build'
+import { strictLocalProfile } from '../../../startup/desktop-runtime-policy'
 import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { accessSync, constants, existsSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -108,7 +108,7 @@ export function resolveClaudeAgentTeamsShimBin(
 
 function defaultShimRoot(): string {
   return join(
-    macLocalBuild ? getAppEnvironment().getPath('userData') : homedir(),
+    strictLocalProfile() ? getAppEnvironment().getPath('userData') : homedir(),
     '.orca',
     'claude-agent-teams-bin'
   )

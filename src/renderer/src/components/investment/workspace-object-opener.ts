@@ -38,10 +38,6 @@ export type OpenWorkspaceObjectResult =
 // Window-local set of tabs created purely as focusless agent reveals; avoids cross-kind `isPreview` collisions.
 const agentRevealedTabIds = new Set<string>()
 
-export function isAgentRevealedObjectTab(tabId: string): boolean {
-  return agentRevealedTabIds.has(tabId)
-}
-
 export function markWorkspaceObjectTabUserOwned(tabId: string): void {
   agentRevealedTabIds.delete(tabId)
 }

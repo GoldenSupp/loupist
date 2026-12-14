@@ -1,11 +1,10 @@
 import { toast } from 'sonner'
 import { useEffect, useReducer, useState } from 'react'
-import { ChevronRight, Pin, Plus, Settings2 } from 'lucide-react'
+import { Pin, Plus, Settings2 } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { Badge } from '../ui/badge'
 import { Button } from '../ui/button'
 import { Checkbox } from '../ui/checkbox'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible'
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover'
 import type { InvestmentModel } from './investment-context'
 import { viewLabels } from './investment-labels'
@@ -15,11 +14,8 @@ import {
   KNOWLEDGE_PREFS_KEY,
   useInvestmentViewPrefs
 } from './investment-view-prefs'
-import { PublishedGraph } from './knowledge-graph/PublishedGraph'
 import { KnowledgeSourcesPanel } from './KnowledgeSourcesPanel'
 import { Cite } from './SessionChoices'
-import { WorkspaceResearch } from './WorkspaceResearch'
-import { WorldEditor } from './world-editor/WorldEditor'
 import { routeName } from './world-processor/Settings'
 import { WorldProcessingSettingsControl } from './world-processor/WorldProcessingSettingsControl'
 import { WorldExplorer } from './world-canvas/WorldExplorer'
@@ -35,12 +31,10 @@ export type KnowledgeHubTab = 'world' | 'lens' | 'sources' | 'custom'
 
 export function KnowledgeHub({
   model,
-  initialTab = 'world',
-  paneTabId
+  initialTab = 'world'
 }: {
   model: InvestmentModel
   initialTab?: KnowledgeHubTab
-  paneTabId?: string
 }): React.JSX.Element {
   const t = useTranslate()
   const labels = viewLabels(t)
@@ -59,7 +53,6 @@ export function KnowledgeHub({
     })
   }, [model.scope.host, model.scope.workspace, labels.lens, t])
   const [prefs, setPrefs] = useInvestmentViewPrefs(KNOWLEDGE_PREFS_KEY, DEFAULT_KNOWLEDGE_PREFS)
-  const [recordsOpen, setRecordsOpen] = useState(false)
   const [openConnectOnSources, setOpenConnectOnSources] = useState(false)
   const [lensSeed, setLensSeed] = useState<LensComparisonSeed | null>(null)
   const [worldState, dispatchWorld] = useReducer(worldExplorerReducer, INITIAL_WORLD_EXPLORER_STATE)
@@ -68,7 +61,7 @@ export function KnowledgeHub({
   const { current, history, actions } = model
   const activeView = tab === 'lens' ? 'lens' : tab === 'custom' ? 'custom' : 'world'
   const field = current?.[activeView]
-  const revisionNumber = field?.text ? history.length : model.registered?.revision || history.length
+  const revisionNumber = history.length
 
   const citation: Citation = {
     sourceId: model.scope.owner,
@@ -304,49 +297,6 @@ export function KnowledgeHub({
                 {t('investment.knowledgeHub.configureCriteria', 'Edit definitions')}
               </Button>
             </div>
-          ) : null}
-
-          {tab !== 'custom' && model.scope.host === 'local' ? (
-            <Collapsible open={recordsOpen} onOpenChange={setRecordsOpen} asChild>
-              <div className="rounded-lg border border-border bg-card/50">
-                <CollapsibleTrigger asChild>
-                  <button
-                    type="button"
-                    className="flex w-full items-center gap-2 px-3.5 py-2.5 text-left text-xs font-medium text-muted-foreground hover:text-foreground"
-                  >
-                    <ChevronRight
-                      className={
-                        recordsOpen
-                          ? 'size-3.5 rotate-90 transition-transform'
-                          : 'size-3.5 transition-transform'
-                      }
-                    />
-                    {t(
-                      'investment.knowledgeHub.localRecordsToggle',
-                      'Local records & graph storage'
-                    )}
-                  </button>
-                </CollapsibleTrigger>
-                <CollapsibleContent asChild>
-                  <div className="space-y-4 border-t border-border p-3.5">
-                    <WorkspaceResearch
-                      key={JSON.stringify([tab, model.scope])}
-                      workspace={model.scope.workspace}
-                      view={tab}
-                    />
-                    {field?.enabled && model.sessions.length ? (
-                      <WorldEditor key={tab} view={tab} model={model} paneTabId={paneTabId} />
-                    ) : null}
-                    <PublishedGraph
-                      key={JSON.stringify([tab, paneTabId, history.length])}
-                      model={model}
-                      view={tab}
-                      paneTabId={paneTabId}
-                    />
-                  </div>
-                </CollapsibleContent>
-              </div>
-            </Collapsible>
           ) : null}
         </div>
       )}

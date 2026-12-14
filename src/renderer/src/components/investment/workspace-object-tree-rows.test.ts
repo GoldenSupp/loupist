@@ -119,4 +119,47 @@ describe('buildWorkspaceTreeRows', () => {
     expect(lumaRow).toBeDefined()
     expect(lumaRow?.delta).toEqual({ text: '+8.58%', positive: true })
   })
+
+  it('shows real entity count or undefined for knowledge instead of sub-tab count', () => {
+    const base = {
+      t,
+      scope: TEST_SCOPE,
+      current: undefined,
+      active: undefined,
+      sessions: [],
+      chartItems: [],
+      assetCount: 0,
+      sampleEnabled: false,
+      expandedSections: {
+        sessions: true,
+        charts: true,
+        knowledge: true,
+        assets: true,
+        automations: true
+      },
+      toggleSection: vi.fn(),
+      openRef: vi.fn(),
+      openSession: vi.fn(),
+      openAutomations: vi.fn()
+    }
+    expect(buildWorkspaceTreeRows(base).find((row) => row.id === 'knowledge')?.meta).toBeUndefined()
+    expect(
+      buildWorkspaceTreeRows({ ...base, knowledgeEntityCount: 14 }).find(
+        (row) => row.id === 'knowledge'
+      )?.meta
+    ).toBe('14')
+    expect(
+      buildWorkspaceTreeRows({ ...base, sampleEnabled: true }).find((row) => row.id === 'knowledge')
+        ?.meta
+    ).toBe('investment.tree.worldSampleNodes')
+    expect(
+      buildWorkspaceTreeRows({ ...base, sampleEnabled: true, knowledgeEntityCount: 7 }).find(
+        (row) => row.id === 'knowledge'
+      )?.meta
+    ).toBe('7')
+    expect(
+      buildWorkspaceTreeRows({ ...base, sampleEnabled: true }).find((row) => row.id === 'watchlist')
+        ?.meta
+    ).toBeUndefined()
+  })
 })

@@ -178,19 +178,6 @@ export function parseInvestmentEntityId(entityId: string): ParsedInvestmentEntit
   return null
 }
 
-export function matchesScopeEntityId(scope: InvestmentScope, entityId: string): boolean {
-  const parsed = parseInvestmentEntityId(entityId)
-  if (!parsed) {
-    return false
-  }
-  return (
-    parsed.host === scope.host &&
-    parsed.ownerKind === scope.kind &&
-    parsed.owner === scope.owner &&
-    (parsed.instance ?? undefined) === (scope.instance ?? undefined)
-  )
-}
-
 export const EMPTY_CHART_OBJECT_ID = '__empty__'
 
 export function isEmptyChartObjectId(objectId: string | undefined | null): boolean {

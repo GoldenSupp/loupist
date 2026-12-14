@@ -1,6 +1,6 @@
 import type Database from '../../../sqlite/sync-database'
 import { isSqliteCorruption } from '../../../sqlite/sqlite-read-failure'
-import { macLocalBuild } from '../../../startup/mac-local-build'
+import { strictLocalProfile } from '../../../startup/desktop-runtime-policy'
 import { PROFILE_STATE_AUTOMATION_RUNS_META_TABLE } from '../automation-runs/profile-state-automation-runs-model'
 import { ProfileStateDatabaseOpenError } from './profile-state-database-errors'
 import {
@@ -24,7 +24,7 @@ const domainTables = [
 
 // A later writer can change a format without advancing the profile revision.
 export function assertSupportedProfileFormat(db: Database.Database, restoring = false): void {
-  if (!macLocalBuild) {
+  if (!strictLocalProfile()) {
     return
   }
   const version = Number(db.pragma('user_version', { simple: true }))

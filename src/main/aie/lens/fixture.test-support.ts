@@ -1,5 +1,4 @@
 import type { LensInput } from './lens'
-import type { Reservation, SleepBudget, WatchHost } from './idea-watch'
 
 export function fixture() {
   const input: LensInput = {
@@ -56,47 +55,5 @@ export function fixture() {
   }
   const controller = new AbortController()
   const grant = { signal: controller.signal, current: () => input }
-  const account: SleepBudget = {
-    budgetId: 'daily',
-    utcDay: 0,
-    revision: 1,
-    dailyAllocation: 100,
-    maxCost: 2,
-    runs: []
-  }
-  const reservations: Reservation[] = []
-  const host: WatchHost = {
-    now: () => 100,
-    delivery: (head) => ({
-      occurrenceId: `event-${head.seq}`,
-      observedAt: host.now(),
-      delivery: 'live'
-    }),
-    resolve: () => ({
-      computation: 'dependent',
-      when: 'supported',
-      budgetId: 'daily',
-      automation: {
-        source: 'lens',
-        signal: 'condition',
-        version: 'v1',
-        generation: 1,
-        ruleId: 'review',
-        revision: 1,
-        holdMs: 0,
-        suppressMs: 0,
-        maxLagMs: 10,
-        overlap: 'skip',
-        targets: [{ kind: 'notify', targetId: 'local', targetVersion: 'one' }]
-      }
-    }),
-    accounting: () => account,
-    reserve: (reservation) => {
-      reservations.push(reservation)
-      account.runs.push({ requestId: reservation.activation.requestId, units: account.maxCost })
-      account.revision++
-      return 'reserved'
-    }
-  }
-  return { input, controller, grant, host, account, reservations }
+  return { input, controller, grant }
 }

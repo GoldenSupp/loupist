@@ -1,4 +1,4 @@
-import { macLocalBuild } from '../startup/mac-local-build'
+import { strictLocalProfile } from '../startup/desktop-runtime-policy'
 import { readIndexSnapshot } from '../orca-profiles/profile-index-reader'
 import { getOrcaProfileIndexPath } from '../orca-profiles/profile-storage-paths'
 // Connector tokens for the desktop's signed-in Orca account, fetched the way relay tokens are.
@@ -289,7 +289,7 @@ async function mintConnectorToken(
 }
 
 async function assertConnectorLink(userDataPath: string, session: OrcaCloudSession): Promise<void> {
-  if (!macLocalBuild) {
+  if (!strictLocalProfile()) {
     return
   }
   const { primary } = await readIndexSnapshot(getOrcaProfileIndexPath(userDataPath))

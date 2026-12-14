@@ -1,4 +1,4 @@
-import { macLocalBuild } from '../../../startup/mac-local-build'
+import { strictLocalProfile } from '../../../startup/desktop-runtime-policy'
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { getSystemCodexHomePath } from '../../../codex/configuration/homes/codex-home-paths'
@@ -83,7 +83,7 @@ export abstract class CodexRuntimeHomeAuthSync extends CodexRuntimeHomeLaunch {
         this.runtimeAuthMatchesSystemDefaultIdentity(runtimeAuth, mirroredSystemDefaultAuth)
       ) {
         // Read back runtime refreshes so the next sync cannot overwrite them with stale system tokens.
-        if (macLocalBuild) {
+        if (strictLocalProfile()) {
           return
         }
         this.writeSystemDefaultAuth(runtimeAuth)

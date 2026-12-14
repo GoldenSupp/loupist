@@ -1,5 +1,4 @@
 import { structuredAgentRuntimeMetadata } from '../../../../agent-session/installation/structured-agent-runtime-metadata'
-import { observeProjectCreation } from '../../../../../aie/portfolio/project-root-creation'
 import type { StructuredSessionSurface } from '../../../../agent-session/lifecycle/structured-agent-session-close'
 import {
   callerTabPerson,
@@ -162,10 +161,6 @@ async function resolveAndCommitStructuredAgentSessionCreate(
         ctx.callerScope,
         homeTabListOf(callerTabPerson(ctx.callerScope), workspaceId, ctx.runtime.bots.list())
       )
-    const recordOwner =
-      'worktree' in params && !params.forkFrom && !params.resumeFrom && selects
-        ? observeProjectCreation(ctx, prepared)
-        : null
     const created = await commitStructuredAgentSessionCreate({
       runtime: ctx.runtime,
       caller: callerFor(ctx),
@@ -180,7 +175,6 @@ async function resolveAndCommitStructuredAgentSessionCreate(
         ? { tabPlacement: params.tabPlacement }
         : {})
     })
-    recordOwner?.(created)
     if (!selects && created.ok && workspaceId && ctx.pairedDeviceId) {
       await pickForCaller(ctx, workspaceId, created.value.sessionId)
     }

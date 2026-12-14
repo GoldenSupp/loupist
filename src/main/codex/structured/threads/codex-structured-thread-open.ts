@@ -1,4 +1,3 @@
-import type { SetupRegistration } from '../../../aie/agent-setup/registration'
 import '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import { AgentSessionAcquisitionRefusal } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import {
@@ -101,7 +100,6 @@ export async function openCodexThread(
     model?: string
     threadConfig?: Record<string, unknown>
     commandEnv?: Record<string, string>
-    setupTools?: SetupRegistration['tools']
     developerInstructions?: string
     ephemeral?: boolean
     resumeEvidence?: CodexResumeEvidence
@@ -125,7 +123,6 @@ export async function openCodexThread(
         ...threadSettings,
         // Codex shows a server's form in Full Access only on a user thread.
         threadSource: 'user',
-        ...(launch.setupTools ? { dynamicTools: launch.setupTools } : {}),
         ...(launch.ephemeral ? { ephemeral: true } : {}),
         ...(launch.model ? { model: launch.model } : {}),
         // A resumed thread keeps the instructions it started with; Codex ignores new ones.

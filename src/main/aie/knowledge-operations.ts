@@ -2,7 +2,6 @@ import type { Access, Identity, KnowledgeHost } from './knowledge-boundary'
 import type { createKnowledgeHost } from './knowledge-host'
 import type { KnowledgeResolutionPolicy } from './knowledge-resolution'
 import type { KnowledgeSetupPort } from './knowledge-setup'
-import type { GraphAuthority } from './graph/reader'
 import type { WorldCommand, WorldResult } from './graph/world'
 import type { AuthorCommand, AuthorResult } from './world/operation'
 
@@ -20,7 +19,6 @@ export type Scope = { hostId: string; ownerKind: Identity['ownerKind']; projectI
 
 // One generation per authenticated route. Abort synchronously on any change, including re-grants.
 export type KnowledgeSession = {
-  graph?: GraphAuthority
   author?(value: AuthorCommand): boolean
   profileId: string
   identity: Identity

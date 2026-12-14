@@ -94,7 +94,7 @@ export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): voi
           id: 'unpaired-device-auth-failure',
           description: translate(
             'aie.pairing.repair',
-            'If this was your client, pair it again in Settings → Remote Orca Servers.'
+            'If this was your client, pair it again in Settings → Remote Loupist Servers.'
           ),
           // Why: main emits this recovery path once per session, so it must remain visible until acted on or dismissed.
           duration: Infinity,

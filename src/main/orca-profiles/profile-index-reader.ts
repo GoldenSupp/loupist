@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import type { OrcaProfileIndex } from '../../shared/orca-profiles/orca-profiles'
-import { macLocalBuild } from '../startup/mac-local-build'
+import { strictLocalProfile } from '../startup/desktop-runtime-policy'
 import { normalizeProfileIndex } from './profile-index-schema'
 
 export type IndexSnapshot = { primary: OrcaProfileIndex | null; index: OrcaProfileIndex | null }
@@ -8,7 +8,7 @@ export type IndexSnapshot = { primary: OrcaProfileIndex | null; index: OrcaProfi
 let observed: { path: string; copies?: string } | undefined
 
 export function observeProfileIndex(path?: string): void {
-  observed = macLocalBuild && path ? { path } : undefined
+  observed = strictLocalProfile() && path ? { path } : undefined
 }
 
 export function recordIndexWrite(path: string, index: OrcaProfileIndex, rotated: boolean): void {
@@ -33,9 +33,10 @@ export function checkProfileIndexCopies(
   allowDamaged = false
 ): IndexSnapshot {
   const primary = normalizeProfileIndex(copies[0])
-  const backup = macLocalBuild || !primary ? normalizeProfileIndex(copies[1]) : null
+  const strict = strictLocalProfile()
+  const backup = strict || !primary ? normalizeProfileIndex(copies[1]) : null
   const index = primary ?? backup
-  if (macLocalBuild) {
+  if (strict) {
     if (!allowDamaged && !index && copies.some((copy) => copy !== undefined)) {
       throw new Error(`Could not read active profile index ${path}`)
     }

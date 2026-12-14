@@ -126,10 +126,6 @@ export const CROSS_LOCALE_KEY_OVERRIDES = {
     ko: '커서',
     zh: '光标'
   },
-  'auto.components.onboarding.ThemeStep.ab2a583a97': {
-    ko: '커서',
-    zh: '光标'
-  },
   // Tailwind swatch labels: bare 天空 (the sky), 锌 and 空 (the metal, the sky) are not colors.
   'auto.components.sidebar.workspace.status.6437a8c253': {
     zh: '天蓝',

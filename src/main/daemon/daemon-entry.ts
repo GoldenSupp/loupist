@@ -1,4 +1,3 @@
-import '../startup/aie-launch-check'
 import '../memory/host-malloc-tunables-claim'
 import '../ipc/pty/host-env/inherited-orca-identity-claim'
 import { parseArgs } from './launch/daemon-command-arguments'

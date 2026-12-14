@@ -1,4 +1,4 @@
-import { macLocalBuild } from '../../../startup/mac-local-build'
+import { strictLocalProfile } from '../../../startup/desktop-runtime-policy'
 import { profileStateTableNames } from './profile-state-database-validation'
 import { profileStateMetaSql, assertProfileStateMetaFormat } from './profile-state-format'
 import type Database from '../../../sqlite/sync-database'
@@ -17,7 +17,7 @@ import {
 } from '../documents/profile-state-document-validation'
 
 export function readProfileStateRevision(db: Database.Database, checkRepair = false): number {
-  const tables = macLocalBuild || checkRepair ? profileStateTableNames(db) : undefined
+  const tables = strictLocalProfile() || checkRepair ? profileStateTableNames(db) : undefined
   const row = db.prepare(profileStateMetaSql(tables)).get(PROFILE_STATE_META_REVISION)
   assertProfileStateMetaFormat(row)
   if (!isRecord(row) || typeof row.value !== 'string') {

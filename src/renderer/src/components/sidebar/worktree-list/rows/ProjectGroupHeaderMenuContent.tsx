@@ -10,7 +10,6 @@ import {
   type ExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
 import { getFolderProjectGroupRefreshHandler } from './project-group-folder-refresh'
-import { ProjectFolderMenu } from './ProjectFolderMenu'
 import { stopRepoHeaderMenuEvent } from './header-event-guards'
 
 export function ProjectGroupHeaderMenuContent({
@@ -77,13 +76,6 @@ export function ProjectGroupHeaderMenuContent({
       onClick={stopRepoHeaderMenuEvent}
       onKeyDown={stopRepoHeaderMenuEvent}
     >
-      {projectGroup?.parentPath &&
-      !projectGroup.connectionId &&
-      (!hostId || hostId === LOCAL_EXECUTION_HOST_ID) &&
-      (!projectGroup.executionHostId ||
-        projectGroup.executionHostId === LOCAL_EXECUTION_HOST_ID) ? (
-        <ProjectFolderMenu groupId={projectGroup.id} />
-      ) : null}
       {canUpgradeToMultiRepo ? (
         <DropdownMenuItem onSelect={handleUpgrade}>
           <Layers className="size-3.5" />

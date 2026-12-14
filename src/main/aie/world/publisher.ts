@@ -2,10 +2,9 @@ import { isDeepStrictEqual as same } from 'node:util'
 import type { BrowserWindow } from 'electron'
 import type { WorldRevision } from '../../../shared/world-editor'
 import { key, requireThat } from '../contract'
-import { connectReviewedGraphs, type WorldContext } from '../desktop-knowledge-graph'
-import { desktopKnowledgeSignal, runDesktopKnowledge } from '../../loupist/lifetime'
-import { createPublicationJournal, freeze, type Reviewed } from '../graph/publication'
-import type { GraphAuthority } from '../graph/reader'
+import type { WorldContext } from '../desktop-knowledge-graph'
+import { runDesktopKnowledge } from '../../loupist/lifetime'
+import { freeze } from '../graph/publication'
 import type { KnowledgeSession, Scope } from '../knowledge-operations'
 import type { AuthorCommand } from './operation'
 import { confirmWorld } from './consent'
@@ -174,70 +173,4 @@ export function editWorld(
       }
     }
   })
-}
-
-async function resolve(context: WorldContext): Promise<GraphAuthority | undefined> {
-  const { scope, profileId, identity, check } = context
-  const signal = AbortSignal.any([
-    context.signal,
-    visibility[scope.view].signal,
-    configuration.signal
-  ])
-  const { publication, verified } = await runDesktopKnowledge(() =>
-    authorized(context, { scope, purpose: 'graph' }, signal)
-  )
-  if (!publication || !verified) {
-    return
-  }
-  const { scopeEpoch, configRevision, sequence } = verified
-  const head = freeze({
-    identity,
-    scopeEpoch,
-    configRevision,
-    publication: sequence,
-    authority: sequence
-  })
-  const expected = freeze(publication)
-  function current() {
-    signal.throwIfAborted()
-    check()
-    return {
-      profileId,
-      scope,
-      head,
-      ...(expected.lens
-        ? { lens: expected.lens.input.head, lensGeneration: expected.lens.generation }
-        : {}),
-      enrolled: true,
-      canRead: true,
-      canResolve: true
-    }
-  }
-  function allows(candidate: Reviewed) {
-    const grant = current()
-    return (
-      same(grant.scope, candidate.scope) &&
-      profileId === candidate.profileId &&
-      same(candidate.head, grant.head) &&
-      same(candidate, expected) &&
-      (scope.view === 'lens' ? !!candidate.lens : !candidate.lens) &&
-      candidate.query.seeds.length > 0 &&
-      candidate.citations.every(
-        ({ value }) =>
-          !value || value.evidence.kind === (scope.view === 'lens' ? 'userDecimal' : 'passage')
-      ) &&
-      [...candidate.nodes, ...candidate.edges].every(
-        ({ value }) => !value || value.author === identity.principal.viewerId
-      )
-    )
-  }
-  const journal = createPublicationJournal(allows)
-  journal.publish(expected)
-  signal.throwIfAborted()
-  signal.addEventListener('abort', journal.withdraw, { once: true })
-  return { signal, publication: journal.current, current, allows }
-}
-
-export function installWorldPublisher() {
-  connectReviewedGraphs({ signal: desktopKnowledgeSignal, resolve })
 }

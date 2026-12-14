@@ -58,7 +58,10 @@ function handler(action: string): CommandHandler {
         ? workspace
         : `id:${workspace}`
       : await resolveCurrentWorktreeSelector(cwd, client)
-    const objectId = flag('object') ?? 'LUMA'
+    const objectId = flag('object') ?? (action === 'list' ? 'list' : undefined)
+    if (!objectId) {
+      invalid('Specify --object <symbol>')
+    }
     const send = async (command: unknown) => {
       const parsed = ChartParams.safeParse({ selector, objectId, command })
       if (!parsed.success) {

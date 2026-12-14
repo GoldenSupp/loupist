@@ -2,7 +2,6 @@ import type { ChartResult, ChartNotice } from './chart'
 import type { ChartRequest } from './rpc-contract/chart-params'
 import type { CatalogAsset } from './asset-catalog'
 import type { AssetSelection } from './asset-selection'
-import type { PortfolioTarget } from './portfolio/desktop'
 
 export type ObjectRef<K extends 'chart' | 'watchlist' = 'watchlist'> = { kind: K; id: string }
 export type WatchChange = {
@@ -11,7 +10,7 @@ export type WatchChange = {
   revision: number
   requestId: string
 }
-export type WatchTarget = PortfolioTarget | { workspace: string }
+export type WatchTarget = { workspace: string }
 
 export type AssetFields = { name: string; market: string; currency: string }
 export type AssetMatch = { candidate: CatalogAsset; token: string; stale: boolean }

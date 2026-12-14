@@ -60,8 +60,8 @@ export const KO_VALUE_OVERRIDES = {
   'Pull requests, issues, and checks via the': 'PR, 이슈, 체크를 지원하는',
   'Merge requests, issues, todos, and pipelines via the':
     '다음을 통해 MR, 이슈, 할 일, 파이프라인을 병합합니다.',
-  'Orca uses the GitHub CLI (gh) to show pull requests, issues, and checks.':
-    'Orca는 GitHub CLI(gh)를 사용하여 PR, 이슈 및 체크를 표시합니다.',
+  'Loupist uses the GitHub CLI (gh) to show pull requests, issues, and checks.':
+    'Loupist는 GitHub CLI(gh)를 사용하여 PR, 이슈 및 체크를 표시합니다.',
   'Shared hook and issue-automation defaults are defined in the repo and available to everyone who uses it.':
     '공유 후크 및 이슈 자동화 기본값은 저장소에 정의되어 있으며 이를 사용하는 모든 사람이 사용할 수 있습니다.',
   DRAFT_ISSUE: 'DRAFT_ISSUE',

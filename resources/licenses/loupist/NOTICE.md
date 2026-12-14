@@ -32,9 +32,4 @@ that content under MIT. Respect the rights in underlying works and follow the ap
 terms and attribution requirements for external data. The application's MIT license grants
 no rights to third-party data.
 
-The offline asset catalog includes records from [OpenFIGI (Bloomberg), v3 mapping](https://api.openfigi.com/v3/mapping).
-Keep this attribution with the seed. [OpenFIGI's terms](https://www.openfigi.com/docs/terms-of-service)
-permit redistribution of FIGI identifiers. The seed also includes names, tickers and other fields.
-The source archive provides no redistribution clearance for the seed as a whole. Review provider
-terms and required notices before publishing the seed or distributing it more widely.
-See `config/scripts/development/asset-catalog/README.md` in the source tree.
+Runtime asset lookup queries [OpenFIGI (Bloomberg), v3 mapping](https://api.openfigi.com/v3/mapping); no bundled asset seed is included. Review [OpenFIGI's terms](https://www.openfigi.com/docs/terms-of-service) and required notices before publishing cached metadata or distributing it more widely.

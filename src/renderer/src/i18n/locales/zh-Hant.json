@@ -9017,8 +9017,7 @@
           "4e8f5710d3": "無法重新啟動 Orca。",
           "5161eef55d": "正在重新啟動 Orca…",
           "f8a2c91d4e": "里程碑",
-          "b7e4d2a19c": "入門引導",
-          "c4f8e1b72a": "X"
+          "b7e4d2a19c": "入門引導"
         },
         "SidebarToolbar": {
           "87d0064026": "工作區看板已移到底部列",
@@ -9094,7 +9093,7 @@
           "65a9820bd1": "代理程式狀態",
           "219ebf1961": "分支名稱",
           "folderPathIdentity": "分支 / 資料夾路徑",
-          "cli": "Orca CLI",
+          "cli": "Loupist CLI",
           "optionsActiveFilters_other": "工作區選項（{{count}} 個篩選條件已啟用）",
           "optionsFilterCount_other": "工作區選項（{{count}} 個篩選條件）",
           "folderPathOnly": "資料夾路徑",
@@ -18286,51 +18285,10 @@
         },
         "OnboardingFlow": {
           "1b5e182e9f": "歡迎使用 Loupist",
-          "adaa0aa627": "前往入門步驟 {{value0}}：{{value1}}",
-          "277ba45540": "Loupist 入門引導",
-          "97c42cda00": "安裝 GitHub CLI 以：",
-          "ae3b00ca82": "設定 GitHub 任務",
-          "ff92d15436": "Loupist 會在代理程式完成工作或需要協助時發出通知。",
-          "b054332836": "設定通知",
-          "f396db9f20": "讓這裡有家的感覺",
-          "198b148b3c": "選擇預設代理程式",
-          "windowsTerminalTitle": "設定 Windows 終端機預設值",
-          "windowsTerminalSubtitle": "為新窗格選擇預設 Shell，以及終端機中右鍵按一下的行為。",
-          "stepOfTotal": "{{current}} / {{total}}"
-        },
-        "OnboardingFooter": {
-          "ba58547306": "返回",
-          "111d3f8d92": "稍後設定"
+          "277ba45540": "Loupist 入門引導"
         },
         "OnboardingInlineCommandTerminal": {
           "4123609efd": "啟動終端機..."
-        },
-        "OnboardingSkipConfirmationDialog": {
-          "9f47f345a4": "不會花很長時間的！",
-          "e4726b2d50": "跳過入門引導？"
-        },
-        "ThemeStep": {
-          "a4b254779d": "macOS Option 鍵",
-          "6c51398942": "滑鼠",
-          "b3a99a2d29": "視窗",
-          "86c0f1caa2": "內距",
-          "06a24f4f2d": "顏色",
-          "c021e9dddd": "主題配色",
-          "ab2a583a97": "游標",
-          "cc1858e19e": "字型",
-          "248c812283": "匯入",
-          "7ee9234e54": "已偵測 Ghostty 設定檔。",
-          "78b6386140": "已從 Ghostty 匯入。",
-          "2c3aa538f8": "正在尋找 Ghostty 設定檔…",
-          "ad192706e6": "淺色",
-          "fa7b673ea9": "深色",
-          "827ea7b4a2": "系統",
-          "699ddf83c2": "無法匯入 Ghostty 設定",
-          "16a9f0446a": "找不到要匯入的 Ghostty 設定",
-          "ad19e5c916": "匯入中…",
-          "906c4373fe": "設定",
-          "moreTerminalOptions": "更多終端機選項（包括字型、游標和配色）位於 <settings>設定 → 終端機</settings>",
-          "8ca01945f2": "分隔線"
         },
         "use": {
           "onboarding": {
@@ -18338,32 +18296,6 @@
               "52acfbef51": "無法儲存進度"
             }
           }
-        },
-        "WindowsTerminalStep": {
-          "powerShell": "PowerShell",
-          "powerShellPwsh": "在可用時使用 PowerShell 7+，否則改用 Windows PowerShell。",
-          "powerShellInbox": "使用每個受支援的 Windows 安裝中都提供的 Windows PowerShell。",
-          "commandPrompt": "命令提示字元",
-          "commandPromptDescription": "以經典 cmd.exe 行為開啟新的終端機窗格。",
-          "gitBash": "Git Bash",
-          "gitBashDescription": "使用 Git for Windows 的 bash.exe 進行 Unix 風格的 shell 工作流程。",
-          "gitBashUnavailable": "已選擇，但此電腦未偵測到 Git Bash。",
-          "wsl": "WSL",
-          "wslDescription": "在 Windows Subsystem for Linux 的預設環境中啟動新的終端機窗格。",
-          "wslUnavailable": "已選擇，但此電腦未偵測到 WSL。",
-          "rightClickPaste": "右鍵按一下時貼上",
-          "rightClickPasteDescription": "右鍵按一下會貼上剪貼簿內容。Ctrl+右鍵按一下會開啟快顯選單。",
-          "rightClickMenu": "開啟快顯選單",
-          "rightClickMenuDescription": "右鍵按一下會開啟終端機選單。可透過選單或鍵盤貼上。",
-          "loading": "正在載入終端機設定...",
-          "defaultShell": "預設 Shell",
-          "defaultShellDescription": "選擇 Orca 在新的 Windows 終端機窗格中開啟的 shell。",
-          "wslDistribution": "WSL 發行版",
-          "wslDistributionDescription": "使用 Windows 預設發行版，或選擇一個已安裝的特定發行版。",
-          "loadingDistros": "正在載入發行版",
-          "windowsDefault": "Windows 預設值",
-          "rightClickBehavior": "右鍵按一下行為",
-          "rightClickBehaviorDescription": "選擇符合你在 Windows 上使用習慣的終端機滑鼠行為。"
         },
         "mac": {
           "notification": {
@@ -22579,62 +22511,6 @@
   },
   "components": {
     "onboarding": {
-      "flow": {
-        "stepTooltip": {
-          "agent": "預設代理程式",
-          "theme": "外觀",
-          "windowsTerminal": "Windows 終端機",
-          "notifications": "通知",
-          "integrations": "整合",
-          "agentSurface": "聊天或終端機"
-        },
-        "actions": {
-          "continue": "繼續",
-          "openingAddProject": "正在開啟「新增專案」…"
-        },
-        "agentSurface": {
-          "title": "你想如何與代理程式協作？",
-          "pickWhereAgentsOpen": "選擇新代理程式要在哪裡開啟。"
-        },
-        "agentChat": {
-          "subtitle": "選擇一個聊天介面代理程式。不支援聊天的代理程式會改在終端機中開啟。"
-        },
-        "agentTerminal": {
-          "subtitle": "Loupist 支援所有 CLI 代理程式。選擇你最常用的那一個。"
-        }
-      },
-      "skipConfirmation": {
-        "skip": "跳過",
-        "keepGoing": "不，繼續"
-      },
-      "theme": {
-        "hints": {
-          "system": "與作業系統一致",
-          "dark": "柔和護眼",
-          "light": "明亮清晰"
-        },
-        "looks": {
-          "activeNow": "目前",
-          "browsePlugins": "瀏覽外掛程式",
-          "browseThemePlugins": "瀏覽主題外掛程式",
-          "colorMode": "色彩模式",
-          "darkLook": "深色外觀",
-          "darkLooks": "深色外觀",
-          "lightLook": "淺色外觀",
-          "lightLooks": "淺色外觀",
-          "moreThemes": "更多主題",
-          "next": "更多外觀",
-          "pluginsHint": "更多主題以外掛程式形式提供。",
-          "previous": "上一組外觀",
-          "showsWhenDark": "系統為深色時顯示",
-          "showsWhenLight": "系統為淺色時顯示",
-          "slotLabel": "要編輯的外觀",
-          "sourceBuiltIn": "內建",
-          "sourceCommunity": "終端機調色盤",
-          "themes": "主題"
-        },
-        "changeAnyTime": "隨時可在「設定」中變更。"
-      },
       "integrations": {
         "capabilities": {
           "startWorkspaceFromIssue": "從任何 GitHub 議題或 PR 建立工作區，並預先填入標題與上下文",
@@ -22672,24 +22548,7 @@
       },
       "agentSurface": {
         "chat": {
-          "shortLabel": "聊天",
-          "shortDescription": "格式化訊息與差異",
-          "label": "聊天介面",
-          "description": "代理程式在聊天中回覆，並呈現格式化的訊息和差異。",
-          "recommended": "推薦",
-          "terminalFallback": "不支援聊天的代理程式會改用終端機。",
-          "noneDetected": "偵測到的代理程式都無法在聊天介面中使用。"
-        },
-        "terminal": {
-          "shortDescription": "各個代理程式的 CLI",
-          "label": "終端機",
-          "description": "各代理程式自己的 CLI，與原版完全相同。支援所有 CLI 代理程式。"
-        },
-        "switchNote": "這不是永久的選擇。隨時可在<em>設定 → 聊天介面</em>中切換。",
-        "preview": {
-          "userMessage": "為 fetchUser 加入重試",
-          "agentMessage": "失敗的要求現在最多會重試 3 次。",
-          "composerPlaceholder": "提出後續問題…"
+          "label": "聊天介面"
         }
       },
       "launchDemo": {

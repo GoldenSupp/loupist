@@ -36,16 +36,16 @@
     {
       "name": "loupist-assets",
       "sourcePath": "skills/loupist-assets",
-      "packageDigest": "a492258a4542c8456b6f4fb2f91aafa6fae4a8a5471b617754e03119de63cb18",
+      "packageDigest": "95cf943049fbdc3bd1cc5ea011d3e0a6cfc49130a5d3546e20b76ff3c7df6199",
       "files": [
         {
           "path": "SKILL.md",
           "size": 338,
           "executable": false,
           "classification": "text",
-          "exactSha256": "8aa79a9b61b093d71d1c587169c308926fb36e70bb105b5a7f381baa4c5e7837",
-          "textNormalizedSha256": "8aa79a9b61b093d71d1c587169c308926fb36e70bb105b5a7f381baa4c5e7837",
-          "identitySha256": "8aa79a9b61b093d71d1c587169c308926fb36e70bb105b5a7f381baa4c5e7837"
+          "exactSha256": "73b547e46062e05d5191a283778c4afeaca4f99f8d0ac1e4ca44d599c02e0347",
+          "textNormalizedSha256": "73b547e46062e05d5191a283778c4afeaca4f99f8d0ac1e4ca44d599c02e0347",
+          "identitySha256": "73b547e46062e05d5191a283778c4afeaca4f99f8d0ac1e4ca44d599c02e0347"
         }
       ]
     },
@@ -270,22 +270,6 @@
           "exactSha256": "ad72e958a78e678380c04bc37d7acfb90db71e5db2266e4f2370e2a1a71a9079",
           "textNormalizedSha256": "ad72e958a78e678380c04bc37d7acfb90db71e5db2266e4f2370e2a1a71a9079",
           "identitySha256": "ad72e958a78e678380c04bc37d7acfb90db71e5db2266e4f2370e2a1a71a9079"
-        }
-      ]
-    },
-    {
-      "name": "loupist-setup",
-      "sourcePath": "skills/loupist-setup",
-      "packageDigest": "93924fc3032b76858f4f6e6e688d22958f94291b7e6d170eb67ae9a3cfb0f22e",
-      "files": [
-        {
-          "path": "SKILL.md",
-          "size": 603,
-          "executable": false,
-          "classification": "text",
-          "exactSha256": "c979e03b850836f07cf43f89c0eba1fee987e30baff9ef1ddcca27c97588bc23",
-          "textNormalizedSha256": "c979e03b850836f07cf43f89c0eba1fee987e30baff9ef1ddcca27c97588bc23",
-          "identitySha256": "c979e03b850836f07cf43f89c0eba1fee987e30baff9ef1ddcca27c97588bc23"
         }
       ]
     },

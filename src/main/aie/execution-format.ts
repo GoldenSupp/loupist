@@ -1,9 +1,22 @@
+import { z } from 'zod'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { time } from '../../shared/rpc-contract/aie-execution-params'
 import type Database from '../sqlite/sync-database'
 import { verifyStages } from './knowledge-receipts'
 import { verifyResolutions } from './knowledge-resolution'
 import type { Run } from './receipts'
 import { checkFormat, initializeFormat } from './sqlite-format'
-import { ruleState } from './triggers'
+
+const ruleState = lazyZodSchema(() =>
+  z.strictObject({
+    seq: time,
+    at: time,
+    armed: z.boolean(),
+    since: time.optional(),
+    blocked: z.boolean(),
+    until: time
+  })
+)
 
 const core = {
   runs: `CREATE TABLE runs(

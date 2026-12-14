@@ -85,7 +85,6 @@ export function registerRepoHandlers(
   ipcMain.removeHandler('folderWorkspaces:list')
   ipcMain.removeHandler('folderWorkspaces:get')
   ipcMain.removeHandler('folderWorkspaces:create')
-  ipcMain.removeHandler('folderWorkspaces:createForProject')
   ipcMain.removeHandler('folderWorkspaces:update')
   ipcMain.removeHandler('folderWorkspaces:delete')
   ipcMain.removeHandler('folderWorkspaces:getPathStatus')

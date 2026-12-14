@@ -1,6 +1,5 @@
 import { app } from 'electron'
 import { registerAppHandlers } from '../app'
-import { registerPortfolioHandlers } from '../portfolio'
 import { registerBunAotRuntimeHandlers } from '../bun-aot-runtime'
 import { registerWslDistroUnregisteredHandler } from '../wsl/wsl-distro-unregistered-handler'
 import { canCreateWslHostService } from '../wsl/wsl-host-service-availability'
@@ -176,14 +175,13 @@ export async function registerCoreHandlers(
     registerBrowserHandlers(store)
     registerSessionHandlers(store, runtime)
     registerUIHandlers(store, { isDashboardPopoutRenderer })
-    registerPortfolioHandlers(store, runtime, orcaAccount)
     registerLazyEmulatorHandlers((id) => runtime.getEmulatorBridge()?.getIosVideoStreamUrl(id))
     registerLazyWorkspacePortHandlers(store)
     registerFilesystemHandlers(store, commitMessageAgentEnv, (path) =>
       runtime.beforeEditorSave(path)
     )
     registerFilesystemWatcherHandlers()
-    registerRuntimeHandlers(runtime, { store, account: orcaAccount })
+    registerRuntimeHandlers(runtime)
     const hostsReady = registerRuntimeHostHandlers(
       store,
       () => runtime.getConnectorCloud()?.knownAccount() ?? null,

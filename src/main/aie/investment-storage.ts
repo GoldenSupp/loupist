@@ -1,4 +1,3 @@
-import type { PortfolioTarget } from '../../shared/portfolio/desktop'
 import { key, requireThat } from './contract'
 import type { GraphDestination } from './graph/desktop'
 
@@ -8,7 +7,7 @@ type Generation = { id: string; createdAt: number }
 export function watchlistScope(
   installation: string,
   profile: Generation,
-  kind: PortfolioTarget['kind'],
+  kind: 'project' | 'bot',
   owner: Generation
 ) {
   requireThat(

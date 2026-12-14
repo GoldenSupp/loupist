@@ -1,4 +1,4 @@
-import { macLocalBuild } from '../../../startup/mac-local-build'
+import { strictLocalProfile } from '../../../startup/desktop-runtime-policy'
 import { mkdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { observeAgentStateFile } from '../codex-path-observation'
@@ -233,7 +233,7 @@ function promoteCodexRuntimeSettingsToSystemUnsafe(
         ).length === 0))
   const clean = nothingToWrite && conflicts.size === 0 && runtimeValuesToPreserve.size === 0
   const pending = { conflicts, runtimeValuesToPreserve, mirroredMcpServers, mirroredMcpServerRoot }
-  if (macLocalBuild) {
+  if (strictLocalProfile()) {
     // Keep edits in the Loupist mirror without publishing them to the user's Codex config.
     for (const [key, runtime] of updates) {
       conflicts.set(key, { runtime, system: baseline?.settings.get(key) ?? null })

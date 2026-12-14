@@ -3,7 +3,7 @@ import {
   type OrcaProfileIndex,
   type OrcaProfileSummary
 } from '../../shared/orca-profiles/orca-profiles'
-import { macLocalBuild } from '../startup/mac-local-build'
+import { strictLocalProfile } from '../startup/desktop-runtime-policy'
 import { ProfileStateDatabaseOpenError } from '../persistence/profile-state/database/profile-state-database-errors'
 import { sliceAtCodeUnitLimit } from '../../shared/text/surrogate-safe-text-slice'
 
@@ -36,7 +36,7 @@ function isProfileSummary(value: unknown): value is OrcaProfileSummary {
 }
 
 export function supportsProfileIndexVersion(raw: unknown): boolean {
-  if (!macLocalBuild || !isObject(raw) || !('schemaVersion' in raw)) {
+  if (!strictLocalProfile() || !isObject(raw) || !('schemaVersion' in raw)) {
     return true
   }
   const version = raw.schemaVersion

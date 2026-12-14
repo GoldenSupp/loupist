@@ -17,6 +17,7 @@ import {
   type PortfolioRequest
 } from '../../shared/rpc-contract/loupist-params'
 import type { Domain, Access as GrantStatus } from '../../shared/loupist/bridge'
+import { ownDesktopAssets } from './lifetime'
 import { registerDesktopAssets } from '../aie/desktop-assets'
 import { key, requireThat } from '../aie/contract'
 import { workspaceKnowledgeClient } from '../aie/desktop-knowledge-graph'
@@ -35,7 +36,12 @@ import { desktopLens, bindLens } from './desktop-lens'
 export async function registerLoupist(state: typeof mainProcessState) {
   const { registerDesktopKnowledge } = await import('../aie/desktop-knowledge')
   await registerDesktopKnowledge(state)
-  registerDesktopAssets(state, (current, trusted) => bind(state, current, trusted))
+  const assets = registerDesktopAssets(state)
+  if (!assets) {
+    return
+  }
+  const retire = bind(state, assets.current, assets.trusted)
+  ownDesktopAssets(() => assets.close().then(retire))
 }
 function bind(
   state: typeof mainProcessState,
@@ -243,8 +249,7 @@ function bind(
     }
     if (!target) {
       requireThat(event, 'approval_required')
-      target = room(a)
-      rooms.set(a.scope, target)
+      rooms.set(a.scope, (target = room(a)))
     }
     return { a, target }
   }
@@ -273,9 +278,7 @@ function bind(
   function reset() {
     lifetime.abort()
     programs.reset()
-    for (const target of rooms.values()) {
-      target.close()
-    }
+    rooms.forEach((target) => target.close())
     rooms.clear()
     lifetime = new AbortController()
   }
@@ -285,9 +288,7 @@ function bind(
     signOut()
     reset()
     remove()
-    for (const key of ['control', 'portfolio', 'knowledge']) {
-      ipcMain.removeHandler(`loupist:${key}`)
-    }
+    ;['control', 'portfolio', 'knowledge'].forEach((k) => ipcMain.removeHandler(`loupist:${k}`))
     try {
       await programs.retire()
     } finally {

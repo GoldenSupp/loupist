@@ -128,11 +128,11 @@ export function zoomAtPoint(
   }
 }
 
-export function computeWorldLod(zoom: number, edgeCount: number): WorldLod {
+export function computeWorldLod(zoom: number, _edgeCount = 0): WorldLod {
   return {
     showCardMeta: zoom >= 0.5,
     showSubLabels: zoom >= 0.6,
-    showAllEdgeLabels: zoom >= 0.85 && edgeCount <= 28,
+    showAllEdgeLabels: false,
     showGrid: zoom >= 0.45
   }
 }

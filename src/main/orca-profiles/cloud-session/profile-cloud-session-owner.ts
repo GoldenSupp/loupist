@@ -1,4 +1,4 @@
-import { macLocalBuild } from '../../startup/mac-local-build'
+import { strictLocalProfile } from '../../startup/desktop-runtime-policy'
 import type {
   OrcaCloudCapabilities,
   OrcaCloudOrgSummary,
@@ -239,8 +239,9 @@ function commitServerReply(
   if (owner.generation !== ticket.generation || current.status !== 'found' || linkMoved) {
     return null
   }
-  const list = macLocalBuild || !reply.cloud ? getOrcaProfileListState(userDataPath) : null
-  if (macLocalBuild && list) {
+  const strict = strictLocalProfile()
+  const list = strict || !reply.cloud ? getOrcaProfileListState(userDataPath) : null
+  if (strict && list) {
     const linked = list.profiles.find((profile) => profile.id === profileId)?.cloud
     if (
       list.activeProfileId !== profileId ||

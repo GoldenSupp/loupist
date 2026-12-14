@@ -15,7 +15,6 @@ const REPO_ROOT = path.resolve(SCRIPT_DIR, '../../..', '..')
 
 const CANONICAL_GUIDE_NAMES = [
   'aie-execution',
-  'aie-setup',
   'loupist-obsidian',
   'loupist-assets',
   'loupist-chart',
@@ -71,7 +70,6 @@ function guideCopy(markdown) {
 // Migration is one-way: old fat installs need new stubs to converge, so only add STUB_TOPICS; bodies live in skill-stubs/<topic>.md.
 const STUB_TOPICS = [
   'aie-execution',
-  'aie-setup',
   'loupist-obsidian',
   'loupist-assets',
   'loupist-chart',

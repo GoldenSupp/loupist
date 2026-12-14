@@ -2,7 +2,7 @@ import { knowledgeHub } from '../knowledge/hub'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { unlinkSync } from 'node:fs'
-import { mkdtemp, mkdir, realpath, rm, symlink, writeFile, readFile } from 'node:fs/promises'
+import { mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, toNamespacedPath } from 'node:path'
 import { Worker } from 'node:worker_threads'
@@ -27,8 +27,6 @@ import {
   PortfolioParams,
   portfolioFrame
 } from '../../../shared/rpc-contract/loupist-params'
-import { runSaved } from '../../aie/portfolio/saved-store'
-import { readSettings, changeSettings } from '../../aie/view-settings/store'
 
 let root: string
 const live = () => true
@@ -624,26 +622,6 @@ it('imports a WAL chart with its live tail, exact citation and private records o
       },
       'agent'
     )
-    const legacy = join(directory, 'aie-portfolios')
-    await mkdir(legacy, { mode: 0o700 })
-    const file = join(legacy, `${scope}.json`)
-    const prior = {
-      version: 1,
-      scope,
-      revision: 1,
-      changedUs: 55,
-      rows: [
-        {
-          positionId: randomUUID(),
-          quantity: '2.50',
-          name: 'A',
-          unit: 'shares',
-          revision: 1,
-          observedUs: 55
-        }
-      ]
-    }
-    await writeFile(file, JSON.stringify(prior), { mode: 0o600 })
     const storage = open(directory)
     const result = await storage.chart(
       scope,
@@ -656,30 +634,12 @@ it('imports a WAL chart with its live tail, exact citation and private records o
       bars: [{ close: 7 }],
       selection: { bars: [{ close: 1 }] }
     })
-    expect(await runSaved(directory, { scope }, live)).toEqual(prior)
-    expect(await readFile(file, 'utf8')).toBe(JSON.stringify(prior))
-    const owner = {
-      directory,
-      profileId: 'profile',
-      profileCreatedAt: 1,
-      id: 'project',
-      createdAt: 2,
-      kind: 'project' as const
-    }
-    const off = { label: '', enabled: false }
-    await changeSettings(
-      owner,
-      { op: 'save', base: 0, design: { mode: 'off', world: off, lens: off, custom: off } },
-      () => {}
-    )
     const record = { family: 'journal' as const, scope }
     await storage.write(record, 0, Buffer.from('previous'), live)
     await expect(storage.write(record, 0, Buffer.from('replay'), live)).rejects.toThrow('conflict')
     await retireStorage(directory)
     const next = open(directory)
     expect((await next.read(record, live)).body?.toString()).toBe('previous')
-    expect(await readSettings(owner)).toMatchObject({ revision: 1, current: { mode: 'off' } })
-    expect(await runSaved(directory, { scope }, live)).toEqual(prior)
   } finally {
     chart.close()
     await retireStorage(directory)

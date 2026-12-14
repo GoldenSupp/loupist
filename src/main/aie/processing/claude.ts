@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import { loadClaudeAgentSdk } from '../../claude/claude-agent-sdk-loader'
 import { createClaudeCodeProcessSpawn } from '../../claude/child-process/claude-agent-sdk-process-spawn'
 import { claudeReadOnlyOptions } from '../../claude/claude-structured-read-only-options'
-import { requireThat } from '../../aie/contract'
-import type { Execution } from '../../aie/processing/processor'
+import { requireThat } from '../contract'
+import type { Execution } from './processor'
 
 export async function executeClaude(
   command: string,

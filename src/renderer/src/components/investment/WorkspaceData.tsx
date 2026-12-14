@@ -167,7 +167,7 @@ export function AccessControls({
           >
             {access.running
               ? t('investment.sync.stop', 'Stop script')
-              : t('investment.sync.start', 'Preview sync script')}
+              : t('investment.sync.start', 'Run sync script')}
           </Button>
         )}
         {access?.running && sync && (

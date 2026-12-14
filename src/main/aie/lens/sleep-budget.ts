@@ -14,7 +14,7 @@ const ledger = lazyZodSchema(() =>
 )
 const record = { family: 'sleep_budget_ledger', scope: 'profile' } as const
 
-export function permitsSleep(dailyAllocation: number, runs: { units: number }[], maxCost: number) {
+function permitsSleep(dailyAllocation: number, runs: { units: number }[], maxCost: number) {
   if (
     ![dailyAllocation, maxCost, ...runs.map((r) => r.units)].every(
       (n) => Number.isSafeInteger(n) && n >= 0

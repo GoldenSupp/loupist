@@ -1,4 +1,4 @@
-import { macLocalBuild } from '../../../startup/mac-local-build'
+import { strictLocalProfile } from '../../../startup/desktop-runtime-policy'
 import { PROFILE_STATE_AUTOMATION_RUNS_META_TABLE } from '../automation-runs/profile-state-automation-runs-model'
 import { ProfileStateDatabaseOpenError } from './profile-state-database-errors'
 import {
@@ -15,7 +15,7 @@ function newerFormat(): never {
 }
 
 export function assertSupportedDomainVersion(version: number): void {
-  if (macLocalBuild && version > PROFILE_STATE_DOCUMENT_VERSION) {
+  if (strictLocalProfile() && version > PROFILE_STATE_DOCUMENT_VERSION) {
     newerFormat()
   }
 }
@@ -23,7 +23,7 @@ export function assertSupportedDomainVersion(version: number): void {
 // Return the format verdict in the same snapshot as the identity or revision, even without a meta row.
 export function profileStateMetaSql(tables?: ReadonlySet<string>): string {
   const metadata = 'SELECT value FROM profile_state_meta WHERE key = ?'
-  if (!macLocalBuild || !tables) {
+  if (!strictLocalProfile() || !tables) {
     return metadata
   }
   const domains = [
@@ -48,7 +48,7 @@ export function profileStateMetaSql(tables?: ReadonlySet<string>): string {
 }
 
 export function assertProfileStateMetaFormat(row: unknown): void {
-  if (!macLocalBuild) {
+  if (!strictLocalProfile()) {
     return
   }
   const format = row && typeof row === 'object' && 'format' in row ? row.format : undefined

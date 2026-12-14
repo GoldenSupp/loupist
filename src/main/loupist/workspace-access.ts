@@ -3,7 +3,6 @@ import { key, requireThat } from '../aie/contract'
 import { watchlistScope } from '../aie/investment-storage'
 import { resolveWatchOwner } from '../aie/watchlist-owner'
 import { workspaceKnowledgeClient, type WorldContext } from '../aie/desktop-knowledge-graph'
-import { observeView } from '../aie/view-settings/store'
 import { configurationLifetime } from '../aie/world/publisher'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
 import { readStoreInstallationId } from '../runtime/hosts/platform-probe/host-descriptor'
@@ -86,22 +85,6 @@ export async function workspaceAccess(
   }
 }
 
-export function observeWorkspaceView(access: Access, view: 'world' | 'lens', stop: () => void) {
-  const { profile, owner, directory } = access
-  return observeView(
-    {
-      directory,
-      profileId: profile.id,
-      profileCreatedAt: profile.createdAt,
-      kind: 'project',
-      id: owner.id,
-      createdAt: owner.createdAt
-    },
-    view,
-    stop
-  )
-}
-
 export function desktopReader(access: Access, signal: AbortSignal) {
   const { profile, owner, workspace, instance, installation } = access
   const sessionId = key('knowledge.desktop', access.scope)
@@ -122,7 +105,6 @@ export function desktopReader(access: Access, signal: AbortSignal) {
         'denied'
       )
     check()
-    const dispose = await observeWorkspaceView(access, view, () => stop.abort())
     try {
       check()
       const context: WorldContext = {
@@ -160,7 +142,6 @@ export function desktopReader(access: Access, signal: AbortSignal) {
       return result
     } finally {
       stop.abort()
-      dispose()
     }
   }
 }

@@ -1,4 +1,3 @@
-import '../../../../src/main/startup/aie-launch-check'
 import process from 'node:process'
 import {
   isOrcaInternalChildName,

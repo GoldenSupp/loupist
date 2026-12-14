@@ -1,5 +1,4 @@
 import type { Perspective } from './lens-perspective'
-import type { PortfolioTarget } from './portfolio/desktop'
 
 export const WORLD_SOURCE_BYTES = 1024
 export const WORLD_LABEL_BYTES = 96
@@ -45,18 +44,3 @@ export type WorldEdit =
       available: boolean
     })
   | { op: 'remove'; requestId: string; revisionId: string }
-
-export type WorldEditorRequest = { target: PortfolioTarget; view?: 'world' | 'lens' } & (
-  | { op: 'open' | 'close' }
-  | WorldEdit
-)
-
-export type WorldEditorResult =
-  | { ok: false; reason: 'invalid' | 'unavailable' | 'cancelled' }
-  | {
-      ok: true
-      revisions: WorldRevision[]
-      receipt?: { requestId: string; revisionId: string }
-    }
-
-export type WorldEditor = (request: WorldEditorRequest) => Promise<WorldEditorResult>

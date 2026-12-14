@@ -14,7 +14,7 @@ import {
   findSafeAdjacentRevealGroup,
   isProtectedRevealTargetTab
 } from './workspace-object-placement'
-import { isAgentRevealedObjectTab, openWorkspaceObject } from './workspace-object-opener'
+import { openWorkspaceObject } from './workspace-object-opener'
 
 vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({
   callRuntimeRpc: async () => ({}),
@@ -207,7 +207,6 @@ describe('workspace object placement and focusless agent reveal', () => {
     if (revealResult.status === 'opened') {
       expect(revealResult.focused).toBe(false)
       expect(revealResult.groupId).not.toBe(sourceGroupId)
-      expect(isAgentRevealedObjectTab(revealResult.tabId)).toBe(true)
     }
 
     // Active focus must remain on the chat session tab & group.

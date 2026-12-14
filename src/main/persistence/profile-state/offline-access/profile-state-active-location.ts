@@ -1,6 +1,6 @@
 import { checkProfileIndexCopies } from '../../../orca-profiles/profile-index-reader'
 import { readFile } from 'node:fs/promises'
-import { macLocalBuild } from '../../../startup/mac-local-build'
+import { strictLocalProfile } from '../../../startup/desktop-runtime-policy'
 import { supportsProfileIndexVersion } from '../../../orca-profiles/profile-index-schema'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -25,7 +25,7 @@ export function getActiveProfileStateLocation(
         copies.push(undefined)
         continue
       }
-      if (macLocalBuild && !(error instanceof SyntaxError)) {
+      if (strictLocalProfile() && !(error instanceof SyntaxError)) {
         throw error
       }
       copies.push(null)
@@ -48,7 +48,7 @@ export async function getActiveProfileStateLocationAsync(
         copies.push(undefined)
         continue
       }
-      if (macLocalBuild && !(error instanceof SyntaxError)) {
+      if (strictLocalProfile() && !(error instanceof SyntaxError)) {
         throw error
       }
       copies.push(null)
@@ -63,7 +63,7 @@ function resolveLocation(
   indexPath: string,
   copies: unknown[]
 ): ProfileStateOfflineLocation | undefined {
-  if (macLocalBuild) {
+  if (strictLocalProfile()) {
     const admitted = checkProfileIndexCopies(indexPath, copies, undefined, true)
     if (admitted.index) {
       const selected = selectedProfileId ?? admitted.index.activeProfileId

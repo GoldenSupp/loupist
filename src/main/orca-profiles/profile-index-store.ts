@@ -26,7 +26,7 @@ import { observeActiveTeamProfile } from './cloud-auth/active-team-capabilities'
 import { profileStateJsonExportPaths } from '../persistence/profile-state/legacy-json/profile-state-export-path'
 import { hasProfileStateAuthorityMarker } from '../persistence/profile-state/database/profile-state-authority-marker'
 import { profileStateDatabaseBackups } from '../persistence/profile-state/backup/profile-state-backup-path'
-import { macLocalBuild } from '../startup/mac-local-build'
+import { strictLocalProfile } from '../startup/desktop-runtime-policy'
 import {
   checkProfileIndexCopies,
   observeProfileIndex,
@@ -82,7 +82,7 @@ function readIndexSnapshotSync(
     try {
       copies.push(parseIndexCopy(readFileSync(file, 'utf8')))
     } catch (error) {
-      if (macLocalBuild && (error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      if (strictLocalProfile() && (error as NodeJS.ErrnoException).code !== 'ENOENT') {
         throw error
       }
       copies.push(undefined)
@@ -93,7 +93,7 @@ function readIndexSnapshotSync(
 
 export function readProfileIndex(indexPath: string): OrcaProfileIndex | null {
   const ownedState = getOwnedState(indexPath)
-  if (!macLocalBuild && ownedState?.index) {
+  if (!strictLocalProfile() && ownedState?.index) {
     return ownedState.index
   }
   const { index } = readIndexSnapshotSync(indexPath, ownedState?.index ?? undefined, !ownedState)
@@ -163,12 +163,13 @@ export async function ensureActiveOrcaProfileAsync(
 ): Promise<ActiveOrcaProfileState> {
   const indexPath = getOrcaProfileIndexPath(userDataPath)
   const owner = getOwnedState(indexPath)
-  const snapshot = macLocalBuild ? await readIndexSnapshot(indexPath) : undefined
+  const strict = strictLocalProfile()
+  const snapshot = strict ? await readIndexSnapshot(indexPath) : undefined
   const index = snapshot?.index
   const primary = snapshot?.primary
   if (
     owner !== getOwnedState(indexPath) ||
-    (macLocalBuild && owner?.index && JSON.stringify(owner.index) !== JSON.stringify(index))
+    (strict && owner?.index && JSON.stringify(owner.index) !== JSON.stringify(index))
   ) {
     throw new Error('The profile index changed. Reopen Loupist before continuing.')
   }
@@ -287,7 +288,7 @@ export function setActiveOrcaProfile(
 ): OrcaProfileListState {
   const index = loadOrCreateProfileIndex(userDataPath)
   if (
-    macLocalBuild &&
+    strictLocalProfile() &&
     expected &&
     (index.activeProfileId !== expected.activeProfileId ||
       JSON.stringify(index.profiles) !== JSON.stringify(expected.profiles))

@@ -32,9 +32,9 @@ For checks that need the mobile workspace, re-run `pnpm -C mobile install --froz
 
 ## Launch and Isolation
 
-Run `pnpm dev` for the checkout's Loupist profile or `pnpm dev:fresh` for an empty profile removed on exit. Pass `--keep` to retain a fresh profile. Both use the `loupist-aie` namespace and profile-local CLI wrappers. The first run builds the CLI if missing. Run `pnpm build:cli` after CLI changes.
+Run `pnpm dev` for the checkout's Loupist profile or `pnpm dev:fresh` for an empty profile removed on exit. Pass `--keep` to retain a fresh profile. Both use the `loupist` namespace and profile-local CLI wrappers. The first run builds the CLI if missing. Run `pnpm build:cli` after CLI changes.
 
-For automated checks use `ORCA_BACKGROUND_LAUNCH=1 pnpm dev:fresh`. Read `cdpUrl` and `userData` from the printed `ORCA_DEV_INSTANCE` or `out/dev-instance.json`. Attach Playwright over CDP without activating the window. Use the profile's `cli/bin/loupist-aie-dev` for the local RPC socket. Never import live profiles, sessions, credentials or endpoints. Follow the [background UI testing rules](../AGENTS.md#electron-ui-validation).
+For automated checks use `ORCA_BACKGROUND_LAUNCH=1 pnpm dev:fresh`. Read `cdpUrl` and `userData` from the printed `ORCA_DEV_INSTANCE` or `out/dev-instance.json`. Attach Playwright over CDP without activating the window. Use the profile's `cli/bin/loupist-dev` for the local RPC socket. Never import live profiles, sessions, credentials or endpoints. Follow the [background UI testing rules](../AGENTS.md#electron-ui-validation).
 
 For local Knowledge development on macOS, place a trusted build of the Node add-on at `.cache/mac-local/native/knowledge.node` and pass its independent build digest in `LOUPIST_DEV_KNOWLEDGE_SHA256`. Without that pin the desktop remains usable with native Knowledge disabled. The Finder bundle uses its embedded manifest pin.
 

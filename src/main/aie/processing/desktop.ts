@@ -5,7 +5,7 @@ import { unlistedModelLabel } from '../../../shared/agent-session/options/model-
 import { getCommitMessageAgentCapability } from '../../../shared/source-control/ai/generation/commit-message-agent-spec'
 import { GEMINI_LAUNCH_SPEC } from '../../gemini/gemini-acp-launch-spec'
 import { GROK_TEXT_TASK_ENV } from '../../grok/grok-text-task'
-import { executeClaude } from '../../loupist/knowledge/claude'
+import { executeClaude } from './claude'
 import { agentModelCatalogInputStamp } from '../../native-chat/agent-model-catalog/agent-model-catalog-input-stamp'
 import { agentModelCatalogStore } from '../../native-chat/agent-model-catalog/agent-model-catalog-store'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'

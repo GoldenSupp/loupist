@@ -7,7 +7,7 @@ import {
 import { profileStateRoot } from '../bots/profile-state-root'
 import { inCredentialFileOrder } from './credential-file-io'
 
-const label = 'AIE credentials directory'
+const label = 'Loupist credentials directory'
 
 // Pure path construction for queue keys. Check the directory inside the queue before using it.
 export function credentialRootPath(): string {
@@ -37,7 +37,7 @@ export async function checkAieCredentialPath(path: string): Promise<void> {
     child.startsWith(`..${sep}`) ||
     isAbsolute(child)
   ) {
-    throw new Error('Refusing a credential path outside the active AIE profile')
+    throw new Error('Refusing a credential path outside the active Loupist profile')
   }
   let directory = root
   for (const part of child.split(sep).slice(0, -1)) {

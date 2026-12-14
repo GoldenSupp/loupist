@@ -123,20 +123,9 @@
     "append": "Append to chat draft",
     "cancel": "Cancel",
     "unavailable": "This view is unavailable in the current workspace.",
-    "privateSaved": "Private field configuration saved.",
-    "privateDeclined": "Setup declined. A private draft may remain.",
-    "privatePending": "Waiting for the local review…",
     "unpin": "Unpin revision",
-    "asset": "Asset or symbol",
     "reuseChanged": "Could not verify this selection. Search again.",
-    "candidateCount": "Showing {{number}} local matches",
-    "catalogEmpty": "No matches found. You can add this asset directly.",
-    "catalogUnavailable": "Catalog search is unavailable. You can still add your entry.",
-    "temporaryWatch": "Temporary watchlist · this window only",
-    "closeSaved": "Close saved list",
-    "openSaved": "Link to conversation",
     "watchOpening": "Loading watchlist…",
-    "watchDenied": "Could not open saved list. Check the adjacent conversation and try again.",
     "watchFailed": "Could not confirm the update. Refresh to sync.",
     "watchFull": "This list has reached the 256-item limit.",
     "refreshWatch": "Refresh",
@@ -145,43 +134,7 @@
     "referenceMissing": "Offline",
     "emptyWatch": "Search above to track equities, ETFs, or custom assets.",
     "unwatch": "Remove",
-    "noPortfolio": "No portfolio connected yet.",
-    "holdingReview": "Review current holding",
-    "nonCashQuantity": "Non-cash quantity",
-    "holdingAdd": "Add a new row in this window.",
-    "holdingReplace": "Replace row {{number}} in this window.",
-    "holdingLimits": "No valuation or unrealized P&L was supplied. Other rows stay unchanged. Nothing is sent to chat.",
-    "holdingConfirm": "Confirm holding",
     "holdingDiscard": "Discard",
-    "holdingConfirmed": "Holding updated in this window.",
-    "holdingDiscarded": "Holding discarded.",
-    "holdingRejected": "Could not apply this holding. Request a new review.",
-    "holdingWaiting": "No current holding to review.",
-    "localPaper": "Enter paper holding",
-    "paperBook": "Paper portfolio",
-    "manualSource": "Manual entry",
-    "paperScope": "Simulate positions alongside an open chat. Cleared automatically when closed.",
-    "paperChecking": "Checking conversation access…",
-    "paperDenied": "Paper holdings unavailable. Check that you own the chat and both panes are visible, then try again.",
-    "paperAllow": "Allow local review for {{name}}",
-    "endPaper": "End and clear paper holdings",
-    "paperRead": "Refresh confirmed holdings",
-    "paperNew": "New row",
-    "paperCorrect": "Correct row {{number}}",
-    "paperQuantity": "Current quantity",
-    "paperDecimal": "Use up to 128 digits and a decimal point, without separators.",
-    "paperUnit": "Unit",
-    "paperFull": "This session is full. Choose an existing row to correct it.",
-    "hiddenPortfolio": "Portfolio hidden for this conversation.",
-    "asOf": "As of {{time}}",
-    "paperMode": "Paper",
-    "liveMode": "Live",
-    "readOnly": "Read-only",
-    "conversationSource": "Conversation",
-    "toolSource": "Connected feed",
-    "noPositions": "No holdings yet.",
-    "cashBalance": "Cash balance",
-    "quantity": "Quantity",
     "record": "Describe holdings in chat",
     "connect": "Connect MCP / CSV / Script",
     "statement": "Describe holdings, changes, or quantities to summarize.",
@@ -190,158 +143,8 @@
     "changeSession": "Change chat",
     "criteria": "Research definition",
     "pin": "Pin revision",
-    "viewDisabled": "This view is off. You can re-enable it in Investment setup.",
     "cite": "Cite this revision",
     "toDesign": "Add to design draft",
-    "savedOpen": "Edit saved holdings",
-    "registrationPriority": "Saved view preferences take priority for sidebar layout.",
-    "editSavedRow": "Edit or remove row {{number}}",
-    "reviewRemoval": "Review removal",
-    "savedOrigin": "Manual portfolio",
-    "localSaved": "Saved",
-    "privateViews": "Private view settings",
-    "viewScope": "Select an adjacent chat to manage saved view visibility for this workspace. Drafts require explicit confirmation before saving.",
-    "openSettings": "Open settings with {{name}}",
-    "savedRevision": "Saved revision {{revision}}",
-    "emptyViews": "Empty setup",
-    "agentDraft": "Agent proposal for review. Nothing has been applied.",
-    "yourDraft": "Reviewing your saved chat draft.",
-    "staleDraft": "The current settings changed after this draft. Compare before replacing them.",
-    "optionalLabels": "Choose any views or leave them all clear for an empty setup. Labels are optional, one line up to 256 UTF-8 bytes each.",
-    "fieldLabel": "{{view}} label",
-    "applyViews": "Review and apply views",
-    "saveDraft": "Save draft",
-    "reloadSettings": "Reload saved settings and draft",
-    "discardDraft": "Discard draft",
-    "turnOff": "Turn off all views",
-    "separateStorage": "Update World or Lens storage permissions with a separate confirmation.",
-    "reviewFields": "Review private field storage",
-    "cancelSettings": "Cancel edits",
-    "skipViews": "Skip",
-    "savedHeading": "Saved holdings",
-    "savedScope": "Select an adjacent chat to review and save holdings to this workspace.",
-    "savedUnavailable": "Access ended or the change could not be verified. Reopen the portfolio to check saved rows before retrying.",
-    "savedEnd": "Close and revoke access",
-    "savedEmpty": "No saved holdings yet.",
-    "savedReference": "Row {{number}} · Matched watchlist symbol",
-    "savedDone": "Changes saved.",
-    "referenceReplaced": "Saving without selecting a match clears the previous symbol link.",
-    "confirmReference": "Link symbol",
-    "noFreshAsset": "No watchlist symbols available for this chat.",
-    "optionalReference": "Link a watchlist asset",
-    "graph": {
-      "configure": "Configure this view in Investment setup first.",
-      "local": "Open in a local workspace pane to browse stored graph records.",
-      "beside": "Open a chat beside this pane to explore reviewed graph records.",
-      "open": "Open graph",
-      "close": "Close graph",
-      "pending": "Checking the published revision…",
-      "noReviewed": "No reviewed records are visible to this chat.",
-      "denied": "Graph unavailable for this chat.",
-      "unavailable": "Graph unavailable in this scope.",
-      "missing": "The selected revision is no longer available.",
-      "empty": "No records to show.",
-      "overview": "Groups",
-      "records": "Records",
-      "evidence": "Evidence",
-      "snapshot": "Published revision",
-      "diagram": "Graph",
-      "list": "List",
-      "links": "Relationships",
-      "inbound": "Incoming",
-      "outbound": "Outgoing",
-      "internal": "Within group",
-      "previous": "Previous",
-      "next": "Next",
-      "corrected": "Corrected",
-      "author": "Author",
-      "validFrom": "Valid from",
-      "validUntil": "Valid until",
-      "publishedAt": "Published",
-      "recordedAt": "Recorded",
-      "sources": "Source passages",
-      "inspect": "Relationship evidence",
-      "explore": "Open group"
-    },
-    "settingsUnavailable": "Settings unavailable. Reopen this chat to check the saved revision.",
-    "settingsCancelled": "No changes saved.",
-    "viewsSaved": "Private view settings saved.",
-    "draftSaved": "Draft saved for this chat.",
-    "draftDiscarded": "Draft discarded.",
-    "reloaded": "Saved settings reloaded.",
-    "worldEditor": {
-      "offsets": "UTF-16 [{{start}}, {{end}})",
-      "title": "Local World records",
-      "intro": "Open your own conversation beside World, then choose it here. Saved records stay on this device.",
-      "open": "Manage records",
-      "project": "Project",
-      "bot": "Standalone bot",
-      "close": "Close",
-      "unavailable": "Local records are unavailable. Check this workspace and conversation, then reopen.",
-      "revoked": "Access changed. Reopen to check which revisions are saved.",
-      "uncertain": "Could not confirm the change in local storage. Reopen and check the saved revisions before retrying.",
-      "inspect": "The previous result is unknown. Check the revisions below before retrying or saving a new change.",
-      "revise": "Edit as a new request",
-      "retryInclude": "Confirm inclusion again to retry the same request.",
-      "pending": "Checking local storage…",
-      "new": "Add a fact",
-      "empty": "No saved revisions in this conversation.",
-      "resume": "Resume unsaved changes",
-      "discard": "Discard changes",
-      "history": "Saved revisions",
-      "source": "Source text",
-      "name": "Source title",
-      "passage": "Select a supporting passage in the text, then use the selection.",
-      "use": "Use selection",
-      "invalidPassage": "Select a nonblank passage without splitting a character.",
-      "quote": "Supporting passage",
-      "from": "From",
-      "relation": "Directed relation",
-      "to": "To",
-      "limit": "Use plain text. Byte limits apply to the source and each label, including the title.",
-      "invalid": "Check the byte limits and remove control characters or spaces at the ends of labels.",
-      "bytes": "bytes",
-      "review": "Review fact",
-      "edit": "Edit",
-      "cancel": "Cancel",
-      "correction": "Create a revision",
-      "include": "Include this revision in this conversation’s local World view",
-      "draftHint": "A draft leaves the local view unchanged. Including a correction replaces the previous version in the view. Saved history stays intact.",
-      "save": "Save draft",
-      "saveInclude": "Save and include",
-      "remove": "Remove from World",
-      "confirmRemove": "Remove this revision from the local view? History stays saved. No earlier revision will take its place.",
-      "included": "In local World",
-      "excluded": "Outside local World",
-      "current": "Latest",
-      "saved": "Saved locally",
-      "removed": "Removed from local World",
-      "receipt": "Receipt",
-      "revision": "Revision",
-      "previous": "Based on",
-      "back": "Back to revisions",
-      "declined": "Confirmation cancelled.",
-      "rejected": "This change was rejected. Check the source, labels and latest revision.",
-      "pendingWrite": "Waiting for confirmation and local storage…",
-      "retry": "Retry the same change"
-    },
-    "lensEditor": {
-      "invalid": "Check the full decimal, measurement, unit, comparisons and required revisions.",
-      "supported": "Supported",
-      "contradicted": "Contradicted",
-      "unmet": "Unmet",
-      "measurement": "Measurement and period",
-      "unit": "Unit",
-      "support": "Support test",
-      "counter": "Counter test (optional)",
-      "conditions": "Lens display conditions",
-      "input": "You supply the text, title, measurement and unit. No provider verification. Enter the exact unit after the number in the source. Only the spelling is checked.",
-      "compare": "Compare the selection using >, < or = immediately followed by a decimal. Equality includes decimal places. A matching counter overrides support.",
-      "showWhen": "Show the relationship when",
-      "outcome": "Display outcome",
-      "required": "All selected perspectives must be supported. Their evidence and upstream citations will be included.",
-      "unavailable": "Unavailable revision, deselect it"
-    },
     "processor": {
       "title": "World processor",
       "info": "Choose a model for this project or standalone bot. You can always enter facts by hand.",
@@ -466,34 +269,12 @@
     "knowledge": "Knowledge",
     "loadSampleWorld": "Load sample graph",
     "ledger": {
-      "asset": "Asset",
       "source": "Source",
-      "quantity": "Quantity",
       "proposed": "Proposed",
-      "proposedRemove": "Remove {{name}}",
-      "apply": "Apply",
-      "currency": "Currency",
-      "positionsCount": "{{count}} positions",
-      "proposedUpdate": "Proposed change",
-      "removeAction": "Remove"
+      "apply": "Apply"
     },
     "alertRule": {
-      "title": "Close alert",
-      "enabled": "On",
-      "disabled": "Off",
-      "enable": "Enable",
-      "manage": "Open Automations",
-      "shortHint": "Notify when market close triggers a tracked condition."
-    },
-    "sample": {
-      "resetDiff": "Reset",
-      "source": {
-        "chat": "Earnings review: \"I now hold 18 LUMA shares.\"",
-        "mcp": "broker-ledger-mcp · rev 2026-10-29",
-        "paper": "Paper simulation · 18 shares",
-        "script": "reconcile_positions.py · run #42",
-        "stream": "local-feed · seq 1084"
-      }
+      "manage": "Open Automations"
     },
     "world": {
       "previewLabel": "Research graph",
@@ -519,11 +300,7 @@
         "typeSource": "Source",
         "typeThesis": "Thesis"
       },
-      "entitiesHeading": "Research Graph",
-      "access": "Records unavailable. Check the workspace knowledge settings.",
-      "emptyWorkspace": "No reviewed records yet.",
-      "passage": "Paste a passage for extraction",
-      "proposeExtraction": "Review extraction"
+      "entitiesHeading": "Research Graph"
     },
     "menu": {
       "research": "Research"
@@ -588,12 +365,10 @@
     "citeSelection": "Cite",
     "clearSearch": "Clear search",
     "emptyWatchShort": "No watched assets yet.",
-    "addHoldingsAction": "Add holdings",
     "askToConnect": "Ask AI to connect",
     "kind": {
       "chart": "Chart"
     },
-    "loadSample": "Load sample",
     "noHoldingsTitle": "No portfolio holdings yet",
     "openChartForAsset": "Open chart",
     "sources": {
@@ -627,7 +402,7 @@
       "obsidianMcp": "Obsidian MCP",
       "nativeMcp": "Configure a native MCP server and assign this workspace.",
       "notion": "Notion MCP",
-      "noNative": "World records require the verified knowledge add-on. Folders and native MCP settings remain available.",
+      "noNative": "World records are unavailable in this build. Folders and MCP connections remain available.",
       "choose": "Choose folder"
     },
     "searching": "Searching…",
@@ -655,9 +430,6 @@
       "ticker": "Ticker"
     },
     "watchSearchPlaceholder": "Search or add symbol or company…",
-    "watchlist": {
-      "columnsLabel": "Columns"
-    },
     "portfolioView": {
       "connectGuide": "Connect brokerage feeds via MCP or generate a read-only CSV import script in chat.",
       "kpi": {
@@ -666,15 +438,8 @@
         "pendingChanges": "{{count}} pending review",
         "positions": "Positions"
       },
-      "modeLabel": "Portfolio mode",
-      "sampleSource": "Preview proposal source",
-      "showDetails": "Show technical details",
       "source": {
-        "chat": "Chat",
-        "paper": "Paper",
-        "saved": "Manual",
-        "script": "Script",
-        "stream": "Stream"
+        "chat": "Chat"
       }
     },
     "portfolioEmptyHint": "Add holdings manually, test paper trades, or connect a read-only feed.",
@@ -683,7 +448,6 @@
       "configureCriteria": "Edit definitions",
       "emptyHint": "Build an entity graph in World, or connect Obsidian, Neo4j, or local documents.",
       "engineTabs": "Knowledge engines and sources",
-      "localRecordsToggle": "Local records & graph storage",
       "showDates": "Show event dates",
       "showRevisions": "Show revisions",
       "viewMode": "View layout"
@@ -738,7 +502,7 @@
     },
     "sync": {
       "stop": "Stop script",
-      "start": "Preview sync script",
+      "start": "Run sync script",
       "running": "Sync active"
     },
     "review": {
@@ -3980,9 +3744,6 @@
       }
     },
     "projectGroup": {
-      "newInvestingWorkspace": "New investing workspace",
-      "investingWorkspaceCreated": "Created a local workspace for {{name}}. Open it and start a new chat.",
-      "investingWorkspaceUnavailable": "Workspace creation could not be confirmed. Check the workspace list before trying again.",
       "upgradedToMultiRepo": "Upgraded \"{{name}}\" to a Multi-Repo Project",
       "upgradeUnavailable": "This group has no local repositories to upgrade.",
       "upgradeBannerTitle": "Upgrade to Multi-Repo Project",
@@ -4182,7 +3943,7 @@
       "1b3024bcd6": "The floating workspace hit an error.",
       "8d1e160ed1": "Retry the sidebar or switch tabs to reload this surface.",
       "ed6b168d00": "The right sidebar hit an error.",
-      "03a14f6b5b": "Retry the page or navigate to another Orca surface.",
+      "03a14f6b5b": "Retry the page or navigate to another Loupist surface.",
       "b7a714db1e": "This page hit an error.",
       "98d4ea2823": "Terminal, browser, or editor rendering failed in this workspace. Retry to remount it.",
       "5a9519aef0": "The workspace workbench hit an error.",
@@ -5788,7 +5549,7 @@
         "520304a067": "Loupist logo",
         "00cee697c1": "Run \"gh auth login\" in a terminal to connect your GitHub account.",
         "9f96d018b7": "GitHub CLI is not authenticated",
-        "73e1ad4282": "Orca uses the GitHub CLI (gh) to show pull requests, issues, and checks.",
+        "73e1ad4282": "Loupist uses the GitHub CLI (gh) to show pull requests, issues, and checks.",
         "5beaef5f9e": "GitHub CLI is not installed",
         "b673e7cf1b": "Git is required for Git projects, source control, and workspace management.",
         "e5b7296d9d": "Git is not installed",
@@ -9871,8 +9632,7 @@
           "4e8f5710d3": "Couldn't restart Orca.",
           "5161eef55d": "Restarting Orca…",
           "f8a2c91d4e": "Milestones",
-          "b7e4d2a19c": "Onboarding",
-          "c4f8e1b72a": "X"
+          "b7e4d2a19c": "Onboarding"
         },
         "SidebarToolbar": {
           "87d0064026": "Workspace board moved to the bottom bar",
@@ -9949,7 +9709,7 @@
           "219ebf1961": "Branch name",
           "folderPathOnly": "Folder path",
           "folderPathIdentity": "Branch / folder path",
-          "cli": "Orca CLI",
+          "cli": "Loupist CLI",
           "optionsActiveFilters_one": "Workspace options ({{count}} filter active)",
           "optionsActiveFilters_other": "Workspace options ({{count}} filters active)",
           "optionsFilterCount_one": "Workspace options ({{count}} filter)",
@@ -19140,51 +18900,10 @@
         },
         "OnboardingFlow": {
           "1b5e182e9f": "Welcome to Loupist",
-          "adaa0aa627": "Go to onboarding step {{value0}}: {{value1}}",
-          "277ba45540": "Loupist onboarding",
-          "97c42cda00": "Install the GitHub CLI to:",
-          "ae3b00ca82": "Set up GitHub tasks",
-          "ff92d15436": "Loupist will notify you when agents are done or need help.",
-          "b054332836": "Set up notifications",
-          "f396db9f20": "Make it feel like home",
-          "198b148b3c": "Pick your default agent",
-          "windowsTerminalTitle": "Set Windows terminal defaults",
-          "windowsTerminalSubtitle": "Choose the DEFAULT Shell for new panes and how right-click behaves in the terminal.",
-          "stepOfTotal": "{{current}} of {{total}}"
-        },
-        "OnboardingFooter": {
-          "ba58547306": "Back",
-          "111d3f8d92": "Set up later"
+          "277ba45540": "Loupist onboarding"
         },
         "OnboardingInlineCommandTerminal": {
           "4123609efd": "Starting terminal..."
-        },
-        "OnboardingSkipConfirmationDialog": {
-          "9f47f345a4": "It won't take long!",
-          "e4726b2d50": "Skip onboarding?"
-        },
-        "ThemeStep": {
-          "a4b254779d": "macOS Option key",
-          "6c51398942": "Mouse",
-          "b3a99a2d29": "Window",
-          "86c0f1caa2": "Padding",
-          "06a24f4f2d": "Colors",
-          "c021e9dddd": "Theme palette",
-          "ab2a583a97": "Cursor",
-          "cc1858e19e": "Font",
-          "248c812283": "Import",
-          "7ee9234e54": "Ghostty config detected.",
-          "78b6386140": "Imported from Ghostty.",
-          "2c3aa538f8": "Looking for a Ghostty config…",
-          "ad192706e6": "Light",
-          "fa7b673ea9": "Dark",
-          "827ea7b4a2": "System",
-          "699ddf83c2": "Failed to import Ghostty settings",
-          "16a9f0446a": "No Ghostty settings found to import",
-          "ad19e5c916": "Importing…",
-          "906c4373fe": "settings",
-          "moreTerminalOptions": "More terminal options, including font, cursor, and palette, in <settings>Settings → Terminal</settings>",
-          "8ca01945f2": "Dividers"
         },
         "use": {
           "onboarding": {
@@ -19192,32 +18911,6 @@
               "52acfbef51": "Could not save progress"
             }
           }
-        },
-        "WindowsTerminalStep": {
-          "powerShell": "PowerShell",
-          "powerShellPwsh": "Uses PowerShell 7+ when available, with Windows PowerShell as fallback.",
-          "powerShellInbox": "Uses the Windows PowerShell available on every supported Windows install.",
-          "commandPrompt": "Command Prompt",
-          "commandPromptDescription": "Opens new terminal panes with classic cmd.exe behavior.",
-          "gitBash": "Git Bash",
-          "gitBashDescription": "Uses Git for Windows bash.exe for Unix-style shell workflows.",
-          "gitBashUnavailable": "Selected, but Git Bash was not detected on this machine.",
-          "wsl": "WSL",
-          "wslDescription": "Starts new terminal panes inside your Windows Subsystem for Linux default.",
-          "wslUnavailable": "Selected, but WSL was not detected on this machine.",
-          "rightClickPaste": "Paste on right-click",
-          "rightClickPasteDescription": "Right-click pastes the clipboard. Ctrl+right-click opens the context menu.",
-          "rightClickMenu": "Open context menu",
-          "rightClickMenuDescription": "Right-click opens the terminal menu. Paste from the menu or keyboard.",
-          "loading": "Loading terminal settings...",
-          "defaultShell": "Default Shell",
-          "defaultShellDescription": "Choose the shell Orca opens for new Windows terminal panes.",
-          "wslDistribution": "WSL Distribution",
-          "wslDistributionDescription": "Use the Windows default distribution or choose a specific installed distro.",
-          "loadingDistros": "Loading distributions",
-          "windowsDefault": "Windows default",
-          "rightClickBehavior": "Right-click behavior",
-          "rightClickBehaviorDescription": "Pick the terminal mouse behavior that matches your Windows muscle memory."
         },
         "mac": {
           "notification": {
@@ -23433,62 +23126,6 @@
   },
   "components": {
     "onboarding": {
-      "flow": {
-        "stepTooltip": {
-          "agent": "Default Agent",
-          "theme": "Appearance",
-          "windowsTerminal": "Windows Terminal",
-          "notifications": "Notifications",
-          "integrations": "Integrations",
-          "agentSurface": "Chat or Terminal"
-        },
-        "actions": {
-          "continue": "Continue",
-          "openingAddProject": "Opening Add Project..."
-        },
-        "agentSurface": {
-          "title": "How do you want to work with agents?",
-          "pickWhereAgentsOpen": "Pick where new agents open."
-        },
-        "agentChat": {
-          "subtitle": "Pick a Chat UI agent. Agents without chat support open in a terminal instead."
-        },
-        "agentTerminal": {
-          "subtitle": "Loupist works with every CLI agent. Choose the one you'll reach for most."
-        }
-      },
-      "skipConfirmation": {
-        "skip": "Skip",
-        "keepGoing": "No, keep going"
-      },
-      "theme": {
-        "hints": {
-          "system": "Match OS",
-          "dark": "Easy on the eyes",
-          "light": "Bright & crisp"
-        },
-        "looks": {
-          "activeNow": "now",
-          "browsePlugins": "Browse plugins",
-          "browseThemePlugins": "Browse theme plugins",
-          "colorMode": "Color mode",
-          "darkLook": "Dark look",
-          "darkLooks": "Dark looks",
-          "lightLook": "Light look",
-          "lightLooks": "Light looks",
-          "moreThemes": "More themes",
-          "next": "More looks",
-          "pluginsHint": "More themes are available as plugins.",
-          "previous": "Previous looks",
-          "showsWhenDark": "Shows when your system is dark",
-          "showsWhenLight": "Shows when your system is light",
-          "slotLabel": "Look to edit",
-          "sourceBuiltIn": "Built in",
-          "sourceCommunity": "Terminal palette",
-          "themes": "Theme"
-        },
-        "changeAnyTime": "Change any time in Settings."
-      },
       "integrations": {
         "capabilities": {
           "startWorkspaceFromIssue": "Start a workspace from any GitHub issue or pull request, prefilled with its title and context",
@@ -23526,24 +23163,7 @@
       },
       "agentSurface": {
         "chat": {
-          "shortLabel": "Chat",
-          "shortDescription": "Rendered messages and diffs",
-          "label": "Chat UI",
-          "description": "Agents reply in a chat, with rendered messages and diffs.",
-          "recommended": "Recommended",
-          "terminalFallback": "Agents without chat support fall back to a terminal.",
-          "noneDetected": "None of your detected agents work in Chat UI."
-        },
-        "terminal": {
-          "shortDescription": "Each agent’s own CLI",
-          "label": "Terminal",
-          "description": "Each agent's own CLI, exactly as it ships. Works with every CLI agent."
-        },
-        "switchNote": "Not a permanent choice. Switch any time in <em>Settings → Chat UI</em>.",
-        "preview": {
-          "userMessage": "Add retry to fetchUser",
-          "agentMessage": "Failed requests now retry up to 3 times.",
-          "composerPlaceholder": "Ask a follow-up…"
+          "label": "Chat UI"
         }
       },
       "launchDemo": {
@@ -35658,12 +35278,9 @@
       }
     },
     "pairing": {
-      "repair": "If this was your client, pair it again in Settings → Remote Orca Servers.",
+      "repair": "If this was your client, pair it again in Settings → Remote Loupist Servers.",
       "openServers": "Open server settings"
     }
-  },
-  "holdingRule": {
-    "pause": "Pause"
   },
   "rightSidebar": {
     "sourceDetails": "Source details",

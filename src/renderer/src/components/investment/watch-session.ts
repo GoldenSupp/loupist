@@ -167,7 +167,7 @@ export function openWatchSession(
     let latest = 0
     let pending: ReturnType<typeof request> | undefined
     const session: WatchSession = {
-      sessionId: 'sessionId' in target ? target.sessionId : '',
+      sessionId: '',
       active,
       async search(query) {
         // Bound the worker queue while the user is still typing.

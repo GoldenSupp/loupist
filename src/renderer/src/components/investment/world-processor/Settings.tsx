@@ -1,8 +1,6 @@
-import { useCallback, useMemo, useSyncExternalStore } from 'react'
-import { getStructuredAgentSessionStatusFeed } from '@/runtime/native-chat/status/structured-agent-session-status-feed'
+import { useMemo } from 'react'
 import { formatAgentTypeLabel } from '../../../../../shared/agent-status/presentation/agent-type-label'
 import { unlistedModelLabel } from '../../../../../shared/agent-session/options/model-catalog/model-id-label'
-import type { PortfolioTarget } from '../../../../../shared/portfolio/desktop'
 import type {
   WorldProcessingPreference,
   WorldProcessingRoute,
@@ -40,38 +38,6 @@ function IsolationBadge({
     <Badge variant={isolation === 'read-only-sandbox' ? 'warning' : 'outline'}>
       {isolation === 'read-only-sandbox' ? labels.isolationReadOnly : labels.isolationToolFree}
     </Badge>
-  )
-}
-
-export function Conversation({
-  target,
-  labels
-}: {
-  target: PortfolioTarget
-  labels: ProcessingLabels
-}) {
-  const { sessionId, agent, workspace } = target
-  const feed = getStructuredAgentSessionStatusFeed({ kind: 'local' })
-  const subscribe = useCallback(
-    (notify: () => void) => feed.subscribeSession(sessionId, notify),
-    [feed, sessionId]
-  )
-  const model = useSyncExternalStore(subscribe, () => {
-    const row = feed.getSnapshot().get(sessionId)
-    return row?.sessionId === sessionId &&
-      row.agent === agent &&
-      row.workspaceId === workspace &&
-      feed.getSessionObservation(sessionId) === 'live'
-      ? row.model
-      : undefined
-  })
-  return (
-    <div className="space-y-1">
-      <p>
-        {labels.chat} · {formatAgentTypeLabel(agent)} · <bdi>{model || labels.missing}</bdi>
-      </p>
-      <p className="text-xs text-muted-foreground">{labels.separate}</p>
-    </div>
   )
 }
 

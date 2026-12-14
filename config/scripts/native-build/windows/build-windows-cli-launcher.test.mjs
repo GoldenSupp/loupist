@@ -21,14 +21,11 @@ it('keeps the desktop launcher distinct from the server executable that reads ad
   expect(() => windowsCliLauncherTarget(crate, join(crate, 'other.exe'))).toThrow()
 })
 
-it('keeps forwarded batch arguments out of disabled desktop packages', () => {
+it('omits the Windows batch wrapper from disabled desktop packages', () => {
   for (const partial of [{}, { nativeLaunchEnabled: true }, { globalCliEnabled: true }]) {
     const { enabled, files } = windowsDesktopLauncher(partial)
     expect(enabled).toBe(false)
-    expect(files).toContainEqual({
-      from: 'resources/win32/bin/loupist-disabled.cmd',
-      to: 'bin/loupist.cmd'
-    })
+    expect(files.some((file) => file.to === 'bin/loupist.cmd')).toBe(false)
   }
   const allowed = windowsDesktopLauncher({ nativeLaunchEnabled: true, globalCliEnabled: true })
   expect(allowed.enabled).toBe(true)

@@ -5,7 +5,6 @@ export const folderWorkspacesApi = {
   list: () => ipcRenderer.invoke('folderWorkspaces:list'),
   get: (args) => ipcRenderer.invoke('folderWorkspaces:get', args),
   getPathStatus: (args) => ipcRenderer.invoke('folderWorkspaces:getPathStatus', args),
-  createForProject: (args) => ipcRenderer.invoke('folderWorkspaces:createForProject', args),
   create: (args) => ipcRenderer.invoke('folderWorkspaces:create', args),
   update: (args) => ipcRenderer.invoke('folderWorkspaces:update', args),
   delete: (args) => ipcRenderer.invoke('folderWorkspaces:delete', args)

@@ -1,4 +1,3 @@
-import '../startup/aie-launch-check'
 // App-side CLI probe under ELECTRON_RUN_AS_NODE: print one ORCA_SERVE_RUNTIME selection; diagnostics use stderr.
 import { join } from 'node:path'
 import process from 'node:process'

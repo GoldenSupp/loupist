@@ -1,135 +1,15 @@
 import { useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
-import type { PortfolioView } from '../../../../shared/portfolio/portfolio'
-import { Badge } from '../ui/badge'
-import { Button } from '../ui/button'
-import { PortfolioLedgerTable } from './PortfolioLedgerTable'
-import type { PortfolioGhostRow, PortfolioSourceKind } from './portfolio-ghost-diff'
-import { createSamplePortfolioPositions } from './sample-research-data'
+import { Badge } from '../../ui/badge'
+import { Button } from '../../ui/button'
+import { SampleWorldGraphDiagram } from './SampleWorldGraphDiagram'
 import {
   acceptProposedWorldEdge,
   createSampleWorldProposalState,
   dismissProposedWorldEdge,
   displayWorldProposalState,
   localizedWorldNodeType
-} from './knowledge-graph/world-proposal-state'
-import { SampleWorldGraphDiagram } from './knowledge-graph/SampleWorldGraphDiagram'
-
-export const SAMPLE_PORTFOLIO_SOURCE_KINDS: readonly PortfolioSourceKind[] = [
-  'chat',
-  'script',
-  'mcp',
-  'stream',
-  'paper'
-]
-
-function sampleSourceDetail(
-  t: (key: string, defaultText: string) => string,
-  kind: PortfolioSourceKind
-): string {
-  switch (kind) {
-    case 'chat':
-      return t('investment.sample.source.chat', 'Earnings review: "I now hold 18 LUMA shares."')
-    case 'script':
-      return t('investment.sample.source.script', 'reconcile_positions.py · run #42')
-    case 'mcp':
-      return t('investment.sample.source.mcp', 'broker-ledger-mcp · rev 2026-10-29')
-    case 'stream':
-      return t('investment.sample.source.stream', 'local-feed · seq 1084')
-    case 'paper':
-    case 'saved':
-      return t('investment.sample.source.paper', 'Paper simulation · 18 shares')
-  }
-}
-
-export function buildSampleGhostRows(
-  t: (key: string, defaultText: string) => string,
-  positions: readonly PortfolioView['positions'][number][],
-  sourceKind: PortfolioSourceKind,
-  ghostPending: boolean
-): PortfolioGhostRow[] {
-  if (!ghostPending) {
-    return []
-  }
-  const luma = positions.find((p) => p.holding.name === 'LUMA')
-  return [
-    {
-      proposalId: `sample-${sourceKind}`,
-      positionId: luma?.holding.positionId ?? 'sample-luma',
-      op: luma ? 'update' : 'add',
-      name: 'LUMA',
-      market: 'XNAS',
-      currency: 'USD',
-      unit: 'shares',
-      beforeQuantity: luma?.holding.quantity.value,
-      afterQuantity: '18',
-      sourceKind,
-      sourceDetail: sampleSourceDetail(t, sourceKind),
-      observedUs: Date.UTC(2026, 9, 29, 20, 5, 0) * 1000
-    }
-  ]
-}
-
-export function SamplePortfolioPreview({
-  workspaceTitle,
-  positions: controlledPositions,
-  onPositionsChange,
-  sourceKind: controlledSourceKind,
-  ghostPending: controlledGhostPending,
-  onGhostPendingChange,
-  showSource = false,
-  showCurrency = false,
-  showDetails = false
-}: {
-  workspaceTitle: string
-  positions?: readonly PortfolioView['positions'][number][]
-  onPositionsChange?: (next: PortfolioView['positions'][number][]) => void
-  sourceKind?: PortfolioSourceKind
-  ghostPending?: boolean
-  onGhostPendingChange?: (pending: boolean) => void
-  showSource?: boolean
-  showCurrency?: boolean
-  showDetails?: boolean
-}): React.JSX.Element {
-  const t = useTranslate()
-  const [localPositions, setLocalPositions] = useState(createSamplePortfolioPositions)
-  const [localGhostPending, setLocalGhostPending] = useState(true)
-
-  const positions = controlledPositions ?? localPositions
-  const sourceKind = controlledSourceKind ?? 'chat'
-  const ghostPending = controlledGhostPending ?? localGhostPending
-  const setPositions = onPositionsChange ?? setLocalPositions
-  const setGhostPending = onGhostPendingChange ?? setLocalGhostPending
-  const ghostRows = buildSampleGhostRows(t, positions, sourceKind, ghostPending)
-
-  const handleSave = (): void => {
-    setPositions(
-      positions.map((row) =>
-        row.holding.positionId === 'sample-luma'
-          ? {
-              ...row,
-              holding: { ...row.holding, quantity: { value: '18', scale: 0 } }
-            }
-          : row
-      )
-    )
-    setGhostPending(false)
-  }
-
-  return (
-    <PortfolioLedgerTable
-      positions={positions}
-      ghostRows={ghostRows}
-      defaultSourceKind="saved"
-      destinationLabel={showDetails ? workspaceTitle : undefined}
-      showSource={showSource}
-      showCurrency={showCurrency}
-      showDetails={showDetails}
-      onSave={handleSave}
-      onDiscard={() => setGhostPending(false)}
-    />
-  )
-}
+} from './world-proposal-state'
 
 export function SampleWorldGraphCard({
   viewMode = 'cards',

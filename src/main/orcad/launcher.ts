@@ -1,4 +1,3 @@
-import '../startup/aie-launch-check'
 import { createHash } from 'node:crypto'
 import { readFileSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'

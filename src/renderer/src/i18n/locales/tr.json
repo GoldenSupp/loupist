@@ -8989,8 +8989,7 @@
           "4e8f5710d3": "Orca yeniden başlatılamadı.",
           "5161eef55d": "Orca yeniden başlatılıyor…",
           "f8a2c91d4e": "Dönüm noktaları",
-          "b7e4d2a19c": "Başlangıç",
-          "c4f8e1b72a": "X"
+          "b7e4d2a19c": "Başlangıç"
         },
         "SidebarToolbar": {
           "87d0064026": "Çalışma alanı panosu alt çubuğa taşındı",
@@ -9065,7 +9064,7 @@
           "65a9820bd1": "Ajan durumları",
           "219ebf1961": "Branch adı",
           "folderPathIdentity": "Branch / klasör yolu",
-          "cli": "Orca CLI",
+          "cli": "Loupist CLI",
           "optionsActiveFilters_one": "Çalışma alanı seçenekleri ({{count}} etkin filtre)",
           "optionsActiveFilters_other": "Çalışma alanı seçenekleri ({{count}} etkin filtre)",
           "optionsFilterCount_one": "Çalışma alanı seçenekleri ({{count}} filtre)",
@@ -18263,51 +18262,10 @@
         },
         "OnboardingFlow": {
           "1b5e182e9f": "Loupist'ya Hoş Geldiniz",
-          "adaa0aa627": "Onboarding adımı {{value0}}'a git: {{value1}}",
-          "277ba45540": "Loupist onboarding",
-          "97c42cda00": "Şunlar için GitHub CLI'yi kurun:",
-          "ae3b00ca82": "GitHub görevlerini ayarla",
-          "ff92d15436": "Loupist, ajanlar işlerini bitirdiğinde veya yardıma ihtiyaç duyduğunda size bildirim gönderecek.",
-          "b054332836": "Bildirimleri ayarla",
-          "f396db9f20": "Kendi evinizdeymiş gibi hissettirin",
-          "198b148b3c": "Varsayılan ajanınızı seçin",
-          "windowsTerminalTitle": "Windows terminal varsayılanlarını ayarla",
-          "windowsTerminalSubtitle": "Yeni bölmeler için varsayılan kabuğu ve terminaldeki sağ tık davranışını seçin.",
-          "stepOfTotal": "{{current}} / {{total}}"
-        },
-        "OnboardingFooter": {
-          "ba58547306": "Geri",
-          "111d3f8d92": "Daha sonra ayarla"
+          "277ba45540": "Loupist onboarding"
         },
         "OnboardingInlineCommandTerminal": {
           "4123609efd": "Terminal başlatılıyor..."
-        },
-        "OnboardingSkipConfirmationDialog": {
-          "9f47f345a4": "Uzun sürmeyecek!",
-          "e4726b2d50": "Onboarding atlansın mı?"
-        },
-        "ThemeStep": {
-          "a4b254779d": "macOS Option tuşu",
-          "6c51398942": "Fare",
-          "b3a99a2d29": "Pencere",
-          "86c0f1caa2": "Boşluk",
-          "06a24f4f2d": "Renkler",
-          "c021e9dddd": "Tema paleti",
-          "ab2a583a97": "İmleç",
-          "cc1858e19e": "Yazı Tipi",
-          "248c812283": "İçe Aktar",
-          "7ee9234e54": "Ghostty yapılandırması algılandı.",
-          "78b6386140": "Ghostty'den içe aktarıldı.",
-          "2c3aa538f8": "Ghostty yapılandırması aranıyor…",
-          "ad192706e6": "Açık",
-          "fa7b673ea9": "Koyu",
-          "827ea7b4a2": "Sistem",
-          "699ddf83c2": "Ghostty ayarları içe aktarılamadı",
-          "16a9f0446a": "İçe aktarılacak Ghostty ayarı bulunamadı",
-          "ad19e5c916": "İçe aktarılıyor…",
-          "906c4373fe": "ayarlar",
-          "moreTerminalOptions": "Yazı tipi, imleç ve palet dahil daha fazla terminal seçeneği <settings>Ayarlar → Terminal</settings> bölümünde",
-          "8ca01945f2": "Ayırıcılar"
         },
         "use": {
           "onboarding": {
@@ -18315,32 +18273,6 @@
               "52acfbef51": "İlerleme kaydedilemedi"
             }
           }
-        },
-        "WindowsTerminalStep": {
-          "powerShell": "PowerShell",
-          "powerShellPwsh": "Kullanılabildiğinde PowerShell 7+ kullanır, yedek olarak Windows PowerShell.",
-          "powerShellInbox": "Desteklenen her Windows kurulumunda bulunan Windows PowerShell'i kullanır.",
-          "commandPrompt": "Command Prompt",
-          "commandPromptDescription": "Yeni terminal bölmelerini klasik cmd.exe davranışıyla açar.",
-          "gitBash": "Git Bash",
-          "gitBashDescription": "Unix tarzı kabuk iş akışları için Git for Windows kapsamındaki bash.exe dosyasını kullanır.",
-          "gitBashUnavailable": "Seçildi ama bu makinede Git Bash algılanmadı.",
-          "wsl": "WSL",
-          "wslDescription": "Yeni terminal bölmelerini Windows Subsystem for Linux varsayılanınızda başlatır.",
-          "wslUnavailable": "Seçildi ama bu makinede WSL algılanmadı.",
-          "rightClickPaste": "Sağ tıkla yapıştır",
-          "rightClickPasteDescription": "Sağ tık, panodakini yapıştırır. Ctrl+sağ tık, bağlam menüsünü açar.",
-          "rightClickMenu": "Bağlam menüsünü aç",
-          "rightClickMenuDescription": "Sağ tık, terminal menüsünü açar. Menüden veya klavyeden yapıştırın.",
-          "loading": "Terminal ayarları yükleniyor...",
-          "defaultShell": "Varsayılan kabuk",
-          "defaultShellDescription": "Orca'nın yeni Windows terminal bölmeleri için açacağı kabuğu seçin.",
-          "wslDistribution": "WSL Dağıtımı",
-          "wslDistributionDescription": "Windows varsayılan dağıtımını kullanın veya belirli bir kurulu dağıtımı seçin.",
-          "loadingDistros": "Dağıtımlar yükleniyor",
-          "windowsDefault": "Windows varsayılanı",
-          "rightClickBehavior": "Sağ tık davranışı",
-          "rightClickBehaviorDescription": "Windows alışkanlıklarınıza uyan terminal fare davranışını seçin."
         },
         "mac": {
           "notification": {
@@ -22556,62 +22488,6 @@
   },
   "components": {
     "onboarding": {
-      "flow": {
-        "stepTooltip": {
-          "agent": "Varsayılan Ajan",
-          "theme": "Görünüm",
-          "windowsTerminal": "Windows Terminal",
-          "notifications": "Bildirimler",
-          "integrations": "Entegrasyonlar",
-          "agentSurface": "Sohbet veya terminal"
-        },
-        "actions": {
-          "continue": "Devam Et",
-          "openingAddProject": "Proje Ekle açılıyor..."
-        },
-        "agentSurface": {
-          "title": "Ajanlarla nasıl çalışmak istersiniz?",
-          "pickWhereAgentsOpen": "Yeni ajanların nerede açılacağını seçin."
-        },
-        "agentChat": {
-          "subtitle": "Sohbet arayüzünü destekleyen bir ajan seçin. Sohbeti desteklemeyen ajanlar terminalde açılır."
-        },
-        "agentTerminal": {
-          "subtitle": "Loupist tüm CLI ajanlarıyla çalışır. En sık kullanacağınız ajanı seçin."
-        }
-      },
-      "skipConfirmation": {
-        "skip": "Atla",
-        "keepGoing": "Hayır, devam et"
-      },
-      "theme": {
-        "hints": {
-          "system": "İşletim sistemiyle eşleştir",
-          "dark": "Gözü yormaz",
-          "light": "Parlak ve net"
-        },
-        "looks": {
-          "activeNow": "şimdi",
-          "browsePlugins": "Eklentilere göz at",
-          "browseThemePlugins": "Tema eklentilerine göz at",
-          "colorMode": "Renk modu",
-          "darkLook": "Koyu görünüm",
-          "darkLooks": "Koyu görünümler",
-          "lightLook": "Açık görünüm",
-          "lightLooks": "Açık görünümler",
-          "moreThemes": "Daha fazla tema",
-          "next": "Daha fazla görünüm",
-          "pluginsHint": "Daha fazla tema eklenti olarak sunulur.",
-          "previous": "Önceki görünümler",
-          "showsWhenDark": "Sisteminiz koyu olduğunda gösterilir",
-          "showsWhenLight": "Sisteminiz açık olduğunda gösterilir",
-          "slotLabel": "Düzenlenecek görünüm",
-          "sourceBuiltIn": "Yerleşik",
-          "sourceCommunity": "Terminal paleti",
-          "themes": "Tema"
-        },
-        "changeAnyTime": "Bu seçimi istediğiniz zaman Ayarlar’dan değiştirebilirsiniz."
-      },
       "integrations": {
         "capabilities": {
           "startWorkspaceFromIssue": "Herhangi bir GitHub sorunundan veya pull request'inden, başlığı ve bağlamıyla önceden doldurulmuş bir çalışma alanı başlatın",
@@ -22649,24 +22525,7 @@
       },
       "agentSurface": {
         "chat": {
-          "shortLabel": "Sohbet",
-          "shortDescription": "Biçimlendirilmiş mesajlar ve farklar",
-          "label": "Sohbet arayüzü",
-          "description": "Ajanlar sohbette yanıt verir; mesajlar ve kod değişiklikleri biçimlendirilmiş olarak gösterilir.",
-          "recommended": "Önerilen",
-          "terminalFallback": "Sohbeti desteklemeyen ajanlar terminalde açılır.",
-          "noneDetected": "Algılanan ajanlarınızın hiçbiri sohbet arayüzünde çalışmıyor."
-        },
-        "terminal": {
-          "shortDescription": "Her ajanın kendi CLI’ı",
-          "label": "Terminal",
-          "description": "Her ajanın kendi CLI'si, yayımlandığı haliyle. Tüm CLI ajanlarıyla çalışır."
-        },
-        "switchNote": "Bu seçimi daha sonra <em>Ayarlar → Sohbet arayüzü</em> bölümünden değiştirebilirsiniz.",
-        "preview": {
-          "userMessage": "fetchUser işlevine yeniden deneme ekle",
-          "agentMessage": "Başarısız istekler artık en fazla 3 kez yeniden deneniyor.",
-          "composerPlaceholder": "Devam sorusu sorun…"
+          "label": "Sohbet arayüzü"
         }
       },
       "launchDemo": {

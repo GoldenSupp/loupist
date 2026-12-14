@@ -1,7 +1,17 @@
 import { z } from 'zod'
-import { validFieldLabel } from '../../../shared/portfolio/desktop'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { WORLD_LABEL_BYTES, WORLD_SOURCE_BYTES } from '../../../shared/world-editor'
+
+function validFieldLabel(value: string) {
+  return (
+    value.length > 0 &&
+    value.length <= 256 &&
+    value === value.trim() &&
+    value.isWellFormed() &&
+    !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value) &&
+    new TextEncoder().encode(value).length <= 256
+  )
+}
 
 export const label = lazyZodSchema(() =>
   z

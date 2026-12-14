@@ -1,4 +1,4 @@
-import { macLocalBuild } from '../../../startup/mac-local-build'
+import { strictLocalProfile } from '../../../startup/desktop-runtime-policy'
 import type { CodexHomeLaunchContext } from '../../../ipc/pty/host-env/types'
 import type { CodexAccountSelectionTarget } from '../../../../shared/agent-accounts/codex/codex-selection-lane'
 import type { CodexRuntimeHomeService } from '../../../codex-accounts/runtime-home-service'
@@ -62,7 +62,7 @@ export function createCodexRuntimeHomeLaunchPreparation(deps: {
           mirrorHomes = homes
         }
       })
-      if (macLocalBuild) {
+      if (strictLocalProfile()) {
         // The finally block still seeds the managed config without installing shared hooks.
         return runtimeHomePath
       }

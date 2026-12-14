@@ -2,7 +2,7 @@ import { Plus, Sparkles, Upload } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '../../ui/button'
 import type { InvestmentModel } from '../investment-context'
-import { SampleWorldGraphCard } from '../SampleWorkspacePreviews'
+import { SampleWorldGraphCard } from './SampleWorldGraphCard'
 
 function AmbientGraphBackdrop(): React.JSX.Element {
   return (

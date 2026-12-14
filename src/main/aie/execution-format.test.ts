@@ -7,7 +7,6 @@ import { key, owner } from './contract'
 import { initializeExecution } from './execution-format'
 import { openAfterCreation } from './sqlite-format'
 import { applyReceiptRequest, Receipts, runReceipt, type Run } from './receipts'
-import { evaluate, type EventHost } from './triggers'
 
 let dir: string
 let file: string
@@ -47,7 +46,6 @@ test('a full disk rolls back adoption and retry replays the same pending run and
       commandFingerprint: 'c'.repeat(64)
     }
   }
-  const src = { source: 'src', signal: 'event', version: 'v', generation: 1 }
   const target = { kind: 'program', targetId: 't', targetVersion: 'v' } as const
   const rule = key('rule', owner(principal), 'rule', 1, 'src', 'event', 'v', 1)
   const db = new Database(file)
@@ -88,36 +86,11 @@ test('a full disk rolls back adoption and retry replays the same pending run and
       op: { kind: 'reserve', run: { ...original, runId: 'another' } }
     })
     expect(result).toEqual({ run: original })
-    const host: EventHost = {
-      resolve: () => ({
-        ...src,
-        ruleId: 'rule',
-        revision: 1,
-        targets: [target],
-        maxLagMs: 1,
-        holdMs: 0,
-        suppressMs: 0,
-        overlap: 'separate'
-      }),
-      now: () => 2,
-      active: () => true,
-      program: async () => {
-        throw new Error('duplicate handoff')
-      }
-    }
-    expect(
-      await evaluate(store, host, principal, 'rule', {
-        ...src,
-        seq: 2,
-        occurrenceId: 'event-id',
-        observedAt: 2,
-        active: true,
-        delivery: 'live'
-      })
-    ).toMatchObject([{ reason: 'duplicate', runId: 'event-run' }])
     store.transaction((db) => {
       expect(db.pragma('application_id', { simple: true })).toBe(0x41494552)
       expect(db.pragma('user_version', { simple: true })).toBe(1)
+      expect(db.prepare('SELECT count(*) AS n FROM rule_state').get()?.n).toBe(1)
+      expect(db.prepare('SELECT count(*) AS n FROM activations').get()?.n).toBe(1)
       expect(db.prepare('SELECT count(*) AS n FROM occurrences').get()?.n).toBe(1)
       expect(db.prepare('SELECT count(*) AS n FROM runs').get()?.n).toBe(1)
     })

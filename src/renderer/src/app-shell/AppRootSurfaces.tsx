@@ -265,10 +265,12 @@ export const AppRootSurfaces = memo(function AppRootSurfaces(props: {
           </OverlayBoundary>
         </Suspense>
       ) : null}
-      <MacosUpdateRequirementHost />
+      {product.updatesEnabled ? <MacosUpdateRequirementHost /> : null}
       <AppNotificationCards
         activeView={activeView}
-        shouldMountUpdateCard={shouldMountUpdateCardForStatus(updateStatus)}
+        shouldMountUpdateCard={
+          product.updatesEnabled && shouldMountUpdateCardForStatus(updateStatus)
+        }
         chatUiHereCornerCardOpen={onboardingGate.chatUiHereCornerCardOpen}
         onChatUiHereCornerCardClose={() => onboardingGate.setChatUiHereCornerCardOpen(false)}
       />

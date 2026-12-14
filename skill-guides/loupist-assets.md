@@ -1,6 +1,6 @@
 ---
 name: loupist-assets
-description: Check offline asset references and edit a workspace Watchlist.
+description: Search cached asset references and edit a workspace Watchlist.
 ---
 
 # Loupist assets

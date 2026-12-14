@@ -2,7 +2,6 @@ import { basename } from 'node:path'
 import type { Plugin } from 'vite'
 
 const effects = [
-  '../startup/aie-launch-check',
   '../memory/host-malloc-tunables-claim',
   '../ipc/pty/host-env/inherited-orca-identity-claim'
 ]

@@ -30,20 +30,11 @@ const DOCS_URL = 'https://github.com/loupistai/loupist#readme'
 const CHANGELOG_URL = 'https://github.com/loupistai/loupist/releases'
 const GITHUB_URL = 'https://github.com/loupistai/loupist'
 const DISCORD_URL = 'https://discord.gg/fzjDKHxv8Q'
-const X_URL = 'https://x.com/orca_build'
 const NO_UPDATE_CHECK_MODIFIERS = {
   altKey: false,
   ctrlKey: false,
   metaKey: false,
   shiftKey: false
-}
-
-function XIcon(): React.JSX.Element {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className="size-3.5 fill-current">
-      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-    </svg>
-  )
 }
 
 function ExternalMenuItem({
@@ -195,18 +186,11 @@ export function HelpMenuItems({
         icon={<Github className="size-3.5" />}
       />
       {product.hostedServicesEnabled && (
-        <>
-          <DropdownMenuItem onSelect={() => openHelpLink(DISCORD_URL)}>
-            <DiscordIcon className="size-3.5" />
-            {t('auto.components.sidebar.SidebarSettingsHelpMenu.eb9884e55b', 'Discord')}
-            <ExternalLink className="ml-auto size-3 text-muted-foreground" />
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => openHelpLink(X_URL)}>
-            <XIcon />
-            {t('auto.components.sidebar.SidebarSettingsHelpMenu.c4f8e1b72a', 'X')}
-            <ExternalLink className="ml-auto size-3 text-muted-foreground" />
-          </DropdownMenuItem>
-        </>
+        <DropdownMenuItem onSelect={() => openHelpLink(DISCORD_URL)}>
+          <DiscordIcon className="size-3.5" />
+          {t('auto.components.sidebar.SidebarSettingsHelpMenu.eb9884e55b', 'Discord')}
+          <ExternalLink className="ml-auto size-3 text-muted-foreground" />
+        </DropdownMenuItem>
       )}
       {product.updatesEnabled && (
         <DropdownMenuItem

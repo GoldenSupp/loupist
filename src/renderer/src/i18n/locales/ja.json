@@ -7986,8 +7986,7 @@
           "4e8f5710d3": "Orca を再起動できませんでした。",
           "5161eef55d": "Orca を再起動しています…",
           "f8a2c91d4e": "マイルストーン",
-          "b7e4d2a19c": "オンボーディング",
-          "c4f8e1b72a": "X"
+          "b7e4d2a19c": "オンボーディング"
         },
         "SidebarToolbar": {
           "87d0064026": "ワークスペースボードは下部バーに移動しました",
@@ -8056,7 +8055,7 @@
           "219ebf1961": "ブランチ名",
           "automation": "オートメーション",
           "folderPathIdentity": "ブランチ / フォルダーパス",
-          "cli": "Orca CLI",
+          "cli": "Loupist CLI",
           "optionsActiveFilters_other": "ワークスペースのオプション（{{count}} 個のフィルターが有効）",
           "optionsFilterCount_other": "ワークスペースのオプション（{{count}} 個のフィルター）",
           "selectionSection": "選択",
@@ -17290,51 +17289,10 @@
         },
         "OnboardingFlow": {
           "1b5e182e9f": "Loupist へようこそ",
-          "adaa0aa627": "オンボーディングステップ {{value0}}: {{value1}} に進みます。",
-          "277ba45540": "Loupist のオンボーディング",
-          "97c42cda00": "GitHub CLI をインストールして以下を実行します。",
-          "ae3b00ca82": "GitHub タスクをセットアップする",
-          "ff92d15436": "Loupist は、Agent の作業が完了したとき、またはサポートが必要になったときに通知します。",
-          "b054332836": "通知を設定する",
-          "f396db9f20": "まるで家にいるような気分にさせてくれる",
-          "198b148b3c": "デフォルトの Agent を選択",
-          "windowsTerminalTitle": "Windows ターミナルの既定値を設定",
-          "windowsTerminalSubtitle": "新規ペインで使う既定のシェルと、ターミナルでの右クリックの動作を選びます。",
-          "stepOfTotal": "{{current}} / {{total}}"
-        },
-        "OnboardingFooter": {
-          "ba58547306": "戻る",
-          "111d3f8d92": "後で設定する"
+          "277ba45540": "Loupist のオンボーディング"
         },
         "OnboardingInlineCommandTerminal": {
           "4123609efd": "ターミナルを起動しています…"
-        },
-        "OnboardingSkipConfirmationDialog": {
-          "9f47f345a4": "それほど時間はかかりません！",
-          "e4726b2d50": "オンボーディングをスキップしますか?"
-        },
-        "ThemeStep": {
-          "a4b254779d": "macOS の Option キー",
-          "6c51398942": "マウス",
-          "b3a99a2d29": "ウィンドウ",
-          "86c0f1caa2": "パディング",
-          "06a24f4f2d": "色",
-          "c021e9dddd": "テーマパレット",
-          "ab2a583a97": "カーソル",
-          "cc1858e19e": "フォント",
-          "248c812283": "インポート",
-          "7ee9234e54": "Ghostty 構成が検出されました。",
-          "78b6386140": "Ghostty からインポートしました。",
-          "2c3aa538f8": "Ghostty 設定を検索中…",
-          "ad192706e6": "ライト",
-          "fa7b673ea9": "ダーク",
-          "827ea7b4a2": "システム",
-          "699ddf83c2": "Ghostty 設定のインポートに失敗しました",
-          "16a9f0446a": "インポートする Ghostty 設定が見つかりません",
-          "ad19e5c916": "インポート中…",
-          "906c4373fe": "設定",
-          "moreTerminalOptions": "フォント、カーソル、パレットなどのターミナルオプションは <settings>設定 → ターミナル</settings>から変更できます",
-          "8ca01945f2": "ディバイダー"
         },
         "use": {
           "onboarding": {
@@ -17342,32 +17300,6 @@
               "52acfbef51": "進行状況を保存できませんでした"
             }
           }
-        },
-        "WindowsTerminalStep": {
-          "powerShell": "PowerShell",
-          "powerShellPwsh": "利用可能な場合は PowerShell 7+ を使い、代わりに Windows PowerShell を使用します。",
-          "powerShellInbox": "対応するすべての Windows に搭載されている Windows PowerShell を使います。",
-          "commandPrompt": "コマンドプロンプト",
-          "commandPromptDescription": "従来の cmd.exe の動作で新規ターミナルペインを開きます。",
-          "gitBash": "Git Bash",
-          "gitBashDescription": "Unix スタイルのシェル操作には Git for Windows の bash.exe を使います。",
-          "gitBashUnavailable": "選択されていますが、このマシンでは Git Bash が検出されませんでした。",
-          "wsl": "WSL",
-          "wslDescription": "Windows Subsystem for Linux の既定の環境で新規ターミナルペインを起動します。",
-          "wslUnavailable": "選択されていますが、このマシンでは WSL が検出されませんでした。",
-          "rightClickPaste": "右クリックで貼り付け",
-          "rightClickPasteDescription": "右クリックでクリップボードを貼り付けます。Ctrl+右クリックでコンテキストメニューを開きます。",
-          "rightClickMenu": "コンテキストメニューを開く",
-          "rightClickMenuDescription": "右クリックでターミナルメニューを開きます。メニューまたはキーボードから貼り付けます。",
-          "loading": "ターミナル設定を読み込み中…",
-          "defaultShell": "デフォルトのシェル",
-          "defaultShellDescription": "Orca が Windows ターミナルの新規ペインで開くシェルを選びます。",
-          "wslDistribution": "WSL ディストリビューション",
-          "wslDistributionDescription": "Windows の既定のディストリビューションを使うか、インストール済みの特定のディストリを選びます。",
-          "loadingDistros": "ディストリビューションを読み込んでいます",
-          "windowsDefault": "Windows のデフォルト",
-          "rightClickBehavior": "右クリックの動作",
-          "rightClickBehaviorDescription": "Windows で慣れたターミナルのマウス操作に合うものを選びます。"
         },
         "mac": {
           "notification": {
@@ -21598,62 +21530,6 @@
   },
   "components": {
     "onboarding": {
-      "flow": {
-        "stepTooltip": {
-          "agent": "デフォルトの Agent",
-          "theme": "外観",
-          "windowsTerminal": "Windows ターミナル",
-          "notifications": "通知",
-          "integrations": "連携",
-          "agentSurface": "チャットまたはターミナル"
-        },
-        "actions": {
-          "continue": "続行",
-          "openingAddProject": "[プロジェクトを追加] を開いています…"
-        },
-        "agentSurface": {
-          "title": "Agent とどのように作業しますか？",
-          "pickWhereAgentsOpen": "新しい Agent を開く場所を選択してください。"
-        },
-        "agentChat": {
-          "subtitle": "チャット UI 対応の Agent を選択してください。チャットに対応していない Agent は代わりにターミナルで開きます。"
-        },
-        "agentTerminal": {
-          "subtitle": "Loupist はすべての CLI Agent で使えます。最もよく使うものを選択してください。"
-        }
-      },
-      "skipConfirmation": {
-        "skip": "スキップ",
-        "keepGoing": "いいえ、続ける"
-      },
-      "theme": {
-        "hints": {
-          "system": "OS に合わせる",
-          "dark": "目にやさしい",
-          "light": "明るく鮮明"
-        },
-        "looks": {
-          "activeNow": "現在",
-          "browsePlugins": "プラグインを見る",
-          "browseThemePlugins": "テーマプラグインを見る",
-          "colorMode": "カラーモード",
-          "darkLook": "ダークルック",
-          "darkLooks": "ダークルック",
-          "lightLook": "ライトルック",
-          "lightLooks": "ライトルック",
-          "moreThemes": "その他のテーマ",
-          "next": "その他のルック",
-          "pluginsHint": "その他のテーマはプラグインとして入手できます。",
-          "previous": "前のルック",
-          "showsWhenDark": "システムがダークのときに表示",
-          "showsWhenLight": "システムがライトのときに表示",
-          "slotLabel": "編集するルック",
-          "sourceBuiltIn": "組み込み",
-          "sourceCommunity": "ターミナルパレット",
-          "themes": "テーマ"
-        },
-        "changeAnyTime": "設定でいつでも変更できます。"
-      },
       "integrations": {
         "capabilities": {
           "startWorkspaceFromIssue": "GitHub の Issue や PR から、タイトルとコンテキストがあらかじめ入力されたワークスペースを開始",
@@ -21691,24 +21567,7 @@
       },
       "agentSurface": {
         "chat": {
-          "shortLabel": "チャット",
-          "shortDescription": "整形されたメッセージと差分",
-          "label": "チャット UI",
-          "description": "Agent がチャットで返信し、メッセージや差分がレンダリングされて表示されます。",
-          "recommended": "おすすめ",
-          "terminalFallback": "チャット非対応の Agent はターミナルで開きます。",
-          "noneDetected": "検出された Agent はいずれもチャット UI に対応していません。"
-        },
-        "terminal": {
-          "shortDescription": "各 Agent 専用の CLI",
-          "label": "ターミナル",
-          "description": "各 Agent 独自の CLI を、提供されているそのままの形で使用します。すべての CLI Agent で使えます。"
-        },
-        "switchNote": "この選択は固定ではありません。<em>設定 → チャット UI</em> でいつでも切り替えられます。",
-        "preview": {
-          "userMessage": "fetchUser に再試行を追加して",
-          "agentMessage": "失敗したリクエストは最大 3 回まで再試行されるようになりました。",
-          "composerPlaceholder": "追加で質問…"
+          "label": "チャット UI"
         }
       },
       "launchDemo": {

@@ -4,7 +4,7 @@ import { deskRequest, lensDesk } from './knowledge/lens-desk'
 
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { focused, notify } from './desktop-controls'
-import { observeWorkspaceView, type Access, type desktopReader } from './workspace-access'
+import type { Access, desktopReader } from './workspace-access'
 import type { StorageClient } from './storage/client'
 import type { AutomationService } from '../automations/automation-service'
 import { requireThat } from '../aie/contract'
@@ -43,9 +43,7 @@ export function desktopLens(
       })
   })
   let release: (() => void) | undefined
-  let generation = 0
   function revoke() {
-    generation++
     release?.()
     release = undefined
     desk.revoke()
@@ -57,20 +55,12 @@ export function desktopLens(
   async function run(request: Parameters<typeof desk.run>[0]) {
     const grant = configurationLifetime()
     if (!release && (request.action === 'watch' || request.action === 'follow')) {
-      const turn = generation
-      const dispose = await observeWorkspaceView(
-        access,
-        request.action === 'watch' ? 'lens' : 'world',
-        invalidate
-      )
-      const live = turn === generation && !grant.aborted && !signal.aborted && access.current()
-      if (!live || release) {
-        dispose()
+      const live = !grant.aborted && !signal.aborted && access.current()
+      if (!live) {
         requireThat(live, 'denied')
       } else {
         grant.addEventListener('abort', invalidate, { once: true })
         release = () => {
-          dispose()
           grant.removeEventListener('abort', invalidate)
         }
       }

@@ -44,6 +44,7 @@ export function buildWorkspaceTreeRows(params: {
   sessions: readonly Session[]
   chartItems: readonly WorkspaceTreeChartItem[]
   assetCount: number
+  knowledgeEntityCount?: number
   automationsCount?: number
   automationsActive?: boolean
   sampleEnabled: boolean
@@ -62,6 +63,7 @@ export function buildWorkspaceTreeRows(params: {
     sessions,
     chartItems,
     assetCount,
+    knowledgeEntityCount,
     automationsCount,
     sampleEnabled,
     hiddenSections,
@@ -168,9 +170,12 @@ export function buildWorkspaceTreeRows(params: {
     id: 'knowledge',
     label: t('investment.knowledge', 'Knowledge'),
     icon: BookOpen,
-    meta: sampleEnabled
-      ? t('investment.tree.worldSampleNodes', '3 entities')
-      : String(knowledgeChildren.length),
+    meta:
+      knowledgeEntityCount && knowledgeEntityCount > 0
+        ? String(knowledgeEntityCount)
+        : sampleEnabled
+          ? t('investment.tree.worldSampleNodes', '3 entities')
+          : undefined,
     selected:
       isSelected({ kind: 'knowledge', objectId: 'knowledge' }) ||
       isSelected({ kind: 'world', objectId: 'world' }),
@@ -221,7 +226,7 @@ export function buildWorkspaceTreeRows(params: {
       id: 'watchlist',
       label: labels.watch,
       icon: ListChecks,
-      meta: String(assetCount || (sampleEnabled ? 3 : 0)),
+      meta: assetCount > 0 ? String(assetCount) : undefined,
       selected: isSelected({ kind: 'watchlist', objectId: 'watch' }),
       onOpen: () => openRef({ kind: 'watchlist', objectId: 'watch', label: labels.watch }),
       onOpenBeside: () =>

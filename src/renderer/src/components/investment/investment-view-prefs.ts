@@ -12,13 +12,6 @@ export type WatchlistViewPrefs = {
   sortBy: 'added' | 'name' | 'symbol'
 }
 
-export type PortfolioViewPrefs = {
-  showSource: boolean
-  showCurrency: boolean
-  showDetails: boolean
-  mode: 'live' | 'paper'
-}
-
 export type KnowledgeViewPrefs = {
   viewMode: 'cards' | 'graph'
   worldViewMode: 'graph' | 'list'
@@ -47,7 +40,6 @@ export type ConnectedKnowledgeSource = {
 }
 
 export const WATCHLIST_PREFS_KEY = 'loupist:prefs:watchlist:v1'
-export const PORTFOLIO_PREFS_KEY = 'loupist:prefs:portfolio:v1'
 export const KNOWLEDGE_PREFS_KEY = 'loupist:prefs:knowledge:v1'
 export const SIDEBAR_TREE_PREFS_KEY = 'loupist:prefs:sidebar-tree:v1'
 export const CHART_PRESETS_KEY = 'loupist:prefs:chart-presets:v1'
@@ -60,13 +52,6 @@ export const DEFAULT_WATCHLIST_PREFS: WatchlistViewPrefs = {
   showNotes: false,
   density: 'comfortable',
   sortBy: 'added'
-}
-
-export const DEFAULT_PORTFOLIO_PREFS: PortfolioViewPrefs = {
-  showSource: false,
-  showCurrency: false,
-  showDetails: false,
-  mode: 'live'
 }
 
 export const DEFAULT_KNOWLEDGE_PREFS: KnowledgeViewPrefs = {

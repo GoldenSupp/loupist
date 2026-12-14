@@ -9,9 +9,9 @@ import type { InvestmentModel } from './investment-context'
 import { viewLabels } from './investment-labels'
 import { SessionChoices } from './SessionChoices'
 import { DesignEditor, summary } from './DesignEditor'
-type SetupProps = React.PropsWithChildren<{ model: InvestmentModel }>
+type SetupProps = { model: InvestmentModel }
 
-export function InvestmentSetup({ model, children }: SetupProps) {
+export function InvestmentSetup({ model }: SetupProps) {
   const t = useTranslate()
   const { workspace, actions, current, history, sessions } = model
   const selected = workspace.selected
@@ -34,9 +34,7 @@ export function InvestmentSetup({ model, children }: SetupProps) {
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="font-medium">{summary(t, current)}</h2>
-          {current && (
-            <Badge variant="compactOutline">v{model.registered?.revision || history.length}</Badge>
-          )}
+          {current && <Badge variant="compactOutline">v{history.length}</Badge>}
         </div>
         <p className="text-settings-detail text-muted-foreground">
           {t(
@@ -45,14 +43,6 @@ export function InvestmentSetup({ model, children }: SetupProps) {
           )}
         </p>
       </div>
-      {model.registered?.revision ? (
-        <p className="text-settings-detail text-muted-foreground">
-          {t(
-            'investment.registrationPriority',
-            'Saved view preferences take priority for sidebar layout.'
-          )}
-        </p>
-      ) : null}
       {current &&
         knowledgeViews.map(
           (view) =>
@@ -122,7 +112,6 @@ export function InvestmentSetup({ model, children }: SetupProps) {
           )}
         </p>
       )}
-      {!picking && children}
       <ExternalSources />
     </div>
   )

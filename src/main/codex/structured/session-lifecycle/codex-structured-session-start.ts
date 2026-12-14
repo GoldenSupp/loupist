@@ -1,4 +1,3 @@
-import { offerSetup } from '../../../aie/agent-setup/offer'
 import { DEFAULT_CODEX_REQUEST_TIMEOUT_MS } from '../../app-server/codex-app-server-connection'
 import { restateKeptCodexBackgroundWork } from '../threads/codex-kept-turn-ordinals'
 import type { KeptCodexSnapshot } from '../threads/codex-kept-snapshot'
@@ -110,8 +109,6 @@ export async function openCodexStructuredSession(
     openInput.signal
   )
   current()
-  const setup = await offerSetup(input, launch, connection, () => sessions.get(sessionId))
-  current()
   const commandEnv = {
     ...launch.commandEnv,
     ...(launch.visuals ? { [NATIVE_CHAT_SCRATCH_DIR_ENV]: launch.visuals.folder } : {})
@@ -119,7 +116,7 @@ export async function openCodexStructuredSession(
   const opened = await waitForPromiseWithSignal(
     codexBotTools.openCodexThreadFitted(
       connection,
-      { ...threadLaunch, commandEnv, ...(setup ? { setupTools: setup.tools } : {}) },
+      { ...threadLaunch, commandEnv },
       { timeoutMs: deps.requestTimeoutMs ?? null, signal: openInput.signal },
       log
     ),
@@ -215,7 +212,6 @@ export async function openCodexStructuredSession(
   current()
   const catalogAccess = codexAcquireCatalogAccess(deps, launch, sessionId)
   const session: CodexSession = {
-    ...(setup && !opened.ephemeral ? { setup } : {}),
     ...(launch.readOnly ? { readOnly: launch.readOnly } : {}),
     ...(opened.ephemeral ? { ephemeral: true as const } : {}),
     events: input.events,

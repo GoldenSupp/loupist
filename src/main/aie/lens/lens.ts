@@ -24,14 +24,6 @@ export type LensGrant = {
   current(): LensInput | undefined
 }
 
-export function current(grant: LensGrant, expected: LensHead): boolean {
-  if (!grant?.signal || grant.signal.aborted || !grant.current) {
-    return false
-  }
-  const live = grant.current()?.head
-  return !!live && key('lens.head', live) === key('lens.head', expected) && !grant.signal.aborted
-}
-
 const projection = lazyZodSchema(() => {
   const ref = z.strictObject({ id, revision: time.positive() })
   const citation = resolution.shape.document.options[1].shape.pins.element.refine(

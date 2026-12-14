@@ -1,6 +1,5 @@
 import { FOLDER_WORKSPACE_REMOVAL_DOMAINS, type ProfileSaveDomains } from '../profile-save-domains'
 import { randomUUID } from 'node:crypto'
-import { assignFolderProject, type StoredFolderCreateInput } from './folder-project-assignment'
 import type { FolderWorkspace } from '../../../shared/folder-workspaces/folder-workspace-types'
 import type { PersistedState } from '../../../shared/orca-profiles/persisted-state-types'
 import type { Repo } from '../../../shared/repository/repo-types'
@@ -23,6 +22,19 @@ import type { StateWriteOptions } from '../loading-store/profile-writing/write-s
 import { findFolderWorkspace } from './folder-workspace-index'
 import type { DiffCommentBaseMutation } from '../../../shared/file-review/diff-comment-mutation'
 import { applyDiffCommentWrite } from '../../../shared/file-review/diff-comment-mutation'
+
+export type StoredFolderCreateInput = {
+  projectGroupId: string
+  name?: string
+  folderPath?: string | null
+  linkedTask?: FolderWorkspace['linkedTask']
+  linkedItems?: FolderWorkspace['linkedItems']
+  linkedTaskSourceContext?: FolderWorkspace['linkedTaskSourceContext']
+  connectionId?: string | null
+  creatorProvenance?: FolderWorkspace['creatorProvenance']
+  createdWithAgent?: FolderWorkspace['createdWithAgent']
+  pendingFirstAgentMessageRename?: boolean
+}
 
 export type FolderWorkspaceMutationOperations = {
   state: PersistedState
@@ -101,12 +113,6 @@ export class FolderWorkspacePersistenceOperations {
       createdAt: now,
       updatedAt: now
     }
-    const assign = input[assignFolderProject]
-    if (assign) {
-      const { projectId, localProjectBinding } = assign(workspace)
-      workspace.projectId = projectId
-      workspace.localProjectBinding = localProjectBinding
-    }
     this.state.folderWorkspaces = [workspace, ...(this.state.folderWorkspaces ?? [])]
     this.operations.scheduleSave(['folderWorkspaces'])
     return workspace
@@ -178,7 +184,6 @@ export class FolderWorkspacePersistenceOperations {
       const previous = workspace.folderPath
       workspace.folderPath = updates.folderPath
       if (previous !== workspace.folderPath) {
-        delete workspace.localProjectBinding
         retireAtRestCommandContext(folderWorkspaceKey(workspace.id))
       }
     }

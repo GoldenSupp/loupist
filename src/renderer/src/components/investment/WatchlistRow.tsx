@@ -7,7 +7,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip'
 import { buildCatalogQuoteText, WatchCitationPopover } from './CatalogReference'
 import type { InvestmentModel } from './investment-context'
 import type { WatchlistViewPrefs } from './investment-view-prefs'
-import { SAMPLE_WATCHLIST_ITEMS } from './sample-research-data'
 import { resolveWatchDisplay } from './watch-display'
 
 export type WatchListItem = Omit<WatchEntry, 'status'> & { status?: WatchEntry['status'] }
@@ -34,14 +33,6 @@ export function WatchlistRow({
   const t = useTranslate()
   const locale = useIntlLocale()
   const display = resolveWatchDisplay(entry.asset, locale)
-
-  const sampleQuote = model.workspace.sampleEnabled
-    ? SAMPLE_WATCHLIST_ITEMS.find(
-        (item) =>
-          item.symbol.toUpperCase() === display.chartSymbol.toUpperCase() ||
-          item.symbol.toUpperCase() === display.primaryName.toUpperCase()
-      )
-    : undefined
 
   const metaParts = [
     prefs.showTicker ? display.ticker : '',
@@ -112,14 +103,6 @@ export function WatchlistRow({
       </button>
 
       <div className="flex shrink-0 items-center gap-2">
-        {sampleQuote ? (
-          <div className="flex items-baseline gap-2 font-mono text-xs tabular-nums">
-            <span className="text-foreground">{sampleQuote.lastPrice}</span>
-            <span className={sampleQuote.positive ? 'text-status-success' : 'text-destructive'}>
-              {sampleQuote.deltaPct}
-            </span>
-          </div>
-        ) : null}
         <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
           <Tooltip>
             <TooltipTrigger asChild>

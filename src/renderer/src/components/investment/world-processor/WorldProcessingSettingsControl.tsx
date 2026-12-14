@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import type {
   WorldProcessingPreference,
@@ -33,8 +33,9 @@ export function WorldProcessingSettingsControl({
   const [state, setState] = useState<WorldProcessingState>()
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
-  const onPreferenceRef = useRef(onPreferenceChange)
-  onPreferenceRef.current = onPreferenceChange
+  const notifyPreferenceChange = useEffectEvent((preference: WorldProcessingPreference) => {
+    onPreferenceChange?.(preference)
+  })
 
   useEffect(() => {
     if (!api || !selector) {
@@ -55,7 +56,7 @@ export function WorldProcessingSettingsControl({
           }
           setState(next)
           setNote('')
-          onPreferenceRef.current?.(next.preference)
+          notifyPreferenceChange(next.preference)
         })
         .catch(() => {
           if (mounted) {
@@ -97,7 +98,7 @@ export function WorldProcessingSettingsControl({
       .then((updated) => {
         if (isWorldProcessingState(updated)) {
           setState(updated)
-          onPreferenceRef.current?.(updated.preference)
+          onPreferenceChange?.(updated.preference)
         }
       })
       .catch((error: unknown) => {

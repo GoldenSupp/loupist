@@ -1,8 +1,4 @@
-import {
-  koreanAliasForFigi,
-  searchAssetCatalog,
-  type CatalogAsset
-} from '../../../../shared/asset-catalog'
+import { searchAssetCatalog, type CatalogAsset } from '../../../../shared/asset-catalog'
 
 const RAW_FIGI_RE = /^(?:BBG|KKG)[0-9A-Z]{9}$/i
 
@@ -147,9 +143,8 @@ function resolveUserNote(typedName: string, primaryName: string, candidate: Cata
 /** Resolves a watchlist asset into clean display fields without leaking raw FIGIs or empty-field placeholders. */
 export function resolveWatchDisplay(
   asset: { name: string; market: string; currency: string; candidate?: CatalogAsset },
-  locale: string
+  _locale: string
 ): WatchDisplay {
-  const ko = locale.toLowerCase().startsWith('ko')
   const candidate = asset.candidate
   if (!candidate) {
     const cleanName = asset.name.trim()
@@ -164,8 +159,7 @@ export function resolveWatchDisplay(
     }
   }
   const formattedName = formatCatalogCompanyName(candidate.name)
-  const primaryName =
-    (ko ? koreanAliasForFigi(candidate.figi) : undefined) || formattedName || candidate.ticker
+  const primaryName = formattedName || candidate.ticker
   const ticker = candidate.ticker.trim()
   return {
     primaryName,
@@ -180,7 +174,7 @@ export function resolveWatchDisplay(
 
 export function lookupChartCatalogMeta(
   symbol: string,
-  locale: string
+  _locale: string
 ): { companyName: string; exchange: string } | null {
   const clean = symbol.trim()
   if (!clean) {
@@ -194,12 +188,8 @@ export function lookupChartCatalogMeta(
   if (!exact) {
     return null
   }
-  const ko = locale.toLowerCase().startsWith('ko')
   return {
-    companyName:
-      (ko ? koreanAliasForFigi(exact.figi) : undefined) ||
-      formatCatalogCompanyName(exact.name) ||
-      exact.ticker,
+    companyName: formatCatalogCompanyName(exact.name) || exact.ticker,
     exchange: formatExchangeCode(exact.exchCode)
   }
 }

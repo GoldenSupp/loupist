@@ -7981,8 +7981,7 @@
           "4e8f5710d3": "无法重新启动 Orca",
           "5161eef55d": "正在重启 Orca…",
           "f8a2c91d4e": "里程碑",
-          "b7e4d2a19c": "入门引导",
-          "c4f8e1b72a": "X"
+          "b7e4d2a19c": "入门引导"
         },
         "SidebarToolbar": {
           "87d0064026": "工作区板已移到底部栏",
@@ -8052,7 +8051,7 @@
           "219ebf1961": "分支名称",
           "automation": "自动化",
           "folderPathIdentity": "分支 / 文件夹路径",
-          "cli": "Orca CLI",
+          "cli": "Loupist CLI",
           "optionsActiveFilters_other": "工作区选项（{{count}} 个筛选条件已启用）",
           "optionsFilterCount_other": "工作区选项（{{count}} 个筛选条件）",
           "folderPathOnly": "文件夹路径",
@@ -17290,51 +17289,10 @@
         },
         "OnboardingFlow": {
           "1b5e182e9f": "欢迎使用 Loupist",
-          "adaa0aa627": "前往入门步骤 {{value0}}：{{value1}}",
-          "277ba45540": "Loupist 入门引导",
-          "97c42cda00": "安装 GitHub CLI 以：",
-          "ae3b00ca82": "设置 GitHub 任务",
-          "ff92d15436": "Loupist 会在智能体完成工作或需要帮助时通知你",
-          "b054332836": "设置通知",
-          "f396db9f20": "让这里有家的感觉",
-          "198b148b3c": "选择默认智能体",
-          "windowsTerminalTitle": "设置 Windows 终端默认值",
-          "windowsTerminalSubtitle": "为新面板选择默认 Shell，以及终端中右键单击的行为",
-          "stepOfTotal": "{{current}} / {{total}}"
-        },
-        "OnboardingFooter": {
-          "ba58547306": "返回",
-          "111d3f8d92": "稍后设置"
+          "277ba45540": "Loupist 入门引导"
         },
         "OnboardingInlineCommandTerminal": {
           "4123609efd": "启动终端..."
-        },
-        "OnboardingSkipConfirmationDialog": {
-          "9f47f345a4": "不会花很长时间的！",
-          "e4726b2d50": "跳过入门引导？"
-        },
-        "ThemeStep": {
-          "a4b254779d": "macOS Option 键",
-          "6c51398942": "鼠标",
-          "b3a99a2d29": "窗口",
-          "86c0f1caa2": "内边距",
-          "06a24f4f2d": "颜色",
-          "c021e9dddd": "主题配色",
-          "ab2a583a97": "光标",
-          "cc1858e19e": "字体",
-          "248c812283": "导入",
-          "7ee9234e54": "已检测 Ghostty 配置",
-          "78b6386140": "已从 Ghostty 导入",
-          "2c3aa538f8": "正在查找 Ghostty 配置…",
-          "ad192706e6": "浅色",
-          "fa7b673ea9": "深色",
-          "827ea7b4a2": "系统",
-          "699ddf83c2": "无法导入 Ghostty 设置",
-          "16a9f0446a": "找不到要导入的 Ghostty 设置",
-          "ad19e5c916": "导入中…",
-          "906c4373fe": "设置",
-          "moreTerminalOptions": "更多终端选项（包括字体、光标和配色）位于 <settings>设置 → 终端</settings>",
-          "8ca01945f2": "分隔线"
         },
         "use": {
           "onboarding": {
@@ -17342,32 +17300,6 @@
               "52acfbef51": "无法保存进度"
             }
           }
-        },
-        "WindowsTerminalStep": {
-          "powerShell": "PowerShell",
-          "powerShellPwsh": "在可用时使用 PowerShell 7+，否则回退到 Windows PowerShell",
-          "powerShellInbox": "使用每个受支持的 Windows 安装中都提供的 Windows PowerShell",
-          "commandPrompt": "命令提示符",
-          "commandPromptDescription": "以经典 cmd.exe 行为打开新的终端面板",
-          "gitBash": "git bash",
-          "gitBashDescription": "使用 Git for Windows 的 bash.exe 进行 Unix 风格的 shell 工作流",
-          "gitBashUnavailable": "已选择，但此电脑未检测到 Git Bash",
-          "wsl": "WSL",
-          "wslDescription": "在 Windows Subsystem for Linux 的默认环境中启动新的终端面板",
-          "wslUnavailable": "已选择，但此电脑未检测到 WSL",
-          "rightClickPaste": "右键单击时粘贴",
-          "rightClickPasteDescription": "右键单击会粘贴剪贴板内容，Ctrl+右键单击会打开上下文菜单",
-          "rightClickMenu": "打开上下文菜单",
-          "rightClickMenuDescription": "右键单击会打开终端菜单，可从菜单或键盘粘贴",
-          "loading": "正在加载终端设置...",
-          "defaultShell": "默认 Shell",
-          "defaultShellDescription": "选择 Orca 在新的 Windows 终端面板中打开的 shell",
-          "wslDistribution": "WSL 发行版",
-          "wslDistributionDescription": "使用 Windows 默认发行版，或选择一个已安装的特定发行版",
-          "loadingDistros": "正在加载发行版",
-          "windowsDefault": "Windows 默认值",
-          "rightClickBehavior": "右键单击行为",
-          "rightClickBehaviorDescription": "选择符合你在 Windows 上使用习惯的终端鼠标行为"
         },
         "mac": {
           "notification": {
@@ -24320,62 +24252,6 @@
       }
     },
     "onboarding": {
-      "flow": {
-        "stepTooltip": {
-          "agent": "默认智能体",
-          "theme": "外观",
-          "windowsTerminal": "Windows 终端",
-          "notifications": "通知",
-          "integrations": "集成",
-          "agentSurface": "聊天或终端"
-        },
-        "actions": {
-          "continue": "继续",
-          "openingAddProject": "正在打开添加项目…"
-        },
-        "agentSurface": {
-          "title": "你希望如何使用智能体？",
-          "pickWhereAgentsOpen": "选择新智能体在哪里打开"
-        },
-        "agentChat": {
-          "subtitle": "选择一个聊天界面智能体，不支持聊天的智能体会改在终端中打开"
-        },
-        "agentTerminal": {
-          "subtitle": "Loupist 支持所有 CLI 智能体，选择你最常用的那个"
-        }
-      },
-      "skipConfirmation": {
-        "skip": "跳过",
-        "keepGoing": "不，继续设置"
-      },
-      "theme": {
-        "hints": {
-          "system": "跟随系统",
-          "dark": "更护眼",
-          "light": "明亮清晰"
-        },
-        "looks": {
-          "activeNow": "当前",
-          "browsePlugins": "浏览插件",
-          "browseThemePlugins": "浏览主题插件",
-          "colorMode": "颜色模式",
-          "darkLook": "深色外观",
-          "darkLooks": "深色外观",
-          "lightLook": "浅色外观",
-          "lightLooks": "浅色外观",
-          "moreThemes": "更多主题",
-          "next": "更多外观",
-          "pluginsHint": "更多主题以插件形式提供",
-          "previous": "上一组外观",
-          "showsWhenDark": "系统为深色时显示",
-          "showsWhenLight": "系统为浅色时显示",
-          "slotLabel": "要编辑的外观",
-          "sourceBuiltIn": "内置",
-          "sourceCommunity": "终端调色板",
-          "themes": "主题"
-        },
-        "changeAnyTime": "可随时在设置中更改"
-      },
       "integrations": {
         "capabilities": {
           "startWorkspaceFromIssue": "从任意 GitHub 议题或拉取请求创建工作区，并自动填充标题和上下文",
@@ -24413,24 +24289,7 @@
       },
       "agentSurface": {
         "chat": {
-          "shortLabel": "聊天",
-          "shortDescription": "格式化消息与差异",
-          "label": "聊天界面",
-          "description": "智能体在聊天中回复，消息和差异会渲染显示",
-          "recommended": "推荐",
-          "terminalFallback": "不支持聊天的智能体会改用终端打开",
-          "noneDetected": "已检测的智能体都不支持聊天界面"
-        },
-        "terminal": {
-          "shortDescription": "各智能体自己的 CLI",
-          "label": "终端",
-          "description": "使用各智能体原生的 CLI，与官方发布版本完全一致，支持所有 CLI 智能体"
-        },
-        "switchNote": "这不是永久选择，可随时在<em>设置 → 聊天界面</em>中切换",
-        "preview": {
-          "userMessage": "为 fetchUser 添加重试",
-          "agentMessage": "失败的请求现在最多会重试 3 次",
-          "composerPlaceholder": "继续提问…"
+          "label": "聊天界面"
         }
       },
       "launchDemo": {

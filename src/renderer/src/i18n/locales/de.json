@@ -9014,8 +9014,7 @@
           "4e8f5710d3": "Orca konnte nicht neu gestartet werden.",
           "5161eef55d": "Orca wird neu gestartet…",
           "f8a2c91d4e": "Meilensteine",
-          "b7e4d2a19c": "Einstieg",
-          "c4f8e1b72a": "X"
+          "b7e4d2a19c": "Einstieg"
         },
         "SidebarToolbar": {
           "87d0064026": "Arbeitsbereichsübersicht in die untere Leiste verschoben",
@@ -9090,7 +9089,7 @@
           "65a9820bd1": "Agentenstatus",
           "219ebf1961": "Branch-Name",
           "folderPathIdentity": "Branch / Ordnerpfad",
-          "cli": "Orca CLI",
+          "cli": "Loupist CLI",
           "optionsActiveFilters_one": "Arbeitsbereichsoptionen ({{count}} Filter aktiv)",
           "optionsActiveFilters_other": "Arbeitsbereichsoptionen ({{count}} Filter aktiv)",
           "optionsFilterCount_one": "Arbeitsbereichsoptionen ({{count}} Filter)",
@@ -18283,51 +18282,10 @@
         },
         "OnboardingFlow": {
           "1b5e182e9f": "Willkommen bei Loupist",
-          "adaa0aa627": "Zu Einrichtungsschritt {{value0}} wechseln: {{value1}}",
-          "277ba45540": "Loupist-Einrichtung",
-          "97c42cda00": "Die GitHub CLI für folgende Funktionen installieren:",
-          "ae3b00ca82": "GitHub-Aufgaben einrichten",
-          "ff92d15436": "Loupist zeigt Benachrichtigungen an, wenn Agenten fertig sind oder Hilfe benötigen.",
-          "b054332836": "Benachrichtigungen einrichten",
-          "f396db9f20": "Vertraute Umgebung einrichten",
-          "198b148b3c": "Standardagenten auswählen",
-          "windowsTerminalTitle": "Standardeinstellungen für Windows-Terminals festlegen",
-          "windowsTerminalSubtitle": "Die Standard-Shell für neue Bereiche und das Verhalten bei Rechtsklicks im Terminal auswählen.",
-          "stepOfTotal": "{{current}} von {{total}}"
-        },
-        "OnboardingFooter": {
-          "ba58547306": "Zurück",
-          "111d3f8d92": "Später einrichten"
+          "277ba45540": "Loupist-Einrichtung"
         },
         "OnboardingInlineCommandTerminal": {
           "4123609efd": "Terminal wird gestartet…"
-        },
-        "OnboardingSkipConfirmationDialog": {
-          "9f47f345a4": "Es dauert nicht lange!",
-          "e4726b2d50": "Einrichtung überspringen?"
-        },
-        "ThemeStep": {
-          "a4b254779d": "macOS-Option-Taste",
-          "6c51398942": "Maus",
-          "b3a99a2d29": "Fenster",
-          "86c0f1caa2": "Innenabstand",
-          "06a24f4f2d": "Farben",
-          "c021e9dddd": "Farbpalette des Designs",
-          "ab2a583a97": "Cursor",
-          "cc1858e19e": "Schriftart",
-          "248c812283": "Importieren",
-          "7ee9234e54": "Ghostty-Konfiguration erkannt.",
-          "78b6386140": "Aus Ghostty importiert.",
-          "2c3aa538f8": "Ghostty-Konfiguration wird gesucht…",
-          "ad192706e6": "Hell",
-          "fa7b673ea9": "Dunkel",
-          "827ea7b4a2": "System",
-          "699ddf83c2": "Ghostty-Einstellungen konnten nicht importiert werden",
-          "16a9f0446a": "Keine Ghostty-Einstellungen zum Importieren gefunden",
-          "ad19e5c916": "Wird importiert…",
-          "906c4373fe": "Einstellungen",
-          "moreTerminalOptions": "Weitere Terminaloptionen für Schriftart, Cursor und Farbpalette unter <settings>Einstellungen → Terminal</settings>",
-          "8ca01945f2": "Trennlinien"
         },
         "use": {
           "onboarding": {
@@ -18335,32 +18293,6 @@
               "52acfbef51": "Fortschritt konnte nicht gespeichert werden"
             }
           }
-        },
-        "WindowsTerminalStep": {
-          "powerShell": "PowerShell",
-          "powerShellPwsh": "Verwendet PowerShell 7+, sofern verfügbar, andernfalls Windows PowerShell.",
-          "powerShellInbox": "Verwendet Windows PowerShell, die auf jeder unterstützten Windows-Installation verfügbar ist.",
-          "commandPrompt": "Eingabeaufforderung",
-          "commandPromptDescription": "Öffnet neue Terminalbereiche mit dem klassischen Verhalten von cmd.exe.",
-          "gitBash": "Git Bash",
-          "gitBashDescription": "Verwendet bash.exe von Git for Windows für Shell-Abläufe im Unix-Stil.",
-          "gitBashUnavailable": "Ausgewählt, aber Git Bash wurde auf diesem Rechner nicht erkannt.",
-          "wsl": "WSL",
-          "wslDescription": "Startet neue Terminalbereiche in der Standarddistribution von Windows Subsystem for Linux.",
-          "wslUnavailable": "Ausgewählt, aber WSL wurde auf diesem Rechner nicht erkannt.",
-          "rightClickPaste": "Bei Rechtsklick einfügen",
-          "rightClickPasteDescription": "Ein Rechtsklick fügt den Inhalt der Zwischenablage ein. Ctrl+Rechtsklick öffnet das Kontextmenü.",
-          "rightClickMenu": "Kontextmenü öffnen",
-          "rightClickMenuDescription": "Ein Rechtsklick öffnet das Terminalmenü. Einfügen ist über das Menü oder die Tastatur möglich.",
-          "loading": "Terminaleinstellungen werden geladen…",
-          "defaultShell": "Standard-Shell",
-          "defaultShellDescription": "Die Shell auswählen, die Orca für neue Terminalbereiche unter Windows öffnet.",
-          "wslDistribution": "WSL-Distribution",
-          "wslDistributionDescription": "Die Windows-Standarddistribution verwenden oder eine bestimmte installierte Distribution auswählen.",
-          "loadingDistros": "Distributionen werden geladen",
-          "windowsDefault": "Windows-Standard",
-          "rightClickBehavior": "Verhalten bei Rechtsklick",
-          "rightClickBehaviorDescription": "Das Terminalverhalten auswählen, das den gewohnten Mausaktionen unter Windows entspricht."
         },
         "mac": {
           "notification": {
@@ -22576,62 +22508,6 @@
   },
   "components": {
     "onboarding": {
-      "flow": {
-        "stepTooltip": {
-          "agent": "Standard-Agent",
-          "theme": "Darstellung",
-          "windowsTerminal": "Windows Terminal",
-          "notifications": "Benachrichtigungen",
-          "integrations": "Integrationen",
-          "agentSurface": "Chat oder Terminal"
-        },
-        "actions": {
-          "continue": "Fortfahren",
-          "openingAddProject": "„Projekt hinzufügen“ wird geöffnet…"
-        },
-        "agentSurface": {
-          "title": "Wie möchtest du mit Agenten arbeiten?",
-          "pickWhereAgentsOpen": "Wähle, wo neue Agenten geöffnet werden."
-        },
-        "agentChat": {
-          "subtitle": "Wähle einen Agenten für die Chat-Oberfläche. Agenten ohne Chat-Unterstützung werden stattdessen in einem Terminal geöffnet."
-        },
-        "agentTerminal": {
-          "subtitle": "Loupist funktioniert mit jedem CLI-Agenten. Wähle den, den du am häufigsten nutzen wirst."
-        }
-      },
-      "skipConfirmation": {
-        "skip": "Überspringen",
-        "keepGoing": "Nein, fortfahren"
-      },
-      "theme": {
-        "hints": {
-          "system": "An Betriebssystem anpassen",
-          "dark": "Angenehm für die Augen",
-          "light": "Hell & klar"
-        },
-        "looks": {
-          "activeNow": "jetzt",
-          "browsePlugins": "Plugins durchsuchen",
-          "browseThemePlugins": "Design-Plugins durchsuchen",
-          "colorMode": "Farbmodus",
-          "darkLook": "Dunkler Look",
-          "darkLooks": "Dunkle Looks",
-          "lightLook": "Heller Look",
-          "lightLooks": "Helle Looks",
-          "moreThemes": "Weitere Designs",
-          "next": "Weitere Looks",
-          "pluginsHint": "Weitere Designs gibt es als Plugins.",
-          "previous": "Vorherige Looks",
-          "showsWhenDark": "Wird angezeigt, wenn dein System dunkel ist",
-          "showsWhenLight": "Wird angezeigt, wenn dein System hell ist",
-          "slotLabel": "Zu bearbeitender Look",
-          "sourceBuiltIn": "Integriert",
-          "sourceCommunity": "Terminal-Palette",
-          "themes": "Design"
-        },
-        "changeAnyTime": "Jederzeit in den Einstellungen änderbar."
-      },
       "integrations": {
         "capabilities": {
           "startWorkspaceFromIssue": "Aus einem beliebigen GitHub-Issue oder Pull Request einen Arbeitsbereich starten, dessen Titel und Kontext bereits ausgefüllt sind",
@@ -22669,24 +22545,7 @@
       },
       "agentSurface": {
         "chat": {
-          "shortLabel": "Chat",
-          "shortDescription": "Formatierte Nachrichten und Diffs",
-          "label": "Chat-Oberfläche",
-          "description": "Agenten antworten in einem Chat mit formatierten Nachrichten und Diffs.",
-          "recommended": "Empfohlen",
-          "terminalFallback": "Agenten ohne Chat-Unterstützung werden in einem Terminal geöffnet.",
-          "noneDetected": "Keiner deiner erkannten Agenten funktioniert in der Chat-Oberfläche."
-        },
-        "terminal": {
-          "shortDescription": "Die eigene CLI jedes Agenten",
-          "label": "Terminal",
-          "description": "Die eigene CLI jedes Agenten, genau so, wie sie ausgeliefert wird. Funktioniert mit jedem CLI-Agenten."
-        },
-        "switchNote": "Keine endgültige Wahl. Wechsle jederzeit unter <em>Einstellungen → Chat-Oberfläche</em>.",
-        "preview": {
-          "userMessage": "Füge Retry zu fetchUser hinzu",
-          "agentMessage": "Fehlgeschlagene Anfragen werden jetzt bis zu 3-mal wiederholt.",
-          "composerPlaceholder": "Folgefrage stellen…"
+          "label": "Chat-Oberfläche"
         }
       },
       "launchDemo": {

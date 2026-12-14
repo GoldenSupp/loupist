@@ -11,22 +11,17 @@ import {
   type WorkspaceObjectRef
 } from './workspace-object-ref'
 import { ChartSurface } from './ChartSurface'
-import type { PaperPane } from './PaperPortfolio'
 import { InvestmentSetup } from './InvestmentSetup'
-import { PrivateKnowledgeSetup } from './PrivateKnowledgeSetup'
+import { KnowledgeHub } from './KnowledgeHub'
+import { PortfolioSurface } from './PortfolioSurface'
 import { Watchlist } from './Watchlist'
 import { Cite, CitationText } from './SessionChoices'
-import { KnowledgeOverview, KnowledgeSection, PortfolioSection } from './InvestmentSurfaceSections'
 
 export default function InvestmentPane({
   workspaceId,
   entityId,
-  isFocused,
-  paneTabId,
-  paper
+  isFocused
 }: {
-  paneTabId?: string
-  paper?: PaperPane
   workspaceId: string
   entityId: string
   isFocused: boolean
@@ -50,26 +45,15 @@ export default function InvestmentPane({
     )
   }
   return (
-    <Surface
-      key={workspaceKey(scope)}
-      scope={scope}
-      objectRef={parsed.ref}
-      isFocused={isFocused}
-      paneTabId={isFocused ? paneTabId : undefined}
-      paper={paper}
-    />
+    <Surface key={workspaceKey(scope)} scope={scope} objectRef={parsed.ref} isFocused={isFocused} />
   )
 }
 
 function Surface({
   scope,
   objectRef,
-  isFocused,
-  paneTabId,
-  paper
+  isFocused
 }: {
-  paneTabId?: string
-  paper?: PaperPane
   scope: Context
   objectRef: WorkspaceObjectRef
   isFocused: boolean
@@ -181,24 +165,22 @@ function Surface({
             openCsvOnMount={objectRef.revision === 'csv-pending'}
           />
         ) : objectRef.kind === 'knowledge' ? (
-          <KnowledgeOverview model={model} paneTabId={paneTabId} />
+          <KnowledgeHub key="knowledge" model={model} initialTab="world" />
         ) : objectRef.kind === 'setup' ? (
-          <InvestmentSetup model={model}>
-            {paper && scope.host === 'local' && (
-              <PrivateKnowledgeSetup model={model} pane={paper} />
-            )}
-          </InvestmentSetup>
+          <InvestmentSetup model={model} />
         ) : objectRef.kind === 'watchlist' ? (
           <Watchlist model={model} />
         ) : objectRef.kind === 'portfolio' ? (
-          <PortfolioSection model={model} paper={paper} paneTabId={paneTabId} />
+          <PortfolioSurface key={workspaceKey(model.scope)} model={model} />
         ) : (
-          <KnowledgeSection
-            view={
+          <KnowledgeHub
+            key={
               objectRef.kind === 'lens' || objectRef.kind === 'custom' ? objectRef.kind : 'world'
             }
             model={model}
-            paneTabId={paneTabId}
+            initialTab={
+              objectRef.kind === 'lens' || objectRef.kind === 'custom' ? objectRef.kind : 'world'
+            }
           />
         )}
       </div>

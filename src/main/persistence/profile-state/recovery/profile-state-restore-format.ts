@@ -11,7 +11,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import Database from '../../../sqlite/sync-database'
-import { macLocalBuild } from '../../../startup/mac-local-build'
+import { strictLocalProfile } from '../../../startup/desktop-runtime-policy'
 import { parseAutomationRunsMeta } from '../automation-runs/profile-state-automation-runs-validation'
 import {
   AUTOMATION_RUNS_ARRAY,
@@ -96,7 +96,7 @@ function ownedFile(stat: Stats): boolean {
 
 // Under exclusive maintenance only. Even a read-only open can create or change SQLite sidecars.
 export function assertProfileRestoreSupported(path: string, profileId: string): void {
-  if (!macLocalBuild) {
+  if (!strictLocalProfile()) {
     return
   }
   const directory = `${path}.verify-restore`

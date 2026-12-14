@@ -9404,8 +9404,7 @@
           "4e8f5710d3": "Не удалось перезапустить Orca.",
           "5161eef55d": "Перезапуск Orca…",
           "f8a2c91d4e": "Вехи",
-          "b7e4d2a19c": "Начальная настройка",
-          "c4f8e1b72a": "X"
+          "b7e4d2a19c": "Начальная настройка"
         },
         "SidebarToolbar": {
           "87d0064026": "Доска рабочих пространств перемещена на нижнюю панель",
@@ -9483,7 +9482,7 @@
           "65a9820bd1": "Статусы агентов",
           "219ebf1961": "Название ветки",
           "folderPathIdentity": "Ветка / путь папки",
-          "cli": "Orca CLI",
+          "cli": "Loupist CLI",
           "optionsActiveFilters_one": "Параметры рабочих пространств ({{count}} активный фильтр)",
           "optionsActiveFilters_other": "Параметры рабочих пространств ({{count}} активного фильтра)",
           "optionsActiveFilters_few": "Параметры рабочих пространств ({{count}} активного фильтра)",
@@ -18863,51 +18862,10 @@
         },
         "OnboardingFlow": {
           "1b5e182e9f": "Добро пожаловать в Loupist",
-          "adaa0aa627": "Перейти к шагу настройки {{value0}}: {{value1}}",
-          "277ba45540": "Начальная настройка Loupist",
-          "97c42cda00": "Установите GitHub CLI, чтобы:",
-          "ae3b00ca82": "Настройте задачи GitHub",
-          "b054332836": "Настройте уведомления",
-          "f396db9f20": "Устройтесь поудобнее",
-          "198b148b3c": "Выберите агента по умолчанию",
-          "windowsTerminalTitle": "Настройте терминал Windows по умолчанию",
-          "windowsTerminalSubtitle": "Выберите оболочку по умолчанию для новых панелей и поведение правого щелчка в терминале.",
-          "ff92d15436": "Loupist уведомит вас, когда агенты закончат работу или им понадобится помощь.",
-          "stepOfTotal": "{{current}} из {{total}}"
-        },
-        "OnboardingFooter": {
-          "ba58547306": "Назад",
-          "111d3f8d92": "Настроить позже"
+          "277ba45540": "Начальная настройка Loupist"
         },
         "OnboardingInlineCommandTerminal": {
           "4123609efd": "Запуск терминала…"
-        },
-        "OnboardingSkipConfirmationDialog": {
-          "9f47f345a4": "Это недолго!",
-          "e4726b2d50": "Пропустить начальную настройку?"
-        },
-        "ThemeStep": {
-          "a4b254779d": "Клавиша Option в macOS",
-          "6c51398942": "Мышь",
-          "b3a99a2d29": "Окно",
-          "86c0f1caa2": "Отступы",
-          "06a24f4f2d": "Цвета",
-          "c021e9dddd": "Палитра темы",
-          "ab2a583a97": "Курсор",
-          "cc1858e19e": "Шрифт",
-          "248c812283": "Импортировать",
-          "7ee9234e54": "Найдена конфигурация Ghostty.",
-          "78b6386140": "Импортировано из Ghostty.",
-          "2c3aa538f8": "Поиск конфигурации Ghostty…",
-          "ad192706e6": "Светлая",
-          "fa7b673ea9": "Тёмная",
-          "827ea7b4a2": "Системная",
-          "699ddf83c2": "Не удалось импортировать настройки Ghostty",
-          "16a9f0446a": "Настройки Ghostty для импорта не найдены",
-          "ad19e5c916": "Импорт…",
-          "906c4373fe": "настройки",
-          "moreTerminalOptions": "Другие параметры терминала, включая шрифт, курсор и палитру, — в разделе <settings>Настройки → Терминал</settings>",
-          "8ca01945f2": "Разделители"
         },
         "use": {
           "onboarding": {
@@ -18915,32 +18873,6 @@
               "52acfbef51": "Не удалось сохранить ход настройки"
             }
           }
-        },
-        "WindowsTerminalStep": {
-          "powerShell": "PowerShell",
-          "powerShellPwsh": "Использует PowerShell 7+, если доступен, иначе Windows PowerShell.",
-          "powerShellInbox": "Использует Windows PowerShell, доступный во всех поддерживаемых установках Windows.",
-          "commandPrompt": "Командная строка",
-          "commandPromptDescription": "Открывает новые панели терминала с классическим поведением cmd.exe.",
-          "gitBash": "Git Bash",
-          "gitBashDescription": "Использует bash.exe из Git for Windows для работы с оболочкой в стиле Unix.",
-          "gitBashUnavailable": "Выбрано, но Git Bash не найден на этом компьютере.",
-          "wsl": "WSL",
-          "wslDescription": "Открывает новые панели терминала в среде Windows Subsystem for Linux по умолчанию.",
-          "wslUnavailable": "Выбрано, но WSL не найдена на этом компьютере.",
-          "rightClickPaste": "Вставка правым щелчком",
-          "rightClickPasteDescription": "Правый щелчок вставляет буфер обмена. Ctrl + правый щелчок открывает контекстное меню.",
-          "rightClickMenu": "Открывать контекстное меню",
-          "rightClickMenuDescription": "Правый щелчок открывает меню терминала. Вставляйте через меню или клавиатуру.",
-          "loading": "Загрузка настроек терминала…",
-          "defaultShell": "Оболочка по умолчанию",
-          "defaultShellDescription": "Выберите оболочку для новых панелей терминала Windows в Orca.",
-          "wslDistribution": "Дистрибутив WSL",
-          "wslDistributionDescription": "Используйте дистрибутив WSL по умолчанию или выберите нужный из установленных.",
-          "loadingDistros": "Загрузка дистрибутивов",
-          "windowsDefault": "По умолчанию в Windows",
-          "rightClickBehavior": "Поведение правого щелчка",
-          "rightClickBehaviorDescription": "Выберите привычное для Windows поведение мыши в терминале."
         },
         "mac": {
           "notification": {
@@ -23286,62 +23218,6 @@
   },
   "components": {
     "onboarding": {
-      "flow": {
-        "stepTooltip": {
-          "agent": "Агент по умолчанию",
-          "theme": "Внешний вид",
-          "windowsTerminal": "Windows Terminal",
-          "notifications": "Уведомления",
-          "integrations": "Интеграции",
-          "agentSurface": "Чат или терминал"
-        },
-        "actions": {
-          "continue": "Продолжить",
-          "openingAddProject": "Открытие диалога добавления проекта…"
-        },
-        "agentSurface": {
-          "title": "Как вы хотите работать с агентами?",
-          "pickWhereAgentsOpen": "Выберите, где открываются новые агенты."
-        },
-        "agentChat": {
-          "subtitle": "Выберите агента с интерфейсом чата. Агенты без поддержки чата откроются в терминале."
-        },
-        "agentTerminal": {
-          "subtitle": "Loupist работает с любым CLI-агентом. Выберите тот, которым будете пользоваться чаще всего."
-        }
-      },
-      "skipConfirmation": {
-        "skip": "Пропустить",
-        "keepGoing": "Нет, продолжить"
-      },
-      "theme": {
-        "hints": {
-          "system": "Как в ОС",
-          "dark": "Комфортная для глаз",
-          "light": "Светлая и чёткая"
-        },
-        "looks": {
-          "activeNow": "сейчас",
-          "browsePlugins": "Обзор плагинов",
-          "browseThemePlugins": "Обзор плагинов тем",
-          "colorMode": "Цветовой режим",
-          "darkLook": "Тёмный стиль",
-          "darkLooks": "Тёмные стили",
-          "lightLook": "Светлый стиль",
-          "lightLooks": "Светлые стили",
-          "moreThemes": "Ещё темы",
-          "next": "Ещё стили",
-          "pluginsHint": "Больше тем доступно в виде плагинов.",
-          "previous": "Предыдущие стили",
-          "showsWhenDark": "Показывается, когда система в тёмном режиме",
-          "showsWhenLight": "Показывается, когда система в светлом режиме",
-          "slotLabel": "Изменяемый стиль",
-          "sourceBuiltIn": "Встроенная",
-          "sourceCommunity": "Палитра терминала",
-          "themes": "Тема"
-        },
-        "changeAnyTime": "Это можно изменить в любой момент в настройках."
-      },
       "integrations": {
         "capabilities": {
           "startWorkspaceFromIssue": "Создавайте рабочее пространство из любой задачи или пул-реквеста GitHub с готовым названием и контекстом",
@@ -23379,24 +23255,7 @@
       },
       "agentSurface": {
         "chat": {
-          "shortLabel": "Чат",
-          "shortDescription": "Сообщения и диффы",
-          "label": "Интерфейс чата",
-          "description": "Агенты отвечают в чате, с отрисованными сообщениями и изменениями.",
-          "recommended": "Рекомендуется",
-          "terminalFallback": "Агенты без поддержки чата открываются в терминале.",
-          "noneDetected": "Ни один из обнаруженных агентов не работает в интерфейсе чата."
-        },
-        "terminal": {
-          "shortDescription": "Свой CLI у каждого агента",
-          "label": "Терминал",
-          "description": "Собственный CLI каждого агента — в точности как он поставляется. Работает с любым CLI-агентом."
-        },
-        "switchNote": "Выбор не окончательный. Переключиться можно в любой момент в разделе <em>Настройки → Интерфейс чата</em>.",
-        "preview": {
-          "userMessage": "Добавь повторные попытки в fetchUser",
-          "agentMessage": "Неудачные запросы теперь повторяются до 3 раз.",
-          "composerPlaceholder": "Задайте уточняющий вопрос…"
+          "label": "Интерфейс чата"
         }
       },
       "launchDemo": {

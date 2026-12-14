@@ -1,4 +1,4 @@
-import { macLocalBuild } from '../../../startup/mac-local-build'
+import { strictLocalProfile } from '../../../startup/desktop-runtime-policy'
 import { profileStateMetaSql, assertProfileStateMetaFormat } from './profile-state-format'
 import { withProfileStateReadSnapshot } from './profile-state-read-snapshot'
 import type Database from '../../../sqlite/sync-database'
@@ -117,7 +117,7 @@ export function profileStateTableNames(db: Database.Database): Set<string> {
       .all()
       .map((row) =>
         isRecord(row) && typeof row.name === 'string'
-          ? macLocalBuild
+          ? strictLocalProfile()
             ? row.name.toLowerCase()
             : row.name
           : undefined
