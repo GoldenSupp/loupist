@@ -1,15 +1,20 @@
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
+import { unlinkSync } from 'node:fs'
 import { mkdtemp, mkdir, realpath, rm, symlink, writeFile, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, toNamespacedPath } from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { build } from 'esbuild'
 import { localPrograms } from '../programs'
 import * as processHost from '../program-process'
 import { ProgramParams } from '../../../shared/rpc-contract/program-params'
 import { beforeAll, afterAll, expect, it, vi } from 'vitest'
-import * as windowsAcl from '../../../shared/secure-storage/windows-credential-file-io'
+import {
+  resetWindowsSecurityLoadForTests,
+  setWindowsSecurityForTests
+} from '../../../shared/secure-storage/windows-security-addon'
+import { createFakeWindowsSecurity } from '../../../shared/secure-storage/windows-security-addon.test-fixture'
 import { connect } from './database'
 import { profileStorage, retireStorage } from './client'
 import { getActiveRpcCaller, runWithActiveRpcCaller } from '../../runtime/rpc/callers/active-call'
@@ -66,29 +71,39 @@ it('checks writes under the submitting caller even when a CLI read started the w
   }
 })
 
-it('tolerates failed Windows ACL hardening only if the SQLite sidecar disappeared', async () => {
+it('rejects an insecure Windows sidecar but hardens a WAL recreated during connect', async () => {
   const directory = await mkdtemp(join(root, 'acl-'))
   const journal = join(directory, 'loupist.sqlite-journal')
+  const wal = join(directory, 'loupist.sqlite-wal')
   const initial = await connect(directory)
   initial.close()
   await writeFile(journal, '')
   const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
-  const harden = vi.spyOn(windowsAcl, 'hardenWindowsCredentialPath')
+  const security = createFakeWindowsSecurity()
+  security.failing.add(journal)
+  let vanished = false
   try {
     Object.defineProperty(process, 'platform', { configurable: true, value: 'win32' })
-    harden.mockImplementation(async (path) => path !== journal)
-    await expect(connect(directory)).rejects.toThrow('Unsupported or damaged database')
-    harden.mockImplementation(async (path) => {
-      if (path !== journal) {
-        return true
+    setWindowsSecurityForTests({
+      ...security,
+      getDaclAces(path) {
+        if (path === toNamespacedPath(wal) && !vanished) {
+          vanished = true
+          unlinkSync(path)
+          throw Object.assign(new Error('WAL disappeared'), { code: 'ENOENT' })
+        }
+        return security.getDaclAces(path)
       }
-      await rm(path)
-      return false
     })
+    await expect(connect(directory)).rejects.toThrow('Unsupported or damaged database')
+    await rm(journal)
+    await writeFile(wal, '')
     const db = await connect(directory)
     db.close()
+    expect(vanished).toBe(true)
+    expect(security.dacls.has(wal)).toBe(true)
   } finally {
-    harden.mockRestore()
+    resetWindowsSecurityLoadForTests()
     Object.defineProperty(process, 'platform', platform)
   }
 })

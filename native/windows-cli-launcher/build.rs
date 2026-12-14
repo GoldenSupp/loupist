@@ -29,21 +29,26 @@ fn main() {
     if filename == "loupist.exe" {
         resource.set("ProductName", "Loupist");
         resource.set("FileDescription", "Loupist CLI Launcher");
+        resource.set("CompanyName", "Loupist");
+        resource.set("LegalCopyright", "Copyright (C) Loupist Contributors");
         resource.set_manifest(
             &include_str!("app.manifest")
-                .replace("StablyAI.Orca.CliLauncher", "ai.loupist.desktop.CliLauncher")
+                .replace(
+                    "StablyAI.Orca.CliLauncher",
+                    "ai.loupist.desktop.CliLauncher",
+                )
                 .replace("Orca CLI Launcher", "Loupist CLI Launcher"),
         );
     } else {
         resource.set("ProductName", "Orca");
         resource.set("FileDescription", "Orca CLI Launcher");
+        resource.set("CompanyName", "Stably AI");
+        resource.set(
+            "LegalCopyright",
+            "Copyright (C) Stably AI. All rights reserved.",
+        );
         resource.set_manifest_file("app.manifest");
     }
-    resource.set("CompanyName", "Stably AI");
-    resource.set(
-        "LegalCopyright",
-        "Copyright (C) Stably AI. All rights reserved.",
-    );
     resource.set("InternalName", &filename);
     resource.set("OriginalFilename", &filename);
     resource.set("FileVersion", &format!("{major}.{minor}.{patch}.0"));

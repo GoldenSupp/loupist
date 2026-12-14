@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { dirname, join, win32 } from 'node:path'
 
 /** launchd label prefix `orca serve service install` writes; only those supervisors register. */
-export const SERVE_LAUNCHD_LABEL_PREFIX = 'ai.loupist.aie.serve'
+export const SERVE_LAUNCHD_LABEL_PREFIX = 'ai.loupist.desktop.serve'
 export const SERVE_COORDINATION_PROTOCOL = 1
 /** orcad restarts its own browser helper; under the serve prefix so older installers park it too. */
 export const ORCAD_BROWSER_PARK_LABEL = `${SERVE_LAUNCHD_LABEL_PREFIX}.orcad-browser`

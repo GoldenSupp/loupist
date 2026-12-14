@@ -236,6 +236,10 @@ async function hardenWindowsPath(path: string, directory: boolean): Promise<bool
     }
     return restricted
   } catch (error) {
+    // SQLite can recreate a vanished sidecar before the next check in the same connection.
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      return false
+    }
     recordHardeningOutcome(path, false)
     report(path, 'apply', String(error))
     return false
