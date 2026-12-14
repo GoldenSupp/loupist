@@ -262,8 +262,6 @@ export async function initializeReadyRuntimeServices(): Promise<void> {
     await refuseRealtimeSchedulingUnderZeroRtTime()
   }
   await codexRolloutReady
-  const { registerDesktopKnowledge } = await import('../aie/desktop-knowledge')
-  await registerDesktopKnowledge(state)
   await composeDesktopCore(state.core, {
     store,
     paths: {
@@ -274,8 +272,8 @@ export async function initializeReadyRuntimeServices(): Promise<void> {
     native: desktopCoreNative(store),
     registerCleanup: (cleanup) => app.once('will-quit', cleanup)
   })
-  const { registerDesktopAssets } = await import('../aie/desktop-assets')
-  registerDesktopAssets(state)
+  const { registerLoupist } = await import('../loupist/host')
+  await registerLoupist(state)
   // Offer a restart once the bundle on disk stops matching this process, before a lazy chunk fails.
   startInstalledBundleReplacedWatch(WORKTREE_TRASH_SWEEP_FALLBACK_MS)
 }

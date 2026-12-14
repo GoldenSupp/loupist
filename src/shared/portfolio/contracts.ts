@@ -126,7 +126,7 @@ function buildContracts() {
     .refine((value) =>
       validPnlTimes(value.kind === 'snapshot' ? value.holdings : value.upserts, value.observedUs)
     )
-  return { scope, statement, frame, time }
+  return { scope, statement, frame, time, decimal, valuation, currency }
 }
 
 let contracts: ReturnType<typeof buildContracts> | undefined

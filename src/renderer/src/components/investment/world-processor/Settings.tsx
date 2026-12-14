@@ -12,10 +12,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import type { ProcessingLabels } from './labels'
 
 export function routeKey(route: WorldProcessingPreference) {
-  return route ? JSON.stringify([route.provider, route.model]) : 'off'
+  return route ? JSON.stringify([route.agent ?? 'pi', route.provider, route.model]) : 'off'
 }
 export function routeName(route: WorldProcessingRoute) {
-  return [route.provider, route.model].join(' · ')
+  return [route.agent ?? 'pi', route.provider, route.model].join(' · ')
 }
 
 export function Conversation({
@@ -105,7 +105,7 @@ export function ModelChoice({
               value={routeKey(route)}
               description={routeName(route)}
             >
-              {unlistedModelLabel('pi', route.model)}
+              {unlistedModelLabel(route.agent ?? 'pi', route.model)}
             </SelectItem>
           ))}
         </SelectContent>

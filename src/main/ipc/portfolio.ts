@@ -1,4 +1,3 @@
-import type { AutomationService } from '../automations/automation-service'
 import { installDesktopSetup } from '../aie/agent-setup/offer'
 import { ipcMain, type WebFrameMain, type WebContents, type IpcMainInvokeEvent } from 'electron'
 import type { connectWorldEditor } from './world-editor'
@@ -14,7 +13,6 @@ import { getTrustedUIRendererWindow, isTrustedUIRendererMainFrame } from './ui'
 type Service = ReturnType<typeof createDesktopPortfolio>
 type Revoke = (grantId: string) => void
 type Connection = {
-  holdings?: ReturnType<AutomationService['holdings']['bind']>
   frame: WebFrameMain
   dispose: () => void
   ready: Promise<Service>
@@ -34,8 +32,7 @@ function trusted(sender: WebContents, frame: WebFrameMain | null) {
 export function registerPortfolioHandlers(
   store: Store,
   runtime: OrcaRuntimeService,
-  account: OrcaAccountService,
-  automations?: AutomationService
+  account: OrcaAccountService
 ) {
   installDesktopSetup(() => import('../aie/agent-setup/registration'))
   let current: Connection | null = null
@@ -47,7 +44,6 @@ export function registerPortfolioHandlers(
       if (current?.dispose !== dispose) {
         return
       }
-      current.holdings?.close()
       const editor = current.editor
       void current.saved?.then(
         (channel) => channel.close(),
@@ -180,16 +176,6 @@ export function registerPortfolioHandlers(
     })
   }
 
-  ipcMain.handle('automations:holdingRule', (event, raw: unknown) =>
-    invoke(event, async (_service, valid, _revoke, connection) => {
-      const { createHoldingHost } = await import('../aie/holding-rule/host')
-      if (!valid() || !getTrustedUIRendererWindow()?.isFocused()) {
-        return 'offline'
-      }
-      connection.holdings ??= automations?.holdings.bind(createHoldingHost)
-      return connection.holdings?.control(raw) ?? 'offline'
-    })
-  )
   ipcMain.handle('portfolio:saved', (event, raw: unknown, attempt?: unknown) =>
     invoke(event, async (service, valid, _revoke, connection) => {
       connection.saved ??= import('../aie/portfolio/saved-channel').then(({ createSavedChannel }) =>
@@ -214,31 +200,19 @@ export function registerPortfolioHandlers(
             if (valid()) {
               connection.frame.send('portfolio:revoked', id, opening)
             }
-          },
-          (observation) => {
-            const parent = getTrustedUIRendererWindow()
-            if (!parent || !valid() || !observation.current()) {
-              return
-            }
-            if (
-              connection.holdings?.receive(parent, observation) ||
-              !observation.view.positions.length
-            ) {
-              return
-            }
-            void import('../aie/saved-preview')
-              .then(({ createSavedPreview }) => {
-                const window = getTrustedUIRendererWindow()
-                if (window && valid() && observation.current()) {
-                  return createSavedPreview(window)(observation)
-                }
-                return undefined
-              })
-              .catch(() => {})
           }
         )
       )
       const channel = await connection.saved
+      if (
+        raw &&
+        typeof raw === 'object' &&
+        'action' in raw &&
+        raw.action === 'confirm' &&
+        !getTrustedUIRendererWindow()?.isFocused()
+      ) {
+        return null
+      }
       return valid() ? channel.request(raw, attempt) : null
     })
   )

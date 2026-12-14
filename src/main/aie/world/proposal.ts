@@ -87,6 +87,8 @@ export function checkCompletion(state: WorldProcessingState, proposed: Trace) {
       state.runId === proposed.runId &&
       state.revision === proposed.revision &&
       state.preference?.provider === proposed.route.provider &&
+      state.preference.agent === proposed.route.agent &&
+      state.preference.option === proposed.route.option &&
       state.preference.model === proposed.route.model,
     'stale'
   )
@@ -108,6 +110,8 @@ export function verifyProposal(
       preference &&
       preference.configuration === snapshot.configuration &&
       preference.route.provider === proposed.route.provider &&
+      preference.route.agent === proposed.route.agent &&
+      preference.route.option === proposed.route.option &&
       preference.route.model === proposed.route.model &&
       processingRevision(snapshot, preference.stamp) === revision &&
       last?.status === 'completed' &&

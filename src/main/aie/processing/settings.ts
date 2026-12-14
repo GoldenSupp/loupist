@@ -13,7 +13,9 @@ const preference = lazyZodSchema(() =>
     configuration: hash
   })
 )
-const status = lazyZodSchema(() => z.enum(['unknown', 'completed', 'failed', 'cancelled']))
+const status = lazyZodSchema(() =>
+  z.enum(['unknown', 'no_evidence', 'completed', 'failed', 'cancelled'])
+)
 const receipt = lazyZodSchema(() =>
   z.strictObject({
     requestId: z.uuidv4(),

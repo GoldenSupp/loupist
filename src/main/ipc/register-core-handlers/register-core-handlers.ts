@@ -1,6 +1,4 @@
 import { app } from 'electron'
-import { readLocalProjectOwner } from '../../aie/portfolio/local-project-owner'
-import { registerDesktopObsidian } from '../desktop-obsidian'
 import { registerAppHandlers } from '../app'
 import { registerPortfolioHandlers } from '../portfolio'
 import { registerBunAotRuntimeHandlers } from '../bun-aot-runtime'
@@ -176,10 +174,9 @@ export async function registerCoreHandlers(
       onRelaunchCommitted: lifecycleOptions.onRelaunchCommitted
     })
     registerBrowserHandlers(store)
-    registerDesktopObsidian(store, runtime, orcaAccount, readLocalProjectOwner)
     registerSessionHandlers(store, runtime)
     registerUIHandlers(store, { isDashboardPopoutRenderer })
-    registerPortfolioHandlers(store, runtime, orcaAccount, automations)
+    registerPortfolioHandlers(store, runtime, orcaAccount)
     registerLazyEmulatorHandlers((id) => runtime.getEmulatorBridge()?.getIosVideoStreamUrl(id))
     registerLazyWorkspacePortHandlers(store)
     registerFilesystemHandlers(store, commitMessageAgentEnv, (path) =>

@@ -50,6 +50,12 @@ function publicTopic(source) {
 // Keep upstream guide paths, reference files and historical topic aliases stable.
 function guideCopy(markdown) {
   return markdown
+    .replace(/"\$\{ORCA_CLI_COMMAND:-(?:orca|loupist)\}"|"\$ORCA_CLI_COMMAND"/g, 'loupist')
+    .replace(
+      /Use the session’s .ORCA_CLI_COMMAND. executable when set\.[^\n]+/g,
+      'Run loupist from the session PATH.'
+    )
+    .replaceAll('ORCA_CLI_COMMAND', 'LOUPIST_CLI_COMMAND')
     .replace(
       /\b(?:orca|aie)-(?=cli|computer-use|emulator|jira|linear|per-workspace-env|plugin-authoring|execution|setup)\b/g,
       'loupist-'

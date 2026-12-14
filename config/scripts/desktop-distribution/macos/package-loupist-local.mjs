@@ -247,6 +247,9 @@ async function packageLocal(output, digest) {
     runtime.assertPackagedNativeVariantsInstalled('darwin', process.arch)
     runtime.assertProcessHostOutputBuilt()
     const layout = await mainLayout(root)
+    if (!layout.unpacked.has('out/main/loupist-worker-entry.js')) {
+      throw new Error('Missing Loupist storage worker')
+    }
     if (!layout.unpacked.has('out/main/aie-receipts-worker-entry.js')) {
       throw new Error('Missing integrated AIE receipts worker')
     }

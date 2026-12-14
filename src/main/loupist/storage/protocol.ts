@@ -1,0 +1,44 @@
+import type { PortfolioRequest } from '../../../shared/rpc-contract/loupist-params'
+import type {
+  PortfolioReceipt,
+  PortfolioSnapshot,
+  Proposal
+} from '../../../shared/loupist/portfolio'
+import type { Authority } from '../portfolio/books'
+import type { ChartResult } from '../../../shared/chart'
+import type { ChartRequest } from '../../../shared/rpc-contract/chart-params'
+
+export type Family = 'watch' | 'saved' | 'views' | 'journal' | 'sources' | 'research'
+export type Row = { family: Family; scope: string }
+export type Version = { body: Uint8Array | null; version: number }
+export type BooksOperation = {
+  op: 'books'
+  scope: string
+  request: PortfolioRequest
+  policy: Omit<Authority, 'current' | 'signal'>
+}
+export type BooksResult = {
+  result: PortfolioSnapshot | (PortfolioReceipt & { proposal?: Proposal })
+  change?: PortfolioReceipt
+}
+export type Operation =
+  | BooksOperation
+  | { op: 'close' }
+  | { op: 'chart'; scope: string; request: ChartRequest; author: 'user' | 'agent' }
+  | (Row & { op: 'read' })
+  | (Row & {
+      op: 'write'
+      expected: number
+      body: Uint8Array
+      legacy?: boolean
+      guard?: Row & { version: number }
+    })
+export type Request = { id: number; cancelled?: Int32Array } & Operation
+export type Reply = {
+  id: number
+  verdict?: Int32Array
+  error?: string
+  row?: Version
+  chart?: ChartResult
+  books?: BooksResult
+}

@@ -741,6 +741,7 @@ import {
 } from './linear/linear-params'
 import { CreateProject } from './linear/linear-project-create-params'
 import { LinkPreviewGetParams } from './link-preview/link-preview-params'
+import { KnowledgeParams, PortfolioParams } from './loupist-params'
 import {
   McpServerAdd,
   McpServerAgentFilesAllow,
@@ -2070,6 +2071,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'hostedReview.getCreationEligibility': HostedReviewCreationEligibility,
   'investment.chart': ChartParams,
   'investment.command': InvestmentParams,
+  'investment.knowledge': KnowledgeParams,
+  'investment.portfolio': PortfolioParams,
   'jira.addIssueComment': IssueCommentOfJiraParams,
   'jira.attachmentImage': AttachmentImage,
   'jira.cancelGenerateIssueSummary': CancelGenerateIssueSummary,

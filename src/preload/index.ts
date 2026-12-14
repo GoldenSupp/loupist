@@ -55,6 +55,7 @@ import { notificationsApi } from './api/notifications/notifications-bridge'
 import { onboardingApi } from './api/onboarding/onboarding-bridge'
 import { dashboardApi } from './api/window-ui/dashboard-bridge'
 import { knowledgeGraphApi } from './api/knowledge-graph-bridge'
+import { workspaceApi } from './api/knowledge-bridge'
 import { portfolioApi } from './api/portfolio-bridge'
 import { terminalPreviewApi } from './api/terminal/terminal-preview-bridge'
 import { macosTccPromptsApi } from './api/desktop-permissions/macos-tcc-prompts-bridge'
@@ -91,7 +92,6 @@ import { codexUsageApi } from './api/agent-usage/codex-usage-bridge'
 import { openCodeUsageApi } from './api/agent-usage/open-code-usage-bridge'
 import { museUsageApi } from './api/agent-usage/muse-usage-bridge'
 import { aiVaultApi } from './api/ai-vault/ai-vault-bridge'
-import { localNotesApi } from './api/obsidian'
 import { nativeChatApi } from './api/native-chat/native-chat-bridge'
 import { runtimeApi } from './api/runtime/runtime-bridge'
 import { runtimeEnvironmentsApi } from './api/runtime/runtime-environments-bridge'
@@ -182,6 +182,7 @@ const api = {
   onboarding: onboardingApi,
   dashboard: dashboardApi,
   knowledgeGraph: knowledgeGraphApi,
+  loupist: workspaceApi,
   portfolio: portfolioApi,
   terminalPreview: terminalPreviewApi,
   macosTccPrompts: macosTccPromptsApi,
@@ -218,7 +219,6 @@ const api = {
   openCodeUsage: openCodeUsageApi,
   museUsage: museUsageApi,
   aiVault: aiVaultApi,
-  localNotes: localNotesApi,
   nativeChat: nativeChatApi,
   runtime: runtimeApi,
   runtimeEnvironments: runtimeEnvironmentsApi,

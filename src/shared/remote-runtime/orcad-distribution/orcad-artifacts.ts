@@ -268,6 +268,7 @@ export const ORCAD_ARTIFACTS: readonly OrcadArtifact[] = [
   { filename: 'bots-db-worker-entry.js' },
   { filename: 'aie-receipts-worker-entry.js' },
   { filename: 'asset-cache-worker-entry.js' },
+  { filename: 'loupist-worker-entry.js' },
   // Codex launch trust grants edit configs and the ownership ledger in this worker thread.
   { filename: 'codex-project-trust-worker-entry.js' },
   { filename: 'codex-history-disk-usage-worker-entry.js' },
@@ -326,13 +327,7 @@ const PACKAGED_COMMON_ALLOWED_PREFIXES = [
 
 /** Validates a Resources/-relative path used by schemaVersion 5 `packagedCommonPaths`. */
 export function isSafeOrcadPackagedCommonPath(value: unknown): value is string {
-  if (
-    typeof value !== 'string' ||
-    value.length === 0 ||
-    value.includes('\\') ||
-    value.includes('\0') ||
-    value.includes(':')
-  ) {
+  if (typeof value !== 'string' || !value.length || /[\\\0:]/.test(value)) {
     return false
   }
   if (!PACKAGED_COMMON_ALLOWED_PREFIXES.some((prefix) => value.startsWith(prefix))) {

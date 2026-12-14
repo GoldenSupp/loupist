@@ -9,6 +9,8 @@ Use `loupist skills get loupist-assets` for offline search and Watchlist edits. 
 
 Prefer `--json` for agent-driven calls, but run `skills get` without it so the guide stays Markdown. If the CLI is missing, say so explicitly instead of inspecting source files first.
 
+Run `loupist portfolio list --json` or `loupist knowledge sources --json` after the owner grants access in the workspace. Local hooks prefer `loupist.yaml` and read `orca.yaml` for compatibility.
+
 ## Full Handoffs
 
 A full handoff transfers ownership to another agent or worktree, then the original agent stops. Treat requests phrased as "hand off", "handoff", "handover", "give this to another agent", "give this to another worktree", "another agent", or "another worktree" as full handoffs unless the user expects the result back ("have another agent review this and report") or explicitly asks to supervise, monitor, wait for results, track completion, coordinate a DAG, use decision gates, or manage ask/reply.

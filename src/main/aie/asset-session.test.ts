@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Worker } from 'node:worker_threads'
@@ -6,12 +6,22 @@ import { build } from 'esbuild'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { createAssetProfile } from './asset-session'
 
+import { profileStorage, retireStorage } from '../loupist/storage/client'
 let root: string
+const directories = new Set<string>()
 const scope = 'a'.repeat(64)
 const entry = { name: ' SHOP ', market: '', currency: '' }
 
 beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), 'assets-'))
+  await build({
+    entryPoints: [join(__dirname, '../loupist/storage/loupist-worker-entry.ts')],
+    outfile: join(root, 'storage.cjs'),
+    platform: 'node',
+    format: 'cjs',
+    bundle: true,
+    logLevel: 'silent'
+  })
   await build({
     entryPoints: [join(__dirname, 'asset-cache/asset-cache-worker-entry.ts')],
     outfile: join(root, 'worker.cjs'),
@@ -23,10 +33,16 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
+  await Promise.all([...directories].map(retireStorage))
   await rm(root, { recursive: true, force: true })
 })
 
 function open(directory: string, key = scope) {
+  directories.add(directory)
+  profileStorage(
+    directory,
+    () => new Worker(join(root, 'storage.cjs'), { workerData: { directory } })
+  )
   const controller = new AbortController()
   const profile = createAssetProfile(
     directory,
@@ -118,15 +134,14 @@ it('does not replace an unknown or damaged watchlist with an empty book', async 
   const path = join(directory, 'aie-watchlists', `${scope}.json`)
   const session = open(directory)
   try {
-    await session.request({ action: 'save', entry })
-    const saved = await readFile(path, 'utf8')
-    expect(JSON.parse(saved).formatVersion).toBe(1)
+    await mkdir(join(directory, 'aie-watchlists'), { mode: 0o700 })
+    const saved = JSON.stringify({ formatVersion: 1, scope, rows: [] })
     for (const text of [
       saved.replace('"formatVersion":1', '"formatVersion":2'),
       saved.slice(0, -1),
       '{}'
     ]) {
-      await writeFile(path, text)
+      await writeFile(path, text, { mode: 0o600 })
       expect(await session.request({ action: 'read' })).toMatchObject({ action: 'unavailable' })
       expect(await session.request({ action: 'save', entry })).toMatchObject({
         action: 'unavailable'

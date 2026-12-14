@@ -1,3 +1,4 @@
+import { workspaceConfig } from '../../../loupist/config'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { TaskFolderMemberCheckout } from '../../../../shared/project/task-folder/task-folder-types'
@@ -39,7 +40,7 @@ function windowsCmdQuote(value: string): string {
 
 async function readCompanionSetupScript(checkoutPath: string): Promise<string | null> {
   try {
-    const raw = await fs.readFile(path.join(checkoutPath, 'orca.yaml'), 'utf8')
+    const raw = await fs.readFile(await workspaceConfig(checkoutPath), 'utf8')
     const script = parseOrcaYaml(raw)?.scripts?.setup?.trim()
     return script || null
   } catch {

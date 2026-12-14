@@ -12,10 +12,10 @@ export function useProcessingLabels() {
         ),
     chat: ko ? '대화 모델' : t('investment.processor.chat', 'Conversation model'),
     separate: ko
-      ? '대화 모델은 대화에서 변경하세요. World는 별도의 Pi API 환경 계정을 사용합니다. 대화용 OAuth는 지원하지 않습니다.'
+      ? '대화 모델은 대화에서 변경하세요. World는 별도의 API 환경 계정을 사용합니다. 대화용 OAuth는 지원하지 않습니다.'
       : t(
           'investment.processor.separate',
-          'Change the conversation model in the chat. World uses a separate Pi API environment account. Chat OAuth is unsupported.'
+          'Change the conversation model in the chat. World uses a separate API environment account. Chat OAuth is unsupported.'
         ),
     missing: ko ? '모델 확인 불가' : t('investment.processor.missing', 'Model unavailable'),
     choice: ko ? 'World 모델' : t('investment.processor.choice', 'World model'),
@@ -35,17 +35,20 @@ export function useProcessingLabels() {
           'World processing is unavailable. Check the local host and access.'
         ),
     noModel: ko
-      ? '허용된 Pi 모델이 없습니다.'
-      : t('investment.processor.noModel', 'No authorized Pi model is available.'),
+      ? '허용된 처리 모델이 없습니다.'
+      : t('investment.processor.noModel', 'No authorized processing model is available.'),
     request: ko ? '요청 번호' : t('investment.processor.request', 'Request'),
     empty: ko
-      ? '사용이 허용된 Pi 모델이나 계정이 없습니다.'
-      : t('investment.processor.empty', 'No authorized Pi models or accounts are available.'),
+      ? '사용이 허용된 처리 모델이나 계정이 없습니다.'
+      : t(
+          'investment.processor.empty',
+          'No authorized processing models or accounts are available.'
+        ),
     account: ko
-      ? '이 제공업체의 Pi API 환경 계정을 사용할 수 없거나 계정이 변경되었습니다.'
+      ? '이 제공업체의 API 환경 계정을 사용할 수 없거나 계정이 변경되었습니다.'
       : t(
           'investment.processor.account',
-          'The Pi API environment account for this provider is unavailable or has changed.'
+          'The API environment account for this provider is unavailable or has changed.'
         ),
     model: ko
       ? '저장된 모델을 사용할 수 없습니다. 다른 모델을 선택하거나 처리를 끄세요.'
@@ -84,14 +87,12 @@ export function useProcessingLabels() {
       : t('investment.processor.retry', 'Retry with selected passage'),
     run: ko ? '실행 번호' : t('investment.processor.run', 'Run'),
     share: ko
-      ? 'Pi가 아래 구절과 함께 두 대상의 이름과 관계 방향을 제안하라는 지시를 보냅니다. 제공업체가 구절을 보관할 수 있습니다.'
+      ? '선택한 모델이 아래 구절과 함께 두 대상의 이름과 관계 방향을 제안하라는 지시를 보냅니다. 제공업체가 구절을 보관할 수 있습니다.'
       : t(
           'investment.processor.share',
-          'Pi will send the passage below with instructions to suggest two labels and a directed relation. The provider may retain it.'
+          'World will send the passage below with instructions to suggest two labels and a directed relation. The provider may retain it.'
         ),
-    target: ko
-      ? 'Pi API 환경 계정'
-      : t('investment.processor.target', 'Pi API environment account'),
+    target: ko ? 'API 환경 계정' : t('investment.processor.target', 'API environment account'),
     hint: ko
       ? '출처 제목을 입력하고 근거 구절을 먼저 선택하세요.'
       : t(

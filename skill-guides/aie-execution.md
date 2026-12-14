@@ -5,7 +5,7 @@ description: Send a program request to an existing chat and recover or claim its
 
 # AIE execution
 
-Use the CLI bound to this session. Keep the same selected runtime, caller, workspace and chat throughout. Every command needs `--json --workspace <workspace-id> --session <session-id>`. A paired runtime also needs its original `--environment <host>`. The owning runtime must be online. If support is missing, stop.
+Run `loupist execution` through the session PATH. Keep the same selected runtime, caller, workspace and chat throughout. Every command needs `--json --workspace <workspace-id> --session <session-id>`. A paired runtime also needs its original `--environment <host>`. The owning runtime must be online. If support is missing, stop.
 
 ## Send one request
 

@@ -356,7 +356,7 @@
       "title": "World 처리 설정",
       "info": "이 프로젝트 또는 독립 봇에서 사용할 모델을 선택하세요. 사실은 언제든 직접 입력할 수 있습니다.",
       "chat": "대화 모델",
-      "separate": "대화 모델은 대화에서 변경하세요. World는 별도의 Pi API 환경 계정을 사용합니다. 대화용 OAuth는 지원하지 않습니다.",
+      "separate": "대화 모델은 대화에서 변경하세요. World는 별도의 API 환경 계정을 사용합니다. 대화용 OAuth는 지원하지 않습니다.",
       "missing": "모델 확인 불가",
       "choice": "World 모델",
       "current": "저장된 World 모델",
@@ -367,10 +367,10 @@
       "saving": "설정 저장 중…",
       "disabled": "World 처리가 꺼져 있습니다.",
       "unavailable": "World 처리를 사용할 수 없습니다. 로컬 호스트와 접근 권한을 확인하세요.",
-      "noModel": "허용된 Pi 모델이 없습니다.",
+      "noModel": "허용된 처리 모델이 없습니다.",
       "request": "요청 번호",
-      "empty": "사용이 허용된 Pi 모델이나 계정이 없습니다.",
-      "account": "이 제공업체의 Pi API 환경 계정을 사용할 수 없거나 계정이 변경되었습니다.",
+      "empty": "사용이 허용된 처리 모델이나 계정이 없습니다.",
+      "account": "이 제공업체의 API 환경 계정을 사용할 수 없거나 계정이 변경되었습니다.",
       "model": "저장된 모델을 사용할 수 없습니다. 다른 모델을 선택하거나 처리를 끄세요.",
       "ready": "준비됨",
       "running": "구절 처리 중…",
@@ -384,8 +384,8 @@
       "send": "선택 구절 보내기",
       "retry": "선택 구절로 다시 시도",
       "run": "실행 번호",
-      "share": "Pi가 아래 구절과 함께 두 대상의 이름과 관계 방향을 제안하라는 지시를 보냅니다. 제공업체가 구절을 보관할 수 있습니다.",
-      "target": "Pi API 환경 계정",
+      "share": "선택한 모델이 아래 구절과 함께 두 대상의 이름과 관계 방향을 제안하라는 지시를 보냅니다. 제공업체가 구절을 보관할 수 있습니다.",
+      "target": "API 환경 계정",
       "hint": "출처 제목을 입력하고 근거 구절을 먼저 선택하세요.",
       "history": "사실을 추가하거나 버전을 수정할 때 구절을 선택할 수 있습니다.",
       "stale": "설정이나 접근 권한을 확인하세요. 새로고침 후에도 문제가 있으면 기록을 다시 여세요.",
@@ -416,7 +416,6 @@
     "noHoldingsTitle": "등록된 보유 내역이 없습니다",
     "openChartForAsset": "차트 열기",
     "sources": {
-      "remove": "삭제",
       "aiSetupPrompt": "{{preset}} 지식 소스({{location}})를 읽기 전용 소스 또는 MCP 서버로 연결하는 방법을 안내해 주세요. 비밀 정보를 요구하거나 승인 없이 파일을 변경하지 마세요.",
       "aiSetupTitle": "{{name}} 연결 준비",
       "askAiSetup": "AI로 연결 설정",
@@ -425,34 +424,30 @@
       "connectButton": "소스 연결",
       "defaultBadge": "기본",
       "intro": "기본 World & Lens 외에 Obsidian Vault, 그래프 DB, 로컬 폴더, MCP 소스를 연결할 수 있습니다.",
-      "locationLabel": "경로, URL 또는 MCP 서버",
       "mcp": {
         "desc": "MCP에 구성된 외부 지식 도구를 연결합니다.",
-        "title": "사용자 지정 MCP 서버",
-        "example": "knowledge-mcp"
+        "title": "사용자 지정 MCP 서버"
       },
       "mcpSettings": "MCP 설정",
-      "nameLabel": "표시 이름",
-      "needsSetup": "경로 또는 MCP 연결 설정 필요",
       "neo4j": {
         "desc": "MCP를 통한 공급망·엔티티 관계 그래프 DB",
-        "title": "Neo4j / 그래프 DB",
-        "example": "bolt://localhost:7687"
+        "title": "Neo4j / 그래프 DB"
       },
       "obsidian": {
         "desc": "로컬 Markdown 리서치 노트, 태그, 백링크",
-        "title": "Obsidian Vault",
-        "example": "~/Documents/Obsidian/ResearchVault"
+        "title": "Obsidian Vault / Markdown 폴더"
       },
       "rag": {
-        "desc": "로컬 폴더의 공시, 컨퍼런스콜, PDF 문서 검색",
-        "title": "로컬 RAG / 폴더",
-        "example": "~/Research/Filings"
+        "desc": "MCP로 검색 서비스를 연결합니다.",
+        "title": "로컬 RAG / MCP"
       },
-      "saveSource": "소스 추가",
       "setupHint": "지식의 소스 탭에서 Obsidian Vault, Neo4j, 로컬 폴더 또는 MCP 서버를 연결할 수 있습니다.",
-      "setupWithAi": "AI 설정",
-      "tab": "소스"
+      "tab": "소스",
+      "obsidianMcp": "Obsidian MCP",
+      "notion": "Notion MCP",
+      "nativeMcp": "MCP 서버를 설정하고 이 작업공간에 연결하세요.",
+      "noNative": "World 기록에는 검증된 지식 추가 기능이 필요합니다. 폴더와 MCP 설정은 계속 사용할 수 있습니다.",
+      "choose": "폴더 선택"
     },
     "alertRule": {
       "manage": "자동화 열기",
@@ -575,7 +570,12 @@
         "typeSource": "소스",
         "typeThesis": "가설"
       },
-      "saveEdge": "적용"
+      "saveEdge": "적용",
+      "access": "기록을 열 수 없습니다. 작업공간의 지식 설정을 확인하세요.",
+      "emptyWorkspace": "아직 검토한 기록이 없습니다.",
+      "proposeModel": "모델 변경 검토",
+      "passage": "추출할 구절을 붙여 넣으세요",
+      "proposeExtraction": "추출 요청 검토"
     },
     "palette": {
       "chartSubtitle": "차트 · 일별 시세",
@@ -616,7 +616,39 @@
       "world": "world"
     },
     "watchCustomCurrencyPlaceholder": "예: KRW",
-    "watchCustomExchangePlaceholder": "예: KOSDAQ"
+    "watchCustomExchangePlaceholder": "예: KOSDAQ",
+    "data": {
+      "review": "검토 대기 중",
+      "before": "현재 보유 내역",
+      "after": "변경 후 보유 내역",
+      "frame": "변경 내용 전체 보기",
+      "apply": "변경 사항 적용",
+      "discard": "폐기",
+      "revision": "버전",
+      "stale": "전체 내역 필요",
+      "failed": "작업공간 데이터를 불러올 수 없습니다. 접근 권한을 확인하고 새로고침하세요."
+    },
+    "access": {
+      "deny": "CLI 접근 차단",
+      "allow": "작업공간 CLI 접근 허용"
+    },
+    "sync": {
+      "stop": "스크립트 중지",
+      "start": "동기화 스크립트 미리보기",
+      "running": "동기화 중"
+    },
+    "review": {
+      "request": "요청 검토"
+    },
+    "notes": {
+      "query": "노트 검색",
+      "search": "검색",
+      "browse": "둘러보기",
+      "disconnect": "연결 해제",
+      "none": "이 페이지에 일치하는 노트가 없습니다.",
+      "skipped": "건너뛴 파일",
+      "next": "다음 페이지"
+    }
   },
   "agentLaunch": {
     "connectSsh": "이 워크스페이스의 SSH 호스트에 연결한 후 다시 시도하세요.",
@@ -35390,51 +35422,7 @@
     }
   },
   "holdingRule": {
-    "unsupported": "검증 전에는 사용할 수 없습니다.",
-    "offline": "로컬 호스트 또는 대상에 연결할 수 없습니다.",
-    "waiting": "저장 후 권한을 확인하세요.",
-    "review": "승인 대기 중",
-    "armed": "변경 대기 중",
-    "holding": "조건 유지 확인 중",
-    "suppressed": "반복 제한 중",
-    "submitted": "채팅 요청 접수됨",
-    "notified": "알림 요청 접수됨",
-    "verified": "프로그램 결과 확인됨",
-    "paused": "일시 중지됨. 다시 승인해야 합니다.",
-    "stopped": "중지됨",
-    "gap": "누락된 변경이 있어 중지됨",
-    "late": "지연된 변경으로 중지됨",
-    "refused": "권한이 없어 중지됨",
-    "uncertain": "결과 미확인. 자동 재시도 없음.",
-    "title": "저장한 보유 내역 규칙",
-    "program": "음수 수량 검사",
-    "chat": "기존 채팅",
-    "continue": "검사 후 기존 채팅",
-    "notify": "로컬 알림",
-    "minimum": "최소 항목 수",
-    "holdSeconds": "유지 시간(초)",
-    "suppressSeconds": "반복 제한(초)",
-    "approval": "다음 저장 시 프로젝트 또는 독립 봇과 대상을 각각 승인하세요. 저장할 때만 조건을 확인합니다. 예약 실행과 별개이며 보유 내역을 닫으면 권한이 만료됩니다.",
-    "stage": "다음 저장 시 승인 요청",
-    "pause": "일시 중지",
-    "stop": "중지"
-  },
-  "localNotes": {
-    "region": "Obsidian",
-    "title": "Obsidian · 로컬 Markdown",
-    "disconnect": "연결 해제",
-    "cancel": "취소",
-    "choose": "이 워크스페이스 선택…",
-    "off": "접근이 종료되었거나 사용할 수 없습니다. 호스트 서버가 없고 관리 대상이 아닌 로컬 프로필을 사용하는 로컬 프로젝트 폴더에서 활성 대화를 여세요.",
-    "local": "이 워크스페이스 바로 아래의 Markdown 파일만 검색합니다. 원격 출처 사용, 편집 및 제공업체와의 공유는 지원하지 않습니다.",
-    "query": "노트에서 찾을 텍스트",
-    "search": "검색",
-    "line": "{{line}}행",
-    "empty": "검색한 파일에 일치하는 내용이 없습니다.",
-    "limit": "일부만 검색됨",
-    "lines": "{{start}}–{{end}}행",
-    "digest": "SHA-256",
-    "partial": "발췌문만 표시"
+    "pause": "일시 중지"
   },
   "rightSidebar": {
     "eventDate": "기준일",

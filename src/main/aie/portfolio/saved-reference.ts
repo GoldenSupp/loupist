@@ -1,14 +1,8 @@
-import { lstat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { profileStorage } from '../../loupist/storage/client'
+import { watchlist } from '../asset-watchlist'
 import { sameAssetSelection } from '../../../shared/asset-selection'
 import type { PublicReference } from '../../../shared/portfolio/saved'
-import { withFileTransactionLock } from '../../filesystem/file-transaction-lock'
-import {
-  currentWorkerEntryLayout,
-  resolveWorkerThreadEntryPath
-} from '../../worker-threads/worker-thread-entry-path'
-import { spawnWorkerThread } from '../../worker-threads/worker-thread-spawn'
-import { createAssetProfile } from '../asset-session'
+import { catalogFor } from '../../loupist/watchlist/catalog'
 import { requireThat } from '../contract'
 
 export function publicReferences(
@@ -19,15 +13,7 @@ export function publicReferences(
 ) {
   async function list() {
     requireThat(current(), 'denied')
-    const assets = createAssetProfile(directory, () =>
-      spawnWorkerThread(
-        resolveWorkerThreadEntryPath(
-          currentWorkerEntryLayout(__dirname),
-          'asset-cache-worker-entry.js'
-        ),
-        { name: 'orca-asset-cache', workerData: { directory } }
-      )
-    )
+    const assets = catalogFor(directory)
     const lifetime = new AbortController()
     try {
       const session = assets.connect({
@@ -49,29 +35,28 @@ export function publicReferences(
       )
     } finally {
       lifetime.abort()
-      await assets.close()
     }
   }
 
-  async function verify<T>(reference: PublicReference, commit: () => Promise<T>) {
-    requireThat(current() && reference.selection.scope === scope, 'denied')
-    const path = join(directory, 'aie-watchlists', `${scope}.json`)
-    const stamp = async () => {
-      const stat = await lstat(path, { bigint: true })
-      requireThat(stat.isFile() && stat.nlink === 1n, 'denied')
-      return [stat.dev, stat.ino, stat.size, stat.ctimeNs, stat.mtimeNs].join(':')
+  async function verify(references: PublicReference[]) {
+    requireThat(current() && references.every((ref) => ref.selection.scope === scope), 'denied')
+    const choices = await list()
+    const guard = { family: 'watch' as const, scope }
+    const { version, body } = await profileStorage(directory).read(guard, current)
+    requireThat(body, 'stale')
+    const saved = watchlist.parse(JSON.parse(body.toString()))
+    for (const reference of references) {
+      const fresh = choices.find((item) => item.rowId === reference.rowId)
+      const row = saved.rows.find((item) => item.id === reference.rowId)
+      requireThat(
+        fresh &&
+          sameAssetSelection(fresh.selection, reference.selection) &&
+          row?.reference?.digest === reference.selection.revision &&
+          row.reference.figi === reference.selection.id,
+        'stale'
+      )
     }
-    const before = await stamp()
-    const fresh = (await list()).filter((item) => item.rowId === reference.rowId)
-    requireThat(
-      fresh.length === 1 && sameAssetSelection(fresh[0].selection, reference.selection),
-      'stale'
-    )
-    // Keep a withdrawal from racing the portfolio write after the asset host releases its read lock.
-    return withFileTransactionLock(path, async () => {
-      requireThat((await stamp()) === before && current(), 'stale')
-      return commit()
-    })
+    return { ...guard, version }
   }
   return { list, verify }
 }

@@ -92,7 +92,6 @@ function automationDraftKey(draft: AutomationDraft): string {
 }
 
 type AutomationEditorDialogProps = {
-  localRule?: React.ReactNode
   launchAuthority?: AutomationAuthorityRef
   open: boolean
   isEditing: boolean
@@ -126,7 +125,6 @@ type AutomationEditorDialogProps = {
 }
 
 export function AutomationEditorDialog({
-  localRule,
   launchAuthority,
   open,
   isEditing,
@@ -291,7 +289,6 @@ export function AutomationEditorDialog({
           onDismiss={onNoticeDismiss}
         />
 
-        {localRule}
         <AutomationEditorDialogFooter
           isEditing={isEditing}
           isSaving={isSaving}

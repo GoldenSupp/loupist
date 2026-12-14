@@ -175,7 +175,7 @@ export async function confirmExtraction(
     detail: [
       `${owner} ${JSON.stringify(context.identity.principal.projectId)} · ${ko ? '대화' : 'Chat'} ${JSON.stringify(context.scope.sessionId)}`,
       `${ko ? '프로필' : 'Profile'} ${JSON.stringify(context.profileId)} · ${ko ? '작업 공간' : 'Workspace'} ${JSON.stringify(context.scope.workspace)}`,
-      `${route.provider} / ${route.model} · ${ko ? 'Pi 환경 계정' : 'Pi environment account'}`,
+      `${route.provider} / ${route.model} · ${ko ? '처리 계정' : 'processing account'}`,
       `UTF-8 [${first}, ${first + Buffer.byteLength(passage)})`,
       JSON.stringify(passage),
       ko

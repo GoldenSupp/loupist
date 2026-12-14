@@ -3,8 +3,7 @@ import type { DesktopCoreProfile } from './desktop-core-startup-failure'
 import type { NamedQuitTeardown } from '../startup/quit/quit-teardown-deadline'
 import { settleWithinMs } from '../startup/quit/quit-teardown-deadline'
 import { markHostShuttingDown } from '../startup/quit/host-shutdown-state'
-import { shutdownDesktopAssets } from '../aie/desktop-assets-lifetime'
-import { shutdownDesktopKnowledge } from '../aie/desktop-knowledge-lifetime'
+import { shutdownLoupist } from '../loupist/lifetime'
 import { killAllPty } from '../ipc/pty/provider/kill-all'
 import * as daemon from '../daemon/providers/lifecycle/daemon-provider-state'
 import { beginSshShutdown } from '../ipc/ssh/ssh-shutdown-drain'
@@ -131,8 +130,7 @@ export function beginDesktopCoreShutdown(
   const paintLedgerSave = runtime?.saveReattachedPaintLedger() ?? null
   // A renderer can veto before-quit; push must survive until quit is committed.
   markHostShuttingDown()
-  const knowledgeShutdown = shutdownDesktopKnowledge()
-  const assetShutdown = shutdownDesktopAssets()
+  const loupistShutdown = shutdownLoupist()
   runtime?.stopRestoredMailRedrive()
   const profileCheckpoint = core.checkpointProfile(profile.store, () => paneGridFlush)
   const removalShutdown = worktreeRemovalLifetime.close()
@@ -206,8 +204,7 @@ export function beginDesktopCoreShutdown(
     paintLedgerSave,
     removalQuiescence,
     profileCheckpoint.catch(() => {}),
-    knowledgeShutdown,
-    assetShutdown
+    loupistShutdown
   ]).then(([, , stopped]) => beginSshShutdownAndFinalSave(stopped))
   const sshShutdown = finalSaves.then((saves) => saves.sshShutdown)
   const storeFlush = finalSaves.then((saves) => saves.storeFlush)

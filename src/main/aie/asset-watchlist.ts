@@ -1,3 +1,4 @@
+import { profileStorage } from '../loupist/storage/client'
 import { constants } from 'node:fs'
 import { lstat, mkdir, open } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
@@ -8,7 +9,6 @@ import {
   hardenWindowsCredentialPath,
   readPrivateWindowsCredentialFile
 } from '../../shared/secure-storage/windows-credential-file-io'
-import { stageCredentialFile } from '../credentials/credential-file-io'
 import { withFileTransactionLock } from '../filesystem/file-transaction-lock'
 
 const maxBytes = 1024 * 1024
@@ -26,7 +26,7 @@ export const assetFields = lazyZodSchema(() =>
   })
 )
 
-const watchlist = lazyZodSchema(() => {
+export const watchlist = lazyZodSchema(() => {
   const digest = z.string().regex(/^[a-f0-9]{64}$/)
   const row = z.strictObject({
     id: z.uuid(),
@@ -110,7 +110,19 @@ export async function accessWatchlist(
     if (!current()) {
       throw new Error('Denied')
     }
-    const bytes = await load(path)
+    const storage = profileStorage(directory)
+    const record = { family: 'watch' as const, scope }
+    const { body: bytes, version } = await storage.read(record, current, async () => {
+      const bytes = await load(path)
+      if (
+        bytes &&
+        watchlist.parse(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)))
+          .scope !== scope
+      ) {
+        throw new Error('denied')
+      }
+      return bytes
+    })
     const book = watchlist.parse(
       bytes === null
         ? { formatVersion: 1, scope, rows: [] }
@@ -127,13 +139,10 @@ export async function accessWatchlist(
       book.revision++
       book.requestId = requestId
       const contents = JSON.stringify(watchlist.parse(book))
-      const options = { durable: true, requirePrivateWindowsFile: true, shouldPublish: current }
-      if (
-        Buffer.byteLength(contents) > maxBytes ||
-        !(await stageCredentialFile(path, contents, options))
-      ) {
+      if (Buffer.byteLength(contents) > maxBytes) {
         throw new Error('Watchlist unavailable')
       }
+      await storage.write(record, version, Buffer.from(contents), current)
     }
     return book
   })

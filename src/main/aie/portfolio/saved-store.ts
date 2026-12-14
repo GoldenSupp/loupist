@@ -1,3 +1,4 @@
+import { profileStorage } from '../../loupist/storage/client'
 import { constants } from 'node:fs'
 import { lstat, mkdir, open, realpath } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
@@ -6,9 +7,8 @@ import {
   hardenWindowsCredentialPath,
   readPrivateWindowsCredentialFile
 } from '../../../shared/secure-storage/windows-credential-file-io'
-import { stageCredentialFile } from '../../credentials/credential-file-io'
 import { withFileTransactionLock } from '../../filesystem/file-transaction-lock'
-import { digest, savedBook, type SavedBook, type SavedOperation } from './saved-book'
+import { digest, savedBook, type SavedOperation } from './saved-book'
 
 const maxBytes = 1024 * 1024
 
@@ -54,7 +54,8 @@ export async function runSaved(
   directory: string,
   { scope, commit }: SavedOperation,
   current: () => boolean,
-  inspect?: (book: SavedBook) => void
+  signal?: AbortSignal,
+  guard?: { family: 'watch'; scope: string; version: number }
 ) {
   if (
     !isAbsolute(directory) ||
@@ -78,7 +79,19 @@ export async function runSaved(
     if (!current()) {
       throw new Error('denied')
     }
-    const bytes = await load(path)
+    const storage = profileStorage(directory)
+    const record = { family: 'saved' as const, scope }
+    const { body: bytes, version } = await storage.read(record, current, async () => {
+      const bytes = await load(path)
+      if (
+        bytes &&
+        savedBook.parse(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)))
+          .scope !== scope
+      ) {
+        throw new Error('denied')
+      }
+      return bytes
+    })
     const prior = savedBook.parse(
       bytes === null
         ? { version: 1, scope, revision: 0, changedUs: 0, rows: [] }
@@ -88,7 +101,6 @@ export async function runSaved(
       throw new Error('denied')
     }
     if (!commit) {
-      inspect?.(prior)
       return prior
     }
     const next = savedBook.parse(commit.next)
@@ -100,17 +112,11 @@ export async function runSaved(
     ) {
       throw new Error('stale')
     }
-    const data = JSON.stringify(next)
-    if (
-      Buffer.byteLength(data) > maxBytes ||
-      !(await stageCredentialFile(path, data, {
-        durable: true,
-        requirePrivateWindowsFile: true,
-        shouldPublish: current
-      }))
-    ) {
+    const data = Buffer.from(JSON.stringify(next))
+    if (data.length > maxBytes) {
       throw new Error('unavailable')
     }
+    await storage.write(record, version, data, current, { signal, guard })
     return next
   })
 }

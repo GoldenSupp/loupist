@@ -3,6 +3,7 @@ export type WorkerThreadRole =
   | 'orca-agent-identity'
   | 'orca-aie-receipts'
   | 'orca-asset-cache'
+  | 'loupist-storage'
   | 'orca-bots-db'
   | 'orca-child-process-spawner'
   | 'orca-claude-profile-setup'

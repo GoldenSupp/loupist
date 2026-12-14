@@ -35,7 +35,7 @@ export type ChartPresetPrefs = {
   savedStudies: string[] | null
 }
 
-export type KnowledgeSourcePreset = 'obsidian' | 'neo4j' | 'rag' | 'mcp'
+export type KnowledgeSourcePreset = 'obsidian' | 'obsidian-mcp' | 'notion' | 'neo4j' | 'rag' | 'mcp'
 
 export type ConnectedKnowledgeSource = {
   id: string
@@ -50,7 +50,6 @@ export const PORTFOLIO_PREFS_KEY = 'loupist:prefs:portfolio:v1'
 export const KNOWLEDGE_PREFS_KEY = 'loupist:prefs:knowledge:v1'
 export const SIDEBAR_TREE_PREFS_KEY = 'loupist:prefs:sidebar-tree:v1'
 export const CHART_PRESETS_KEY = 'loupist:prefs:chart-presets:v1'
-export const KNOWLEDGE_SOURCES_KEY = 'loupist:prefs:knowledge-sources:v1'
 
 export const DEFAULT_WATCHLIST_PREFS: WatchlistViewPrefs = {
   showTicker: true,
@@ -89,23 +88,6 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function isKnowledgeSourcePreset(value: unknown): value is KnowledgeSourcePreset {
-  return value === 'obsidian' || value === 'neo4j' || value === 'rag' || value === 'mcp'
-}
-
-function isConnectedKnowledgeSource(value: unknown): value is ConnectedKnowledgeSource {
-  if (!isPlainRecord(value)) {
-    return false
-  }
-  return (
-    typeof value.id === 'string' &&
-    isKnowledgeSourcePreset(value.preset) &&
-    typeof value.name === 'string' &&
-    typeof value.location === 'string' &&
-    (value.status === 'configured' || value.status === 'draft')
-  )
-}
-
 function mergeWithDefaults<T extends Record<string, unknown>>(defaults: T, parsed: unknown): T {
   if (!isPlainRecord(parsed)) {
     return defaults
@@ -131,19 +113,6 @@ function readStoredObject<T extends Record<string, unknown>>(storageKey: string,
     return mergeWithDefaults(defaults, parsed)
   } catch {
     return defaults
-  }
-}
-
-function readStoredSources(): ConnectedKnowledgeSource[] {
-  try {
-    const raw = window.localStorage.getItem(KNOWLEDGE_SOURCES_KEY)
-    if (!raw) {
-      return []
-    }
-    const parsed: unknown = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed.filter(isConnectedKnowledgeSource) : []
-  } catch {
-    return []
   }
 }
 
@@ -196,34 +165,4 @@ export function useInvestmentViewPrefs<T extends Record<string, unknown>>(
   )
 
   return [value, update] as const
-}
-
-/** Persistent configured Knowledge Hub external sources synchronized across split panes. */
-export function useConnectedKnowledgeSources(): readonly [
-  ConnectedKnowledgeSource[],
-  (next: ConnectedKnowledgeSource[]) => void
-] {
-  const [sources, setSourcesState] = useState<ConnectedKnowledgeSource[]>(readStoredSources)
-
-  useEffect(() => {
-    const sync = (event: Event): void => {
-      if (isDifferentStorageEvent(event, KNOWLEDGE_SOURCES_KEY)) {
-        return
-      }
-      setSourcesState(readStoredSources())
-    }
-    window.addEventListener(VIEW_PREFS_EVENT, sync)
-    window.addEventListener('storage', sync)
-    return () => {
-      window.removeEventListener(VIEW_PREFS_EVENT, sync)
-      window.removeEventListener('storage', sync)
-    }
-  }, [])
-
-  const update = useCallback((next: ConnectedKnowledgeSource[]) => {
-    setSourcesState(next)
-    writeStoredValue(KNOWLEDGE_SOURCES_KEY, next)
-  }, [])
-
-  return [sources, update] as const
 }

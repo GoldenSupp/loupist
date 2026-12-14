@@ -7,7 +7,7 @@ description: Operate Loupist workspaces, terminals, agents and browser. Discover
 
 This discovery stub loads the version-matched guide from the Loupist executable used for this session.
 
-Use the session’s `ORCA_CLI_COMMAND` executable when set. Otherwise use `loupist-dev` in a development session or `loupist` in an installed session. Keep that executable for every command.
+Run loupist from the session PATH.
 
 ## Load the version-matched guide before running Loupist commands
 

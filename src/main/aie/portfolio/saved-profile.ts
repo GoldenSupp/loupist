@@ -12,7 +12,7 @@ import {
 import { mainProcessState as state } from '../../startup/main-process-state'
 import { isHostShuttingDown } from '../../startup/quit/host-shutdown-state'
 import { requireThat } from '../contract'
-import { profileReceipts } from '../receipt-client'
+import { runSaved } from './saved-store'
 import type { createDesktopPortfolio } from './desktop-portfolio'
 import { publicReferences } from './saved-reference'
 import { digest, type SavedOperation } from './saved-book'
@@ -62,11 +62,9 @@ export async function openSavedProfile(
     'displayName' in value ? value.displayName : value.name
   const name = label(owner)
   requireThat(validFieldLabel(name) && validFieldLabel(profile.name), 'denied')
-  const destination = { profile: `${profile.name} (${profile.id})`, owner: `${name} (${owner.id})` }
   const created = owner.createdAt
   const runtimeId = runtime.getRuntimeId()
   const profileCreated = profile.createdAt
-  const profileName = profile.name
   let installation: string | undefined
   const currentFrame = () => {
     admission.assertActive()
@@ -76,7 +74,6 @@ export async function openSavedProfile(
       !signal.aborted &&
       trusted() &&
       !window.isDestroyed() &&
-      window.isFocused() &&
       !state.isQuitting &&
       !isHostShuttingDown() &&
       state.store === store &&
@@ -87,7 +84,6 @@ export async function openSavedProfile(
         !runtimeId ||
         (getPublishedHostDescriptor(runtimeId)?.installationId ?? installation) === installation) &&
       profile.createdAt === profileCreated &&
-      profile.name === profileName &&
       state.activeOrcaProfile === active &&
       state.profileStateAdmission === admission &&
       active.index.activeProfileId === profile.id &&
@@ -102,8 +98,7 @@ export async function openSavedProfile(
       store.getProfileStorageDirectory() === directory &&
       active.profileDirectory === directory &&
       !!matched &&
-      matched.createdAt === created &&
-      label(matched) === name
+      matched.createdAt === created
     )
   }
   const route = bind(target, currentFrame, close)
@@ -116,8 +111,6 @@ export async function openSavedProfile(
     signal.addEventListener('abort', stop, { once: true })
   }
   cleanup(route.close)
-  window.once('blur', close)
-  cleanup(() => window.off('blur', close))
   cleanup(account.onSignOutStarted(close))
   requireThat(route.current(), 'denied')
   const { journal } = await host.conversation(sessionId)
@@ -159,10 +152,16 @@ export async function openSavedProfile(
   requireThat(record && Number.isSafeInteger(record.createdAt), 'denied')
   const watchScope = watchlistScope(installation, profile, kind, owner)
   const references = publicReferences(directory, watchScope, signal, current)
-  const client = profileReceipts(directory)
   return {
     directory,
-    destination,
+    get destination() {
+      const live = resolve()
+      requireThat(live && validFieldLabel(label(live)) && validFieldLabel(profile.name), 'denied')
+      return {
+        profile: `${profile.name} (${profile.id})`,
+        owner: `${label(live)} (${owner.id})`
+      }
+    },
     listChoices: references.list,
     current,
     scope,
@@ -175,9 +174,9 @@ export async function openSavedProfile(
         'denied'
       )
       const next = operation.commit?.next
-      const reference = next?.rows.find((row) => row.revision === next.revision)?.reference
-      const write = () => client.saved(operation, signal, current)
-      const book = reference ? await references.verify(reference, write) : await write()
+      const selected = next?.rows.flatMap((row) => (row.reference ? [row.reference] : [])) ?? []
+      const guard = selected.length ? await references.verify(selected) : undefined
+      const book = await runSaved(directory, operation, current, signal, guard)
       requireThat(book.scope === scope && current(), 'denied')
       return book
     }

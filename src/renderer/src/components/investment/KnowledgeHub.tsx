@@ -18,6 +18,7 @@ import { PublishedGraph } from './knowledge-graph/PublishedGraph'
 import { KnowledgeSourcesPanel } from './KnowledgeSourcesPanel'
 import { SampleWorldGraphCard } from './SampleWorkspacePreviews'
 import { Cite } from './SessionChoices'
+import { WorkspaceResearch } from './WorkspaceResearch'
 import { WorldEditor } from './world-editor/WorldEditor'
 
 export type KnowledgeHubTab = 'world' | 'lens' | 'sources' | 'custom'
@@ -213,7 +214,11 @@ export function KnowledgeHub({
       </header>
 
       {tab === 'sources' ? (
-        <KnowledgeSourcesPanel model={model} openConnectMenuOnMount={openConnectOnSources} />
+        <KnowledgeSourcesPanel
+          key={JSON.stringify(model.scope)}
+          model={model}
+          openConnectMenuOnMount={openConnectOnSources}
+        />
       ) : (
         <div className="space-y-4">
           {field?.enabled && field.text ? (
@@ -341,7 +346,12 @@ export function KnowledgeHub({
                 </CollapsibleTrigger>
                 <CollapsibleContent asChild>
                   <div className="space-y-4 border-t border-border p-3.5">
-                    {field?.enabled ? (
+                    <WorkspaceResearch
+                      key={JSON.stringify([tab, model.scope])}
+                      workspace={model.scope.workspace}
+                      view={tab}
+                    />
+                    {field?.enabled && model.sessions.length ? (
                       <WorldEditor key={tab} view={tab} model={model} paneTabId={paneTabId} />
                     ) : null}
                     <PublishedGraph

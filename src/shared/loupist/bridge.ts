@@ -1,0 +1,49 @@
+import type { WorldRevision } from '../world-editor'
+import type { WorldProcessingState } from '../world-processing'
+import type { KnowledgeRequest, PortfolioRequest } from '../rpc-contract/loupist-params'
+import type { PortfolioSnapshot, PortfolioReceipt } from './portfolio'
+export type Domain = 'knowledge' | 'portfolio'
+export type Source = { id: string; kind: string; name: string; status: string }
+export type Notice = {
+  workspace: string
+  domain: Domain
+  cursor?: number
+  requestId?: string
+  revoked?: boolean
+}
+export type Control = {
+  selector: string
+  action: 'allow' | 'deny' | 'access' | 'start' | 'stop' | 'accept' | 'reject'
+  domain: Domain
+  id?: string
+}
+export type ResearchDraft = { id: string; summary: string }
+export type Access = {
+  allowed: boolean
+  running: boolean
+  pending: ResearchDraft[]
+  error?: string
+}
+export type HubSnapshot = { sources: Source[]; native: boolean }
+export type NotePage = {
+  hits: { objectId: string; location: string; revision: string; start: number }[]
+  cursor: number | null
+  skipped: number
+}
+export type WorkspaceApi = {
+  portfolio(request: PortfolioRequest & { action: 'list' }): Promise<PortfolioSnapshot>
+  portfolio(request: PortfolioRequest): Promise<PortfolioSnapshot | PortfolioReceipt>
+  knowledge(request: KnowledgeRequest & { action: 'sources' }): Promise<HubSnapshot>
+  knowledge(
+    request: KnowledgeRequest & { action: 'world' | 'lens'; verb: 'list' }
+  ): Promise<WorldRevision[]>
+  knowledge(
+    request: KnowledgeRequest & { action: 'world'; verb: 'models' }
+  ): Promise<WorldProcessingState>
+  knowledge(
+    request: KnowledgeRequest & { action: 'search' | 'browse'; source: string }
+  ): Promise<NotePage | { status: string }>
+  knowledge(request: KnowledgeRequest): Promise<unknown>
+  control(request: Control): Promise<Access>
+  subscribe(listener: (notice: Notice) => void): () => void
+}

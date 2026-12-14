@@ -1,6 +1,4 @@
 import type { ExecutionRequest } from '../../shared/rpc-contract/aie-execution-params'
-import type { EventInput, EventOutput } from './event-receipts'
-import type { SavedBook, SavedOperation } from './portfolio/saved-book'
 import type { Run } from './receipts'
 import type { KnowledgeReply, KnowledgeRequest } from './knowledge-operations'
 import type { Evidence } from './turns'
@@ -30,16 +28,9 @@ export type ReceiptRequest = {
 }
 
 export type Decision = { run: Run; reserved?: true; result?: Run['result'] }
-export type OwnerRequest =
-  | ReceiptRequest
-  | KnowledgeRequest
-  | { id: number; event: EventInput }
-  | { id: number; saved: SavedOperation; revoked: Int32Array }
-  | { id: number; close: true }
+export type OwnerRequest = ReceiptRequest | KnowledgeRequest | { id: number; close: true }
 export type ReceiptReply =
   | KnowledgeReply
-  | { id: number; event: EventOutput }
-  | { id: number; saved: SavedBook }
   | { id: number; value: Decision }
   | { id: number; error: string }
   | { id: number; closed: true }

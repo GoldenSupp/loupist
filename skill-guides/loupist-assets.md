@@ -7,6 +7,8 @@ description: Search offline OpenFIGI listings and edit a workspace Watchlist.
 
 Run `loupist asset search "SHOP" --json`. Choose the listing FIGI explicitly when several venues match. A ticker alone is a manual label. A stale match is offline evidence, never a live price.
 
+Holdings are separate. Read `loupist skills get loupist-portfolio` for reviewed changes.
+
 Read `loupist watchlist list --json` from the workspace directory or pass `--workspace <id>` to each Watchlist command. Use the returned revision for exactly one write.
 
 ```sh

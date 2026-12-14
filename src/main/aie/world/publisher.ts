@@ -3,7 +3,7 @@ import type { BrowserWindow } from 'electron'
 import type { WorldRevision } from '../../../shared/world-editor'
 import { key, requireThat } from '../contract'
 import { connectReviewedGraphs, type WorldContext } from '../desktop-knowledge-graph'
-import { desktopKnowledgeSignal, runDesktopKnowledge } from '../desktop-knowledge-lifetime'
+import { desktopKnowledgeSignal, runDesktopKnowledge } from '../../loupist/lifetime'
 import { createPublicationJournal, freeze, type Reviewed } from '../graph/publication'
 import type { GraphAuthority } from '../graph/reader'
 import type { KnowledgeSession, Scope } from '../knowledge-operations'
@@ -37,7 +37,7 @@ export function invalidateWorldConfiguration(heads: Set<string>) {
   }
 }
 
-async function authorized(context: WorldContext, input: AuthorCommand, signal: AbortSignal) {
+export async function authorized(context: WorldContext, input: AuthorCommand, signal: AbortSignal) {
   const { identity, scope, profileId, client, check } = context
   const value = freeze(structuredClone(input))
   const writing = value.purpose === 'editor' && !!value.edit

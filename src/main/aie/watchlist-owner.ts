@@ -12,7 +12,7 @@ export async function resolveWatchOwner(
     readOnly: true
   })
   const { repo, folderWorkspace: folder } = workspace
-  requireThat(!workspace.connectionId && (folder || repo), 'Local workspace required')
+  requireThat(!workspace.connectionId && (folder || repo), 'unsupported_host')
   const resolve = () => {
     let projectId: string | undefined
     if (folder) {
@@ -61,14 +61,23 @@ export async function resolveWatchOwner(
     }
     return store.getProjects().find((p) => p.id === projectId && !p.cloudTarget)
   }
+  const instance = repo
+    ? store.peekWorktreeMetaForHost(workspace.id, 'local')?.instanceId
+    : undefined
   const owner = resolve()
   requireThat(owner, 'Local workspace owner unavailable')
   return {
     owner,
     workspace: workspace.id,
+    directory: workspace.path,
+    instance,
     current: () => {
       const live = resolve()
-      return live?.id === owner.id && live.createdAt === owner.createdAt
+      return (
+        (!repo || store.peekWorktreeMetaForHost(workspace.id, 'local')?.instanceId === instance) &&
+        live?.id === owner.id &&
+        live.createdAt === owner.createdAt
+      )
     }
   }
 }

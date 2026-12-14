@@ -11,18 +11,12 @@ import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
 import { readStoreInstallationId } from '../runtime/hosts/platform-probe/host-descriptor'
 import type { mainProcessState } from '../startup/main-process-state'
-import {
-  currentWorkerEntryLayout,
-  resolveWorkerThreadEntryPath
-} from '../worker-threads/worker-thread-entry-path'
-import { spawnWorkerThread } from '../worker-threads/worker-thread-spawn'
 import { createAssetDeliveries } from './asset-delivery'
-import { createAssetProfile } from './asset-session'
-import { ownDesktopAssets } from './desktop-assets-lifetime'
+import { installCatalog, retireCatalog, type Profile } from '../loupist/watchlist/catalog'
+import { ownDesktopAssets } from '../loupist/lifetime'
 import { createDesktopPortfolio } from './portfolio/desktop-portfolio'
 import { paperCommand } from './portfolio/paper-book'
 
-type Profile = ReturnType<typeof createAssetProfile>
 type Session = NonNullable<ReturnType<Profile['connect']>>
 
 type Lease = {
@@ -41,7 +35,10 @@ function trusted({ sender, senderFrame }: IpcMainInvokeEvent) {
   )
 }
 
-export function registerDesktopAssets(state: typeof mainProcessState) {
+export function registerDesktopAssets(
+  state: typeof mainProcessState,
+  bind: (current: () => boolean, trustedFrame: typeof trusted) => () => Promise<void>
+) {
   const { store, activeOrcaProfile: active, profileStateAdmission: admission } = state
   const { runtime, orcaAccount: account } = state.core
   if (!store || !active || !admission || !runtime || !account) {
@@ -49,32 +46,22 @@ export function registerDesktopAssets(state: typeof mainProcessState) {
   }
   const { profile, profileDirectory: directory } = active
   const { bindOwner } = createDesktopPortfolio(store, runtime, account)
-  const assets = createAssetProfile(
-    directory,
-    () =>
-      spawnWorkerThread(
-        resolveWorkerThreadEntryPath(
-          currentWorkerEntryLayout(__dirname),
-          'asset-cache-worker-entry.js'
-        ),
-        { name: 'orca-asset-cache', workerData: { directory } }
-      ),
-    (change) => {
-      if (connection?.session?.current() && connection.session.scope === change.objectRef.id) {
-        try {
-          getTrustedUIRendererWebContents()?.send('assets:changed', change)
-        } catch {
-          // Navigation can detach the frame after the commit.
-        }
+  const assets = installCatalog(directory, (change) => {
+    if (connection?.session?.current() && connection.session.scope === change.objectRef.id) {
+      try {
+        getTrustedUIRendererWebContents()?.send('assets:changed', change)
+      } catch {
+        // Navigation can detach the frame after the commit.
       }
     }
-  )
+  })
   let stopped = false
   let connection: Lease | undefined
   const pending = new Set<Promise<AssetDelivery | null>>()
 
   const controls = bindWorkspaceAssets(state, assets, () => stopped)
   const { profileCurrent, workspaceSession, unregister } = controls
+  const retire = bind(profileCurrent, trusted)
   const removeCharts = bindDesktopCharts(state, profileCurrent, trusted)
   const workspaceOpen = z.strictObject({
     action: z.literal('open'),
@@ -280,7 +267,8 @@ export function registerDesktopAssets(state: typeof mainProcessState) {
     ipcMain.removeHandler('assets:verifyDelivery')
     ipcMain.removeHandler('assets:release')
     connection?.close()
-    await Promise.allSettled([...pending, assets.close()])
+    await Promise.allSettled([...pending, retireCatalog(directory)])
+    await retire()
   })
   ipcMain.handle(
     'assets:verifyDelivery',

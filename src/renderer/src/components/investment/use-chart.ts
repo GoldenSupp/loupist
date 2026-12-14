@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import type { ChartState } from '../../../../shared/chart'
 import type { DesktopAssets } from '../../../../shared/desktop-assets'
 import type { ChartCommand } from '../../../../shared/rpc-contract/chart-params'
@@ -13,6 +13,7 @@ export function useChart(
   const [error, setError] = useState('')
   const [now, setNow] = useState(Date.now)
 
+  const generation = useRef(0)
   const selector = `id:${workspace}`
   const accept = (next?: ChartState) => {
     if (next) {
@@ -21,6 +22,12 @@ export function useChart(
   }
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : 'Chart unavailable')
   useEffect(() => {
+    function invalidate() {
+      generation.current++
+    }
+    invalidate()
+    setState(undefined)
+    setError('')
     if (!api) {
       return
     }
@@ -38,11 +45,11 @@ export function useChart(
           objectId: symbol,
           command: { action: 'read-selection', revision: pinned }
         })
+        pending = false
         if (!live || !result?.state) {
           return
         }
         accept(result.state)
-        pending = false
         if (result.state.cursor < observed) {
           void refresh()
         }
@@ -61,28 +68,55 @@ export function useChart(
     })
     void refresh()
     return () => {
+      invalidate()
       live = false
       stop()
     }
   }, [api, selector, symbol, pinned, workspace])
-  const streaming = !!state?.feed
+  const received = state?.feed?.received
+  const reconnecting = state?.feed?.reconnecting
   useEffect(() => {
-    if (!streaming) {
+    if (received === undefined || reconnecting || pinned) {
       return
     }
-    const timer = setInterval(() => setNow(Date.now()), 5000)
-    return () => clearInterval(timer)
-  }, [streaming])
+    let timer: number | undefined
+    function sync() {
+      window.clearTimeout(timer)
+      const time = Date.now()
+      setNow(time)
+      const delay = (received ?? 0) + 30001 - time
+      if (!document.hidden && delay > 0) {
+        timer = window.setTimeout(() => setNow(Date.now()), delay)
+      }
+    }
+    sync()
+    document.addEventListener('visibilitychange', sync)
+    window.addEventListener('pageshow', sync)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', sync)
+      window.removeEventListener('pageshow', sync)
+    }
+  }, [received, reconnecting, pinned])
 
   const run = (command: ChartCommand) => {
     if (!api || pinned) {
       return
     }
     setError('')
+    const id = generation.current
     void api
       .chart({ selector, objectId: symbol, command })
-      .then((result) => accept(result.state))
-      .catch(fail)
+      .then((result) => {
+        if (id === generation.current) {
+          accept(result.state)
+        }
+      })
+      .catch((e) => {
+        if (id === generation.current) {
+          fail(e)
+        }
+      })
   }
 
   return { state, error, setError, now, selector, fail, run }

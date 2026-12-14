@@ -1,8 +1,16 @@
 ---
 name: loupist-research
-description: Review chart evidence and knowledge sources in Loupist.
+description: Inspect World and Lens records, review research drafts and connect workspace knowledge sources.
 ---
 
-# Loupist research
+# Workspace research
 
-Resolve listings with `loupist asset search <query> --json`. Cite the listing, source and observation time. OpenFIGI supplies identity only. Ask for price series before charting. Use `loupist skills get loupist-obsidian` for local knowledge notes. Use `loupist skills get loupist-chart` for live charts and citation replay. Knowledge mutations remain unavailable through the CLI.
+Start with `loupist knowledge sources --json`. World · Lens is built in. A verified native add-on is required for private records. The owner grants CLI access in Knowledge → Sources. Use `--workspace <id>` when the current directory is ambiguous. Do not substitute a local directory for a remote workspace.
+
+Use `loupist knowledge connect --preset <kind> --json` to request setup. Markdown and Obsidian use a read-only folder picker. Obsidian MCP, Neo4j, RAG, Notion and custom MCP use the native server settings. Only use the tools offered to this session and approved for the destination. Read `loupist skills get loupist-obsidian` for note citations.
+
+Use `loupist world list --json`, `loupist world show <revision> --json`, `loupist world graph --json` and `loupist lens evaluate --json` for reviewed records. The longer `loupist knowledge world` and `loupist knowledge lens` forms are equivalent. Disclose gaps, contrary evidence and unavailable records.
+
+Use `loupist world models --json` and `loupist world configure --agent <agent> --model <option> --json` for independent processing. Send only a user-selected passage of up to 1,024 UTF-8 bytes to `loupist world extract --stdin --json`. The owner must approve disclosure and separately review a resulting draft. Check `loupist world status --json` before retrying. Do not change the chat model.
+
+To propose an edit, pipe a JSON object with title, source, UTF-16 start and exclusive end offsets, from, relation and to into `loupist world propose --stdin --json`. A Lens proposal also requires its measurement, unit, support, dependencies and condition in a lens object. Never supply approval fields. The owner reviews pending requests in Sources. Use `loupist world discard <id> --json` for a requested cancellation.

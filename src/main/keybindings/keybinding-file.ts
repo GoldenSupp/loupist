@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { keybindingsPath, legacyKeybindings } from '../loupist/config'
 import { findKeybindingConflicts, formatKeybindingList } from '../../shared/keybindings/formatting'
 import { getKeybindingPlatform, isKeybindingActionId } from '../../shared/keybindings/definitions'
 import {
@@ -27,7 +27,13 @@ import {
 } from './keybinding-file-parser'
 
 export function getUserKeybindingsPath(homePath: string): string {
-  return join(homePath, '.orca', 'keybindings.json')
+  return keybindingsPath(homePath)
+}
+
+function readBindings(path: string) {
+  const result = readJsonDocument(path)
+  const fallback = !result.exists && result.document && legacyKeybindings(path)
+  return fallback ? readJsonDocument(fallback) : result
 }
 
 export type KeybindingReadOptions = {
@@ -42,11 +48,27 @@ export function readKeybindingFile(
   fallbackOverrides: KeybindingOverrides = {},
   options: KeybindingReadOptions = {}
 ): KeybindingFileSnapshot {
+  return snapshotFrom(
+    readBindings(path),
+    path,
+    platform,
+    defaultOverrides,
+    fallbackOverrides,
+    options
+  )
+}
+function snapshotFrom(
+  readResult: ReturnType<typeof readBindings>,
+  path: string,
+  platform: NodeJS.Platform = process.platform,
+  defaultOverrides: KeybindingOverrides = {},
+  fallbackOverrides: KeybindingOverrides = {},
+  options: KeybindingReadOptions = {}
+): KeybindingFileSnapshot {
   const keybindingPlatform = getKeybindingPlatform(platform)
   const diagnostics: KeybindingFileDiagnostic[] = []
   const floatingWorkspaceShortcutsActive = options.floatingWorkspaceShortcutsActive === true
   const ignoredActionIds = inactiveFloatingWorkspaceActionIds(floatingWorkspaceShortcutsActive)
-  const readResult = readJsonDocument(path)
   if (!readResult.document) {
     return {
       path,
@@ -108,7 +130,11 @@ export function ensureKeybindingFile(path: string): void {
   if (existsSync(path)) {
     return
   }
-  writeJsonDocument(path, createEmptyDocument())
+  const { document, exists } = readBindings(path)
+  if (!document) {
+    throw new Error('Could not read keybindings file.')
+  }
+  writeJsonDocument(path, exists ? document : createEmptyDocument())
 }
 
 export function migrateLegacyKeybindings(
@@ -120,11 +146,12 @@ export function migrateLegacyKeybindings(
   if (!legacyOverrides || Object.keys(legacyOverrides).length === 0) {
     return
   }
-  const { document, exists } = readJsonDocument(path)
+  const readResult = readBindings(path)
+  const { document, exists } = readResult
   if (!document) {
     throw new Error('Could not read keybindings file.')
   }
-  const current = readKeybindingFile(path, platform, {}, {}, options)
+  const current = snapshotFrom(readResult, path, platform, {}, {}, options)
   if (
     exists &&
     (!isJsonObject(document.migrations) ||
@@ -136,6 +163,7 @@ export function migrateLegacyKeybindings(
     return
   }
   writeActivePlatformSection(
+    readResult,
     path,
     platform,
     current.commonOverrides,
@@ -150,6 +178,7 @@ export function migrateLegacyKeybindings(
 
 // Migration and Settings writes must use the same document assembly.
 function writeActivePlatformSection(
+  readResult: ReturnType<typeof readBindings>,
   path: string,
   platform: NodeJS.Platform,
   fallbackCommonOverrides: KeybindingOverrides,
@@ -159,7 +188,6 @@ function writeActivePlatformSection(
   options: KeybindingReadOptions = {}
 ): KeybindingFileSnapshot {
   const keybindingPlatform = getKeybindingPlatform(platform)
-  const readResult = readJsonDocument(path)
   if (!readResult.document) {
     // Never overwrite an unreadable user-owned file; callers surface or retry the error.
     throw new Error(readResult.error ?? 'Could not read keybindings file.')
@@ -193,7 +221,14 @@ function writeActivePlatformSection(
     [keybindingPlatform]: activePlatform
   }
   writeJsonDocument(path, document)
-  return readKeybindingFile(path, platform, defaultOverrides, fallbackOverrides, options)
+  return snapshotFrom(
+    { document, exists: true },
+    path,
+    platform,
+    defaultOverrides,
+    fallbackOverrides,
+    options
+  )
 }
 
 export function writeKeybindingOverride(
@@ -212,7 +247,8 @@ export function writeKeybindingOverride(
   const ignoredActionIds = inactiveFloatingWorkspaceActionIds(
     options.floatingWorkspaceShortcutsActive === true
   )
-  const currentSnapshot = readKeybindingFile(path, platform, {}, {}, options)
+  const readResult = readBindings(path)
+  const currentSnapshot = snapshotFrom(readResult, path, platform, {}, {}, options)
   const normalizedBindings =
     bindings === null
       ? getKeybindingResetBindings(actionId, platform, currentSnapshot.commonOverrides)
@@ -244,6 +280,7 @@ export function writeKeybindingOverride(
   }
 
   return writeActivePlatformSection(
+    readResult,
     path,
     platform,
     currentSnapshot.commonOverrides,

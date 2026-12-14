@@ -5,7 +5,6 @@ import {
   bucket,
   supports,
   type ChartState,
-  type ChartView,
   type CitationSnapshot,
   type ChartResult
 } from '../../shared/chart'
@@ -143,8 +142,8 @@ function update(state: ChartState, c: ChartCommand, author: Actor): ChartState {
 export class ChartStore {
   private db: Database
   private hot?: { scope: string; state: ChartState }
-  constructor(path: string) {
-    this.db = new Database(path)
+  constructor(path: string | Database) {
+    this.db = typeof path === 'string' ? new Database(path) : path
     this.db.pragma('journal_mode = WAL')
     this.db
       .exec(`CREATE TABLE IF NOT EXISTS charts(scope TEXT, id TEXT, data TEXT, PRIMARY KEY(scope,id));
@@ -154,7 +153,12 @@ export class ChartStore {
   close() {
     this.db.close()
   }
-  run(scope: string, { objectId: id, command: c }: ChartRequest, author: Actor): ChartResult {
+  run(
+    scope: string,
+    { objectId: id, command: c }: ChartRequest,
+    author: Actor,
+    check?: () => void
+  ): ChartResult {
     if (c.action === 'list') {
       const rows = this.db.prepare('SELECT id FROM charts WHERE scope=? ORDER BY id').all(scope)
       return { objects: rows.map((r) => String(r.id)) }
@@ -215,6 +219,7 @@ export class ChartStore {
             .prepare('INSERT OR REPLACE INTO charts VALUES (?,?,?)')
             .run(scope, id, JSON.stringify(next))
         }
+        check?.()
         this.db.exec('COMMIT')
       } catch (error) {
         this.db.exec('ROLLBACK')
@@ -224,41 +229,5 @@ export class ChartStore {
     this.hot = { scope, state: next }
     const result = view(next, next.tf)
     return { objects: [], state: result }
-  }
-}
-
-export function chartReceipt({ objects, state }: ChartResult, command: ChartCommand) {
-  if (!state) {
-    return { objects }
-  }
-  const {
-    objectRef,
-    cursor,
-    revision,
-    source,
-    tf,
-    resolution,
-    feed,
-    studies,
-    drawings,
-    selection,
-    bars
-  } = state
-  const summary: Omit<ChartView, 'bars' | 'events' | 'drawings'> = {
-    objectRef,
-    cursor,
-    revision,
-    source,
-    tf,
-    resolution,
-    studies
-  }
-  return {
-    ...summary,
-    feed,
-    count: bars.length,
-    last: bars.at(-1),
-    selectionId: selection?.id,
-    ...(command.action === 'read-selection' ? { selection, drawings, events: state.events } : {})
   }
 }

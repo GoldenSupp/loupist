@@ -1,3 +1,4 @@
+import { workspaceHandlers } from './workspace'
 import { chartHandlers } from './chart'
 import { randomUUID } from 'node:crypto'
 import {
@@ -133,6 +134,7 @@ function investment(action: InvestmentRequest['action']): CommandHandler {
 }
 
 export const AIE_HANDLERS: Record<string, CommandHandler> = {
+  ...workspaceHandlers,
   ...chartHandlers,
   'asset search': investment('search'),
   'watchlist list': investment('list'),

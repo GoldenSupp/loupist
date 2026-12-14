@@ -1,3 +1,4 @@
+import { workspaceConfigs } from '../loupist/config'
 import type { Repo } from '../../shared/repository/repo-types'
 import type { OrcaHooks } from '../../shared/workspace-setup/orca-yaml-hook-types'
 import { parseOrcaYaml } from '../../shared/workspace-setup/orca-yaml'
@@ -147,7 +148,7 @@ async function readOrcaYamlAtRef(
   ref: string,
   gitOptions: LocalGitExecOptions
 ): Promise<{ hooks: OrcaHooks | null } | undefined> {
-  const { stdout: entry } = await gitExecFileAsync(['ls-tree', ref, '--', 'orca.yaml'], {
+  const { stdout: entry } = await gitExecFileAsync(['ls-tree', ref, '--', ...workspaceConfigs], {
     cwd: repo.path,
     ...gitOptions
   })
@@ -155,10 +156,12 @@ async function readOrcaYamlAtRef(
     return { hooks: null }
   }
   // A symlink's blob is its target path; the checkout follows it, so read the checkout instead.
-  if (!entry.startsWith('100')) {
+  const rows = entry.trim().split('\n')
+  const name = workspaceConfigs.find((file) => rows.some((row) => row.endsWith(`\t${file}`)))
+  if (!name || !rows.find((row) => row.endsWith(`\t${name}`))?.startsWith('100')) {
     return undefined
   }
-  const { stdout } = await gitExecFileAsync(['show', `${ref}:orca.yaml`], {
+  const { stdout } = await gitExecFileAsync(['show', `${ref}:${name}`], {
     cwd: repo.path,
     ...gitOptions
   })

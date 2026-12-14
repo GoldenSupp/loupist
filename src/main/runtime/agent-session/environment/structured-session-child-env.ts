@@ -118,6 +118,7 @@ function childIdentity(
 /** Without an installed app environment, no user-data root is known; inventing one would write the CLI shim into the wrong directory. */
 function applyThisAppCli(env: Record<string, string>): Record<string, string> {
   delete env.ORCA_CLI_COMMAND
+  delete env.LOUPIST_CLI_COMMAND
   if (!hasAppEnvironment()) {
     return {}
   }
@@ -137,6 +138,8 @@ function applyThisAppCli(env: Record<string, string>): Record<string, string> {
   if (launcher) {
     set.ORCA_CLI_COMMAND = launcher
     env.ORCA_CLI_COMMAND = launcher
+    set.LOUPIST_CLI_COMMAND = launcher
+    env.LOUPIST_CLI_COMMAND = launcher
   } else {
     console.warn(
       "[structured-session] This app's CLI launcher did not resolve; the session's child has no ORCA_CLI_COMMAND."

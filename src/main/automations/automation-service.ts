@@ -1,4 +1,3 @@
-import { HoldingReceiver } from './holding-receiver'
 import type { AutomationUsageClient } from '../../shared/backend/backend-service-contract'
 import { AutomationDispatchCancelledError } from './dispatch/automation-dispatch-cancelled-error'
 import type { Store } from '../persistence/loading-store/store'
@@ -57,7 +56,6 @@ export class AutomationService {
   private timer: ReturnType<typeof setInterval> | null = null
   private readonly duePasses = createCoalescingKeyedRunner<void>()
   private stopped = false
-  readonly holdings = new HoldingReceiver(() => !this.stopped)
   private dispatchGeneration = 0
   private readonly claudeUsage: AutomationUsageClient | null
   private readonly codexUsage: AutomationUsageClient | null
@@ -134,7 +132,6 @@ export class AutomationService {
 
   stop(): void {
     this.stopped = true
-    this.holdings.close()
     this.dispatchGeneration += 1
     this.completionWatcher?.dispose()
     clearInterval(this.timer ?? undefined)

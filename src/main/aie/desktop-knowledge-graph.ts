@@ -12,32 +12,18 @@ import {
 import type { mainProcessState } from '../startup/main-process-state'
 import { isHostShuttingDown } from '../startup/quit/host-shutdown-state'
 import { key, requireThat } from './contract'
-import { desktopKnowledgeSignal, runDesktopKnowledge } from './desktop-knowledge-lifetime'
+import { desktopKnowledgeSignal, runDesktopKnowledge } from '../loupist/lifetime'
 import type { GraphDestination, GraphLease, SubscribeDesktopGraph } from './graph/desktop'
 import { freeze } from './graph/publication'
-import type { GraphAuthority } from './graph/reader'
+import type { Client, Publisher, WorldContext } from './graph/context'
 import { graphSession } from './graph/reader'
 import type { Identity } from './knowledge-boundary'
-import type { KnowledgeSession } from './knowledge-operations'
 import { paperAuthority } from './portfolio/paper-authority'
 import { observeView } from './view-settings/store'
-import type { registerProfileKnowledge } from './receipt-client'
 
 export type { GraphPacket, GraphLease, SubscribeDesktopGraph } from './graph/desktop'
 type State = typeof mainProcessState
-type Client = ReturnType<typeof registerProfileKnowledge<() => KnowledgeSession | undefined>>
-export type WorldContext = {
-  identity: Identity
-  profileId: string
-  scope: GraphDestination
-  client: Client
-  signal: AbortSignal
-  check(): void
-}
-type Publisher = {
-  signal: AbortSignal
-  resolve(context: WorldContext): GraphAuthority | undefined | Promise<GraphAuthority | undefined>
-}
+export type { WorldContext } from './graph/context'
 let installed:
   | {
       state: State
@@ -65,6 +51,20 @@ export function installDesktopGraph(state: State, client: Client) {
     },
     { once: true }
   )
+}
+
+export function workspaceKnowledgeClient() {
+  const active = installed
+  if (
+    !active ||
+    active.state.activeOrcaProfile !== active.profile ||
+    active.state.profileStateAdmission !== active.admission ||
+    desktopKnowledgeSignal.aborted
+  ) {
+    return undefined
+  }
+  active.admission?.assertActive()
+  return active.client
 }
 
 // A trusted local editor owns this port and must abort before replacing any grant.

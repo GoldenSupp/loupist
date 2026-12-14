@@ -52,7 +52,6 @@ export const savedBook = lazyZodSchema(() => {
     .refine(
       ({ rows, revision, changedUs }) =>
         new Set(rows.map((r) => r.positionId)).size === rows.length &&
-        new Set(rows.map((r) => r.revision)).size === rows.length &&
         rows.every((r) => r.revision <= revision && r.observedUs <= changedUs) &&
         (revision > 0 || changedUs === 0)
     )

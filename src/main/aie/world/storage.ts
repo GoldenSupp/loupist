@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto'
+import { connect } from '../../loupist/storage/database'
 import { constants } from 'node:fs'
-import { lstat, open, realpath, mkdir, rename, rmdir, unlink } from 'node:fs/promises'
+import { lstat, open, realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isMainThread } from 'node:worker_threads'
 import Database from '../../sqlite/sync-database'
@@ -78,16 +78,7 @@ function content(db: Database) {
   return Buffer.from(row.body)
 }
 
-async function syncDirectory(directory: string) {
-  const handle = await open(directory, constants.O_RDONLY | constants.O_DIRECTORY)
-  try {
-    await handle.sync()
-  } finally {
-    await handle.close()
-  }
-}
-
-export async function openJournal(directory: string, destination: string) {
+async function legacy(directory: string, destination: string) {
   const uid = process.getuid?.()
   requireThat(!isMainThread && uid !== undefined && /^[a-f0-9]{64}$/.test(destination), 'denied')
   const folder = join(directory, 'aie')
@@ -133,49 +124,40 @@ export async function openJournal(directory: string, destination: string) {
     }
   }
 
+  return before
+}
+
+export async function openJournal(directory: string, destination: string) {
+  requireThat(!isMainThread && /^[a-f0-9]{64}$/.test(destination), 'denied')
+  const row = { family: 'journal' as const, scope: destination, id: 0 }
+  const db = await connect(directory)
+  let version = 0
+  let before: Buffer | undefined
+  try {
+    const prior = db.run({ ...row, op: 'read' }).row
+    requireThat(prior, 'unavailable')
+    version = prior.version
+    before = prior.body ? Buffer.from(prior.body) : await legacy(directory, destination)
+  } finally {
+    db.close()
+  }
   async function commit(bytes: Buffer, authorize: () => void, live: () => void) {
-    requireThat(bytes.length <= maxBytes && (await exists()) === !!before, 'conflict')
-    const staging = before ? undefined : join(folder, `.world-${randomUUID()}`)
-    const temp = staging && join(staging, 'changes.sqlite')
-    let installed = false
+    requireThat(bytes.length <= maxBytes, 'unsupported')
     authorize()
-    if (temp && staging) {
-      await mkdir(staging, 0o700)
-      const file = await open(temp, 'wx', 0o600)
-      await file.close()
-    }
+    const writer = await connect(directory)
     try {
       authorize()
-      const db = new Database(temp ?? path, { fileMustExist: true })
-      try {
-        db.exec('PRAGMA trusted_schema=OFF; PRAGMA synchronous=FULL; BEGIN IMMEDIATE')
-        if (before) {
-          requireThat(before.equals(content(db)), 'conflict')
-          db.prepare('UPDATE journal SET body=? WHERE singleton=1').run(bytes)
-        } else {
-          db.exec(`PRAGMA application_id=${appId}; PRAGMA user_version=1; ${schema}`)
-          db.prepare('INSERT INTO journal VALUES(1,?)').run(bytes)
-        }
-        // Never round-trip to the main permission callback while holding the SQLite write lock.
-        live()
-        db.exec('COMMIT')
-      } finally {
-        db.close()
-      }
-      if (staging) {
-        await syncDirectory(staging)
-        requireThat(!(await exists()), 'conflict')
+      if (!version && before) {
+        const prior = await legacy(directory, destination)
+        requireThat(prior && before.equals(prior), 'conflict')
         authorize()
-        await rename(staging, root)
-        installed = true
-        await syncDirectory(folder)
+        writer.run({ ...row, op: 'write', body: before, expected: 0, legacy: true }, live)
+        version++
       }
-      before = bytes
+      writer.run({ ...row, op: 'write', expected: version, body: bytes }, live)
+      version++
     } finally {
-      if (temp && staging && !installed) {
-        await unlink(temp)
-        await rmdir(staging)
-      }
+      writer.close()
     }
   }
   return { before, commit }

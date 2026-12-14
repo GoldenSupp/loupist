@@ -6,8 +6,6 @@ import type {
 } from '../../shared/agent-session/options/protocol/agent-session-mcp'
 import { BoundedMap } from '../../shared/collections/bounded-map'
 import { ORCA_MCP_SOURCE } from '../../shared/agent-session/view/agent-session-mcp-server-presentation'
-import { takeDesktopLaunch } from '../loupist/obsidian/desktop-launch'
-import { takeObsidianBinding } from '../loupist/obsidian/session-launch'
 import { sessionMcpLaunchRead } from './session-mcp-launch-read'
 import type { SessionMcpTools } from './session-mcp-tools'
 import { agentOwnMcpConfig } from './agent-own-mcp-server-names'
@@ -15,16 +13,8 @@ import { SIGN_IN_NEEDED } from '../bots/tool-relay/bot-tool-relay-sign-in-answer
 
 const inFlight = new BoundedMap<string, object>({ maxEntries: 2_000 })
 const refused = new WeakSet<SessionMcpTools>()
-const bindings = new WeakMap<ReadonlySet<string>, AbortController>()
-function withdraw(receipt?: ReadonlySet<string>) {
-  if (receipt) {
-    bindings.get(receipt)?.abort()
-    bindings.delete(receipt)
-  }
-}
 const delivered = new BoundedMap<string, ReadonlySet<string>>({
-  maxEntries: 2_000,
-  onEvict: withdraw
+  maxEntries: 2_000
 })
 /** Chats whose agent ignores a session's servers: no host-list edit is theirs. */
 const ignoring = new BoundedMap<string, true>({ maxEntries: 2_000 })
@@ -50,7 +40,6 @@ export function noteSessionIgnoresHostMcp(sessionId: string, ignores: boolean): 
   if (ignores) {
     inFlight.delete(sessionId)
     ignoring.set(sessionId, true)
-    withdraw(delivered.peek(sessionId))
   } else {
     ignoring.delete(sessionId)
   }
@@ -76,9 +65,6 @@ export async function deliverHostMcpServers(
   if (refused.has(tools) || (!readOnly && !tools.currentFor())) {
     return excludedTools()
   }
-  // Consume the original offer even on a wrong-session attempt, managed refusal or config error.
-  const bind = readOnly ? undefined : takeObsidianBinding(tools)
-  const publish = readOnly ? undefined : takeDesktopLaunch(tools)
   const offer = hostOff ? excludedTools() : tools
   const attempt = {}
   const current = () => tools.currentFor(sessionId) && inFlight.peek(sessionId) === attempt
@@ -95,7 +81,6 @@ export async function deliverHostMcpServers(
     } else if (hostOff === false) {
       ignoring.delete(sessionId)
     }
-    withdraw(delivered.peek(sessionId))
     if (!current()) {
       return excludedTools()
     }
@@ -104,10 +89,6 @@ export async function deliverHostMcpServers(
     if (!readOnly) {
       inFlight.delete(sessionId)
       delivered.set(sessionId, offer.hostNames)
-      const desktop = !hostOff && !ignoring.peek(sessionId) && publish?.()
-      if (desktop) {
-        bindings.set(offer.hostNames, desktop)
-      }
     }
     return offer
   }
@@ -148,16 +129,6 @@ export async function deliverHostMcpServers(
   inFlight.delete(sessionId)
   const receipt = new Set([...kept.hostNames, ...bridged])
   delivered.set(sessionId, receipt)
-  if (bind && tools.currentFor(sessionId) && delivered.peek(sessionId) === receipt) {
-    const replaced = new AbortController()
-    bindings.set(receipt, replaced)
-    await bind(
-      sessionId,
-      kept.hostNames,
-      () => tools.currentFor(sessionId) && sessionHostMcpDelivered(sessionId) === receipt,
-      replaced.signal
-    )
-  }
   return tools.currentFor(sessionId) && delivered.peek(sessionId) === receipt
     ? kept
     : excludedTools()

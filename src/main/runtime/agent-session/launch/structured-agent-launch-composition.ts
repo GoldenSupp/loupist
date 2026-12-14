@@ -1,7 +1,7 @@
 // Compose shared admission, cwd, environment, visuals and child sealing; agent parts add only agent-specific inputs and never set cwd/sealed env.
 
 import { toolFreeSession, type ReadOnlySessionMode } from '../../../bots/bot-look-around-policy'
-import { sessionToolSources } from '../../../loupist/obsidian/session-launch'
+import { sessionToolSources } from '../../../mcp-servers/session-tool-sources'
 import { sessionMcpLaunchResolver } from '../../../mcp-servers/session-mcp-launch-guard'
 import { sessionMcpLaunchRead } from '../../../mcp-servers/session-mcp-launch-read'
 import { SessionMcpTools } from '../../../mcp-servers/session-mcp-tools'

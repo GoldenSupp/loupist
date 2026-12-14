@@ -35,6 +35,7 @@ export const ORCAD_CHILD_ENTRY_POINTS = {
   botsDbWorker: 'src/main/bots/db-worker/bots-db-worker-entry.ts',
   aieReceiptsWorker: 'src/main/aie/aie-receipts-worker-entry.ts',
   assetCacheWorker: 'src/main/aie/asset-cache/asset-cache-worker-entry.ts',
+  loupistWorker: 'src/main/loupist/storage/loupist-worker-entry.ts',
   orchestrationReader:
     'src/main/runtime/orchestration/db/reader-worker/orchestration-reader-entry.ts',
   portScanCommandWorker: 'src/main/ports/port-scan-command-worker-entry.ts',

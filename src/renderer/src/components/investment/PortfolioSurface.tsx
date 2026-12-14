@@ -1,3 +1,4 @@
+import { WorkspaceBooks } from './WorkspaceBooks'
 import { useState } from 'react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
@@ -112,7 +113,9 @@ export function PortfolioSurface({
     return Number.isFinite(val) ? acc + val : acc
   }, 0)
   const formattedCash =
-    cashPositions.length > 0 && Number.isFinite(cashSum)
+    cashPositions.length > 0 &&
+    cashPositions.every((p) => p.holding.currency === primaryCash?.currency) &&
+    Number.isFinite(cashSum)
       ? formatPortfolioQuantity(String(cashSum), locale)
       : null
 
@@ -204,6 +207,9 @@ export function PortfolioSurface({
         onCancelRoute={cancel}
       />
 
+      {isLocal && prefs.mode === 'live' && window.api?.loupist && (
+        <WorkspaceBooks key={JSON.stringify(model.scope)} workspace={model.scope.workspace} />
+      )}
       {route === 'saved' ? (
         paper && isLocal ? (
           <SavedPortfolio

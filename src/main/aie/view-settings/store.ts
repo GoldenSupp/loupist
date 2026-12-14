@@ -1,6 +1,7 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { profileStorage } from '../../loupist/storage/client'
+import { createHash } from 'node:crypto'
 import { constants } from 'node:fs'
-import { lstat, open, realpath, rename, unlink } from 'node:fs/promises'
+import { lstat, open, realpath } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
@@ -79,7 +80,7 @@ function locate(owner: SettingsOwner) {
 }
 type File = ReturnType<typeof locate>
 
-async function load(file: File): Promise<{ row: Row; raw: Buffer | null }> {
+async function legacy(file: File): Promise<{ row: Row; raw: Buffer | null }> {
   ensure((await realpath(file.directory)) === file.directory)
   const stat = await lstat(file.path).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') {
@@ -112,6 +113,27 @@ async function load(file: File): Promise<{ row: Row; raw: Buffer | null }> {
   } finally {
     await handle.close()
   }
+}
+async function load(file: File) {
+  const storage = profileStorage(file.directory)
+  const record = { family: 'views' as const, scope: file.key }
+  const { body, version } = await storage.read(
+    record,
+    () => true,
+    async () => (await legacy(file)).raw
+  )
+  const row = body
+    ? format.parse(JSON.parse(body.toString()))
+    : format.parse({
+        schema: 1,
+        owner: file.key,
+        serial: 0,
+        revision: 0,
+        current: null,
+        drafts: []
+      })
+  ensure(row.owner === file.key)
+  return { row, version, record, storage }
 }
 function snapshot(row: Row, file: File): SettingsSnapshot {
   const draft = row.drafts.find((entry) => entry.key === file.draft)
@@ -150,8 +172,7 @@ export async function observeView(owner: SettingsOwner, view: 'world' | 'lens', 
     ensure(
       active.has(revoke) &&
         !writing.has(file.path) &&
-        current?.mode === 'configured' &&
-        current[view].enabled
+        (!current || (current.mode === 'configured' && current[view].enabled))
     )
     return dispose
   } catch (error) {
@@ -195,10 +216,8 @@ async function write(
   check()
   ensure(command.op !== 'read' && !writing.has(file.path))
   writing.add(file.path)
-  const temporary = `${file.path}.${randomUUID()}.tmp`
-  let created = false
   try {
-    const { row, raw } = await load(file)
+    const { row, version, record, storage } = await load(file)
     check()
     ensure(row.serial === command.base)
     if (by === 'agent') {
@@ -225,16 +244,6 @@ async function write(
     })
     const bytes = Buffer.from(JSON.stringify(next))
     ensure(bytes.length <= maxBytes)
-    const handle = await open(temporary, 'wx', 0o600)
-    created = true
-    try {
-      await handle.writeFile(bytes)
-      await handle.sync()
-    } finally {
-      await handle.close()
-    }
-    const latest = await load(file)
-    ensure(raw ? latest.raw && raw.equals(latest.raw) : !latest.raw)
     check()
     if (publishing) {
       const active = readers.get(file.path)
@@ -248,15 +257,13 @@ async function write(
       }
     }
     check()
-    // Dispatch under the last valid grant, retain the writer lock and recheck before delivery.
-    await rename(temporary, file.path)
-    created = false
+    await storage.write(record, version, bytes, () => {
+      check()
+      return true
+    })
     check()
     return snapshot(next, file)
   } finally {
     writing.delete(file.path)
-    if (created) {
-      await unlink(temporary).catch(() => {})
-    }
   }
 }

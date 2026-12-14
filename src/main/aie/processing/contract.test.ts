@@ -12,6 +12,9 @@ describe('World extraction envelope', () => {
       to: 'B'
     })
     expect(() => proposal(run, `${prefix}"\\u0066rom":"different",${fields}`)).toThrow()
+    const empty = JSON.stringify({ type: 'aie.result', version: 1, runId: run, result: null })
+    expect(proposal(run, empty)).toBeNull()
+    expect(() => proposal('other', empty)).toThrow()
     expect(() => proposal('other', prefix + fields)).toThrow()
   })
 })

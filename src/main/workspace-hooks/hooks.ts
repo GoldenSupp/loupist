@@ -1,8 +1,8 @@
+import { existingConfig, workspaceConfig } from '../loupist/config'
 import { readFileSync, existsSync } from 'node:fs'
 import { windowsComSpec } from '@orca/process-host/windows-system-binary'
 import { wslBridgeOfflineDistroOfPath } from '../wsl/host-lifecycle/wsl-bridge-offline'
 import { access, readFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import { isENOENT } from '../filesystem/local-file-io/filesystem-path-containment'
 import { parseOrcaYaml } from '../../shared/workspace-setup/orca-yaml'
 import { resolveHookCommandSourcePolicy } from '../../shared/workspace-setup/hooks/hook-command-source-policy'
@@ -107,8 +107,8 @@ async function getHookShell(): Promise<string> {
 }
 
 // A UNC drive-mount repo's file opens only through its drive path.
-export function orcaYamlPath(repoPath: string): string {
-  return windowsFsPath(join(repoPath, 'orca.yaml'))
+export function orcaYamlPath(repoPath: string) {
+  return workspaceConfig(windowsFsPath(repoPath))
 }
 
 export function loadHooks(repoPath: string): OrcaHooks | null {
@@ -116,8 +116,8 @@ export function loadHooks(repoPath: string): OrcaHooks | null {
   if (wslBridgeOfflineDistroOfPath(repoPath)) {
     return null
   }
-  const yamlPath = orcaYamlPath(repoPath)
-  if (!existsSync(yamlPath)) {
+  const yamlPath = existingConfig(windowsFsPath(repoPath), existsSync)
+  if (!yamlPath) {
     return null
   }
 
@@ -139,7 +139,7 @@ export async function readHooksFileAsync(
   try {
     return {
       exists: true,
-      hooks: parseOrcaYaml(await readFile(orcaYamlPath(repoPath), 'utf-8'))
+      hooks: parseOrcaYaml(await readFile(await orcaYamlPath(repoPath), 'utf-8'))
     }
   } catch (error) {
     return { exists: !isENOENT(error), hooks: null }
@@ -152,7 +152,7 @@ export async function loadHooksAsync(repoPath: string): Promise<OrcaHooks | null
 }
 
 export function hasHooksFile(repoPath: string): boolean {
-  return existsSync(orcaYamlPath(repoPath))
+  return !!existingConfig(windowsFsPath(repoPath), existsSync)
 }
 
 export function getEffectiveHooks(

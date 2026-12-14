@@ -24,6 +24,7 @@ const STANDALONE_COMMON_FILES: readonly string[] = [
   'bots-db-worker-entry.js',
   'aie-receipts-worker-entry.js',
   'asset-cache-worker-entry.js',
+  'loupist-worker-entry.js',
   'codex-project-trust-worker-entry.js',
   'codex-history-disk-usage-worker-entry.js',
   'codex-account-copies-worker-entry.js',

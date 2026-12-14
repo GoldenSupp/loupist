@@ -1,8 +1,10 @@
 ---
 name: loupist-obsidian
-description: Use on request to connect to, inspect, search or cite an Obsidian vault or a selected local Markdown folder in Loupist.
+description: Find and cite read-only Markdown or Obsidian notes in a Loupist workspace.
 ---
 
-# Obsidian
+Run loupist from the session PATH.
 
-Use the session's `ORCA_CLI_COMMAND` executable to read `skills get loupist-obsidian`. If the launcher, guide or authorized session tool is unavailable, stop and report what is missing. Never substitute shell access or another server.
+Read `loupist skills get loupist-obsidian` before searching or citing workspace notes.
+
+Read the guide without `--json`. Use `--help` to check flags. If a write loses its reply, read current state before deciding whether to retry.

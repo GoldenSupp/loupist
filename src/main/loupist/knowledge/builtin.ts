@@ -1,0 +1,238 @@
+import { randomUUID } from 'node:crypto'
+import type { BrowserWindow } from 'electron'
+import type { KnowledgeRequest } from '../../../shared/rpc-contract/loupist-params'
+import { requireThat } from '../../aie/contract'
+import { evaluateLens } from '../../aie/lens/lens'
+import { authorized, editWorld, inspectWorld } from '../../aie/world/publisher'
+import { editSchema } from '../../aie/world/validation'
+import { confirmExtraction } from '../../aie/world/consent'
+import {
+  parseProposal,
+  checkCompletion,
+  sourceRevision,
+  type Trace
+} from '../../aie/world/proposal'
+import { source } from '../../aie/world/fields'
+import type { desktopReader } from '../workspace-access'
+import type { StorageClient } from '../storage/client'
+
+type Engine = Extract<KnowledgeRequest, { action: 'world' | 'lens' }>
+type Draft = { id: string; request: Engine; head: string; expires: number; trace?: Trace }
+export function builtin(
+  storage: StorageClient,
+  scope: string,
+  current: () => boolean,
+  signal: AbortSignal,
+  notify: () => void
+) {
+  const record = { family: 'research' as const, scope }
+  const load = async () => {
+    const { body, version } = await storage.read(record, current)
+    const drafts: Draft[] = body ? JSON.parse(body.toString()) : []
+    return { version, drafts: drafts.filter((d) => d.expires > Date.now()) }
+  }
+  const save = async (version: number, drafts: Draft[]) => {
+    requireThat(drafts.length <= 16, 'too_many_pending')
+    await storage.write(record, version, Buffer.from(JSON.stringify(drafts)), current, { signal })
+    notify()
+  }
+  const pending = async () =>
+    (await load()).drafts.map(({ id, request: r }) => ({
+      id,
+      view: r.action,
+      summary: [r.action, r.verb, r.agent, r.model, r.ref, r.input].filter(Boolean).join(' ')
+    }))
+  async function run(
+    reader: ReturnType<typeof desktopReader>,
+    request: Engine,
+    window?: BrowserWindow
+  ) {
+    requireThat(
+      request.action === 'world'
+        ? request.verb !== 'evaluate'
+        : !['configure', 'extract', 'models', 'status', 'cancel', 'graph'].includes(request.verb),
+      'invalid_request'
+    )
+    const { drafts, version } = await load()
+    const draft = drafts.find((d) => d.id === request.ref)
+    if (request.verb === 'discard') {
+      requireThat(draft && draft.request.action === request.action, 'unknown_proposal')
+      await save(
+        version,
+        drafts.filter((d) => d !== draft)
+      )
+      return { status: 'discarded' }
+    }
+    const approve = request.verb === 'apply'
+    if (approve) {
+      requireThat(draft && draft.request.action === request.action, 'unknown_proposal')
+      if (!window) {
+        return { status: 'approval_required', proposalId: draft.id }
+      }
+    }
+    const req = approve && draft ? draft.request : request
+    const { verb, action: view } = req
+    return reader(view, async (context): Promise<unknown> => {
+      const { check, scope, signal: live } = context
+      if (verb === 'evaluate' || verb === 'graph') {
+        const { publication, verified } = await authorized(
+          context,
+          { scope, purpose: 'graph' },
+          live
+        )
+        if (verb === 'graph') {
+          return {
+            nodes: publication?.nodes ?? [],
+            edges: publication?.edges ?? [],
+            revision: verified?.sequence
+          }
+        }
+        const input = publication?.lens?.input
+        const cut = input && evaluateLens({ signal: live, current: () => input }, input.head)
+        return { revision: verified?.sequence, findings: cut ? [...cut.findings] : [] }
+      }
+      const { worldProcessor } = await import('../../aie/processing/desktop')
+      check()
+      if (verb === 'models' || verb === 'status') {
+        return worldProcessor.state(context)
+      }
+      if (verb === 'cancel') {
+        requireThat(req.ref, 'invalid_request')
+        return worldProcessor.cancel(context, req.ref)
+      }
+      const { revisions, reviewHead } = await authorized(
+        context,
+        { scope, purpose: 'editor' },
+        live
+      )
+      const visible = revisions.filter((row) => row.available)
+      if (verb === 'history') {
+        return visible
+      }
+      if (verb === 'list') {
+        return visible.filter((row) => row.current)
+      }
+      if (verb === 'show') {
+        return visible.find((row) => row.revisionId === req.ref) ?? null
+      }
+      requireThat(
+        reviewHead &&
+          (!approve || draft?.head === reviewHead) &&
+          (req.expectedRevision === undefined || req.expectedRevision === revisions.length),
+        'stale'
+      )
+      const id = approve && draft ? draft.id : randomUUID()
+      const item: Draft = { id, request: req, head: reviewHead, expires: Date.now() + 900000 }
+      const other = drafts.filter((d) => d.id !== id)
+      const stage = async (value: Draft) => {
+        await save(version, [...other, value])
+        return { status: 'approval_required', proposalId: id, requestId: req.requestId }
+      }
+      if (!approve) {
+        const existing = drafts.find((d) => d.request.requestId === req.requestId)
+        if (existing) {
+          requireThat(JSON.stringify(existing.request) === JSON.stringify(req), 'conflict')
+          return { status: 'approval_required', proposalId: existing.id }
+        }
+      }
+      if (verb === 'configure' || verb === 'extract') {
+        const state = await worldProcessor.state(context)
+        if (verb === 'configure') {
+          const choice =
+            req.agent === 'off' && req.model === 'off'
+              ? null
+              : state.choices.find((row) => row.agent === req.agent && row.option === req.model)
+          requireThat(choice !== undefined, 'unknown_model')
+          if (!approve) {
+            return stage(item)
+          }
+          const result = await worldProcessor.configure(context, choice, state.revision)
+          await save(version, other)
+          return result
+        }
+        const text = source.parse(req.input)
+        const route = state.preference
+        requireThat(route, 'choose_model')
+        if (!approve || !window) {
+          return stage(item)
+        }
+        const input = {
+          source: text,
+          start: 0,
+          end: text.length,
+          revision: state.revision,
+          requestId: id
+        }
+        requireThat(await confirmExtraction(window, context, route, input, live), 'cancelled')
+        const result = await worldProcessor.run(
+          context,
+          input,
+          (text) => parseProposal(text),
+          async () => requireThat((await inspectWorld(context)) === reviewHead, 'stale')
+        )
+        if (!result.draft || !result.state.runId) {
+          await save(version, other)
+          return result.state
+        }
+        const fact = {
+          source: text,
+          start: 0,
+          end: text.length,
+          title: 'Reviewed passage',
+          ...result.draft
+        }
+        const trace: Trace = {
+          proposalId: id,
+          requestId: id,
+          runId: result.state.runId,
+          revision: input.revision,
+          route,
+          labels: result.draft,
+          head: reviewHead,
+          sourceRevision: sourceRevision(fact)
+        }
+        return stage({
+          ...item,
+          request: { ...req, verb: 'propose', input: JSON.stringify(fact) },
+          trace
+        })
+      }
+      const body =
+        verb === 'withdraw'
+          ? { op: 'remove', requestId: id, revisionId: req.ref }
+          : JSON.parse(req.input ?? 'null')
+      if (verb !== 'withdraw') {
+        requireThat(
+          body &&
+            typeof body === 'object' &&
+            !('reviewed' in body) &&
+            !('op' in body) &&
+            !('requestId' in body),
+          'invalid_proposal'
+        )
+      }
+      const edit = editSchema.parse(
+        verb === 'withdraw'
+          ? body
+          : { ...body, op: 'save', requestId: id, reviewed: true, available: true }
+      )
+      requireThat(edit.op === 'remove' || (view === 'lens') === !!edit.lens, 'invalid_proposal')
+      if (!approve || !window) {
+        return stage(item)
+      }
+      const trace = draft?.trace
+      const result = await editWorld(
+        context,
+        window,
+        revisions,
+        edit,
+        trace ? { proposalId: id, trace } : undefined,
+        async (ctx, t) => checkCompletion(await worldProcessor.state(ctx), t)
+      )
+      requireThat(result, 'cancelled')
+      await save(version, other)
+      return result.receipt
+    })
+  }
+  return { pending, run }
+}

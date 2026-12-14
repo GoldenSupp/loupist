@@ -1,0 +1,154 @@
+import { requireThat } from '../../aie/contract'
+import type { StorageClient } from '../storage/client'
+import type { KnowledgeRequest } from '../../../shared/rpc-contract/loupist-params'
+import type { McpServer } from '../../../shared/mcp-servers/mcp-servers'
+import { sources } from './sources'
+import { mount, markdown, type Mount } from './markdown'
+
+export function knowledgeHub(
+  storage: StorageClient,
+  scope: string,
+  workspace: string,
+  notify: () => void
+) {
+  const record = { family: 'sources' as const, scope }
+  const revoked = new Set<string>()
+  const pending = new Map<string, Set<AbortController>>()
+  const revoke = (id: string) => {
+    revoked.add(id)
+    for (const operation of pending.get(id) ?? []) {
+      operation.abort()
+    }
+    pending.delete(id)
+    notify()
+  }
+  async function run(
+    request: KnowledgeRequest,
+    current: () => boolean,
+    signal: AbortSignal,
+    ports: {
+      list: () => Promise<McpServer[]>
+      native: boolean
+      pick?: () => Promise<string | undefined>
+      setup: () => Promise<unknown>
+      builtin: (req: Extract<KnowledgeRequest, { action: 'world' | 'lens' }>) => Promise<unknown>
+    }
+  ) {
+    const { body, version } = await storage.read(record, current)
+    const all: Mount[] = body ? JSON.parse(body.toString()) : []
+    const mounts = all.filter((m) => !revoked.has(m.id))
+    const check = () => requireThat(current() && !signal.aborted, 'denied')
+    check()
+    const save = async (next: Mount[]) => {
+      requireThat(next.length <= 32, 'too_many_mounts')
+      await storage.write(
+        record,
+        version,
+        Buffer.from(JSON.stringify(next.filter((m) => !revoked.has(m.id)))),
+        current,
+        { signal }
+      )
+      notify()
+    }
+    if (request.action === 'sources') {
+      const servers = await ports.list().catch(() => [])
+      check()
+      return {
+        sources: sources(
+          workspace,
+          mounts.filter((m) => !revoked.has(m.id)),
+          servers
+        ),
+        native: ports.native
+      }
+    }
+    if (request.action === 'connect') {
+      if (!ports.pick || !['markdown', 'obsidian'].includes(request.preset)) {
+        return ports.setup()
+      }
+      const path = await ports.pick()
+      check()
+      if (!path) {
+        return { status: 'cancelled' }
+      }
+      const next = await mount(path)
+      requireThat(!mounts.some((m) => m.path === next.path), 'already_connected')
+      await save([...mounts, next])
+      return { status: 'connected', sourceId: next.id }
+    }
+    if (request.action === 'world' || request.action === 'lens') {
+      return ports.builtin(request)
+    }
+    if (!('source' in request) || !request.source || request.source === 'builtin') {
+      const result = await ports.builtin({
+        selector: request.selector,
+        requestId: request.requestId,
+        action: 'world',
+        verb: 'list'
+      })
+      const rows = Array.isArray(result) ? result : []
+      if (request.action === 'browse') {
+        return { hits: rows, cursor: null }
+      }
+      if (request.action === 'search') {
+        return {
+          hits: rows.filter((row) =>
+            JSON.stringify(row).toLowerCase().includes(request.query.toLowerCase())
+          ),
+          cursor: null
+        }
+      }
+      requireThat(request.action === 'read' || request.action === 'cite', 'invalid_source')
+      const row = rows.find((item) => item.revisionId === request.ref)
+      requireThat(row && (!request.revision || request.revision === row.revisionId), 'stale')
+      return row
+    }
+    if (request.source.startsWith('mcp:')) {
+      return { status: 'native_mcp_required', sourceId: request.source }
+    }
+    const selected = mounts.find((m) => m.id === request.source)
+    requireThat(selected, 'unknown_source')
+    if (request.action === 'disconnect') {
+      requireThat(ports.pick, 'desktop_required')
+      revoke(selected.id)
+      await save(mounts)
+      return { status: 'disconnected' }
+    }
+    const abort = new AbortController()
+    const group = pending.get(selected.id) ?? new Set<AbortController>()
+    pending.set(selected.id, group)
+    group.add(abort)
+    const live = AbortSignal.any([abort.signal, signal])
+    const notes = markdown(selected, live, () => current() && !revoked.has(selected.id))
+    try {
+      const result =
+        request.action === 'browse' || request.action === 'search'
+          ? await notes.search(request.action === 'search' ? request.query : '', request.cursor)
+          : await notes.read(request.ref, request.revision, request.lines)
+      live.throwIfAborted()
+      check()
+      if (request.action === 'cite') {
+        requireThat(
+          request.lines &&
+            request.revision &&
+            'text' in result &&
+            Buffer.byteLength(result.text) <= 1024,
+          'invalid_citation'
+        )
+      }
+      return result
+    } catch (error) {
+      if (error instanceof Error && error.message === 'revoked' && !revoked.has(selected.id)) {
+        revoke(selected.id)
+        await save(mounts)
+      }
+      throw new Error('note_unavailable')
+    } finally {
+      group.delete(abort)
+      if (!group.size) {
+        pending.delete(selected.id)
+      }
+    }
+  }
+  return { run }
+}

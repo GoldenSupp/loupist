@@ -1,3 +1,4 @@
+import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import { useState } from 'react'
 import {
   Check,
@@ -8,21 +9,16 @@ import {
   NotebookPen,
   Plug,
   Plus,
-  Settings,
-  Trash2
+  Settings
 } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import { Badge } from '../ui/badge'
 import { Button } from '../ui/button'
-import { Input } from '../ui/input'
+import { AccessControls, FolderNotes, useWorkspaceData } from './WorkspaceData'
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover'
 import type { InvestmentModel } from './investment-context'
-import {
-  useConnectedKnowledgeSources,
-  type ConnectedKnowledgeSource,
-  type KnowledgeSourcePreset
-} from './investment-view-prefs'
+import type { ConnectedKnowledgeSource, KnowledgeSourcePreset } from './investment-view-prefs'
 import { ChatDraft, SessionChoices } from './SessionChoices'
 
 type PresetMeta = {
@@ -30,42 +26,49 @@ type PresetMeta = {
   icon: typeof NotebookPen
   title: (t: (k: string, d: string) => string) => string
   description: (t: (k: string, d: string) => string) => string
-  placeholder: (t: (k: string, d: string) => string) => string
 }
 
 const SOURCE_PRESETS: readonly PresetMeta[] = [
   {
     preset: 'obsidian',
     icon: NotebookPen,
-    title: (t) => t('investment.sources.obsidian.title', 'Obsidian Vault'),
+    title: (t) => t('investment.sources.obsidian.title', 'Obsidian Vault / Markdown folder'),
     description: (t) =>
-      t('investment.sources.obsidian.desc', 'Local Markdown research notes, tags, and backlinks.'),
-    placeholder: (t) =>
-      t('investment.sources.obsidian.example', '~/Documents/Obsidian/ResearchVault')
+      t('investment.sources.obsidian.desc', 'Local Markdown research notes, tags, and backlinks.')
+  },
+  {
+    preset: 'obsidian-mcp',
+    icon: Plug,
+    title: (t) => t('investment.sources.obsidianMcp', 'Obsidian MCP'),
+    description: (t) =>
+      t('investment.sources.nativeMcp', 'Configure a native MCP server and assign this workspace.')
+  },
+  {
+    preset: 'notion',
+    icon: Plug,
+    title: (t) => t('investment.sources.notion', 'Notion MCP'),
+    description: (t) =>
+      t('investment.sources.nativeMcp', 'Configure a native MCP server and assign this workspace.')
   },
   {
     preset: 'neo4j',
     icon: Network,
     title: (t) => t('investment.sources.neo4j.title', 'Neo4j / Graph DB'),
     description: (t) =>
-      t('investment.sources.neo4j.desc', 'Supply-chain & entity relationship database via MCP.'),
-    placeholder: (t) => t('investment.sources.neo4j.example', 'bolt://localhost:7687')
+      t('investment.sources.neo4j.desc', 'Supply-chain & entity relationship database via MCP.')
   },
   {
     preset: 'rag',
     icon: FolderSearch,
-    title: (t) => t('investment.sources.rag.title', 'Local RAG / Folder'),
-    description: (t) =>
-      t('investment.sources.rag.desc', 'Search filings, transcripts, and PDFs in a local folder.'),
-    placeholder: (t) => t('investment.sources.rag.example', '~/Research/Filings')
+    title: (t) => t('investment.sources.rag.title', 'Local RAG / MCP'),
+    description: (t) => t('investment.sources.rag.desc', 'Connect a retrieval service through MCP.')
   },
   {
     preset: 'mcp',
     icon: Plug,
     title: (t) => t('investment.sources.mcp.title', 'Custom MCP Server'),
     description: (t) =>
-      t('investment.sources.mcp.desc', 'Connect any external knowledge tool configured in MCP.'),
-    placeholder: (t) => t('investment.sources.mcp.example', 'knowledge-mcp')
+      t('investment.sources.mcp.desc', 'Connect any external knowledge tool configured in MCP.')
   }
 ]
 
@@ -83,43 +86,40 @@ export function KnowledgeSourcesPanel({
   const t = useTranslate()
   const openSettingsPage = useAppStore((s) => s.openSettingsPage)
   const openSettingsTarget = useAppStore((s) => s.openSettingsTarget)
-  const [sources, setSources] = useConnectedKnowledgeSources()
+  const data = useWorkspaceData(
+    model.scope.host === 'local' ? model.scope.workspace : '',
+    'knowledge'
+  )
+  const settings = () => {
+    openSettingsTarget({ pane: 'mcp-servers', repoId: null })
+    openSettingsPage()
+  }
   const [menuOpen, setMenuOpen] = useState(openConnectMenuOnMount)
   const [draftPreset, setDraftPreset] = useState<KnowledgeSourcePreset | null>(null)
-  const [draftName, setDraftName] = useState('')
-  const [draftLocation, setDraftLocation] = useState('')
   const [pickingAgentFor, setPickingAgentFor] = useState<ConnectedKnowledgeSource | null>(null)
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null)
 
   const beginPreset = (preset: KnowledgeSourcePreset): void => {
-    const meta = presetMeta(preset)
     setMenuOpen(false)
     setDraftPreset(preset)
-    setDraftName(meta.title(t))
-    setDraftLocation('')
     setPickingAgentFor(null)
     setSelectedSessionId(null)
   }
 
-  const saveDraft = (): void => {
-    if (!draftPreset || !draftName.trim()) {
-      return
+  const saveDraft = () => {
+    if (draftPreset === 'obsidian') {
+      void data.run(async () =>
+        data.api?.knowledge({
+          selector: data.selector,
+          action: 'connect',
+          preset: 'obsidian',
+          requestId: createNonSecureContextUuid()
+        })
+      )
+    } else {
+      settings()
     }
-    const nextItem: ConnectedKnowledgeSource = {
-      id: `src-${Date.now()}`,
-      preset: draftPreset,
-      name: draftName.trim(),
-      location: draftLocation.trim(),
-      status: draftLocation.trim() ? 'configured' : 'draft'
-    }
-    setSources([...sources, nextItem])
     setDraftPreset(null)
-    setDraftName('')
-    setDraftLocation('')
-  }
-
-  const removeSource = (id: string): void => {
-    setSources(sources.filter((item) => item.id !== id))
   }
 
   const activeSession = model.sessions.find((s) => s.id === selectedSessionId)
@@ -203,60 +203,31 @@ export function KnowledgeSourcesPanel({
           </Badge>
         </div>
 
-        {sources.map((source) => {
-          const meta = presetMeta(source.preset)
-          const Icon = meta.icon
-          return (
-            <div
-              key={source.id}
-              className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-3 text-xs"
-            >
-              <div className="flex min-w-0 items-center gap-2.5">
-                <Icon className="size-4 shrink-0 text-muted-foreground" />
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="truncate font-medium text-foreground">{source.name}</span>
-                    <Badge variant="outline">{meta.title(t)}</Badge>
-                  </div>
-                  {source.location ? (
-                    <p className="truncate font-mono text-2xs text-muted-foreground">
-                      {source.location}
-                    </p>
-                  ) : (
-                    <p className="text-2xs text-muted-foreground">
-                      {t('investment.sources.needsSetup', 'Setup path or MCP binding pending')}
-                    </p>
-                  )}
-                </div>
+        {data.hub?.sources
+          .filter((source) => source.kind !== 'builtin')
+          .map((source) =>
+            source.kind === 'markdown' ? (
+              <FolderNotes key={source.id} source={source} data={data} />
+            ) : (
+              <div
+                key={source.id}
+                className="flex items-center justify-between px-3.5 py-3 text-xs"
+              >
+                <span className="truncate font-medium">{source.name}</span>
+                <Badge variant="secondary">{source.status}</Badge>
               </div>
-              <div className="flex shrink-0 items-center gap-1">
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="ghost"
-                  onClick={() => {
-                    setPickingAgentFor(source)
-                    setSelectedSessionId(model.sessions[0]?.id ?? null)
-                  }}
-                >
-                  <MessagesSquare className="size-3.5" />
-                  {t('investment.sources.setupWithAi', 'Setup with AI')}
-                </Button>
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="ghost"
-                  aria-label={t('investment.sources.remove', 'Remove')}
-                  onClick={() => removeSource(source.id)}
-                >
-                  <Trash2 className="size-3.5" />
-                </Button>
-              </div>
-            </div>
-          )
-        })}
+            )
+          )}
       </div>
-
+      {data.hub && !data.hub.native && (
+        <p className="text-xs text-muted-foreground">
+          {t(
+            'investment.sources.noNative',
+            'World records require the verified knowledge add-on. Folders and native MCP settings remain available.'
+          )}
+        </p>
+      )}
+      <AccessControls data={data} settings={settings} />
       {draftPreset && activeMeta ? (
         <div className="space-y-3 rounded-lg border border-border bg-card p-3.5 text-xs">
           <div className="flex items-center justify-between gap-2">
@@ -265,28 +236,16 @@ export function KnowledgeSourcesPanel({
               {t('investment.cancel', 'Cancel')}
             </Button>
           </div>
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            <label className="grid gap-1 text-2xs text-muted-foreground">
-              {t('investment.sources.nameLabel', 'Display name')}
-              <Input
-                value={draftName}
-                maxLength={80}
-                onChange={(e) => setDraftName(e.target.value)}
-              />
-            </label>
-            <label className="grid gap-1 text-2xs text-muted-foreground">
-              {t('investment.sources.locationLabel', 'Path, URL, or MCP server')}
-              <Input
-                value={draftLocation}
-                placeholder={activeMeta.placeholder(t)}
-                maxLength={240}
-                onChange={(e) => setDraftLocation(e.target.value)}
-              />
-            </label>
-          </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" size="sm" disabled={!draftName.trim()} onClick={saveDraft}>
-              {t('investment.sources.saveSource', 'Add source')}
+            <Button
+              type="button"
+              size="sm"
+              disabled={data.busy || (!data.api && draftPreset === 'obsidian')}
+              onClick={saveDraft}
+            >
+              {draftPreset === 'obsidian'
+                ? t('investment.sources.choose', 'Choose folder')
+                : t('investment.sources.mcpSettings', 'MCP settings')}
             </Button>
             <Button
               type="button"
@@ -296,8 +255,8 @@ export function KnowledgeSourcesPanel({
                 const pending: ConnectedKnowledgeSource = {
                   id: `src-${Date.now()}`,
                   preset: draftPreset,
-                  name: draftName.trim() || activeMeta.title(t),
-                  location: draftLocation.trim(),
+                  name: activeMeta.title(t),
+                  location: '',
                   status: 'draft'
                 }
                 setPickingAgentFor(pending)

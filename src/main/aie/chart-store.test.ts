@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { ChartParams, type ChartCommand } from '../../shared/rpc-contract/chart-params'
 import { aggregate, compareLatest, feedStatus } from '../../shared/chart'
-import { chartReceipt, ChartStore } from './chart-store'
+import { chartReceipt } from './chart-receipt'
+import { ChartStore } from './chart-store'
 
 it('rolls only contiguous batches, preserves unknown volume and resumes after gaps', () => {
   const store = new ChartStore(':memory:')

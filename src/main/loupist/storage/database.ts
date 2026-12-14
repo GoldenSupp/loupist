@@ -1,0 +1,222 @@
+import { ledgerSchema, runBooks } from '../portfolio/ledger'
+import { createHash } from 'node:crypto'
+import { chmod, lstat, open, realpath } from 'node:fs/promises'
+import { isAbsolute, join } from 'node:path'
+import { hardenWindowsCredentialPath } from '../../../shared/secure-storage/windows-credential-file-io'
+import Database, { isSqliteAvailable } from '../../sqlite/sync-database'
+import { checkDatabasePath, checkFormat, initializeFormat } from '../../aie/sqlite-format'
+import { ChartStore } from '../../aie/chart-store'
+import type { Request, Reply, Row } from './protocol'
+
+const schema = {
+  charts: 'CREATE TABLE charts(scope TEXT, id TEXT, data TEXT, PRIMARY KEY(scope,id))',
+  tails: 'CREATE TABLE tails(scope TEXT, id TEXT, data TEXT, PRIMARY KEY(scope,id))',
+  citations:
+    'CREATE TABLE citations(scope TEXT, id TEXT, revision TEXT, data TEXT, PRIMARY KEY(scope,id,revision))',
+  records:
+    'CREATE TABLE records(family TEXT, scope TEXT, version INTEGER NOT NULL, body BLOB NOT NULL, PRIMARY KEY(family,scope)) STRICT',
+  imports:
+    'CREATE TABLE imports(family TEXT, scope TEXT, digest TEXT NOT NULL, PRIMARY KEY(family,scope)) STRICT',
+  changes:
+    'CREATE TABLE changes(cursor INTEGER PRIMARY KEY, family TEXT, scope TEXT, version INTEGER NOT NULL) STRICT',
+  ...ledgerSchema
+}
+async function secure(path: string, directory = false) {
+  const info = await lstat(path)
+  checkFormat(directory ? info.isDirectory() : info.isFile() && info.nlink === 1)
+  if (process.platform === 'win32') {
+    checkFormat(await hardenWindowsCredentialPath(path, directory))
+  } else {
+    checkFormat(info.uid === process.getuid?.())
+    if (info.mode & 0o077) {
+      await chmod(path, directory ? 0o700 : 0o600)
+    }
+  }
+}
+async function present(path: string) {
+  return lstat(path).then(
+    () => true,
+    (error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') {
+        throw error
+      }
+      return false
+    }
+  )
+}
+async function importCharts(db: Database, directory: string) {
+  if (db.prepare("SELECT 1 FROM imports WHERE family='charts'").get()) {
+    return
+  }
+  const path = join(directory, 'charts-v1.sqlite')
+  checkDatabasePath(path)
+  const legacy = (await present(path))
+    ? new Database(path, { readonly: true, fileMustExist: true })
+    : null
+  try {
+    legacy?.exec('PRAGMA trusted_schema=OFF; BEGIN')
+    db.exec('BEGIN IMMEDIATE')
+    if (!db.prepare("SELECT 1 FROM imports WHERE family='charts'").get()) {
+      const hash = createHash('sha256')
+      if (legacy) {
+        checkFormat(legacy.pragma('integrity_check(1)', { simple: true }) === 'ok')
+        for (const name of ['charts', 'tails', 'citations'] as const) {
+          const definition = legacy
+            .prepare("SELECT sql FROM sqlite_schema WHERE type='table' AND name=?")
+            .get(name)
+          checkFormat(definition?.sql === schema[name])
+          const insert = db.prepare(
+            `INSERT INTO ${name} VALUES (${name === 'citations' ? '?,?,?,?' : '?,?,?'})`
+          )
+          for (const row of legacy.prepare(`SELECT * FROM ${name}`).iterate()) {
+            const { scope, id, data, revision } = row
+            checkFormat(
+              typeof scope === 'string' && typeof id === 'string' && typeof data === 'string'
+            )
+            const value = JSON.parse(data)
+            checkFormat(
+              name === 'charts'
+                ? value.objectRef.id === id && Array.isArray(value.bars)
+                : name === 'tails'
+                  ? value.last && Number.isSafeInteger(value.cursor)
+                  : value.id === revision
+            )
+            hash.update(JSON.stringify(row))
+            if (name === 'citations') {
+              insert.run(scope, id, String(revision), data)
+            } else {
+              insert.run(scope, id, data)
+            }
+          }
+        }
+        checkFormat(
+          !db
+            .prepare('SELECT 1 FROM tails LEFT JOIN charts USING(scope,id) WHERE charts.id IS NULL')
+            .get()
+        )
+      }
+      db.prepare("INSERT INTO imports VALUES ('charts','*',?)").run(hash.digest('hex'))
+    }
+    db.exec('COMMIT')
+  } finally {
+    if (db.isTransaction) {
+      db.exec('ROLLBACK')
+    }
+    legacy?.close()
+  }
+}
+
+export async function connect(directory: string) {
+  checkFormat(
+    isSqliteAvailable() && isAbsolute(directory) && (await realpath(directory)) === directory
+  )
+  await secure(directory, true)
+  const path = join(directory, 'loupist.sqlite')
+  checkDatabasePath(path)
+  if (!(await present(path))) {
+    try {
+      await (await open(path, 'wx', 0o600)).close()
+    } catch (error) {
+      if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) {
+        throw error
+      }
+    }
+  }
+  await secure(path)
+  const sides = async () => {
+    for (const suffix of ['-wal', '-shm', '-journal']) {
+      if (await present(path + suffix)) {
+        await secure(path + suffix)
+      }
+    }
+  }
+  await sides()
+  const db = new Database(path, { fileMustExist: true })
+  try {
+    initializeFormat(db, { application: 0x4c505354, schema, verify: () => {} })
+    db.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL')
+    await sides()
+    await importCharts(db, directory)
+    return new ProfileDatabase(db)
+  } catch (error) {
+    db.close()
+    throw error
+  }
+}
+class ProfileDatabase {
+  private charts: ChartStore
+  constructor(private db: Database) {
+    this.charts = new ChartStore(db)
+  }
+  close() {
+    this.db.close()
+  }
+  private version({ family, scope }: Row) {
+    return Number(
+      this.db.prepare('SELECT version FROM records WHERE family=? AND scope=?').get(family, scope)
+        ?.version ?? 0
+    )
+  }
+  run(request: Exclude<Request, { op: 'close' }>, live?: () => void): Reply {
+    const { id, scope } = request
+    const check = () => {
+      live?.()
+      if (request.cancelled && Atomics.load(request.cancelled, 0)) {
+        throw new Error('denied')
+      }
+    }
+    check()
+    if (request.op === 'books') {
+      return { id, books: runBooks(this.db, request, check) }
+    }
+    if (request.op === 'chart') {
+      return { id, chart: this.charts.run(scope, request.request, request.author, check) }
+    }
+    const { db } = this
+    const { family } = request
+    if (request.op === 'read') {
+      const row = db
+        .prepare('SELECT version,body FROM records WHERE family=? AND scope=?')
+        .get(family, scope)
+      if (!row) {
+        return { id, row: { version: 0, body: null } }
+      }
+      checkFormat(row.body instanceof Uint8Array)
+      return { id, row: { version: Number(row.version), body: row.body } }
+    }
+    const { body, expected, guard } = request
+    checkFormat(body.length <= 32 * 1024 * 1024)
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      if (this.version(request) !== expected || (guard && this.version(guard) !== guard.version)) {
+        throw new Error('conflict')
+      }
+      const version = expected + 1
+      if (request.legacy) {
+        db.prepare('INSERT INTO imports VALUES (?,?,?)').run(
+          family,
+          scope,
+          createHash('sha256').update(body).digest('hex')
+        )
+      }
+      db.prepare('INSERT OR REPLACE INTO records VALUES (?,?,?,?)').run(
+        family,
+        scope,
+        version,
+        body
+      )
+      db.prepare('INSERT INTO changes(family,scope,version) VALUES (?,?,?)').run(
+        family,
+        scope,
+        version
+      )
+      check()
+      db.exec('COMMIT')
+      return { id, row: { version, body: null } }
+    } finally {
+      if (db.isTransaction) {
+        db.exec('ROLLBACK')
+      }
+    }
+  }
+}

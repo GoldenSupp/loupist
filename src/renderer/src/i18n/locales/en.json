@@ -274,7 +274,7 @@
       "title": "World processor",
       "info": "Choose a model for this project or standalone bot. You can always enter facts by hand.",
       "chat": "Conversation model",
-      "separate": "Change the conversation model in the chat. World uses a separate Pi API environment account. Chat OAuth is unsupported.",
+      "separate": "Change the conversation model in the chat. World uses a separate API environment account. Chat OAuth is unsupported.",
       "missing": "Model unavailable",
       "choice": "World model",
       "current": "Saved World model",
@@ -285,10 +285,10 @@
       "saving": "Saving settings…",
       "disabled": "Processing is off.",
       "unavailable": "World processing is unavailable. Check the local host and access.",
-      "noModel": "No authorized Pi model is available.",
+      "noModel": "No authorized processing model is available.",
       "request": "Request",
-      "empty": "No authorized Pi models or accounts are available.",
-      "account": "The Pi API environment account for this provider is unavailable or has changed.",
+      "empty": "No authorized processing models or accounts are available.",
+      "account": "The API environment account for this provider is unavailable or has changed.",
       "model": "The saved model is unavailable. Choose another model or turn processing off.",
       "ready": "Ready",
       "running": "Processing the passage…",
@@ -302,8 +302,8 @@
       "send": "Send selected passage",
       "retry": "Retry with selected passage",
       "run": "Run",
-      "share": "Pi will send the passage below with instructions to suggest two labels and a directed relation. The provider may retain it.",
-      "target": "Pi API environment account",
+      "share": "World will send the passage below with instructions to suggest two labels and a directed relation. The provider may retain it.",
+      "target": "API environment account",
       "hint": "Enter a source title and select a supporting passage first.",
       "history": "Add a fact or edit a revision to select a passage.",
       "stale": "Check settings and access. Refresh the status or reopen records before retrying.",
@@ -439,7 +439,12 @@
         "typeSource": "Source",
         "typeThesis": "Thesis"
       },
-      "entitiesHeading": "Research Graph"
+      "entitiesHeading": "Research Graph",
+      "access": "Records unavailable. Check the workspace knowledge settings.",
+      "emptyWorkspace": "No reviewed records yet.",
+      "proposeModel": "Review model change",
+      "passage": "Paste a passage for extraction",
+      "proposeExtraction": "Review extraction"
     },
     "menu": {
       "research": "Research"
@@ -514,7 +519,6 @@
     "noHoldingsTitle": "No portfolio holdings yet",
     "openChartForAsset": "Open chart",
     "sources": {
-      "remove": "Remove",
       "aiSetupPrompt": "Help me connect my {{preset}} knowledge source ({{location}}) as a read-only source or MCP server. Explain required steps and permissions clearly without requesting secrets or modifying files until approved.",
       "aiSetupTitle": "Prepare setup for {{name}}",
       "askAiSetup": "Configure with AI",
@@ -523,34 +527,30 @@
       "connectButton": "Connect source",
       "defaultBadge": "Default",
       "intro": "World & Lens runs built in. Add Obsidian vaults, graph databases, folders, or MCP sources.",
-      "locationLabel": "Path, URL, or MCP server",
       "mcp": {
         "desc": "Connect any external knowledge tool configured in MCP.",
-        "title": "Custom MCP Server",
-        "example": "knowledge-mcp"
+        "title": "Custom MCP Server"
       },
       "mcpSettings": "MCP settings",
-      "nameLabel": "Display name",
-      "needsSetup": "Setup path or MCP binding pending",
       "neo4j": {
         "desc": "Supply-chain & entity relationship database via MCP.",
-        "title": "Neo4j / Graph DB",
-        "example": "bolt://localhost:7687"
+        "title": "Neo4j / Graph DB"
       },
       "obsidian": {
         "desc": "Local Markdown research notes, tags, and backlinks.",
-        "title": "Obsidian Vault",
-        "example": "~/Documents/Obsidian/ResearchVault"
+        "title": "Obsidian Vault / Markdown folder"
       },
       "rag": {
-        "desc": "Search filings, transcripts, and PDFs in a local folder.",
-        "title": "Local RAG / Folder",
-        "example": "~/Research/Filings"
+        "desc": "Connect a retrieval service through MCP.",
+        "title": "Local RAG / MCP"
       },
-      "saveSource": "Add source",
       "setupHint": "Connect Obsidian vaults, Neo4j databases, local folders, or custom MCP servers from the Sources tab in Knowledge.",
-      "setupWithAi": "Setup with AI",
-      "tab": "Sources"
+      "tab": "Sources",
+      "obsidianMcp": "Obsidian MCP",
+      "nativeMcp": "Configure a native MCP server and assign this workspace.",
+      "notion": "Notion MCP",
+      "noNative": "World records require the verified knowledge add-on. Folders and native MCP settings remain available.",
+      "choose": "Choose folder"
     },
     "searching": "Searching…",
     "viewOptions": "View options",
@@ -616,7 +616,39 @@
       "emptyHint": "Define analytical checkpoints and quantitative watch criteria for this workspace."
     },
     "watchCustomCurrencyPlaceholder": "e.g. KRW",
-    "watchCustomExchangePlaceholder": "e.g. KOSDAQ"
+    "watchCustomExchangePlaceholder": "e.g. KOSDAQ",
+    "data": {
+      "review": "Pending review",
+      "before": "Current positions",
+      "after": "Proposed positions",
+      "frame": "Full change",
+      "apply": "Apply changes",
+      "discard": "Discard",
+      "revision": "Revision",
+      "stale": "Snapshot required",
+      "failed": "Workspace data unavailable. Check access and refresh."
+    },
+    "access": {
+      "deny": "Disable CLI access",
+      "allow": "Allow workspace CLI access"
+    },
+    "sync": {
+      "stop": "Stop script",
+      "start": "Preview sync script",
+      "running": "Sync active"
+    },
+    "review": {
+      "request": "Review request"
+    },
+    "notes": {
+      "query": "Search notes",
+      "search": "Search",
+      "browse": "Browse",
+      "disconnect": "Disconnect",
+      "none": "No matching notes on this page.",
+      "skipped": "Skipped files",
+      "next": "Next page"
+    }
   },
   "queueBatch": {
     "changed": "The queue changed. Check the latest messages and try again.",
@@ -35425,51 +35457,7 @@
     }
   },
   "holdingRule": {
-    "unsupported": "Disabled until local execution is qualified.",
-    "offline": "Local host or target is offline.",
-    "waiting": "Waiting for a save and approval.",
-    "review": "Waiting for approval",
-    "armed": "Watching for a new crossing",
-    "holding": "Waiting for another qualifying save",
-    "suppressed": "Repeat suppressed",
-    "submitted": "Chat request admitted",
-    "notified": "Notification submitted",
-    "verified": "Program result verified",
-    "paused": "Paused. Approval is required again.",
-    "stopped": "Stopped",
-    "gap": "Stopped after a missing revision",
-    "late": "Stopped after a late change",
-    "refused": "Stopped because approval or access was lost",
-    "uncertain": "Outcome unknown. Automatic retries are off.",
-    "title": "Saved holdings rule",
-    "program": "Check for negative quantities",
-    "chat": "Existing chat",
-    "continue": "Verified check → existing chat",
-    "notify": "Local notification",
-    "minimum": "Minimum positions",
-    "holdSeconds": "Hold (seconds)",
-    "suppressSeconds": "Suppress repeats (seconds)",
-    "approval": "Approve the project or standalone bot and each destination on the next save. Only confirmed saves count toward the hold. This session rule runs independently of schedules and expires when saved holdings close.",
-    "stage": "Request approval on next save",
-    "pause": "Pause",
-    "stop": "Stop"
-  },
-  "localNotes": {
-    "region": "Obsidian",
-    "title": "Obsidian · Local Markdown",
-    "disconnect": "Disconnect",
-    "cancel": "Cancel",
-    "choose": "Choose this workspace…",
-    "off": "Access ended or unavailable. Use a live chat in a local project folder with no host servers and an unmanaged local profile.",
-    "local": "Search direct Markdown files in this workspace only. Remote sources, edits and provider sharing are unavailable.",
-    "query": "Text in notes",
-    "search": "Search",
-    "line": "L{{line}}",
-    "empty": "No matches in the files searched.",
-    "limit": "Partial search",
-    "lines": "L{{start}}–{{end}}",
-    "digest": "SHA-256",
-    "partial": "Excerpt only"
+    "pause": "Pause"
   },
   "rightSidebar": {
     "sourceDetails": "Source details",

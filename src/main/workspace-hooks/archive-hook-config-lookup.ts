@@ -28,7 +28,7 @@ function rememberOrcaYamlHooks(path: string, fingerprint: string, hooks: OrcaHoo
 }
 
 export async function loadHooksAsync(repoPath: string): Promise<OrcaHooks | null> {
-  const yamlPath = orcaYamlPath(repoPath)
+  const yamlPath = await orcaYamlPath(repoPath)
   let fileStats: Stats
   try {
     fileStats = await stat(yamlPath)

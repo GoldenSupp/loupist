@@ -1,7 +1,7 @@
 import type { ChartRequest } from '../../shared/rpc-contract/chart-params'
 import type { ChartResult } from '../../shared/chart'
 import { requireThat } from './contract'
-import { chartReceipt } from './chart-store'
+import { chartReceipt } from './chart-receipt'
 
 type Handler = (request: ChartRequest) => Promise<ChartResult>
 let current: Handler | undefined

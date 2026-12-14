@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto'
 import * as z from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import type { PortfolioTarget } from '../../../shared/portfolio/desktop'
-import type { PortfolioView } from '../../../shared/portfolio/portfolio'
 import type { SavedReply } from '../../../shared/portfolio/saved'
 import { paperCommand } from './paper-book'
 import { savedBook, proposeChange, savedScope, savedView, type SavedBook } from './saved-book'
@@ -33,22 +32,7 @@ const remove = lazyZodSchema(() =>
 type Profile = Awaited<ReturnType<typeof openSavedProfile>>
 type Open = (target: PortfolioTarget, signal: AbortSignal, close: () => void) => Promise<Profile>
 
-export type SavedObservation = {
-  lifetime: AbortSignal
-  committedAt: number
-  destination: Profile['destination']
-  directory: string
-  scope: string
-  revision: number
-  previousRevision: number
-  view: PortfolioView
-  signal: AbortSignal
-  current: () => boolean
-  verifyHead: () => Promise<boolean>
-}
-
 type Lease = {
-  observation?: AbortController
   scope: ReturnType<typeof savedScope>
   attempt: string
   close: () => void
@@ -60,11 +44,7 @@ type Lease = {
   pending?: ReturnType<typeof proposeChange>
 }
 
-export function createSavedChannel(
-  open: Open,
-  revoke: (id: string, attempt: string) => void,
-  observe?: (observation: SavedObservation) => void
-) {
+export function createSavedChannel(open: Open, revoke: (id: string, attempt: string) => void) {
   let active: Lease | undefined
 
   function start(target: PortfolioTarget, attempt: string): Lease {
@@ -151,7 +131,7 @@ export function createSavedChannel(
             throw new Error('denied')
           }
           const rows = commit.next.rows.map((row) =>
-            row.revision === commit.next.revision ? { ...row, reference: selected } : row
+            row.positionId === review.after?.positionId ? { ...row, reference: selected } : row
           )
           commit.next = savedBook.parse({ ...commit.next, rows })
           review.selected = selected
@@ -169,45 +149,7 @@ export function createSavedChannel(
           throw new Error('stale')
         }
         if (command.action === 'confirm') {
-          lease.observation?.abort()
           lease.book = await profile.run(pending.operation)
-          if (observe && active === lease && profile.current()) {
-            const { revision } = lease.book
-            const { directory, scope } = profile
-            lease.observation = new AbortController()
-            const signal = AbortSignal.any([lease.controller.signal, lease.observation.signal])
-            const current = () =>
-              !signal.aborted &&
-              active === lease &&
-              lease.book?.revision === revision &&
-              profile.current()
-            const verifyHead = async () => {
-              try {
-                return (
-                  current() && (await profile.run({ scope })).revision === revision && current()
-                )
-              } catch {
-                return false
-              }
-            }
-            try {
-              observe({
-                lifetime: lease.controller.signal,
-                committedAt: Date.now(),
-                destination: profile.destination,
-                scope,
-                directory,
-                revision,
-                previousRevision: revision - 1,
-                view: structuredClone(savedView(lease.scope, lease.book)),
-                signal,
-                current,
-                verifyHead
-              })
-            } catch {
-              lease.observation.abort()
-            }
-          }
         }
       }
       if (!lease.book || active !== lease || !profile.current()) {

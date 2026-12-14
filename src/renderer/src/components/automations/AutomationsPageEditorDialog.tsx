@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react'
 import { useBots, useBotsEnabled } from '@/lib/bot-catalog'
-import { HoldingRuleEditor } from './authoring/HoldingRuleEditor'
 import { AutomationEditorDialog } from './authoring/AutomationEditorDialog'
 import { getAutomationAuthorityTarget } from './hosts/automation-host-client'
 import type { AutomationsPageController } from './use-automations-page-controller'
@@ -45,17 +44,8 @@ export function AutomationsPageEditorDialog({
     [botsEnabled, bots, editingBotId]
   )
   const { hostCatalog } = list
-  const { resolution } = destination.createDestination.control
   return (
     <AutomationEditorDialog
-      localRule={
-        editingAutomationId === null &&
-        resolution.status === 'ready' &&
-        resolution.authority.kind === 'desktop' &&
-        resolution.destination.selector.kind === 'self' ? (
-          <HoldingRuleEditor />
-        ) : null
-      }
       open={createOpen}
       isEditing={editingAutomationId !== null}
       isSaving={isSaving}

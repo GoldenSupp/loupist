@@ -66,7 +66,7 @@ export async function inspectWorkspaceHooks(
 }
 
 async function readWorkspaceHookConfig(repo: Pick<WorkspaceHookOwner, 'path' | 'kind'>) {
-  const yamlPath = orcaYamlPath(repo.path)
+  const yamlPath = await orcaYamlPath(repo.path)
   let content: string
   try {
     const { buffer } = await readNodeFileWithinLimit(yamlPath, MAX_ORCA_YAML_BYTES, {

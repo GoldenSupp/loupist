@@ -1,3 +1,4 @@
+import { executeClaude } from '../../loupist/knowledge/claude'
 import { access, constants } from 'node:fs/promises'
 import { isAbsolute } from 'node:path'
 import { z } from 'zod'
@@ -28,18 +29,15 @@ function unavailable(reason: NonNullable<Capability['reason']>): Capability {
   }
 }
 
-async function resolve(context: WorldContext): Promise<Capability> {
+async function resolveAgent(
+  context: Pick<WorldContext, 'check'>,
+  agent: 'pi' | 'claude'
+): Promise<Capability> {
   try {
     context.check()
     const host = getStructuredAgentSessionHost()
     const catalog = host?.deps.modelCatalog
-    requireThat(
-      process.platform !== 'win32' &&
-        host &&
-        catalog &&
-        host.deps.agents.definition('pi')?.handleTransport === 'jsonl-rpc',
-      'unavailable'
-    )
+    requireThat(host && catalog && host.deps.agents.definition(agent), 'unavailable')
     const sources = await attachedCatalogLaunch(host)
     requireThat(sources, 'unavailable')
     const { environment, deps } = sources
@@ -49,16 +47,16 @@ async function resolve(context: WorldContext): Promise<Capability> {
       .parse(settings)
     requireThat(
       settings &&
-        isTuiAgentEnabled('pi', disabledTuiAgents) &&
-        !hasExplicitTuiLaunchCommand(settings, 'pi') &&
-        !(await deps.resolveLaunchArgs('pi')).length,
+        isTuiAgentEnabled(agent, disabledTuiAgents) &&
+        !hasExplicitTuiLaunchCommand(settings, agent) &&
+        !(await deps.resolveLaunchArgs(agent)).length,
       'unavailable'
     )
-    const query = { agent: 'pi', savedOnly: true, verifiedOnly: true }
+    const query = { agent, savedOnly: true, verifiedOnly: true }
     const operation = catalog.captureRead(query)
     const signal = AbortSignal.any([
       operation.signal,
-      agentModelCatalogStore.retirements.signal('pi')
+      agentModelCatalogStore.retirements.signal(agent)
     ])
     const check = () => {
       context.check()
@@ -67,9 +65,12 @@ async function resolve(context: WorldContext): Promise<Capability> {
         'stale'
       )
     }
-    const env = await environment.resolveAgentEnvironment('pi', true)
+    const env = await environment.resolveAgentEnvironment(agent, true)
     check()
     const accounts = availableAccounts(env)
+    if (agent === 'claude') {
+      accounts.delete('openai')
+    }
     if (!accounts.size) {
       return unavailable('account')
     }
@@ -82,8 +83,13 @@ async function resolve(context: WorldContext): Promise<Capability> {
     }
     const choices = listing.models.flatMap((row) => {
       try {
+        if (agent === 'claude') {
+          return [route.parse({ agent, provider: 'anthropic', model: row.id, option: row.id })]
+        }
         const { provider, modelId } = parsePiModelOptionId(row.id)
-        return accounts.has(provider) ? [route.parse({ provider, model: modelId })] : []
+        return accounts.has(provider)
+          ? [route.parse({ agent, provider, model: modelId, option: row.id })]
+          : []
       } catch {
         return []
       }
@@ -92,17 +98,10 @@ async function resolve(context: WorldContext): Promise<Capability> {
       return unavailable('model')
     }
     requireThat(
-      env.PATH &&
-        !env.OPENAI_BASE_URL &&
-        !env.OPENAI_API_BASE &&
-        !env.ANTHROPIC_BASE_URL &&
-        !env.HTTPS_PROXY &&
-        !env.https_proxy &&
-        !env.ALL_PROXY &&
-        !env.all_proxy,
+      env.PATH && !env.OPENAI_BASE_URL && !env.OPENAI_API_BASE && !env.ANTHROPIC_BASE_URL,
       'unavailable'
     )
-    const { command, prefixArgs } = await resolveStructuredAgentCommandAsync('pi', settings, {
+    const { command, prefixArgs } = await resolveStructuredAgentCommandAsync(agent, settings, {
       pathEnv: env.PATH,
       homePath: env.HOME
     })
@@ -110,7 +109,9 @@ async function resolve(context: WorldContext): Promise<Capability> {
     await access(resolveProviderExecPath(), constants.X_OK)
     await access(command, constants.X_OK)
     const stamp = key(
-      'processing.pi',
+      'processing.agent',
+      agent,
+      choices,
       command,
       env.PATH,
       await agentModelCatalogInputStamp({
@@ -120,11 +121,54 @@ async function resolve(context: WorldContext): Promise<Capability> {
       })
     )
     check()
-    return { choices, stamp, check, signal, execute: (input) => executePi(command, env, input) }
+    return {
+      choices,
+      stamp,
+      check,
+      signal,
+      execute: (input) =>
+        agent === 'pi' ? executePi(command, env, input) : executeClaude(command, env, input)
+    }
   } catch {
     context.check()
     return unavailable('host')
   }
 }
 
-export const worldProcessor = createWorldProcessor(resolve, configurationLifetime)
+export async function processingCapabilities(
+  context: Pick<WorldContext, 'check'>
+): Promise<Capability> {
+  const routes = await Promise.all([resolveAgent(context, 'pi'), resolveAgent(context, 'claude')])
+  context.check()
+  const eligible = routes.filter((row) => !row.reason)
+  if (!eligible.length) {
+    return unavailable(routes.find((row) => row.reason === 'account')?.reason ?? 'model')
+  }
+  return {
+    choices: eligible.flatMap((row) => row.choices),
+    stamp: key(
+      'processing.routes',
+      eligible.map((row) => row.stamp)
+    ),
+    signal: AbortSignal.any(eligible.flatMap((row) => (row.signal ? [row.signal] : []))),
+    check() {
+      for (const row of eligible) {
+        row.check?.()
+      }
+    },
+    execute(input) {
+      const capability = eligible.find((row) =>
+        row.choices.some(
+          (choice) =>
+            choice.agent === input.route.agent &&
+            choice.option === input.route.option &&
+            choice.provider === input.route.provider &&
+            choice.model === input.route.model
+        )
+      )
+      requireThat(capability, 'unavailable')
+      return capability.execute(input)
+    }
+  }
+}
+export const worldProcessor = createWorldProcessor(processingCapabilities, configurationLifetime)

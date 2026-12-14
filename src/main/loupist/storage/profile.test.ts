@@ -1,0 +1,274 @@
+import { randomUUID } from 'node:crypto'
+import { mkdtemp, mkdir, realpath, rm, writeFile, readFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { Worker } from 'node:worker_threads'
+import { build } from 'esbuild'
+import { beforeAll, afterAll, expect, it } from 'vitest'
+import { profileStorage, retireStorage } from './client'
+import { ChartStore } from '../../aie/chart-store'
+import { portfolio } from '../portfolio/books'
+import { pinScript, supervise, verifyScript } from '../portfolio/feed'
+import { PortfolioParams, portfolioFrame } from '../../../shared/rpc-contract/loupist-params'
+import { runSaved } from '../../aie/portfolio/saved-store'
+import { readSettings, changeSettings } from '../../aie/view-settings/store'
+
+let root: string
+const live = () => true
+const scope = 'b'.repeat(64)
+const selector = 'id:folder:synthetic'
+const auth = { current: live, signal: new AbortController().signal }
+const notify = () => {}
+beforeAll(async () => {
+  root = await realpath(await mkdtemp(join(tmpdir(), 'loupist-profile-')))
+  await build({
+    entryPoints: [join(__dirname, 'loupist-worker-entry.ts')],
+    outfile: join(root, 'worker.cjs'),
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    logLevel: 'silent'
+  })
+})
+afterAll(async () => {
+  await rm(root, { recursive: true, force: true })
+})
+function open(directory: string) {
+  return profileStorage(
+    directory,
+    () => new Worker(join(root, 'worker.cjs'), { workerData: { directory } })
+  )
+}
+const row = (positionId: string, value = '2.50') => ({
+  positionId,
+  name: 'Example',
+  unit: 'shares',
+  quantity: { value, scale: 2 }
+})
+const first = {
+  schema: 'portfolio.v1',
+  book: 'demo',
+  stream: 'prices',
+  seq: 1,
+  observedUs: 42,
+  baseRevision: 0,
+  kind: 'snapshot',
+  complete: true,
+  holdings: [row('a'), row('b')]
+}
+it('requires review for an entire untrusted batch and fences retries, feed writes and restart', async () => {
+  const directory = await mkdtemp(join(root, 'books-'))
+  try {
+    const storage = open(directory)
+    const run = (action: string, fields: object = {}, review = false) =>
+      portfolio(
+        storage,
+        scope,
+        PortfolioParams.parse({ selector, requestId: randomUUID(), action, ...fields }),
+        { ...auth, review },
+        notify
+      )
+    const proposed = await run('propose', { frame: first })
+    if (!('proposalId' in proposed)) {
+      throw new Error('missing proposal')
+    }
+    const apply = { proposalId: proposed.proposalId, expectedRevision: 0 }
+    expect(await run('apply', apply)).toMatchObject({ status: 'approval_required' })
+    expect(await run('list')).toMatchObject({ books: [] })
+    expect(await run('apply', apply, true)).toMatchObject({ status: 'committed', revision: 1 })
+    const frame = {
+      schema: 'portfolio.v1',
+      book: 'demo',
+      stream: 'prices',
+      kind: 'delta',
+      baseRevision: 1,
+      seq: 2,
+      observedUs: 43,
+      upserts: [row('a', '3.50')],
+      removed: ['missing']
+    }
+    await expect(run('ingest', { frame })).rejects.toThrow('unknown_position')
+    const delta = portfolioFrame.parse({ ...frame, removed: [] })
+    const draft = await run('ingest', { frame: delta })
+    if (!('proposalId' in draft)) {
+      throw new Error('missing proposal')
+    }
+    expect(await run('discard', { proposalId: draft.proposalId })).toMatchObject({
+      status: 'discarded'
+    })
+    expect(
+      PortfolioParams.safeParse({
+        selector,
+        action: 'stream',
+        frame: delta,
+        requestId: 'x',
+        reviewed: true
+      }).success
+    ).toBe(false)
+    const input = { selector, action: 'stream' as const, requestId: 'next', frame: delta }
+    const script = join(directory, 'sync.mjs')
+    await writeFile(script, `console.log(JSON.stringify(${JSON.stringify(delta)}))`)
+    const pin = await pinScript(script, directory)
+    let delivered = false
+    await supervise(pin, auth.signal, async (value) => {
+      const receipt = await portfolio(
+        storage,
+        scope,
+        { ...input, frame: value },
+        { ...auth, feed: { stream: 'prices', book: 'demo' } },
+        notify
+      )
+      expect(receipt).toMatchObject({ status: 'committed', revision: 2 })
+      delivered = true
+      return false
+    })
+    expect(delivered).toBe(true)
+    await writeFile(script, 'console.log(1)')
+    await expect(verifyScript(pin)).rejects.toThrow('script_changed')
+    await retireStorage(directory)
+    const restarted = open(directory)
+    expect(await portfolio(restarted, scope, input, auth, notify)).toMatchObject({
+      status: 'committed',
+      revision: 2
+    })
+    const list = { selector, requestId: 'next', action: 'list' as const }
+    expect(await portfolio(restarted, scope, list, auth, notify)).toMatchObject({
+      books: [{ revision: 2, positions: [row('a', '3.50'), row('b')] }],
+      pending: []
+    })
+    expect(await portfolio(restarted, 'other', list, auth, notify)).toMatchObject({ books: [] })
+  } finally {
+    await retireStorage(directory)
+  }
+})
+it('isolates pending approvals and commits exactly one concurrent review per book head', async () => {
+  const directory = await mkdtemp(join(root, 'review-'))
+  try {
+    const storage = open(directory)
+    const run = (workspace: string, fields: object) =>
+      portfolio(
+        storage,
+        scope,
+        PortfolioParams.parse({ selector, requestId: randomUUID(), ...fields }),
+        { ...auth, workspace, review: true },
+        notify
+      )
+    const proposal = await run('one', { action: 'propose', frame: first })
+    if (!('proposalId' in proposal)) {
+      throw new Error('missing proposal')
+    }
+    const apply = { action: 'apply', proposalId: proposal.proposalId, expectedRevision: 0 }
+    expect(await run('two', { action: 'list' })).toMatchObject({ pending: [], books: [] })
+    await expect(run('two', apply)).rejects.toThrow('unknown_proposal')
+    const attempts = await Promise.allSettled([run('one', apply), run('one', apply)])
+    expect(attempts.filter((a) => a.status === 'fulfilled')).toHaveLength(1)
+    expect(await run('one', { action: 'list' })).toMatchObject({
+      cursor: 2,
+      pending: [],
+      books: [{ revision: 1, positions: [row('a'), row('b')] }]
+    })
+    const undo = await run('one', { action: 'undo', book: 'demo', expectedRevision: 1 })
+    if (!('proposalId' in undo)) {
+      throw new Error('missing undo')
+    }
+    await run('one', { ...apply, proposalId: undo.proposalId, expectedRevision: 1 })
+    expect(await run('one', { action: 'list' })).toMatchObject({
+      cursor: 4,
+      books: [{ revision: 2, positions: [], stale: true }]
+    })
+  } finally {
+    await retireStorage(directory)
+  }
+})
+it('imports a WAL chart with its live tail, exact citation and private records once', async () => {
+  const directory = await mkdtemp(join(root, 'legacy-'))
+  const chart = new ChartStore(join(directory, 'charts-v1.sqlite'))
+  const request = { selector, objectId: 'A' }
+  try {
+    chart.run(
+      scope,
+      {
+        ...request,
+        command: { action: 'load', source: 'fixture', tf: '1m', bars: [{ timestamp: 0, close: 1 }] }
+      },
+      'user'
+    )
+    const citation = chart.run(
+      scope,
+      { ...request, command: { action: 'select', revision: 1, tf: '1m', from: 0, to: 0 } },
+      'user'
+    ).state!.selection!
+    chart.run(
+      scope,
+      {
+        ...request,
+        command: {
+          action: 'stream',
+          streamId: 's',
+          seq: 1,
+          frames: [{ type: 'bar', bar: { timestamp: 0, close: 7 } }]
+        }
+      },
+      'agent'
+    )
+    const legacy = join(directory, 'aie-portfolios')
+    await mkdir(legacy, { mode: 0o700 })
+    const file = join(legacy, `${scope}.json`)
+    const prior = {
+      version: 1,
+      scope,
+      revision: 1,
+      changedUs: 55,
+      rows: [
+        {
+          positionId: randomUUID(),
+          quantity: '2.50',
+          name: 'A',
+          unit: 'shares',
+          revision: 1,
+          observedUs: 55
+        }
+      ]
+    }
+    await writeFile(file, JSON.stringify(prior), { mode: 0o600 })
+    const storage = open(directory)
+    const result = await storage.chart(
+      scope,
+      { ...request, command: { action: 'read-selection', revision: citation.id } },
+      'user',
+      live
+    )
+    expect(result.state).toMatchObject({
+      revision: 2,
+      bars: [{ close: 7 }],
+      selection: { bars: [{ close: 1 }] }
+    })
+    expect(await runSaved(directory, { scope }, live)).toEqual(prior)
+    expect(await readFile(file, 'utf8')).toBe(JSON.stringify(prior))
+    const owner = {
+      directory,
+      profileId: 'profile',
+      profileCreatedAt: 1,
+      id: 'project',
+      createdAt: 2,
+      kind: 'project' as const
+    }
+    const off = { label: '', enabled: false }
+    await changeSettings(
+      owner,
+      { op: 'save', base: 0, design: { mode: 'off', world: off, lens: off, custom: off } },
+      () => {}
+    )
+    const record = { family: 'journal' as const, scope }
+    await storage.write(record, 0, Buffer.from('previous'), live)
+    await expect(storage.write(record, 0, Buffer.from('replay'), live)).rejects.toThrow('conflict')
+    await retireStorage(directory)
+    const next = open(directory)
+    expect((await next.read(record, live)).body?.toString()).toBe('previous')
+    expect(await readSettings(owner)).toMatchObject({ revision: 1, current: { mode: 'off' } })
+    expect(await runSaved(directory, { scope }, live)).toEqual(prior)
+  } finally {
+    chart.close()
+    await retireStorage(directory)
+  }
+})

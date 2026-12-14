@@ -3,8 +3,6 @@ import { getAppEnvironment, hasAppEnvironment } from '../../shared/app-lifecycle
 import { knowledgeReceiptWorker, spawnReceiptWorker } from './receipt-client-worker'
 import { WorkerThreadRequestQueue } from '../worker-threads/worker-thread-request-queue'
 import type { WorkerThreadFactory } from '../worker-threads/worker-thread-transport'
-import type { EventInput, EventOutput } from './event-receipts'
-import type { SavedOperation } from './portfolio/saved-book'
 import type { ReceiptReply, ReceiptRequest, OwnerRequest } from './receipt-operations'
 import { createProfileKnowledge } from './knowledge-client'
 import type {
@@ -89,76 +87,6 @@ export class ReceiptClient {
     return reply.value
   }
 
-  async event(event: EventInput, beforeDispatch: () => void): Promise<EventOutput> {
-    this.check()
-    const signal = this.lifetime.signal
-    let requestId: number | undefined
-    try {
-      const reply = await this.admit(() =>
-        this.queue.dispatch(
-          (id) => {
-            requestId = id
-            this.policies.set(id, () => {
-              signal.throwIfAborted()
-              beforeDispatch()
-              return true
-            })
-            return { id, event }
-          },
-          30_000,
-          signal,
-          undefined,
-          true,
-          false,
-          beforeDispatch
-        )
-      )
-      signal.throwIfAborted()
-      requireThat('event' in reply, 'unavailable')
-      return reply.event
-    } finally {
-      if (requestId !== undefined) {
-        this.policies.delete(requestId)
-      }
-    }
-  }
-
-  async saved(saved: SavedOperation, signal: AbortSignal, current: () => boolean) {
-    this.check()
-    const active = AbortSignal.any([signal, this.lifetime.signal])
-    const revoked = new Int32Array(new SharedArrayBuffer(4))
-    const revoke = () => Atomics.store(revoked, 0, 1)
-    const allowed = () => !active.aborted && current()
-    let requestId: number | undefined
-    active.addEventListener('abort', revoke, { once: true })
-    try {
-      const reply = await this.admit(() =>
-        this.queue.dispatch(
-          (id) => {
-            requestId = id
-            this.policies.set(id, allowed)
-            return { id, saved, revoked }
-          },
-          30_000,
-          active,
-          undefined,
-          true,
-          false,
-          () => requireThat(allowed(), 'denied')
-        )
-      )
-      requireThat('saved' in reply && allowed(), 'unavailable')
-      return reply.saved
-    } finally {
-      revoke()
-      active.removeEventListener('abort', revoke)
-      if (requestId !== undefined) {
-        this.policies.delete(requestId)
-      }
-    }
-  }
-
-  // Preserve one active and 256 queued calls, reserving control capacity for a parked review.
   private async admit<T>(run: () => Promise<T>) {
     requireThat(this.calls < 257, 'unavailable')
     this.calls++

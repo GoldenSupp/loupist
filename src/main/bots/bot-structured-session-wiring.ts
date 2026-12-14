@@ -15,7 +15,6 @@ import {
   sessionLaunchToolsOutdated,
   sessionMcpLaunchTools
 } from '../mcp-servers/session-mcp-launch'
-import { rememberDesktopSnapshot } from '../loupist/obsidian/desktop-launch'
 import { createSessionHostVerification } from '../mcp-servers/session-host-mcp-verification'
 import { sessionMcpLaunchRead } from '../mcp-servers/session-mcp-launch-read'
 import { sessionHostMcpDelivered } from '../mcp-servers/session-host-mcp-delivery'
@@ -244,7 +243,6 @@ export function botStructuredSessionWiring(deps: {
         return tools
       }
       verification.remember(launched, spawnToken)
-      rememberDesktopSnapshot(current, spawnToken, launched, launchedTools.get)
       launchedTools.set(record.sessionId, launched)
       if (launched && bot) {
         launchedBotIds.set(record.sessionId, bot.id)

@@ -1,9 +1,9 @@
 ---
 name: loupist-research
-description: Review chart evidence and knowledge sources in Loupist.
+description: Inspect World and Lens records, review research drafts and connect workspace knowledge sources.
 ---
 
-Use the session’s `ORCA_CLI_COMMAND` executable when set. Otherwise use `loupist-dev` in a development session or `loupist` in an installed session. Keep that executable for every command.
+Run loupist from the session PATH.
 
 Read `loupist skills get loupist-research` on demand.
 

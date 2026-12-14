@@ -1,4 +1,9 @@
-export type WorldProcessingRoute = { provider: string; model: string }
+export type WorldProcessingRoute = {
+  agent?: 'pi' | 'claude'
+  option?: string
+  provider: string
+  model: string
+}
 export type WorldProcessingPreference = WorldProcessingRoute | null
 
 export type WorldProcessingRequest = {
@@ -22,6 +27,7 @@ export type WorldProcessingState = {
     | 'failed'
     | 'unknown'
     | 'completed'
+    | 'no_evidence'
   reason?: 'account' | 'model' | 'host'
   requestId?: string
   runId?: string

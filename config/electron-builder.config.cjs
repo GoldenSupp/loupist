@@ -501,6 +501,7 @@ module.exports = {
     'out/main/bots-db-worker-entry.js',
     'out/main/aie-receipts-worker-entry.js',
     'out/main/asset-cache-worker-entry.js',
+    'out/main/loupist-worker-entry.js',
     'out/main/orchestration-reader-entry.js',
     'out/main/session-search-worker-entry.js',
     'out/main/journal-sql-worker-entry.js',

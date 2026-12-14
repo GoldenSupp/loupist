@@ -1,4 +1,4 @@
-import type { LocalNotesApi } from '../shared/loupist-obsidian'
+import type { WorkspaceApi } from '../shared/loupist/bridge'
 import type {
   AntigravityAccountsApi,
   ClaudeAccountsApi,
@@ -160,6 +160,7 @@ export type PreloadApi = {
   onboarding: OnboardingApi
   dashboard: DashboardApi
   knowledgeGraph?: DesktopGraph
+  loupist?: WorkspaceApi
   portfolio?: DesktopPortfolio
   terminalPreview: TerminalPreviewApi
   macosTccPrompts: MacosTccPromptsApi
@@ -194,7 +195,6 @@ export type PreloadApi = {
   openCodeUsage: OpenCodeUsageApi
   museUsage: MuseUsageApi
   aiVault: AiVaultApi
-  localNotes?: LocalNotesApi
   nativeChat: NativeChatApi
   fs: FilesystemApi['fs']
   git: Merged<GitInspectionApi & GitOperationApi>

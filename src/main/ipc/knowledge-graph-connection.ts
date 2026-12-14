@@ -1,6 +1,6 @@
 import { assertDesktopGraphAdmission } from '../aie/desktop-knowledge'
 import { subscribeDesktopGraph } from '../aie/desktop-knowledge-graph'
-import { desktopKnowledgeSignal } from '../aie/desktop-knowledge-lifetime'
+import { desktopKnowledgeSignal } from '../loupist/lifetime'
 import { createGraphChannel } from './knowledge-graph'
 
 type Options = Parameters<typeof createGraphChannel>

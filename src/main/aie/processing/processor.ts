@@ -234,6 +234,12 @@ export function createWorldProcessor(
         check()
         received = true
         const triple = proposal(runId, text)
+        if (!triple) {
+          const done = await bound.access({ op: 'finish', revision, runId, status: 'no_evidence' })
+          check()
+          active.delete(owner)
+          return { state: present(bound, done, capability) }
+        }
         resultHash = key('processing.proposal', triple)
         draft = deliver(JSON.stringify(triple), signal)
         requireThat(!(draft instanceof Promise) && draft !== undefined, 'invalid')

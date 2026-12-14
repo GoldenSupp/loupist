@@ -1,3 +1,4 @@
+import { workspaceMethods } from '../../../loupist/rpc'
 import { ChartParams } from '../../../../shared/rpc-contract/chart-params'
 import { runChartRequest } from '../../../aie/chart-control'
 import { InvestmentParams } from '../../../../shared/rpc-contract/investment-params'
@@ -7,6 +8,7 @@ import { executeNative } from '../../../aie/native-host'
 import { defineMethod } from '../core'
 
 export const AIE_EXECUTION_METHODS = [
+  ...workspaceMethods,
   defineMethod({
     name: 'investment.chart',
     permission: 'workspace',

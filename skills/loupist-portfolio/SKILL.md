@@ -1,9 +1,9 @@
 ---
 name: loupist-portfolio
-description: Interpret holdings and paper portfolio drafts in Loupist.
+description: Inspect workspace holdings and submit reviewed portfolio snapshots or incremental changes.
 ---
 
-Use the session’s `ORCA_CLI_COMMAND` executable when set. Otherwise use `loupist-dev` in a development session or `loupist` in an installed session. Keep that executable for every command.
+Run loupist from the session PATH.
 
 Read `loupist skills get loupist-portfolio` on demand.
 

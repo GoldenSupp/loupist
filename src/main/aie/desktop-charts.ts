@@ -1,8 +1,7 @@
-import { join } from 'node:path'
 import { ChartParams, type ChartRequest } from '../../shared/rpc-contract/chart-params'
 import type { ChartNotice } from '../../shared/chart'
 import { registerChartControl } from './chart-control'
-import { ChartStore } from './chart-store'
+import { profileStorage } from '../loupist/storage/client'
 import { resolveWatchOwner } from './watchlist-owner'
 import { requireThat, key } from './contract'
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
@@ -21,7 +20,7 @@ export function bindDesktopCharts(
   const { runtime } = state.core
   requireThat(store && active && runtime, 'Profile unavailable')
   const { profile, profileDirectory: directory } = active
-  let charts: ChartStore | undefined
+  const charts = profileStorage(directory)
   const chart = async (
     request: ChartRequest,
     author: 'user' | 'agent',
@@ -42,8 +41,9 @@ export function bindDesktopCharts(
       watchlistScope(installation, profile, 'project', binding.owner),
       binding.workspace
     )
-    charts ??= new ChartStore(join(directory, 'charts-v1.sqlite'))
-    const result = charts.run(scope, request, author)
+    const current = () => profileCurrent() && attached() && binding.current()
+    const result = await charts.chart(scope, request, author, current)
+    requireThat(current(), 'Workspace unavailable')
     const { command } = request
     if (result.state && command.action !== 'read-selection') {
       const { cursor, objectRef } = result.state
@@ -67,7 +67,6 @@ export function bindDesktopCharts(
 
   return () => {
     removeCharts()
-    charts?.close()
     ipcMain.removeHandler('assets:chart')
   }
 }

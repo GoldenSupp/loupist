@@ -1,0 +1,161 @@
+import { randomUUID } from 'node:crypto'
+import { key, requireThat } from '../aie/contract'
+import { watchlistScope } from '../aie/investment-storage'
+import { resolveWatchOwner } from '../aie/watchlist-owner'
+import { workspaceKnowledgeClient, type WorldContext } from '../aie/desktop-knowledge-graph'
+import { observeView } from '../aie/view-settings/store'
+import { configurationLifetime } from '../aie/world/publisher'
+import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
+import { readStoreInstallationId } from '../runtime/hosts/platform-probe/host-descriptor'
+import type { mainProcessState } from '../startup/main-process-state'
+import type { RpcContext } from '../runtime/rpc/core'
+import { getActiveRpcAgentSessionId } from '../runtime/rpc/callers/active-call'
+import { isRecordedStructuredWorkerSession } from '../runtime/orchestration/terminal-authority/structured-sessions/structured-worker-authority'
+import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
+
+export type Access = Awaited<ReturnType<typeof workspaceAccess>>
+export async function workspaceAccess(
+  state: typeof mainProcessState,
+  selector: string,
+  attached: () => boolean,
+  ctx?: RpcContext
+) {
+  const { store, activeOrcaProfile: active } = state
+  const { runtime } = state.core
+  requireThat(active && store && runtime && attached(), 'denied')
+  const binding = await resolveWatchOwner(runtime, store, selector)
+  const { workspace, owner, instance } = binding
+  const { profile, profileDirectory: directory } = active
+  const installation = await readStoreInstallationId(
+    runtime.getRuntimeId(),
+    getCanonicalUserDataPath()
+  )
+  requireThat(installation, 'denied')
+  const project = watchlistScope(installation, profile, 'project', owner)
+  const scope = key('workspace', project, workspace, instance, binding.directory)
+  const caller = ctx?.orchestrationCaller
+  requireThat(
+    !ctx ||
+      (!ctx.plugin &&
+        ctx.runtime === runtime &&
+        !ctx.signal?.aborted &&
+        caller?.kind !== 'peer' &&
+        (!getActiveRpcAgentSessionId() || caller)),
+    'denied'
+  )
+  requireThat(caller?.kind !== 'peer', 'denied')
+  const session = caller?.sessionId
+  const record = session
+    ? getStructuredAgentSessionHost()?.deps.store.getConversation(session)
+    : undefined
+  const current = () => {
+    if (!attached() || !binding.current() || ctx?.signal?.aborted) {
+      return false
+    }
+    if (!session) {
+      return true
+    }
+    const row = getStructuredAgentSessionHost()?.deps.store.getConversation(session)
+    const db = runtime.getOrchestrationDb()
+    return !!(
+      db &&
+      record &&
+      row &&
+      row.createdAt === record.createdAt &&
+      row.currentFence === record.currentFence &&
+      caller?.workspaceId === workspace &&
+      row.location.workspaceId === workspace &&
+      runtime.chatTabPersonOf(session) === 'owner' &&
+      !runtime.teammateChatTabSessionIds().has(session) &&
+      !isRecordedStructuredWorkerSession(session, db)
+    )
+  }
+  requireThat(current(), 'denied')
+  return {
+    directory,
+    profile,
+    scope,
+    project,
+    owner,
+    workspace,
+    instance,
+    installation,
+    cwd: binding.directory,
+    current,
+    session
+  }
+}
+
+export function desktopReader(access: Access, signal: AbortSignal) {
+  const { profile, owner, workspace, instance, installation, directory } = access
+  const sessionId = key('knowledge.desktop', access.scope)
+  const viewerId = key('knowledge.local.viewer', profile.id, profile.createdAt, installation)
+  const projectId = owner.id.startsWith('[') ? key('workspace.project', access.project) : owner.id
+  const epoch = randomUUID()
+  return async function read<T>(
+    view: 'world' | 'lens',
+    run: (context: WorldContext) => Promise<T>
+  ) {
+    const client = workspaceKnowledgeClient()
+    requireThat(client, 'verified_knowledge_addon_unavailable')
+    const stop = new AbortController()
+    const lifetime = AbortSignal.any([stop.signal, configurationLifetime(), signal])
+    const check = () =>
+      requireThat(
+        !lifetime.aborted && access.current() && workspaceKnowledgeClient() === client,
+        'denied'
+      )
+    check()
+    const dispose = await observeView(
+      {
+        directory,
+        profileId: profile.id,
+        profileCreatedAt: profile.createdAt,
+        kind: 'project',
+        id: owner.id,
+        createdAt: owner.createdAt
+      },
+      view,
+      () => stop.abort()
+    )
+    try {
+      check()
+      const context: WorldContext = {
+        profileId: profile.id,
+        client,
+        signal: lifetime,
+        check,
+        scope: {
+          workspace,
+          instance,
+          owner: JSON.stringify(['project', projectId]),
+          viewer: JSON.stringify([profile.id, null, null, null]),
+          host: 'local',
+          kind: 'project',
+          sessionId,
+          view
+        },
+        identity: {
+          actor: 'user',
+          ownerKind: 'project',
+          sessionId,
+          epoch,
+          storeWorkspaceId: key('knowledge.workspace', workspace, instance),
+          principal: {
+            hostId: installation,
+            projectId,
+            workspaceId: workspace,
+            viewerId,
+            callerKey: key('desktop.reader', sessionId, view, epoch)
+          }
+        }
+      }
+      const result = await run(context)
+      check()
+      return result
+    } finally {
+      stop.abort()
+      dispose()
+    }
+  }
+}
