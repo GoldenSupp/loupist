@@ -1,4 +1,4 @@
-import { isolatedDesktop } from '../mac-local-build'
+import { isolatedDesktop, macLocalQa } from '../mac-local-build'
 import { join } from 'node:path'
 import { getCanonicalUserDataPath } from '../../persistence/loading-store/user-data-path'
 import { installProviderAccountCatalogWarmup } from '../../providers/accounts/provider-account-catalog-warmup'
@@ -76,15 +76,17 @@ export async function initializeMainProcessAccountServices(
       const { GoogleConnect } = await import('../../google/google-connect')
       return new GoogleConnect({ openBrowser: openExternal })
     })
-    setBotToolSignInBrowser(openExternal)
     // Defer shared-home migration; compatibility launches re-arm non-destructive scans for new rollouts (#4444, #8612, #12480).
     core.codexSessionMigration.scheduleInitialRun()
-    installProviderAccountCatalogWarmup(store)
     await store.migrateLegacyOpenCodeGoApiKey({
       has: hasOpenCodeGoApiKey,
       read: readOpenCodeGoApiKey,
       save: saveOpenCodeGoApiKey
     })
+  }
+  if (!macLocalQa) {
+    setBotToolSignInBrowser(openExternal)
+    installProviderAccountCatalogWarmup(store)
   }
   core.keybindings = new KeybindingService({
     homePath,

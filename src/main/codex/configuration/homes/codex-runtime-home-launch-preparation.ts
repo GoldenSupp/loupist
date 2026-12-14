@@ -1,3 +1,4 @@
+import { macLocalBuild } from '../../../startup/mac-local-build'
 import type { CodexHomeLaunchContext } from '../../../ipc/pty/host-env/types'
 import type { CodexAccountSelectionTarget } from '../../../../shared/agent-accounts/codex/codex-selection-lane'
 import type { CodexRuntimeHomeService } from '../../../codex-accounts/runtime-home-service'
@@ -61,6 +62,10 @@ export function createCodexRuntimeHomeLaunchPreparation(deps: {
           mirrorHomes = homes
         }
       })
+      if (macLocalBuild) {
+        // The finally block still seeds the managed config without installing shared hooks.
+        return runtimeHomePath
+      }
       const launchesCodex = launchContext?.launchesCodex === true
       if (runtimeHomePath === null && target?.runtime !== 'wsl') {
         // Only terminal Codex launches wait for the scheduled hook reconciliation.

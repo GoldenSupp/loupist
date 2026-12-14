@@ -1,4 +1,4 @@
-import { isolatedDesktop } from '../../../../startup/mac-local-build'
+import { macLocalQa } from '../../../../startup/mac-local-build'
 import type { z } from 'zod'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import { AGENT_MODEL_CATALOG_REQUEST_TIMEOUT_MS } from '../../../../../shared/agent-session/options/model-catalog/agent-model-catalog-request-timeout'
@@ -151,8 +151,7 @@ export async function readInstalledAgentsOnHost(
     onlyTuiAgent ? { ...overrides, onlyTuiAgent } : overrides
   )
   const native = host.kind === 'local' && !getPreflightWslTarget(host.context)
-  const programs =
-    isolatedDesktop && native ? await localChatPrograms(runtime, onlyTuiAgent) : undefined
+  const programs = macLocalQa && native ? await localChatPrograms(runtime, onlyTuiAgent) : undefined
   const agents = [...terminalAgents]
   const known = new Set(terminalAgents)
   if (native && (!onlyTuiAgent || !known.has(onlyTuiAgent))) {

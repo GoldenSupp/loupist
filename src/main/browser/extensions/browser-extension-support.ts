@@ -1,4 +1,4 @@
-import { macLocalBuild } from '../../startup/mac-local-build'
+import { macLocalQa } from '../../startup/mac-local-build'
 import type { SavedBrowserTabsSource } from './tabs-and-windows/browser-extension-discarded-tabs'
 
 // Why a live flag: the Settings switch turns extensions on and off without a restart, so
@@ -6,7 +6,7 @@ import type { SavedBrowserTabsSource } from './tabs-and-windows/browser-extensio
 let supportEnabled = false
 
 export function setBrowserExtensionSupportEnabled(enabled: boolean): void {
-  supportEnabled = !macLocalBuild && enabled
+  supportEnabled = !macLocalQa && enabled
 }
 
 export function isBrowserExtensionSupportEnabled(): boolean {
@@ -28,7 +28,7 @@ export async function initializeBrowserExtensionSupportIfEnabled(options: {
   enabled: boolean
   savedBrowserTabs?: SavedBrowserTabsSource
 }): Promise<void> {
-  if (!macLocalBuild && options.enabled) {
+  if (!macLocalQa && options.enabled) {
     const { initializeBrowserExtensionSupport } = await import('./browser-extension-startup')
     initializeBrowserExtensionSupport(options)
     return

@@ -1,4 +1,4 @@
-import { isolatedDesktop } from '../mac-local-build'
+import { isolatedDesktop, macLocalQa } from '../mac-local-build'
 import {
   desktopWorkspaceSleepPlatform,
   installDesktopWorkspaceVmWaker,
@@ -129,7 +129,7 @@ export function initializeMainProcessRuntime(
     }
   })
   // Both desktop and headless serve own a host-local search service.
-  const sessionSearch = isolatedDesktop
+  const sessionSearch = macLocalQa
     ? null
     : installChildSessionSearchService({
         dataRoot: getCanonicalUserDataPath(),

@@ -1,3 +1,4 @@
+import { isolatedDesktop } from '../../startup/mac-local-build'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
@@ -81,7 +82,9 @@ export class ClaudeAgentViewService {
     return this.enqueue(async () => {
       const env = enabled ? await this.deps.loginEnv() : process.env
       // Without Claude, leave its config untouched: neither add the binding nor remove one.
-      const writesConfig = !enabled || (await this.deps.claudeOnPath(settings).catch(() => false))
+      const writesConfig =
+        !isolatedDesktop &&
+        (!enabled || (await this.deps.claudeOnPath(settings).catch(() => false)))
       if (generation === this.generation) {
         this.writesConfig = writesConfig
       }

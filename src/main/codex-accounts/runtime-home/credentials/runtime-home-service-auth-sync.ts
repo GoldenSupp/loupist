@@ -1,3 +1,4 @@
+import { macLocalBuild } from '../../../startup/mac-local-build'
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { getSystemCodexHomePath } from '../../../codex/configuration/homes/codex-home-paths'
@@ -82,6 +83,9 @@ export abstract class CodexRuntimeHomeAuthSync extends CodexRuntimeHomeLaunch {
         this.runtimeAuthMatchesSystemDefaultIdentity(runtimeAuth, mirroredSystemDefaultAuth)
       ) {
         // Read back runtime refreshes so the next sync cannot overwrite them with stale system tokens.
+        if (macLocalBuild) {
+          return
+        }
         this.writeSystemDefaultAuth(runtimeAuth)
         this.captureSystemDefaultSnapshot({ force: true })
         this.writeRuntimeAuth(runtimeAuth, { owner: 'system-default' })
@@ -259,13 +263,7 @@ export abstract class CodexRuntimeHomeAuthSync extends CodexRuntimeHomeLaunch {
       rmSync(snapshotPath, { force: true })
       this.captureSystemDefaultSnapshot({ force: true })
       const refreshedSnapshot = this.readSystemDefaultSnapshot(snapshotPath)
-      if (!refreshedSnapshot) {
-        rmSync(runtimeAuthPath, { force: true })
-        this.lastWrittenAuthJson = null
-        this.persistSharedRuntimeAuthProvenance({ owner: 'system-default', authJson: null })
-        return
-      }
-      if (refreshedSnapshot.authJson === null) {
+      if (!refreshedSnapshot || refreshedSnapshot.authJson === null) {
         rmSync(runtimeAuthPath, { force: true })
         this.lastWrittenAuthJson = null
         this.persistSharedRuntimeAuthProvenance({ owner: 'system-default', authJson: null })

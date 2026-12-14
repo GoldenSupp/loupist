@@ -10,7 +10,8 @@ import {
   botToolsEpoch,
   type BotLaunchedTools
 } from '../bots/bot-tools-revision'
-import { isolatedDesktop } from '../startup/mac-local-build'
+import { blockedUpstream } from '../network/upstream-policy'
+import { macLocalQa } from '../startup/mac-local-build'
 import { onMcpHostListSignInChanged } from './mcp-host-list-sign-in'
 import { botToolRelay, type BotToolRelay } from '../bots/tool-relay/bot-tool-relay'
 import {
@@ -109,8 +110,8 @@ export async function sessionMcpLaunchTools(
     workspaceKey?: string | null
   } = {}
 ): Promise<{ tools: SessionMcpTools; launched: SessionLaunchedTools | null }> {
-  // A Mac bot cannot use the relay. Keep its identity without consulting either tool list.
-  if (isolatedDesktop && bot) {
+  // An offline QA bot cannot use the relay. Keep its identity without consulting either tool list.
+  if (macLocalQa && bot) {
     return { tools: SessionMcpTools.emptyForBot(bot.id), launched: null }
   }
   const relay = deps.relay ?? botToolRelay
@@ -150,7 +151,10 @@ export async function sessionMcpLaunchTools(
         ...keep,
         ...(hostGen === undefined ? {} : { hostRevocationGeneration: hostGen })
       },
-      { own: own.servers, ...(host ? { host } : {}) }
+      {
+        own: own.servers.filter((server) => !('url' in server && blockedUpstream(server.url))),
+        ...(host ? { host } : {})
+      }
     )
     return {
       tools,

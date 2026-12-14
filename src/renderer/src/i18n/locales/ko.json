@@ -1,5 +1,13 @@
 {
   "investment": {
+    "menu": {
+      "research": "리서치"
+    },
+    "tree": {
+      "openChart": "차트 열기"
+    },
+    "worldLabel": "World",
+    "knowledge": "지식",
     "chart": {
       "openFailed": "리서치 작업 공간을 열 수 없습니다. 다시 시도해 주세요."
     },

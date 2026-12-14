@@ -1,3 +1,4 @@
+import { mobileCompanionEnabled } from '../../../../../shared/app-lifecycle/identity/aie-mobile-companion'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { normalizeMatchQuery, scoreQueryTokens } from '../create-entry/query-token-match'
@@ -222,7 +223,7 @@ export function buildTabCreateMenuOptions(
     }
   )
 
-  if (context.hasSimulator) {
+  if (mobileCompanionEnabled && context.hasSimulator) {
     const label = context.simulatorIsGoTo
       ? t('auto.components.tab.bar.TabBar.b426bb2615', 'Go to Mobile Emulator')
       : t('auto.components.tab.bar.TabBar.fd2b42aaa3', 'New Mobile Emulator')

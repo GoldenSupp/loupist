@@ -1,9 +1,6 @@
 import { constants, type FileHandle, lstat, mkdir, open, realpath } from 'node:fs/promises'
 import { join } from 'node:path'
-import {
-  aieAppData,
-  desktopProfileCandidate
-} from '../../../shared/app-lifecycle/identity/aie-profile'
+import { aieAppData, macLocalUserData } from '../../../shared/app-lifecycle/identity/aie-profile'
 import { macLocalId } from '../mac-local-build'
 
 export function requireLocal(condition: unknown): asserts condition {
@@ -13,13 +10,12 @@ export function requireLocal(condition: unknown): asserts condition {
 }
 
 export function localPaths(nativeHome: string, background: boolean) {
-  const parent = aieAppData('darwin', nativeHome)
-  const home = join(parent, background ? 'loupist-local-qa' : 'loupist-local')
+  const home = macLocalUserData(nativeHome, background)
   const appData = aieAppData('darwin', home)
   return {
     home,
     appData,
-    userData: desktopProfileCandidate(appData),
+    userData: home,
     temp: join(home, 'tmp'),
     logs: join(home, 'Library', 'Logs'),
     crashDumps: join(home, 'Library', 'CrashDumps'),
@@ -156,7 +152,6 @@ export async function prepareLocalProfile(nativeHome: string, uid: number, backg
   for (const path of [
     join(paths.home, 'Library'),
     paths.appData,
-    paths.userData,
     paths.temp,
     paths.logs,
     paths.crashDumps,

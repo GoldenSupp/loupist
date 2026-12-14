@@ -24,37 +24,40 @@ async function prepareDesktop(): Promise<void> {
         (process.argv.length === 2 &&
           background &&
           process.argv[1] === '--remote-debugging-pipe')) &&
-      process.execArgv.length === 0 &&
-      Object.keys(process.env).every((key) =>
-        key === 'ORCA_BACKGROUND_LAUNCH'
-          ? background
-          : !/^(ORCA_|LOUPIST_|ELECTRON_|NODE_|DYLD_|VITE_)/i.test(key)
-      )
+      process.execArgv.length === 0
   )
   const paths = await prepareLocalProfile(home, uid, background)
   requireLocal(!app.isReady() && background === (process.env.ORCA_BACKGROUND_LAUNCH === '1'))
   for (const key of Object.keys(process.env)) {
-    if (key !== 'ORCA_BACKGROUND_LAUNCH') {
+    if (
+      background
+        ? key !== 'ORCA_BACKGROUND_LAUNCH'
+        : /^(ORCA_|LOUPIST_|ELECTRON_|NODE_|DYLD_|VITE_)/i.test(key)
+    ) {
       delete process.env[key]
     }
   }
+  if (background) {
+    Object.assign(process.env, {
+      PATH: '/usr/bin:/bin',
+      HOME: paths.home,
+      USERPROFILE: paths.home,
+      APPDATA: paths.appData,
+      XDG_CONFIG_HOME: paths.appData,
+      XDG_CACHE_HOME: paths.cache,
+      XDG_RUNTIME_DIR: paths.temp,
+      TMPDIR: paths.temp,
+      TMP: paths.temp,
+      TEMP: paths.temp
+    })
+    app.setPath('home', paths.home)
+  }
   Object.assign(process.env, {
-    PATH: '/usr/bin:/bin',
-    HOME: paths.home,
-    USERPROFILE: paths.home,
-    APPDATA: paths.appData,
-    XDG_CONFIG_HOME: paths.appData,
-    XDG_CACHE_HOME: paths.cache,
-    XDG_RUNTIME_DIR: paths.temp,
-    TMPDIR: paths.temp,
-    TMP: paths.temp,
-    TEMP: paths.temp,
     LOUPIST_AIE_USER_DATA_PATH: paths.userData,
     ORCA_USER_DATA_PATH: paths.userData,
     NODE_DISABLE_COMPILE_CACHE: '1'
   })
   process.chdir(paths.home)
-  app.setPath('home', paths.home)
   app.setPath('appData', paths.appData)
   app.setPath('userData', paths.userData)
   app.setPath('sessionData', paths.userData)

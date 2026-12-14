@@ -1,4 +1,4 @@
-import { isolatedDesktop, macLocalBuild } from './mac-local-build'
+import { isolatedDesktop, macLocalQa } from './mac-local-build'
 import { installElectronNativeServices } from '../host/electron-native-services'
 import { captureBackendBootstrap } from '../backend-desktop/backend-supervisor'
 import { app } from 'electron'
@@ -110,7 +110,7 @@ export function runMainProcessPreflight(options: MainProcessPreflightOptions): b
       !serveUpdateHandoff.exitIfAppImagePostInstall() && initializeMainProcessPreflight(options)
     )
   } catch (error) {
-    if (!macLocalBuild) {
+    if (!macLocalQa) {
       console.error('[startup] Preflight failed:', error)
     }
     handleMainProcessPreflightFailure(error)
@@ -180,11 +180,11 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
     },
     state.isServeMode ? 'unsupported-headless-serve' : 'interactive'
   )
-  if (!macLocalBuild) {
+  if (!macLocalQa) {
     patchPackagedProcessPath()
   }
   // The synchronous seed covers early IPC; packaged login-shell hydration adds rc PATH later.
-  if (!macLocalBuild && app.isPackaged && process.platform !== 'win32') {
+  if (!macLocalQa && app.isPackaged && process.platform !== 'win32') {
     void import('./shell-environment/hydrate-shell-path').then((m) => m.hydratePackagedPath())
   }
   // Register before spawning so CLI/relay-shared tree killing can reach main's gate and breadcrumbs.

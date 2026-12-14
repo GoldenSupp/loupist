@@ -1,3 +1,4 @@
+import { mobileCompanionEnabled } from '../../../../../shared/app-lifecycle/identity/aie-mobile-companion'
 import React from 'react'
 import { FilePlus, FileText, Globe, Smartphone, TerminalSquare } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
@@ -74,7 +75,7 @@ export function TabBarStaticCreateMenu({
   } = props
   const pluginNewFiles = usePluginNewFiles()
   // A teammate's emulator streams the host's simulator to their own tab, as a paired desktop's does.
-  const emulatorOffered = !terminalOnly && mobileEmulatorCreationEnabled
+  const emulatorOffered = mobileCompanionEnabled && !terminalOnly && mobileEmulatorCreationEnabled
   const simulatorAvailable = emulatorOffered && mobileEmulatorEnabled
 
   const terminalItems: TabBarCreateRowItem[] =

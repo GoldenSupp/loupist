@@ -1,4 +1,4 @@
-import { isolatedDesktop } from '../startup/mac-local-build'
+import { isolatedDesktop, macLocalQa } from '../startup/mac-local-build'
 import { randomUUID } from 'node:crypto'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -216,13 +216,13 @@ export async function composeDesktopCore(
   const { store, paths, native } = deps
   // Load interrupted deletion records before listings so first paint shows Deleting.
   await prepareWorktreeRemovalsForStore(store)
-  if (!isolatedDesktop) {
+  if (!macLocalQa) {
     native.startObservers()
   }
   startCoreObservers(core, store, deps)
   await initializeMainProcessAccountServices(core, {
     store,
-    homePath: paths.home,
+    homePath: isolatedDesktop ? paths.userData : paths.home,
     isQuitting: native.isQuitting,
     openExternal: native.openExternal
   })
@@ -256,19 +256,18 @@ export async function composeDesktopCore(
     // A macOS update closes windows long before will-quit.
     isHostQuitting: () => native.isQuitting() || native.isNativeUpdateInstallUnderWay()
   })
-  configureRuntimeServices(core, runtime, {
-    store,
-    userDataPath: paths.userData,
-    isPackaged: paths.isPackaged
-  })
-  if (isolatedDesktop) {
-    await initializeMacLocalPlugins(core, store)
-  } else {
-    // Provider maintenance also installs hooks and syncs files outside the local profile.
+  const { userData: userDataPath, isPackaged } = paths
+  configureRuntimeServices(core, runtime, { store, userDataPath, isPackaged })
+  if (!macLocalQa) {
     installFirstWorkRenameHookSubscription(firstWorkRenameDeps(store, runtime))
     installAgentTurnWorktreeActivity()
-    await initializeMainProcessPlugins(core, store)
+  }
+  await (isolatedDesktop ? initializeMacLocalPlugins : initializeMainProcessPlugins)(core, store)
+  if (!macLocalQa) {
     startBrowserAutomation(core, runtime, native, paths.userData)
+  }
+  // Provider maintenance also installs hooks and syncs files outside the local profile.
+  if (!isolatedDesktop) {
     const { promise: maintenance, resolve: releaseMaintenance } = Promise.withResolvers<void>()
     registerDeferredDesktopCoreServices(core, runtime, store, native.isQuitting, maintenance)
     scheduleDeferredMaintenance(runtime, store, deps, releaseMaintenance)
@@ -319,7 +318,7 @@ export async function composeDesktopCore(
   }
   native.startCrashObservers()
   // Await duplicate-pane repair behind queued writes; all later phases must read the repaired tree.
-  if (!isolatedDesktop && ORCA_LAYOUT_OWNER_IS_MAIN) {
+  if (!macLocalQa && ORCA_LAYOUT_OWNER_IS_MAIN) {
     await repairDuplicatePtyPanesOnStart(store, runtime)
   }
   logStartupMilestone('services-initialized')

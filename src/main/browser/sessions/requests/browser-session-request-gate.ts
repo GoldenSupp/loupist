@@ -1,3 +1,5 @@
+import { blockedUpstream, offlineMacRequest } from '../../../network/upstream-policy'
+import { macLocalBuild } from '../../../startup/mac-local-build'
 import type { Session } from 'electron'
 
 import {
@@ -91,6 +93,7 @@ function refresh(session: Session): void {
     return
   }
   const needed =
+    macLocalBuild ||
     gateHoldsBySession.has(session) ||
     !isProxySessionApplicationReady(session) ||
     (session.extensions?.getAllExtensions().length ?? 0) > 0
@@ -151,6 +154,10 @@ export function setBrowserSessionRedirectUnspecifiedToLoopback(
 
 function listen(session: Session): () => void {
   return holdBrowserSessionWebRequest(session, 'onBeforeRequest', (details, callback) => {
+    if (blockedUpstream(details.url) || offlineMacRequest(details.url)) {
+      callback({ cancel: true })
+      return
+    }
     reportBrowserSessionWebRequest(session, 'onBeforeRequest', details)
     const redirected = redirectUnspecifiedSessions.has(session)
       ? redirectUnspecifiedToLoopback(details.url)

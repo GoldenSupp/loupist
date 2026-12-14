@@ -1,4 +1,4 @@
-import { isolatedDesktop } from '../../../startup/mac-local-build'
+import { macLocalQa } from '../../../startup/mac-local-build'
 import { withMcpAgentProblems } from '../../../mcp-servers/mcp-agent-problems'
 import { macLocalToolRefusal } from '../../../mcp-servers/mac-local-tools'
 import { botToolDetail } from '../../../../shared/bot-tools'
@@ -8,7 +8,7 @@ import { mcpServerSettingsOf } from '../../../mcp-servers/mcp-host-list-launch'
 import { mcpHostListFolder } from '../../../mcp-servers/mcp-host-list-folder'
 
 export async function sessionMcpServerList() {
-  if (!isolatedDesktop) {
+  if (!macLocalQa) {
     return withMcpAgentProblems(await readMcpHostList())
   }
   const { entries } = await readHostEntries(mcpHostListFolder())

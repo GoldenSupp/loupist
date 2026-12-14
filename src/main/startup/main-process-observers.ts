@@ -1,3 +1,4 @@
+import { isolatedDesktop } from './mac-local-build'
 import { app, powerMonitor } from 'electron'
 import type { Store } from '../persistence/loading-store/store'
 import type { UsageWorktreeHistory } from '../usage/worktree-attribution/usage-worktree-history'
@@ -130,6 +131,9 @@ export function initializeMainProcessObservers(store: Store): void {
     unsubscribeKeepAwakePolicy()
     stopWslHostAgentAwake?.()
     stopWslHostAgentAwake = null
+  }
+  if (isolatedDesktop) {
+    return
   }
   // Initialize before IPC/renderers can track; the telemetry client gates dev/disabled cases itself.
   // Load the SDK after first paint (#35752); headless serve and GPU failures never show a window.

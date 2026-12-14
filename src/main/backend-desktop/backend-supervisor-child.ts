@@ -1,4 +1,4 @@
-import { macLocalBuild } from '../startup/mac-local-build'
+import { macLocalQa } from '../startup/mac-local-build'
 import { spawnProcess } from '@orca/process-host'
 import { dirname } from 'node:path'
 import { MessageChannelMain, utilityProcess, type UtilityProcess } from 'electron'
@@ -51,7 +51,7 @@ export function spawnBackendChild(args: {
   onReady: (child: UtilityProcess, incarnation: string) => void
   onExited: (child: UtilityProcess) => void
 }) {
-  if (macLocalBuild) {
+  if (macLocalQa) {
     throw new Error('The local Mac desktop does not start a usage backend')
   }
   const msg = backendRoleMessages(args.role)

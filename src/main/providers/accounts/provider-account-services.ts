@@ -1,4 +1,4 @@
-import { isolatedDesktop } from '../../startup/mac-local-build'
+import { macLocalQa } from '../../startup/mac-local-build'
 // Keep Electron imports out: both desktop and orcad bundle these account services.
 import { setAntigravityAccountSwitchingEnabled } from '../../antigravity/native-account-host'
 import { getClaudeAgentViewService } from '../../claude/agent-view/agent-view-service'
@@ -42,14 +42,14 @@ export function createProviderAccountServices(
   }
 ): ProviderAccountServices {
   const agentView = getClaudeAgentViewService()
-  if (!isolatedDesktop) {
+  if (!macLocalQa) {
     void agentView.reconcile(store.getSettings())
   }
   const rateLimits = new RateLimitService()
   if (options.readingsFilePath) {
     rateLimits.setReadingsStore(new UsageReadingsStore(options.readingsFilePath))
   }
-  const accountSwitchingEnabled = () => !isolatedDesktop
+  const accountSwitchingEnabled = () => !macLocalQa
   rateLimits.setLiveUsageAccountResolver(providerLiveUsageAccounts(() => store.getSettings()))
   rateLimits.setAccountUsageDeltasEnabled(accountSwitchingEnabled)
   setAntigravityAccountSwitchingEnabled(accountSwitchingEnabled)
@@ -62,7 +62,7 @@ export function createProviderAccountServices(
   )
   const claudeRuntimeAuth = new ClaudeRuntimeAuthService(store)
   const claudeAccounts = new ClaudeAccountService(store, rateLimits, claudeRuntimeAuth)
-  if (isolatedDesktop) {
+  if (macLocalQa) {
     rateLimits.setProviderUsagePolicyResolver(() => 'disabled')
     return { rateLimits, codexRuntimeHome, codexAccounts, claudeRuntimeAuth, claudeAccounts }
   }

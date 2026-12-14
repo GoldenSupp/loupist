@@ -1,3 +1,5 @@
+import { macLocalBuild } from './mac-local-build'
+import { checkMacLocalProfile } from './profile-startup/mac-local-admission'
 import { aieAppData, aieProfilePathSync } from '../../shared/app-lifecycle/identity/aie-profile'
 import { app } from 'electron'
 import { installBestEffortSocketTypeOfService } from '../network/best-effort-socket-type-of-service'
@@ -207,6 +209,11 @@ export function patchPackagedProcessPath(): void {
 export function configureDevUserDataPath(isDev: boolean): void {
   if (Object.keys(process.env).some((key) => /^ORCA_E2E_/i.test(key))) {
     throw new Error('Refusing inherited E2E configuration for Loupist')
+  }
+
+  if (macLocalBuild) {
+    checkMacLocalProfile(app)
+    return
   }
 
   // macOS Electron may ignore a disposable HOME that the dev runner and CLI use.

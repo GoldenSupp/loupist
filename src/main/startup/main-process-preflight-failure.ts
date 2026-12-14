@@ -111,7 +111,7 @@ export function quitAfterMacLocalStartupFailure(error: unknown, exitCode = 1): b
             'profileState.localStartupFailure.locate',
             'In Finder, choose Go > Go to Folder and enter the path below.'
           ),
-          app.getPath('home'),
+          app.getPath('userData'),
           translateMain(
             'profileState.localStartupFailure.preserve',
             'Before recovery, copy the entire folder, including hidden files. Keep the original intact and keep Finder and QA copies separate.'

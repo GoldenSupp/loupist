@@ -18,6 +18,13 @@ export function aieAppData(
   return env.XDG_CONFIG_HOME || join(home, '.config')
 }
 
+export function macLocalUserData(nativeHome: string, background: boolean): string {
+  return join(
+    aieAppData('darwin', nativeHome),
+    background ? 'loupist-aie-local-qa' : 'loupist-aie-local'
+  )
+}
+
 type ProfileKind = 'desktop' | 'dev' | 'server'
 
 /** Launch inputs may select an AIE profile, never an arbitrary directory or a linked profile. */
@@ -118,8 +125,18 @@ export function aieCliProfile(
   ) {
     throw new Error('Refusing inconsistent or server-only Loupist CLI identity')
   }
-  // A shell in a dev window has a private HOME. Keep the outer profile namespace pinned.
   const requested = env.LOUPIST_AIE_USER_DATA_PATH
+  if (
+    process.platform === 'darwin' &&
+    !dev &&
+    requested &&
+    requested === env.ORCA_USER_DATA_PATH &&
+    requested === macLocalUserData(userInfo().homedir, env.ORCA_BACKGROUND_LAUNCH === '1')
+  ) {
+    checkAieDirectorySync(requested, inspect)
+    return requested
+  }
+  // A shell in a dev window has a private HOME. Keep the outer profile namespace pinned.
   const inside = dev && requested && homedir() === join(requested, 'home')
   return aieProfilePathSync(
     inspect,

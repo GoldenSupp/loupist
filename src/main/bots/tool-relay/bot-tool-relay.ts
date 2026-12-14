@@ -1,7 +1,7 @@
 // Orca's loopback relay for bots' HTTP tools: a bot's agent sends each call to 127.0.0.1 with its own
 // token, and Orca adds the tool's saved headers or its own sign-in's token and streams it to the
 // real server and back. A host list command server Orca runs once is reached through it too.
-import { isolatedDesktop } from '../../startup/mac-local-build'
+import { macLocalQa } from '../../startup/mac-local-build'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { resolve } from 'node:path'
 import { BoundedMap } from '../../../shared/collections/bounded-map'
@@ -71,7 +71,7 @@ export class BotToolRelay {
     /** A chat's launch, whose agent may outlive this app: it gets a daemon-held front when it can. */
     options: { keepFor?: ToolRelayKeep; hostRevocationGeneration?: number } = {}
   ): Promise<RelayGrantAnswer> {
-    if (isolatedDesktop) {
+    if (macLocalQa) {
       return Promise.reject(new Error('Tool relay unavailable on this isolated desktop'))
     }
     const origin = async () => `http://127.0.0.1:${await this.listen()}`
@@ -123,7 +123,7 @@ export class BotToolRelay {
   }
 
   private listen(): Promise<number> {
-    if (isolatedDesktop) {
+    if (macLocalQa) {
       return Promise.reject(new Error('Tool relay unavailable on this isolated desktop'))
     }
     this.listening ??= new Promise<number>((resolveListening, reject) => {

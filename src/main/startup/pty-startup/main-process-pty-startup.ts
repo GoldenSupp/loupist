@@ -1,3 +1,4 @@
+import { macLocalBuild } from '../mac-local-build'
 import {
   installProviderOwnerScope,
   installProviderProcessHost
@@ -166,7 +167,7 @@ export function startTerminalRuntimeStartupServices(): WindowsDesktopStartupServ
           reconcileCodexPaneAccountsWithLivePtys(livePtyIds)
           const settings = state.store?.getSettings()
           // #16441: retained homes may each need an app-server grant; awaiting N sessions delays first paint, while shells cannot invoke Codex before provider readiness.
-          if (hasRetainedManagedHostPane) {
+          if (!macLocalBuild && hasRetainedManagedHostPane) {
             const runtimeHomePaths =
               state.core.codexRuntimeHome.getRetainedHostCodexHookHomePaths(livePtyIds)
             void Promise.all([

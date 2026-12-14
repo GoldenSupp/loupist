@@ -1,7 +1,7 @@
-import { isolatedDesktop } from '../../../startup/mac-local-build'
+import { isolatedDesktop, macLocalQa } from '../../../startup/mac-local-build'
 import { prefixRpcMethodGroup, type LazyRpcMethodGroup } from '../lazy-rpc-method-group'
 
-const relayPrefixes = ['webhooks.', 'bots.connect', 'bots.tools.', 'bots.composio.']
+const hostedPrefixes = ['webhooks.', 'bots.connect', 'bots.composio.']
 const localMcpMethods = new Set([
   'mcpServers.list',
   'mcpServers.previewPaste',
@@ -22,8 +22,9 @@ export const LAZY_INTEGRATION_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] =
       }
       return BOT_RPC_METHODS.filter(({ name }) =>
         name.startsWith('mcpServers.')
-          ? localMcpMethods.has(name)
-          : !relayPrefixes.some((prefix) => name.startsWith(prefix))
+          ? !macLocalQa || localMcpMethods.has(name)
+          : !(macLocalQa && name.startsWith('bots.tools.')) &&
+            !hostedPrefixes.some((prefix) => name.startsWith(prefix))
       )
     },
     { exactNames: ['worktree.releaseBotHome'] }

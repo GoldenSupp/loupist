@@ -64,10 +64,13 @@ export function checkMacLocalProfile(app: App): void {
 }
 
 function checkPinnedPaths(app: App): void {
-  const paths = localPaths(userInfo().homedir, process.env.ORCA_BACKGROUND_LAUNCH === '1')
+  const nativeHome = userInfo().homedir
+  const background = process.env.ORCA_BACKGROUND_LAUNCH === '1'
+  const paths = localPaths(nativeHome, background)
+  const home = background ? paths.home : nativeHome
   requireLocal(
-    homedir() === paths.home &&
-      app.getPath('home') === paths.home &&
+    homedir() === home &&
+      app.getPath('home') === home &&
       app.getPath('appData') === paths.appData &&
       app.getPath('userData') === paths.userData &&
       app.getPath('sessionData') === paths.userData &&
@@ -76,6 +79,7 @@ function checkPinnedPaths(app: App): void {
       app.getPath('crashDumps') === paths.crashDumps &&
       process.env.LOUPIST_AIE_USER_DATA_PATH === paths.userData &&
       process.env.ORCA_USER_DATA_PATH === paths.userData &&
+      !process.env.ORCA_RUNTIME_SOCKET &&
       !process.env.ORCA_BYPASS_SINGLE_INSTANCE_LOCK &&
       !process.env.ORCA_DESKTOP_CORE_OWNER
   )
