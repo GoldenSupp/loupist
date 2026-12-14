@@ -93,7 +93,7 @@ pub struct Query<'a> {
 impl Query<'_> {
     fn validate(&self) -> Result<()> {
         if self.seeds.is_empty()
-            || self.seeds.len() > 16
+            || self.seeds.len() > 4096
             || self.hops > 8
             || !(1..=1024).contains(&self.max_nodes)
             || self.max_edges > 8192

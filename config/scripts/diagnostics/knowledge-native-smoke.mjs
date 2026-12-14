@@ -1,9 +1,10 @@
+import { registerSourceHooks, verifyBinary, prepareWindows } from './knowledge-binary-smoke.mjs'
 // Node 24 --experimental-transform-types. Supply a trusted absolute .node path and optional build SHA-256.
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { createRequire, registerHooks } from 'node:module'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
@@ -76,18 +77,13 @@ if (isMainThread) {
 
 async function run() {
   const { phase, directory, addonPath } = workerData
-  const src = new URL('../../../src/', import.meta.url)
-  registerHooks({
-    resolve(spec, ctx, next) {
-      const local = ctx.parentURL?.startsWith(src.href) && /^\.{1,2}\//.test(spec)
-      return next(local && !spec.split('/').at(-1).includes('.') ? `${spec}.ts` : spec, ctx)
-    }
-  })
+  registerSourceHooks()
   const { DatabaseSync } = await import('node:sqlite')
   const { openKnowledgeNative } = await import('../../../src/main/aie/knowledge-native.ts')
   const { createKnowledgeHost } = await import('../../../src/main/aie/knowledge-host.ts')
   const { Receipts, applyReceiptRequest } = await import('../../../src/main/aie/receipts.ts')
   const storePath = join(directory, 'knowledge.db')
+  await prepareWindows(directory, storePath, phase)
   const receipts = new Receipts(join(directory, 'execution-v1.sqlite'))
   const agent = {
     principal: {
@@ -138,6 +134,9 @@ async function run() {
   probe.close()
   const module = createRequire(import.meta.url)(addonPath)
   const invoke = module.knowledgeV1
+  if (phase === 'stage') {
+    await verifyBinary(module, user, directory)
+  }
   module.knowledgeV1 = undefined
   await assert.rejects(open(), /unavailable/)
   const events = []
@@ -311,7 +310,11 @@ async function run() {
       db.prepare('INSERT INTO scope_access VALUES(?,?,1,1)').run(scope, 'viewer')
       db.prepare('INSERT INTO binding VALUES(?,?,1,?)').run(scope, 'route', 'source')
       db.prepare('INSERT INTO route_access VALUES(?,?,?,1,1,1,1)').run(scope, 'route', 'viewer')
-      db.prepare('INSERT INTO passage VALUES(?,?,?)').run(key, digest, Buffer.from('example'))
+      db.prepare('INSERT INTO passage(object_key,digest,payload) VALUES(?,?,?)').run(
+        key,
+        digest,
+        Buffer.from('example')
+      )
       db.prepare('INSERT INTO acquisition VALUES(?,?,?,1,?)').run(scope, 'route', 'viewer', key)
     })
     actor = agent

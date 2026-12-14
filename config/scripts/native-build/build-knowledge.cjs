@@ -59,7 +59,7 @@ async function buildKnowledge(platform, arch, sign) {
   }
   execFileSync(process.execPath, [
     '-e',
-    "if(typeof require(process.argv[1]).knowledgeV1 !== 'function') process.exit(1)",
+    "if(!['knowledgeV1','knowledgeBinaryV1'].every(key=>typeof require(process.argv[1])[key] === 'function')) process.exit(1)",
     file
   ])
   return { file, digest: knowledgeDigest(file) }

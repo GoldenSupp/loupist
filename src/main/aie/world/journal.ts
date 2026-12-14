@@ -1,13 +1,23 @@
+import { createHash } from 'node:crypto'
 import { isDeepStrictEqual as same } from 'node:util'
 import { isMainThread } from 'node:worker_threads'
 import { key, requireThat } from '../contract'
 import { approval } from '../graph/publication'
 import { worldDestination } from '../investment-storage'
 import { identity } from '../knowledge-boundary'
-import { captured, decode, encode, evidence, header, replay } from './history'
-import type { AuthorResult, AuthorTurn, PassagePin } from './operation'
+import {
+  captured,
+  decode,
+  journalPage,
+  evidence,
+  header,
+  replay,
+  type Change,
+  type Reservation
+} from './history'
+import type { AuthorResult, AuthorTurn, PassagePin, JournalOperation } from './operation'
 import { decimalOrigin } from './perspective'
-import { maxBytes as journalByteLimit, openJournal } from './storage'
+import { withLegacySnapshot } from './storage'
 import { review, verifyProposal } from './proposal'
 import { processingTurn } from '../processing/settings'
 import { editSchema } from './validation'
@@ -79,9 +89,58 @@ export async function execute(turn: AuthorTurn): Promise<AuthorResult> {
     return { revisions: [], processing }
   }
   const destination = worldDestination(actor.principal.hostId, profileId, author, scope)
-  const store = await openJournal(directory, destination)
-  authorize()
-  const { changes, pending } = decode(store.before, destination, config)
+  const journal = (operation: JournalOperation) => {
+    authorize()
+    const result = native.author(
+      {
+        ...base,
+        ...config,
+        action: 'journal',
+        request: { destination, view: scope.view, operation }
+      },
+      revoked
+    )
+    live()
+    return result
+  }
+  const changes: Change[] = []
+  const origins: Record<string, string[]> = {}
+  let pending: Reservation[] = []
+  let generation: number | undefined
+  let page = journalPage.parse(journal({ kind: 'page', after: 0 }))
+  await withLegacySnapshot(directory, destination, (bytes) => {
+    const digest = createHash('sha256')
+      .update(bytes ?? '')
+      .digest('hex')
+    if (page) {
+      requireThat(page.sourceDigest === digest, 'conflict')
+      return
+    }
+    const legacy = decode(bytes, destination, config)
+    replay(destination, author, legacy.changes, scope.view)
+    journal({ kind: 'import', source: bytes?.toString('utf8') ?? '', digest })
+  })
+  page ??= journalPage.parse(journal({ kind: 'page', after: 0 }))
+  requireThat(page, 'unavailable')
+  generation = page.generation
+  pending = page.pending
+  for (;;) {
+    requireThat(
+      page && page.generation === generation && page.origins.length === page.changes.length,
+      'conflict'
+    )
+    for (const [index, change] of page.changes.entries()) {
+      if (change.pin) {
+        origins[change.pin.object.revision] = page.origins[index]
+      }
+      changes.push(change)
+    }
+    if (changes.length === page.seq) {
+      break
+    }
+    requireThat(page.changes.length && changes.length < page.seq, 'invalid')
+    page = journalPage.parse(journal({ kind: 'page', after: changes.length, generation }))
+  }
   const history = replay(destination, author, changes, scope.view)
   const reviewHead = () =>
     key(
@@ -115,16 +174,18 @@ export async function execute(turn: AuthorTurn): Promise<AuthorResult> {
     }
     authorize()
   }
-  function commit(bytes: Buffer) {
-    // Reserve space for withdrawals even after a large save.
-    if (edit?.op === 'save') {
-      requireThat(bytes.length <= journalByteLimit - 16 * 512, 'unsupported')
-    }
-    return store.commit(bytes, verify, live)
+  function commit(operation: JournalOperation) {
+    verify()
+    const next = journal(operation)
+    requireThat(
+      typeof next === 'number' && generation !== undefined && next === generation + 1,
+      'conflict'
+    )
+    generation = next
   }
   verify()
   if (purpose === 'graph') {
-    return { revisions: [], ...history.publication(turn, config) }
+    return { revisions: [], origins, ...history.publication(turn, config) }
   }
   let receipt: AuthorResult['receipt']
   if (edit) {
@@ -162,8 +223,7 @@ export async function execute(turn: AuthorTurn): Promise<AuthorResult> {
       if (edit.op === 'save') {
         if (!held) {
           requireThat(pending.length < 64, 'unsupported')
-          pending.push({ requestId: edit.requestId, fingerprint })
-          await commit(encode(destination, config, changes, pending))
+          commit({ kind: 'reserve', generation, requestId: edit.requestId, fingerprint })
         }
         const { routeId, object, selection } = evidence(destination, edit, trace)
         authorize()
@@ -173,6 +233,7 @@ export async function execute(turn: AuthorTurn): Promise<AuthorResult> {
               ...base,
               ...config,
               action: 'capture',
+              restricted: value.restricted === true,
               routeId,
               object,
               source: edit.source,
@@ -197,13 +258,7 @@ export async function execute(turn: AuthorTurn): Promise<AuthorResult> {
       }
       history.apply(change, changes.length + 1)
       changes.push(change)
-      const bytes = encode(
-        destination,
-        config,
-        changes,
-        pending.filter((row) => row.requestId !== edit.requestId)
-      )
-      await commit(bytes)
+      commit({ kind: 'append', generation, change, fingerprint })
       verify()
     }
     const saved = history.receipts.get(edit.requestId)
@@ -212,6 +267,7 @@ export async function execute(turn: AuthorTurn): Promise<AuthorResult> {
   }
   authorize()
   return {
+    origins,
     reviewHead: reviewHead(),
     revisions: Array.from(history.records.values(), ({ revision }) => revision).toReversed(),
     ...(receipt ? { receipt } : {})

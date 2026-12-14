@@ -36,16 +36,16 @@
     {
       "name": "loupist-assets",
       "sourcePath": "skills/loupist-assets",
-      "packageDigest": "06e6aa253b6bfdde1791e1622e37ba0be48d5327e8432432b32f468ae2925596",
+      "packageDigest": "a492258a4542c8456b6f4fb2f91aafa6fae4a8a5471b617754e03119de63cb18",
       "files": [
         {
           "path": "SKILL.md",
-          "size": 340,
+          "size": 338,
           "executable": false,
           "classification": "text",
-          "exactSha256": "e8b81d3b01631e121536f8fc6ea7c3e32b30103b1566c6c02d6051726a6b3bd1",
-          "textNormalizedSha256": "e8b81d3b01631e121536f8fc6ea7c3e32b30103b1566c6c02d6051726a6b3bd1",
-          "identitySha256": "e8b81d3b01631e121536f8fc6ea7c3e32b30103b1566c6c02d6051726a6b3bd1"
+          "exactSha256": "8aa79a9b61b093d71d1c587169c308926fb36e70bb105b5a7f381baa4c5e7837",
+          "textNormalizedSha256": "8aa79a9b61b093d71d1c587169c308926fb36e70bb105b5a7f381baa4c5e7837",
+          "identitySha256": "8aa79a9b61b093d71d1c587169c308926fb36e70bb105b5a7f381baa4c5e7837"
         }
       ]
     },

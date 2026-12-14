@@ -264,7 +264,7 @@ export async function registerDesktopKnowledge(state: State) {
   if (
     desktop ||
     desktopKnowledgeSignal.aborted ||
-    process.platform !== 'darwin' ||
+    !['darwin', 'win32'].includes(process.platform) ||
     (!app.isPackaged && !process.env.LOUPIST_DEV_KNOWLEDGE_SHA256) ||
     state.isServeMode
   ) {

@@ -83,7 +83,8 @@ export function editWorld(
   revisionsBefore: WorldRevision[],
   edit?: AuthorCommand['edit'],
   review?: Review,
-  recheck?: (context: WorldContext, trace: Trace) => Promise<void>
+  recheck?: (context: WorldContext, trace: Trace) => Promise<void>,
+  restricted = false
 ) {
   return runDesktopKnowledge(async () => {
     context.check()
@@ -115,7 +116,7 @@ export function editWorld(
         {
           scope: context.scope,
           purpose: 'editor',
-          ...(edit ? { edit } : {}),
+          ...(edit ? { edit, restricted } : {}),
           ...(review ? { review } : {})
         },
         signal

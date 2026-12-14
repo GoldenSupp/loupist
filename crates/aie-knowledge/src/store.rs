@@ -27,25 +27,30 @@ fn header(db: &Connection) -> Result<(i64, i64)> {
 }
 
 fn require_compatible(db: &Connection, header: (i64, i64)) -> Result<()> {
-    let expected = match header {
-        (AIE1, 1) => "2846bc12a96411bdd1512283a08bd576906c246a80d931c24474f83677f0348a",
-        (AIE1, 2) => "b9f7dc21d515d8c1810ee294aaeebae33c411b8c1c65fac22217b944289caec0",
-        (AIE1, 3) => "5f4cf744c50c7cd179193bc05acd0241be6da4e93acd6381060613de5f68ea6d",
-        // The reviewed v4 layout adds only nullable config.annotation TEXT to v3.
-        (AIE1, 4) => "8fe3e49e2f640d0b90d39f415a2b8da9f5895550696f4d6ff8b955f615a5ec74",
-        _ => return Err(Error::Unsupported),
-    };
-    // One extra row beyond the largest supported layout (36 objects) forces a mismatch.
+    #[derive(serde::Deserialize)]
+    struct Layout {
+        version: i64,
+        count: usize,
+        digest: String,
+    }
+    static LAYOUTS: std::sync::OnceLock<Vec<Layout>> = std::sync::OnceLock::new();
+    let layout = LAYOUTS
+        .get_or_init(|| {
+            serde_json::from_str(include_str!("../schema-manifest.json")).expect("schema manifest")
+        })
+        .iter()
+        .find(|layout| header == (AIE1, layout.version))
+        .ok_or(Error::Unsupported)?;
     let mut stmt = db.prepare(
         "SELECT type,name,tbl_name,sql FROM main.sqlite_schema
          WHERE NOT (type='table' AND name=tbl_name AND (
             (name='sqlite_stat1' AND sql IS 'CREATE TABLE sqlite_stat1(tbl,idx,stat)') OR
             (name='sqlite_stat4' AND sql IS 'CREATE TABLE sqlite_stat4(tbl,idx,neq,nlt,ndlt,sample)')
          ))
-         ORDER BY type,name LIMIT 37",
+         ORDER BY type,name LIMIT ?",
     )?;
     let schema = stmt
-        .query_map([], |r| {
+        .query_map([layout.count as i64 + 1], |r| {
             Ok((
                 r.get::<_, String>(0)?,
                 r.get::<_, String>(1)?,
@@ -54,7 +59,7 @@ fn require_compatible(db: &Connection, header: (i64, i64)) -> Result<()> {
             ))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
-    if fingerprint("schema", schema)? != expected {
+    if schema.len() != layout.count || fingerprint("schema", schema)? != layout.digest {
         return Err(Error::Unsupported);
     }
     Ok(())
@@ -86,15 +91,19 @@ impl Store {
             }
             _ => require_compatible(&tx, (app, version))?,
         }
-        if version < 2 {
-            tx.execute_batch(include_str!("../migrations/0002.sql"))?;
-        }
-        if version < 3 {
-            tx.execute_batch(include_str!("../migrations/0003.sql"))?;
-            if header(&tx)? != (AIE1, 3) {
-                return Err(Error::Unsupported);
+        for (next, sql) in [
+            (2, include_str!("../migrations/0002.sql")),
+            (3, include_str!("../migrations/0003.sql")),
+            (4, include_str!("../migrations/0004.sql")),
+            (5, include_str!("../migrations/0005.sql")),
+        ] {
+            if version < next {
+                tx.execute_batch(sql)?;
+                if header(&tx)? != (AIE1, next) {
+                    return Err(Error::Unsupported);
+                }
+                require_compatible(&tx, (AIE1, next))?;
             }
-            require_compatible(&tx, (AIE1, 3))?;
         }
         tx.commit()?;
         Ok(Self { db })
@@ -104,7 +113,7 @@ impl Store {
         let tx = self.db.transaction_with_behavior(mode)?;
         // A newer owner may have migrated the file since this handle opened.
         let (app, version) = header(&tx)?;
-        if version < 3 {
+        if version != 5 {
             return Err(Error::Unsupported);
         }
         require_compatible(&tx, (app, version))?;

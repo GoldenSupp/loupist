@@ -1,3 +1,4 @@
+import { pinKnowledgeFile } from '../knowledge-files'
 import { connect } from '../../loupist/storage/database'
 import { constants } from 'node:fs'
 import { lstat, open, realpath } from 'node:fs/promises'
@@ -11,7 +12,7 @@ const schema =
   'CREATE TABLE journal(singleton INTEGER PRIMARY KEY CHECK(singleton=1), body BLOB NOT NULL) STRICT'
 export const maxBytes = 512 * 1024
 
-async function inspect(path: string, uid: number) {
+async function inspect(path: string, uid: number | undefined) {
   const file = await lstat(path).catch((error: unknown) => {
     if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
       return undefined
@@ -22,8 +23,7 @@ async function inspect(path: string, uid: number) {
     requireThat(
       file.isFile() &&
         file.nlink === 1 &&
-        file.uid === uid &&
-        (file.mode & 0o7777) === 0o600 &&
+        (process.platform === 'win32' || (file.uid === uid && (file.mode & 0o7777) === 0o600)) &&
         file.size <= 4 * maxBytes &&
         (await realpath(path)) === path,
       'denied'
@@ -32,7 +32,7 @@ async function inspect(path: string, uid: number) {
   return file
 }
 
-async function preflight(path: string, uid: number) {
+async function preflight(path: string, uid: number | undefined) {
   const file = await inspect(path, uid)
   for (const suffix of ['-wal', '-shm', '-journal']) {
     const side = await inspect(path + suffix, uid)
@@ -41,7 +41,10 @@ async function preflight(path: string, uid: number) {
   if (!file) {
     return false
   }
-  const input = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW)
+  const input = await open(
+    path,
+    process.platform === 'win32' ? 'r' : constants.O_RDONLY | constants.O_NOFOLLOW
+  )
   try {
     const info = await input.stat()
     const header = Buffer.alloc(100)
@@ -78,15 +81,23 @@ function content(db: Database) {
   return Buffer.from(row.body)
 }
 
-async function legacy(directory: string, destination: string) {
+async function legacy(
+  directory: string,
+  destination: string,
+  consume?: (bytes: Buffer | undefined) => void
+) {
   const uid = process.getuid?.()
-  requireThat(!isMainThread && uid !== undefined && /^[a-f0-9]{64}$/.test(destination), 'denied')
+  requireThat(
+    !isMainThread &&
+      (process.platform === 'win32' || uid !== undefined) &&
+      /^[a-f0-9]{64}$/.test(destination),
+    'denied'
+  )
   const folder = join(directory, 'aie')
   const info = await lstat(folder)
   requireThat(
-    info.uid === uid &&
-      info.isDirectory() &&
-      (info.mode & 0o7777) === 0o700 &&
+    info.isDirectory() &&
+      (process.platform === 'win32' || (info.uid === uid && (info.mode & 0o7777) === 0o700)) &&
       (await realpath(folder)) === folder,
     'denied'
   )
@@ -104,33 +115,43 @@ async function legacy(directory: string, destination: string) {
     }
     requireThat(
       dir.isDirectory() &&
-        dir.uid === uid &&
-        (dir.mode & 0o7777) === 0o700 &&
-        (await realpath(root)) === root &&
-        (await preflight(path, uid)),
+        (process.platform === 'win32' || (dir.uid === uid && (dir.mode & 0o7777) === 0o700)) &&
+        (await realpath(root)) === root,
       'unsupported'
     )
     return true
   }
   let before: Buffer | undefined
   if (await exists()) {
-    // SQLite may need to roll back an interrupted transaction after the header checks.
-    const db = new Database(path, { fileMustExist: true })
+    const lease = pinKnowledgeFile(path)
     try {
-      db.exec('PRAGMA trusted_schema=OFF; BEGIN')
-      before = content(db)
+      requireThat(await preflight(path, uid), 'unsupported')
+      lease.check()
+      // SQLite may need to roll back an interrupted transaction after the header checks.
+      const db = new Database(path, { fileMustExist: true })
+      try {
+        db.exec('PRAGMA trusted_schema=OFF; BEGIN')
+        before = content(db)
+        lease.check()
+        consume?.(before)
+      } finally {
+        db.close()
+      }
     } finally {
-      db.close()
+      lease.close()
     }
   }
 
+  if (!before) {
+    consume?.(undefined)
+  }
   return before
 }
 
 export async function openJournal(directory: string, destination: string) {
   requireThat(!isMainThread && /^[a-f0-9]{64}$/.test(destination), 'denied')
   const row = { family: 'journal' as const, scope: destination, id: 0 }
-  const db = await connect(directory)
+  const db = await connect(directory, 'journal')
   let version = 0
   let before: Buffer | undefined
   try {
@@ -144,7 +165,7 @@ export async function openJournal(directory: string, destination: string) {
   async function commit(bytes: Buffer, authorize: () => void, live: () => void) {
     requireThat(bytes.length <= maxBytes, 'unsupported')
     authorize()
-    const writer = await connect(directory)
+    const writer = await connect(directory, 'journal')
     try {
       authorize()
       if (!version && before) {
@@ -161,4 +182,28 @@ export async function openJournal(directory: string, destination: string) {
     }
   }
   return { before, commit }
+}
+
+export async function withLegacySnapshot(
+  directory: string,
+  destination: string,
+  consume: (bytes: Buffer | undefined) => void
+) {
+  requireThat(!isMainThread && /^[a-f0-9]{64}$/.test(destination), 'denied')
+  const db = await connect(directory, 'journal')
+  try {
+    const found = db.withJournalSnapshot(destination, (bytes) => {
+      if (bytes) {
+        consume(bytes)
+      }
+      return !!bytes
+    })
+    if (!found) {
+      await legacy(directory, destination, (fallback) => {
+        db.withJournalSnapshot(destination, (bytes) => consume(bytes ?? fallback))
+      })
+    }
+  } finally {
+    db.close()
+  }
 }

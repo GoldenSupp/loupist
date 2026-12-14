@@ -4,13 +4,69 @@ import { join } from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { build } from 'esbuild'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { AssetCache } from './asset-cache'
 import { createAssetProfile } from './asset-session'
 
 import { profileStorage, retireStorage } from '../loupist/storage/client'
 let root: string
 const directories = new Set<string>()
 const scope = 'a'.repeat(64)
-const entry = { name: ' SHOP ', market: '', currency: '' }
+const figi = 'BBG999999904'
+const entry = { name: ` ${figi} `, market: '', currency: '' }
+
+async function rememberListing(directory: string) {
+  const row = {
+    figi,
+    ticker: '000ZZ',
+    name: 'Synthetic',
+    marketSector: 'Equity',
+    securityType: 'Common Stock',
+    exchCode: 'CN',
+    compositeFIGI: null,
+    shareClassFIGI: null
+  }
+  const cache = new AssetCache({
+    worker: () => new Worker(join(root, 'worker.cjs'), { workerData: { directory } }),
+    authorize: () => true,
+    transport: async () => ({ status: 200, body: JSON.stringify([{ data: [row] }]) })
+  })
+  try {
+    await cache.lookup(
+      { scope, signal: new AbortController().signal },
+      { kind: 'figi', value: figi },
+      'public'
+    )
+  } finally {
+    await cache.close()
+  }
+}
+
+it('retains a legacy digest and manual namesake when offline evidence is missing', async () => {
+  const directory = await mkdtemp(join(root, 'legacy-'))
+  const session = open(directory)
+  try {
+    await mkdir(join(directory, 'aie-watchlists'), { mode: 0o700 })
+    const id = '11111111-1111-4111-8111-111111111111'
+    const reference = { figi, digest: 'd'.repeat(64) }
+    await writeFile(
+      join(directory, 'aie-watchlists', `${scope}.json`),
+      JSON.stringify({ formatVersion: 1, scope, rows: [{ id, entry, reference }] }),
+      { mode: 0o600 }
+    )
+    expect(await session.request({ action: 'save', entry })).toMatchObject({
+      entries: [
+        { id, asset: entry, status: 'missing' },
+        { asset: entry, status: 'manual' }
+      ]
+    })
+    await rememberListing(directory)
+    expect(await session.request({ action: 'read' })).toMatchObject({
+      entries: [{ id, status: 'changed' }, { status: 'manual' }]
+    })
+  } finally {
+    await session.close()
+  }
+})
 
 beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), 'assets-'))
@@ -65,15 +121,13 @@ it('binds an explicit listing once, separately from a manual namesake, across re
   const directory = await mkdtemp(join(root, 'profile-'))
   const first = open(directory)
   try {
-    const found = await first.request({ action: 'search', query: 'SHOP' })
+    await rememberListing(directory)
+    const found = await first.request({ action: 'search', query: figi })
     if (found?.action !== 'matches') {
       throw new Error('No matches')
     }
-    expect(found.matches.map((match) => match.candidate.figi)).toEqual([
-      'BBG008HBD923',
-      'BBG004DW5NB8'
-    ])
-    const token = found.matches[1].token
+    expect(found.matches.map((match) => match.candidate.figi)).toEqual([figi])
+    const token = found.matches[0].token
     expect(await first.request({ action: 'save', entry, token })).toMatchObject({ action: 'list' })
     expect(await first.request({ action: 'save', entry, token })).toMatchObject({
       action: 'changed'
@@ -98,7 +152,7 @@ it('binds an explicit listing once, separately from a manual namesake, across re
       {
         asset: {
           ...entry,
-          candidate: { figi: 'BBG004DW5NB8', exchCode: 'CN', shareClassFIGI: 'BBG004DW5NC7' }
+          candidate: { figi, exchCode: 'CN', shareClassFIGI: null }
         }
       },
       { asset: entry, status: 'manual' }
@@ -158,17 +212,18 @@ it('binds reuse to the saved revision and rejects withdrawal before another save
   const session = open(directory)
   const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-12T06:00:00Z'))
   try {
-    const found = await session.request({ action: 'search', query: 'SHOP' })
+    await rememberListing(directory)
+    const found = await session.request({ action: 'search', query: figi })
     if (found?.action !== 'matches') {
       throw new Error('No matches')
     }
-    const saved = await session.request({ action: 'save', entry, token: found.matches[1].token })
+    const saved = await session.request({ action: 'save', entry, token: found.matches[0].token })
     if (saved?.action !== 'list' || !saved.entries[0].selection) {
       throw new Error('Missing saved selection')
     }
     const { id, selection } = saved.entries[0]
     expect(selection).toMatchObject({
-      id: 'BBG004DW5NB8',
+      id: figi,
       source: 'openfigi',
       market: 'CN',
       scope,
@@ -187,8 +242,7 @@ it('binds reuse to the saved revision and rejects withdrawal before another save
     const offline = await session.request(reuse)
     expect(offline).toMatchObject({
       action: 'list',
-      reused: { id },
-      entries: [{ id, refreshDue: true, selection }]
+      entries: [{ id, status: 'stale' }]
     })
     clock.mockReturnValue(Date.parse('2026-12-12T06:00:00Z'))
     await session.request({ action: 'remove', id })

@@ -64,6 +64,7 @@ fn populated_v2_upgrade_is_atomic_and_never_promotes_a_legacy_claim() {
         )
         .unwrap()
     };
+    crate::legacy_layout(&db, 3);
     let before = snapshot();
     db.execute_batch(
         "DROP TABLE asset_record; PRAGMA user_version=2;
@@ -94,7 +95,7 @@ fn populated_v2_upgrade_is_atomic_and_never_promotes_a_legacy_claim() {
     assert_eq!(
         db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
-        3
+        5
     );
     assert_eq!(snapshot(), before);
     assert_eq!(

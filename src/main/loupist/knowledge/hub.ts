@@ -1,3 +1,4 @@
+import { fence } from './disclosure'
 import { requireThat } from '../../aie/contract'
 import type { StorageClient } from '../storage/client'
 import type { KnowledgeRequest } from '../../../shared/rpc-contract/loupist-params'
@@ -34,6 +35,7 @@ export function knowledgeHub(
       builtin: (req: Extract<KnowledgeRequest, { action: 'world' | 'lens' }>) => Promise<unknown>
     }
   ) {
+    requireThat(!('authority' in request), 'invalid_request')
     const { body, version } = await storage.read(record, current)
     const all: Mount[] = body ? JSON.parse(body.toString()) : []
     const mounts = all.filter((m) => !revoked.has(m.id))
@@ -58,6 +60,8 @@ export function knowledgeHub(
           workspace,
           mounts.filter((m) => !revoked.has(m.id)),
           servers
+        ).map((source) =>
+          !ports.pick && source.kind === 'mcp' ? { ...source, name: source.id } : source
         ),
         native: ports.native
       }
@@ -77,7 +81,9 @@ export function knowledgeHub(
       return { status: 'connected', sourceId: next.id }
     }
     if (request.action === 'world' || request.action === 'lens') {
-      return ports.builtin(request)
+      const result = await ports.builtin(request)
+      check()
+      return result
     }
     if (!('source' in request) || !request.source || request.source === 'builtin') {
       const result = await ports.builtin({
@@ -86,6 +92,7 @@ export function knowledgeHub(
         action: 'world',
         verb: 'list'
       })
+      check()
       const rows = Array.isArray(result) ? result : []
       if (request.action === 'browse') {
         return { hits: rows, cursor: null }
@@ -135,6 +142,15 @@ export function knowledgeHub(
             Buffer.byteLength(result.text) <= 1024,
           'invalid_citation'
         )
+      }
+      if (!ports.pick) {
+        if ('text' in result) {
+          return { ...result, text: fence(result.text), location: fence(result.location) }
+        }
+        return {
+          ...result,
+          hits: result.hits.map((item) => ({ ...item, location: fence(item.location) }))
+        }
       }
       return result
     } catch (error) {

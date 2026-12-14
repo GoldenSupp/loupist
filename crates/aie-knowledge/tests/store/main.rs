@@ -255,3 +255,16 @@ fn unsupported_and_malformed_proposals_cannot_be_activated() {
     assert_eq!(store.config(&user).unwrap().revision, 0);
     assert_eq!(store.receipt(&user, "op").unwrap(), None);
 }
+
+fn legacy_layout(db: &Connection, version: u8) {
+    db.execute_batch("DROP TABLE world_event; DROP TABLE world_receipt; DROP TABLE lens_parent;
+ DROP TABLE world_pin; DROP TABLE world_edge; DROP TABLE world_node; DROP TABLE world_revision;
+ DROP TABLE journal_import; DROP TABLE world_head;
+ ALTER TABLE passage DROP COLUMN authority_rank; ALTER TABLE passage DROP COLUMN origin_taint_json;
+ ALTER TABLE observation DROP COLUMN authority_rank; ALTER TABLE observation DROP COLUMN origin_taint_json;").unwrap();
+    if version < 4 {
+        db.execute_batch("ALTER TABLE config DROP COLUMN annotation;")
+            .unwrap();
+    }
+    db.pragma_update(None, "user_version", version).unwrap();
+}

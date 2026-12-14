@@ -181,3 +181,115 @@ fn stale_pin_scope_config_and_non_scalar_offsets_are_rejected() {
     assert_eq!(store.author_head(&ctx, || true), Err(Error::Denied));
     assert_eq!(capture(&mut store, &ctx), Err(Error::Denied));
 }
+
+#[test]
+fn interrupted_lens_cutover_rolls_back_then_replays_exactly_once() {
+    use crate::journal::{Journal, Operation};
+    use serde_json::json;
+    let (dir, mut store, ctx) = fixture();
+    let path = dir.path().join("author.db");
+    let db = Connection::open(&path).unwrap();
+    let first = capture(&mut store, &ctx).unwrap();
+    let second = store
+        .capture_author(
+            &ctx,
+            (1, 1),
+            ObjectRef {
+                source_id: "d".repeat(64),
+                revision: "e".repeat(64),
+                ..object()
+            },
+            TEXT,
+            RANGE,
+            || true,
+        )
+        .unwrap();
+    let save = |id: &str, pin: &Pin, requires: Vec<String>| {
+        let mut value = json!(pin);
+        value["grantEpoch"] = json!("1");
+        json!({"author":"user","edit":{"requestId":id,"op":"save","reviewed":true,"available":true,"source":TEXT,"from":"a","to":"b","relation":"c","lens":{"requires":requires}},"pin":value})
+    };
+    let d = "f".repeat(64);
+    let request = |operation| Journal {
+        destination: d.clone(),
+        view: "lens".into(),
+        operation,
+    };
+    let changes = json!([save("first",&first,vec![]),save("second",&second,vec![first.object.revision.clone()]),{"author":"user","edit":{"op":"remove","requestId":"withdraw","revisionId":first.object.revision}}]);
+    let source=json!({"schema":1,"destination":d,"config":{"scopeEpoch":"1","configRevision":"1"},"pending":[{"requestId":"next","fingerprint":"a".repeat(64)}],"changes":changes}).to_string();
+    let import = || {
+        request(Operation::Import {
+            digest: digest(source.as_bytes()),
+            source: source.clone(),
+        })
+    };
+    let calls = Cell::new(0);
+    assert_eq!(
+        store.journal(&ctx, (1, 1), import(), || {
+            calls.set(calls.get() + 1);
+            calls.get() < 5
+        }),
+        Err(Error::Denied)
+    );
+    drop(store);
+    for table in [
+        "world_head",
+        "world_revision",
+        "world_pin",
+        "world_event",
+        "world_receipt",
+        "journal_import",
+    ] {
+        assert_eq!(
+            db.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r
+                .get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
+    }
+    let mut store = Store::open(&path).unwrap();
+    for _ in 0..2 {
+        assert_eq!(store.journal(&ctx, (1, 1), import(), || true).unwrap(), 1);
+    }
+    let read = || {
+        request(Operation::Page {
+            generation: None,
+            after: 0,
+        })
+    };
+    let page = store.journal(&ctx, (1, 1), read(), || true).unwrap();
+    assert_eq!(page["changes"], changes);
+    assert_eq!(page["pending"][0]["requestId"], "next");
+    assert_eq!(
+        page["origins"][1],
+        json!(["third_party_text", "custom_connection"])
+    );
+    assert_eq!(
+        db.query_row("SELECT parent FROM lens_parent", [], |r| r
+            .get::<_, String>(0))
+            .unwrap(),
+        "c".repeat(64)
+    );
+    assert_eq!(
+        db.query_row("SELECT source_body FROM journal_import", [], |r| r
+            .get::<_, Vec<u8>>(0))
+            .unwrap(),
+        source.as_bytes()
+    );
+    assert_eq!(
+        db.query_row("SELECT COUNT(*) FROM world_event", [], |r| r
+            .get::<_, i64>(0))
+            .unwrap(),
+        3
+    );
+    let conflict = request(Operation::Import {
+        source: String::new(),
+        digest: digest(b""),
+    });
+    assert_eq!(
+        store.journal(&ctx, (1, 1), conflict, || true),
+        Err(Error::RequestConflict)
+    );
+    store.remove_passage("local", &first.object).unwrap();
+    assert!(store.journal(&ctx, (1, 1), read(), || true).is_err());
+}

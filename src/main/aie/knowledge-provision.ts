@@ -1,4 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { pinKnowledgeFile } from './knowledge-files'
+import { createWindowsCredentialStage } from '../../shared/secure-storage/windows-credential-file-io'
 import { constants, lstatSync } from 'node:fs'
 import { link, lstat, open, realpath, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -10,13 +12,8 @@ import Database from '../sqlite/sync-database'
 import { requireThat } from './contract'
 import { openKnowledgeNative } from './knowledge-native'
 
-// Match the native schema fingerprints, including v4's sole addition, config.annotation TEXT.
-const layouts = new Map([
-  [1, '2846bc12a96411bdd1512283a08bd576906c246a80d931c24474f83677f0348a'],
-  [2, 'b9f7dc21d515d8c1810ee294aaeebae33c411b8c1c65fac22217b944289caec0'],
-  [3, '5f4cf744c50c7cd179193bc05acd0241be6da4e93acd6381060613de5f68ea6d'],
-  [4, '8fe3e49e2f640d0b90d39f415a2b8da9f5895550696f4d6ff8b955f615a5ec74']
-])
+import manifest from '../../../crates/aie-knowledge/schema-manifest.json'
+const layouts = new Map(manifest.map((row) => [row.version, row]))
 
 function requireLayout(db: Database) {
   const version = db.pragma('main.user_version', { simple: true })
@@ -28,18 +25,19 @@ function requireLayout(db: Database) {
   ) {
     throw new KnowledgeFailure('unsupported')
   }
+  const layout = layouts.get(version)!
   const rows = db
     .prepare(`SELECT type,name,tbl_name,sql FROM main.sqlite_schema
       WHERE NOT (type='table' AND name=tbl_name AND (
         (name='sqlite_stat1' AND sql IS 'CREATE TABLE sqlite_stat1(tbl,idx,stat)') OR
         (name='sqlite_stat4' AND sql IS 'CREATE TABLE sqlite_stat4(tbl,idx,neq,nlt,ndlt,sample)')
-      )) ORDER BY type,name LIMIT 37`)
-    .all()
+      )) ORDER BY type,name LIMIT ?`)
+    .all(layout.count + 1)
     .map(({ type, name, tbl_name, sql }) => [type, name, tbl_name, sql])
   const digest = createHash('sha256')
     .update(JSON.stringify(['aie.knowledge.v1', 'schema', rows]))
     .digest('hex')
-  if (digest !== layouts.get(version)) {
+  if (rows.length !== layout.count || digest !== layout.digest) {
     throw new KnowledgeFailure('unsupported')
   }
   return version
@@ -55,57 +53,76 @@ function readLayout(path: string) {
   }
 }
 
-async function existing(path: string) {
+export async function inspectKnowledgeFiles(path: string, uid = process.getuid?.()) {
+  const lease = pinKnowledgeFile(path, false, true)
   try {
-    return await lstat(path)
-  } catch (error) {
-    if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) {
-      throw error
+    if (lease.ino === undefined) {
+      return
     }
-    return undefined
-  }
-}
-
-export async function inspectKnowledgeFiles(path: string, uid: number) {
-  const primary = await existing(path)
-  if (primary) {
-    requireThat(
-      primary.uid === uid &&
-        primary.isFile() &&
-        primary.nlink === 1 &&
-        (primary.mode & 0o7777) === 0o600 &&
-        (await realpath(path)) === path,
-      'unavailable'
+    const file = await open(
+      path,
+      process.platform === 'win32' ? 'r' : constants.O_RDONLY | constants.O_NOFOLLOW
     )
-    // Validate the files before SQLite opens them. The live header may be in the WAL.
-    const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW)
     try {
-      const info = await file.stat()
+      const info = await file.stat({ bigint: true })
+      requireThat(
+        info.ino === lease.ino &&
+          (process.platform === 'win32' || (uid !== undefined && info.uid === BigInt(uid))),
+        'unavailable'
+      )
       const header = Buffer.alloc(100)
-      requireThat(info.ino === primary.ino && info.dev === primary.dev, 'unavailable')
       if (
-        (await file.read(header, 0, header.length, 0)).bytesRead !== header.length ||
+        (await file.read(header, 0, 100, 0)).bytesRead !== 100 ||
         !header.subarray(0, 16).equals(Buffer.from('SQLite format 3\0'))
       ) {
         throw new KnowledgeFailure('unsupported')
       }
+      lease.check()
+      const version = readLayout(path)
+      lease.check()
+      return { dev: info.dev, ino: info.ino, version }
     } finally {
       await file.close()
     }
+  } finally {
+    lease.close()
   }
-  for (const suffix of ['-journal', '-wal', '-shm']) {
-    const sidecar = await existing(path + suffix)
-    requireThat(
-      !sidecar ||
-        (primary &&
-          sidecar.isFile() &&
-          sidecar.nlink === 1 &&
-          sidecar.uid === uid &&
-          (sidecar.mode & 0o7777) === 0o600),
-      'unavailable'
-    )
+}
+
+async function createPrivate(path: string) {
+  if (process.platform === 'win32') {
+    requireThat(await createWindowsCredentialStage(path, Buffer.alloc(0), true), 'unavailable')
+  } else {
+    await (await open(path, 'wx', 0o600)).close()
   }
-  return primary && { dev: primary.dev, ino: primary.ino, version: readLayout(path) }
+}
+
+export async function backupBeforeMigration(path: string) {
+  const lease = pinKnowledgeFile(path)
+  try {
+    const version = readLayout(path)
+    if (version === 5) {
+      return
+    }
+    const target = `${path}.v${version}.${randomUUID()}.bak`
+    await createPrivate(target)
+    const backup = pinKnowledgeFile(target)
+    try {
+      const db = new Database(path, { readonly: true, fileMustExist: true })
+      try {
+        await db.backup(target)
+      } finally {
+        db.close()
+      }
+      backup.check()
+      requireThat(readLayout(target) === version, 'unsupported')
+      lease.check()
+    } finally {
+      backup.close()
+    }
+  } finally {
+    lease.close()
+  }
 }
 
 async function openAndClose(storePath: string, provision: Provision) {
@@ -125,7 +142,7 @@ let checkedAddon: string | undefined
 
 async function prepareStore(
   path: string,
-  uid: number,
+  uid: number | undefined,
   current: () => boolean,
   provision: Provision
 ) {
@@ -133,13 +150,12 @@ async function prepareStore(
   requireThat(current(), 'denied')
   if (!original || checkedAddon !== provision.addonSha256) {
     const storePath = `${path}.${randomUUID()}`
-    const file = await open(storePath, 'wx', 0o600)
+    await createPrivate(storePath)
     try {
-      await file.close()
       requireThat(current(), 'denied')
       await openAndClose(storePath, provision)
       const created = await inspectKnowledgeFiles(storePath, uid)
-      requireThat(created?.version === 3, 'unavailable')
+      requireThat(created?.version === 5, 'unavailable')
       checkedAddon = provision.addonSha256
       if (!original) {
         requireThat(!(await inspectKnowledgeFiles(path, uid)) && current(), 'unavailable')
@@ -156,10 +172,14 @@ async function prepareStore(
   )
   const addon = await lstat(provision.addonPath, { bigint: true })
   requireThat(current(), 'denied')
+  if (before.version !== 5) {
+    await backupBeforeMigration(path)
+  }
+  requireThat(current(), 'denied')
   await openAndClose(path, provision)
   const file = await inspectKnowledgeFiles(path, uid)
   requireThat(file && file.dev === before.dev && file.ino === before.ino, 'unavailable')
-  return { addon, file, version: before.version === 4 ? 4 : 3 }
+  return { addon, file, version: 5 }
 }
 
 // Private worker hook for an expressly authorized first setup. The native handle must be closed.
@@ -172,7 +192,7 @@ export async function provisionKnowledgeScope(
 ): Promise<void> {
   requireThat(
     !isMainThread &&
-      process.platform === 'darwin' &&
+      ['darwin', 'win32'].includes(process.platform) &&
       provision.desktopSetup === true &&
       actor.actor === 'agent' &&
       current(),
@@ -191,10 +211,9 @@ export async function provisionKnowledgeScope(
   const base = await lstat(folder)
   const uid = process.getuid?.()
   requireThat(
-    uid !== undefined &&
-      base.uid === uid &&
-      base.isDirectory() &&
-      (base.mode & 0o7777) === 0o700 &&
+    base.isDirectory() &&
+      (process.platform === 'win32' ||
+        (uid !== undefined && base.uid === uid && (base.mode & 0o7777) === 0o700)) &&
       (await realpath(folder)) === folder,
     'unavailable'
   )
@@ -203,7 +222,7 @@ export async function provisionKnowledgeScope(
   requireThat(current(), 'denied')
   // The final policy round trip may outlive the verified addon or the profile file.
   const addon = lstatSync(provision.addonPath, { bigint: true })
-  const file = lstatSync(path)
+  const file = lstatSync(path, { bigint: true })
   requireThat(
     addon.isFile() &&
       addon.nlink === 1n &&
@@ -211,35 +230,44 @@ export async function provisionKnowledgeScope(
       addon.ino === prepared.addon.ino &&
       addon.ctimeNs === prepared.addon.ctimeNs &&
       file.isFile() &&
-      file.nlink === 1 &&
+      file.nlink === 1n &&
       file.dev === prepared.file.dev &&
       file.ino === prepared.file.ino &&
-      file.uid === uid &&
-      (file.mode & 0o7777) === 0o600,
+      (process.platform === 'win32' ||
+        (uid !== undefined && file.uid === BigInt(uid) && (file.mode & 0o7777n) === 0o600n)),
     'unavailable'
   )
-  const db = new Database(path, { fileMustExist: true })
+  const lease = pinKnowledgeFile(path)
   try {
-    db.exec('PRAGMA trusted_schema=OFF; PRAGMA synchronous=FULL; BEGIN IMMEDIATE')
-    if (requireLayout(db) !== prepared.version) {
-      throw new KnowledgeFailure('unsupported')
-    }
-    requireThat(!db.prepare('SELECT 1 FROM config WHERE scope=? LIMIT 1').get(scope), 'conflict')
-    // Only create the initial viewer. Never re-enable a revoked row or add a viewer to another scope.
-    db.prepare(`INSERT INTO scope_access(scope,viewer,epoch,enabled)
+    requireThat(lease.ino === prepared.file.ino, 'unavailable')
+    const db = new Database(path, { fileMustExist: true })
+    try {
+      db.exec('PRAGMA trusted_schema=OFF; PRAGMA synchronous=FULL; BEGIN IMMEDIATE')
+      if (requireLayout(db) !== prepared.version) {
+        throw new KnowledgeFailure('unsupported')
+      }
+      requireThat(!db.prepare('SELECT 1 FROM config WHERE scope=? LIMIT 1').get(scope), 'conflict')
+      // Only create the initial viewer. Never re-enable a revoked row or add a viewer to another scope.
+      db.prepare(`INSERT INTO scope_access(scope,viewer,epoch,enabled)
       SELECT ?,?,1,1 WHERE NOT EXISTS(SELECT 1 FROM scope_access WHERE scope=?)`).run(
-      scope,
-      viewerId,
-      scope
-    )
-    requireThat(
-      db
-        .prepare('SELECT 1 FROM scope_access WHERE scope=? AND viewer=? AND enabled=1 AND epoch>0')
-        .get(scope, viewerId) && live(),
-      'denied'
-    )
-    db.exec('COMMIT')
+        scope,
+        viewerId,
+        scope
+      )
+      requireThat(
+        db
+          .prepare(
+            'SELECT 1 FROM scope_access WHERE scope=? AND viewer=? AND enabled=1 AND epoch>0'
+          )
+          .get(scope, viewerId) && live(),
+        'denied'
+      )
+      lease.check()
+      db.exec('COMMIT')
+    } finally {
+      db.close()
+    }
   } finally {
-    db.close()
+    lease.close()
   }
 }

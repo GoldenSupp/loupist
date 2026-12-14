@@ -44,9 +44,24 @@ export async function authorTurn(
             value.purpose === 'editor' &&
               edit?.op === 'save' &&
               edit.reviewed === true &&
+              command.restricted === (value.restricted === true) &&
               command.source === edit.source &&
               command.selection.start === Buffer.byteLength(edit.source.slice(0, edit.start)) &&
               command.selection.end === Buffer.byteLength(edit.source.slice(0, edit.end)),
+            'denied'
+          )
+        } else if (command.action === 'journal') {
+          const { operation, view } = command.request
+          requireThat(
+            view === value.scope.view &&
+              value.purpose !== 'processing' &&
+              (operation.kind === 'page' ||
+                operation.kind === 'import' ||
+                (value.purpose === 'editor' &&
+                  edit &&
+                  (operation.kind === 'reserve'
+                    ? edit.op === 'save' && operation.requestId === edit.requestId
+                    : same(operation.change.edit, JSON.parse(JSON.stringify(edit)))))),
             'denied'
           )
         } else {

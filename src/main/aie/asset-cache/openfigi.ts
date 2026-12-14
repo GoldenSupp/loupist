@@ -6,7 +6,7 @@ function digitSum(value: number) {
   return Math.floor(value / 10) + (value % 10)
 }
 
-function validFigi(value: string) {
+export function validFigi(value: string) {
   if (!/^(?!BS|BM|GG|GB|GH|KY|VG)[B-DF-HJ-NP-TV-Z]{2}G[0-9B-DF-HJ-NP-TV-Z]{8}\d$/.test(value)) {
     return false
   }

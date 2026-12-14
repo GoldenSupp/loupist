@@ -91,7 +91,7 @@ export const approval = lazyZodSchema(() => {
     scope,
     head,
     query: z.strictObject({
-      seeds: z.array(reference).min(1).max(16),
+      seeds: z.array(reference).min(1).max(4096),
       hops: time.max(8),
       maxNodes: time.min(1).max(1024),
       maxEdges: time.max(8192)

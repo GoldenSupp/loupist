@@ -1,7 +1,7 @@
 import { ProgramParams } from '../../shared/rpc-contract/program-params'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import { boundedInput } from '../../shared/loupist/input'
+import { boundedInput, rawInput } from '../../shared/loupist/input'
 import { PortfolioParams, KnowledgeParams } from '../../shared/rpc-contract/loupist-params'
 import { getOptionalStringFlag } from '../arguments/flags'
 import { resolveCurrentWorktreeSelector } from '../workspace-selection/workspace-selector'
@@ -19,6 +19,9 @@ function handler(path: string[]): CommandHandler {
   return async ({ client, flags, cwd, json }) => {
     const [group, action, verb] =
       path[0] === 'world' || path[0] === 'lens' ? ['knowledge', ...path] : path
+    if (group === 'knowledge' && flags.has('authority')) {
+      invalid()
+    }
     const flag = (key: string) => getOptionalStringFlag(flags, key)
     const workspace = flag('workspace')
     const selector = workspace
@@ -138,6 +141,14 @@ function handler(path: string[]): CommandHandler {
     }
     if (process.stdin.isTTY) {
       invalid()
+    }
+    if (group === 'knowledge' && !streaming) {
+      const bytes = await rawInput(process.stdin, 1048576)
+      if (!bytes.length) {
+        invalid()
+      }
+      await submit(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes))
+      return
     }
     for await (const line of boundedInput(process.stdin, streaming)) {
       const response = await submit(line)

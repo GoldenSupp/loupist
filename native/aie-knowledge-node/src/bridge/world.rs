@@ -219,6 +219,67 @@ pub(super) struct Request {
     query: Search,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Page {
+    slot: String,
+    index: usize,
+    last: bool,
+    request: Request,
+}
+
+impl Page {
+    pub(super) fn push(
+        mut self,
+        slot: &mut Option<Page>,
+        store: &mut Store,
+        revoked: &AtomicI32,
+    ) -> Result<Value> {
+        let prior = slot.take();
+        let page = &mut self.request;
+        if self.slot.len() != 36
+            || self.index >= 256
+            || page.version != 1
+            || page.current != page.input.head
+            || !page.enrolled
+            || !page.can_read
+            || !page.can_resolve
+            || revoked.load(Ordering::SeqCst) != 0
+            || [
+                page.input.nodes.len(),
+                page.input.edges.len(),
+                page.input.citations.len(),
+                page.query.seeds.len(),
+            ]
+            .into_iter()
+            .any(|n| n > 32)
+        {
+            return Err(Failure::Denied);
+        }
+        if self.index > 0 {
+            let mut before = prior
+                .filter(|p| {
+                    p.slot == self.slot
+                        && p.index + 1 == self.index
+                        && p.request.current == page.current
+                })
+                .ok_or(Failure::Invalid)?
+                .request;
+            before.input.nodes.append(&mut page.input.nodes);
+            before.input.edges.append(&mut page.input.edges);
+            before.input.citations.append(&mut page.input.citations);
+            before.query.seeds.append(&mut page.query.seeds);
+            self.request = before;
+        }
+        if self.last {
+            return self.request.run(store, revoked);
+        }
+        let next = self.index + 1;
+        *slot = Some(self);
+        Ok(json!(next))
+    }
+}
+
 impl Request {
     pub(super) fn run(self, store: &mut Store, revoked: &AtomicI32) -> Result<Value> {
         if self.version != 1 {

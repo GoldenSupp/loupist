@@ -1,3 +1,5 @@
+import { backupBeforeMigration } from './knowledge-provision'
+import { pinKnowledgeFile } from './knowledge-files'
 import { chmod, lstat, mkdir, open, realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isMainThread, parentPort, workerData } from 'node:worker_threads'
@@ -40,7 +42,15 @@ async function openExecutionReceipts(directory: string) {
     await chmod(path, 0o600)
   }
   requireThat(!isMainThread, 'worker_required')
-  return openAfterCreation(path, () => new Receipts(path))
+  const lease = pinKnowledgeFile(path)
+  try {
+    const receipts = await openAfterCreation(path, () => new Receipts(path))
+    lease.check()
+    return { receipts, lease }
+  } catch (error) {
+    lease.close()
+    throw error
+  }
 }
 
 async function knowledgePath(directory: string) {
@@ -50,28 +60,7 @@ async function knowledgePath(directory: string) {
     file.isFile() && file.nlink === 1 && file.size > 0 && (await realpath(path)) === path,
     'unavailable'
   )
-  if (process.platform === 'win32') {
-    requireThat(await hardenWindowsCredentialPath(path, false), 'unavailable')
-  } else {
-    const uid = process.getuid?.()
-    requireThat(file.uid === uid && (file.mode & 0o7777) === 0o600, 'unavailable')
-    for (const suffix of ['-journal', '-wal', '-shm']) {
-      const sidecar = await lstat(path + suffix).catch((error: unknown) => {
-        if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
-          return undefined
-        }
-        throw error
-      })
-      requireThat(
-        !sidecar ||
-          (sidecar.uid === uid &&
-            sidecar.isFile() &&
-            sidecar.nlink === 1 &&
-            (sidecar.mode & 0o7777) === 0o600),
-        'unavailable'
-      )
-    }
-  }
+  await backupBeforeMigration(path)
   return path
 }
 
@@ -88,7 +77,7 @@ function safeFailure(error: unknown) {
 const port = parentPort
 if (port) {
   const { directory, knowledge }: { directory: string; knowledge?: Provision } = workerData
-  let owner: Promise<Receipts> | undefined
+  let owner: ReturnType<typeof openExecutionReceipts> | undefined
   let binding: ReturnType<typeof createKnowledgeWorker> | undefined
   let closing: Promise<void> | undefined
   let pending: Promise<unknown> | undefined
@@ -99,7 +88,11 @@ if (port) {
       await pending?.catch(() => {})
     } finally {
       const store = await owner
-      store?.close()
+      try {
+        store?.receipts.close()
+      } finally {
+        store?.lease.close()
+      }
     }
   }
 
@@ -117,7 +110,8 @@ if (port) {
           owner = undefined
           throw error
         })
-        const store = await owner
+        const { receipts: store, lease } = await owner
+        lease.check()
         requireThat(!closing, 'unavailable')
         if ('knowledge' in request) {
           requireThat(knowledge, 'unavailable')
@@ -138,6 +132,7 @@ if (port) {
         } else {
           reply = { id, value: applyReceiptRequest(store, request) }
         }
+        lease.check()
       }
     } catch (error) {
       reply = {

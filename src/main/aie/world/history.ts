@@ -24,8 +24,8 @@ export const captured = lazyZodSchema(() =>
 
 type Head = z.infer<typeof header>
 type Save = Extract<WorldEdit, { op: 'save' }>
-type Reservation = { requestId: string; fingerprint: string }
-type Change = {
+export type Reservation = { requestId: string; fingerprint: string }
+export type Change = {
   provenance?: typeof decimalOrigin
   recordedAt: string
   author: string
@@ -61,6 +61,21 @@ const format = lazyZodSchema(() => {
     checksum: hash
   })
 })
+
+export const journalPage = lazyZodSchema(() =>
+  z
+    .strictObject({
+      generation: z.int().positive(),
+      seq: z.int().nonnegative(),
+      sourceDigest: z.string().regex(/^[a-f0-9]{64}$/),
+      changes: format.shape.changes.max(16),
+      pending: format.shape.pending,
+      origins: z
+        .array(z.array(z.enum(['clean', 'third_party_text', 'custom_connection'])).min(1))
+        .max(16)
+    })
+    .nullable()
+)
 
 const payload = lazyZodSchema(() => format.omit({ checksum: true }))
 
@@ -155,13 +170,11 @@ export function replay(
     if (edit.lens) {
       checkParents(edit.lens.requires, records, edit.previousRevisionId, historical)
     }
-    requireThat(records.size < 64, 'unsupported')
     if (edit.previousRevisionId) {
       const prior = records.get(edit.previousRevisionId)
       requireThat(prior?.revision.current, 'stale')
       return prior.root
     }
-    requireThat(latest.size < 16, 'unsupported')
     return key('world.lineage', destination, edit.requestId)
   }
 
@@ -239,7 +252,7 @@ export function replay(
       profileId: turn.profileId,
       scope: turn.value.scope,
       head: { ...config, identity: turn.identity, publication: sequence, authority: sequence },
-      query: { seeds: [], hops: 1, maxNodes: 32, maxEdges: 16 },
+      query: { seeds: [], hops: 1, maxNodes: 256, maxEdges: 128 },
       citations: [],
       nodes: [],
       edges: []

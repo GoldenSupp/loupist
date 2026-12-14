@@ -1,3 +1,4 @@
+import { validFigi } from './asset-cache/openfigi'
 import { createHash, randomUUID } from 'node:crypto'
 import type * as z from 'zod'
 import { searchAssetCatalog, type CatalogAsset } from '../../shared/asset-catalog'
@@ -153,8 +154,13 @@ export function createAssetProfile(
       }
       if (request.action === 'search') {
         const matches: AssetMatch[] = []
-        for (const row of searchAssetCatalog(request.query, request.limit)) {
-          const found = await evidence(row.figi)
+        const query = request.query.trim().toUpperCase()
+        const ids = new Set(searchAssetCatalog(query, request.limit).map((row) => row.figi))
+        if (validFigi(query) && (request.limit ?? 1) >= 1) {
+          ids.add(query)
+        }
+        for (const figi of ids) {
+          const found = await evidence(figi)
           if (!found) {
             continue
           }

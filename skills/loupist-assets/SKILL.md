@@ -1,6 +1,6 @@
 ---
 name: loupist-assets
-description: Search offline OpenFIGI listings and edit a workspace Watchlist.
+description: Check offline asset references and edit a workspace Watchlist.
 ---
 
 Run loupist from the session PATH.

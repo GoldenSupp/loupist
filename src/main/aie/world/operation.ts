@@ -1,3 +1,4 @@
+import type { Change } from './history'
 import type { WorldEdit, WorldRevision } from '../../../shared/world-editor'
 import type { GraphDestination } from '../graph/desktop'
 import type { Reviewed } from '../graph/publication'
@@ -6,13 +7,24 @@ import type { ProcessingCommand, ProcessingSnapshot } from '../processing/settin
 import type { Review } from './proposal'
 import { execute } from './journal'
 
+export type JournalOperation =
+  | { kind: 'page'; after: number; generation?: number }
+  | { kind: 'import'; source: string; digest: string }
+  | { kind: 'reserve'; generation: number; requestId: string; fingerprint: string }
+  | { kind: 'append'; generation: number; change: Change; fingerprint: string }
+
 type Header = { scopeEpoch: string; configRevision: string }
 type Citation = NonNullable<Reviewed['citations'][number]['value']>['pin']
 export type PassagePin = Citation & { binding: string; grantEpoch: string }
 export type AuthorNativeCommand = { op: 'author'; version: 1; identity: Identity } & (
   | { action: 'inspect' }
   | (Header & {
+      action: 'journal'
+      request: { destination: string; view: 'world' | 'lens'; operation: JournalOperation }
+    })
+  | (Header & {
       action: 'capture'
+      restricted: boolean
       routeId: string
       object: Citation['object']
       source: string
@@ -21,10 +33,11 @@ export type AuthorNativeCommand = { op: 'author'; version: 1; identity: Identity
   | (Header & { action: 'verify'; pins: PassagePin[] })
 )
 export type AuthorCommand = { scope: GraphDestination } & (
-  | { purpose: 'editor' | 'graph'; edit?: WorldEdit; review?: Review }
+  | { purpose: 'editor' | 'graph'; edit?: WorldEdit; review?: Review; restricted?: boolean }
   | { purpose: 'processing'; edit?: never; command: ProcessingCommand }
 )
 export type AuthorResult = {
+  origins?: Record<string, string[]>
   processing?: ProcessingSnapshot
   reviewHead?: string
   revisions: WorldRevision[]

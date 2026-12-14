@@ -296,6 +296,64 @@ Napi::Value GetDaclAces(const Napi::CallbackInfo& info) {
   return DaclValue(env, rawDescriptor, dacl);
 }
 
+// Keep the admitted object in place until the SQLite or module loader has its own handle.
+struct PathLease {
+  HANDLE handle = INVALID_HANDLE_VALUE;
+  void Close() {
+    if (handle != INVALID_HANDLE_VALUE) CloseHandle(handle);
+    handle = INVALID_HANDLE_VALUE;
+  }
+  ~PathLease() { Close(); }
+};
+
+Napi::Value PinPath(const Napi::CallbackInfo& info) {
+  auto env = info.Env();
+  if (info.Length() != 3 || !info[0].IsString() || !info[1].IsBoolean() || !info[2].IsBoolean())
+    return ThrowTypeError(env, "pinPath(path, directory, readOnly)");
+  auto path = info[0].As<Napi::String>().Utf16Value();
+  bool dir = info[1].As<Napi::Boolean>().Value();
+  bool immutable = info[2].As<Napi::Boolean>().Value();
+  auto lease = std::make_shared<PathLease>();
+  lease->handle = CreateFileW(reinterpret_cast<LPCWSTR>(path.c_str()),
+      GENERIC_READ,
+      FILE_SHARE_READ | (immutable ? 0 : FILE_SHARE_WRITE), nullptr, OPEN_EXISTING,
+      FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+  HANDLE file = lease->handle;
+  if (file == INVALID_HANDLE_VALUE) {
+    DWORD error = GetLastError();
+    if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) return env.Null();
+    ToError(env, Fail("CreateFileW", error)).ThrowAsJavaScriptException();
+    return env.Undefined();
+  }
+  BY_HANDLE_FILE_INFORMATION attrs{};
+  if (GetFileType(file) != FILE_TYPE_DISK || !GetFileInformationByHandle(file, &attrs) ||
+      (attrs.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) ||
+      ((attrs.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) != dir ||
+      (!dir && attrs.nNumberOfLinks != 1)) {
+    ToError(env, Fail("PinPath", ERROR_INVALID_DATA)).ThrowAsJavaScriptException();
+    return env.Undefined();
+  }
+  PSECURITY_DESCRIPTOR raw = nullptr;
+  PACL dacl = nullptr;
+  PSID owner = nullptr;
+  DWORD status = GetSecurityInfo(file, SE_FILE_OBJECT,
+      OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION, &owner, nullptr, &dacl, nullptr, &raw);
+  LocalPtr descriptor(raw);
+  if (status != ERROR_SUCCESS || !owner) {
+    ToError(env, Fail("GetSecurityInfo", status)).ThrowAsJavaScriptException();
+    return env.Undefined();
+  }
+  auto output = Napi::Object::New(env);
+  output.Set("owner", SidString(env, owner));
+  output.Set("dacl", DaclValue(env, raw, dacl));
+  output.Set("ino", Napi::BigInt::New(env,
+      (static_cast<uint64_t>(attrs.nFileIndexHigh) << 32) | attrs.nFileIndexLow));
+  output.Set("close", Napi::Function::New(env, [lease](const Napi::CallbackInfo&) {
+    lease->Close();
+  }));
+  return output;
+}
+
 Napi::Value SetDaclSddl(const Napi::CallbackInfo& info) {
   auto env = info.Env();
   if (info.Length() < 2 || !info[0].IsString() || !info[1].IsString()) {
@@ -661,6 +719,7 @@ Napi::Value DpapiProtectData(const Napi::CallbackInfo& info) {
 
 Napi::Object Init(Napi::Env env, Napi::Object exports) {
   exports.Set("currentUserSid", Napi::Function::New(env, CurrentUserSid));
+  exports.Set("pinPath", Napi::Function::New(env, PinPath));
   exports.Set("getDaclAces", Napi::Function::New(env, GetDaclAces));
   exports.Set("readFileWithDacl", Napi::Function::New(env, ReadFileWithDacl));
   exports.Set("readGenericCredential", Napi::Function::New(env, ReadGenericCredential));

@@ -132,9 +132,10 @@ fn rollback_and_off_are_reviewed_successors_even_after_an_additive_migration() {
         )
         .unwrap();
     drop(store);
+    legacy_layout(&sql(&dir), 4);
     sql(&dir)
         .execute_batch(
-            "ALTER TABLE config ADD COLUMN annotation TEXT;
+            "
              UPDATE config SET annotation='future metadata' WHERE revision=1;
              PRAGMA user_version=4;",
         )
@@ -188,7 +189,7 @@ fn rollback_and_off_are_reviewed_successors_even_after_an_additive_migration() {
             |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .unwrap();
-    assert_eq!(retained, (4, "future metadata".into()));
+    assert_eq!(retained, (5, "future metadata".into()));
 }
 
 #[test]
@@ -247,12 +248,8 @@ fn an_unrecognized_upgrade_fences_existing_and_new_handles_without_rewriting_the
     publish(&mut store, &user, &put("first", 0, edit("one", vec![])));
     let path = dir.path().join("store.db");
     let db = sql(&dir);
-    db.execute_batch(
-        "ALTER TABLE config ADD COLUMN annotation TEXT;
-         UPDATE config SET annotation='preserve me';
-         PRAGMA user_version=4;",
-    )
-    .unwrap();
+    db.execute_batch("UPDATE config SET annotation='preserve me';")
+        .unwrap();
     let mut compatible = reopen(&dir);
     // The version changes without a schema cookie change.
     db.execute_batch("PRAGMA user_version=99;").unwrap();
@@ -265,7 +262,7 @@ fn an_unrecognized_upgrade_fences_existing_and_new_handles_without_rewriting_the
     assert_eq!(std::fs::read(&path).unwrap(), before);
 
     db.execute_batch(
-        "PRAGMA user_version=4;
+        "PRAGMA user_version=5;
          ALTER TABLE config ADD COLUMN private_data BLOB;
          UPDATE config SET private_data=x'00ff';
          CREATE TABLE future_policy (writer INTEGER NOT NULL);

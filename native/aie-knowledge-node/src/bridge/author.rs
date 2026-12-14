@@ -20,6 +20,15 @@ pub(super) enum Request {
         version: u32,
         identity: Identity,
     },
+    Journal {
+        version: u32,
+        identity: Identity,
+        #[serde(deserialize_with = "decimal")]
+        scope_epoch: i64,
+        #[serde(deserialize_with = "decimal")]
+        config_revision: i64,
+        request: aie_knowledge::journal::Journal,
+    },
     Capture {
         version: u32,
         identity: Identity,
@@ -28,6 +37,7 @@ pub(super) enum Request {
         #[serde(deserialize_with = "decimal")]
         config_revision: i64,
         route_id: String,
+        restricted: Option<bool>,
         object: ObjectRef,
         source: String,
         selection: Selection,
@@ -47,6 +57,9 @@ impl Request {
     pub(super) fn run(self, store: &mut Store, revoked: &AtomicI32) -> Result<Value, Failure> {
         let (version, identity) = match &self {
             Self::Inspect { version, identity }
+            | Self::Journal {
+                version, identity, ..
+            }
             | Self::Capture {
                 version, identity, ..
             }
@@ -67,11 +80,18 @@ impl Request {
         }
         let ctx = identity.context();
         let ((epoch, revision), pin) = match self {
+            Self::Journal {
+                scope_epoch,
+                config_revision,
+                request,
+                ..
+            } => return Ok(store.journal(&ctx, (scope_epoch, config_revision), request, live)?),
             Self::Inspect { .. } => (store.author_head(&ctx, live)?, None),
             Self::Capture {
                 scope_epoch,
                 config_revision,
                 route_id,
+                restricted,
                 object,
                 source,
                 selection,
@@ -81,7 +101,14 @@ impl Request {
                     return Err(Failure::Invalid);
                 }
                 let head = (scope_epoch, config_revision);
-                let pin = store.capture_author(&ctx, head, object, &source, selection, live)?;
+                let pin = store.capture_author_source(
+                    &ctx,
+                    head,
+                    object,
+                    (&source, restricted.unwrap_or(true)),
+                    selection,
+                    live,
+                )?;
                 (head, Some(pin))
             }
             Self::Verify {

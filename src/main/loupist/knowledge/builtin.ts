@@ -1,3 +1,4 @@
+import { disclose, discloseProjection } from './disclosure'
 import { worldSummary } from './world-summary'
 import { randomUUID } from 'node:crypto'
 import type { BrowserWindow } from 'electron'
@@ -18,7 +19,14 @@ import type { desktopReader } from '../workspace-access'
 import type { StorageClient } from '../storage/client'
 
 type Engine = Extract<KnowledgeRequest, { action: 'world' | 'lens' }>
-type Draft = { id: string; request: Engine; head: string; expires: number; trace?: Trace }
+type Draft = {
+  desktop?: boolean
+  id: string
+  request: Engine
+  head: string
+  expires: number
+  trace?: Trace
+}
 export function builtin(
   storage: StorageClient,
   scope: string,
@@ -50,7 +58,8 @@ export function builtin(
   async function run(
     reader: ReturnType<typeof desktopReader>,
     request: Engine,
-    window?: BrowserWindow
+    window?: BrowserWindow,
+    desktop = false
   ) {
     requireThat(
       request.action === 'world'
@@ -80,37 +89,55 @@ export function builtin(
     return reader(view, async (context): Promise<unknown> => {
       const { check, scope, signal: live } = context
       if (verb === 'evaluate' || verb === 'graph') {
-        const { publication, verified } = await authorized(
+        const { publication, verified, origins } = await authorized(
           context,
           { scope, purpose: 'graph' },
           live
         )
+        check()
         if (verb === 'graph') {
-          return {
-            nodes: publication?.nodes ?? [],
-            edges: publication?.edges ?? [],
-            revision: verified?.sequence
-          }
+          return discloseProjection(
+            {
+              nodes: publication?.nodes ?? [],
+              edges: publication?.edges ?? [],
+              revision: verified?.sequence
+            },
+            origins,
+            desktop,
+            verified?.sequence
+          )
         }
         const input = publication?.lens?.input
         const cut = input && evaluateLens({ signal: live, current: () => input }, input.head)
-        return { revision: verified?.sequence, findings: cut ? [...cut.findings] : [] }
+        return discloseProjection(
+          { revision: verified?.sequence, findings: cut ? [...cut.findings] : [] },
+          origins,
+          desktop,
+          verified?.sequence
+        )
       }
       const { worldProcessor } = await import('../../aie/processing/desktop')
       check()
       if (verb === 'models' || verb === 'status') {
-        return worldProcessor.state(context)
+        const state = await worldProcessor.state(context)
+        check()
+        return desktop
+          ? state
+          : { revision: state.revision, ...(verb === 'models' ? { choices: state.choices } : {}) }
       }
       if (verb === 'cancel') {
         requireThat(req.ref, 'invalid_request')
         return worldProcessor.cancel(context, req.ref)
       }
-      const { revisions, reviewHead } = await authorized(
+      const { revisions, reviewHead, origins } = await authorized(
         context,
         { scope, purpose: 'editor' },
         live
       )
-      const visible = revisions.filter((row) => row.available)
+      check()
+      const visible = revisions
+        .filter((row) => row.available)
+        .map((row) => disclose(row, origins?.[row.revisionId], desktop))
       if (verb === 'history') {
         return visible
       }
@@ -127,7 +154,13 @@ export function builtin(
         'stale'
       )
       const id = approve && draft ? draft.id : randomUUID()
-      const item: Draft = { id, request: req, head: reviewHead, expires: Date.now() + 900000 }
+      const item: Draft = {
+        desktop: approve ? draft?.desktop : desktop,
+        id,
+        request: req,
+        head: reviewHead,
+        expires: Date.now() + 900000
+      }
       const other = drafts.filter((d) => d.id !== id)
       const stage = async (value: Draft) => {
         await save(version, [...other, value])
@@ -232,7 +265,8 @@ export function builtin(
         revisions,
         edit,
         trace ? { proposalId: id, trace } : undefined,
-        async (ctx, t) => checkCompletion(await worldProcessor.state(ctx), t)
+        async (ctx, t) => checkCompletion(await worldProcessor.state(ctx), t),
+        draft?.desktop !== true
       )
       requireThat(result, 'cancelled')
       await save(version, other)

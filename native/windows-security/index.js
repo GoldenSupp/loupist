@@ -11,6 +11,7 @@ function getAddon() {
 
 module.exports = {
   currentUserSid: () => getAddon().currentUserSid(),
+  pinPath: (path, directory, readOnly) => getAddon().pinPath(path, directory, readOnly),
   getDaclAces: (path) => getAddon().getDaclAces(path),
   setDaclSddl: (path, sddl) => getAddon().setDaclSddl(path, sddl),
   setDaclSddlAsync: (path, sddl) => getAddon().setDaclSddlAsync(path, sddl),

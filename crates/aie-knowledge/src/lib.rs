@@ -4,10 +4,12 @@
 //! database path, verified source bindings and user decisions outside request JSON.
 
 mod assets;
+pub mod belief;
 mod config;
 mod evidence;
 mod figi;
 mod identity_review;
+pub mod journal;
 mod local_assets;
 mod observations;
 mod records;

@@ -12,6 +12,7 @@ import {
   initializeFormat,
   openAfterCreation
 } from '../../aie/sqlite-format'
+import { pinKnowledgeFile } from '../../aie/knowledge-files'
 import { ChartStore } from '../../aie/chart-store'
 import type { Request, Reply, Row } from './protocol'
 
@@ -138,7 +139,7 @@ async function enableWal(db: Database) {
   }
 }
 
-export async function connect(directory: string) {
+export async function connect(directory: string, purpose: 'profile' | 'journal' = 'profile') {
   checkFormat(
     isSqliteAvailable() && isAbsolute(directory) && (await realpath(directory)) === directory
   )
@@ -168,26 +169,54 @@ export async function connect(directory: string) {
     }
   }
   await sides()
-  const db = new Database(path, { fileMustExist: true, timeout: 5000 })
+  const lease =
+    purpose === 'journal' && process.platform === 'win32' ? pinKnowledgeFile(path) : undefined
+  let db: Database | undefined
   try {
+    db = new Database(path, { fileMustExist: true, timeout: 5000 })
     initializeFormat(db, { application: 0x4c505354, schema, verify: () => {} })
     db.exec('PRAGMA foreign_keys=ON')
     await enableWal(db)
     await sides()
     await importCharts(db, directory)
-    return new ProfileDatabase(db)
+    lease?.check()
+    return new ProfileDatabase(db, lease)
   } catch (error) {
-    db.close()
+    try {
+      db?.close()
+    } finally {
+      lease?.close()
+    }
     throw error
   }
 }
 class ProfileDatabase {
   private charts: ChartStore
-  constructor(private db: Database) {
+  constructor(
+    private db: Database,
+    private lease?: ReturnType<typeof pinKnowledgeFile>
+  ) {
     this.charts = new ChartStore(db)
   }
   close() {
-    this.db.close()
+    try {
+      this.db.close()
+    } finally {
+      this.lease?.close()
+    }
+  }
+  withJournalSnapshot<T>(scope: string, consume: (bytes: Buffer | null) => T): T {
+    checkFormat(process.platform !== 'win32' || this.lease)
+    this.lease?.check()
+    this.db.exec('BEGIN IMMEDIATE')
+    try {
+      const row = this.run({ id: 0, op: 'read', family: 'journal', scope }).row
+      checkFormat(row)
+      this.lease?.check()
+      return consume(row.body ? Buffer.from(row.body) : null)
+    } finally {
+      this.db.exec('ROLLBACK')
+    }
   }
   private version({ family, scope }: Row) {
     return Number(

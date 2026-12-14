@@ -113,6 +113,7 @@ fn v1_upgrade_keeps_the_existing_scope_draft_and_confirmation() {
     let pending = review(&mut store, &user, "next");
     store.confirm(&user, &pending).unwrap();
     drop(store);
+    legacy_layout(&sql(&dir), 3);
     // Keep the original v1 tables and data, excluding the additive migration.
     sql(&dir)
         .execute_batch(

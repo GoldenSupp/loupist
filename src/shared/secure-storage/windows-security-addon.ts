@@ -7,7 +7,8 @@ import type * as WindowsSecurityModule from '@orca/windows-security'
 import { ORCAD_WINDOWS_SECURITY_FILENAME } from '../remote-runtime/orcad-distribution/orcad-windows-addon-names'
 import { isBunCompiledExecutable } from '../runtime/bun-compiled-executable'
 
-export type WindowsSecurityAddon = typeof WindowsSecurityModule
+export type WindowsSecurityAddon = Omit<typeof WindowsSecurityModule, 'pinPath'> &
+  Partial<Pick<typeof WindowsSecurityModule, 'pinPath'>>
 /** Raw staged `.node` binaries omit `index.js`'s `hasNativeExport` wrapper, and stale builds may lack newer exports. */
 export type RawWindowsSecurityBinding = Omit<
   WindowsSecurityAddon,
@@ -186,6 +187,12 @@ function prepare(raw: RawWindowsSecurityBinding): WindowsSecurity {
   return {
     userSid: raw.currentUserSid(),
     addon: {
+      pinPath: (path, directory, readOnly) => {
+        if (!raw.pinPath) {
+          throw new Error('Windows path protection unavailable')
+        }
+        return raw.pinPath(toNamespacedPath(path), directory, readOnly)
+      },
       getDaclAces: (path) => raw.getDaclAces(toNamespacedPath(path)),
       setDaclSddl: (path, sddl) => raw.setDaclSddl(toNamespacedPath(path), sddl),
       setDaclSddlAsync: (path, sddl) =>

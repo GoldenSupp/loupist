@@ -65,7 +65,8 @@ pub struct LocalIdentity {
     pub kind: LocalKind,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct LocalAsset {
     pub asset_id: String,
     pub recorded_us: i64,
@@ -73,7 +74,8 @@ pub struct LocalAsset {
     pub original: Original,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub enum AssetSubject {
     Registered(Asset),
     Local(LocalAsset),
@@ -132,7 +134,8 @@ impl AssetAlias {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AliasEntry {
     pub alias: AssetAlias,
     pub original: Original,

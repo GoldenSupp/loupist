@@ -1,0 +1,89 @@
+import { createHash } from 'node:crypto'
+import { lstat, readFile, realpath } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { KnowledgeFailure } from './knowledge-boundary'
+
+function unavailable(): never {
+  throw new KnowledgeFailure('unavailable')
+}
+
+export function binaryEnvelope(payload: Buffer) {
+  if (!payload.length || payload.length > 16 * 1024 * 1024) {
+    return unavailable()
+  }
+  const header = Buffer.alloc(40)
+  header.write('AIE1')
+  header.writeUInt32BE(payload.length, 4)
+  createHash('sha256').update(payload).digest().copy(header, 8)
+  const frames: Buffer[] = [header]
+  for (let offset = 0; offset < payload.length; offset += 65536) {
+    const sequence = Buffer.alloc(4)
+    sequence.writeUInt32BE(offset / 65536)
+    frames.push(sequence, payload.subarray(offset, offset + 65536))
+  }
+  return Buffer.concat(frames)
+}
+
+let loaded: { path: string; sha256: string; addon: unknown } | undefined
+export async function loadKnowledgeAddon(addonPath: string, addonSha256: string) {
+  const pin =
+    process.platform === 'win32' ? (await import('./knowledge-files')).pinKnowledgeFile : undefined
+  let moduleLease
+  let addon: unknown
+  try {
+    moduleLease = pin?.(addonPath, true)
+    const file = await lstat(addonPath, { bigint: true })
+    if (!file.isFile() || file.nlink !== 1n || (await realpath(addonPath)) !== addonPath) {
+      return unavailable()
+    }
+    const digest = createHash('sha256')
+      .update(await readFile(addonPath))
+      .digest('hex')
+    // Recheck identity after I/O, then keep cache validation and session open in the same turn.
+    const current = await lstat(addonPath, { bigint: true })
+    const load = createRequire(addonPath)
+    if (
+      digest !== addonSha256 ||
+      !current.isFile() ||
+      current.nlink !== 1n ||
+      current.dev !== file.dev ||
+      current.ino !== file.ino ||
+      current.ctimeNs !== file.ctimeNs ||
+      load.resolve(addonPath) !== addonPath
+    ) {
+      return unavailable()
+    }
+    // A cached module can outlive the file that supplied it. Upgrades require a fresh worker.
+    const cached = load.cache[addonPath]
+    if (loaded) {
+      if (
+        loaded.path !== addonPath ||
+        loaded.sha256 !== addonSha256 ||
+        cached?.exports !== loaded.addon
+      ) {
+        return unavailable()
+      }
+      addon = loaded.addon
+    } else {
+      if (cached) {
+        return unavailable()
+      }
+      addon = load(addonPath)
+      loaded = { path: addonPath, sha256: addonSha256, addon }
+    }
+  } catch {
+    return unavailable()
+  } finally {
+    moduleLease?.close()
+  }
+  if (!addon || typeof addon !== 'object' || !('knowledgeV1' in addon)) {
+    return unavailable()
+  }
+  const dispatch = typeof addon.knowledgeV1 === 'function' ? addon.knowledgeV1 : unavailable()
+  const binary =
+    'knowledgeBinaryV1' in addon && typeof addon.knowledgeBinaryV1 === 'function'
+      ? addon.knowledgeBinaryV1
+      : unavailable()
+
+  return { dispatch, binary, pin }
+}

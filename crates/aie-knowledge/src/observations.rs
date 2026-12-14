@@ -158,9 +158,20 @@ impl Store {
             }
             let recorded_us =
                 now_us()?.max(previous.map_or(0, |p| p.recorded_us.saturating_add(1)));
+            let mut trust = s.trust(&original.pin.object)?;
+            trust.include(&s.asset_trust(&record.measurement.asset_id)?);
+            if let Some(previous)=previous{
+                let prior=s.db.query_row(
+                    "SELECT origin_taint_json,authority_rank FROM observation
+                     WHERE scope=? AND stream=? AND revision=?",
+                    params![s.scope,stream,previous.revision],
+                    |r| Ok(crate::belief::Trust::stored(r.get::<_,Option<String>>(0)?.as_deref(),r.get(1)?))
+                )?;
+                trust.include(&prior);
+            }
             let changed = s.db.execute(
                 "INSERT INTO observation (scope,stream,revision,asset_id,recorded_us,witness,
-                 original,principal,request_digest) VALUES (?,?,?,?,?,?,?,?,?)
+                 original,principal,request_digest,origin_taint_json,authority_rank) VALUES (?,?,?,?,?,?,?,?,?,?,?)
                  ON CONFLICT(scope,witness) DO NOTHING",
                 params![
                     s.scope,
@@ -171,7 +182,9 @@ impl Store {
                     witness,
                     json(original)?,
                     s.principal,
-                    digest
+                    digest,
+                    json(&trust.origins)?,
+                    trust.rank as u8
                 ],
             )?;
             if changed != 1 {

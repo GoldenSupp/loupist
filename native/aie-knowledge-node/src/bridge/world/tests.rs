@@ -103,6 +103,7 @@ fn fixture() -> (Option<Session>, Context, Value) {
     let owner = Session {
         id: SESSION.into(),
         store,
+        pages: None,
         reviews: Default::default(),
     };
     (Some(owner), ctx, command)

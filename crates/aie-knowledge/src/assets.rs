@@ -276,6 +276,28 @@ impl Session<'_> {
         })
     }
 
+    pub(crate) fn asset_trust(&self, key: &str) -> Result<crate::belief::Trust> {
+        let asset = self.asset(key)?;
+        let mut trust = self.trust(&asset.original.pin.object)?;
+        match asset.identity.kind {
+            AssetKind::Issuer => (),
+            AssetKind::Listing { security_id, .. } => {
+                trust.include(&self.asset_trust(&security_id)?)
+            }
+            AssetKind::Security {
+                issuer_id,
+                underlying,
+                ..
+            } => {
+                trust.include(&self.asset_trust(&issuer_id)?);
+                if let Some(link) = underlying {
+                    trust.include(&self.asset_trust(&link.security_id)?);
+                }
+            }
+        }
+        Ok(trust)
+    }
+
     fn check_links(&self, kind: &AssetKind, depth: u8) -> Result<()> {
         let security = |key: &str| {
             if !matches!(

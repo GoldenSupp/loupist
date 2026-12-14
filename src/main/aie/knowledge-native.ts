@@ -1,6 +1,5 @@
-import { createHash, randomUUID } from 'node:crypto'
-import { lstat, readFile, realpath } from 'node:fs/promises'
-import { createRequire } from 'node:module'
+import { randomUUID } from 'node:crypto'
+import { binaryEnvelope, loadKnowledgeAddon } from './knowledge-addon'
 import { extname, isAbsolute } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { isMainThread } from 'node:worker_threads'
@@ -58,7 +57,6 @@ function decode(result: unknown): unknown {
 
 // Keep failed cleanup reachable even if the open reply was lost and no owner escaped.
 const pendingDisposals = new Set<() => void>()
-let loaded: { path: string; sha256: string; addon: unknown } | undefined
 
 // The owner supplies a protected canonical path, a trusted digest and a secured store path.
 export async function openKnowledgeNative(options: Options) {
@@ -71,65 +69,22 @@ export async function openKnowledgeNative(options: Options) {
   ) {
     return unavailable()
   }
-  let addon: unknown
-  try {
-    const file = await lstat(addonPath, { bigint: true })
-    if (!file.isFile() || file.nlink !== 1n || (await realpath(addonPath)) !== addonPath) {
-      return unavailable()
-    }
-    const digest = createHash('sha256')
-      .update(await readFile(addonPath))
-      .digest('hex')
-    // Recheck identity after I/O, then keep cache validation and session open in the same turn.
-    const current = await lstat(addonPath, { bigint: true })
-    const load = createRequire(addonPath)
-    if (
-      digest !== addonSha256 ||
-      !current.isFile() ||
-      current.nlink !== 1n ||
-      current.dev !== file.dev ||
-      current.ino !== file.ino ||
-      current.ctimeNs !== file.ctimeNs ||
-      load.resolve(addonPath) !== addonPath
-    ) {
-      return unavailable()
-    }
-    // A cached module can outlive the file that supplied it. Upgrades require a fresh worker.
-    const cached = load.cache[addonPath]
-    if (loaded) {
-      if (
-        loaded.path !== addonPath ||
-        loaded.sha256 !== addonSha256 ||
-        cached?.exports !== loaded.addon
-      ) {
-        return unavailable()
-      }
-      addon = loaded.addon
-    } else {
-      if (cached) {
-        return unavailable()
-      }
-      addon = load(addonPath)
-      loaded = { path: addonPath, sha256: addonSha256, addon }
-    }
-  } catch {
-    return unavailable()
-  }
-  if (!addon || typeof addon !== 'object' || !('knowledgeV1' in addon)) {
-    return unavailable()
-  }
-  const dispatch = typeof addon.knowledgeV1 === 'function' ? addon.knowledgeV1 : unavailable()
+  const { dispatch, binary, pin } = await loadKnowledgeAddon(addonPath, addonSha256)
   for (const retry of pendingDisposals) {
     retry()
   }
+  const lease = pin?.(storePath)
   const session = randomUUID()
   let state: 'active' | 'disposing' | 'closed' = 'active'
 
   function exchange(command: object, revoked?: Int32Array): unknown {
     try {
+      if (state === 'active') {
+        lease?.check()
+      }
       const bytes = JSON.stringify({ session, command })
       if (revoked && Buffer.byteLength(bytes) > 131072) {
-        return unavailable()
+        return decode(binary(binaryEnvelope(Buffer.from(bytes)), revoked))
       }
       return decode(revoked ? dispatch(bytes, revoked) : dispatch(bytes))
     } catch (error) {
@@ -137,6 +92,10 @@ export async function openKnowledgeNative(options: Options) {
         throw error
       }
       return unavailable()
+    } finally {
+      if (state === 'active') {
+        lease?.check()
+      }
     }
   }
 
@@ -158,6 +117,48 @@ export async function openKnowledgeNative(options: Options) {
     ) {
       return unavailable()
     }
+    if (command.op === 'world') {
+      const {
+        input: { head, nodes, edges, citations },
+        query
+      } = command
+      const slot = randomUUID()
+      const count = Math.max(nodes.length, edges.length, citations.length, query.seeds.length)
+      for (let offset = 0; offset < count; offset += 32) {
+        if (Atomics.load(revoked, 0) !== 0 || !isDeepStrictEqual(options.current(), actor)) {
+          return unavailable()
+        }
+        const end = offset + 32
+        const { op, ...request } = command
+        const index = offset / 32
+        const reply = exchange(
+          {
+            op: `${op}Page`,
+            slot,
+            index,
+            last: end >= count,
+            request: {
+              ...request,
+              input: {
+                head,
+                nodes: nodes.slice(offset, end),
+                edges: edges.slice(offset, end),
+                citations: citations.slice(offset, end)
+              },
+              query: { ...query, seeds: query.seeds.slice(offset, end) }
+            }
+          },
+          revoked
+        )
+        if (end >= count) {
+          return reply
+        }
+        if (reply !== index + 1) {
+          return unavailable()
+        }
+      }
+      return unavailable()
+    }
     return exchange(command, revoked)
   }
 
@@ -171,6 +172,7 @@ export async function openKnowledgeNative(options: Options) {
       return unavailable()
     }
     pendingDisposals.delete(close)
+    lease?.close()
     state = 'closed'
   }
 

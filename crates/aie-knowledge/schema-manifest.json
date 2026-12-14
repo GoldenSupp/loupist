@@ -1,0 +1,27 @@
+[
+  {
+    "version": 1,
+    "count": 18,
+    "digest": "2846bc12a96411bdd1512283a08bd576906c246a80d931c24474f83677f0348a"
+  },
+  {
+    "version": 2,
+    "count": 29,
+    "digest": "b9f7dc21d515d8c1810ee294aaeebae33c411b8c1c65fac22217b944289caec0"
+  },
+  {
+    "version": 3,
+    "count": 36,
+    "digest": "5f4cf744c50c7cd179193bc05acd0241be6da4e93acd6381060613de5f68ea6d"
+  },
+  {
+    "version": 4,
+    "count": 36,
+    "digest": "8fe3e49e2f640d0b90d39f415a2b8da9f5895550696f4d6ff8b955f615a5ec74"
+  },
+  {
+    "version": 5,
+    "count": 55,
+    "digest": "22a9079e48af8af77bec69cd960cc314afa267162fd258a57ab14c35718bee3e"
+  }
+]

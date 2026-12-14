@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::sync::atomic::AtomicI32;
 
 mod author;
+mod records;
 mod world;
 
 #[derive(Deserialize, PartialEq)]
@@ -149,7 +150,12 @@ enum Command {
     Release {
         slot: String,
     },
+    Records {
+        identity: Identity,
+        request: Box<records::Request>,
+    },
     Author(Box<author::Request>),
+    WorldPage(Box<world::Page>),
     World(Box<world::Request>),
     Count {},
     Close {},
@@ -158,6 +164,7 @@ enum Command {
 pub struct Session {
     id: String,
     store: Store,
+    pages: Option<world::Page>,
     reviews: HashMap<String, (Identity, Box<Review>)>,
 }
 
@@ -172,7 +179,11 @@ pub fn dispatch(
 ) -> Result<Value, Failure> {
     use Command::*;
     let Message { session, command } = msg;
-    if matches!(command, Author(_) | World(_)) != revoked.is_some() {
+    if matches!(
+        command,
+        Author(_) | World(_) | WorldPage(_) | Records { .. }
+    ) != revoked.is_some()
+    {
         return Err(Failure::Denied);
     }
     if let Open { path } = command {
@@ -182,6 +193,7 @@ pub fn dispatch(
         *owner = Some(Session {
             id: session,
             store: Store::open(path)?,
+            pages: None,
             reviews: HashMap::new(),
         });
         return Ok(json!(1));
@@ -258,7 +270,11 @@ pub fn dispatch(
             reviews.remove(&slot);
             Ok(Value::Null)
         }
+        Records { identity, request } => {
+            request.run(store, identity, revoked.ok_or(Failure::Denied)?)
+        }
         Author(request) => request.run(store, revoked.ok_or(Failure::Denied)?),
+        WorldPage(page) => page.push(&mut active.pages, store, revoked.ok_or(Failure::Denied)?),
         World(request) => request.run(store, revoked.ok_or(Failure::Denied)?),
         Count {} => Ok(json!(reviews.len())),
     }

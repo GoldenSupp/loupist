@@ -27,13 +27,15 @@ export async function desktopKnowledgeResources(state: typeof mainProcessState) 
   const archive = join(resources, 'app.asar')
   const addonPath = app.isPackaged
     ? join(resources, 'aie', 'knowledge.node')
-    : join(app.getAppPath(), '.cache', 'mac-local', 'native', 'knowledge.node')
+    : process.platform === 'win32'
+      ? join(app.getAppPath(), '.cache', 'knowledge', `win32-${process.arch}`, 'knowledge.node')
+      : join(app.getAppPath(), '.cache', 'mac-local', 'native', 'knowledge.node')
   const file = await lstat(addonPath)
   requireThat(
     (!app.isPackaged || app.getAppPath() === archive) &&
       file.isFile() &&
       file.nlink === 1 &&
-      (file.mode & 0o022) === 0 &&
+      (process.platform === 'win32' || (file.mode & 0o022) === 0) &&
       (await realpath(addonPath)) === addonPath,
     'unavailable'
   )

@@ -289,7 +289,7 @@ it('prevents non-read grants from using their action as a batch lookup mode', as
   ])
 })
 
-it('keeps an evicted decision newer than late lookups, atomic snapshots and the catalog after reopen', async () => {
+it('keeps an evicted decision newer than late lookups, atomic snapshots after reopen', async () => {
   const directory = await mkdtemp(join(root, 'fences-'))
   const worker = () => new Worker(join(root, 'worker.cjs'), { workerData: { directory } })
   const options = { worker, authorize: () => true, now: () => Date.UTC(2026, 11, 12, 9) }
@@ -320,7 +320,7 @@ it('keeps an evicted decision newer than late lookups, atomic snapshots and the 
     ok(JSON.parse(request.body).map(() => ({ warning: 'No identifier found.' })))
   expect(await cache.map(grant, [query, seed], 'refresh')).toMatchObject([
     { status: 'miss' },
-    { status: 'miss', lastKnown: { source: 'catalog', stale: true } }
+    { status: 'miss' }
   ])
   const fill = Array.from({ length: 256 }, (_, n): MappingQuery => ({
     kind: 'ticker',
@@ -344,14 +344,13 @@ it('keeps an evicted decision newer than late lookups, atomic snapshots and the 
   expect(await cache.lookup(grant, other)).toMatchObject({ status: 'pending' })
   expect(await cache.lookup(grant, seed, 'public')).toMatchObject({
     status: 'pending',
-    reason: 'offline',
-    lastKnown: { source: 'catalog', stale: true }
+    reason: 'offline'
   })
   expect(await cache.lookup({ ...grant, scope: 'b' }, seed)).toMatchObject({
-    evidence: { source: 'catalog', stale: false }
+    status: 'pending'
   })
   expect(await cache.lookup(grant, { ...seed, value: '005935' })).toMatchObject({
-    evidence: { source: 'catalog', stale: false }
+    status: 'pending'
   })
 })
 

@@ -111,7 +111,7 @@ function bind(
         builtin: async (request) => {
           const owner = desktop ? editor : reader
           requireThat(owner, 'approval_required')
-          return research.run(owner, request)
+          return research.run(owner, request, undefined, desktop)
         }
       })
     }

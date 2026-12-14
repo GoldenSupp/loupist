@@ -137,3 +137,14 @@ export declare function hasNativeExport(name: string): boolean
 
 /** True on builds whose isolated spawn requests job breakaway; older binaries lack the export. */
 export declare function isolatedSpawnBreaksAwayFromJob(): boolean
+
+export declare function pinPath(
+  path: string,
+  directory: boolean,
+  readOnly: boolean
+): {
+  owner: string
+  ino: bigint
+  dacl: WindowsDacl | null
+  close(): void
+} | null

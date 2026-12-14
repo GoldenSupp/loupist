@@ -63,6 +63,23 @@ impl Store {
         selection: Selection,
         live: impl Fn() -> bool,
     ) -> Result<Pin> {
+        self.capture_author_source(ctx, expected, object, (source, false), selection, live)
+    }
+
+    pub fn capture_author_source(
+        &mut self,
+        ctx: &Context,
+        expected: (i64, i64),
+        object: ObjectRef,
+        (source, restricted): (&str, bool),
+        selection: Selection,
+        live: impl Fn() -> bool,
+    ) -> Result<Pin> {
+        let trust = if restricted {
+            crate::belief::Trust::restricted()
+        } else {
+            crate::belief::Trust::paste()
+        };
         let route = object.author_route(selection)?;
         if source.len() > MAX_SOURCE {
             return Err(Error::Invalid);
@@ -89,9 +106,9 @@ impl Store {
                     params![s.scope, route, ctx.viewer_id, s.epoch],
                 )?;
                 if s.db.execute(
-                    "INSERT INTO passage (object_key,digest,payload) VALUES (?,?,?)
+                    "INSERT INTO passage (object_key,digest,payload,origin_taint_json) VALUES (?,?,?,?)
                      ON CONFLICT(object_key) DO NOTHING",
-                    params![key, hash, source.as_bytes()],
+                    params![key, hash, source.as_bytes(), crate::json(&trust.origins)?],
                 )? != 1 {
                     return Err(Error::Unavailable);
                 }
@@ -99,6 +116,9 @@ impl Store {
                     "INSERT INTO acquisition (scope,route,viewer,epoch,object_key) VALUES (?,?,?,1,?)",
                     params![s.scope, route, ctx.viewer_id, key],
                 )?;
+            }
+            if restricted && !s.trust(&object)?.origins.contains(&crate::belief::TaintClass::CustomConnection) {
+                return Err(Error::Denied);
             }
             let (binding, grant_epoch) = s.route(&route, &object.source_id)?;
             let pin = Pin {
@@ -110,7 +130,7 @@ impl Store {
         })
     }
 
-    fn author_transaction<T>(
+    pub(crate) fn author_transaction<T>(
         &mut self,
         ctx: &Context,
         expected: Option<(i64, i64)>,
@@ -150,7 +170,7 @@ impl Store {
 }
 
 impl Session<'_> {
-    fn verify_author_pin(&self, pin: &Pin) -> Result<()> {
+    pub(crate) fn verify_author_pin(&self, pin: &Pin) -> Result<()> {
         let original: bool = self.db.query_row(
             "SELECT EXISTS(SELECT 1 FROM binding b WHERE scope=? AND route=? AND generation=1 AND source=?
              AND (SELECT count(*) FROM route_access a WHERE a.scope=b.scope AND a.route=b.route)=1

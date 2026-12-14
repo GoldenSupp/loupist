@@ -20,7 +20,7 @@ pub struct ObjectRef {
 }
 
 impl ObjectRef {
-    fn key(&self, host: &str) -> Result<String> {
+    pub(crate) fn key(&self, host: &str) -> Result<String> {
         for part in [
             host,
             &self.source_id,
@@ -123,15 +123,46 @@ impl Store {
         bytes: &[u8],
         selection: Selection,
     ) -> Result<Pin> {
+        self.capture_with_trust(
+            ctx,
+            route,
+            object,
+            bytes,
+            selection,
+            crate::belief::Trust::restricted(),
+        )
+    }
+
+    pub fn capture_with_trust(
+        &mut self,
+        ctx: &Context,
+        route: &str,
+        object: ObjectRef,
+        bytes: &[u8],
+        selection: Selection,
+        trust: crate::belief::Trust,
+    ) -> Result<Pin> {
+        if trust.origins.is_empty()
+            || (trust
+                .origins
+                .contains(&crate::belief::TaintClass::CustomConnection)
+                && matches!(
+                    trust.rank,
+                    crate::belief::AuthorityTier::OfficialFiling
+                        | crate::belief::AuthorityTier::SecondaryWeb
+                ))
+        {
+            return Err(Error::Invalid);
+        }
         self.transaction(ctx, Immediate, |s| {
             let key = object.key(&ctx.scope.host_id)?;
             let (binding, grant_epoch) = s.route(route, &object.source_id)?;
             let selected_digest = digest(selection.select(bytes)?.as_bytes());
             let hash = digest(bytes);
             s.db.execute(
-                "INSERT INTO passage (object_key,digest,payload) VALUES (?,?,?)
+                "INSERT INTO passage (object_key,digest,payload,origin_taint_json,authority_rank) VALUES (?,?,?,?,?)
                  ON CONFLICT(object_key) DO NOTHING",
-                params![key, hash, bytes],
+                params![key, hash, bytes, json(&trust.origins)?, trust.rank as u8],
             )?;
             let (prior, gone): (String, bool) = s.db.query_row(
                 "SELECT digest, payload IS NULL FROM passage WHERE object_key=?",
@@ -141,7 +172,7 @@ impl Store {
             if gone {
                 return Err(Error::Unavailable);
             }
-            if prior != hash {
+            if prior != hash || s.trust(&object)? != trust {
                 return Err(Error::Divergent);
             }
             s.db.execute(
@@ -266,5 +297,20 @@ impl Session<'_> {
             self.resolve(pin)?;
         }
         Ok(())
+    }
+}
+
+impl Session<'_> {
+    pub(crate) fn trust(&self, object: &ObjectRef) -> Result<crate::belief::Trust> {
+        Ok(self.db.query_row(
+            "SELECT origin_taint_json,authority_rank FROM passage WHERE object_key=?",
+            [object.key(&self.ctx.scope.host_id)?],
+            |r| {
+                Ok(crate::belief::Trust::stored(
+                    r.get::<_, Option<String>>(0)?.as_deref(),
+                    r.get(1)?,
+                ))
+            },
+        )?)
     }
 }
