@@ -321,12 +321,7 @@ export function ChartSurface({
                   .join(' · ') ||
                 t('investment.chart.bars', '{{total}} bars', { total: bars.length })}
         </span>
-        <span className="shrink-0">
-          {t('investment.chart.credit', 'KLineChart')} ·{' '}
-          <a href="https://www.tradingview.com" target="_blank" rel="noreferrer">
-            {t('investment.chart.tradingView', 'TradingView')}
-          </a>
-        </span>
+        <span className="shrink-0">{t('investment.chart.credit', 'KLineChart')}</span>
       </div>
       {snapshot && (
         <ChartCitation

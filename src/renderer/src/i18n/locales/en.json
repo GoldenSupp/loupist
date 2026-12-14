@@ -382,7 +382,6 @@
       "version": "{{total}} bars · Data v{{version}} · UTC",
       "bars": "{{total}} bars",
       "credit": "KLineChart",
-      "tradingView": "TradingView",
       "pan": "Pan and zoom",
       "select": "Select range",
       "trend": "Trendline",

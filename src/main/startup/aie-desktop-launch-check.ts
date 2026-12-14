@@ -10,9 +10,9 @@ if (macLocalBuild) {
 } else {
   assertAieNativeLaunch()
 }
-if (!app.isPackaged || process.env.ORCA_BACKGROUND_LAUNCH === '1') {
+if (macLocalBuild || !app.isPackaged || process.env.ORCA_BACKGROUND_LAUNCH === '1') {
   withholdSafeStorage('Isolated Loupist development')
-  if (process.platform === 'darwin') {
+  if (!macLocalBuild && process.platform === 'darwin') {
     app.commandLine.appendSwitch('use-mock-keychain')
   }
 }

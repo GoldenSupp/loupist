@@ -65,12 +65,10 @@ async function prepareDesktop(): Promise<void> {
     'disable-background-networking',
     'disable-component-update',
     'disable-sync',
-    'no-first-run'
+    'no-first-run',
+    'use-mock-keychain'
   ]) {
     app.commandLine.appendSwitch(flag)
-  }
-  if (background) {
-    app.commandLine.appendSwitch('use-mock-keychain')
   }
   await checkMacLocalBundle(app)
   checkMacLocalProfile(app)

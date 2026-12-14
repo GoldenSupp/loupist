@@ -5,35 +5,31 @@ import { LanguagePickerDialog } from '@/components/languages/LanguagePickerDialo
 import { currentFocusTarget, firstConnected } from '@/components/languages/focus-return'
 import type { OnboardingLanguageOffer } from './use-onboarding-language-offer'
 
-/**
- * Header language control: always the English "Language" escape hatch; with an offer it also
- * names the offered language in its own script, e.g. "Language · italiano".
- */
 export function OnboardingLanguageSwitcherButton({
   offer,
+  label,
   onOpen,
   buttonRef,
   muted
 }: {
+  label?: string
   offer: OnboardingLanguageOffer | null
   onOpen: () => void
   buttonRef?: React.Ref<HTMLButtonElement>
   muted?: boolean
 }): React.JSX.Element {
   return (
-    // Why English literal: the escape hatch for anyone who can't read the current UI.
     <Button
       ref={buttonRef}
       variant={muted ? 'ghost-muted' : 'ghost'}
       size="sm"
-      lang="en"
       onClick={onOpen}
       className={muted ? '-mr-2.5' : undefined}
     >
       <Languages />
       {/* Why a span: Button is flex with a gap, which would split the label's text runs. */}
       <span>
-        Language
+        {label ?? <span lang="en">Language</span>}
         {offer ? (
           <>
             {' · '}
@@ -47,10 +43,12 @@ export function OnboardingLanguageSwitcherButton({
 
 export function OnboardingLanguageSwitcher({
   offer,
+  label,
   open,
   onOpenChange,
   muted
 }: {
+  label?: string
   offer: OnboardingLanguageOffer | null
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -61,6 +59,7 @@ export function OnboardingLanguageSwitcher({
   return (
     <>
       <OnboardingLanguageSwitcherButton
+        label={label}
         offer={offer}
         buttonRef={languageButton}
         muted={muted}

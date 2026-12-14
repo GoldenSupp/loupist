@@ -185,6 +185,7 @@ export function LoupistWelcomeFlow({
               <span>{product.name}</span>
             </div>
             <OnboardingLanguageSwitcher
+              label={t('settings.appearance.language.title', 'Language')}
               offer={languageOffer}
               open={languagePickerOpen}
               onOpenChange={setLanguagePickerOpen}

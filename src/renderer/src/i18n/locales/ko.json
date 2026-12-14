@@ -1,5 +1,8 @@
 {
   "investment": {
+    "chart": {
+      "openFailed": "리서치 작업 공간을 열 수 없습니다. 다시 시도해 주세요."
+    },
     "version": "v{{number}}",
     "setup": "투자 구성",
     "watch": "관심 자산",
@@ -28937,6 +28940,21 @@
     "remoteUpdateBusy": "이 서버는 이미 업데이트 중입니다. 끝난 뒤 다시 확인하세요."
   },
   "onboarding": {
+    "welcome": {
+      "eyebrow": "로컬 작업 공간 · 내 리서치",
+      "subtitle": "계정이나 Git, 증권사 연동 없이 이 컴퓨터에서 차트, 근거 그래프, 포트폴리오를 살펴보세요.",
+      "appearance": "테마",
+      "themeDark": "다크 모드",
+      "themeLight": "라이트 모드",
+      "systemTheme": "시스템 설정 따르기",
+      "agents": "이 컴퓨터에서 찾은 에이전트",
+      "scanning": "확인 중…",
+      "noAgents": "에이전트 없이도 시작할 수 있습니다. 설정에서 언제든지 Codex, Claude, Gemini, Grok 또는 Pi를 연결하세요.",
+      "optional": "선택 사항",
+      "exploreSample": "예제 둘러보기",
+      "openCsv": "CSV 파일 열기",
+      "startBlank": "빈 작업 공간으로 시작"
+    },
     "language": {
       "back": "언어",
       "requestPrompt": "Orca에서 어떤 언어를 지원하면 좋을까요?",
