@@ -1,3 +1,4 @@
+use crate::world::retrieval::{Cache, Request};
 use crate::{belief::Trust, digest, json, scope::Session, Context, Error, Pin, Result, Store};
 use rusqlite::{params, OptionalExtension};
 use serde::Deserialize;
@@ -11,6 +12,11 @@ use serde_json::{json, Value};
     deny_unknown_fields
 )]
 pub enum Operation {
+    Manifest {},
+    Query {
+        request: Request,
+        desktop: bool,
+    },
     Structured {
         generation: i64,
         input: StructuredInput,
@@ -66,7 +72,7 @@ fn field<'a>(value: &'a Value, key: &str) -> Result<&'a str> {
         .ok_or(Error::Invalid)
 }
 
-fn parse_pin(raw: &Value) -> Result<Pin> {
+pub(crate) fn parse_pin(raw: &Value) -> Result<Pin> {
     let mut value = raw.clone();
     let epoch = field(raw, "grantEpoch")?
         .parse::<i64>()
@@ -95,9 +101,12 @@ impl Store {
         {
             return Err(Error::Invalid);
         }
-        self.author_transaction(ctx, Some(head), &live, |s, _| {
-            transact(s, head, d, &view, operation, &live)
-        })
+        let mut cache = std::mem::take(&mut self.retrieval);
+        let result = self.author_transaction(ctx, Some(head), &live, |s, _| {
+            transact(s, head, d, &view, operation, &live, &mut cache)
+        });
+        self.retrieval = cache;
+        result
     }
 }
 
@@ -108,6 +117,7 @@ fn transact(
     view: &str,
     operation: Operation,
     live: &impl Fn() -> bool,
+    cache: &mut Cache,
 ) -> Result<Value> {
     let ctx = s.ctx;
     let db = s.db;
@@ -148,16 +158,28 @@ fn transact(
             (0, 0)
         } else if matches!(
             operation,
-            Operation::Page {
-                after: 0,
-                generation: None
-            }
+            Operation::Manifest {}
+                | Operation::Page {
+                    after: 0,
+                    generation: None
+                }
         ) {
             return Ok(Value::Null);
         } else {
             return Err(Error::HeadConflict);
         };
     match operation {
+        Operation::Manifest {} => {
+            let digest: String = db.query_row(
+                "SELECT source_digest FROM journal_import WHERE destination=?",
+                [d],
+                |r| r.get(0),
+            )?;
+            return Ok(json!(digest));
+        }
+        Operation::Query { request, desktop } if view == "world" => {
+            return cache.query(s, d, (head, seq, generation), desktop, request, live);
+        }
         Operation::Page {
             after,
             generation: expected,
@@ -492,6 +514,23 @@ fn append(
     Ok(())
 }
 
+pub(crate) fn numeric(value: &Value) -> Result<String> {
+    let raw = field(value, "value")?;
+    let magnitude = raw.trim_start_matches('-').trim_start_matches('0');
+    let magnitude = if magnitude.contains('.') {
+        magnitude.trim_end_matches('0').trim_end_matches('.')
+    } else {
+        magnitude
+    };
+    Ok(if magnitude.is_empty() {
+        "0".into()
+    } else if raw.starts_with('-') {
+        format!("-{magnitude}")
+    } else {
+        magnitude.into()
+    })
+}
+
 fn conflicts(
     s: &Session<'_>,
     d: &str,
@@ -500,22 +539,6 @@ fn conflicts(
 ) -> Result<Vec<Option<crate::belief::Basis>>> {
     use crate::belief::{evaluate, Regime, Witness};
     use std::collections::HashMap;
-    fn numeric(value: &Value) -> Result<String> {
-        let raw = field(value, "value")?;
-        let magnitude = raw.trim_start_matches('-').trim_start_matches('0');
-        let magnitude = if magnitude.contains('.') {
-            magnitude.trim_end_matches('0').trim_end_matches('.')
-        } else {
-            magnitude
-        };
-        Ok(if magnitude.is_empty() {
-            "0".into()
-        } else if raw.starts_with('-') {
-            format!("-{magnitude}")
-        } else {
-            magnitude.into()
-        })
-    }
     let mut values: HashMap<String, HashMap<String, Trust>> = HashMap::new();
     let mut insert = |key: String, amount: String, prior: Trust| {
         let current = values

@@ -319,7 +319,7 @@ fn structured_approval_binds_input_rank_and_generation_and_rolls_back_every_pin(
     let preview = run(&mut store, prepare(40, None)).unwrap();
     assert_eq!(preview["conflicts"], json!(["contested", "contested"]));
     let approve = |rank, last: &str| {
-        let change = |n: &str, value: &str| json!({"object":{"sourceId":n.repeat(64),"objectId":n.repeat(64),"revision":n.repeat(64),"representation":"text"},"author":"user","edit":{"requestId":n,"op":"save","reviewed":true,"available":true,"source":value,"start":0,"end":1,"from":"GOOG","title":"2024 · revenue","to":format!("{value} USD"),"relation":"revenue"}});
+        let change = |n: &str, value: &str| json!({"object":{"sourceId":n.repeat(64),"objectId":n.repeat(64),"revision":n.repeat(64),"representation":"text"},"author":"user","recordedAt":"2025-01-01T00:00:00Z","edit":{"requestId":n,"op":"save","reviewed":true,"available":true,"source":value,"start":0,"end":1,"from":"GOOG","title":"2024 · revenue","to":format!("{value} USD"),"relation":"revenue"}});
         prepare(
             rank,
             Some(Approval {
@@ -336,9 +336,165 @@ fn structured_approval_binds_input_rank_and_generation_and_rolls_back_every_pin(
     assert_eq!(counts(&dir), [0; 4]);
     assert_eq!(run(&mut store, approve(40, "2")).unwrap(), 2);
     assert_eq!(run(&mut store, approve(40, "2")), Err(Error::HeadConflict));
+    let query = |desktop, request| Operation::Query {
+        desktop,
+        request: serde_json::from_value(request).unwrap(),
+    };
+    let graph = json!({"mode":"neighborhood"});
+    let page = run(&mut store, query(true, graph.clone())).unwrap();
+    assert_eq!(page["entityCount"], 1);
+    assert_eq!(page["nodes"][0]["contestedCount"], 2);
+    assert_eq!(page["nodes"][0]["authorityRanks"], json!([40]));
+    assert_eq!(
+        page["nodes"][0]["originTaintJson"],
+        json!(["custom_connection"])
+    );
+    let early = run(
+        &mut store,
+        query(
+            true,
+            json!({"mode":"neighborhood","validAt":"2024-12-30T00:00:00Z"}),
+        ),
+    )
+    .unwrap();
+    assert_eq!(early["entityCount"], 0);
+    let shell = run(&mut store, query(false, graph)).unwrap();
+    assert_eq!(shell["restrictedRefs"].as_array().unwrap().len(), 2);
+    assert_eq!(shell["entityCount"], 0);
+    assert!(!shell.to_string().contains("GOOG"));
+    assert_eq!(
+        run(
+            &mut store,
+            query(false, json!({"mode":"search","query":"GOOG"}))
+        )
+        .unwrap()["hits"],
+        json!([])
+    );
     let db = Connection::open(dir.path().join("author.db")).unwrap();
     for table in ["passage", "world_revision", "world_edge"] {
         let count:i64=db.query_row(&format!("SELECT count(*) FROM {table} WHERE authority_rank=40 AND origin_taint_json='[\"custom_connection\"]'"),[],|r|r.get(0)).unwrap();
         assert_eq!(count, 2);
     }
+}
+
+#[test]
+fn hidden_hubs_revocation_and_recorded_cuts_are_isolated_on_a_warm_handle() {
+    use crate::journal::{Journal, Operation};
+    use serde_json::json;
+    let (dir, mut store, ctx) = fixture();
+    let run = |store: &mut Store, operation| {
+        store.journal(
+            &ctx,
+            (1, 1),
+            Journal {
+                view: "world".into(),
+                destination: "a".repeat(64),
+                operation,
+            },
+            || true,
+        )
+    };
+    run(
+        &mut store,
+        Operation::Import {
+            source: String::new(),
+            digest: digest(b""),
+        },
+    )
+    .unwrap();
+    let append = |store: &mut Store,
+                  n: u32,
+                  restricted: bool,
+                  from: &str,
+                  to: &str,
+                  prev: Option<String>| {
+        let id = format!("{n:064x}");
+        let object = ObjectRef {
+            source_id: id.clone(),
+            object_id: id.clone(),
+            revision: id.clone(),
+            representation: "text".into(),
+        };
+        let source = "Café 증권";
+        let pin = store
+            .capture_author_source(
+                &ctx,
+                (1, 1),
+                object,
+                (source, restricted),
+                Selection {
+                    start: 0,
+                    end: source.len() as u32,
+                },
+                || true,
+            )
+            .unwrap();
+        let mut value = json!(pin);
+        value["grantEpoch"] = json!("1");
+        let change = json!({"pin":value,"recordedAt":format!("2026-01-{n:02}T00:00:00Z"),"author":"user","edit":{"op":"save","requestId":id,"reviewed":true,"available":true,"source":source,"title":"bank","from":from,"to":to,"relation":"funds","previousRevisionId":prev}});
+        let generation = i64::from(n) * 2;
+        run(
+            store,
+            Operation::Reserve {
+                generation: generation - 1,
+                request_id: id.clone(),
+                fingerprint: id.clone(),
+            },
+        )
+        .unwrap();
+        run(
+            store,
+            Operation::Append {
+                generation,
+                change,
+                fingerprint: id,
+            },
+        )
+        .unwrap();
+        pin
+    };
+    let query = |store: &mut Store, desktop, request| {
+        run(
+            store,
+            Operation::Query {
+                desktop,
+                request: serde_json::from_value(request).unwrap(),
+            },
+        )
+        .unwrap()
+    };
+    let search = json!({"mode":"search","query":"cafe"});
+    append(&mut store, 1, false, "a", "b", None);
+    let baseline = query(&mut store, false, search.clone());
+    for n in 2..=6 {
+        append(&mut store, n, true, "a", &format!("hidden{n}"), None);
+    }
+    let hidden = query(&mut store, false, search.clone());
+    for field in ["hits", "nodes", "edges", "entityCount"] {
+        assert_eq!(baseline[field], hidden[field]);
+    }
+    assert_eq!(query(&mut store, true, search.clone())["entityCount"], 7);
+    let pin = append(&mut store, 7, false, "a", "c", Some(format!("{:064x}", 1)));
+    assert_eq!(
+        query(&mut store, false, search.clone())["hits"][0]["to"],
+        "c"
+    );
+    let past = json!({"mode":"search","query":"cafe","asOf":"2026-01-06T23:59:59Z"});
+    assert_eq!(query(&mut store, false, past.clone())["hits"][0]["to"], "b");
+    store
+        .set_route_access(&ctx, &pin.route_id, &pin.object.source_id, false)
+        .unwrap();
+    assert_eq!(query(&mut store, false, search)["entityCount"], 0);
+    let db = Connection::open(dir.path().join("author.db")).unwrap();
+    db.execute("UPDATE route_access SET enabled=0", []).unwrap();
+    assert_eq!(query(&mut store, false, past)["entityCount"], 0);
+    assert_eq!(
+        db.query_row(
+            "SELECT count(*) FROM main.sqlite_schema WHERE name LIKE 'recall%'",
+            [],
+            |r| r.get::<_, i64>(0)
+        )
+        .unwrap(),
+        0
+    );
 }

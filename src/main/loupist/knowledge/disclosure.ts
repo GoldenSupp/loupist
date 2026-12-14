@@ -1,3 +1,4 @@
+import type { WorldPage } from '../../../shared/loupist/world-query'
 import type { WorldRevision } from '../../../shared/world-editor'
 
 export function restricted(origins: readonly string[] | undefined) {
@@ -41,4 +42,46 @@ export function discloseProjection(
   return projectionAllowed(origins)
     ? { revision, data: fence(JSON.stringify(projection)) }
     : { revision, restricted: true }
+}
+
+export function discloseWorldPage(page: WorldPage, desktop: boolean) {
+  if (desktop) {
+    return page
+  }
+  const {
+    cursor,
+    generation,
+    entityCount,
+    collapsed,
+    truncated,
+    restrictedRefs,
+    nodes,
+    edges,
+    sharedNeighbors,
+    sharedRelations,
+    alignedMetrics
+  } = page
+  const hits = page.hits.map((hit) => {
+    const { revisionId, recordedAt } = hit
+    return restricted(hit.originTaintJson)
+      ? { revisionId, recordedAt }
+      : { revisionId, recordedAt, data: fence(JSON.stringify(hit)) }
+  })
+  const safe = [...nodes, ...edges, ...page.hits].every((row) => !restricted(row.originTaintJson))
+  return {
+    cursor,
+    generation,
+    entityCount,
+    collapsed,
+    truncated,
+    restrictedRefs,
+    hits,
+    ...(safe
+      ? {
+          data: fence(
+            JSON.stringify({ nodes, edges, sharedNeighbors, sharedRelations, alignedMetrics })
+          )
+        }
+      : { restricted: true })
+  }
 }

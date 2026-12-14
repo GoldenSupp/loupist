@@ -120,6 +120,20 @@ function handler(path: string[]): CommandHandler {
           ...params,
           ...args,
           ...(action === 'ingest' ? { input } : {}),
+          ...(action === 'world' && ['graph', 'paths', 'compare', 'search'].includes(verb)
+            ? {
+                mode: flag('mode'),
+                from: flag('from'),
+                to: flag('to'),
+                communityId: flag('community'),
+                asOf: flag('as-of'),
+                validAt: flag('valid-at'),
+                limit: num('limit'),
+                cursor: num('cursor'),
+                generation: num('generation'),
+                hops: num('hops')
+              }
+            : {}),
           ...(verb
             ? { verb, input, expectedRevision: num('expected-revision') }
             : flags.has('cursor')

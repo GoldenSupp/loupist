@@ -1,6 +1,8 @@
 //! Explicit, principal-specific World publications. No discovery, persistence or background work.
 //! Only the trusted host may enroll facts and attest to their complete dependencies.
 
+pub mod retrieval;
+
 use crate::{
     id, records::text, Context, Document, Error, Pin, Result, Scope, Settings, State, Store,
 };

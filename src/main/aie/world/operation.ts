@@ -1,3 +1,4 @@
+import type { WorldPage, WorldQuery } from '../../../shared/loupist/world-query'
 import type { StructuredInput, ImportPreview } from '../../../shared/loupist/import'
 import type { Change } from './history'
 import type { WorldEdit, WorldRevision } from '../../../shared/world-editor'
@@ -9,6 +10,8 @@ import type { Review } from './proposal'
 import { execute } from './journal'
 
 export type JournalOperation =
+  | { kind: 'manifest' }
+  | { kind: 'query'; request: WorldQuery; desktop: boolean }
   | {
       kind: 'structured'
       generation: number
@@ -50,6 +53,7 @@ export type AuthorNativeCommand = { op: 'author'; version: 1; identity: Identity
 export type AuthorCommand = { scope: GraphDestination } & (
   | {
       purpose: 'editor' | 'graph'
+      retrieval?: { request: WorldQuery; desktop: boolean }
       structured?: { input: StructuredInput; review?: string }
       edit?: WorldEdit
       review?: Review
@@ -58,6 +62,7 @@ export type AuthorCommand = { scope: GraphDestination } & (
   | { purpose: 'processing'; edit?: never; command: ProcessingCommand }
 )
 export type AuthorResult = {
+  page?: WorldPage
   preview?: ImportPreview
   origins?: Record<string, string[]>
   processing?: ProcessingSnapshot

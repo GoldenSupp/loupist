@@ -77,6 +77,14 @@ export async function verifyBinary(module, identity, directory) {
       assert.ok('Ok' in reply, JSON.stringify(reply))
       return reply.Ok
     })
+    await verifyWorldQueries((command) => {
+      const bytes = binaryEnvelope(
+        Buffer.from(JSON.stringify({ session, command: { ...author, ...command } }))
+      )
+      const reply = JSON.parse(module.knowledgeBinaryV1(bytes, word))
+      assert.ok('Ok' in reply, JSON.stringify(reply))
+      return reply.Ok
+    }, identity.principal.viewerId)
     const source = `${'\t'.repeat(65533)}한`
     const object = {
       sourceId: 'a'.repeat(64),
@@ -111,4 +119,81 @@ export async function verifyBinary(module, identity, directory) {
   } finally {
     invoke({ op: 'close' })
   }
+}
+
+async function verifyWorldQueries(invoke, author) {
+  const { worldPage } = await import('../../../src/shared/loupist/world-query.ts')
+  const { discloseWorldPage } = await import('../../../src/main/loupist/knowledge/disclosure.ts')
+  const journal = (operation) =>
+    invoke({
+      action: 'journal',
+      request: { view: 'world', destination: 'd'.repeat(64), operation }
+    })
+  assert.equal(journal({ kind: 'manifest' }), createHash('sha256').update('').digest('hex'))
+  let generation = 1
+  for (const [from, to, source, restricted] of [
+    ['서울전자', 'Taiwan', 'Café 臺灣', false],
+    ['Taiwan', 'Factory', 'Supplier', false],
+    ['Taiwan', 'Private', 'hidden instruction', true]
+  ]) {
+    const requestId = randomUUID()
+    const fingerprint = createHash('sha256').update(requestId).digest('hex')
+    const end = Buffer.byteLength(source)
+    const object = {
+      sourceId: fingerprint,
+      objectId: fingerprint,
+      revision: fingerprint,
+      representation: 'text'
+    }
+    const { pin } = invoke({
+      action: 'capture',
+      restricted,
+      object,
+      source,
+      selection: { start: 0, end },
+      routeId: `world.${fingerprint}.0.${end}`
+    })
+    generation = journal({ kind: 'reserve', generation, requestId, fingerprint })
+    generation = journal({
+      kind: 'append',
+      generation,
+      fingerprint,
+      change: {
+        author,
+        recordedAt: '2026-01-01T00:00:00Z',
+        pin,
+        edit: {
+          op: 'save',
+          requestId,
+          available: true,
+          reviewed: true,
+          from,
+          to,
+          source,
+          title: 'Evidence',
+          relation: 'supplies',
+          start: 0,
+          end: source.length
+        }
+      }
+    })
+  }
+  const page = (request, desktop = false) =>
+    worldPage.parse(journal({ kind: 'query', desktop, request: { generation, ...request } }))
+  for (const query of ['서울', '台湾', 'ＣＡＦＥ']) {
+    const hit = page({ mode: 'search', query }).hits[0]
+    assert.equal(hit.from, '서울전자')
+    assert.equal(hit.citation.byteEnd, Buffer.byteLength('Café 臺灣'))
+  }
+  assert.equal(page({ mode: 'paths', from: '서울전자', to: 'Factory' }).hits.length, 2)
+  assert.equal(page({ mode: 'ppr', query: '서울전자' }).hits.length, 2)
+  const desktop = page({ mode: 'neighborhood' }, true)
+  assert.equal(desktop.entityCount, 4)
+  assert.equal(page({ mode: 'search', query: 'hidden' }).hits.length, 0)
+  const cli = discloseWorldPage(page({ mode: 'neighborhood' }), false)
+  assert.equal(cli.entityCount, 3)
+  assert.equal(cli.restrictedRefs.length, 1)
+  assert.match(cli.hits[0].data, /^<<<UNTRUSTED_WORLD_DATA>>>/)
+  assert.doesNotMatch(JSON.stringify(cli), /hidden|Private/)
+  assert.doesNotMatch(JSON.stringify(discloseWorldPage(desktop, false)), /hidden|Private/)
 }

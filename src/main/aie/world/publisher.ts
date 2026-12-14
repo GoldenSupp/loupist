@@ -39,6 +39,9 @@ export function invalidateWorldConfiguration(heads: Set<string>) {
 
 export async function authorized(context: WorldContext, input: AuthorCommand, signal: AbortSignal) {
   const { identity, scope, profileId, client, check } = context
+  if (input.purpose === 'graph' && input.retrieval) {
+    signal = AbortSignal.any([signal, visibility[scope.view].signal, configuration.signal])
+  }
   const value = freeze(structuredClone(input))
   const writing = value.purpose === 'editor' && (!!value.edit || !!value.structured?.review)
   const current = () => {

@@ -77,13 +77,13 @@ export async function openKnowledgeNative(options: Options) {
   const session = randomUUID()
   let state: 'active' | 'disposing' | 'closed' = 'active'
 
-  function exchange(command: object, revoked?: Int32Array): unknown {
+  function exchange(command: object, revoked?: Int32Array, framed = false): unknown {
     try {
       if (state === 'active') {
         lease?.check()
       }
       const bytes = JSON.stringify({ session, command })
-      if (revoked && Buffer.byteLength(bytes) > 131072) {
+      if (revoked && (framed || Buffer.byteLength(bytes) > 131072)) {
         return decode(binary(binaryEnvelope(Buffer.from(bytes)), revoked))
       }
       return decode(revoked ? dispatch(bytes, revoked) : dispatch(bytes))
@@ -159,7 +159,7 @@ export async function openKnowledgeNative(options: Options) {
       }
       return unavailable()
     }
-    return exchange(command, revoked)
+    return exchange(command, revoked, command.action === 'journal')
   }
 
   function close() {

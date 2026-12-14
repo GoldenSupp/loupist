@@ -41,17 +41,30 @@ function command(
     )
   }
 }
+const worldPageFlags = ['cursor', 'limit', 'generation', 'as-of', 'valid-at']
+const worldGraphFlags = ['from', 'to', 'hops', 'community', ...worldPageFlags]
+
 function engine(view: string, verbs: string[]) {
+  const flags: Record<string, string[]> = {
+    graph: ['mode', 'query', ...worldGraphFlags],
+    search: worldPageFlags,
+    paths: worldGraphFlags,
+    compare: worldGraphFlags,
+    configure: ['agent', 'model'],
+    propose: ['expected-revision'],
+    withdraw: ['expected-revision'],
+    apply: ['expected-revision']
+  }
   return verbs.flatMap((verb) =>
     [`knowledge ${view}`, view].map((prefix) =>
       command(
         `${prefix} ${verb}`,
-        verb === 'configure'
-          ? ['agent', 'model']
-          : ['propose', 'withdraw', 'apply'].includes(verb)
-            ? ['expected-revision']
-            : [],
-        ['show', 'apply', 'withdraw', 'discard', 'cancel'].includes(verb) ? 'ref' : undefined,
+        flags[verb] ?? [],
+        verb === 'search'
+          ? 'query'
+          : ['show', 'apply', 'withdraw', 'discard', 'cancel'].includes(verb)
+            ? 'ref'
+            : undefined,
         ['propose', 'extract'].includes(verb)
       )
     )
@@ -100,6 +113,17 @@ export const workspaceCommands = [
   ...['read', 'cite'].map((action) =>
     command(`knowledge ${action}`, ['source', 'lines', 'revision'], 'ref')
   ),
-  ...engine('world', [...shared, 'graph', 'models', 'configure', 'extract', 'status', 'cancel']),
+  ...engine('world', [
+    ...shared,
+    'graph',
+    'search',
+    'paths',
+    'compare',
+    'models',
+    'configure',
+    'extract',
+    'status',
+    'cancel'
+  ]),
   ...engine('lens', [...shared, 'evaluate'])
 ]

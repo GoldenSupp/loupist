@@ -158,6 +158,9 @@ export const KnowledgeParams = lazyZodSchema(() => {
         'show',
         'history',
         'graph',
+        'search',
+        'paths',
+        'compare',
         'evaluate',
         'models',
         'status',
@@ -173,7 +176,21 @@ export const KnowledgeParams = lazyZodSchema(() => {
       expectedRevision: z.int().nonnegative().optional(),
       input: z.string().min(1).max(16384).optional(),
       agent: id.optional(),
-      model: text.optional()
+      model: text.optional(),
+      mode: z.enum(['neighborhood', 'ppr', 'paths', 'compare']).optional(),
+      query: text.optional(),
+      from: text.optional(),
+      to: text.optional(),
+      communityId: z
+        .string()
+        .regex(/^c-[0-9a-f]{64}$/)
+        .optional(),
+      asOf: z.iso.datetime({ offset: true }).optional(),
+      validAt: z.iso.datetime({ offset: true }).optional(),
+      cursor: page.cursor,
+      generation: z.int().positive().optional(),
+      limit: z.int().min(1).max(150).optional(),
+      hops: z.int().min(1).max(8).optional()
     })
   ])
 })

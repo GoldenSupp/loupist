@@ -1,3 +1,4 @@
+import { worldPage } from '../../../shared/loupist/world-query'
 import { importPreview } from '../../../shared/loupist/import'
 import { reviewedChanges } from './structured'
 import { createHash } from 'node:crypto'
@@ -109,20 +110,26 @@ export async function execute(turn: AuthorTurn): Promise<AuthorResult> {
   const origins: Record<string, string[]> = {}
   let pending: Reservation[] = []
   let generation: number | undefined
-  let page = journalPage.parse(journal({ kind: 'page', after: 0 }))
+  const sourceDigest = journal({ kind: 'manifest' })
   await withLegacySnapshot(directory, destination, (bytes) => {
     const digest = createHash('sha256')
       .update(bytes ?? '')
       .digest('hex')
-    if (page) {
-      requireThat(page.sourceDigest === digest, 'conflict')
+    if (sourceDigest !== null) {
+      requireThat(sourceDigest === digest, 'conflict')
       return
     }
     const legacy = decode(bytes, destination, config)
     replay(destination, author, legacy.changes, scope.view)
     journal({ kind: 'import', source: bytes?.toString('utf8') ?? '', digest })
   })
-  page ??= journalPage.parse(journal({ kind: 'page', after: 0 }))
+  if (value.retrieval) {
+    requireThat(purpose === 'graph' && scope.view === 'world' && !value.structured, 'denied')
+    const page = worldPage.parse(journal({ kind: 'query', ...value.retrieval }))
+    authorize()
+    return { revisions: [], page }
+  }
+  let page = journalPage.parse(journal({ kind: 'page', after: 0 }))
   requireThat(page, 'unavailable')
   generation = page.generation
   pending = page.pending

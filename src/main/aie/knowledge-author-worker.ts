@@ -55,7 +55,15 @@ export async function authorTurn(
           requireThat(
             view === value.scope.view &&
               value.purpose !== 'processing' &&
-              (operation.kind === 'page' ||
+              (operation.kind === 'manifest' ||
+                operation.kind === 'page' ||
+                (operation.kind === 'query' &&
+                  value.purpose === 'graph' &&
+                  view === 'world' &&
+                  same(value.retrieval, {
+                    request: operation.request,
+                    desktop: operation.desktop
+                  })) ||
                 operation.kind === 'import' ||
                 (operation.kind === 'structured'
                   ? value.purpose === 'editor' &&
@@ -64,7 +72,8 @@ export async function authorTurn(
                     (!operation.approval ||
                       (!!value.structured.review &&
                         operation.approval.review === value.structured.review))
-                  : value.purpose === 'editor' &&
+                  : operation.kind !== 'query' &&
+                    value.purpose === 'editor' &&
                     edit &&
                     (operation.kind === 'reserve'
                       ? edit.op === 'save' && operation.requestId === edit.requestId

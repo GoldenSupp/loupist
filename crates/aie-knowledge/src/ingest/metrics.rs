@@ -33,6 +33,10 @@ static INDEX: LazyLock<HashMap<(String, String), String>> = LazyLock::new(|| {
     index
 });
 
+pub(crate) fn labels(metric: &str) -> Option<&'static [String; 8]> {
+    METRICS.get(metric)
+}
+
 fn metric_key(label: &str) -> String {
     key(label).replace('’', "'")
 }

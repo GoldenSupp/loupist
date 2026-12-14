@@ -1,0 +1,423 @@
+//! A private in-memory index per authorized journal cut. Nothing here is persisted.
+mod canvas;
+mod graph;
+mod search;
+#[cfg(test)]
+mod tests;
+
+use crate::{
+    belief::{TaintClass, Trust},
+    digest,
+    journal::parse_pin,
+    scope::Session,
+    Error, ObservationRecord, Result,
+};
+use chrono::DateTime;
+use graph::WorldCsr;
+use search::Index;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::{
+    collections::{BTreeMap, HashMap, VecDeque},
+    sync::Arc,
+};
+
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+enum Mode {
+    Search,
+    Neighborhood,
+    Ppr,
+    Paths,
+    Compare,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Request {
+    #[serde(skip)]
+    pub grant_epoch: String,
+    mode: Mode,
+    query: Option<String>,
+    from: Option<String>,
+    to: Option<String>,
+    community_id: Option<String>,
+    as_of: Option<String>,
+    valid_at: Option<String>,
+    cursor: Option<usize>,
+    generation: Option<i64>,
+    limit: Option<usize>,
+    hops: Option<usize>,
+}
+
+impl Request {
+    fn validate(&self, generation: i64) -> Result<()> {
+        if self.generation.is_some_and(|g| g != generation) {
+            return Err(Error::HeadConflict);
+        }
+        if self.limit.is_some_and(|n| !(1..=150).contains(&n))
+            || self.hops.is_some_and(|n| !(1..=8).contains(&n))
+            || self.cursor.unwrap_or(0) > 1_000_000
+            || [&self.query, &self.from, &self.to, &self.community_id]
+                .into_iter()
+                .flatten()
+                .any(|s| s.trim().is_empty() || s.len() > 2048)
+            || (matches!(self.mode, Mode::Paths | Mode::Compare)
+                && (self.from.is_none() || self.to.is_none()))
+            || (self.mode == Mode::Search && self.query.is_none())
+            || (self.mode == Mode::Ppr && self.from.is_none() && self.query.is_none())
+        {
+            return Err(Error::Invalid);
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Citation {
+    revision_id: String,
+    byte_start: u32,
+    byte_end: u32,
+    selected_digest: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cell: Option<Value>,
+}
+
+struct Fact {
+    span: String,
+    citation: Citation,
+    recorded_at: String,
+    from: String,
+    to: String,
+    relation: String,
+    title: String,
+    excerpt: String,
+    aliases: Vec<String>,
+    observation: Option<ObservationRecord>,
+    trust: Trust,
+    checksum: String,
+}
+
+type Facts = BTreeMap<i64, Fact>;
+type Head = ((i64, i64), i64, i64);
+
+#[derive(PartialEq)]
+struct Cut {
+    grant_epoch: String,
+    principal: String,
+    scope: String,
+    destination: String,
+    config: (i64, i64),
+    desktop: bool,
+    as_of: Option<i64>,
+    valid_at: Option<i64>,
+}
+
+#[derive(PartialEq)]
+struct Stamp {
+    generation: i64,
+    sequence: i64,
+    external: i64,
+    local: u64,
+}
+
+struct Entry {
+    cut: Cut,
+    stamp: Stamp,
+    index: Index,
+    graph: Arc<WorldCsr>,
+    restricted: Vec<Value>,
+}
+
+#[derive(Default)]
+pub(crate) struct Cache(VecDeque<Entry>);
+
+fn micros(s: &str) -> Result<i64> {
+    Ok(DateTime::parse_from_rfc3339(s)
+        .map_err(|_| Error::Invalid)?
+        .timestamp_micros())
+}
+
+impl Cache {
+    pub(crate) fn query(
+        &mut self,
+        session: &Session<'_>,
+        destination: &str,
+        (config, sequence, generation): Head,
+        desktop: bool,
+        request: Request,
+        live: &impl Fn() -> bool,
+    ) -> Result<Value> {
+        request.validate(generation)?;
+        let cut = Cut {
+            grant_epoch: request.grant_epoch.clone(),
+            principal: session.principal.clone(),
+            scope: session.scope.clone(),
+            destination: destination.into(),
+            config,
+            desktop,
+            as_of: request.as_of.as_deref().map(micros).transpose()?,
+            valid_at: request.valid_at.as_deref().map(micros).transpose()?,
+        };
+        let stamp = Stamp {
+            generation,
+            sequence,
+            external: session
+                .db
+                .query_row("PRAGMA main.data_version", [], |r| r.get(0))?,
+            local: session.db.total_changes(),
+        };
+        let old = self
+            .0
+            .iter()
+            .position(|e| e.cut == cut)
+            .and_then(|i| self.0.remove(i));
+        let entry = match old {
+            Some(entry) if entry.stamp == stamp => entry,
+            old => {
+                // Recheck all grants before applying any index delta, including after own commits.
+                let (facts, restricted) = cut.load(session, sequence, live)?;
+                let mut index = match old {
+                    Some(e) => e.index,
+                    None => Index::new()?,
+                };
+                index.update(&facts)?;
+                Entry {
+                    cut,
+                    stamp,
+                    index,
+                    graph: Arc::new(WorldCsr::build(facts)?),
+                    restricted,
+                }
+            }
+        };
+        self.0.push_front(entry);
+        self.0.truncate(2);
+        if !live() {
+            return Err(Error::Denied);
+        }
+        self.0[0].page(&request)
+    }
+}
+
+impl Cut {
+    fn load(
+        &self,
+        s: &Session<'_>,
+        sequence: i64,
+        live: &impl Fn() -> bool,
+    ) -> Result<(Facts, Vec<Value>)> {
+        let mut stmt = s.db.prepare("SELECT seq, revision, predecessor, withdrawn, body, checksum, origin_taint_json, authority_rank
+            FROM world_revision WHERE destination=? ORDER BY seq")?;
+        let mut rows = stmt.query([&self.destination])?;
+        let mut roots = HashMap::new();
+        let mut heads = HashMap::new();
+        let mut restricted = BTreeMap::new();
+        let mut count = 0;
+        while let Some(row) = rows.next()? {
+            if !live() {
+                return Err(Error::Denied);
+            }
+            count += 1;
+            let seq: i64 = row.get(0)?;
+            let revision: String = row.get(1)?;
+            let previous: Option<String> = row.get(2)?;
+            let body: String = row.get(4)?;
+            let checksum: String = row.get(5)?;
+            if seq != count || digest(body.as_bytes()) != checksum {
+                return Err(Error::Storage);
+            }
+            let change: Value = serde_json::from_str(&body).map_err(|_| Error::Storage)?;
+            if change["author"] != s.ctx.viewer_id {
+                return Err(Error::Denied);
+            }
+            let root = match previous {
+                Some(id) => *roots.get(&id).ok_or(Error::Storage)?,
+                None => seq,
+            };
+            roots.insert(revision.clone(), root);
+            let recorded_at = field(&change, "recordedAt")?;
+            if let Some(at) = self.as_of {
+                if micros(recorded_at)? > at {
+                    continue;
+                }
+            }
+            let edit = &change["edit"];
+            if row.get::<_, bool>(3)? {
+                restricted.remove(&root);
+                heads.remove(&root);
+                continue;
+            }
+            if edit["available"] != true {
+                continue;
+            }
+            // An inaccessible successor must still shadow the old assertion.
+            heads.remove(&root);
+            restricted.remove(&root);
+            let mut trust = Trust::stored(row.get::<_, Option<String>>(6)?.as_deref(), row.get(7)?);
+            let pin = parse_pin(&change["pin"])?;
+            if pin.object.revision != revision
+                || pin.object.author_route(pin.selection)? != pin.route_id
+                || digest(field(edit, "source")?.as_bytes()) != pin.digest
+            {
+                return Err(Error::Storage);
+            }
+            match s.verify_author_pin(&pin) {
+                Ok(()) => (),
+                Err(Error::Denied | Error::Missing | Error::Unavailable) => continue,
+                Err(e) => return Err(e),
+            }
+            trust.include(&s.trust(&pin.object)?);
+            let record = &change["figure"]["record"];
+            let mut cell = None;
+            let mut aliases = Vec::new();
+            let observation = if record.is_object() {
+                let obs: ObservationRecord = serde_json::from_value(record["observation"].clone())
+                    .map_err(|_| Error::Storage)?;
+                if self
+                    .valid_at
+                    .is_some_and(|at| at < obs.measurement.end_us - 1)
+                {
+                    continue;
+                }
+                cell = Some(json!({
+                    "sourceDigest":change["figure"]["digest"],"byteStart":record["start"],"byteEnd":record["end"],
+                    "row":record["row"],"pointer":record["pointer"]
+                }));
+                let subject = &record["subject"];
+                aliases.push(field(subject, "name")?.into());
+                aliases.push(obs.measurement.asset_id.clone());
+                if let Some(values) = subject["aliases"].as_array() {
+                    for alias in values {
+                        aliases.push(field(alias, "name")?.into());
+                    }
+                }
+                Some(obs)
+            } else {
+                None
+            };
+            if !self.desktop && trust.origins.contains(&TaintClass::CustomConnection) {
+                restricted.insert(
+                    root,
+                    json!({"revisionId":revision,"recordedAt":recorded_at}),
+                );
+                continue;
+            }
+            let (byte_start, byte_end) = (pin.selection.start, pin.selection.end);
+            let excerpt = field(edit, "source")?
+                .get(byte_start as usize..byte_end as usize)
+                .ok_or(Error::Storage)?
+                .into();
+            heads.insert(
+                root,
+                (
+                    seq,
+                    Fact {
+                        span: match &cell {
+                            Some(c) => crate::json(c)?,
+                            None => format!("{}:{byte_start}:{byte_end}", pin.digest),
+                        },
+                        citation: Citation {
+                            revision_id: revision,
+                            byte_start,
+                            byte_end,
+                            selected_digest: pin.selected_digest,
+                            cell,
+                        },
+                        recorded_at: recorded_at.into(),
+                        from: field(edit, "from")?.into(),
+                        to: field(edit, "to")?.into(),
+                        relation: field(edit, "relation")?.into(),
+                        title: field(edit, "title")?.into(),
+                        excerpt,
+                        aliases,
+                        observation,
+                        trust,
+                        checksum,
+                    },
+                ),
+            );
+        }
+        if count != sequence {
+            return Err(Error::Storage);
+        }
+        Ok((
+            heads.into_values().collect(),
+            restricted.into_values().collect(),
+        ))
+    }
+}
+
+fn field<'a>(v: &'a Value, name: &str) -> Result<&'a str> {
+    v[name]
+        .as_str()
+        .filter(|v| !v.is_empty())
+        .ok_or(Error::Storage)
+}
+
+impl Entry {
+    fn page(&self, q: &Request) -> Result<Value> {
+        let graph = &self.graph;
+        let matches = match &q.query {
+            Some(text) => self.index.search(
+                text,
+                if q.mode == Mode::Search {
+                    self.graph.assertions.len()
+                } else {
+                    32
+                },
+            )?,
+            None => vec![],
+        };
+        let result = graph.select(q, &matches)?;
+        let offset = q.cursor.unwrap_or(0);
+        let limit = q.limit.unwrap_or(120);
+        let hits: Vec<_> = result
+            .rows
+            .iter()
+            .enumerate()
+            .skip(offset)
+            .take(limit)
+            .map(|(rank, &(i, score))| {
+                let mut hit = graph.hit(i, score);
+                if q.mode == Mode::Search {
+                    hit["bm25"] = json!(matches[rank].bm25);
+                }
+                hit
+            })
+            .collect();
+        let canvas = graph.canvas(q, &result, offset, limit)?;
+        let refs: Vec<_> = if result.overview {
+            self.restricted.iter().skip(offset).take(limit).collect()
+        } else if let Some(id) = q.query.as_deref().filter(|s| s.len() == 64) {
+            self.restricted
+                .iter()
+                .filter(|r| r["revisionId"] == id)
+                .take(1)
+                .collect()
+        } else {
+            vec![]
+        };
+        let refs_len = if result.overview {
+            self.restricted.len()
+        } else {
+            0
+        };
+        let more = offset + limit < result.rows.len().max(canvas.total).max(refs_len);
+        Ok(json!({
+            "restrictedRefs": refs,
+            "generation": self.stamp.generation,
+            "entityCount": graph.entities.len(),
+            "cursor": more.then_some(offset+limit),
+            "hits": hits,
+            "nodes": canvas.nodes,
+            "edges": canvas.edges,
+            "collapsed": canvas.collapsed,
+            "truncated": more || canvas.truncated || result.truncated,
+            "sharedNeighbors": result.shared,
+            "sharedRelations": result.relations,
+            "alignedMetrics": result.metrics,
+        }))
+    }
+}

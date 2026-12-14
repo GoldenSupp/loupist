@@ -135,7 +135,9 @@ export function knowledgeHub(
         selector: request.selector,
         requestId: request.requestId,
         action: 'world',
-        verb: 'list'
+        ...(request.action === 'search'
+          ? { verb: 'search', query: request.query, cursor: request.cursor }
+          : { verb: 'list' })
       })
       check()
       const rows = Array.isArray(result) ? result : []
@@ -143,12 +145,7 @@ export function knowledgeHub(
         return { hits: rows, cursor: null }
       }
       if (request.action === 'search') {
-        return {
-          hits: rows.filter((row) =>
-            JSON.stringify(row).toLowerCase().includes(request.query.toLowerCase())
-          ),
-          cursor: null
-        }
+        return result
       }
       requireThat(request.action === 'read' || request.action === 'cite', 'invalid_source')
       const row = rows.find((item) => item.revisionId === request.ref)

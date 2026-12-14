@@ -1,0 +1,235 @@
+use super::*;
+use std::time::Instant;
+
+fn assertion(n: usize, from: usize, to: usize) -> Fact {
+    Fact {
+        checksum: format!("{n:064x}"),
+        span: format!("span{n}"),
+        citation: Citation {
+            revision_id: format!("{n:064x}"),
+            byte_start: 0,
+            byte_end: 10,
+            selected_digest: digest(b"production"),
+            cell: None,
+        },
+        recorded_at: "2026-01-01T00:00:00Z".into(),
+        from: format!("Issuer{from}"),
+        to: format!("Issuer{to}"),
+        relation: "supplies".into(),
+        title: "Semiconductors".into(),
+        excerpt: "production".into(),
+        trust: Trust::paste(),
+        observation: None,
+        aliases: vec![],
+    }
+}
+
+fn entry(facts: Facts) -> Entry {
+    let mut index = Index::new().unwrap();
+    index.update(&facts).unwrap();
+    Entry {
+        cut: Cut {
+            grant_epoch: "fixture".into(),
+            principal: "fixture".into(),
+            scope: "local".into(),
+            destination: "test".into(),
+            config: (1, 1),
+            desktop: true,
+            as_of: None,
+            valid_at: None,
+        },
+        stamp: Stamp {
+            sequence: facts.len() as i64,
+            external: 1,
+            local: 0,
+            generation: 1,
+        },
+        index,
+        restricted: vec![],
+        graph: Arc::new(WorldCsr::build(facts).unwrap()),
+    }
+}
+fn read(e: &Entry, q: Value) -> Value {
+    e.page(&serde_json::from_value(q).unwrap()).unwrap()
+}
+
+#[test]
+fn script_runs_and_bm25_are_local_to_the_cut() {
+    let mut row = assertion(1, 1, 2);
+    row.from = "臺灣積體電路 SK하이닉스".into();
+    row.excerpt = "電機メーカー Straße société inversión".into();
+    let mut facts = BTreeMap::from([(1, row), (2, assertion(2, 2, 3))]);
+    let mut index = Index::new().unwrap();
+    index.update(&facts).unwrap();
+    for q in [
+        "台湾积体",
+        "臺灣",
+        "하이닉",
+        "メーカー",
+        "電機",
+        "STRASSE",
+        "societe",
+        "inversion",
+        "ＳＫ",
+    ] {
+        let result = index.search(q, 4).unwrap();
+        assert_eq!(
+            result.iter().map(|hit| hit.seq).collect::<Vec<_>>(),
+            vec![1],
+            "{q}"
+        );
+    }
+    let scores = |index: &Index| index.search("societe", 4).unwrap()[0].bm25;
+    let baseline = scores(&index);
+    let mut other = Index::new().unwrap();
+    let hidden = (3..256)
+        .map(|n| {
+            let mut row = assertion(n, 2, n);
+            row.excerpt = "societe hidden".into();
+            (n as i64, row)
+        })
+        .collect();
+    other.update(&hidden).unwrap();
+    assert_eq!(scores(&index), baseline);
+    facts.remove(&1);
+    index.update(&facts).unwrap();
+    assert!(index.search("societe", 4).unwrap().is_empty());
+}
+
+#[test]
+fn collapse_precedes_paging_and_dense_drilldown_is_bounded() {
+    for count in [119, 120, 121] {
+        let facts = (1..=count * 4)
+            .map(|i| (i as i64, assertion(i, 0, 1 + i % (count - 1))))
+            .collect();
+        let e = entry(facts);
+        let page = read(&e, json!({"mode":"neighborhood"}));
+        let nodes = page["nodes"].as_array().unwrap();
+        let size =
+            |p: &Value| p["nodes"].as_array().unwrap().len() + p["edges"].as_array().unwrap().len();
+        assert_eq!(page["entityCount"], count);
+        assert_eq!(page["collapsed"], count >= 120);
+        assert!(size(&page) <= 350);
+        if count == 119 {
+            assert_eq!(nodes.len(), 119);
+            assert_eq!(size(&page), 350);
+        } else {
+            assert_eq!(nodes[0]["kind"], "supernode");
+            let small = read(&e, json!({"mode":"neighborhood","limit":1}));
+            assert_eq!(small["nodes"][0], nodes[0]);
+            let drill = read(
+                &e,
+                json!({"mode":"neighborhood","communityId":nodes[0]["communityId"]}),
+            );
+            assert_eq!(drill["collapsed"], false);
+            assert_eq!(drill["nodes"][0]["kind"], "entity");
+            assert!(size(&drill) <= 350);
+            assert_eq!(read(&e, json!({"mode":"neighborhood"})), page);
+        }
+    }
+}
+
+#[test]
+fn directed_evidence_and_two_hop_recall() {
+    let e = entry(BTreeMap::from([
+        (1, assertion(1, 1, 2)),
+        (2, assertion(2, 2, 3)),
+        (3, assertion(3, 4, 2)),
+    ]));
+    let hits = |q| read(&e, q)["hits"].as_array().unwrap().clone();
+    let path = hits(json!({"mode":"paths","from":"Issuer1","to":"Issuer3"}));
+    assert_eq!(path.len(), 2);
+    assert_eq!(path[1]["citation"]["revisionId"], format!("{:064x}", 2));
+    assert!(hits(json!({"mode":"paths","from":"Issuer3","to":"Issuer1"})).is_empty());
+    let ppr = hits(json!({"mode":"ppr","query":"Issuer1"}));
+    assert!(ppr
+        .iter()
+        .any(|h| h["to"] == "Issuer3" && h["score"].as_f64().unwrap() > 0.));
+    let comparison = read(
+        &e,
+        json!({"mode":"compare","from":"Issuer1","to":"Issuer4"}),
+    );
+    assert_eq!(comparison["sharedNeighbors"], json!([path[0]["toId"]]));
+    assert_eq!(comparison["sharedRelations"], json!(["supplies"]));
+}
+
+#[test]
+#[ignore = "release benchmark, 50k entities / 100k assertions"]
+fn warm_world_pages() {
+    let n = 50_000;
+    let facts = (0..n)
+        .flat_map(|i| {
+            [(i + 1) % n, (i * 4051 + 137) % n]
+                .into_iter()
+                .enumerate()
+                .map(move |(j, to)| {
+                    let id = 2 * i + j + 1;
+                    (id as i64, assertion(id, i, to))
+                })
+        })
+        .collect();
+    let start = Instant::now();
+    let e = entry(facts);
+    eprintln!("cold FTS + CSR {:?}", start.elapsed());
+    assert_eq!(e.graph.entities.len(), n);
+    assert_eq!(e.graph.assertions.len(), 2 * n);
+    for mode in ["neighborhood", "ppr"] {
+        let mut samples = vec![];
+        for i in 0..101 {
+            let query = if mode == "ppr" {
+                json!({"mode":mode,"query":format!("Issuer{}",i*397)})
+            } else {
+                json!({"mode":mode})
+            };
+            let start = Instant::now();
+            let page = read(&e, query);
+            std::hint::black_box(serde_json::to_vec(&page).unwrap());
+            if i > 0 {
+                samples.push(start.elapsed());
+            }
+            assert!(!page["hits"].as_array().unwrap().is_empty());
+        }
+        samples.sort();
+        eprintln!("{mode}: median {:?}, p95 {:?}", samples[49], samples[94]);
+    }
+}
+
+#[test]
+fn comparison_keeps_periods_currency_and_metric_definitions_separate() {
+    let observation = |n, asset, metric: &str, year, currency: &str| {
+        let mut f = assertion(n, asset, 0);
+        f.relation = metric.into();
+        f.observation=Some(serde_json::from_value(json!({
+            "version":1,"complete":true,"value":{"value":n.to_string(),"scale":0},
+            "measurement":{"assetId":format!("asset{asset}"),"metric":metric,"startUs":year,"endUs":year+1,
+            "basis":"GAAP","measurementScope":"group","unit":"money","denomination":{"currency":currency}}
+        })).unwrap());
+        f
+    };
+    let e = entry(BTreeMap::from([
+        (1, observation(1, 1, "revenue", 2024, "USD")),
+        (2, observation(2, 2, "revenue", 2024, "USD")),
+        (3, observation(3, 1, "revenue", 2023, "USD")),
+        (4, observation(4, 2, "revenue", 2023, "EUR")),
+        (5, observation(5, 2, "non-gaap:revenue", 2023, "USD")),
+    ]));
+    let page = read(
+        &e,
+        json!({"mode":"compare","from":"Issuer1","to":"Issuer2"}),
+    );
+    assert_eq!(
+        page["alignedMetrics"],
+        json!([{"left":format!("{:064x}",1),"right":format!("{:064x}",2)}])
+    );
+    assert_eq!(page["entityCount"], 2);
+    let history = read(&e, json!({"mode":"neighborhood","from":"Issuer1"}));
+    assert_eq!(history["hits"][0]["historical"], false);
+    assert_eq!(history["hits"][1]["historical"], true);
+    assert_eq!(
+        read(&e, json!({"mode":"search","query":"매출액"}))["hits"]
+            .as_array()
+            .unwrap()
+            .len(),
+        4
+    );
+}

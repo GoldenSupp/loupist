@@ -15,6 +15,7 @@ enum RevisionUse {
 
 pub struct Store {
     db: Connection,
+    pub(crate) retrieval: crate::world::retrieval::Cache,
 }
 
 const AIE1: i64 = 0x41494531;
@@ -106,7 +107,10 @@ impl Store {
             }
         }
         tx.commit()?;
-        Ok(Self { db })
+        Ok(Self {
+            db,
+            retrieval: Default::default(),
+        })
     }
 
     pub(crate) fn begin(&mut self, mode: TransactionBehavior) -> Result<Transaction<'_>> {

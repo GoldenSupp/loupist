@@ -1,0 +1,117 @@
+import { z } from 'zod'
+import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import type { KnowledgeRequest } from '../rpc-contract/loupist-params'
+
+export type WorldQuery = Pick<
+  Extract<KnowledgeRequest, { action: 'world' | 'lens' }>,
+  | 'query'
+  | 'from'
+  | 'to'
+  | 'communityId'
+  | 'asOf'
+  | 'validAt'
+  | 'limit'
+  | 'cursor'
+  | 'generation'
+  | 'hops'
+> & { mode: 'search' | 'neighborhood' | 'ppr' | 'paths' | 'compare' }
+
+export const worldPage = lazyZodSchema(() => {
+  const hash = z.string().regex(/^[0-9a-f]{64}$/)
+  const count = z.int().nonnegative()
+  const rank = z.literal([10, 15, 20, 30, 40, 50])
+  const originTaintJson = z.array(z.enum(['clean', 'third_party_text', 'custom_connection'])).min(1)
+  const ref = z.strictObject({ revisionId: hash, recordedAt: z.iso.datetime() })
+  const citation = z.strictObject({
+    revisionId: hash,
+    byteStart: count,
+    byteEnd: count,
+    selectedDigest: hash,
+    cell: z
+      .strictObject({
+        sourceDigest: hash,
+        byteStart: count,
+        byteEnd: count,
+        row: count,
+        pointer: z.string()
+      })
+      .optional()
+  })
+  const summary = {
+    id: z.string(),
+    label: z.string(),
+    contestedCount: count,
+    evidenceCount: count,
+    authorityRanks: z.array(rank).min(1),
+    originTaintJson,
+    citations: z.array(citation).min(1).max(4)
+  }
+  const entity = { ...summary, communityId: z.string() }
+  const node = z.discriminatedUnion('kind', [
+    z.strictObject({ ...entity, kind: z.literal('entity'), degree: count }),
+    z.strictObject({
+      ...entity,
+      kind: z.literal('supernode'),
+      memberCount: count,
+      topLabels: z.array(z.string()).max(3)
+    })
+  ])
+  const edge = z.strictObject({
+    ...summary,
+    kind: z.enum(['relation', 'meta']),
+    from: z.string(),
+    to: z.string()
+  })
+  const observation = z.strictObject({
+    version: z.literal(1),
+    complete: z.boolean(),
+    measurement: z.strictObject({
+      assetId: z.string(),
+      metric: z.string(),
+      unit: z.string(),
+      basis: z.string(),
+      measurementScope: z.string(),
+      startUs: z.int(),
+      endUs: z.int(),
+      denomination: z.union([z.literal('nonMonetary'), z.strictObject({ currency: z.string() })])
+    }),
+    value: z.strictObject({ value: z.string(), scale: count })
+  })
+  const hit = ref.extend({
+    citation,
+    fromId: hash,
+    toId: hash.nullable(),
+    from: z.string(),
+    relation: z.string(),
+    to: z.string(),
+    title: z.string(),
+    excerpt: z.string(),
+    contested: z.boolean(),
+    historical: z.boolean(),
+    authorityRank: rank,
+    originTaintJson,
+    score: z.number(),
+    bm25: z.tuple([z.number().nullable(), z.number().nullable()]).optional(),
+    observation: observation.nullable()
+  })
+  return z
+    .strictObject({
+      generation: count,
+      entityCount: count,
+      cursor: count.nullable(),
+      truncated: z.boolean(),
+      collapsed: z.boolean(),
+      restrictedRefs: z.array(ref).max(150),
+      hits: z.array(hit).max(150),
+      nodes: z.array(node).max(150),
+      edges: z.array(edge).max(350),
+      sharedNeighbors: z.array(hash),
+      sharedRelations: z.array(z.string()),
+      alignedMetrics: z.array(z.strictObject({ left: hash, right: hash }))
+    })
+    .refine(({ nodes, edges }) => nodes.length + edges.length <= 350)
+})
+export type WorldPage = z.infer<typeof worldPage>
+export type WorldNode = WorldPage['nodes'][number]
+export type WorldEdge = WorldPage['edges'][number]
+export type WorldHit = WorldPage['hits'][number]

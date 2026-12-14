@@ -1,4 +1,4 @@
-import { disclose, discloseProjection } from './disclosure'
+import { disclose, discloseProjection, discloseWorldPage } from './disclosure'
 import { worldSummary } from './world-summary'
 import { randomUUID } from 'node:crypto'
 import type { BrowserWindow } from 'electron'
@@ -61,12 +61,42 @@ export function builtin(
     window?: BrowserWindow,
     desktop = false
   ) {
+    const worldOnly = ['configure', 'extract', 'models', 'status', 'cancel']
     requireThat(
-      request.action === 'world'
-        ? request.verb !== 'evaluate'
-        : !['configure', 'extract', 'models', 'status', 'cancel', 'graph'].includes(request.verb),
+      request.action === 'world' ? request.verb !== 'evaluate' : !worldOnly.includes(request.verb),
       'invalid_request'
     )
+    const { verb: operation } = request
+    if (
+      operation === 'graph' ||
+      operation === 'search' ||
+      operation === 'paths' ||
+      operation === 'compare'
+    ) {
+      const { query, from, to, asOf, validAt, communityId, hops, limit, cursor, generation } =
+        request
+      const mode = operation === 'graph' ? (request.mode ?? 'neighborhood') : operation
+      requireThat(
+        request.action === 'world' &&
+          (mode !== 'search' || query) &&
+          (mode !== 'ppr' || query || from) &&
+          (!['paths', 'compare'].includes(mode) || (from && to)),
+        'invalid_request'
+      )
+      const pageOptions = { asOf, validAt, communityId, hops, limit, cursor, generation }
+      const options = { mode, query, from, to, ...pageOptions } as const
+      return reader('world', async (context) => {
+        const retrieval = { desktop, request: options }
+        const { page } = await authorized(
+          context,
+          { scope: context.scope, purpose: 'graph', retrieval },
+          context.signal
+        )
+        context.check()
+        requireThat(page, 'unavailable')
+        return discloseWorldPage(page, desktop)
+      })
+    }
     const { drafts, version } = await load()
     const draft = drafts.find((d) => d.id === request.ref)
     if (request.verb === 'discard') {
@@ -88,25 +118,13 @@ export function builtin(
     const { verb, action: view } = req
     return reader(view, async (context): Promise<unknown> => {
       const { check, scope, signal: live } = context
-      if (verb === 'evaluate' || verb === 'graph') {
+      if (verb === 'evaluate') {
         const { publication, verified, origins } = await authorized(
           context,
           { scope, purpose: 'graph' },
           live
         )
         check()
-        if (verb === 'graph') {
-          return discloseProjection(
-            {
-              nodes: publication?.nodes ?? [],
-              edges: publication?.edges ?? [],
-              revision: verified?.sequence
-            },
-            origins,
-            desktop,
-            verified?.sequence
-          )
-        }
         const input = publication?.lens?.input
         const cut = input && evaluateLens({ signal: live, current: () => input }, input.head)
         return discloseProjection(

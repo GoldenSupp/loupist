@@ -83,9 +83,17 @@ impl Request {
             Self::Journal {
                 scope_epoch,
                 config_revision,
-                request,
+                mut request,
+                identity,
                 ..
-            } => return Ok(store.journal(&ctx, (scope_epoch, config_revision), request, live)?),
+            } => {
+                if let aie_knowledge::journal::Operation::Query { request: query, .. } =
+                    &mut request.operation
+                {
+                    query.grant_epoch = identity.epoch;
+                }
+                return Ok(store.journal(&ctx, (scope_epoch, config_revision), request, live)?);
+            }
             Self::Inspect { .. } => (store.author_head(&ctx, live)?, None),
             Self::Capture {
                 scope_epoch,

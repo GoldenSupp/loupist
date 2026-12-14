@@ -1,3 +1,5 @@
+import type { WorldPage, WorldQuery } from './world-query'
+export type { WorldPage, WorldQuery, WorldHit, WorldNode, WorldEdge } from './world-query'
 import type { ConnectorRank, ImportTicket, ImportPreview } from './import'
 import type { Program, ProgramRequest, ProgramControl } from '../rpc-contract/program-params'
 import type { WorldRevision } from '../world-editor'
@@ -55,6 +57,10 @@ export type WorkspaceApi = {
   programs(request: ProgramRequest | ProgramControl): Promise<Program[]>
   portfolio(request: PortfolioRequest & { action: 'list' }): Promise<PortfolioSnapshot>
   portfolio(request: PortfolioRequest): Promise<PortfolioSnapshot | PortfolioReceipt>
+  worldQuery(request: WorldQuery & { selector: string; requestId: string }): Promise<WorldPage>
+  knowledge(
+    request: KnowledgeRequest & { action: 'world'; verb: 'graph' | 'search' | 'paths' | 'compare' }
+  ): Promise<WorldPage>
   knowledge(request: KnowledgeRequest & { action: 'previewImport' }): Promise<ImportPreview>
   knowledge(request: KnowledgeRequest & { action: 'sources' }): Promise<HubSnapshot>
   knowledge(
