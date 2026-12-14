@@ -5,7 +5,7 @@ description: Operate Loupist workspaces, terminals, agents and browser. Discover
 
 # Loupist CLI
 
-Use `loupist skills get loupist-assets` for offline search and Watchlist edits. Load `loupist-portfolio`, `loupist-research` (chart and knowledge), or `loupist-automation` only for the relevant task. Use `loupist --help` for the installed command list.
+Use `loupist skills get loupist-assets` for offline search and Watchlist edits. Load `loupist-portfolio`, `loupist-chart` (bars, annotations and streaming), `loupist-research` (knowledge), or `loupist-automation` only for the relevant task. Use `loupist --help` for the installed command list.
 
 Prefer `--json` for agent-driven calls, but run `skills get` without it so the guide stays Markdown. If the CLI is missing, say so explicitly instead of inspecting source files first.
 

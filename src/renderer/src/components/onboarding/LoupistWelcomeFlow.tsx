@@ -1,3 +1,4 @@
+import { toast } from 'sonner'
 import product from '../../../../shared/app-lifecycle/identity/aie-product.json'
 import logo from '../../../../../resources/logo.svg'
 import { useCallback, useEffect, useState } from 'react'
@@ -28,7 +29,10 @@ import {
 } from '../investment/investment-context'
 import { openWorkspaceObject } from '../investment/workspace-object-opener'
 import { SAMPLE_SERIES_META } from '../investment/sample-research-data'
-import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
+import {
+  selectFolderWorkspaces,
+  selectWorktreesByRepo
+} from '@/store/workspaces/catalog/workspace-record-fields'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 
 type EntryMode = 'sample' | 'csv' | 'blank'
@@ -98,7 +102,7 @@ export function LoupistWelcomeFlow({
           } else {
             const firstRepo = storeState.repos[0]
             const worktreeId = firstRepo
-              ? (storeState.worktreesByRepo[firstRepo.id]?.[0]?.id ?? null)
+              ? (selectWorktreesByRepo(storeState)[firstRepo.id]?.[0]?.id ?? null)
               : null
             if (worktreeId) {
               storeState.setActiveWorktree(worktreeId)
@@ -125,11 +129,14 @@ export function LoupistWelcomeFlow({
             )
           }
         }
-      } finally {
-        setBusyMode(null)
+      } catch {
+        toast.error(
+          t('investment.chart.openFailed', 'Could not open the research workspace. Try again.')
+        )
       }
+      setBusyMode(null)
     },
-    [busyMode, onOnboardingChange, scope, selectedAgent, theme, updateSettings]
+    [busyMode, onOnboardingChange, scope, selectedAgent, theme, updateSettings, t]
   )
 
   useEffect(() => {

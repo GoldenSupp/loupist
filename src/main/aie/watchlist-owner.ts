@@ -65,6 +65,7 @@ export async function resolveWatchOwner(
   requireThat(owner, 'Local workspace owner unavailable')
   return {
     owner,
+    workspace: workspace.id,
     current: () => {
       const live = resolve()
       return live?.id === owner.id && live.createdAt === owner.createdAt

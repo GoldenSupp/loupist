@@ -1,3 +1,4 @@
+import type { ChartNotice } from '../../shared/chart'
 import { ipcRenderer } from 'electron'
 import type { AssetDelivery, DesktopAssets, WatchChange } from '../../shared/desktop-assets'
 import { createNonSecureContextUuid } from '../../shared/identifiers/non-secure-context-uuid'
@@ -24,6 +25,14 @@ async function release(connection: Connection) {
 }
 
 export const assetsApi: DesktopAssets = {
+  chart: (request) => ipcRenderer.invoke('assets:chart', request),
+  onChartChanged(listener) {
+    const receive = (_event: Electron.IpcRendererEvent, notice: ChartNotice) => listener(notice)
+    ipcRenderer.on('assets:chartChanged', receive)
+    return () => {
+      ipcRenderer.removeListener('assets:chartChanged', receive)
+    }
+  },
   async request(command, attempt) {
     if (command.action === 'cancelOpen') {
       if (active?.attempt && active.attempt === command.attempt) {

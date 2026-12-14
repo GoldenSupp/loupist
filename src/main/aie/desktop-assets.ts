@@ -1,3 +1,4 @@
+import { bindDesktopCharts } from './desktop-charts'
 import { bindWorkspaceAssets } from './watchlist-workspace'
 import { z } from 'zod'
 import { watchlistScope } from './investment-storage'
@@ -72,11 +73,9 @@ export function registerDesktopAssets(state: typeof mainProcessState) {
   let connection: Lease | undefined
   const pending = new Set<Promise<AssetDelivery | null>>()
 
-  const { profileCurrent, workspaceSession, unregister } = bindWorkspaceAssets(
-    state,
-    assets,
-    () => stopped
-  )
+  const controls = bindWorkspaceAssets(state, assets, () => stopped)
+  const { profileCurrent, workspaceSession, unregister } = controls
+  const removeCharts = bindDesktopCharts(state, profileCurrent, trusted)
   const workspaceOpen = z.strictObject({
     action: z.literal('open'),
     target: z.strictObject({ workspace: z.string().min(1).max(4096) })
@@ -276,6 +275,7 @@ export function registerDesktopAssets(state: typeof mainProcessState) {
   ownDesktopAssets(async () => {
     stopped = true
     unregister()
+    removeCharts()
     ipcMain.removeHandler('assets:request')
     ipcMain.removeHandler('assets:verifyDelivery')
     ipcMain.removeHandler('assets:release')

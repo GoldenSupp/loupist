@@ -66,6 +66,22 @@
       ]
     },
     {
+      "name": "loupist-chart",
+      "sourcePath": "skills/loupist-chart",
+      "packageDigest": "96b1758bbc03945e4a47f9fb415f46c4833f89a21d6ae0b72be1b027f0b9ff3e",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 523,
+          "executable": false,
+          "classification": "text",
+          "exactSha256": "d84dd8ad12cd93244a37c571da0f0fcd63d70bd834e7ef9f43132c7d160e0f98",
+          "textNormalizedSha256": "d84dd8ad12cd93244a37c571da0f0fcd63d70bd834e7ef9f43132c7d160e0f98",
+          "identitySha256": "d84dd8ad12cd93244a37c571da0f0fcd63d70bd834e7ef9f43132c7d160e0f98"
+        }
+      ]
+    },
+    {
       "name": "loupist-cli",
       "sourcePath": "skills/loupist-cli",
       "packageDigest": "c6aa77bf82ab7f07df74c0535fc1bc61016f000e3794fcc053f13757ca9b462e",

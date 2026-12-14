@@ -121,8 +121,14 @@ function Surface({
       ref={section}
       className="@container scrollbar-sleek min-h-0 flex-1 overflow-y-auto bg-background text-sm text-foreground outline-none"
     >
-      <div className="mx-auto flex max-w-4xl flex-col gap-5 p-4 wrap-anywhere @md:p-6">
-        <header className="space-y-0.5">
+      <div
+        className={
+          objectRef.kind === 'chart'
+            ? 'flex h-full min-h-[480px] flex-col'
+            : 'mx-auto flex max-w-4xl flex-col gap-5 p-4 wrap-anywhere @md:p-6'
+        }
+      >
+        <header className={objectRef.kind === 'chart' ? 'sr-only' : 'space-y-0.5'}>
           <p className="text-xs text-muted-foreground">
             {[scope.hostName, scope.title, workspaceName].filter(Boolean).join(' · ')}
           </p>
@@ -144,6 +150,7 @@ function Surface({
         )}
         {objectRef.kind === 'chart' ? (
           <ChartSurface
+            key={JSON.stringify(objectRef)}
             model={model}
             symbol={objectRef.objectId}
             revision={objectRef.revision}

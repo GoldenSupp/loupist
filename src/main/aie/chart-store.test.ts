@@ -1,0 +1,115 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect, it } from 'vitest'
+import { ChartParams, type ChartCommand } from '../../shared/rpc-contract/chart-params'
+import { aggregate, compareLatest, feedStatus } from '../../shared/chart'
+import { chartReceipt, ChartStore } from './chart-store'
+
+it('rolls only contiguous batches, preserves unknown volume and resumes after gaps', () => {
+  const store = new ChartStore(':memory:')
+  const run = (command: ChartCommand) =>
+    store.run('a', { selector: 'id:a', objectId: 'A', command }, 'agent').state!
+  const stream = (seq: number, atMs: number, size?: number) =>
+    run({
+      action: 'stream',
+      seq,
+      streamId: 't',
+      frames: [{ type: 'tick', atMs, price: seq * 2, size }]
+    })
+  try {
+    run({ action: 'load', source: 'test', tf: '1m', bars: [{ timestamp: 0, close: 1 }] })
+    stream(1, 60000, 10)
+    const second = stream(2, 119999, 3)
+    expect(stream(2, 119999, 3).cursor).toBe(second.cursor)
+    expect(second.bars.at(-1)).toEqual({
+      timestamp: 60000,
+      open: 2,
+      high: 4,
+      low: 2,
+      close: 4,
+      volume: 13
+    })
+    const gap = stream(4, 120001)
+    expect(gap.feed?.seq).toBe(2)
+    expect(feedStatus(gap.feed, 0)).toBe('Reconnecting')
+    const next = stream(3, 120000)
+    expect(next.bars[2]).toEqual({
+      timestamp: 120000,
+      open: 6,
+      high: 6,
+      low: 6,
+      close: 6,
+      volume: null
+    })
+    expect(feedStatus(next.feed, next.feed!.received)).toBe('Live')
+    expect(feedStatus(next.feed, next.feed!.received + 30001)).toBe('Stale')
+    expect(stream(4, 120001, 2).bars[2].volume).toBeNull()
+    expect(aggregate(next.bars, '1D')).toEqual([{ timestamp: 0, close: 6, volume: null }])
+  } finally {
+    store.close()
+  }
+})
+
+it('replays an immutable selection after a corrected bar and restart without crossing layers or workspaces', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'chart-test-'))
+  const path = join(dir, 'chart.sqlite')
+  let store = new ChartStore(path)
+  const run = (command: ChartCommand, author: 'agent' | 'user' = 'agent') =>
+    store.run('a', ChartParams.parse({ selector: 'id:a', objectId: 'A', command }), author).state!
+  try {
+    run({
+      action: 'load',
+      source: 'fixture',
+      tf: '1D',
+      bars: [{ timestamp: 0, close: 3, volume: 0 }],
+      events: [{ eventDate: '1970-01-01', publishedAt: '1970-01-02', text: 'Report' }]
+    })
+    run({ action: 'indicator', study: 'RSI', enabled: true })
+    const drawing = { action: 'draw', kind: 'level', points: [{ timestamp: 0, value: 3 }] } as const
+    run({ ...drawing, points: [...drawing.points] }, 'user')
+    run({ ...drawing, points: [...drawing.points] })
+    const snapshot = run(
+      { action: 'select', tf: '1D', revision: 1, from: 0, to: 0 },
+      'user'
+    ).selection!
+    run({ action: 'clear' })
+    run({
+      action: 'stream',
+      seq: 1,
+      streamId: 'x',
+      frames: [{ type: 'correct', baseRevision: 1, bar: { timestamp: 0, close: 4, volume: 0 } }]
+    })
+    run({ action: 'select', tf: '1D', revision: 2, from: 0, to: 0 }, 'user')
+    run({
+      action: 'stream',
+      seq: 2,
+      streamId: 'x',
+      frames: [{ type: 'bar', bar: { timestamp: 0, close: 5, volume: 0 } }]
+    })
+    store.close()
+    store = new ChartStore(path)
+    const command = { action: 'read-selection', revision: snapshot.id } as const
+    const state = run(command)
+    expect(chartReceipt({ objects: [], state }, command)).toMatchObject({
+      feed: { seq: 2 },
+      revision: 3,
+      studies: ['VOL', 'RSI'],
+      drawings: [{ author: 'user' }],
+      selection: {
+        bars: [{ close: 3, volume: 0 }],
+        drawings: [{ author: 'user' }, { author: 'agent' }],
+        events: [{ eventDate: '1970-01-01', publishedAt: '1970-01-02' }]
+      }
+    })
+    expect(compareLatest(state.selection!, state)).toEqual([
+      { timestamp: 0, field: 'close', before: 3, after: 5 }
+    ])
+    expect(() => store.run('b', { selector: 'id:b', objectId: 'A', command }, 'agent')).toThrow(
+      'Unknown citation'
+    )
+  } finally {
+    store.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

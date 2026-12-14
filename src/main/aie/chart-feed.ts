@@ -1,0 +1,106 @@
+import { createHash } from 'node:crypto'
+import { bucket, type ChartState } from '../../shared/chart'
+import { maxBars, type ChartBar, type ChartCommand } from '../../shared/rpc-contract/chart-params'
+import { requireThat } from './contract'
+
+type Batch = Extract<ChartCommand, { action: 'stream' }>
+export function applyFrames(state: ChartState, batch: Batch, now: number): ChartState {
+  const { seq, streamId, frames } = batch
+  const digest = createHash('sha256').update(JSON.stringify(frames)).digest('hex')
+  const prev = state.feed
+  if (prev) {
+    requireThat(prev.streamId === streamId, 'Load a fresh snapshot before switching feeds')
+    if (seq === prev.seq && digest === prev.digest) {
+      return state
+    }
+    requireThat(seq > prev.seq, 'Conflicting sequence')
+  }
+  if (seq !== (prev?.seq ?? 0) + 1) {
+    return {
+      ...state,
+      feed: { streamId, seq: 0, digest: '', received: now, ...prev, reconnecting: true }
+    }
+  }
+  const feed = {
+    streamId,
+    seq,
+    digest,
+    received: now,
+    reconnecting: false,
+    lastTick: prev?.lastTick
+  }
+  const bars = state.bars.slice()
+  let changed = false
+  for (const frame of frames) {
+    if (frame.type === 'heartbeat' || frame.type === 'reconnect') {
+      feed.reconnecting = frame.type === 'reconnect'
+      continue
+    }
+    const last = bars.at(-1)
+    let next: ChartBar
+    if (frame.type === 'tick') {
+      const { price, atMs, size } = frame
+      requireThat(
+        feed.lastTick === undefined || atMs >= feed.lastTick,
+        'Late trade requires a correction'
+      )
+      const timestamp = bucket(atMs, state.resolution)
+      if (last?.timestamp === timestamp) {
+        requireThat(
+          last.open !== undefined &&
+            feed.lastTick !== undefined &&
+            bucket(feed.lastTick, state.resolution) === timestamp,
+          'Cannot mix ticks with a bar image'
+        )
+        next = {
+          ...last,
+          close: price,
+          high: Math.max(last.high!, price),
+          low: Math.min(last.low!, price),
+          volume: last.volume == null || size == null ? null : last.volume + size
+        }
+        requireThat(next.volume === null || Number.isFinite(next.volume), 'Invalid volume')
+      } else {
+        next = {
+          timestamp,
+          open: price,
+          high: price,
+          low: price,
+          close: price,
+          volume: size ?? null
+        }
+      }
+      feed.lastTick = atMs
+    } else if (frame.type === 'correct') {
+      const index = bars.findIndex((row) => row.timestamp === frame.bar.timestamp)
+      requireThat(
+        index !== -1 && frame.baseRevision === state.revision,
+        'Unknown bar or stale revision'
+      )
+      bars[index] = frame.bar
+      if (index === bars.length - 1) {
+        feed.lastTick = undefined
+      }
+      changed = true
+      continue
+    } else if (frame.type === 'bar') {
+      next = frame.bar
+      requireThat(bucket(next.timestamp, state.resolution) === next.timestamp, 'Unaligned bar')
+      requireThat(
+        feed.lastTick === undefined || bucket(feed.lastTick, state.resolution) !== next.timestamp,
+        'Cannot mix bars with ticks'
+      )
+      feed.lastTick = undefined
+    } else {
+      continue
+    }
+    requireThat(!last || next.timestamp >= last.timestamp, 'Use correct for historical bars')
+    if (last?.timestamp === next.timestamp) {
+      bars[bars.length - 1] = next
+    } else {
+      bars.push(next)
+    }
+    changed = true
+  }
+  return { ...state, bars: bars.slice(-maxBars), feed, revision: state.revision + Number(changed) }
+}

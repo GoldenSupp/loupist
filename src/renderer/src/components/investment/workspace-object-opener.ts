@@ -17,6 +17,7 @@ export type WorkspaceObjectIntent = 'reveal' | 'focus' | 'open-beside' | 'compar
 
 export type WorkspaceObjectOrigin =
   | { kind: 'user'; sourceGroupId?: string; targetGroupId?: string }
+  | { kind: 'local-cli'; sourceGroupId: string }
   | { kind: 'agent'; sessionId: string; sourceGroupId: string; requestId?: string }
 
 export type OpenWorkspaceObjectResult =
@@ -88,13 +89,18 @@ export function openWorkspaceObject(
   const existingTabs = state.unifiedTabsByWorktree[worktreeId] ?? []
   const groups = state.groupsByWorktree[worktreeId] ?? []
 
-  if (origin.kind === 'agent') {
+  if (origin.kind !== 'user') {
     if (intent !== 'reveal') {
       return { status: 'rejected', reason: 'invalid-origin' }
     }
-    const validSession = investmentSessionTabs(state, scope).some(
-      (tab) => tab.entityId === origin.sessionId && tab.groupId === origin.sourceGroupId
-    )
+    const validSession =
+      origin.kind === 'local-cli'
+        ? scope.host === 'local' &&
+          scope.kind === 'project' &&
+          groups.some((g) => g.id === origin.sourceGroupId)
+        : investmentSessionTabs(state, scope).some(
+            (tab) => tab.entityId === origin.sessionId && tab.groupId === origin.sourceGroupId
+          )
     if (!validSession) {
       return { status: 'rejected', reason: 'invalid-origin' }
     }

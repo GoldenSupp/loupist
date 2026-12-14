@@ -1,3 +1,4 @@
+import { chartHandlers } from './chart'
 import { randomUUID } from 'node:crypto'
 import {
   InvestmentParams,
@@ -132,6 +133,7 @@ function investment(action: InvestmentRequest['action']): CommandHandler {
 }
 
 export const AIE_HANDLERS: Record<string, CommandHandler> = {
+  ...chartHandlers,
   'asset search': investment('search'),
   'watchlist list': investment('list'),
   'watchlist add': investment('add'),

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffectEvent, useEffect, useMemo, useRef, useState } from 'react'
 import {
   BookOpen,
   ChevronRight,
@@ -57,8 +57,54 @@ export function WorkspaceObjectTree({
     model.openObject(ref, beside ? 'open-beside' : 'focus', { kind: 'user' })
   }
 
+  const revealChart = useEffectEvent(model.openObject)
+  const [saved, setSaved] = useState<string[]>([])
+  useEffect(() => {
+    if (scope.host !== 'local' || scope.kind !== 'project' || !window.api?.assets) {
+      return
+    }
+    const api = window.api.assets
+    const workspace = scope.workspace
+    let active = true
+    void api
+      .chart({ selector: `id:${workspace}`, objectId: 'LUMA', command: { action: 'list' } })
+      .then(({ objects }) => {
+        if (active) {
+          setSaved((prev) => [...new Set([...prev, ...objects])])
+        }
+      })
+      .catch(() => {})
+    const stop = api.onChartChanged(({ workspace: id, objectRef, reveal }) => {
+      if (id !== workspace) {
+        return
+      }
+      setSaved((prev) => (prev.includes(objectRef.id) ? prev : [...prev, objectRef.id]))
+      if (!reveal) {
+        return
+      }
+      const state = useAppStore.getState()
+      const sessionId = reveal.sessionId
+      const sourceGroupId = sessionId
+        ? state.unifiedTabsByWorktree[workspace]?.find((t) => t.entityId === sessionId)?.groupId
+        : state.activeGroupIdByWorktree[workspace]
+      if (!sourceGroupId) {
+        return
+      }
+      revealChart(
+        { kind: 'chart', objectId: objectRef.id, revision: reveal.revision },
+        'reveal',
+        sessionId
+          ? { kind: 'agent', sessionId, sourceGroupId }
+          : { kind: 'local-cli', sourceGroupId }
+      )
+    })
+    return () => {
+      active = false
+      stop()
+    }
+  }, [scope.workspace, scope.host, scope.kind])
   const chartSymbols = useMemo(() => {
-    const list = new Set<string>(workspace.openChartSymbols ?? [])
+    const list = new Set<string>([...saved, ...(workspace.openChartSymbols ?? [])])
     if (sampleEnabled || list.size > 0) {
       list.add(SAMPLE_SERIES_META.symbol)
     }
@@ -68,7 +114,7 @@ export function WorkspaceObjectTree({
       }
     }
     return [...list]
-  }, [assets, sampleEnabled, workspace.openChartSymbols])
+  }, [assets, saved, sampleEnabled, workspace.openChartSymbols])
 
   const rows = buildWorkspaceTreeRows({
     t,

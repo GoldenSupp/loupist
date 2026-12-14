@@ -49,7 +49,37 @@ function investment(
   }
 }
 
+export const chartFlags = {
+  open: ['revision', 'session'],
+  list: [],
+  timeframe: ['tf'],
+  indicator: ['add', 'remove'],
+  draw: ['kind', 'points', 'text'],
+  mark: ['kind', 'points', 'text', 'event-date', 'published-at'],
+  zone: ['points', 'text'],
+  clear: [],
+  'read-selection': ['revision'],
+  load: ['tf', 'source'],
+  stream: ['stream-id', 'seq']
+}
+function chart(action: string, extra: string[]): CommandSpec {
+  const values = ['workspace', 'object', ...extra]
+  return {
+    path: ['chart', action],
+    summary:
+      action === 'stream'
+        ? 'Push NDJSON tick or bar frames from stdin.'
+        : action === 'load'
+          ? 'Load JSON bars from stdin.'
+          : `Chart ${action} in this workspace.`,
+    usage: `loupist chart ${action} [--workspace <id>] [--object <symbol>] ${extra.map((f) => `[--${f} <value>]`).join(' ')} [--json]`,
+    allowedFlags: [...CLI_GLOBAL_FLAGS, ...values],
+    valueFlags: values,
+    destructive: !['open', 'list', 'read-selection'].includes(action)
+  }
+}
 export const AIE_COMMAND_SPECS = [
+  ...Object.entries(chartFlags).map(([name, flags]) => chart(name, flags)),
   investment('asset search', 'Search the offline OpenFIGI catalog.', 'query'),
   investment('watchlist list', 'Read this workspace’s saved list and revision.'),
   investment('watchlist add', 'Add a listing FIGI or a manual name.', 'name', true),

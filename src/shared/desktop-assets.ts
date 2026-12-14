@@ -1,8 +1,10 @@
+import type { ChartResult, ChartNotice } from './chart'
+import type { ChartRequest } from './rpc-contract/chart-params'
 import type { CatalogAsset } from './asset-catalog'
 import type { AssetSelection } from './asset-selection'
 import type { PortfolioTarget } from './portfolio/desktop'
 
-export type ObjectRef = { kind: 'watchlist'; id: string }
+export type ObjectRef<K extends 'chart' | 'watchlist' = 'watchlist'> = { kind: K; id: string }
 export type WatchChange = {
   cursor: number
   objectRef: ObjectRef
@@ -47,6 +49,8 @@ export type AssetReply =
 export type AssetDelivery = { requestId: string; deliveryId: string; reply: AssetReply }
 
 export type DesktopAssets = {
+  chart: (request: ChartRequest) => Promise<ChartResult>
+  onChartChanged: (listener: (notice: ChartNotice) => void) => () => void
   request: (
     command: AssetRequest | { action: 'cancelOpen'; attempt: string },
     attempt?: string

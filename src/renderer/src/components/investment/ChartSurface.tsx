@@ -1,15 +1,26 @@
-import { useMemo, useRef, useState } from 'react'
-import { FileSpreadsheet, GitCompare, Info, Table2 } from 'lucide-react'
-import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store'
-import { Badge } from '../ui/badge'
+import { useTranslate } from '@/i18n/use-translate'
+import { lazy, Suspense, useRef, useState, type KeyboardEvent } from 'react'
+import { ChartNoAxesCombined, FileSpreadsheet, Table2 } from 'lucide-react'
+import { feedStatus, supports } from '../../../../shared/chart'
+import { intervals, studies } from '../../../../shared/rpc-contract/chart-params'
 import { Button } from '../ui/button'
+import { Input } from '../ui/input'
+import { ChartTools } from './ChartTools'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuCheckboxItem,
+  DropdownMenuTrigger
+} from '../ui/dropdown-menu'
 import type { InvestmentModel } from './investment-context'
-import { parseLocalPriceSeries, type ParsedPriceSeriesResult } from './local-price-series-parser'
-import { SAMPLE_LUMA_BARS, SAMPLE_SERIES_META, type SamplePriceBar } from './sample-research-data'
+import { parseLocalPriceSeries } from './local-price-series-parser'
+import { useChart } from './use-chart'
+import { ChartTable, Legend } from './ChartPrices'
+import { ChartReplay } from './ChartReplay'
+import { ChartCitation } from './ChartCitation'
+import type { Tool } from './ChartCanvas'
 
-export { parseLocalPriceSeries, type ParsedPriceSeriesResult }
-
+const Canvas = lazy(() => import('./ChartCanvas'))
 export function ChartSurface({
   model,
   symbol,
@@ -20,299 +31,312 @@ export function ChartSurface({
   symbol: string
   revision?: string
   openCsvOnMount?: boolean
-}): React.JSX.Element {
+}) {
   const t = useTranslate()
-  const locale = useIntlLocale()
-  const fileInputRef = useRef<HTMLInputElement>(null)
-  const [showRows, setShowRows] = useState(false)
-  const [customSeries, setCustomSeries] = useState<{
-    symbol: string
-    fileName: string
-    bars: SamplePriceBar[]
-  } | null>(null)
-  const [parseError, setParseError] = useState<string | null>(null)
-  const [selectedDate, setSelectedDate] = useState<string>(SAMPLE_SERIES_META.eventDate)
-
-  const bars = customSeries?.bars ?? SAMPLE_LUMA_BARS
-  const displaySymbol = customSeries?.symbol ?? (symbol || SAMPLE_SERIES_META.symbol)
-  const firstClose = bars[0]?.close ?? 0
-  const lastClose = bars.at(-1)?.close ?? 0
-  const returnPct = firstClose > 0 ? ((lastClose - firstClose) / firstClose) * 100 : 0
-  const positive = returnPct >= 0
-  const activeBar = bars.find((b) => b.date === selectedDate) ?? bars.at(-1)
-
-  const points = useMemo(() => {
-    const closes = bars.map((b) => b.close)
-    const min = Math.min(...closes)
-    const max = Math.max(...closes)
-    const span = max - min || 1
-    return bars.map((bar, index) => {
-      const x = bars.length === 1 ? 300 : 20 + (index / (bars.length - 1)) * 560
-      const y = 160 - ((bar.close - min) / span) * 124
-      return { x, y, bar }
+  const { workspace, host, kind } = model.scope
+  const api = host === 'local' && kind === 'project' ? window.api?.assets : undefined
+  const pinned = openCsvOnMount ? undefined : revision
+  const { state, error, setError, now, selector, fail, run } = useChart(
+    api,
+    workspace,
+    symbol,
+    pinned
+  )
+  const [tool, setTool] = useState<Tool>('pan')
+  const [agents, setAgents] = useState(true)
+  const [table, setTable] = useState(false)
+  const [hover, setHover] = useState(-1)
+  const [note, setNote] = useState('')
+  const [dismissed, setDismissed] = useState('')
+  const [cursor, setCursor] = useState<number>()
+  const anchor = useRef<number | undefined>(undefined)
+  const input = useRef<HTMLInputElement>(null)
+  if (!api) {
+    return (
+      <p className="p-4">
+        {t('investment.chart.local', 'Charts require a local project or folder workspace.')}
+      </p>
+    )
+  }
+  if (!state) {
+    return <p className="p-4">{error || t('investment.chart.loading', 'Loading chart…')}</p>
+  }
+  const snapshot = state.selection?.id === dismissed ? undefined : state.selection
+  const data = pinned && snapshot ? snapshot : state
+  const { tf, bars, drawings } = data
+  const selected = snapshot?.tf === tf ? snapshot : undefined
+  const availableVolume = bars.every((b) => b.volume != null)
+  const closeOnly = bars.some((b) => b.open == null)
+  async function load(file: File) {
+    if (file.size > 2 * 1024 * 1024) {
+      setError(t('investment.chart.large', 'File exceeds 2 MiB.'))
+      return
+    }
+    const result = parseLocalPriceSeries(file.name, await file.text())
+    if (!result.ok) {
+      setError(result.error)
+      return
+    }
+    const objectId = `${result.symbol}-CSV`
+    await api?.chart({
+      selector,
+      objectId,
+      command: {
+        action: 'load',
+        tf: '1D',
+        source: `Local CSV · ${result.symbol}`,
+        bars: result.bars
+      }
     })
-  }, [bars])
-
-  const polyline = points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
-  const eventPoint = points.find((p) => p.bar.date === selectedDate) ?? points.at(-1)
-
-  async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>): Promise<void> {
-    const file = event.target.files?.[0]
-    if (!file) {
+    model.openObject({ kind: 'chart', objectId })
+  }
+  function select(index: number, extend: boolean) {
+    if (!bars.length || pinned) {
       return
     }
-    const text = await file.text()
-    const parsed = parseLocalPriceSeries(file.name, text)
-    if (!parsed.ok) {
-      setParseError(parsed.error)
+    const i = Math.min(Math.max(0, index), bars.length - 1)
+    if (!extend || anchor.current == null) {
+      anchor.current = extend ? (cursor ?? bars.length - 1) : i
+    }
+    const start = Math.min(anchor.current, bars.length - 1)
+    setCursor(i)
+    setHover(i)
+    run({
+      action: 'select',
+      from: bars[Math.min(i, start)].timestamp,
+      to: bars[Math.max(i, start)].timestamp,
+      revision: data.revision,
+      tf
+    })
+  }
+  function key(e: KeyboardEvent) {
+    if (e.target instanceof HTMLInputElement || e.nativeEvent.isComposing) {
       return
     }
-    setParseError(null)
-    setCustomSeries({ symbol: parsed.symbol, fileName: file.name, bars: parsed.bars })
-    setSelectedDate(parsed.bars.at(-1)?.date ?? '')
-    const currentSymbols = model.workspace.openChartSymbols ?? []
-    if (!currentSymbols.includes(parsed.symbol)) {
-      model.actions.update({ openChartSymbols: [...currentSymbols, parsed.symbol] })
+    if (e.key === 'Escape') {
+      setTool('pan')
+      return
+    }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault()
+      e.stopPropagation()
+      select((cursor ?? bars.length - 1) + (e.key === 'ArrowLeft' ? -1 : 1), e.shiftKey)
     }
   }
-
+  const status = pinned ? 'Snapshot' : state.sample ? 'Sample' : feedStatus(state.feed, now)
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-base font-semibold tracking-tight text-foreground">
-              {displaySymbol}
-            </span>
-            <span className="text-xs text-muted-foreground">
-              {customSeries
-                ? customSeries.fileName
-                : `${SAMPLE_SERIES_META.market} · ${SAMPLE_SERIES_META.currency}`}
-            </span>
-            <Badge variant="outline">
-              {customSeries
-                ? t('investment.chart.csvSource', 'Local CSV')
-                : t('investment.chart.sampleBadge', 'Sample · Read-only')}
-            </Badge>
-            {revision ? <Badge variant="secondary">{revision}</Badge> : null}
-          </div>
-          <div className="flex flex-wrap items-baseline gap-2 font-mono tabular-nums">
-            <span className="text-lg font-semibold text-foreground">${lastClose.toFixed(2)}</span>
-            <span
-              className={
-                positive
-                  ? 'text-xs font-medium text-status-success'
-                  : 'text-xs font-medium text-destructive'
-              }
-            >
-              {positive ? '+' : ''}
-              {returnPct.toFixed(2)}%
-            </span>
-            <span className="font-sans text-xs text-muted-foreground">
-              {customSeries
-                ? `${bars.length} ${t('investment.chart.sessions', 'sessions')}`
-                : SAMPLE_SERIES_META.rangeLabel}
-            </span>
-          </div>
+    <div
+      className="flex min-h-0 flex-1 flex-col outline-none focus-visible:ring-1 focus-visible:ring-ring"
+      tabIndex={0}
+      aria-label={t('investment.chart.keys', 'Chart. Shift and arrow keys select bars.')}
+      onKeyDown={key}
+      onPointerDownCapture={(e) => {
+        if (!(e.target instanceof HTMLInputElement)) {
+          e.currentTarget.focus({ preventScroll: true })
+        }
+      }}
+    >
+      <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
+        <strong className="max-w-48 truncate font-mono text-sm">{symbol}</strong>
+        <span className="hidden max-w-56 truncate text-xs text-muted-foreground @xl:block">
+          {data.source}
+        </span>
+        <span
+          className={`rounded-full border px-2 py-0.5 text-2xs ${
+            status === 'Live'
+              ? 'text-status-success'
+              : status === 'Stale' || status === 'Reconnecting'
+                ? 'text-status-warning-text'
+                : 'text-muted-foreground'
+          }`}
+        >
+          {status}
+        </span>
+        <div className="ml-auto flex items-center gap-1">
+          {!pinned && (
+            <>
+              <ChartReplay model={model} state={state} run={run} />
+              <input
+                type="file"
+                accept=".csv,.json"
+                className="hidden"
+                ref={input}
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  e.target.value = ''
+                  if (f) {
+                    void load(f).catch(fail)
+                  }
+                }}
+              />
+              <Button
+                size="toolbar"
+                variant={openCsvOnMount ? 'default' : 'ghost'}
+                onClick={() => input.current?.click()}
+              >
+                <FileSpreadsheet />
+                {t('investment.chart.openCsv', 'Open CSV')}
+              </Button>
+            </>
+          )}
+          <Button
+            size="toolbar"
+            aria-pressed={table}
+            variant={table ? 'secondary' : 'ghost'}
+            onClick={() => setTable(!table)}
+          >
+            <Table2 />
+            {tf === '1D'
+              ? t('investment.chart.daily', 'Daily prices')
+              : t('investment.chart.prices', 'Prices')}
+          </Button>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".csv,.json"
-            className="hidden"
-            onChange={(event) => void handleFileChange(event)}
-          />
+      </div>
+      <div className="flex flex-wrap items-center gap-1 border-b px-2 py-1">
+        {intervals.map((value) => (
           <Button
-            type="button"
-            size="sm"
-            variant={openCsvOnMount && !customSeries ? 'default' : 'outline'}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <FileSpreadsheet className="size-3.5" />
-            {t('investment.chart.openCsv', 'Open CSV')}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={showRows ? 'secondary' : 'outline'}
-            aria-pressed={showRows}
-            onClick={() => setShowRows((prev) => !prev)}
-          >
-            <Table2 className="size-3.5" />
-            {t('investment.chart.rows', 'Rows')}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() =>
-              model.openObject(
-                { kind: 'chart', objectId: displaySymbol, label: displaySymbol },
-                'compare',
-                { kind: 'user' }
-              )
-            }
-          >
-            <GitCompare className="size-3.5" />
-            {t('investment.chart.compare', 'Compare')}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            data-open-source-details="true"
+            size="toolbar"
+            key={value}
+            variant={tf === value ? 'secondary' : 'ghost'}
+            disabled={!!pinned || (!state.sample && !supports(data.resolution, value))}
+            aria-pressed={tf === value}
             onClick={() => {
-              const store = useAppStore.getState()
-              store.setRightSidebarTab('source-details')
-              store.setRightSidebarOpen(true)
+              setCursor(undefined)
+              anchor.current = undefined
+              setHover(-1)
+              run({ action: 'timeframe', tf: value })
             }}
           >
-            <Info className="size-3.5" />
-            {t('rightSidebar.sourceDetails', 'Source details')}
+            {value}
           </Button>
-        </div>
-      </div>
-
-      {parseError ? (
-        <p
-          role="alert"
-          className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+        ))}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button size="toolbar" variant="ghost" disabled={!!pinned || closeOnly}>
+              <ChartNoAxesCombined />
+              {t('investment.chart.indicators', 'Indicators')}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent>
+            {studies.map((study) => (
+              <DropdownMenuCheckboxItem
+                key={study}
+                checked={data.studies.includes(study)}
+                disabled={study === 'VOL' && !availableVolume}
+                onCheckedChange={(enabled) => run({ action: 'indicator', study, enabled })}
+              >
+                {study}
+              </DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <Button
+          size="toolbar"
+          variant={agents ? 'secondary' : 'ghost'}
+          aria-pressed={agents}
+          onClick={() => setAgents(!agents)}
         >
-          {parseError}
-        </p>
-      ) : null}
-
-      <div className="rounded-md border border-border bg-card p-3">
-        <svg
-          viewBox="0 0 600 185"
-          className="h-48 w-full overflow-visible"
-          role="img"
-          aria-label={t('investment.chart.ariaLabel', '{{symbol}} price chart', {
-            symbol: displaySymbol
-          })}
-        >
-          <line x1="20" y1="36" x2="580" y2="36" className="stroke-border" strokeDasharray="3 3" />
-          <line x1="20" y1="98" x2="580" y2="98" className="stroke-border" strokeDasharray="3 3" />
-          <line x1="20" y1="160" x2="580" y2="160" className="stroke-border" />
-          <polyline
-            fill="none"
-            className="stroke-foreground"
-            strokeWidth="2"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            points={polyline}
+          {t('investment.chart.agents', 'Agents')} ·{' '}
+          {drawings.filter((d) => d.author === 'agent').length}
+        </Button>
+        {tool === 'text' && (
+          <Input
+            className="h-7 w-40"
+            aria-label={t('investment.chart.callout', 'Callout text')}
+            placeholder={t('investment.chart.callout', 'Callout text')}
+            value={note}
+            maxLength={120}
+            onChange={(e) => setNote(e.target.value)}
           />
-          {points.map((pt) => {
-            const isSelected = pt.bar.date === activeBar?.date
-            return (
-              <g key={pt.bar.date}>
-                <circle
-                  cx={pt.x}
-                  cy={pt.y}
-                  r={isSelected ? 4.5 : 2.5}
-                  className={
-                    isSelected
-                      ? 'cursor-pointer fill-status-success stroke-background'
-                      : 'cursor-pointer fill-muted-foreground/60 hover:fill-foreground'
-                  }
-                  strokeWidth={isSelected ? 2 : 0}
-                  onClick={() => setSelectedDate(pt.bar.date)}
-                />
-              </g>
-            )
-          })}
-          {eventPoint ? (
-            <line
-              x1={eventPoint.x}
-              y1="20"
-              x2={eventPoint.x}
-              y2="160"
-              className="stroke-status-success/50"
-              strokeDasharray="3 3"
-            />
-          ) : null}
-        </svg>
-
-        {activeBar ? (
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-xs">
-            <div className="flex flex-wrap items-center gap-2 font-mono tabular-nums text-foreground">
-              <span>{activeBar.date}</span>
-              <span>
-                {t('investment.chart.closeReadout', 'Close ${{price}}', {
-                  price: activeBar.close.toFixed(2)
-                })}
-              </span>
-              <span className="text-muted-foreground">
-                {t('investment.chart.volReadout', 'Vol {{volume}}', {
-                  volume: activeBar.volume.toLocaleString(locale)
-                })}
-              </span>
-            </div>
-            {!customSeries && activeBar.date === SAMPLE_SERIES_META.eventDate ? (
-              <span className="text-2xs text-muted-foreground">
-                {t(
-                  'investment.chart.eventBanner',
-                  'Event {{eventDate}} · Published {{publishedAt}} (no look-ahead)',
-                  {
-                    eventDate: SAMPLE_SERIES_META.eventDate,
-                    publishedAt: SAMPLE_SERIES_META.publishedAt
-                  }
-                )}
-              </span>
-            ) : null}
-          </div>
-        ) : null}
+        )}
       </div>
-
-      {showRows ? (
-        <div className="max-h-60 overflow-y-auto rounded-md border border-border scrollbar-sleek">
-          <table className="w-full text-left font-mono text-xs tabular-nums">
-            <thead className="sticky top-0 border-b border-border bg-muted text-muted-foreground">
-              <tr>
-                <th className="px-3 py-1.5 font-medium">{t('investment.chart.colDate', 'Date')}</th>
-                <th className="px-3 py-1.5 text-right font-medium">
-                  {t('investment.chart.colOpen', 'Open')}
-                </th>
-                <th className="px-3 py-1.5 text-right font-medium">
-                  {t('investment.chart.colHigh', 'High')}
-                </th>
-                <th className="px-3 py-1.5 text-right font-medium">
-                  {t('investment.chart.colLow', 'Low')}
-                </th>
-                <th className="px-3 py-1.5 text-right font-medium">
-                  {t('investment.chart.colClose', 'Close')}
-                </th>
-                <th className="px-3 py-1.5 text-right font-medium">
-                  {t('investment.chart.colVolume', 'Volume')}
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {bars.map((bar) => (
-                <tr
-                  key={bar.date}
-                  className={
-                    bar.date === activeBar?.date
-                      ? 'cursor-pointer bg-accent text-foreground'
-                      : 'cursor-pointer hover:bg-accent/50'
-                  }
-                  onClick={() => setSelectedDate(bar.date)}
-                >
-                  <td className="px-3 py-1.5">{bar.date}</td>
-                  <td className="px-3 py-1.5 text-right">{bar.open.toFixed(2)}</td>
-                  <td className="px-3 py-1.5 text-right">{bar.high.toFixed(2)}</td>
-                  <td className="px-3 py-1.5 text-right">{bar.low.toFixed(2)}</td>
-                  <td className="px-3 py-1.5 text-right font-medium">{bar.close.toFixed(2)}</td>
-                  <td className="px-3 py-1.5 text-right text-muted-foreground">
-                    {bar.volume.toLocaleString(locale)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {error && (
+        <p role="alert" className="px-3 text-xs text-destructive">
+          {error}
+        </p>
+      )}
+      <Legend data={data} index={hover} />
+      {closeOnly && (
+        <p className="px-3 py-1 text-xs text-muted-foreground">
+          {t('investment.chart.closeOnly', 'Close only · Import complete OHLC rows for candles.')}
+        </p>
+      )}
+      {!availableVolume && !closeOnly && (
+        <p className="px-3 text-xs text-muted-foreground">
+          {t(
+            'investment.chart.volumeUnavailable',
+            'Volume unavailable for some bars. VOL is hidden.'
+          )}
+        </p>
+      )}
+      {!bars.length ? (
+        <p className="flex-1 p-4">
+          {t('investment.chart.empty', 'Open a price file or load bars with loupist chart load.')}
+        </p>
+      ) : table || closeOnly ? (
+        <ChartTable data={data} choose={select} />
+      ) : (
+        <div className="flex min-h-0 flex-1">
+          {!pinned && <ChartTools tool={tool} setTool={setTool} run={run} />}
+          <Suspense
+            fallback={
+              <div className="p-3">{t('investment.chart.candles', 'Loading candles…')}</div>
+            }
+          >
+            <Canvas
+              key={tf}
+              data={data}
+              tool={tool}
+              note={note}
+              agents={agents}
+              range={selected ? [selected.from, selected.to] : undefined}
+              hover={setHover}
+              run={run}
+              reset={() => {
+                setTool('pan')
+                setNote('')
+              }}
+            />
+          </Suspense>
         </div>
-      ) : null}
+      )}
+      <div className="flex items-center justify-between gap-2 border-t px-3 py-1 text-2xs text-muted-foreground">
+        <span className="truncate">
+          {tool !== 'pan'
+            ? tool === 'select'
+              ? t('investment.chart.selectHint', 'Drag across bars or use Shift + arrows')
+              : tool === 'trend' || tool === 'zone'
+                ? t('investment.chart.twoPrices', 'Drag between two prices')
+                : t('investment.chart.place', 'Click to place')
+            : snapshot
+              ? t('investment.chart.version', '{{total}} bars · Data v{{version}} · UTC', {
+                  total: bars.length,
+                  version: data.revision
+                })
+              : [...data.events, ...drawings.flatMap((d) => (agents && d.event ? [d.event] : []))]
+                  .map(
+                    (e) =>
+                      `${e.text} · Event ${e.eventDate} · Published ${e.publishedAt ?? 'unknown'}`
+                  )
+                  .join(' · ') ||
+                t('investment.chart.bars', '{{total}} bars', { total: bars.length })}
+        </span>
+        <span className="shrink-0">
+          {t('investment.chart.credit', 'KLineChart')} ·{' '}
+          <a href="https://www.tradingview.com" target="_blank" rel="noreferrer">
+            {t('investment.chart.tradingView', 'TradingView')}
+          </a>
+        </span>
+      </div>
+      {snapshot && (
+        <ChartCitation
+          model={model}
+          snapshot={snapshot}
+          state={state}
+          pinned={!!pinned}
+          hide={() => setDismissed(snapshot.id)}
+        />
+      )}
     </div>
   )
 }

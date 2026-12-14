@@ -23,7 +23,7 @@ export type WatchSession = {
 export type WatchState = { session: WatchSession; entries: WatchEntry[] } | 'denied' | 'opening'
 
 export function openWatchSession(
-  api: DesktopAssets,
+  api: Pick<DesktopAssets, 'request' | 'onChanged' | 'onRevoked'>,
   target: WatchTarget,
   current: () => boolean,
   subscribe: (check: () => void) => () => void,

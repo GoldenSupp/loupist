@@ -1,0 +1,122 @@
+import type { ObjectRef } from './desktop-assets'
+import {
+  intervals,
+  type ChartBar,
+  type ChartEvent,
+  type Drawing,
+  type Study,
+  type Timeframe
+} from './rpc-contract/chart-params'
+
+export type Feed = {
+  streamId: string
+  seq: number
+  received: number
+  reconnecting: boolean
+  lastTick?: number
+  digest: string
+}
+export type ChartView = {
+  sample?: boolean
+  objectRef: ObjectRef<'chart'>
+  cursor: number
+  revision: number
+  source: string
+  tf: Timeframe
+  resolution: Timeframe
+  bars: ChartBar[]
+  studies: Study[]
+  drawings: Drawing[]
+  events: ChartEvent[]
+}
+export type CitationSnapshot = ChartView & { id: string; from: number; to: number }
+export type ChartState = ChartView & { feed?: Feed; selection?: CitationSnapshot }
+export type ChartNotice = {
+  workspace: string
+  objectRef: ObjectRef<'chart'>
+  cursor: number
+  reveal?: { sessionId?: string; revision?: string }
+}
+export type ChartResult = { objects: string[]; state?: ChartState }
+
+export function feedStatus(feed: Feed | undefined, now: number) {
+  if (!feed) {
+    return 'Offline'
+  }
+  if (feed.reconnecting) {
+    return 'Reconnecting'
+  }
+  return now - feed.received > 30000 ? 'Stale' : 'Live'
+}
+
+const step = {
+  '1m': 60000,
+  '5m': 300000,
+  '15m': 900000,
+  '1H': 3600000,
+  '4H': 14400000,
+  '1D': 86400000
+}
+export function bucket(ms: number, tf: Timeframe) {
+  if (tf === '1M') {
+    const date = new Date(ms)
+    return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1)
+  }
+  if (tf === '1W') {
+    return Math.floor((ms + 259200000) / 604800000) * 604800000 - 259200000
+  }
+  return Math.floor(ms / step[tf]) * step[tf]
+}
+export function supports(resolution: Timeframe, tf: Timeframe) {
+  return (
+    intervals.indexOf(tf) >= intervals.indexOf(resolution) && !(resolution === '1W' && tf === '1M')
+  )
+}
+export function aggregate(bars: ChartBar[], tf: Timeframe): ChartBar[] {
+  const result: ChartBar[] = []
+  for (const row of bars) {
+    const timestamp = bucket(row.timestamp, tf)
+    const last = result.at(-1)
+    if (!last || last.timestamp !== timestamp) {
+      result.push({ ...row, timestamp })
+      continue
+    }
+    if (last.open === undefined || row.open === undefined) {
+      delete last.open
+      delete last.high
+      delete last.low
+    } else {
+      last.high = Math.max(last.high!, row.high!)
+      last.low = Math.min(last.low!, row.low!)
+    }
+    last.close = row.close
+    last.volume = last.volume == null || row.volume == null ? null : last.volume + row.volume
+  }
+  return result
+}
+export function compareLatest(snapshot: CitationSnapshot, latest: ChartView) {
+  const byTime = new Map(
+    latest.bars
+      .filter((b) => b.timestamp >= snapshot.from && b.timestamp <= snapshot.to)
+      .map((b) => [b.timestamp, b])
+  )
+  const changes: {
+    timestamp: number
+    field: string
+    before?: number | null
+    after?: number | null
+  }[] = []
+  for (const old of snapshot.bars) {
+    const next = byTime.get(old.timestamp)
+    byTime.delete(old.timestamp)
+    for (const field of ['open', 'high', 'low', 'close', 'volume'] as const) {
+      if ((old[field] ?? null) !== (next?.[field] ?? null)) {
+        changes.push({ timestamp: old.timestamp, field, before: old[field], after: next?.[field] })
+      }
+    }
+  }
+  for (const row of byTime.values()) {
+    changes.push({ timestamp: row.timestamp, field: 'added', after: row.close })
+  }
+  return changes
+}
