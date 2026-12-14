@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { ChevronRight, GitBranch, LayoutGrid, Pin, Plus, Settings2 } from 'lucide-react'
+import { useReducer, useState } from 'react'
+import { ChevronRight, Pin, Plus, Settings2 } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { Badge } from '../ui/badge'
 import { Button } from '../ui/button'
@@ -16,10 +16,16 @@ import {
 } from './investment-view-prefs'
 import { PublishedGraph } from './knowledge-graph/PublishedGraph'
 import { KnowledgeSourcesPanel } from './KnowledgeSourcesPanel'
-import { SampleWorldGraphCard } from './SampleWorkspacePreviews'
 import { Cite } from './SessionChoices'
 import { WorkspaceResearch } from './WorkspaceResearch'
 import { WorldEditor } from './world-editor/WorldEditor'
+import { WorldExplorer } from './world-canvas/WorldExplorer'
+import {
+  INITIAL_WORLD_EXPLORER_STATE,
+  worldExplorerReducer
+} from './world-canvas/world-explorer-state'
+import type { LensComparisonSeed } from './world-canvas/WorldInspectorPanel'
+import { WorldLensComparisonCard } from './world-canvas/WorldLensComparisonCard'
 
 export type KnowledgeHubTab = 'world' | 'lens' | 'sources' | 'custom'
 
@@ -37,8 +43,9 @@ export function KnowledgeHub({
   const [tab, setTab] = useState<KnowledgeHubTab>(initialTab)
   const [prefs, setPrefs] = useInvestmentViewPrefs(KNOWLEDGE_PREFS_KEY, DEFAULT_KNOWLEDGE_PREFS)
   const [recordsOpen, setRecordsOpen] = useState(false)
-  const [citeText, setCiteText] = useState<string | null>(null)
   const [openConnectOnSources, setOpenConnectOnSources] = useState(false)
+  const [lensSeed, setLensSeed] = useState<LensComparisonSeed | null>(null)
+  const [worldState, dispatchWorld] = useReducer(worldExplorerReducer, INITIAL_WORLD_EXPLORER_STATE)
 
   const { current, history, actions } = model
   const activeView = tab === 'lens' ? 'lens' : tab === 'custom' ? 'custom' : 'world'
@@ -52,7 +59,7 @@ export function KnowledgeHub({
     object: activeView === 'custom' ? current?.customName || labels.custom : labels[activeView],
     revision: `v${revisionNumber}`,
     location: t('investment.criteria', 'Research definition'),
-    excerpt: citeText ?? field?.text ?? ''
+    excerpt: field?.text ?? ''
   }
 
   return (
@@ -114,41 +121,6 @@ export function KnowledgeHub({
         </div>
 
         <div className="flex items-center gap-1.5">
-          {tab === 'world' && model.workspace.sampleEnabled ? (
-            <div
-              role="group"
-              aria-label={t('investment.knowledgeHub.viewMode', 'View layout')}
-              className="inline-flex rounded-md border border-border bg-muted/40 p-0.5"
-            >
-              <button
-                type="button"
-                aria-pressed={prefs.viewMode === 'cards'}
-                aria-label={t('investment.knowledgeHub.cards', 'Cards')}
-                onClick={() => setPrefs({ viewMode: 'cards' })}
-                className={
-                  prefs.viewMode === 'cards'
-                    ? 'rounded-sm bg-background px-2 py-1 text-foreground shadow-xs'
-                    : 'rounded-sm px-2 py-1 text-muted-foreground hover:text-foreground'
-                }
-              >
-                <LayoutGrid className="size-3.5" />
-              </button>
-              <button
-                type="button"
-                aria-pressed={prefs.viewMode === 'graph'}
-                aria-label={t('investment.graph.diagram', 'Graph')}
-                onClick={() => setPrefs({ viewMode: 'graph' })}
-                className={
-                  prefs.viewMode === 'graph'
-                    ? 'rounded-sm bg-background px-2 py-1 text-foreground shadow-xs'
-                    : 'rounded-sm px-2 py-1 text-muted-foreground hover:text-foreground'
-                }
-              >
-                <GitBranch className="size-3.5" />
-              </button>
-            </div>
-          ) : null}
-
           {tab !== 'sources' ? (
             <Button
               type="button"
@@ -247,61 +219,39 @@ export function KnowledgeHub({
           ) : null}
 
           {tab === 'world' ? (
-            model.workspace.sampleEnabled ? (
-              <>
-                <SampleWorldGraphCard
-                  viewMode={prefs.viewMode}
-                  showDates={prefs.showDates}
-                  showRevisions={prefs.showRevisions}
-                  onCite={(text) => setCiteText(text)}
-                />
-                {citeText ? (
-                  <div className="space-y-2 rounded-lg border border-border bg-card p-3 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium text-foreground">{citeText}</span>
-                      <Button
-                        type="button"
-                        size="xs"
-                        variant="ghost"
-                        onClick={() => setCiteText(null)}
-                      >
-                        {t('investment.close', 'Close')}
-                      </Button>
-                    </div>
-                    <Cite model={model} citation={citation} />
-                  </div>
-                ) : null}
-              </>
-            ) : (
-              <div className="space-y-3 rounded-lg border border-border bg-card p-4 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="space-y-0.5">
-                    <h2 className="text-sm font-medium text-foreground">
-                      {t('investment.knowledgeView.sampleHeading', 'Research briefing')}
-                    </h2>
-                    <p className="text-muted-foreground">
-                      {t(
-                        'investment.knowledgeHub.emptyHint',
-                        'Build an entity graph in World, or connect Obsidian, Neo4j, or local documents.'
-                      )}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => model.actions.update({ sampleEnabled: true })}
-                    >
-                      {t('investment.loadSampleWorld', 'Load sample graph')}
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            )
+            <WorldExplorer
+              model={model}
+              viewMode={prefs.worldViewMode}
+              onChangeViewMode={(next) => setPrefs({ worldViewMode: next })}
+              showDates={prefs.showDates}
+              showRevisions={prefs.showRevisions}
+              controlledState={worldState}
+              onDispatch={dispatchWorld}
+              onOpenSources={() => {
+                setOpenConnectOnSources(false)
+                setTab('sources')
+              }}
+              onConnectSource={() => {
+                setOpenConnectOnSources(true)
+                setTab('sources')
+              }}
+              onCompareInLens={(seed) => {
+                setLensSeed(seed)
+                setTab('lens')
+              }}
+            />
           ) : null}
 
-          {tab === 'lens' && (!field?.enabled || !field.text) ? (
+          {tab === 'lens' && lensSeed ? (
+            <WorldLensComparisonCard
+              key={lensSeed.subjectId}
+              model={model}
+              seed={lensSeed}
+              onClose={() => setLensSeed(null)}
+            />
+          ) : null}
+
+          {tab === 'lens' && !lensSeed && (!field?.enabled || !field.text) ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-4 text-xs">
               <div className="space-y-0.5">
                 <h2 className="text-sm font-medium text-foreground">{labels.lens}</h2>

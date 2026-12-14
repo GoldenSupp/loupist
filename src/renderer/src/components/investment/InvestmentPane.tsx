@@ -139,7 +139,11 @@ function Surface({
         className={
           objectRef.kind === 'chart'
             ? 'flex h-full min-h-[480px] flex-col'
-            : 'mx-auto flex max-w-4xl flex-col gap-5 p-4 wrap-anywhere @md:p-6'
+            : objectRef.kind === 'knowledge' ||
+                objectRef.kind === 'world' ||
+                objectRef.kind === 'lens'
+              ? 'mx-auto flex w-full max-w-[1440px] flex-col gap-5 p-4 wrap-anywhere @md:p-5'
+              : 'mx-auto flex max-w-4xl flex-col gap-5 p-4 wrap-anywhere @md:p-6'
         }
       >
         <header className={hasOwnHeader ? 'sr-only' : 'space-y-0.5'}>

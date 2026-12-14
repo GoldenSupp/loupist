@@ -1,0 +1,255 @@
+import type { Translate } from '@/i18n/use-translate'
+import { searchAssetCatalog } from '../../../../../shared/asset-catalog'
+import type { WorldHit, WorldNode } from '../../../../../shared/loupist/world-query'
+import type { Asset } from '../investment-state'
+import { isRawFigi, lookupChartCatalogMeta, resolveWatchDisplay } from '../watch-display'
+
+export type AuthorityRank = 10 | 15 | 20 | 30 | 40 | 50
+export type OriginTaintFlags = {
+  hasCustomConnector: boolean
+  hasExternalText: boolean
+}
+
+type WatchedAssetEntry = { id: string; asset: Asset }
+
+/** Picks the strongest authority rank in a non-empty summary rank array. */
+export function highestAuthorityRank(ranks: readonly AuthorityRank[]): AuthorityRank {
+  let best: AuthorityRank = 10
+  for (const rank of ranks) {
+    if (rank > best) {
+      best = rank
+    }
+  }
+  return best
+}
+
+/** Maps a stored authority tier number to a Badge variant. */
+export function authorityBadgeVariant(
+  rank: AuthorityRank
+): 'success' | 'secondary' | 'outline' | 'compactOutline' | 'compactMuted' | 'warning' {
+  switch (rank) {
+    case 50:
+      return 'success'
+    case 40:
+      return 'secondary'
+    case 30:
+      return 'outline'
+    case 20:
+      return 'compactOutline'
+    case 15:
+      return 'compactMuted'
+    case 10:
+      return 'warning'
+  }
+}
+
+/** Human-readable investor label and numeric tier for an authority rank. */
+export function formatAuthorityLabel(rank: AuthorityRank, t: Translate): string {
+  switch (rank) {
+    case 50:
+      return t('investment.worldCanvas.authority50', 'Official filing 50')
+    case 40:
+      return t('investment.worldCanvas.authority40', 'Verified dataset 40')
+    case 30:
+      return t('investment.worldCanvas.authority30', 'Custom MCP 30')
+    case 20:
+      return t('investment.worldCanvas.authority20', 'Web source 20')
+    case 15:
+      return t('investment.worldCanvas.authority15', 'Low secondary 15')
+    case 10:
+      return t('investment.worldCanvas.authority10', 'Unverified 10')
+  }
+}
+
+/** Compact authority label sized for 2D canvas cards. */
+export function formatCompactAuthority(rank: AuthorityRank, t: Translate): string {
+  switch (rank) {
+    case 50:
+      return t('investment.worldCanvas.authorityShort50', 'Filing 50')
+    case 40:
+      return t('investment.worldCanvas.authorityShort40', 'Verified 40')
+    case 30:
+      return t('investment.worldCanvas.authorityShort30', 'MCP 30')
+    case 20:
+      return t('investment.worldCanvas.authorityShort20', 'Web 20')
+    case 15:
+      return t('investment.worldCanvas.authorityShort15', 'Low 15')
+    case 10:
+      return t('investment.worldCanvas.authorityShort10', 'Unverified 10')
+  }
+}
+
+/** Summarizes origin flags without surfacing internal contract enum identifiers. */
+export function classifyOriginTaint(
+  origins: readonly ('clean' | 'third_party_text' | 'custom_connection')[]
+): OriginTaintFlags {
+  return {
+    hasCustomConnector: origins.includes('custom_connection'),
+    hasExternalText: origins.includes('third_party_text')
+  }
+}
+
+/** Formats arbitrary-precision integer digit string and scale into a decimal string. */
+export function formatDecimalValue(value: string, scale: number): string {
+  const trimmed = value.trim()
+  if (!trimmed) {
+    return ''
+  }
+  const negative = trimmed.startsWith('-')
+  const digitsRaw = (negative || trimmed.startsWith('+') ? trimmed.slice(1) : trimmed).replace(
+    /^0+(?=\d)/,
+    ''
+  )
+  if (scale <= 0) {
+    return `${negative ? '-' : ''}${addThousandsSeparators(digitsRaw)}`
+  }
+  const padded = digitsRaw.padStart(scale + 1, '0')
+  const whole = addThousandsSeparators(padded.slice(0, padded.length - scale))
+  const fraction = padded.slice(padded.length - scale).replace(/0+$/, '')
+  return `${negative ? '-' : ''}${fraction ? `${whole}.${fraction}` : whole}`
+}
+
+function addThousandsSeparators(integerDigits: string): string {
+  return integerDigits.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+}
+
+/** Formats microsecond observation bounds into a concise UTC date or range. */
+export function formatObservationPeriod(startUs: number, endUs: number): string {
+  const startDate = new Date(Math.trunc(startUs / 1000))
+  const endInclusiveMs = Math.trunc((endUs - 1) / 1000)
+  const endDate = new Date(Math.max(Math.trunc(startUs / 1000), endInclusiveMs))
+  const startIso = toUtcDateString(startDate)
+  const endIso = toUtcDateString(endDate)
+  return startIso === endIso ? startIso : `${startIso} ~ ${endIso}`
+}
+
+function toUtcDateString(date: Date): string {
+  if (!Number.isFinite(date.getTime())) {
+    return ''
+  }
+  return date.toISOString().slice(0, 10)
+}
+
+/** Formats an observation's numeric value with currency or unit. */
+export function formatObservationAmount(observation: NonNullable<WorldHit['observation']>): string {
+  const num = formatDecimalValue(observation.value.value, observation.value.scale)
+  const { denomination, unit } = observation.measurement
+  if (typeof denomination === 'object' && denomination.currency) {
+    return `${num} ${denomination.currency}`
+  }
+  return unit && unit !== 'money' ? `${num} ${unit}` : num
+}
+
+/** Replaces raw security identifiers (e.g. bare FIGI strings) with investor-readable titles. */
+export function sanitizeWorldLabel(
+  rawLabel: string,
+  nodeId: string,
+  hits: readonly WorldHit[],
+  watchedAssets: readonly WatchedAssetEntry[],
+  locale: string,
+  t: Translate
+): string {
+  const trimmed = rawLabel.trim()
+  if (!trimmed) {
+    return t('investment.worldCanvas.unlabeledEntity', 'Unnamed entity')
+  }
+  if (!isRawFigi(trimmed)) {
+    return trimmed
+  }
+  const resolvedFromCatalog = lookupChartCatalogMeta(trimmed, locale)
+  if (resolvedFromCatalog) {
+    return resolvedFromCatalog.companyName
+  }
+  const watchMatch = watchedAssets.find(
+    (entry) =>
+      entry.asset.candidate?.figi.toUpperCase() === trimmed.toUpperCase() ||
+      entry.asset.candidate?.compositeFIGI?.toUpperCase() === trimmed.toUpperCase()
+  )
+  if (watchMatch) {
+    return resolveWatchDisplay(watchMatch.asset, locale).primaryName
+  }
+  for (const hit of hits) {
+    if (hit.fromId === nodeId && hit.from && !isRawFigi(hit.from)) {
+      return hit.from
+    }
+    if (hit.toId === nodeId && hit.to && !isRawFigi(hit.to)) {
+      return hit.to
+    }
+    const assetId = hit.observation?.measurement.assetId
+    if (hit.fromId === nodeId && assetId && !isRawFigi(assetId)) {
+      return assetId
+    }
+  }
+  return t('investment.worldCanvas.unlabeledSecurity', 'Unlabeled security')
+}
+
+function cleanSymbolCandidate(raw: string): string | null {
+  const trimmed = raw.trim()
+  if (!trimmed || isRawFigi(trimmed)) {
+    return null
+  }
+  const stripped = trimmed.includes(':') ? (trimmed.split(':').at(-1)?.trim() ?? '') : trimmed
+  if (!stripped || isRawFigi(stripped)) {
+    return null
+  }
+  if (/^[A-Z0-9][A-Z0-9._-]{0,15}$/.test(stripped)) {
+    return stripped
+  }
+  return null
+}
+
+/** Resolves a listing/ticker symbol when the selected entity maps to a tradeable asset. */
+export function resolveChartSymbolForNode(
+  node: WorldNode | undefined,
+  hits: readonly WorldHit[],
+  watchedAssets: readonly WatchedAssetEntry[],
+  locale: string
+): string | null {
+  if (!node || node.kind !== 'entity') {
+    return null
+  }
+  for (const hit of hits) {
+    if (hit.fromId !== node.id && hit.toId !== node.id) {
+      continue
+    }
+    const assetId = hit.observation?.measurement.assetId
+    if (assetId) {
+      const fromCatalog = searchAssetCatalog(assetId, 3).find(
+        (item) =>
+          item.figi.toUpperCase() === assetId.toUpperCase() ||
+          item.ticker.toUpperCase() === assetId.toUpperCase()
+      )
+      if (fromCatalog?.ticker) {
+        return fromCatalog.ticker
+      }
+      const clean = cleanSymbolCandidate(assetId)
+      if (clean) {
+        return clean
+      }
+    }
+  }
+  const lowerLabel = node.label.trim().toLowerCase()
+  for (const entry of watchedAssets) {
+    const display = resolveWatchDisplay(entry.asset, locale)
+    const names = [
+      entry.asset.name,
+      display.primaryName,
+      display.ticker,
+      entry.asset.candidate?.name,
+      entry.asset.candidate?.ticker
+    ]
+    if (names.some((candidate) => candidate && candidate.trim().toLowerCase() === lowerLabel)) {
+      return display.chartSymbol || null
+    }
+  }
+  const catalogMatch = searchAssetCatalog(node.label, 3).find(
+    (item) =>
+      item.ticker.toLowerCase() === lowerLabel ||
+      item.name.toLowerCase() === lowerLabel ||
+      item.figi.toLowerCase() === lowerLabel
+  )
+  if (catalogMatch?.ticker) {
+    return catalogMatch.ticker
+  }
+  return cleanSymbolCandidate(node.label)
+}

@@ -21,6 +21,7 @@ export type PortfolioViewPrefs = {
 
 export type KnowledgeViewPrefs = {
   viewMode: 'cards' | 'graph'
+  worldViewMode: 'graph' | 'list'
   showDates: boolean
   showRevisions: boolean
 }
@@ -70,6 +71,7 @@ export const DEFAULT_PORTFOLIO_PREFS: PortfolioViewPrefs = {
 
 export const DEFAULT_KNOWLEDGE_PREFS: KnowledgeViewPrefs = {
   viewMode: 'cards',
+  worldViewMode: 'graph',
   showDates: false,
   showRevisions: false
 }

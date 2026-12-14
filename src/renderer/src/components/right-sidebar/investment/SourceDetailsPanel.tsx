@@ -5,11 +5,17 @@ import { selectFrontTab } from '@/store/slices/tabs/active-tab-selection'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useInvestmentContext } from '@/components/investment/investment-context'
+import { workspaceKey } from '@/components/investment/investment-state'
 import {
   localizedWorkspaceObjectKindLabel,
   parseInvestmentEntityId
 } from '@/components/investment/workspace-object-ref'
 import { SAMPLE_SERIES_META } from '@/components/investment/sample-research-data'
+import {
+  authorityBadgeVariant,
+  formatAuthorityLabel
+} from '@/components/investment/world-canvas/world-authority'
+import { useWorldInspectorSnapshot } from '@/components/investment/world-canvas/world-inspector-sync'
 
 export function SourceDetailsPanel(): React.JSX.Element {
   const t = useTranslate()
@@ -18,6 +24,7 @@ export function SourceDetailsPanel(): React.JSX.Element {
   const parsed =
     frontTab?.contentType === 'investment' ? parseInvestmentEntityId(frontTab.entityId) : null
   const showRightSidebarFiles = useAppStore((s) => s.showRightSidebarFiles)
+  const worldSnapshot = useWorldInspectorSnapshot(scope ? workspaceKey(scope) : null)
 
   const objectTitle =
     frontTab?.customLabel ||
@@ -103,6 +110,37 @@ export function SourceDetailsPanel(): React.JSX.Element {
           </>
         )}
       </dl>
+
+      {(parsed?.ref.kind === 'world' || parsed?.ref.kind === 'knowledge') && worldSnapshot ? (
+        <div className="space-y-2 border-t border-border pt-3">
+          <p className="text-2xs font-medium text-muted-foreground">
+            {t('investment.worldCanvas.inspectorTitle', 'Citation & authority inspector')}
+          </p>
+          <p className="font-medium text-foreground break-words">{worldSnapshot.title}</p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge variant={authorityBadgeVariant(worldSnapshot.highestRank)}>
+              {formatAuthorityLabel(worldSnapshot.highestRank, t)}
+            </Badge>
+            {worldSnapshot.contestedCount > 0 ? (
+              <Badge variant="warning">
+                {t('investment.worldCanvas.contestedCount', 'Contested {{count}}', {
+                  count: worldSnapshot.contestedCount
+                })}
+              </Badge>
+            ) : null}
+            {worldSnapshot.hasCustomConnector ? (
+              <Badge variant="compactOutline">
+                {t('investment.worldCanvas.customConnectorNotice', 'External connector')}
+              </Badge>
+            ) : null}
+          </div>
+          <p className="text-2xs text-muted-foreground">
+            {t('investment.worldCanvas.factsCountShort', '{{count}} facts', {
+              count: worldSnapshot.evidenceCount
+            })}
+          </p>
+        </div>
+      ) : null}
 
       <div className="mt-auto border-t border-border pt-3">
         <Button
