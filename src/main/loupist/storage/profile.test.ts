@@ -137,6 +137,11 @@ it('rejects external scripts in commands, shell lines and later arguments before
       ...(process.platform === 'win32' ? [] : [{ args: ['link/../outside.js'] }]),
       { command: '../run.sh', args: [] },
       { command: script, args: [] },
+      { command: 'sh', args: ['-c', '--', 'node ../outside.js'] },
+      { command: 'sh', args: ['-c', '-e', 'node ../outside.js'] },
+      { command: 'sh', args: ['-c', 'echo `node ../outside.js`'] },
+      { command: 'sh', args: ['-c', 'echo "`node ../outside.js`"'] },
+      { command: 'cmd', args: ['/k', 'node ../outside.js'] },
       { command: 'env', args: ['sh', '-c', 'node ok.js&&node\t../outside.js; true'] }
     ]) {
       await expect(
@@ -169,6 +174,10 @@ it('disarms shell schedules when any referenced script changes', async () => {
   try {
     for (const [command, ...args] of [
       ['sh', '-c', 'node collector.js; echo ok'],
+      ['sh', '-c', '--', 'node collector.js'],
+      ['sh', '-c', '-e', 'node collector.js'],
+      ['sh', '-c', 'echo `node collector.js`'],
+      ['cmd.exe', '/k', 'node collector.js'],
       ['env', 'sh', '-c', 'node first.js&&node collector.js&&true'],
       ['bash', '-lc', 'node\tcollector.js'],
       ['cmd.exe', '/c', 'node collector.js||echo failed'],

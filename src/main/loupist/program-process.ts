@@ -70,14 +70,30 @@ function within(root: string, path: string) {
 
 const shell = /^(?:(?:ba|da|z|k|fi)?sh|cmd|powershell|pwsh)(?:\.exe)?$/i
 
+function shellCommandIndex(words: string[], index: number) {
+  const flag = words[index]
+  if (/^(?:\/[ck]|-command)$/i.test(flag)) {
+    return index + 1
+  }
+  if (!/^-\w*c$/i.test(flag)) {
+    return -1
+  }
+  let operand = index + 1
+  while (operand < words.length && /^(?:[-+][a-zA-Z]+|--[\w-]+)$/.test(words[operand])) {
+    operand += /^[-+]\w*[oO]$/.test(words[operand]) ? 2 : 1
+  }
+  return words[operand] === '--' ? operand + 1 : operand
+}
+
 function programArguments(p: Definition) {
   // The shell can itself be an argument, e.g. env sh -c 'node collector.js'.
   const words = [...p.args]
   const interpreter = [p.command, ...words].findIndex((word) => shell.test(basename(word)))
   if (interpreter !== -1) {
     for (let i = interpreter; i < words.length - 1; i++) {
-      if (/^(?:-\w*c|\/c|-command)$/i.test(words[i])) {
-        words.push(...parseShellArgs(words[i + 1], { splitOperators: true }))
+      const operand = shellCommandIndex(words, i)
+      if (operand >= 0 && operand < words.length) {
+        words.push(...parseShellArgs(words[operand], { splitOperators: true }))
         requireThat(words.length <= 128, 'too_many_arguments')
       }
     }

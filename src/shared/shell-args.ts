@@ -4,6 +4,7 @@ export function parseShellArgs(input: string, { splitOperators = false } = {}): 
   let current = ''
   let inDouble = false
   let inSingle = false
+  let outerDouble: boolean | undefined
   // A closed empty quote is still a word, so later arguments keep their positions.
   let wordStarted = false
 
@@ -19,7 +20,19 @@ export function parseShellArgs(input: string, { splitOperators = false } = {}): 
         wordStarted = true
       }
       inSingle = !inSingle
-    } else if (!inDouble && !inSingle && (splitOperators ? /[\s;&|<>()]/.test(ch) : ch === ' ')) {
+    } else if (
+      !inSingle &&
+      (splitOperators
+        ? ch === '`' || (!inDouble && /[\s;&|<>()]/.test(ch))
+        : !inDouble && ch === ' ')
+    ) {
+      if (ch === '`') {
+        // A command substitution inside double quotes has its own quoting context.
+        const opening = outerDouble === undefined
+        const restore = outerDouble ?? false
+        outerDouble = opening ? inDouble : undefined
+        inDouble = restore
+      }
       if (wordStarted) {
         args.push(current)
         current = ''
