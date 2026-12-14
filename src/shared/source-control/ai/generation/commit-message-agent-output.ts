@@ -10,13 +10,33 @@ function isJcodeJsonResult(value: unknown): value is JcodeJsonResult {
   return typeof value === 'object' && value !== null && 'text' in value
 }
 
+export function parseJcodeGenerationOutput(
+  raw: string
+): { ok: true; text: string } | { ok: false; error: string; errorCode?: string } {
+  const trimmed = raw.trim()
+  if (trimmed.startsWith('{')) {
+    try {
+      const parsed: unknown = JSON.parse(trimmed)
+      if (isJcodeJsonResult(parsed) && typeof parsed.text === 'string') {
+        return { ok: true, text: normalizeGeneratedCommitMessageLineFeeds(parsed.text).trim() }
+      }
+    } catch {
+      // Fall through to invalid envelope error.
+    }
+  }
+  return { ok: false, error: 'Jcode returned an invalid JSON envelope.' }
+}
+
 /** Remove surrounding whitespace, one enclosing fence, CLI progress preambles and leading reasoning from generated answers. */
 export function cleanGeneratedCommitMessage(raw: string): string {
   return cleanGeneratedText(raw, 'git')
 }
 
-/** `prose` (dictated text) keeps a first line, a fence and list markers that Git text would drop. */
-export function cleanGeneratedText(raw: string, shape: 'git' | 'prose'): string {
+/** `prose` keeps lines/markers Git text drops; `strict` preserves raw payloads without JSON/token heuristics. */
+export function cleanGeneratedText(raw: string, shape: 'git' | 'prose' | 'strict'): string {
+  if (shape === 'strict') {
+    return normalizeGeneratedCommitMessageLineFeeds(raw).trim()
+  }
   let text = raw.trim()
 
   // Extract jcode --json text; plain mode mixes thinking and token-usage lines into stdout.

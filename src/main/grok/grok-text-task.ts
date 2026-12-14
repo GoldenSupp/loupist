@@ -6,6 +6,10 @@ import {
 import { runLocalSourceControlPlan } from '../text-generation/execution/source-control-local-process'
 import { spawnSourceControlAgent } from '../text-generation/execution/source-control-agent-launch'
 import { cancelLocalGeneration } from '../text-generation/execution/source-control-generation-lanes'
+import type {
+  SpawnSourceControlAgent,
+  TextGenerationOperation
+} from '../text-generation/source-control-text-generation-types'
 
 export const GROK_TEXT_TASK_ENV = { GROK_STORAGE_MODE: 'local' } as const
 
@@ -33,8 +37,11 @@ export async function runGrokTextTask(input: {
   sessionId: string
   signal: AbortSignal
   timeoutMs: number
+  operation?: TextGenerationOperation
+  spawnAgent?: SpawnSourceControlAgent
 }): Promise<string> {
   input.signal.throwIfAborted()
+  const operation: TextGenerationOperation = input.operation ?? 'conversation-name'
   const args = [
     ...input.launch.prefixArgs,
     '--session-id',
@@ -52,7 +59,7 @@ export async function runGrokTextTask(input: {
     '--prompt-file',
     '{text-task-prompt}'
   ]
-  const cancel = () => cancelLocalGeneration('conversation-name', input.cwd)
+  const cancel = () => cancelLocalGeneration(operation, input.cwd)
   const execution = runLocalSourceControlPlan({
     plan: {
       binary: input.launch.command,
@@ -64,9 +71,9 @@ export async function runGrokTextTask(input: {
       ]
     },
     cwd: input.cwd,
-    operation: 'conversation-name',
+    operation,
     env: { ...resolveProviderChildEnv(input.launch, process.env), ...GROK_TEXT_TASK_ENV },
-    spawnAgent: spawnSourceControlAgent,
+    spawnAgent: input.spawnAgent ?? spawnSourceControlAgent,
     timeoutMs: input.timeoutMs
   })
   input.signal.addEventListener('abort', cancel, { once: true })
@@ -77,7 +84,11 @@ export async function runGrokTextTask(input: {
     const result = await execution.result
     input.signal.throwIfAborted()
     if (!result.success) {
-      throw new Error('Grok did not complete chat naming')
+      throw new Error(
+        operation === 'world-extraction'
+          ? 'Grok did not complete world extraction'
+          : 'Grok did not complete chat naming'
+      )
     }
     return result.rawOutput
   } finally {

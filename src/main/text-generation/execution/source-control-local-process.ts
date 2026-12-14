@@ -12,6 +12,7 @@ import { WindowsCommandLineBudgetError } from '../../../shared/shell/launch/wind
 import {
   agentHostFailure,
   finalizeFromAgentOutput,
+  logRedactedGenerationError,
   userFacingUnsafeWindowsBatchArgs
 } from '../failures/source-control-agent-failure'
 import {
@@ -34,6 +35,8 @@ export function runLocalSourceControlPlan(
 ): LocalProcessExecution<InternalTextGenerationResult> {
   let { plan } = input
   const { cwd, operation, laneId } = input
+  const logError = (tag: string, error: unknown) =>
+    logRedactedGenerationError(tag, operation, plan.label, error)
   const distro =
     plan.promptFile || plan.taskFiles?.length ? wslDistroForCommand(cwd, input.wslDistro) : null
   const guest = distro ? prepareWslPrompt(plan, distro) : undefined
@@ -47,7 +50,7 @@ export function runLocalSourceControlPlan(
         const directory = promptDirectory
         promptDirectory = undefined
         void removeTree(directory).catch((error: unknown) => {
-          console.error('[commit-message] Failed to remove generation prompt:', error)
+          logError('[commit-message] Failed to remove generation prompt:', error)
         })
       }
       resolve()
@@ -97,7 +100,7 @@ export function runLocalSourceControlPlan(
         resolve({ success: false, ...userFacingUnsafeWindowsBatchArgs(plan.label) })
         return
       }
-      console.error('[commit-message] Failed to spawn local generator:', error)
+      logError('[commit-message] Failed to spawn local generator:', error)
       resolve({ success: false, ...couldNotStart })
       return
     }
@@ -123,7 +126,7 @@ export function runLocalSourceControlPlan(
     const startTermination = (): void => {
       stop.abort()
       terminationComplete ??= killSourceControlAgentProcess(child).catch((error: unknown) => {
-        console.error('[commit-message] Local generator termination failed:', error)
+        logError('[commit-message] Local generator termination failed:', error)
       })
     }
     const markClosedAfterTermination = (): void => {
@@ -159,9 +162,7 @@ export function runLocalSourceControlPlan(
       startTermination()
       finalize({
         success: false,
-        ...textGenerationFailure('timedOut', {
-          seconds: Math.round(timeoutMs / 1000)
-        })
+        ...textGenerationFailure('timedOut', { seconds: Math.round(timeoutMs / 1000) })
       })
     }, timeoutMs)
 
@@ -193,19 +194,21 @@ export function runLocalSourceControlPlan(
         startTermination()
       }
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-        finalize({
-          success: false,
-          ...textGenerationFailure('agentBinaryNotFound', {
-            binary: plan.binary,
-            label: plan.label
-          })
+        const notFound = textGenerationFailure('agentBinaryNotFound', {
+          binary: plan.binary,
+          label: plan.label
         })
+        finalize({ success: false, ...notFound })
         return
       }
-      console.error('[commit-message] Local generator failed after spawn:', error)
+      logError('[commit-message] Local generator failed after spawn:', error)
       finalize({ success: false, ...textGenerationFailure('agentFailedToStart', labelValue) })
     }
-    const onClose = (code: number | null): void => {
+    const failActive = (error: unknown): void => {
+      startTermination()
+      onError(error instanceof Error ? error : new Error(String(error)))
+    }
+    const onClose = (code: number | null, closeSignal: NodeJS.Signals | null = null): void => {
       terminal = true
       stop.abort()
       child.off?.('close', onClose)
@@ -227,6 +230,7 @@ export function runLocalSourceControlPlan(
         stderr += stderrDecoder.end()
         outputResult = finalizeFromAgentOutput({
           code,
+          signal: closeSignal,
           stdout,
           stderr,
           label: plan.label,
@@ -234,7 +238,7 @@ export function runLocalSourceControlPlan(
           operation
         })
       } catch (error) {
-        console.error('[commit-message] Failed to parse local generator output:', error)
+        logError('[commit-message] Failed to parse local generator output:', error)
         outputResult = {
           success: false,
           ...textGenerationFailure('agentReportedError', labelValue)
@@ -244,14 +248,12 @@ export function runLocalSourceControlPlan(
     }
     child.stdin?.on?.('error', (error: Error) => {
       if (active()) {
-        startTermination()
-        onError(error)
+        failActive(error)
       }
     })
     child.stdin?.on?.('close', () => {
       if (guest && active() && !child.stdin?.writableEnded) {
-        startTermination()
-        onError(new Error('Generation input closed.'))
+        failActive('Generation input closed.')
       }
     })
     child.stdout?.on('data', onStdoutData)
@@ -267,8 +269,7 @@ export function runLocalSourceControlPlan(
             void producePromptRecords(child.stdin, guest.records(), stop.signal, active).catch(
               (error: unknown) => {
                 if (active()) {
-                  startTermination()
-                  onError(error instanceof Error ? error : new Error(String(error)))
+                  failActive(error)
                 }
               }
             )
@@ -296,8 +297,7 @@ export function runLocalSourceControlPlan(
         throw new Error('Generation input is unavailable.')
       }
     } catch (error) {
-      startTermination()
-      onError(error instanceof Error ? error : new Error(String(error)))
+      failActive(error)
     }
   })
   return { result, processClosed }

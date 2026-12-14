@@ -3,6 +3,7 @@ import {
   cleanGeneratedCommitMessage,
   cleanGeneratedText,
   excerptAgentFailureOutput,
+  parseJcodeGenerationOutput,
   sanitizeAgentFailureDetail
 } from './commit-message-agent-output'
 
@@ -16,6 +17,19 @@ describe('generated text cleanup', () => {
     expect(cleanGeneratedCommitMessage(fenced)).toBe('fix: handle CRLF')
     expect(cleanGeneratedCommitMessage(multiline)).toBe('fix: handle CRLF\n\nKeep LF in body.')
     expect(cleanGeneratedText(multiline, 'prose')).toBe('fix: handle CRLF\n\nKeep LF in body.')
+  })
+
+  it('keeps strict text unparsed while normalizing CRLF and handles jcode JSON framing explicitly', () => {
+    const wrapped = '{"text":"{\\"a\\":1}"}\r\n[Tokens] 10 in / 2 out'
+    expect(cleanGeneratedText(wrapped, 'strict')).toBe(
+      '{"text":"{\\"a\\":1}"}\n[Tokens] 10 in / 2 out'
+    )
+    expect(parseJcodeGenerationOutput(JSON.stringify({ text: 'hello\r\nworld' }))).toEqual({
+      ok: true,
+      text: 'hello\nworld'
+    })
+    expect(parseJcodeGenerationOutput('{"other":1}').ok).toBe(false)
+    expect(parseJcodeGenerationOutput('not json').ok).toBe(false)
   })
 
   it('strips enclosing fences that have horizontal whitespace on the fence lines', () => {

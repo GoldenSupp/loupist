@@ -1,6 +1,7 @@
 import {
   cleanGeneratedText,
   excerptAgentFailureOutput,
+  parseJcodeGenerationOutput,
   sanitizeAgentFailureDetail
 } from '../../../shared/source-control/ai/generation/commit-message-agent-output'
 import { withMacTailscaleDnsHint } from '../../network/macos-tailscale-dns-diagnostic'
@@ -49,17 +50,52 @@ const OPERATIONS_WITHOUT_STDOUT_DETAIL: ReadonlySet<TextGenerationOperation> = n
   'world-extraction'
 ])
 
-/** The agent's answer without CLI framing; dictated text keeps the lines and markers Git text drops. */
+export function isRedactedGenerationOperation(operation: TextGenerationOperation): boolean {
+  return operation === 'world-extraction'
+}
+
+function readErrorCode(error: unknown): string | undefined {
+  if (typeof error !== 'object' || error === null || !('code' in error)) {
+    return undefined
+  }
+  return typeof error.code === 'string' ? error.code : undefined
+}
+
+export function logRedactedGenerationError(
+  tag: string,
+  operation: TextGenerationOperation,
+  label: string,
+  error: unknown
+): void {
+  if (!isRedactedGenerationOperation(operation)) {
+    console.error(tag, error)
+    return
+  }
+  const errorCode = readErrorCode(error)
+  console.error(tag, {
+    operation,
+    label,
+    ...(errorCode ? { errorCode } : {}),
+    errorName: error instanceof Error ? error.name : typeof error
+  })
+}
+
+/** The agent's answer without CLI framing; dictated text keeps the lines and markers Git text drops, and world extraction keeps strict payloads. */
 export function cleanAgentAnswer(raw: string, operation: TextGenerationOperation): string {
   return cleanGeneratedText(
     raw,
-    operation === 'dictation-cleanup' || operation === 'world-extraction' ? 'prose' : 'git'
+    operation === 'world-extraction'
+      ? 'strict'
+      : operation === 'dictation-cleanup'
+        ? 'prose'
+        : 'git'
   )
 }
 
 type AgentCliFailureOptions = {
   includeLocalMacDnsHint?: boolean
   includeStdoutDetail?: boolean
+  includeStderrDetail?: boolean
 }
 
 export function formatAgentCliFailureMessage(
@@ -80,7 +116,10 @@ function agentCliFailure(
   options?: AgentCliFailureOptions
 ): TextGenerationFailureFields {
   const detail = sanitizeAgentFailureDetail(
-    excerptAgentFailureOutput(options?.includeStdoutDetail === false ? '' : stdout, stderr)
+    excerptAgentFailureOutput(
+      options?.includeStdoutDetail === false ? '' : stdout,
+      options?.includeStderrDetail === false ? '' : stderr
+    )
   )
   const failure =
     exitCode === null
@@ -124,6 +163,9 @@ export function emptyResultFailure(
   label: string,
   detail?: string | null
 ): TextGenerationFailureFields {
+  if (operation === 'world-extraction') {
+    return { error: `${label} returned an empty world extraction result.` }
+  }
   if (
     operation === 'branch-name' ||
     operation === 'conversation-name' ||
@@ -146,6 +188,7 @@ export function emptyResultFailure(
 
 export function finalizeFromAgentOutput(args: {
   code: number | null
+  signal?: NodeJS.Signals | null
   stdout: string
   stderr: string
   label: string
@@ -155,10 +198,14 @@ export function finalizeFromAgentOutput(args: {
   outputFormat?: CommitMessagePlan['outputFormat']
 }): InternalTextGenerationResult {
   const { code, stdout, stderr, label } = args
-  const options = {
+  const redactOutput = isRedactedGenerationOperation(args.operation)
+  const options: AgentCliFailureOptions = {
     ...args,
-    includeStdoutDetail:
-      args.includeStdoutDetail ?? !OPERATIONS_WITHOUT_STDOUT_DETAIL.has(args.operation)
+    includeLocalMacDnsHint: redactOutput ? false : args.includeLocalMacDnsHint,
+    includeStdoutDetail: redactOutput
+      ? false
+      : (args.includeStdoutDetail ?? !OPERATIONS_WITHOUT_STDOUT_DETAIL.has(args.operation)),
+    includeStderrDetail: !redactOutput
   }
   const parsed =
     args.outputFormat === 'opencode-json'
@@ -167,23 +214,38 @@ export function finalizeFromAgentOutput(args: {
         ? parseAntigravityGenerationOutput(stdout)
         : args.outputFormat === 'kimi-stream-json' && code === 0
           ? parseKimiGenerationOutput(stdout)
-          : null
+          : args.outputFormat === 'jcode-json' &&
+              code === 0 &&
+              args.operation === 'world-extraction'
+            ? parseJcodeGenerationOutput(stdout)
+            : null
   if (code !== 0) {
-    console.error('[commit-message] Generator failed:', {
-      label,
-      exitCode: code,
-      stdout,
-      stderr
-    })
+    if (redactOutput) {
+      console.error('[text-generation] Generator failed:', {
+        operation: args.operation,
+        label,
+        exitCode: code,
+        ...(args.signal ? { signal: args.signal } : {})
+      })
+    } else {
+      console.error('[commit-message] Generator failed:', {
+        label,
+        exitCode: code,
+        stdout,
+        stderr
+      })
+    }
     return {
       success: false,
-      ...(args.outputFormat === 'kimi-stream-json'
+      ...(args.outputFormat === 'kimi-stream-json' && !redactOutput
         ? formatKimiGenerationFailure(findKimiGenerationFailure(stdout), stderr, code, options)
         : agentCliFailure(
             label,
             stdout,
             // Orca's own parse failures (coded) say nothing about why the agent exited.
-            parsed && !parsed.ok && parsed.errorCode === undefined ? parsed.error : stderr,
+            parsed && !parsed.ok && 'errorCode' in parsed && parsed.errorCode === undefined
+              ? parsed.error
+              : stderr,
             code,
             options
           )),
@@ -191,11 +253,12 @@ export function finalizeFromAgentOutput(args: {
     }
   }
   if (parsed && !parsed.ok) {
-    const reported = sanitizeAgentFailureDetail(parsed.error)
+    const errorCode = typeof parsed.errorCode === 'string' ? parsed.errorCode : undefined
+    const reported = redactOutput ? null : sanitizeAgentFailureDetail(parsed.error)
     return {
       success: false,
-      ...(parsed.errorCode !== undefined
-        ? { error: parsed.error, errorCode: parsed.errorCode }
+      ...(errorCode !== undefined
+        ? { error: parsed.error, errorCode }
         : reported !== null
           ? { error: reported }
           : textGenerationFailure('agentReportedError', { label })),
@@ -212,6 +275,20 @@ export function finalizeFromAgentOutput(args: {
   )
   if (cleaned) {
     return { success: true, rawOutput: cleaned, agentLabel: label }
+  }
+  if (redactOutput) {
+    if (stderr.trim().length > 0) {
+      console.error('[text-generation] Generator returned no stdout but wrote to stderr:', {
+        operation: args.operation,
+        label,
+        exitCode: code
+      })
+    }
+    return {
+      success: false,
+      ...emptyResultFailure(args.operation, label, null),
+      failureOutput: captureFailureOutput(label, code, stdout, stderr)
+    }
   }
   const detail = sanitizeAgentFailureDetail(excerptAgentFailureOutput('', stderr))
   if (detail) {

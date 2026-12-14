@@ -184,13 +184,21 @@ export async function runGenerationRequest(input: {
       result = await execute(retry)
     }
   }
-  if (!result.success && input.params.agentId === 'copilot') {
+  if (
+    input.operation !== 'world-extraction' &&
+    !result.success &&
+    input.params.agentId === 'copilot'
+  ) {
     const retry = copilotUnavailableModelRetryPlan(plan, result.failureOutput)
     if (retry) {
       result = await execute(retry)
     }
   }
-  if (!result.success && input.params.agentId === 'codex') {
+  if (
+    input.operation !== 'world-extraction' &&
+    !result.success &&
+    input.params.agentId === 'codex'
+  ) {
     const retry = codexUnavailableModelRetryPlan(plan, params, result.failureOutput)
     if (retry) {
       const rerun = await execute(retry.plan)
@@ -214,7 +222,8 @@ export async function runGenerationRequest(input: {
     !isCustomAgentId(input.params.agentId) ||
     input.operation === 'pull-request-fields' ||
     input.operation === 'jira-issue-summary' ||
-    input.operation === 'bot-suggestions'
+    input.operation === 'bot-suggestions' ||
+    input.operation === 'world-extraction'
   ) {
     return result
   }

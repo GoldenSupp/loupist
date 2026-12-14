@@ -3,58 +3,115 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
-import { waitForPromiseWithSignal } from '../../../shared/concurrency/abort-signal-reason'
+import { parseAgentCommand } from '../../../shared/agent-launch/startup/agent-command-plan'
 import { isNamingOnlyTextAgent } from '../../../shared/source-control/ai/generation/commit-message-agent-spec'
 import type { WorldProcessingIsolation } from '../../../shared/world-processing'
-import type { AcpLaunchSpec } from '../../acp/launch/acp-launch-contract'
-import { createAcpAgentConnection } from '../../acp/process/acp-agent-connection'
-import { isAcpToolWork } from '../../acp/session/acp-tool-free-run'
-import {
-  acpTextTaskCompletion,
-  denyAcpTextTaskPermission,
-  rejectAcpTextTaskWork,
-  TASK_ENV_TO_DELETE
-} from '../../acp/text-task/acp-text-task-policy'
 import { runGrokTextTask } from '../../grok/grok-text-task'
 import { parsePiModelOptionId } from '../../pi/rpc/options/rpc-model-options'
+import {
+  resolveProviderChildEnv,
+  type ProviderProcessLaunch
+} from '../../provider-process/provider-process-launch'
 import { runGenerationRequest } from '../../text-generation/agent-generation-request'
 import { spawnSourceControlAgent } from '../../text-generation/execution/source-control-agent-launch'
 import { cancelLocalGeneration } from '../../text-generation/execution/source-control-generation-lanes'
 import { SOURCE_CONTROL_GENERATION_TIMEOUT_MS } from '../../text-generation/execution/source-control-generation-limits'
-import type { ProviderProcessLaunch } from '../../provider-process/provider-process-launch'
 import { requireThat } from '../contract'
 import type { Execution } from './processor'
 
 export const WORLD_PROCESSING_AGENTS = [
   'claude',
   'codex',
-  'gemini',
   'antigravity',
   'grok',
   'cursor',
   'pi',
   'opencode',
   'opencode2',
-  'copilot',
   'kimi',
   'dsh',
   'jcode',
   'omp'
 ] as const
 
-const TOOL_FREE_AGENTS = new Set(['pi', 'claude', 'antigravity', 'gemini'])
+export type WorldProcessingAgent = (typeof WORLD_PROCESSING_AGENTS)[number]
+
+const WORLD_PROCESSING_AGENT_SET: ReadonlySet<string> = new Set(WORLD_PROCESSING_AGENTS)
+
+export function isWorldProcessingAgent(agent: string): agent is WorldProcessingAgent {
+  return WORLD_PROCESSING_AGENT_SET.has(agent)
+}
+
+const TOOL_FREE_AGENTS = new Set(['pi', 'claude', 'antigravity'])
 
 const AGENT_DEFAULT_PROVIDERS: Readonly<Record<string, string>> = {
   claude: 'anthropic',
   codex: 'openai',
-  gemini: 'google',
   antigravity: 'antigravity',
   grok: 'xai',
   cursor: 'cursor',
-  copilot: 'github-copilot',
   kimi: 'moonshot',
   dsh: 'deepseek',
   omp: 'omp'
+}
+
+const AGENT_ENDPOINT_ENV_KEYS: Readonly<Record<string, readonly string[]>> = {
+  claude: ['ANTHROPIC_BASE_URL', 'ANTHROPIC_CUSTOM_HEADERS'],
+  pi: ['OPENAI_BASE_URL', 'OPENAI_API_BASE', 'ANTHROPIC_BASE_URL'],
+  codex: ['OPENAI_BASE_URL', 'OPENAI_API_BASE', 'CODEX_API_BASE'],
+  grok: ['XAI_BASE_URL', 'XAI_API_BASE', 'GROK_BASE_URL', 'GROK_API_BASE'],
+  kimi: ['KIMI_BASE_URL', 'MOONSHOT_BASE_URL', 'OPENAI_BASE_URL', 'OPENAI_API_BASE'],
+  dsh: ['DEEPSEEK_BASE_URL', 'OPENAI_BASE_URL', 'OPENAI_API_BASE'],
+  cursor: ['CURSOR_BASE_URL', 'CURSOR_API_BASE_URL', 'OPENAI_BASE_URL', 'ANTHROPIC_BASE_URL'],
+  antigravity: ['ANTIGRAVITY_BASE_URL', 'GOOGLE_GEMINI_BASE_URL', 'GEMINI_API_BASE_URL'],
+  opencode: ['OPENAI_BASE_URL', 'OPENAI_API_BASE', 'ANTHROPIC_BASE_URL'],
+  opencode2: ['OPENAI_BASE_URL', 'OPENAI_API_BASE', 'ANTHROPIC_BASE_URL'],
+  jcode: ['OPENAI_BASE_URL', 'OPENAI_API_BASE', 'ANTHROPIC_BASE_URL'],
+  omp: ['OPENAI_BASE_URL', 'OPENAI_API_BASE', 'ANTHROPIC_BASE_URL']
+}
+
+const CLAUDE_CLOUD_REDIRECT_FLAGS = [
+  'CLAUDE_CODE_USE_BEDROCK',
+  'CLAUDE_CODE_USE_VERTEX',
+  'CLAUDE_CODE_USE_FOUNDRY'
+] as const
+
+function mergedWorldEnv(
+  env: Readonly<Record<string, string | undefined>>,
+  extraEnv: Readonly<Record<string, string | undefined>> | undefined,
+  platform: NodeJS.Platform
+): Record<string, string> {
+  const merged: Record<string, string> = {}
+  for (const source of [env, extraEnv]) {
+    for (const [k, v] of Object.entries(source ?? {})) {
+      if (v === undefined) {
+        continue
+      }
+      merged[platform === 'win32' ? k.toUpperCase() : k] = v
+    }
+  }
+  return merged
+}
+
+/** True when env overrides the provider endpoint or redirects Claude to a cloud backend. */
+export function hasUnsupportedWorldEndpoint(
+  agent: TuiAgent,
+  env: Readonly<Record<string, string | undefined>>,
+  extraEnv?: Readonly<Record<string, string | undefined>>,
+  platform: NodeJS.Platform = process.platform
+): boolean {
+  const effective = mergedWorldEnv(env, extraEnv, platform)
+  const keys = AGENT_ENDPOINT_ENV_KEYS[agent] ?? []
+  if (keys.some((key) => Boolean(effective[key]?.trim()))) {
+    return true
+  }
+  if (agent === 'claude') {
+    return CLAUDE_CLOUD_REDIRECT_FLAGS.some((flag) => {
+      const value = effective[flag]?.trim().toLowerCase() ?? ''
+      return value !== '' && value !== '0' && value !== 'false'
+    })
+  }
+  return false
 }
 
 export function isolationForWorldAgent(agent: string): WorldProcessingIsolation {
@@ -91,7 +148,13 @@ export async function executeOrcaCliExtraction(
   input: Execution,
   agentCommandOverride?: string
 ): Promise<string> {
-  requireThat(!isNamingOnlyTextAgent(agentId), 'unavailable')
+  requireThat(isWorldProcessingAgent(agentId) && !isNamingOnlyTextAgent(agentId), 'unavailable')
+  requireThat(!hasUnsupportedWorldEndpoint(agentId, env), 'unavailable')
+  if (agentCommandOverride !== undefined) {
+    const backslash = process.platform === 'win32' ? 'literal' : 'escape'
+    const parsed = parseAgentCommand(agentId, agentCommandOverride, backslash)
+    requireThat(parsed.ok && parsed.prefixArgs.length === 0 && !parsed.env, 'unavailable')
+  }
   input.signal.throwIfAborted()
   const cwd = await mkdtemp(join(tmpdir(), 'loupist-world-'))
   const laneId = randomUUID()
@@ -125,6 +188,11 @@ export async function executeGrokExtraction(
   launch: ProviderProcessLaunch & { prefixArgs: string[] },
   input: Execution
 ): Promise<string> {
+  requireThat(launch.prefixArgs.length === 0, 'unavailable')
+  requireThat(
+    !hasUnsupportedWorldEndpoint('grok', resolveProviderChildEnv(launch, process.env)),
+    'unavailable'
+  )
   input.signal.throwIfAborted()
   const cwd = await mkdtemp(join(tmpdir(), 'loupist-world-grok-'))
   try {
@@ -135,135 +203,12 @@ export async function executeGrokExtraction(
       cwd,
       prompt: input.prompt,
       sessionId: randomUUID(),
+      operation: 'world-extraction',
       signal: input.signal,
       timeoutMs: SOURCE_CONTROL_GENERATION_TIMEOUT_MS
     })
     return stripSingleMarkdownJsonFence(raw)
   } finally {
-    await rm(cwd, { recursive: true, force: true })
-  }
-}
-
-export async function executeAcpToolFreeExtraction(
-  spec: AcpLaunchSpec,
-  command: string,
-  prefixArgs: string[],
-  env: Record<string, string>,
-  input: Execution
-): Promise<string> {
-  input.signal.throwIfAborted()
-  const cwd = await mkdtemp(join(tmpdir(), `loupist-world-${spec.agent}-`))
-  const failed = new AbortController()
-  const deadline = AbortSignal.timeout(SOURCE_CONTROL_GENERATION_TIMEOUT_MS)
-  const taskSignal = AbortSignal.any([input.signal, failed.signal, deadline])
-  let connection: ReturnType<typeof createAcpAgentConnection> | undefined
-  let sessionId = ''
-  let unsubscribe = () => {}
-  let completed = false
-  try {
-    await input.beforeSend()
-    taskSignal.throwIfAborted()
-    const promptId = randomUUID()
-    const terminal = Promise.withResolvers<{ stopReason: string }>()
-    const connectionEnv = { ...env, ...spec.env }
-    connection = createAcpAgentConnection(
-      {
-        command,
-        args: [...prefixArgs, ...spec.args({ fullAccess: false, pluginDirs: [] })],
-        cwd,
-        env: connectionEnv,
-        envToDelete: TASK_ENV_TO_DELETE
-      },
-      {
-        clientInfo: { name: 'loupist-world-processing', version: '1' },
-        signIn: spec.signIn,
-        onPermission: (request) => denyAcpTextTaskPermission(request),
-        onRequest: () => rejectAcpTextTaskWork(failed),
-        onExtensionNotification: (method, params) => {
-          const done = acpTextTaskCompletion(spec.dialect, sessionId, promptId, method, params)
-          if (done) {
-            terminal.resolve(done)
-          }
-        }
-      }
-    )
-    let output = ''
-    unsubscribe = connection.subscribe((event) => {
-      const params = event.kind === 'known' ? event.notification : event.raw
-      const done = acpTextTaskCompletion(
-        spec.dialect,
-        sessionId,
-        promptId,
-        'session/update',
-        params
-      )
-      if (done) {
-        terminal.resolve(done)
-      }
-      if (params.sessionId !== sessionId) {
-        return
-      }
-      if (isAcpToolWork(params.update)) {
-        failed.abort(new Error('Tools are disallowed during world extraction'))
-        return
-      }
-      if (
-        event.kind === 'known' &&
-        event.notification.update.sessionUpdate === 'agent_message_chunk'
-      ) {
-        const content = event.notification.update.content
-        if (content.type === 'text') {
-          if (Buffer.byteLength(output) + Buffer.byteLength(content.text) > 16384) {
-            failed.abort(new Error('World extraction output exceeded limit'))
-          } else {
-            output += content.text
-          }
-        }
-      }
-    })
-    const initialized = await waitForPromiseWithSignal(connection.initialize(), taskSignal)
-    const authMethodId = spec.authMethod?.({
-      advertised: initialized.authMethods?.map((method) => method.id) ?? [],
-      env: connectionEnv,
-      antigravityChatAuth: undefined
-    })
-    const started = await waitForPromiseWithSignal(
-      connection.start({
-        cwd,
-        mcpServers: [],
-        authMethodId,
-        authMethodUnavailableMessage: spec.authMethodUnavailableMessage
-      }),
-      taskSignal
-    )
-    sessionId = started.sessionId
-    const hasModelConfig = started.response.configOptions?.some((opt) => opt.id === 'model')
-    if (hasModelConfig && input.route.model && !['default', 'auto'].includes(input.route.model)) {
-      await waitForPromiseWithSignal(
-        connection.setConfigOption('model', input.route.model),
-        taskSignal
-      )
-    }
-    const response = await waitForPromiseWithSignal(
-      Promise.race([
-        connection.prompt([{ type: 'text', text: input.prompt }], {
-          promptId,
-          requestId: promptId
-        }),
-        terminal.promise
-      ]),
-      taskSignal
-    )
-    taskSignal.throwIfAborted()
-    requireThat(!['cancelled', 'error', 'rate_limit'].includes(response.stopReason), 'failed')
-    completed = true
-    return stripSingleMarkdownJsonFence(output)
-  } finally {
-    unsubscribe()
-    if (connection && sessionId && !completed) {
-      await connection.cancel().catch(() => {})
-    }
-    await connection?.close().catch(() => false)
     await rm(cwd, { recursive: true, force: true })
   }
 }

@@ -68,7 +68,12 @@ export type CommitMessagePlan<Argument = string> = {
   label: string
   /** Leading command assignments, applied on the execution host. */
   env?: Record<string, string>
-  outputFormat?: 'cursor-text' | 'opencode-json' | 'antigravity-stream-json' | 'kimi-stream-json'
+  outputFormat?:
+    | 'cursor-text'
+    | 'opencode-json'
+    | 'antigravity-stream-json'
+    | 'kimi-stream-json'
+    | 'jcode-json'
   /** Resolved native-task inputs; the receiving execution runtime owns the server. */
   openCodeTask?: { prefixArgs: string[]; runArgs: string[] }
 }
@@ -76,6 +81,12 @@ export type CommitMessagePlan<Argument = string> = {
 export type CommitMessagePlanResult =
   | { ok: true; plan: CommitMessagePlan; localArgs: GenerationArgument[] }
   | ({ ok: false } & TextGenerationFailureFields)
+
+const AGENT_OUTPUT_FORMATS: Partial<Record<TuiAgent, CommitMessagePlan['outputFormat']>> = {
+  cursor: 'cursor-text',
+  antigravity: 'antigravity-stream-json',
+  jcode: 'jcode-json'
+}
 
 const DEFAULT_SINGLETON_OPTIONS: readonly (readonly string[])[] = [['--model']]
 
@@ -149,32 +160,31 @@ export function planCommitMessageGeneration(
     }
   }
 
+  const fail = (fields: TextGenerationFailureFields): CommitMessagePlanResult => ({
+    ok: false,
+    ...fields
+  })
   const spec = getCommitMessageAgentSpec(input.agentId)
   if (!spec) {
-    return { ok: false, ...textGenerationFailure('planAgentUnsupported', { agent: input.agentId }) }
+    return fail(textGenerationFailure('planAgentUnsupported', { agent: input.agentId }))
   }
   const model = getCommitMessageModel(input.agentId, input.model)
   if (!model) {
-    return {
-      ok: false,
-      ...textGenerationFailure('planModelUnavailable', { model: input.model, label: spec.label })
-    }
+    return fail(
+      textGenerationFailure('planModelUnavailable', { model: input.model, label: spec.label })
+    )
   }
   if (input.thinkingLevel) {
     if (!model.thinkingLevels && spec.modelSource !== 'dynamic') {
-      return {
-        ok: false,
-        ...textGenerationFailure('planModelWithoutThinking', { model: model.label })
-      }
+      return fail(textGenerationFailure('planModelWithoutThinking', { model: model.label }))
     }
     if (model.thinkingLevels && !model.thinkingLevels.some((l) => l.id === input.thinkingLevel)) {
-      return {
-        ok: false,
-        ...textGenerationFailure('planThinkingLevelInvalid', {
+      return fail(
+        textGenerationFailure('planThinkingLevelInvalid', {
           level: input.thinkingLevel,
           model: model.label
         })
-      }
+      )
     }
   }
 
@@ -227,10 +237,11 @@ export function planCommitMessageGeneration(
           prompt: argvPrompt,
           builtIn: true
         })
+  const prefixTextArgs = merged.prefixArgs.map(generationArgumentText)
   const generationArgs = mergeOpenCodeGenerationArgs(
     input.agentId,
     command.binary,
-    merged.prefixArgs.map(generationArgumentText),
+    prefixTextArgs,
     args
   )
   const formatOption =
@@ -241,10 +252,7 @@ export function planCommitMessageGeneration(
     input.agentId === 'kimi'
       ? findRecipeOption(generationArgs, ['--output-format'], KIMI_VALUE_OPTIONS)
       : null
-  const directOpenCode = isDirectOpenCodeGenerationCommand(
-    command.binary,
-    merged.prefixArgs.map(generationArgumentText)
-  )
+  const directOpenCode = isDirectOpenCodeGenerationCommand(command.binary, prefixTextArgs)
   const launcherBoundary = openCodeGenerationLauncherBoundary(
     command.binary,
     merged.nativePrefixArgs.map(generationArgumentText)
@@ -257,6 +265,26 @@ export function planCommitMessageGeneration(
     launcherBoundary === null
       ? merged.nativePrefixOptions
       : [...merged.nativePrefixOptions, ...merged.nativePrefixArgs.slice(launcherBoundary)]
+  const outputFormat =
+    AGENT_OUTPUT_FORMATS[input.agentId] ??
+    (formatOption?.value === 'json'
+      ? 'opencode-json'
+      : kimiFormatOption?.value === 'stream-json'
+        ? 'kimi-stream-json'
+        : undefined)
+  const promptFile =
+    spec.promptDelivery === 'file'
+      ? { content: prompt, argIndex: merged.prefixArgs.length + merged.generatedArgs.length - 1 }
+      : undefined
+  const policyProbeArgs =
+    input.agentId === 'codex'
+      ? [
+          ...compactRecipeOptions(prefixTextArgs, ['--model', '-m']),
+          ...codexRecipeConfigArgs(merged.recipeArgs.map(generationArgumentText))
+        ]
+      : input.agentId === 'antigravity'
+        ? prefixTextArgs
+        : undefined
   const env = withStartupUpdatePromptSuppressionEnv(input.agentId, command.env)
   return {
     ok: true,
@@ -270,29 +298,9 @@ export function planCommitMessageGeneration(
           : spec.promptDelivery === 'stdin'
             ? prompt
             : null,
-      ...(spec.promptDelivery === 'file'
-        ? {
-            promptFile: {
-              content: prompt,
-              argIndex: merged.prefixArgs.length + merged.generatedArgs.length - 1
-            }
-          }
-        : {}),
+      ...(promptFile ? { promptFile } : {}),
       label: spec.label,
-      ...(input.agentId === 'codex'
-        ? {
-            policyProbeArgs: [
-              ...compactRecipeOptions(merged.prefixArgs.map(generationArgumentText), [
-                '--model',
-                '-m'
-              ]),
-              ...codexRecipeConfigArgs(merged.recipeArgs.map(generationArgumentText))
-            ]
-          }
-        : {}),
-      ...(input.agentId === 'antigravity'
-        ? { policyProbeArgs: merged.prefixArgs.map(generationArgumentText) }
-        : {}),
+      ...(policyProbeArgs ? { policyProbeArgs } : {}),
       ...(input.toolFree ? { toolFree: true } : {}),
       ...(input.agentId === 'opencode' || input.agentId === 'opencode2'
         ? {
@@ -307,14 +315,7 @@ export function planCommitMessageGeneration(
             }
           }
         : {}),
-      ...(input.agentId === 'cursor' ? { outputFormat: 'cursor-text' as const } : {}),
-      ...(formatOption?.value === 'json' ? { outputFormat: 'opencode-json' as const } : {}),
-      ...(kimiFormatOption?.value === 'stream-json'
-        ? { outputFormat: 'kimi-stream-json' as const }
-        : {}),
-      ...(input.agentId === 'antigravity'
-        ? { outputFormat: 'antigravity-stream-json' as const }
-        : {}),
+      ...(outputFormat ? { outputFormat } : {}),
       ...(env ? { env } : {})
     }
   }

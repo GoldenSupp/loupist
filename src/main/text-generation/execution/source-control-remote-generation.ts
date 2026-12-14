@@ -3,6 +3,8 @@ import { isSshRequestOutcomeUnverifiable } from '../../ssh/protocol/ssh-channel-
 import { WINDOWS_BATCH_UNSAFE_ARGUMENTS_ERROR } from '../../../shared/shell/launch/windows-batch-spawn'
 import {
   finalizeFromAgentOutput,
+  isRedactedGenerationOperation,
+  logRedactedGenerationError,
   userFacingUnsafeWindowsBatchArgs
 } from '../failures/source-control-agent-failure'
 import { SOURCE_CONTROL_GENERATION_TIMEOUT_MS } from './source-control-generation-limits'
@@ -24,7 +26,12 @@ export async function runRemoteSourceControlPlan(input: {
   try {
     result = await target.execute(plan, target.cwd, SOURCE_CONTROL_GENERATION_TIMEOUT_MS, operation)
   } catch (error) {
-    console.error('[commit-message] Remote generator request failed:', error)
+    logRedactedGenerationError(
+      '[commit-message] Remote generator request failed:',
+      operation,
+      plan.label,
+      error
+    )
     if (isSshRequestOutcomeUnverifiable(error)) {
       return {
         success: false,
@@ -49,7 +56,14 @@ export async function runRemoteSourceControlPlan(input: {
         error: `${plan.binary} not found on the ${target.missingBinaryLocation}. Install ${plan.label} there.`
       }
     }
-    console.error('[commit-message] Remote generator spawn failed:', result.spawnError)
+    if (isRedactedGenerationOperation(operation)) {
+      console.error('[commit-message] Remote generator spawn failed:', {
+        operation,
+        label: plan.label
+      })
+    } else {
+      console.error('[commit-message] Remote generator spawn failed:', result.spawnError)
+    }
     return {
       success: false,
       error: `${plan.label} could not be started on the ${target.missingBinaryLocation}. Check the agent command there and try again.`

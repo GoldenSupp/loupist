@@ -101,6 +101,15 @@ export type AcpTextTaskLaunch = {
   release(): void
 }
 
+/** True when `spec` either cleans up its own task session or supports an isolated disposable home. */
+export function canRunAcpTextTask(
+  spec: AcpLaunchSpec,
+  chatHome?: AgentSessionAccountHome
+): boolean {
+  const effectiveSpec = chatHome ? acpLaunchSpecForAccount(spec, chatHome) : spec
+  return !effectiveSpec.keepsEverySession || Boolean(spec.textTaskHome)
+}
+
 /** Null for an agent whose session would stay in the user's own history. */
 export async function acpTextTaskLaunch(
   spec: AcpLaunchSpec,
@@ -117,7 +126,7 @@ export async function acpTextTaskLaunch(
       release: () => {}
     }
   }
-  if (!spec.textTaskHome) {
+  if (!canRunAcpTextTask(spec, chatHome) || !spec.textTaskHome) {
     return null
   }
   await mkdir(homesRoot(deps.dataDirectory, spec.agent), { recursive: true, mode: 0o700 })

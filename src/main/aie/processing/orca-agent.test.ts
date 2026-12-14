@@ -1,14 +1,44 @@
-import { describe, expect, it } from 'vitest'
+import { tmpdir } from 'node:os'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { acpTextTaskLaunch, canRunAcpTextTask } from '../../acp/text-task/acp-text-task-launch'
+import { GEMINI_LAUNCH_SPEC } from '../../gemini/gemini-acp-launch-spec'
 import { proposal } from './contract'
 import {
+  buildAgentRouteChoices,
+  formatExactExecutableOverride,
+  validateWorldLaunchTarget
+} from './desktop-agent-catalog'
+import {
+  executeGrokExtraction,
+  executeOrcaCliExtraction,
+  hasUnsupportedWorldEndpoint,
   isolationForWorldAgent,
+  isWorldProcessingAgent,
   providerForWorldAgent,
-  stripSingleMarkdownJsonFence
+  stripSingleMarkdownJsonFence,
+  WORLD_PROCESSING_AGENTS
 } from './orca-agent'
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
+
+function uninvokedExecution(agent: string) {
+  const beforeSend = vi.fn(async () => {})
+  return {
+    beforeSend,
+    input: {
+      route: { agent, provider: agent, model: 'default' },
+      prompt: 'Extract one fact.',
+      signal: new AbortController().signal,
+      beforeSend
+    }
+  }
+}
 
 describe('orca-agent world processing', () => {
   it('classifies tool-free vs read-only-sandbox agents explicitly', () => {
-    for (const agent of ['pi', 'claude', 'antigravity', 'gemini']) {
+    for (const agent of ['pi', 'claude', 'antigravity']) {
       expect(isolationForWorldAgent(agent)).toBe('tool-free')
     }
     for (const agent of [
@@ -17,7 +47,6 @@ describe('orca-agent world processing', () => {
       'grok',
       'opencode',
       'opencode2',
-      'copilot',
       'kimi',
       'dsh',
       'jcode',
@@ -27,10 +56,148 @@ describe('orca-agent world processing', () => {
     }
   })
 
+  it('withholds and rejects Copilot from World extraction routes', async () => {
+    expect(WORLD_PROCESSING_AGENTS).not.toContain('copilot')
+    expect(isWorldProcessingAgent('copilot')).toBe(false)
+    expect(buildAgentRouteChoices('copilot', [{ id: 'gpt-5.4', label: 'GPT-5.4' }])).toEqual([])
+    expect(
+      validateWorldLaunchTarget('copilot', {
+        command: '/usr/local/bin/copilot',
+        prefixArgs: [],
+        env: {}
+      })
+    ).toEqual({ ok: false, reason: 'host' })
+
+    const exec = uninvokedExecution('copilot')
+    await expect(executeOrcaCliExtraction('copilot', {}, exec.input)).rejects.toThrow('unavailable')
+    expect(exec.beforeSend).not.toHaveBeenCalled()
+  })
+
+  it('withholds Gemini from World extraction and enforces the ACP disposable-home guard', async () => {
+    expect(WORLD_PROCESSING_AGENTS).not.toContain('gemini')
+    expect(isWorldProcessingAgent('gemini')).toBe(false)
+    expect(buildAgentRouteChoices('gemini', [{ id: 'default', label: 'Default' }])).toEqual([])
+    expect(
+      validateWorldLaunchTarget('gemini', {
+        command: '/usr/local/bin/gemini',
+        prefixArgs: [],
+        env: {}
+      })
+    ).toEqual({ ok: false, reason: 'host' })
+
+    const exec = uninvokedExecution('gemini')
+    await expect(executeOrcaCliExtraction('gemini', {}, exec.input)).rejects.toThrow('unavailable')
+    expect(exec.beforeSend).not.toHaveBeenCalled()
+
+    expect(canRunAcpTextTask(GEMINI_LAUNCH_SPEC)).toBe(false)
+    await expect(
+      acpTextTaskLaunch(
+        GEMINI_LAUNCH_SPEC,
+        { variable: 'GEMINI_CLI_HOME', path: '/tmp/gemini-home' },
+        { dataDirectory: tmpdir() }
+      )
+    ).resolves.toBeNull()
+  })
+
+  it('rejects unsupported custom endpoints and CLI prefix-argument overrides before execution', async () => {
+    expect(
+      hasUnsupportedWorldEndpoint('claude', {
+        ANTHROPIC_BASE_URL: 'https://gateway.example.invalid'
+      })
+    ).toBe(true)
+    expect(
+      validateWorldLaunchTarget('claude', {
+        command: '/usr/local/bin/claude',
+        prefixArgs: [],
+        env: { ANTHROPIC_BASE_URL: 'https://gateway.example.invalid' }
+      })
+    ).toEqual({ ok: false, reason: 'host' })
+    expect(
+      validateWorldLaunchTarget(
+        'claude',
+        { command: '/usr/local/bin/claude', prefixArgs: [], env: {} },
+        { ANTHROPIC_BASE_URL: 'https://gateway.example.invalid' }
+      )
+    ).toEqual({ ok: false, reason: 'host' })
+    expect(
+      validateWorldLaunchTarget('pi', {
+        command: '/usr/local/bin/pi',
+        prefixArgs: [],
+        env: { OPENAI_BASE_URL: 'https://proxy.example.invalid' }
+      })
+    ).toEqual({ ok: false, reason: 'host' })
+    expect(
+      validateWorldLaunchTarget('claude', {
+        command: '/usr/local/bin/claude',
+        prefixArgs: ['--profile', 'work'],
+        env: {}
+      })
+    ).toEqual({ ok: false, reason: 'host' })
+
+    const claudeEndpointExec = uninvokedExecution('claude')
+    await expect(
+      executeOrcaCliExtraction(
+        'claude',
+        { ANTHROPIC_BASE_URL: 'https://gateway.example.invalid' },
+        claudeEndpointExec.input
+      )
+    ).rejects.toThrow('unavailable')
+    expect(claudeEndpointExec.beforeSend).not.toHaveBeenCalled()
+
+    const claudePrefixExec = uninvokedExecution('claude')
+    await expect(
+      executeOrcaCliExtraction(
+        'claude',
+        {},
+        claudePrefixExec.input,
+        '/usr/local/bin/claude --profile work'
+      )
+    ).rejects.toThrow('unavailable')
+    expect(claudePrefixExec.beforeSend).not.toHaveBeenCalled()
+
+    const grokPrefixExec = uninvokedExecution('grok')
+    await expect(
+      executeGrokExtraction(
+        {
+          command: '/usr/local/bin/grok',
+          args: [],
+          prefixArgs: ['--profile', 'work'],
+          env: {}
+        },
+        grokPrefixExec.input
+      )
+    ).rejects.toThrow('unavailable')
+    expect(grokPrefixExec.beforeSend).not.toHaveBeenCalled()
+
+    vi.stubEnv('XAI_BASE_URL', 'https://xai-proxy.example.invalid')
+    const grokEndpointExec = uninvokedExecution('grok')
+    await expect(
+      executeGrokExtraction(
+        { command: '/usr/local/bin/grok', args: [], prefixArgs: [], env: {} },
+        grokEndpointExec.input
+      )
+    ).rejects.toThrow('unavailable')
+    expect(grokEndpointExec.beforeSend).not.toHaveBeenCalled()
+
+    expect(formatExactExecutableOverride('/Applications/My Tools/claude', 'darwin')).toBe(
+      '"/Applications/My Tools/claude"'
+    )
+    expect(formatExactExecutableOverride('C:\\Program Files\\Claude\\claude.exe', 'win32')).toBe(
+      '"C:\\Program Files\\Claude\\claude.exe"'
+    )
+    expect(
+      validateWorldLaunchTarget(
+        'claude',
+        { command: '/Applications/My Tools/claude', prefixArgs: [], env: {} },
+        undefined,
+        'darwin'
+      )
+    ).toEqual({ ok: true, executableOverride: '"/Applications/My Tools/claude"' })
+  })
+
   it('resolves provider provenance across direct agents and compound model ids', () => {
     expect(providerForWorldAgent('claude')).toBe('anthropic')
     expect(providerForWorldAgent('codex')).toBe('openai')
-    expect(providerForWorldAgent('gemini')).toBe('google')
     expect(providerForWorldAgent('grok')).toBe('xai')
     expect(providerForWorldAgent('opencode', 'opencode/gpt-5.4-mini')).toBe('opencode')
     expect(providerForWorldAgent('pi', 'openai/gpt-5')).toBe('openai')

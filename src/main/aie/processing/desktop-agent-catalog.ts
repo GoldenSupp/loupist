@@ -1,6 +1,7 @@
 import { access, constants } from 'node:fs/promises'
-import { isAbsolute } from 'node:path'
+import { isAbsolute, posix, win32 } from 'node:path'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
+import { parseAgentCommand } from '../../../shared/agent-launch/startup/agent-command-plan'
 import { unlistedModelLabel } from '../../../shared/agent-session/options/model-catalog/model-id-label'
 import { getCommitMessageAgentCapability } from '../../../shared/source-control/ai/generation/commit-message-agent-spec'
 import type { WorldProcessingRoute } from '../../../shared/world-processing'
@@ -11,7 +12,12 @@ import {
 import { structuredAgentRuntimeMetadata } from '../../runtime/agent-session/installation/structured-agent-runtime-metadata'
 import { key } from '../contract'
 import { route } from './contract'
-import { isolationForWorldAgent, providerForWorldAgent } from './orca-agent'
+import {
+  hasUnsupportedWorldEndpoint,
+  isolationForWorldAgent,
+  isWorldProcessingAgent,
+  providerForWorldAgent
+} from './orca-agent'
 import type { Capability } from './processor'
 
 export type ResolvedCommand = {
@@ -29,6 +35,62 @@ export function unavailable(reason: NonNullable<Capability['reason']>): Capabili
       throw new Error('unavailable')
     }
   }
+}
+
+export function formatExactExecutableOverride(
+  command: string,
+  platform: NodeJS.Platform = process.platform
+): string | null {
+  if (!command || /[\0\r\n]/.test(command)) {
+    return null
+  }
+  const pathOps = platform === 'win32' ? win32 : posix
+  if (!pathOps.isAbsolute(command)) {
+    return null
+  }
+  if (platform === 'win32' && command.includes('"')) {
+    return null
+  }
+  const backslash = platform === 'win32' ? 'literal' : 'escape'
+  const needsQuoting =
+    platform === 'win32' ? /[\s']/.test(command) : /[\s"'\\|&;<>(){}[\]*?!$`#]/.test(command)
+  const formatted = !needsQuoting
+    ? command
+    : platform === 'win32'
+      ? `"${command}"`
+      : `"${command.replace(/[\\"]/g, '\\$&')}"`
+  const reparsed = parseAgentCommand('agent', formatted, backslash)
+  if (
+    !reparsed.ok ||
+    reparsed.binary !== command ||
+    reparsed.prefixArgs.length > 0 ||
+    reparsed.env
+  ) {
+    return null
+  }
+  return formatted
+}
+
+export function validateWorldLaunchTarget(
+  agent: TuiAgent,
+  binary: ResolvedCommand,
+  extraEnv?: Readonly<Record<string, string>>,
+  platform: NodeJS.Platform = process.platform
+): { ok: true; executableOverride: string } | { ok: false; reason: 'host' } {
+  if (!isWorldProcessingAgent(agent)) {
+    return { ok: false, reason: 'host' }
+  }
+  if (binary.prefixArgs.length > 0) {
+    return { ok: false, reason: 'host' }
+  }
+  if (hasUnsupportedWorldEndpoint(agent, binary.env, extraEnv, platform)) {
+    return { ok: false, reason: 'host' }
+  }
+  const executableOverride = formatExactExecutableOverride(binary.command, platform)
+  if (!executableOverride) {
+    return { ok: false, reason: 'host' }
+  }
+  return { ok: true, executableOverride }
 }
 
 export async function resolveAgentBinary(
@@ -75,6 +137,9 @@ export function buildAgentRouteChoices(
   agent: TuiAgent,
   rawModels: { id: string; label?: string }[]
 ): WorldProcessingRoute[] {
+  if (!isWorldProcessingAgent(agent)) {
+    return []
+  }
   const isolation = isolationForWorldAgent(agent)
   const seen = new Set<string>()
   const choices: WorldProcessingRoute[] = []

@@ -108,6 +108,10 @@ export function useWorldCanvasController(args: {
     () => fitCameraToNodes(page.nodes, layoutPositions, cardSizes, viewport.width, viewport.height),
     [cardSizes, layoutPositions, page.nodes, viewport.height, viewport.width]
   )
+  const fitCamera = useMemo(
+    () => fitCameraToNodes(page.nodes, positions, cardSizes, viewport.width, viewport.height),
+    [cardSizes, page.nodes, positions, viewport.height, viewport.width]
+  )
   const camera = cameraState?.key === layoutInputs.signature ? cameraState.camera : autoCamera
 
   useEffect(() => {
@@ -250,7 +254,7 @@ export function useWorldCanvasController(args: {
     positions,
     curveOffsets,
     camera,
-    autoCamera,
+    fitCamera,
     applyCamera,
     moveNode
   }

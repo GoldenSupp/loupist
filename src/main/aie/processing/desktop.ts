@@ -3,7 +3,6 @@ import { z } from 'zod'
 import { isTuiAgentEnabled } from '../../../shared/agent-launch/catalog/tui-agent-selection'
 import { unlistedModelLabel } from '../../../shared/agent-session/options/model-catalog/model-id-label'
 import { getCommitMessageAgentCapability } from '../../../shared/source-control/ai/generation/commit-message-agent-spec'
-import { GEMINI_LAUNCH_SPEC } from '../../gemini/gemini-acp-launch-spec'
 import { GROK_TEXT_TASK_ENV } from '../../grok/grok-text-task'
 import { executeClaude } from './claude'
 import { agentModelCatalogInputStamp } from '../../native-chat/agent-model-catalog/agent-model-catalog-input-stamp'
@@ -16,9 +15,13 @@ import { key, requireThat } from '../contract'
 import type { WorldContext } from '../desktop-knowledge-graph'
 import { configurationLifetime } from '../world/publisher'
 import { route } from './contract'
-import { buildAgentRouteChoices, resolveAgentBinary, unavailable } from './desktop-agent-catalog'
 import {
-  executeAcpToolFreeExtraction,
+  buildAgentRouteChoices,
+  resolveAgentBinary,
+  unavailable,
+  validateWorldLaunchTarget
+} from './desktop-agent-catalog'
+import {
   executeGrokExtraction,
   executeOrcaCliExtraction,
   isolationForWorldAgent,
@@ -72,18 +75,21 @@ async function resolveAgent(
       return unavailable('host')
     }
 
+    const launchTarget = validateWorldLaunchTarget(
+      agent,
+      binary,
+      settings?.agentDefaultEnv?.[agent]
+    )
+    if (!launchTarget.ok) {
+      return unavailable(launchTarget.reason)
+    }
+
     if (agent === 'pi') {
       await access(resolveProviderExecPath(), constants.X_OK)
       const accounts = availableAccounts(binary.env)
       if (!accounts.size) {
         return unavailable('account')
       }
-      requireThat(
-        !binary.env.OPENAI_BASE_URL &&
-          !binary.env.OPENAI_API_BASE &&
-          !binary.env.ANTHROPIC_BASE_URL,
-        'unavailable'
-      )
       const listing = catalog.snapshot({ ...query, operation })
       if (listing.unavailable) {
         return unavailable(listing.unavailable.reason === 'notSignedIn' ? 'account' : 'host')
@@ -118,7 +124,9 @@ async function resolveAgent(
         'processing.agent',
         agent,
         choices,
+        'pi-rpc',
         binary.command,
+        binary.prefixArgs,
         binary.env.PATH,
         await agentModelCatalogInputStamp({
           command: binary.command,
@@ -151,9 +159,7 @@ async function resolveAgent(
           ? catalogModels.map((row) => ({ id: row.id, label: row.label }))
           : fallbackSpec?.models.length
             ? fallbackSpec.models.map((row) => ({ id: row.id, label: row.label }))
-            : agent === 'gemini'
-              ? [{ id: 'default', label: 'Default' }]
-              : []
+            : []
 
     if (!rawModels.length) {
       return unavailable(strictListing.unavailable?.reason === 'notSignedIn' ? 'account' : 'model')
@@ -169,12 +175,15 @@ async function resolveAgent(
       agent === 'claude' &&
       availableAccounts(binary.env).has('anthropic') &&
       !binary.env.ANTHROPIC_BASE_URL
+    const executionMode = agent === 'grok' ? 'grok-cli' : claudeApiKey ? 'claude-sdk' : 'orca-cli'
 
     const stamp = key(
       'processing.agent',
       agent,
       choices,
+      executionMode,
       binary.command,
+      binary.prefixArgs,
       binary.env.PATH,
       await agentModelCatalogInputStamp({
         command: binary.command,
@@ -185,36 +194,22 @@ async function resolveAgent(
     check()
 
     const execute = async (input: Execution): Promise<string> => {
-      if (agent === 'gemini') {
-        return executeAcpToolFreeExtraction(
-          GEMINI_LAUNCH_SPEC,
-          binary.command,
-          binary.prefixArgs,
-          binary.env,
-          input
-        )
-      }
       if (agent === 'grok') {
         return executeGrokExtraction(
           {
             command: binary.command,
             args: [],
-            prefixArgs: binary.prefixArgs,
+            prefixArgs: [],
             env: { ...binary.env, ...GROK_TEXT_TASK_ENV },
             envToDelete: []
           },
           input
         )
       }
-      if (agent === 'claude' && claudeApiKey && !binary.prefixArgs.length) {
+      if (agent === 'claude' && claudeApiKey) {
         return executeClaude(binary.command, binary.env, input)
       }
-      return executeOrcaCliExtraction(
-        agent,
-        binary.env,
-        input,
-        binary.prefixArgs.length ? undefined : binary.command
-      )
+      return executeOrcaCliExtraction(agent, binary.env, input, launchTarget.executableOverride)
     }
 
     return { choices, stamp, check, signal, execute }

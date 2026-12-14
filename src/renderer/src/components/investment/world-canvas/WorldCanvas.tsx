@@ -54,26 +54,29 @@ export function WorldCanvas({
   } | null>(null)
   const [hovered, setHovered] = useState<WorldSelection | null>(null)
 
-  const {
-    viewport,
-    cardSizes,
-    positions,
-    curveOffsets,
-    camera,
-    autoCamera,
-    applyCamera,
-    moveNode
-  } = useWorldCanvasController({
-    containerRef,
-    canvasRef,
-    page,
-    mode,
-    displayLabels,
-    selection,
-    hovered,
-    t
-  })
+  const { viewport, cardSizes, positions, curveOffsets, camera, fitCamera, applyCamera, moveNode } =
+    useWorldCanvasController({
+      containerRef,
+      canvasRef,
+      page,
+      mode,
+      displayLabels,
+      selection,
+      hovered,
+      t
+    })
   const zoomPct = Math.round(camera.zoom * 100)
+  const zoomCentered = (factor: number) =>
+    applyCamera(
+      zoomAtPoint(
+        camera,
+        factor,
+        viewport.width / 2,
+        viewport.height / 2,
+        viewport.width,
+        viewport.height
+      )
+    )
 
   const pointerWorldCoords = (clientX: number, clientY: number) => {
     const rect = canvasRef.current?.getBoundingClientRect()
@@ -185,31 +188,19 @@ export function WorldCanvas({
     }
     if (event.key === '+' || event.key === '=') {
       event.preventDefault()
-      applyCamera(
-        zoomAtPoint(
-          camera,
-          1.18,
-          viewport.width / 2,
-          viewport.height / 2,
-          viewport.width,
-          viewport.height
-        )
-      )
+      zoomCentered(1.18)
     } else if (event.key === '-') {
       event.preventDefault()
-      applyCamera(
-        zoomAtPoint(
-          camera,
-          0.85,
-          viewport.width / 2,
-          viewport.height / 2,
-          viewport.width,
-          viewport.height
-        )
-      )
+      zoomCentered(0.85)
     } else if (event.key === '0') {
       event.preventDefault()
-      applyCamera(autoCamera)
+      applyCamera(fitCamera)
+    }
+  }
+
+  const clearDrag = (pointerId: number) => {
+    if (dragRef.current?.pointerId === pointerId) {
+      dragRef.current = null
     }
   }
 
@@ -289,7 +280,10 @@ export function WorldCanvas({
         onPointerUp={(event) => {
           const drag = dragRef.current
           if (drag && drag.pointerId === event.pointerId) {
-            dragRef.current = null
+            clearDrag(event.pointerId)
+            if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+              event.currentTarget.releasePointerCapture?.(event.pointerId)
+            }
             if (!drag.moved) {
               const coords = pointerWorldCoords(event.clientX, event.clientY)
               if (coords) {
@@ -298,6 +292,8 @@ export function WorldCanvas({
             }
           }
         }}
+        onPointerCancel={(event) => clearDrag(event.pointerId)}
+        onLostPointerCapture={(event) => clearDrag(event.pointerId)}
         onPointerLeave={() => setHovered(null)}
         onDoubleClick={(event) => {
           const coords = pointerWorldCoords(event.clientX, event.clientY)
@@ -306,7 +302,7 @@ export function WorldCanvas({
           }
           const hit = hitTestWorldNode(coords.wx, coords.wy, page.nodes, positions, cardSizes)
           if (!hit) {
-            applyCamera(autoCamera)
+            applyCamera(fitCamera)
             return
           }
           if (hit.kind === 'supernode') {
@@ -351,18 +347,7 @@ export function WorldCanvas({
           size="icon-xs"
           variant="ghost"
           aria-label={t('investment.worldCanvas.zoomOut', 'Zoom out')}
-          onClick={() =>
-            applyCamera(
-              zoomAtPoint(
-                camera,
-                0.85,
-                viewport.width / 2,
-                viewport.height / 2,
-                viewport.width,
-                viewport.height
-              )
-            )
-          }
+          onClick={() => zoomCentered(0.85)}
         >
           <Minus className="size-3.5" />
         </Button>
@@ -374,18 +359,7 @@ export function WorldCanvas({
           size="icon-xs"
           variant="ghost"
           aria-label={t('investment.worldCanvas.zoomIn', 'Zoom in')}
-          onClick={() =>
-            applyCamera(
-              zoomAtPoint(
-                camera,
-                1.18,
-                viewport.width / 2,
-                viewport.height / 2,
-                viewport.width,
-                viewport.height
-              )
-            )
-          }
+          onClick={() => zoomCentered(1.18)}
         >
           <Plus className="size-3.5" />
         </Button>
@@ -394,7 +368,7 @@ export function WorldCanvas({
           size="icon-xs"
           variant="ghost"
           aria-label={t('investment.worldCanvas.fitView', 'Fit graph to view')}
-          onClick={() => applyCamera(autoCamera)}
+          onClick={() => applyCamera(fitCamera)}
         >
           <Maximize2 className="size-3.5" />
         </Button>
