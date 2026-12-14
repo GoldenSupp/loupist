@@ -118,7 +118,7 @@ function watchContinuedLooksOnce(runtime: OrcaRuntimeService): void {
 /** Looks, tidy-ups and usage-limit waits ride the host's automation scheduler: its minute tick,
  *  while it runs. */
 export function bindLookAroundToAutomations(
-  service: Pick<AutomationService, 'onTick'>,
+  service: Pick<AutomationService, 'addTickListener'>,
   runtime: OrcaRuntimeService
 ): void {
   // A new saved account lifts a look's wait for the limit another account hit: look now.
@@ -130,7 +130,7 @@ export function bindLookAroundToAutomations(
   let tidyUpLoaded = false
   const hasEnabledBots = (): boolean => runtime.bots.enabled() && runtime.bots.list().length > 0
   // Deferred so a failure here, even building a runner, never stops the scheduler's own tick.
-  service.onTick = () => {
+  service.addTickListener(() => {
     if (runners.has(runtime) || hasEnabledBots()) {
       void Promise.resolve()
         .then(() => runtimeLookAroundRunner(runtime).tick())
@@ -154,5 +154,5 @@ export function bindLookAroundToAutomations(
         .then(() => runtime.botItems.waitingCheckBackTick(Date.now()))
         .catch((error: unknown) => console.warn('[bots] waiting check-back tick failed', error))
     }
-  }
+  })
 }

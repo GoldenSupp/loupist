@@ -91,20 +91,18 @@ type Finding = {
   digest: string
 }
 
-function matches({ test }: Predicate, value: Reading['value']) {
-  if (test.op === 'equals') {
-    return test.value === value
-  }
+export function matchesTest(test: Predicate['test'], value: Reading['value']) {
   const actual = String(value)
-  if (actual.length > 130 || !decimalPattern.test(actual)) {
-    return undefined
+  const expected = test.op === 'equals' ? String(test.value) : test.decimal
+  if ([actual, expected].some((v) => v.length > 130 || !decimalPattern.test(v))) {
+    return test.op === 'equals' ? test.value === value : undefined
   }
   const [left, fraction = ''] = actual.split('.')
-  const [right, threshold = ''] = test.decimal.split('.')
+  const [right, threshold = ''] = expected.split('.')
   const scale = Math.max(fraction.length, threshold.length)
   const a = BigInt(left + fraction.padEnd(scale, '0'))
   const b = BigInt(right + threshold.padEnd(scale, '0'))
-  return test.op === 'above' ? a > b : a < b
+  return test.op === 'equals' ? a === b : test.op === 'above' ? a > b : a < b
 }
 
 function compute(node: Computation, parents: Finding[], readings: Map<string, Reading>): Finding {
@@ -118,7 +116,7 @@ function compute(node: Computation, parents: Finding[], readings: Map<string, Re
     }
     const { value, ...reference } = reading
     evidence.set(reading.stream, reference)
-    const result = matches(predicate, value)
+    const result = matchesTest(predicate.test, value)
     blocked ||= result === undefined
     return result
   }

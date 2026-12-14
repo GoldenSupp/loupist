@@ -13,6 +13,12 @@ import type { Review, Trace } from './proposal'
 
 const visibility = { world: new AbortController(), lens: new AbortController() }
 let configuration = new AbortController()
+const committed = new Set<(scope: WorldContext['scope']) => void>()
+
+export function onKnowledgeCommit(listener: (scope: WorldContext['scope']) => void) {
+  committed.add(listener)
+  return () => committed.delete(listener)
+}
 
 function withdraw(view: 'world' | 'lens') {
   const previous = visibility[view]
@@ -67,6 +73,11 @@ export async function authorized(context: WorldContext, input: AuthorCommand, si
   const bound = client.bind(() => (current() ? session : undefined), signal)
   const answer = await bound.author(value)
   requireThat(current(), 'denied')
+  if (writing && (answer.receipt || answer.preview)) {
+    for (const listener of committed) {
+      listener(scope)
+    }
+  }
   return answer
 }
 

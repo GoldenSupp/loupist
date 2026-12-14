@@ -97,6 +97,7 @@ export function lensPublication(
       id,
       requires,
       support: [{ stream, test: support }],
+      ...(revision.previousRevisionId ? { userEdit: { revision: seq, text: revision.title } } : {}),
       counter: counter ? [{ stream, test: counter }] : []
     })
     const provenance = { ...(row.provenance ?? decimalOrigin), measurement, unit }
@@ -158,7 +159,7 @@ export function lensPublication(
     publishedRevision: generation,
     definitionRevision: generation,
     fingerprint: key('lens.perspective', computations, adopted),
-    seq: 1
+    seq: generation
   }
   data.lens = { snapshot: true, generation, input: { head, computations, readings }, adopted }
   return { publication: data, verified: { ...config, sequence } }

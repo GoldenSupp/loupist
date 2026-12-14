@@ -30,6 +30,7 @@ import { builtin } from './knowledge/builtin'
 import { knowledgeHub } from './knowledge/hub'
 import { portfolio } from './portfolio/books'
 import { desktopFeed } from './desktop-feed'
+import { desktopLens, bindLens } from './desktop-lens'
 
 export async function registerLoupist(state: typeof mainProcessState) {
   const { registerDesktopKnowledge } = await import('../aie/desktop-knowledge')
@@ -56,20 +57,11 @@ function bind(
     let reader: ReturnType<typeof desktopReader> | undefined
     let setup: string | undefined
     const changed = (domain: Domain, revoked = false) => notify({ workspace, domain, revoked })
-    const hub = knowledgeHub(
-      storage,
-      scope,
-      workspace,
-      () => changed('knowledge'),
-      key('chart', project, workspace)
-    )
-    const research = builtin(
-      storage,
-      scope,
-      () => access.current() && !signal.aborted,
-      signal,
-      () => changed('knowledge')
-    )
+    const desk = desktopLens(storage, access, signal, editor)
+    const publish = () => changed('knowledge')
+    const hub = knowledgeHub(storage, scope, workspace, publish, key('chart', project, workspace))
+    const active = () => access.current() && !signal.aborted
+    const research = builtin(storage, scope, active, signal, publish)
     const bookChange = (receipt: { cursor: number; requestId: string }) => {
       for (const target of rooms.values()) {
         if (target.project === project) {
@@ -87,6 +79,7 @@ function bind(
       grants.get(domain)?.abort()
       grants.delete(domain)
       if (domain === 'knowledge') {
+        desk.revoke()
         hub.clear()
         reader = undefined
       }
@@ -224,6 +217,7 @@ function bind(
       workspace,
       project,
       manage,
+      desk,
       dispatch,
       current: access.current,
       close() {
@@ -261,6 +255,7 @@ function bind(
     const { a, target } = await resolve(req.selector, undefined, ctx)
     return target.dispatch(req, a, ctx)
   })
+  const unbindLens = bindLens(state.core.automations, rooms, resolve)
   ipcMain.handle('loupist:control', async (event, input) => {
     const request = control.parse(input)
     const { target, a } = await resolve(request.selector, event)
@@ -286,6 +281,7 @@ function bind(
   }
   const signOut = account.onSignOutStarted(reset)
   return async () => {
+    unbindLens()
     signOut()
     reset()
     remove()

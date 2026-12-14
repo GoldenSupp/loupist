@@ -79,7 +79,7 @@ export function localPrograms(storage: StorageClient, changed: (workspace: strin
   function run(entry: Active, cwd: string) {
     const { owner, item } = entry
     requireThat(!closed && owner.current(), 'denied')
-    const child = launch(item, cwd)
+    const child = launch(item, cwd, owner.workspace)
     entry.child = child
     changed(owner.workspace)
     const finish = (failed: boolean) =>

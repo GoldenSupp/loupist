@@ -184,8 +184,11 @@ export async function programTarget(workspace: string, p: Definition, approve: b
   return { cwd, file, digest: hash.digest('hex') }
 }
 
-function spawnProgram(p: Definition, cwd: string) {
+function spawnProgram(p: Definition, cwd: string, workspace?: string) {
   const spec = { program: p.command, args: p.args, cwd, env: environment() }
+  if (workspace) {
+    spec.env.LOUPIST_WORKSPACE_ID = workspace
+  }
   if (process.platform !== 'win32') {
     const child = spawnProcess({ ...spec, detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
     return { child, ...createPosixGroupTermination(child, () => {}) }
@@ -208,8 +211,8 @@ function spawnProgram(p: Definition, cwd: string) {
 }
 
 const LOG_BYTES = 16384
-export function launch(p: Definition, cwd: string) {
-  const tree = spawnProgram(p, cwd)
+export function launch(p: Definition, cwd: string, workspace?: string) {
+  const tree = spawnProgram(p, cwd, workspace)
   const { child } = tree
   const ring = Buffer.alloc(LOG_BYTES)
   let cursor = 0

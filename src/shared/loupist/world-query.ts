@@ -33,7 +33,9 @@ export const worldPage = lazyZodSchema(() => {
         byteStart: count,
         byteEnd: count,
         row: count,
-        pointer: z.string()
+        pointer: z.string(),
+        label: z.string().optional(),
+        shareClass: z.string().nullable().optional()
       })
       .optional()
   })

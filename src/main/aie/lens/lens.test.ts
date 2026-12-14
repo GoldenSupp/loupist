@@ -196,3 +196,47 @@ test('a bot counterexample needs a scoped review target and recovery after gaps'
   input.readings[1].value = true
   expect((await ideaWatch(db, grant, input.head, host))?.state).toBe('contradicted')
 })
+
+test('decimal equality preserves significant digits across scales without coercing prose', () => {
+  const { input, grant } = fixture()
+  const equal = (value: string, expected: string) => {
+    input.readings[0].value = value
+    input.computations[1].support[0].test = { op: 'equals', value: expected }
+    return evaluateLens(grant, input.head)?.findings.get('check')?.state
+  }
+  expect(equal('-9007199254740992.100', '-9007199254740992.1')).toBe('supported')
+  expect(equal('-9007199254740992.101', '-9007199254740992.1')).toBe('unmet')
+  expect(equal('1e2', '100')).toBe('unmet')
+})
+
+test('a falsifier has one free occurrence across sessions and none after revocation', async ({
+  onTestFinished
+}) => {
+  const db = new Receipts(':memory:')
+  onTestFinished(() => db.close())
+  const { input, grant, host, account, reservations, controller } = fixture()
+  const watch = host.resolve(input.head)!
+  watch.computation = 'check'
+  watch.when = 'contradicted'
+  host.resolve = () => watch
+  account.dailyAllocation = 0
+  input.readings[1].value = true
+  const first = await ideaWatch(db, grant, input.head, host)
+  expect(first?.state).toBe('contradicted')
+  input.head.scope.sessionId = 'another'
+  input.head.scope.principal.callerKey = 'new-caller'
+  expect(await ideaWatch(db, grant, input.head, host)).toBeUndefined()
+  input.head.seq++
+  input.readings[1].value = false
+  await ideaWatch(db, grant, input.head, host)
+  delete host.accounting
+  delete host.reserve
+  input.head.seq++
+  input.readings[1].value = true
+  expect((await ideaWatch(db, grant, input.head, host))?.activation.ruleId).toBe(
+    first?.activation.ruleId
+  )
+  expect(reservations).toHaveLength(0)
+  controller.abort()
+  expect(await ideaWatch(db, grant, input.head, host)).toBeUndefined()
+})

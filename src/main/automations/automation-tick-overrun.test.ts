@@ -30,6 +30,29 @@ describe('a scheduler pass that outlasts the tick', () => {
     rmSync(testState.dir, { recursive: true, force: true })
   })
 
+  it('isolates scheduler subscribers from failure, replacement and removal', async () => {
+    const service = new AutomationService(await createStore(), { tickMs: TICK_MS })
+    const log: string[] = []
+    const off = service.addTickListener(() => {
+      log.push('first')
+      throw new Error('isolated')
+    })
+    service.addTickListener(() => {
+      log.push('second')
+    })
+    service.onTick = () => log.push('legacy')
+    service.start()
+    try {
+      await vi.advanceTimersByTimeAsync(TICK_MS)
+      off()
+      service.onTick = null
+      await vi.advanceTimersByTimeAsync(TICK_MS)
+      expect(log).toEqual(['legacy', 'first', 'second', 'second'])
+    } finally {
+      service.stop()
+    }
+  })
+
   // Why several: the tick's offset in the minute and the stall decide whether the catch-up pass
   // ends before or after the next minute boundary.
   it.each([

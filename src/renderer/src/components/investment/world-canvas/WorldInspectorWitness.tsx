@@ -1,5 +1,6 @@
 import { AlertTriangle, FileText } from 'lucide-react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { adjusted } from '../../../../../shared/loupist/lens'
 import type { WorldHit } from '../../../../../shared/loupist/world-query'
 import { Badge } from '../../ui/badge'
 import {
@@ -26,7 +27,7 @@ export function WorldInspectorWitness({
   const periodText = obs
     ? formatObservationPeriod(obs.measurement.startUs, obs.measurement.endUs)
     : null
-  const nonGaap = obs && /non[-_\s]?gaap|adjusted/i.test(obs.measurement.basis)
+  const nonGaap = obs && adjusted(obs.measurement)
   const cell = hit.citation.cell
   const revisionShort = hit.citation.revisionId.slice(0, 8)
   const formattedDate = recordedDate

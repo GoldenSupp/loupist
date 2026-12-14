@@ -1,10 +1,20 @@
 import { z } from 'zod'
+import type { Figure, LensFinding } from '../../../shared/loupist/lens'
+import { parseComparison } from '../../../shared/lens-perspective'
 import { id, time } from '../../../shared/rpc-contract/aie-execution-params'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { key } from '../contract'
 import type { Receipts } from '../receipts'
 import { evaluate, rule, type Activation, type EventHost, type Signal } from '../triggers'
-import { current, evaluateLens, type LensGrant, type LensHead } from './lens'
+import { permitsSleep } from './sleep-budget'
+import {
+  current,
+  evaluateLens,
+  matchesTest,
+  type LensGrant,
+  type LensInput,
+  type LensHead
+} from './lens'
 
 const optIn = lazyZodSchema(() =>
   z.strictObject({
@@ -20,7 +30,7 @@ const budget = lazyZodSchema(() =>
     budgetId: id,
     revision: time.positive(),
     utcDay: time,
-    dailyAllocation: time.positive(),
+    dailyAllocation: time,
     maxCost: time.positive(),
     runs: z.array(z.strictObject({ requestId: id, units: time })).max(4)
   })
@@ -39,13 +49,13 @@ export type WatchHost = {
   now(): number
   delivery(head: LensHead): Pick<Signal, 'observedAt' | 'delivery' | 'occurrenceId'> | undefined
   resolve(head: LensHead): OptIn | undefined
-  accounting(head: LensHead, watch: OptIn): SleepBudget | undefined
+  accounting?(head: LensHead, watch: OptIn): SleepBudget | undefined
   // Atomically verify the grant, day, quote and ledger revision, then hold maxCost once.
-  reserve(request: Reservation): 'reserved' | 'denied'
+  reserve?(request: Reservation): 'reserved' | 'denied'
 }
 
 function allowance(host: WatchHost, head: LensHead, watch: OptIn) {
-  const parsed = budget.safeParse(host.accounting(head, watch))
+  const parsed = budget.safeParse(host.accounting?.(head, watch))
   const now = host.now()
   if (!parsed.success || !Number.isSafeInteger(now) || now < 0) {
     return
@@ -60,8 +70,7 @@ function allowance(host: WatchHost, head: LensHead, watch: OptIn) {
     return
   }
   // Each entry is settled usage or an outstanding maximum in the allocation's integer units.
-  const used = runs.reduce((sum, run) => sum + BigInt(run.units), 0n)
-  const permitted = runs.length < 4 && (used + BigInt(maxCost)) * 10n <= BigInt(dailyAllocation)
+  const permitted = permitsSleep(dailyAllocation, runs, maxCost)
   return { account, permitted }
 }
 
@@ -80,7 +89,7 @@ export async function ideaWatch(
   expected: LensHead,
   host?: WatchHost
 ): Promise<Review | undefined> {
-  if (!host?.delivery || !host.accounting || !host.reserve || !host.resolve || !host.now) {
+  if (!host?.delivery || !host.resolve || !host.now) {
     return
   }
   if (!current(grant, expected)) {
@@ -95,8 +104,9 @@ export async function ideaWatch(
   if (automation.targets.length !== 1 || automation.targets[0].kind !== 'notify') {
     return
   }
-  const initial = allowance(host, expected, watch)
-  if (!initial) {
+  const free = when === 'contradicted'
+  const initial = free ? undefined : allowance(host, expected, watch)
+  if (!free && !initial) {
     return
   }
   const event = host.delivery(expected)
@@ -110,10 +120,10 @@ export async function ideaWatch(
   }
   const { head } = view
   const { scope, seq, definitionRevision, fingerprint } = head
-  const { ownerKind, storeWorkspaceId, sessionId } = scope
+  const { ownerKind, storeWorkspaceId, principal } = scope
   const ruleId = key(
     'lens.watch',
-    { ownerKind, storeWorkspaceId, sessionId },
+    { ownerKind, storeWorkspaceId },
     definitionRevision,
     fingerprint,
     watch
@@ -128,7 +138,7 @@ export async function ideaWatch(
     seq,
     occurrenceId: event.occurrenceId,
     observedAt: event.observedAt,
-    delivery: initial.permitted ? event.delivery : 'snapshot',
+    delivery: free || initial?.permitted ? event.delivery : 'snapshot',
     active: !finding.edited && finding.state === when
   }
   const active = () =>
@@ -140,6 +150,13 @@ export async function ideaWatch(
     resolve: () => (active() ? resolved : undefined),
     active,
     notify: async (_, activation) => {
+      if (free && active()) {
+        review = { head, computation, digest: finding.digest, state: when, activation }
+        return 'settled'
+      }
+      if (!initial || !host.reserve) {
+        return 'settled'
+      }
       const latest = allowance(host, head, watch)
       if (!latest?.permitted || latest.account.utcDay !== initial.account.utcDay) {
         return 'settled'
@@ -156,7 +173,8 @@ export async function ideaWatch(
     }
   }
   try {
-    await evaluate(store, adapter, scope.principal, ruleId, observation)
+    const owner = { ...principal, callerKey: key('lens.watch.owner', ownerKind, storeWorkspaceId) }
+    await evaluate(store, adapter, owner, ruleId, observation)
   } catch (error) {
     if (error instanceof Error && error.message === 'denied' && !active()) {
       return
@@ -164,4 +182,71 @@ export async function ideaWatch(
     throw error
   }
   return review && active() ? review : undefined
+}
+
+export function observationIdea(
+  id: string,
+  label: string,
+  counter: string,
+  witnesses: Figure[]
+): LensFinding {
+  const test = parseComparison(counter)
+  const contradicted = witnesses.some(
+    (hit) => hit.contested || (test && matchesTest(test, hit.observation.value.value))
+  )
+  return {
+    id,
+    label,
+    requires: [],
+    userEdited: false,
+    state: !test || !witnesses.length ? 'blocked' : contradicted ? 'contradicted' : 'supported',
+    revisions: witnesses.map((hit) => hit.revisionId),
+    values: witnesses.map((hit) => hit.observation.value.value)
+  }
+}
+
+export function evaluatedIdeas(input: LensInput, signal: AbortSignal): LensFinding[] {
+  const cut = evaluateLens({ signal, current: () => input }, input.head)
+  if (!cut) {
+    throw new Error('denied')
+  }
+  const values = new Map(input.readings.map((r) => [r.stream, String(r.value)]))
+  const results = new Map<string, LensFinding>()
+  for (const { id, state, evidence, requires, edited } of cut.findings.values()) {
+    const p = evidence[0]?.provenance
+    const dependencies = requires.map((parent) => results.get(parent)!)
+    const sources = new Map<string, string>()
+    for (const parent of dependencies) {
+      parent.revisions.forEach((revision, i) => sources.set(revision, parent.values[i]))
+    }
+    for (const reading of evidence) {
+      sources.set(reading.citation.object.revision, values.get(reading.stream)!)
+    }
+    results.set(id, {
+      id,
+      label: p ? [p.measurement, p.unit].join(' · ') : id,
+      state,
+      requires,
+      userEdited: edited,
+      revisions: [...sources.keys()],
+      values: [...sources.values()]
+    })
+  }
+  return [...results.values()]
+}
+
+export type WatchCursor = { seq: number; digest: string }
+export function ideaWatchChange(
+  previous: WatchCursor | undefined,
+  seq: number,
+  finding: LensFinding
+) {
+  if (previous && seq <= previous.seq) {
+    return
+  }
+  const digest = key('lens.watch.change', finding.id, finding.state, finding.revisions)
+  return {
+    cursor: { seq, digest },
+    alert: previous?.digest !== digest && finding.state === 'contradicted'
+  }
 }

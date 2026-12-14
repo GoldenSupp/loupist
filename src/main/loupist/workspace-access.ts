@@ -86,8 +86,24 @@ export async function workspaceAccess(
   }
 }
 
+export function observeWorkspaceView(access: Access, view: 'world' | 'lens', stop: () => void) {
+  const { profile, owner, directory } = access
+  return observeView(
+    {
+      directory,
+      profileId: profile.id,
+      profileCreatedAt: profile.createdAt,
+      kind: 'project',
+      id: owner.id,
+      createdAt: owner.createdAt
+    },
+    view,
+    stop
+  )
+}
+
 export function desktopReader(access: Access, signal: AbortSignal) {
-  const { profile, owner, workspace, instance, installation, directory } = access
+  const { profile, owner, workspace, instance, installation } = access
   const sessionId = key('knowledge.desktop', access.scope)
   const viewerId = key('knowledge.local.viewer', profile.id, profile.createdAt, installation)
   const projectId = owner.id.startsWith('[') ? key('workspace.project', access.project) : owner.id
@@ -106,18 +122,7 @@ export function desktopReader(access: Access, signal: AbortSignal) {
         'denied'
       )
     check()
-    const dispose = await observeView(
-      {
-        directory,
-        profileId: profile.id,
-        profileCreatedAt: profile.createdAt,
-        kind: 'project',
-        id: owner.id,
-        createdAt: owner.createdAt
-      },
-      view,
-      () => stop.abort()
-    )
+    const dispose = await observeWorkspaceView(access, view, () => stop.abort())
     try {
       check()
       const context: WorldContext = {

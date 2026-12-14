@@ -22,7 +22,7 @@ function hasEnabledGoogleRule(store: Pick<Store, 'listAutomations' | 'getBots'>)
 }
 
 export function bindGoogleTriggersToAutomations(
-  service: Pick<AutomationService, 'onTick' | 'stop'>,
+  service: Pick<AutomationService, 'addTickListener' | 'stop'>,
   store: Pick<Store, 'listAutomations' | 'getBots'>,
   runtime: Pick<OrcaRuntimeService, 'runAutomationForEvent'>
 ): void {
@@ -83,9 +83,7 @@ export function bindGoogleTriggersToAutomations(
     }
     return loading
   }
-  const lookAround = service.onTick
-  service.onTick = () => {
-    lookAround?.()
+  service.addTickListener(() => {
     if (stopped) {
       return
     }
@@ -116,7 +114,7 @@ export function bindGoogleTriggersToAutomations(
         }
       })
       .catch(() => undefined)
-  }
+  })
   const stop = service.stop.bind(service)
   service.stop = () => {
     stopped = true

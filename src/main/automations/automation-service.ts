@@ -1,3 +1,4 @@
+import { tickListeners } from './tick-listeners'
 import type { AutomationUsageClient } from '../../shared/backend/backend-service-contract'
 import { AutomationDispatchCancelledError } from './dispatch/automation-dispatch-cancelled-error'
 import type { Store } from '../persistence/loading-store/store'
@@ -74,6 +75,8 @@ export class AutomationService {
   once: AutomationOnceEffects | null = null
   /** Other schedules on this tick, such as bots' Look around; called while the scheduler runs. */
   onTick: (() => void) | null = null
+  private readonly ticks = tickListeners()
+  readonly addTickListener = this.ticks.add
   private readonly publish: PublishAutomationsChanged | null
   private readonly runs: AutomationRunWriter
   private readonly completionWatcher: AutomationRunCompletionWatcher | null
@@ -116,7 +119,7 @@ export class AutomationService {
     }
     this.stopped = false
     this.timer = setInterval(() => {
-      this.onTick?.()
+      this.ticks.notify(this.onTick)
       void this.evaluateDueRuns()
       void this.runTerminalRetention?.sweep()
     }, this.tickMs)

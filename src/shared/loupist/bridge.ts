@@ -1,3 +1,4 @@
+import type { LensRequest, LensDesk } from './lens'
 import type { WorldPage, WorldQuery } from './world-query'
 export type { WorldPage, WorldQuery, WorldHit, WorldNode, WorldEdge } from './world-query'
 import type { ConnectorRank, ImportTicket, ImportPreview } from './import'
@@ -20,6 +21,7 @@ export type Notice = {
   cursor?: number
   requestId?: string
   revoked?: boolean
+  lensAlert?: boolean
 }
 export type Control = {
   selector: string
@@ -53,6 +55,7 @@ export type NotePage = {
   skipped: number
 }
 export type WorkspaceApi = {
+  lensDesk?(request: LensRequest & { selector: string }): Promise<LensDesk>
   programWorkspaces(): Promise<string[]>
   programs(request: ProgramRequest | ProgramControl): Promise<Program[]>
   portfolio(request: PortfolioRequest & { action: 'list' }): Promise<PortfolioSnapshot>

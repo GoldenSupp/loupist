@@ -1,4 +1,5 @@
-import { useReducer, useState } from 'react'
+import { toast } from 'sonner'
+import { useEffect, useReducer, useState } from 'react'
 import { ChevronRight, Pin, Plus, Settings2 } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { Badge } from '../ui/badge'
@@ -25,7 +26,7 @@ import {
   worldExplorerReducer
 } from './world-canvas/world-explorer-state'
 import type { LensComparisonSeed } from './world-canvas/WorldInspectorPanel'
-import { WorldLensComparisonCard } from './world-canvas/WorldLensComparisonCard'
+import { LensWorkspace } from './LensWorkspace'
 
 export type KnowledgeHubTab = 'world' | 'lens' | 'sources' | 'custom'
 
@@ -41,6 +42,19 @@ export function KnowledgeHub({
   const t = useTranslate()
   const labels = viewLabels(t)
   const [tab, setTab] = useState<KnowledgeHubTab>(initialTab)
+  useEffect(() => {
+    if (model.scope.host !== 'local') {
+      return
+    }
+    return window.api?.loupist?.subscribe((notice) => {
+      if (notice.workspace === model.scope.workspace && notice.lensAlert) {
+        toast.warning(t('investment.lens.alerts', 'Falsifier alerts'), {
+          id: `lens-${notice.workspace}`,
+          action: { label: labels.lens, onClick: () => setTab('lens') }
+        })
+      }
+    })
+  }, [model.scope.host, model.scope.workspace, labels.lens, t])
   const [prefs, setPrefs] = useInvestmentViewPrefs(KNOWLEDGE_PREFS_KEY, DEFAULT_KNOWLEDGE_PREFS)
   const [recordsOpen, setRecordsOpen] = useState(false)
   const [openConnectOnSources, setOpenConnectOnSources] = useState(false)
@@ -242,10 +256,10 @@ export function KnowledgeHub({
             />
           ) : null}
 
-          {tab === 'lens' && lensSeed ? (
-            <WorldLensComparisonCard
-              key={lensSeed.subjectId}
-              model={model}
+          {tab === 'lens' && model.scope.host === 'local' ? (
+            <LensWorkspace
+              key={model.scope.workspace}
+              workspace={model.scope.workspace}
               seed={lensSeed}
               onClose={() => setLensSeed(null)}
             />

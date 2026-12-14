@@ -100,6 +100,10 @@ export function formatDecimalValue(value: string, scale: number): string {
     /^0+(?=\d)/,
     ''
   )
+  if (digitsRaw.includes('.')) {
+    const [whole, fraction] = digitsRaw.split('.')
+    return `${negative ? '-' : ''}${addThousandsSeparators(whole)}.${fraction}`
+  }
   if (scale <= 0) {
     return `${negative ? '-' : ''}${addThousandsSeparators(digitsRaw)}`
   }

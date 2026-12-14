@@ -281,9 +281,16 @@ impl Cut {
                 {
                     continue;
                 }
+                let class = record["subject"]["assets"].as_array().and_then(|assets| {
+                    assets
+                        .iter()
+                        .rev()
+                        .find_map(|a| a[1]["security"]["shareClass"].as_str())
+                });
                 cell = Some(json!({
                     "sourceDigest":change["figure"]["digest"],"byteStart":record["start"],"byteEnd":record["end"],
-                    "row":record["row"],"pointer":record["pointer"]
+                    "row":record["row"],"pointer":record["pointer"],"label":record["label"],
+                    "shareClass":class
                 }));
                 let subject = &record["subject"];
                 aliases.push(field(subject, "name")?.into());

@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest'
 import type { WorldEdit } from '../../../shared/world-editor'
 import { decode, encode, evidence, replay } from './history'
+import { fixture } from '../lens/fixture.test-support'
+import type { AuthorTurn } from './operation'
 import { editSchema } from './validation'
 
 const destination = 'a'.repeat(64)
@@ -105,6 +107,37 @@ test('a decimal perspective can depend only on unchanged, included Lens revision
   ).toThrow('stale')
   const bytes = encode(destination, config, [parent, child, replace], [])
   const changed = replay(destination, author, decode(bytes, destination, config).changes, 'lens')
+  const identity = fixture().input.head.scope
+  const turn: AuthorTurn = {
+    profileId: 'profile',
+    directory: '',
+    identity,
+    revoked: new Int32Array(1),
+    allowed: () => true,
+    native: {
+      author: () => {
+        throw new Error('unexpected native call')
+      }
+    },
+    value: {
+      purpose: 'graph',
+      scope: {
+        host: 'local',
+        kind: 'project',
+        viewer: identity.principal.viewerId,
+        owner: identity.principal.projectId,
+        workspace: identity.principal.workspaceId,
+        sessionId: identity.sessionId,
+        view: 'lens'
+      }
+    }
+  }
+  expect(originalCut.publication(turn, config).publication).toMatchObject({
+    lens: { input: { head: { seq: 2 } } }
+  })
+  expect(changed.publication(turn, config).publication).toMatchObject({
+    lens: { input: { head: { seq: 3 }, computations: [{ userEdit: { revision: 3 } }] } }
+  })
   expect(changed.records.get(id)?.revision.source).toBe('표 2.00 %')
   expect(() =>
     changed.check({ ...child.edit, requestId: '4411987a-daba-4903-ad29-ce7db84958a3' })

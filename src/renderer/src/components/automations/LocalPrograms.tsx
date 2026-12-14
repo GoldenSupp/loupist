@@ -21,6 +21,7 @@ import { SecuritySurface } from '../ui/security-surface'
 import type { ProgramGroup } from './workspace-automation-scope'
 import type { Context } from '../investment/investment-context'
 
+const ingestCommand = 'loupist knowledge ingest --stdin --json'
 const loadEditor = () => import('../file-actions/quick-open/quick-open-file-navigation')
 const loadChat = () =>
   import('@/lib/agent-session/launch/continuation/structured-agent-launch-settlement')
@@ -328,6 +329,13 @@ export function LocalPrograms({ scope, groups, agent, query, hasAgentAutomations
           )}
         </p>
       </div>
+      <p className="text-xs text-muted-foreground">
+        {t(
+          'investment.lens.programHint',
+          'Pipe a CSV or JSON file to this command, then review it in Knowledge → Sources.'
+        )}{' '}
+        <code className="select-text">{ingestCommand}</code>
+      </p>
       {groups.map((group) => (
         <Group
           key={group.workspace}

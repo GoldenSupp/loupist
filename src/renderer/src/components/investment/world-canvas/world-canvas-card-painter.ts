@@ -187,6 +187,31 @@ function drawCardFooter(
   input: WorldCanvasDrawInput
 ): void {
   const { theme, t } = input
+  if ('lensBadge' in node && typeof node.lensBadge === 'string') {
+    const width = drawInlinePill(
+      ctx,
+      textX,
+      footerY,
+      node.lensBadge,
+      theme.muted,
+      theme.foreground,
+      theme.border,
+      theme.fontSans
+    )
+    if ('editBadge' in node && typeof node.editBadge === 'string') {
+      drawInlinePill(
+        ctx,
+        textX + width + 5,
+        footerY,
+        node.editBadge,
+        theme.muted,
+        theme.mutedForeground,
+        theme.border,
+        theme.fontSans
+      )
+    }
+    return
+  }
   const rank = highestAuthorityRank(node.authorityRanks)
   const taint = classifyOriginTaint(node.originTaintJson)
   const authW = drawInlinePill(

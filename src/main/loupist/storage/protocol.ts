@@ -8,7 +8,16 @@ import type { Authority } from '../portfolio/books'
 import type { ChartResult } from '../../../shared/chart'
 import type { ChartRequest } from '../../../shared/rpc-contract/chart-params'
 
-export type Family = 'watch' | 'saved' | 'views' | 'journal' | 'sources' | 'research' | 'programs'
+export type Family =
+  | 'watch'
+  | 'saved'
+  | 'views'
+  | 'journal'
+  | 'sources'
+  | 'research'
+  | 'programs'
+  | 'sleep_budget_ledger'
+  | 'idea_watch'
 export type Row = { family: Family; scope: string }
 export type Version = { body: Uint8Array | null; version: number }
 export type BooksOperation = {
