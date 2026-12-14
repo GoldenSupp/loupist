@@ -148,7 +148,10 @@ export async function executeOrcaCliExtraction(
   input: Execution,
   agentCommandOverride?: string
 ): Promise<string> {
-  requireThat(isWorldProcessingAgent(agentId) && !isNamingOnlyTextAgent(agentId), 'unavailable')
+  requireThat(
+    agentId !== 'claude' && isWorldProcessingAgent(agentId) && !isNamingOnlyTextAgent(agentId),
+    'unavailable'
+  )
   requireThat(!hasUnsupportedWorldEndpoint(agentId, env), 'unavailable')
   if (agentCommandOverride !== undefined) {
     const backslash = process.platform === 'win32' ? 'literal' : 'escape'

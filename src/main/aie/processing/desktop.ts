@@ -171,11 +171,11 @@ async function resolveAgent(
       return unavailable('model')
     }
 
-    const claudeApiKey =
-      agent === 'claude' &&
-      availableAccounts(binary.env).has('anthropic') &&
-      !binary.env.ANTHROPIC_BASE_URL
-    const executionMode = agent === 'grok' ? 'grok-cli' : claudeApiKey ? 'claude-sdk' : 'orca-cli'
+    if (agent === 'claude' && !availableAccounts(binary.env).has('anthropic')) {
+      return unavailable('account')
+    }
+    const executionMode =
+      agent === 'grok' ? 'grok-cli' : agent === 'claude' ? 'claude-sdk' : 'orca-cli'
 
     const stamp = key(
       'processing.agent',
@@ -188,7 +188,7 @@ async function resolveAgent(
       await agentModelCatalogInputStamp({
         command: binary.command,
         cwd: process.cwd(),
-        env: claudeApiKey ? { ANTHROPIC_API_KEY: binary.env.ANTHROPIC_API_KEY } : {}
+        env: agent === 'claude' ? { ANTHROPIC_API_KEY: binary.env.ANTHROPIC_API_KEY } : {}
       })
     )
     check()
@@ -206,7 +206,8 @@ async function resolveAgent(
           input
         )
       }
-      if (agent === 'claude' && claudeApiKey) {
+      if (agent === 'claude') {
+        requireThat(availableAccounts(binary.env).has('anthropic'), 'unavailable')
         return executeClaude(binary.command, binary.env, input)
       }
       return executeOrcaCliExtraction(agent, binary.env, input, launchTarget.executableOverride)

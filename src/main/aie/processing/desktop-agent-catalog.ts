@@ -18,6 +18,7 @@ import {
   isWorldProcessingAgent,
   providerForWorldAgent
 } from './orca-agent'
+import { availableAccounts } from './pi'
 import type { Capability } from './processor'
 
 export type ResolvedCommand = {
@@ -76,7 +77,7 @@ export function validateWorldLaunchTarget(
   binary: ResolvedCommand,
   extraEnv?: Readonly<Record<string, string>>,
   platform: NodeJS.Platform = process.platform
-): { ok: true; executableOverride: string } | { ok: false; reason: 'host' } {
+): { ok: true; executableOverride: string } | { ok: false; reason: 'host' | 'account' } {
   if (!isWorldProcessingAgent(agent)) {
     return { ok: false, reason: 'host' }
   }
@@ -89,6 +90,9 @@ export function validateWorldLaunchTarget(
   const executableOverride = formatExactExecutableOverride(binary.command, platform)
   if (!executableOverride) {
     return { ok: false, reason: 'host' }
+  }
+  if (agent === 'claude' && !availableAccounts(binary.env).has('anthropic')) {
+    return { ok: false, reason: 'account' }
   }
   return { ok: true, executableOverride }
 }

@@ -188,11 +188,71 @@ describe('orca-agent world processing', () => {
     expect(
       validateWorldLaunchTarget(
         'claude',
-        { command: '/Applications/My Tools/claude', prefixArgs: [], env: {} },
+        {
+          command: '/Applications/My Tools/claude',
+          prefixArgs: [],
+          env: { ANTHROPIC_API_KEY: 'sk-ant-test' }
+        },
         undefined,
         'darwin'
       )
     ).toEqual({ ok: true, executableOverride: '"/Applications/My Tools/claude"' })
+    expect(
+      validateWorldLaunchTarget(
+        'codex',
+        { command: '/Applications/My Tools/codex', prefixArgs: [], env: {} },
+        undefined,
+        'darwin'
+      )
+    ).toEqual({ ok: true, executableOverride: '"/Applications/My Tools/codex"' })
+  })
+
+  it('withholds CLI-only Claude profiles and blocks Claude CLI execution even with API key', async () => {
+    expect(
+      validateWorldLaunchTarget('claude', {
+        command: '/usr/local/bin/claude',
+        prefixArgs: [],
+        env: {
+          CLAUDE_CODE_OAUTH_TOKEN: 'synthetic-token',
+          CLAUDE_CONFIG_DIR: '/tmp/claude-profile'
+        }
+      })
+    ).toEqual({ ok: false, reason: 'account' })
+
+    expect(
+      validateWorldLaunchTarget('claude', {
+        command: '/usr/local/bin/claude',
+        prefixArgs: [],
+        env: { ANTHROPIC_API_KEY: 'sk-ant-test' }
+      })
+    ).toEqual({ ok: true, executableOverride: '/usr/local/bin/claude' })
+
+    expect(
+      validateWorldLaunchTarget('claude', {
+        command: '/usr/local/bin/claude',
+        prefixArgs: [],
+        env: {
+          ANTHROPIC_API_KEY: 'sk-ant-test',
+          ANTHROPIC_BASE_URL: 'https://gateway.example.invalid'
+        }
+      })
+    ).toEqual({ ok: false, reason: 'host' })
+
+    const cliTokenExec = uninvokedExecution('claude')
+    await expect(
+      executeOrcaCliExtraction(
+        'claude',
+        { CLAUDE_CODE_OAUTH_TOKEN: 'synthetic-token' },
+        cliTokenExec.input
+      )
+    ).rejects.toThrow('unavailable')
+    expect(cliTokenExec.beforeSend).not.toHaveBeenCalled()
+
+    const apiKeyCliExec = uninvokedExecution('claude')
+    await expect(
+      executeOrcaCliExtraction('claude', { ANTHROPIC_API_KEY: 'sk-ant-test' }, apiKeyCliExec.input)
+    ).rejects.toThrow('unavailable')
+    expect(apiKeyCliExec.beforeSend).not.toHaveBeenCalled()
   })
 
   it('resolves provider provenance across direct agents and compound model ids', () => {
