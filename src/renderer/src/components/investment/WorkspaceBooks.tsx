@@ -16,7 +16,10 @@ function Positions({ rows }: { rows: Position[] }) {
           <span className="break-all font-medium">
             {row.name}{' '}
             <span className="text-muted-foreground">
-              {[row.market, row.positionId !== row.name && row.positionId]
+              {[
+                row.market,
+                row.positionId.toLowerCase() !== row.name.toLowerCase() && row.positionId
+              ]
                 .filter(Boolean)
                 .join(' · ')}
             </span>
@@ -39,7 +42,10 @@ export function WorkspaceBooks({ data }: { data: ReturnType<typeof useWorkspaceD
         <SecuritySurface key={p.id}>
           <section className="space-y-2 rounded-lg border border-dashed border-status-warning-border bg-status-warning-background/25 p-3">
             <p className="break-all font-medium text-status-warning-text">
-              {p.frame.book} · {t('investment.data.review', 'Pending review')}
+              {p.frame.book} ·{' '}
+              {books.pending.length === 1
+                ? t('investment.tree.proposed', '1 pending')
+                : t('investment.data.review', 'Pending review')}
             </p>
             {p.before.length > 0 && (
               <>
@@ -70,7 +76,9 @@ export function WorkspaceBooks({ data }: { data: ReturnType<typeof useWorkspaceD
                     )
                   }
                 >
-                  {t('investment.ledger.apply', 'Apply')}
+                  {p.before.length > 1 || p.after.length > 1
+                    ? t('investment.data.apply', 'Apply changes')
+                    : t('investment.ledger.apply', 'Apply')}
                 </Button>
                 <Button
                   size="xs"
