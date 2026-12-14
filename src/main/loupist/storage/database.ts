@@ -2,7 +2,9 @@ import { ledgerSchema, runBooks } from '../portfolio/ledger'
 import { createHash } from 'node:crypto'
 import { chmod, lstat, open, realpath } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { hardenWindowsCredentialPath } from '../../../shared/secure-storage/windows-credential-file-io'
+import { isTransientSqliteContention } from '../../sqlite/sqlite-read-failure'
 import Database, { isSqliteAvailable } from '../../sqlite/sync-database'
 import {
   checkDatabasePath,
@@ -26,8 +28,13 @@ const schema = {
     'CREATE TABLE changes(cursor INTEGER PRIMARY KEY, family TEXT, scope TEXT, version INTEGER NOT NULL) STRICT',
   ...ledgerSchema
 }
-async function secure(path: string, directory = false) {
+async function secure(path: string, kind: 'directory' | 'database' | 'sidecar') {
+  const directory = kind === 'directory'
   const info = await lstat(path)
+  // macOS can return a just-unlinked WAL sidecar with no remaining directory entries.
+  if (kind === 'sidecar' && info.isFile() && info.nlink === 0) {
+    return
+  }
   checkFormat(directory ? info.isDirectory() : info.isFile() && info.nlink === 1)
   if (process.platform === 'win32') {
     checkFormat(await hardenWindowsCredentialPath(path, directory))
@@ -111,11 +118,27 @@ async function importCharts(db: Database, directory: string) {
   }
 }
 
+// Concurrent journal-mode upgrades can return SQLITE_BUSY without invoking the busy handler.
+async function enableWal(db: Database) {
+  const deadline = performance.now() + 5000
+  for (let ms = 1; ; ms = Math.min(ms * 2, 128)) {
+    try {
+      checkFormat(db.pragma('journal_mode=WAL', { simple: true }) === 'wal')
+      return
+    } catch (error) {
+      if (!isTransientSqliteContention(error) || performance.now() >= deadline) {
+        throw error
+      }
+      await delay(ms)
+    }
+  }
+}
+
 export async function connect(directory: string) {
   checkFormat(
     isSqliteAvailable() && isAbsolute(directory) && (await realpath(directory)) === directory
   )
-  await secure(directory, true)
+  await secure(directory, 'directory')
   const path = join(directory, 'loupist.sqlite')
   await openAfterCreation(path, () => checkDatabasePath(path), { wal: true })
   if (!(await present(path))) {
@@ -127,11 +150,11 @@ export async function connect(directory: string) {
       }
     }
   }
-  await secure(path)
+  await secure(path, 'database')
   const sides = async () => {
     for (const suffix of ['-wal', '-shm', '-journal']) {
       try {
-        await secure(path + suffix)
+        await secure(path + suffix, 'sidecar')
       } catch (error) {
         // The last SQLite connection can unlink a sidecar during inspection.
         if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) {
@@ -144,7 +167,8 @@ export async function connect(directory: string) {
   const db = new Database(path, { fileMustExist: true, timeout: 5000 })
   try {
     initializeFormat(db, { application: 0x4c505354, schema, verify: () => {} })
-    db.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL')
+    db.exec('PRAGMA foreign_keys=ON')
+    await enableWal(db)
     await sides()
     await importCharts(db, directory)
     return new ProfileDatabase(db)

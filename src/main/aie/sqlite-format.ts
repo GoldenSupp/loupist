@@ -44,18 +44,19 @@ export function checkDatabasePath(path: string) {
   checkFormat(!main || (main.isFile() && main.nlink === 1))
   for (const suffix of ['-wal', '-shm', '-journal']) {
     const sidecar = stat(`${path}${suffix}`)
-    if (sidecar) {
-      checkFormat(sidecar.isFile() && sidecar.nlink === 1)
-      // A peer can create the database or finish its first commit between stats.
-      if (!main?.size) {
-        main = main ? sameDatabase(path, main) : stat(path)
-        checkFormat(main && main.isFile() && main.nlink === 1)
-      }
-      if (suffix === '-journal' && main.size === 0) {
-        throw new PendingCreation(main)
-      }
-      checkFormat(main.size)
+    if (!sidecar || (sidecar.isFile() && sidecar.nlink === 0)) {
+      continue
     }
+    checkFormat(sidecar.isFile() && sidecar.nlink === 1)
+    // A peer can create the database or finish its first commit between stats.
+    if (!main?.size) {
+      main = main ? sameDatabase(path, main) : stat(path)
+      checkFormat(main && main.isFile() && main.nlink === 1)
+    }
+    if (suffix === '-journal' && main.size === 0) {
+      throw new PendingCreation(main)
+    }
+    checkFormat(main.size)
   }
 }
 
