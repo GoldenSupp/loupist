@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { once } from 'node:events'
 import { mkdtemp, mkdir, realpath, rm, writeFile, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -22,8 +23,12 @@ const notify = () => {}
 beforeAll(async () => {
   root = await realpath(await mkdtemp(join(tmpdir(), 'loupist-profile-')))
   await build({
-    entryPoints: [join(__dirname, 'loupist-worker-entry.ts')],
-    outfile: join(root, 'worker.cjs'),
+    entryPoints: {
+      worker: join(__dirname, 'loupist-worker-entry.ts'),
+      database: join(__dirname, 'database.ts')
+    },
+    outdir: root,
+    outExtension: { '.js': '.cjs' },
     bundle: true,
     platform: 'node',
     format: 'cjs',
@@ -39,6 +44,52 @@ function open(directory: string) {
     () => new Worker(join(root, 'worker.cjs'), { workerData: { directory } })
   )
 }
+
+it('preserves both workers’ writes across concurrent first open and last WAL close', async () => {
+  const source = `
+    const { parentPort, workerData } = require('node:worker_threads')
+    const { connect } = require(workerData.database)
+    parentPort.on('message', async directory => {
+      const row = { id: 1, scope: 'shared', family: workerData.family }
+      const writer = await connect(directory)
+      try {
+        writer.run({ ...row, op: 'write', expected: 0, body: Buffer.from(row.family) })
+      } finally {
+        writer.close()
+      }
+      const reader = await connect(directory)
+      let body
+      try {
+        body = reader.run({ ...row, op: 'read' }).row.body
+      } finally {
+        reader.close()
+      }
+      parentPort.postMessage(Buffer.from(body).toString())
+    })
+  `
+  const workers = ['watch', 'journal'].map(
+    (family) =>
+      new Worker(source, {
+        eval: true,
+        workerData: { database: join(root, 'database.cjs'), family }
+      })
+  )
+  try {
+    for (let round = 0; round < 25; round++) {
+      const directory = await mkdtemp(join(root, 'shared-'))
+      const rows = await Promise.all(
+        workers.map(async (worker) => {
+          const reply = once(worker, 'message')
+          worker.postMessage(directory)
+          return (await reply)[0]
+        })
+      )
+      expect(rows).toEqual(['watch', 'journal'])
+    }
+  } finally {
+    await Promise.all(workers.map((worker) => worker.terminate()))
+  }
+})
 const row = (positionId: string, value = '2.50') => ({
   positionId,
   name: 'Example',

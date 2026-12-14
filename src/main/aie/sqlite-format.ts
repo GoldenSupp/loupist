@@ -22,27 +22,49 @@ class PendingCreation extends Error {
   }
 }
 
+function sameDatabase(path: string, main: Stats) {
+  const file = stat(path)
+  checkFormat(
+    file !== undefined &&
+      file.isFile() &&
+      file.nlink === 1 &&
+      file.dev === main.dev &&
+      file.ino === main.ino &&
+      file.birthtimeMs === main.birthtimeMs
+  )
+  return file
+}
+
 // A missing or empty main file cannot establish ownership of existing recovery data.
 export function checkDatabasePath(path: string) {
   if (path === ':memory:') {
     return
   }
-  const main = stat(path)
+  let main = stat(path)
   checkFormat(!main || (main.isFile() && main.nlink === 1))
   for (const suffix of ['-wal', '-shm', '-journal']) {
     const sidecar = stat(`${path}${suffix}`)
     if (sidecar) {
       checkFormat(sidecar.isFile() && sidecar.nlink === 1)
-      if (suffix === '-journal' && main?.size === 0) {
+      // A peer can create the database or finish its first commit between stats.
+      if (!main?.size) {
+        main = main ? sameDatabase(path, main) : stat(path)
+        checkFormat(main && main.isFile() && main.nlink === 1)
+      }
+      if (suffix === '-journal' && main.size === 0) {
         throw new PendingCreation(main)
       }
-      checkFormat(main?.size)
+      checkFormat(main.size)
     }
   }
 }
 
 // A concurrent first transaction can create its journal before writing the database header.
-export async function openAfterCreation<T>(path: string, open: () => T): Promise<T> {
+export async function openAfterCreation<T>(
+  path: string,
+  open: () => T,
+  options?: { wal: boolean }
+): Promise<T> {
   try {
     return open()
   } catch (error) {
@@ -52,17 +74,11 @@ export async function openAfterCreation<T>(path: string, open: () => T): Promise
     const { main } = error
     for (let ms = 1; ms <= 128; ms *= 2) {
       await delay(ms)
-      const file = stat(path)
-      checkFormat(
-        file !== undefined &&
-          file.isFile() &&
-          file.nlink === 1 &&
-          file.dev === main.dev &&
-          file.ino === main.ino &&
-          file.birthtimeMs === main.birthtimeMs
-      )
+      const file = sameDatabase(path, main)
       if (file.size && !stat(`${path}-journal`)) {
-        checkFormat(!stat(`${path}-wal`) && !stat(`${path}-shm`))
+        if (!options?.wal) {
+          checkFormat(!stat(`${path}-wal`) && !stat(`${path}-shm`))
+        }
         return open()
       }
     }

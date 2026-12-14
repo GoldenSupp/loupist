@@ -4,7 +4,12 @@ import { chmod, lstat, open, realpath } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { hardenWindowsCredentialPath } from '../../../shared/secure-storage/windows-credential-file-io'
 import Database, { isSqliteAvailable } from '../../sqlite/sync-database'
-import { checkDatabasePath, checkFormat, initializeFormat } from '../../aie/sqlite-format'
+import {
+  checkDatabasePath,
+  checkFormat,
+  initializeFormat,
+  openAfterCreation
+} from '../../aie/sqlite-format'
 import { ChartStore } from '../../aie/chart-store'
 import type { Request, Reply, Row } from './protocol'
 
@@ -112,7 +117,7 @@ export async function connect(directory: string) {
   )
   await secure(directory, true)
   const path = join(directory, 'loupist.sqlite')
-  checkDatabasePath(path)
+  await openAfterCreation(path, () => checkDatabasePath(path), { wal: true })
   if (!(await present(path))) {
     try {
       await (await open(path, 'wx', 0o600)).close()
@@ -125,13 +130,18 @@ export async function connect(directory: string) {
   await secure(path)
   const sides = async () => {
     for (const suffix of ['-wal', '-shm', '-journal']) {
-      if (await present(path + suffix)) {
+      try {
         await secure(path + suffix)
+      } catch (error) {
+        // The last SQLite connection can unlink a sidecar during inspection.
+        if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) {
+          throw error
+        }
       }
     }
   }
   await sides()
-  const db = new Database(path, { fileMustExist: true })
+  const db = new Database(path, { fileMustExist: true, timeout: 5000 })
   try {
     initializeFormat(db, { application: 0x4c505354, schema, verify: () => {} })
     db.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL')
