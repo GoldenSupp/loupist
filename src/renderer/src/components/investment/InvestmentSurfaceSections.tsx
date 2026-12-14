@@ -1,5 +1,5 @@
 import type { InvestmentModel } from './investment-context'
-import type { KnowledgeView } from './investment-state'
+import { workspaceKey, type KnowledgeView } from './investment-state'
 import { KnowledgeHub } from './KnowledgeHub'
 import type { PaperPane } from './PaperPortfolio'
 import { PortfolioSurface } from './PortfolioSurface'
@@ -13,7 +13,14 @@ export function PortfolioSection({
   paper?: PaperPane
   paneTabId?: string
 }): React.JSX.Element {
-  return <PortfolioSurface model={model} paper={paper} paneTabId={paneTabId} />
+  return (
+    <PortfolioSurface
+      key={workspaceKey(model.scope)}
+      model={model}
+      paper={paper}
+      paneTabId={paneTabId}
+    />
+  )
 }
 
 export function KnowledgeSection({

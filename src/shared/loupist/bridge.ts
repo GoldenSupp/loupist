@@ -26,7 +26,7 @@ export type Access = {
 }
 export type HubSnapshot = { sources: Source[]; native: boolean }
 export type NotePage = {
-  hits: { objectId: string; location: string; revision: string; start: number }[]
+  hits: { objectId: string; location: string; revision: string; start: number; lineCount: number }[]
   cursor: number | null
   skipped: number
 }

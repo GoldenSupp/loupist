@@ -1,4 +1,5 @@
 import { WorkspaceBooks } from './WorkspaceBooks'
+import { useWorkspaceData } from './WorkspaceData'
 import { useState } from 'react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
@@ -99,9 +100,18 @@ export function PortfolioSurface({
   )
   const hasLiveReport =
     liveReportVisible && paneInput && !('getSnapshot' in paneInput) && !!paneInput.view?.head
+  const isLocal = model.scope.host === 'local'
+  const showBooks = isLocal && prefs.mode === 'live' && !!window.api?.loupist
+  const data = useWorkspaceData(showBooks ? model.scope.workspace : '', 'portfolio')
+  const hasBooks = showBooks && !!(data.books?.books.length || data.books?.pending.length)
+  const showSample =
+    model.workspace.sampleEnabled &&
+    !hasBooks &&
+    !hasLiveReport &&
+    (prefs.mode !== 'paper' || !paper)
   const activePositions = hasLiveReport
     ? (paneInput.view?.positions ?? [])
-    : model.workspace.sampleEnabled
+    : showSample
       ? samplePositions
       : []
 
@@ -131,12 +141,9 @@ export function PortfolioSurface({
       .map(([unit, sum]) => `${formatPortfolioQuantity(String(sum), locale)} ${unit}`)
       .join(' · ') || null
 
-  const pendingCount = !hasLiveReport && model.workspace.sampleEnabled && sampleGhostPending ? 1 : 0
+  const pendingCount = showSample && sampleGhostPending ? 1 : 0
   const session = model.sessions.find((item) => item.id === target)
   const statement = model.workspace.statements.get(session?.id ?? '') ?? ''
-  const isLocal = model.scope.host === 'local'
-  const showSample =
-    model.workspace.sampleEnabled && !hasLiveReport && (prefs.mode !== 'paper' || !paper)
 
   const cancel = (): void => {
     setRoute(null)
@@ -188,7 +195,7 @@ export function PortfolioSurface({
         setPrefs={setPrefs}
         route={route}
         canLocalEdit={!!paper && isLocal}
-        sampleEnabled={!!model.workspace.sampleEnabled}
+        sampleEnabled={!!model.workspace.sampleEnabled && !hasBooks}
         hasLiveReport={!!hasLiveReport}
         sampleSourceKind={sampleSourceKind}
         onSelectSampleSource={(kind) => {
@@ -207,9 +214,7 @@ export function PortfolioSurface({
         onCancelRoute={cancel}
       />
 
-      {isLocal && prefs.mode === 'live' && window.api?.loupist && (
-        <WorkspaceBooks key={JSON.stringify(model.scope)} workspace={model.scope.workspace} />
-      )}
+      {showBooks && <WorkspaceBooks data={data} />}
       {route === 'saved' ? (
         paper && isLocal ? (
           <SavedPortfolio
@@ -259,7 +264,7 @@ export function PortfolioSurface({
             hideEmpty={!hasLiveReport || !!route}
           />
 
-          {!hasLiveReport && !model.workspace.sampleEnabled && !route ? (
+          {!hasLiveReport && !hasBooks && !model.workspace.sampleEnabled && !route ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-4">
               <div className="space-y-0.5">
                 <p className="text-sm font-medium text-foreground">

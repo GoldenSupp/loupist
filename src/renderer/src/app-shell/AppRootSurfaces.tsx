@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import product from '../../../shared/app-lifecycle/identity/aie-product.json'
 import { ModalBoundary, OverlayBoundary } from './root-surfaces/app-root-surface-boundaries'
 import { OnboardingLanguageLoading } from '../components/onboarding/OnboardingLanguageLoading'
 import { useLanguageReadiness } from '../i18n/language-readiness'
@@ -275,10 +276,12 @@ export const AppRootSurfaces = memo(function AppRootSurfaces(props: {
         <NativeChatResumeToasts />
         <McpStaleTerminalsStartupOffer />
       </OverlayBoundary>
-      <OverlayBoundary boundaryId="overlay.star-nag-toast" resetKey={activeView}>
-        <StarNagToastHost />
-      </OverlayBoundary>
-      <StarNagAgentValueMomentObserver />
+      {product.hostedServicesEnabled && (
+        <OverlayBoundary boundaryId="overlay.star-nag-toast" resetKey={activeView}>
+          <StarNagToastHost />
+          <StarNagAgentValueMomentObserver />
+        </OverlayBoundary>
+      )}
       <LanguagePackDiscoveryHost
         onboardingKnown={onboardingGate.onboarding !== null}
         onboardingVisible={onboardingGate.shouldRender}

@@ -2,20 +2,23 @@ import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-s
 import type { Position } from '../../../../shared/rpc-contract/loupist-params'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '../ui/button'
-import { AccessControls, useWorkspaceData } from './WorkspaceData'
+import { SecuritySurface } from '../ui/security-surface'
+import { AccessControls, type useWorkspaceData } from './WorkspaceData'
 
 function Positions({ rows }: { rows: Position[] }) {
   return (
-    <div className="divide-y divide-border">
+    <div className="min-w-0 flex-1 divide-y divide-border">
       {rows.map((row) => (
         <div
           className="flex flex-wrap items-center justify-between gap-2 py-1.5"
           key={row.positionId}
         >
-          <span>
+          <span className="break-all font-medium">
             {row.name}{' '}
             <span className="text-muted-foreground">
-              {row.market} · {row.positionId}
+              {[row.market, row.positionId !== row.name && row.positionId]
+                .filter(Boolean)
+                .join(' · ')}
             </span>
           </span>
           <span className="font-mono tabular-nums">
@@ -26,77 +29,88 @@ function Positions({ rows }: { rows: Position[] }) {
     </div>
   )
 }
-export function WorkspaceBooks({ workspace }: { workspace: string }) {
-  const data = useWorkspaceData(workspace, 'portfolio')
+export function WorkspaceBooks({ data }: { data: ReturnType<typeof useWorkspaceData> }) {
   const t = useTranslate()
   const { books, selector, busy, api, run } = data
   return (
     <div className="space-y-3 text-xs">
       <AccessControls data={data} sync />
       {books?.pending.map((p) => (
-        <section key={p.id} className="space-y-2 rounded-lg border border-border bg-card p-3">
-          <p className="font-medium">
-            {p.frame.book} · {p.frame.stream} · {t('investment.data.review', 'Pending review')}
-          </p>
-          <details>
-            <summary>
-              {t('investment.data.before', 'Current positions')} ({p.before.length})
-            </summary>
-            <Positions rows={p.before} />
-          </details>
-          <p className="text-muted-foreground">
-            {t('investment.data.after', 'Proposed positions')} ({p.after.length})
-          </p>
-          <Positions rows={p.after} />
-          <details>
-            <summary>{t('investment.data.frame', 'Full change')}</summary>
-            <pre className="scrollbar-sleek max-h-60 overflow-auto whitespace-pre-wrap">
-              {JSON.stringify(p.frame, null, 2)}
-            </pre>
-          </details>
-          <Button
-            size="xs"
-            disabled={busy}
-            onClick={() =>
-              void run(async () =>
-                api?.portfolio({
-                  action: 'apply',
-                  proposalId: p.id,
-                  expectedRevision: p.frame.baseRevision,
-                  selector,
-                  requestId: createNonSecureContextUuid()
-                })
-              )
-            }
-          >
-            {t('investment.data.apply', 'Apply changes')}
-          </Button>
-          <Button
-            size="xs"
-            variant="ghost"
-            disabled={busy}
-            onClick={() =>
-              void run(async () =>
-                api?.portfolio({
-                  action: 'discard',
-                  proposalId: p.id,
-                  selector,
-                  requestId: createNonSecureContextUuid()
-                })
-              )
-            }
-          >
-            {t('investment.data.discard', 'Discard')}
-          </Button>
-        </section>
+        <SecuritySurface key={p.id}>
+          <section className="space-y-2 rounded-lg border border-dashed border-status-warning-border bg-status-warning-background/25 p-3">
+            <p className="break-all font-medium text-status-warning-text">
+              {p.frame.book} · {t('investment.data.review', 'Pending review')}
+            </p>
+            {p.before.length > 0 && (
+              <>
+                <p className="text-muted-foreground">
+                  {t('investment.data.before', 'Current positions')} ({p.before.length})
+                </p>
+                <Positions rows={p.before} />
+                <p className="text-muted-foreground">
+                  {t('investment.data.after', 'Proposed positions')} ({p.after.length})
+                </p>
+              </>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Positions rows={p.after} />
+              <div className="flex shrink-0 items-center gap-1.5">
+                <Button
+                  size="xs"
+                  disabled={busy}
+                  onClick={() =>
+                    void run(async () =>
+                      api?.portfolio({
+                        action: 'apply',
+                        proposalId: p.id,
+                        expectedRevision: p.frame.baseRevision,
+                        selector,
+                        requestId: createNonSecureContextUuid()
+                      })
+                    )
+                  }
+                >
+                  {t('investment.ledger.apply', 'Apply')}
+                </Button>
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() =>
+                    void run(async () =>
+                      api?.portfolio({
+                        action: 'discard',
+                        proposalId: p.id,
+                        selector,
+                        requestId: createNonSecureContextUuid()
+                      })
+                    )
+                  }
+                >
+                  {t('investment.holdingDiscard', 'Discard')}
+                </Button>
+              </div>
+            </div>
+            <details className="text-muted-foreground">
+              <summary>{t('investment.data.frame', 'Full change')}</summary>
+              <pre className="scrollbar-sleek max-h-60 overflow-auto whitespace-pre-wrap break-all">
+                {JSON.stringify(p.frame, null, 2)}
+              </pre>
+            </details>
+          </section>
+        </SecuritySurface>
       ))}
       {books?.books.map((b) => (
         <section key={b.book} className="rounded-lg border border-border bg-card p-3">
-          <p className="font-medium">
-            {b.book} · {t('investment.data.revision', 'Revision')} {b.revision} · {b.stream}{' '}
+          <p className="break-all font-medium">
+            {b.book} · {t('investment.data.revision', 'Revision')} {b.revision}{' '}
             {b.stale ? t('investment.data.stale', 'Snapshot required') : ''}
           </p>
           <Positions rows={b.positions} />
+          <details className="mt-1 text-muted-foreground">
+            <summary>{t('investment.ledger.source', 'Source')}</summary>
+            <p className="break-all">{b.stream}</p>
+          </details>
         </section>
       ))}
     </div>

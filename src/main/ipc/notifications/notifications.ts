@@ -1,4 +1,5 @@
 import { BrowserWindow, Notification, ipcMain, powerMonitor } from 'electron'
+import { macLocalQa } from '../../startup/mac-local-build'
 import { readDesktopAwayState } from '../../notifications/desktop-away-state'
 import { closeDesktopNotification } from '../../notifications/desktop-notification'
 import type { Store } from '../../persistence/loading-store/store'
@@ -295,10 +296,10 @@ export function registerNotificationHandlers(store: Store, runtime?: OrcaRuntime
   ipcMain.removeHandler('notifications:dispatch')
   ipcMain.handle(
     'notifications:dispatch',
-    async (_event, args: NotificationDispatchRequest): Promise<NotificationDispatchResult> => {
-      const deliveryService = await getDeliveryService()
-      return deliveryService.dispatch(args)
-    }
+    async (_event, args: NotificationDispatchRequest): Promise<NotificationDispatchResult> =>
+      macLocalQa
+        ? { delivered: false, reason: 'disabled' }
+        : (await getDeliveryService()).dispatch(args)
   )
 
   ipcMain.removeHandler('notifications:resolveSoundPath')

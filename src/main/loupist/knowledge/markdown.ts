@@ -103,6 +103,7 @@ export function markdown(root: Mount, signal: AbortSignal, current: () => boolea
         objectId: ref,
         location: name,
         revision,
+        lineCount: rows.length,
         start,
         end,
         observedAt: Date.now(),

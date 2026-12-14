@@ -214,7 +214,6 @@ export function buildWorkspaceTreeRows(params: {
       id: 'portfolio',
       label: labels.portfolio,
       icon: Wallet,
-      meta: sampleEnabled ? t('investment.tree.proposed', '1 pending') : undefined,
       selected: isSelected({ kind: 'portfolio', objectId: 'portfolio' }),
       onOpen: () => openRef({ kind: 'portfolio', objectId: 'portfolio', label: labels.portfolio }),
       onOpenBeside: () =>
