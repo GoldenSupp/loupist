@@ -886,6 +886,7 @@ import {
   PreflightDetectRemoteWindowsTerminalCapabilities,
   PreflightProjectAgentDetection
 } from './preflight/preflight-params'
+import { ProgramParams } from './program-params'
 import {
   ProjectHostSetupClone,
   ProjectHostSetupCreate,
@@ -2073,6 +2074,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'investment.command': InvestmentParams,
   'investment.knowledge': KnowledgeParams,
   'investment.portfolio': PortfolioParams,
+  'investment.programs': ProgramParams,
   'jira.addIssueComment': IssueCommentOfJiraParams,
   'jira.attachmentImage': AttachmentImage,
   'jira.cancelGenerateIssueSummary': CancelGenerateIssueSummary,

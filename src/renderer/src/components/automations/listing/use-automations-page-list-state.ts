@@ -23,7 +23,9 @@ import { externalAutomationScopeEntries } from '../external/external-automation-
 import { externalAutomationUncheckedSummary } from '../external/external-automation-unchecked-hosts'
 import { buildAutomationListViewItems, sortAutomationListViewItems } from './automation-list-view'
 import { useIntlLocale } from '@/i18n/use-translate'
-import { automationListBotHost } from './automation-list-bot-host'
+import { useInvestmentContext } from '../../investment/investment-context'
+import { inWorkspace } from '../workspace-automation-scope'
+import { automationListBotHost, rowOnBotHost } from './automation-list-bot-host'
 import { unscopedAutomationListRows } from './automation-list-row-identity'
 import { useAutomationHostCatalog } from '../hosts/use-automation-host-catalog'
 import { useAutomationListSearch } from './use-automation-list-search'
@@ -80,7 +82,19 @@ export function useAutomationsPageListState({
     scopeEntries: externalScopeEntries
   })
   const unscopedRows = useMemo(() => unscopedAutomationListRows(automations), [automations])
-  const visibleRows = hostCatalog.rows.answered ? hostCatalog.rows.rows : unscopedRows
+  const scope = useInvestmentContext(true)
+  const workspaceOnly = useAppStore((s) => s.automationsWorkspaceOnly)
+  const scoped = workspaceOnly ? scope : null
+  const rows = hostCatalog.rows.answered ? hostCatalog.rows.rows : unscopedRows
+  const visibleRows = useMemo(() => {
+    if (!scoped) {
+      return rows
+    }
+    const host = automationListBotHost(scoped.host, hostCatalog.desktopAliasEnvironmentId)
+    return rows.filter(
+      (row) => rowOnBotHost(row, host) && inWorkspace(row.automation, scoped.workspace, scoped.host)
+    )
+  }, [rows, scoped, hostCatalog.desktopAliasEnvironmentId])
   const capturedAutomationOwners = hostCatalog.rows.capturedOwners
   const botHostId = listFilter.bot?.hostId ?? null
   const botHost = useMemo(
@@ -91,8 +105,8 @@ export function useAutomationsPageListState({
     [botHostId, hostCatalog.desktopAliasEnvironmentId]
   )
   const externalAutomationEntries = useMemo(
-    () => buildExternalAutomationListEntries(scopedExternal.managers),
-    [scopedExternal.managers]
+    () => (scoped ? [] : buildExternalAutomationListEntries(scopedExternal.managers)),
+    [scopedExternal.managers, scoped]
   )
   const selectAutomationRow = useCallback(
     (rowKey: string | null): void => {
@@ -229,6 +243,8 @@ export function useAutomationsPageListState({
     hostCatalog,
     externalScopeEntries,
     scopedExternal,
+    scope,
+    scoped,
     unscopedRows,
     visibleRows,
     capturedAutomationOwners,

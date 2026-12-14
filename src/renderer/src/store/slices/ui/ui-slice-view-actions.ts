@@ -40,6 +40,8 @@ export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<U
     setAutomationsPageNextVisitMode: (mode) => set({ automationsPageNextVisitMode: mode }),
     automationsPageFocusTitleOnOpen: false,
     setAutomationsPageFocusTitleOnOpen: (value) => set({ automationsPageFocusTitleOnOpen: value }),
+    automationsWorkspaceOnly: false,
+    setAutomationsWorkspaceOnly: (only) => set({ automationsWorkspaceOnly: only }),
     openAutomationsPage: () => {
       const state = get()
       // Why: an open page already recorded its sub-page; a second sentinel would be a dead Back step.
@@ -52,6 +54,7 @@ export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<U
       // Why: a bot's filter request is for the visit that set it, never a later ordinary open.
       set({
         automationsPageNextVisitMode: 'push',
+        automationsWorkspaceOnly: false,
         automationsPageFocusTitleOnOpen: true,
         automationsPageBotFilterRequest: null
       })

@@ -1,3 +1,4 @@
+import { desktopPrograms } from './desktop-programs'
 import { randomUUID } from 'node:crypto'
 import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import {
@@ -44,6 +45,7 @@ function bind(
   requireThat(account && directory, 'denied')
   const storage = profileStorage(directory)
   let lifetime = new AbortController()
+  const programs = desktopPrograms(state, storage, current, trusted)
   const rooms = new Map<string, ReturnType<typeof room>>()
   function room(access: Access) {
     const { scope, workspace, project } = access
@@ -253,6 +255,9 @@ function bind(
     return { a, target }
   }
   const remove = registerWorkspaceService(async (req, ctx) => {
+    if ('program' in req) {
+      return programs.request(req, ctx)
+    }
     const { a, target } = await resolve(req.selector, undefined, ctx)
     return target.dispatch(req, a, ctx)
   })
@@ -272,6 +277,7 @@ function bind(
   }
   function reset() {
     lifetime.abort()
+    programs.reset()
     for (const target of rooms.values()) {
       target.close()
     }
@@ -286,6 +292,10 @@ function bind(
     for (const key of ['control', 'portfolio', 'knowledge']) {
       ipcMain.removeHandler(`loupist:${key}`)
     }
-    await retireStorage(directory)
+    try {
+      await programs.retire()
+    } finally {
+      await retireStorage(directory)
+    }
   }
 }

@@ -66,6 +66,7 @@ import { AUTOMATIONS_FLUSH_TABS_CLASS } from '../use-automations-list-chrome'
 
 const EMPTY_AUTOMATION_RUNS: ReadonlyMap<string, AutomationRun> = new Map()
 export type AutomationsListPanelProps = {
+  programs?: React.ReactNode
   tabs: React.ReactNode
   notice: React.ReactNode
   hasListItems: boolean
@@ -126,7 +127,6 @@ export function AutomationsListPanel(props: AutomationsListPanelProps): React.JS
   const t = useTranslate()
   const {
     tabs,
-    notice,
     hasListItems,
     hasFilteredListItems,
     listSearchQuery,
@@ -324,7 +324,7 @@ export function AutomationsListPanel(props: AutomationsListPanelProps): React.JS
         }
       />
       <div className={RAIL_PAGE_GUTTER_X}>
-        {notice}
+        {props.notice}
         {listFilterActive || legacyScopeStableKey !== null ? (
           <div className="flex flex-wrap items-center gap-1.5 py-2">
             <AutomationListFilterPills
@@ -352,6 +352,7 @@ export function AutomationsListPanel(props: AutomationsListPanelProps): React.JS
           data-contextual-tour-target="automations-list"
           className="scrollbar-sleek min-h-0 flex-1 overflow-auto"
         >
+          {props.programs && <div className={RAIL_PAGE_GUTTER_X}>{props.programs}</div>}
           <div ref={sentinel} aria-hidden className={LIST_TABLE_SCROLL_EDGE_SENTINEL_CLASS} />
           {hasFilteredListItems ? (
             <div className="min-w-full w-fit">
@@ -391,7 +392,7 @@ export function AutomationsListPanel(props: AutomationsListPanelProps): React.JS
                 />
               ))}
             </div>
-          ) : (
+          ) : props.programs && emptyState.kind === 'all-hosts-empty' ? null : (
             <AutomationListEmptyView
               {...emptyStateInput}
               onRecover={(action) => onRecoverHost(action)}

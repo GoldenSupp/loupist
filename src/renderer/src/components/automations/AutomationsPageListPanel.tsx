@@ -1,3 +1,7 @@
+import { usePrograms } from './workspace-automation-scope'
+import { LocalPrograms } from './LocalPrograms'
+import { useAppStore } from '@/store'
+import { Button } from '../ui/button'
 import { Plus } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import {
@@ -33,6 +37,7 @@ export function AutomationsPageListPanel({
   onOpenDetail: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const setOnly = useAppStore((s) => s.setAutomationsWorkspaceOnly)
   const newAutomationLabel = t(
     'auto.components.automations.AutomationsPage.newAutomation',
     'New Automation'
@@ -75,6 +80,15 @@ export function AutomationsPageListPanel({
     selectedRow,
     searchCounts
   } = list
+  const active =
+    list.scope?.host === 'local' && list.scope.kind === 'project' && !listFilter.bot
+      ? list.scope.workspace
+      : undefined
+  const groups = usePrograms(active, !list.scoped && !listFilter.bot)
+  const total =
+    count === null || groups?.some((group) => !group.items)
+      ? null
+      : count + (groups?.reduce((sum, group) => sum + (group.items?.length ?? 0), 0) ?? 0)
   const onListFilterChange = (next: typeof listFilter): void => {
     setListFilter(next)
     if ((next.hostStableKeys?.length ?? 0) > 0 && hostCatalog.resolution.effective.kind !== 'all') {
@@ -85,7 +99,7 @@ export function AutomationsPageListPanel({
     <>
       <RailPageHeader
         title={title}
-        count={count}
+        count={total}
         className={AUTOMATIONS_FLUSH_BAND_CLASS}
         actions={
           loadingList ? undefined : (
@@ -120,7 +134,45 @@ export function AutomationsPageListPanel({
       ) : (
         <AutomationsListPanel
           tabs={tabs}
-          notice={notice}
+          notice={
+            <>
+              {list.scope && (
+                <div className="mb-3 flex flex-wrap items-center gap-1">
+                  <Button
+                    size="xs"
+                    variant={list.scoped ? 'secondary' : 'ghost'}
+                    aria-pressed={!!list.scoped}
+                    onClick={() => {
+                      setOnly(true)
+                      hostCatalog.selectHost({ kind: 'all' })
+                    }}
+                  >
+                    {t('investment.programs.here', 'This workspace')}
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant={!list.scoped ? 'secondary' : 'ghost'}
+                    aria-pressed={!list.scoped}
+                    onClick={() => setOnly(false)}
+                  >
+                    {t('investment.programs.all', 'All')}
+                  </Button>
+                </div>
+              )}
+              {notice}
+            </>
+          }
+          programs={
+            !listFilter.bot &&
+            !!groups?.length && (
+              <LocalPrograms
+                scope={list.scope}
+                groups={groups}
+                agent={store.defaultAgent}
+                query={listSearchQuery}
+              />
+            )
+          }
           hasListItems={hasListItems}
           hasFilteredListItems={hasFilteredListItems}
           listSearchQuery={listSearchQuery}

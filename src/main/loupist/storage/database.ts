@@ -192,7 +192,7 @@ class ProfileDatabase {
     )
   }
   run(request: Exclude<Request, { op: 'close' }>, live?: () => void): Reply {
-    const { id, scope } = request
+    const { id } = request
     const check = () => {
       live?.()
       if (request.cancelled && Atomics.load(request.cancelled, 0)) {
@@ -200,6 +200,16 @@ class ProfileDatabase {
       }
     }
     check()
+    if (request.op === 'programWorkspaces') {
+      const workspaces = this.db
+        .prepare(
+          "SELECT DISTINCT json_extract(CAST(body AS TEXT),'$.workspace') AS workspace FROM records WHERE family='programs' AND json_array_length(CAST(body AS TEXT),'$.items')>0"
+        )
+        .all()
+        .map((row) => String(row.workspace))
+      return { id, workspaces }
+    }
+    const { scope } = request
     if (request.op === 'books') {
       return { id, books: runBooks(this.db, request, check) }
     }

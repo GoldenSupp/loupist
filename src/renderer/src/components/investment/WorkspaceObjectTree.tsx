@@ -17,6 +17,7 @@ import { resolveWatchDisplay } from './watch-display'
 import type { WorkspaceObjectRef } from './workspace-object-ref'
 import { buildWorkspaceTreeRows, type WorkspaceTreeChartItem } from './workspace-object-tree-rows'
 import { WorkspaceObjectTreeHeader } from './WorkspaceObjectTreeHeader'
+import { useWorkspaceAutomationCount } from '../automations/workspace-automation-scope'
 import { useProjectWatch } from './use-project-watch'
 
 export function WorkspaceObjectTree({
@@ -44,6 +45,8 @@ export function WorkspaceObjectTree({
     knowledge: false
   })
 
+  const count = useWorkspaceAutomationCount(scope)
+  const automationsActive = useAppStore((s) => s.activeView === 'automations')
   const openAutomationsPage = useAppStore((s) => s.openAutomationsPage)
   const sampleEnabled = workspace.sampleEnabled === true
 
@@ -151,11 +154,12 @@ export function WorkspaceObjectTree({
     t,
     scope,
     current,
-    active,
+    active: automationsActive ? null : active,
     sessions,
     chartItems,
     assetCount: watch && typeof watch === 'object' ? watch.entries.length : assets.length,
-    automationsCount: 0,
+    automationsCount: count,
+    automationsActive,
     sampleEnabled,
     hiddenSections: treePrefs,
     expandedSections,
@@ -168,6 +172,11 @@ export function WorkspaceObjectTree({
     openAutomations: () => {
       onOpen()
       openAutomationsPage()
+      const state = useAppStore.getState()
+      state.setAutomationsWorkspaceOnly(true)
+      state.setPendingAutomationRunNavigation(null)
+      state.setAutomationHostFilter({ kind: 'all' })
+      state.setAutomationsPageLocationRequest({ page: 'list' })
     }
   })
 

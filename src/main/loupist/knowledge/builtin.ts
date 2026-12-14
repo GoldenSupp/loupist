@@ -1,3 +1,4 @@
+import { worldSummary } from './world-summary'
 import { randomUUID } from 'node:crypto'
 import type { BrowserWindow } from 'electron'
 import type { KnowledgeRequest } from '../../../shared/rpc-contract/loupist-params'
@@ -40,6 +41,10 @@ export function builtin(
     (await load()).drafts.map(({ id, request: r }) => ({
       id,
       view: r.action,
+      fact:
+        r.action === 'world' && r.verb === 'propose' && r.input
+          ? worldSummary(r.input, id)
+          : undefined,
       summary: [r.action, r.verb, r.agent, r.model, r.ref, r.input].filter(Boolean).join(' ')
     }))
   async function run(

@@ -1,3 +1,4 @@
+import { ProgramParams } from '../../shared/rpc-contract/program-params'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { boundedInput } from '../../shared/loupist/input'
@@ -25,6 +26,44 @@ function handler(path: string[]): CommandHandler {
         ? workspace
         : `id:${workspace}`
       : await resolveCurrentWorktreeSelector(cwd, client)
+    if (action === 'program') {
+      let args: unknown
+      if (flags.has('args')) {
+        try {
+          args = JSON.parse(flag('args') ?? '')
+        } catch {
+          invalid()
+        }
+      }
+      const changes = Object.fromEntries(
+        ['command', 'name', 'cwd', 'kind', 'mode', 'schedule']
+          .filter((key) => flags.has(key))
+          .map((key) => [key, flag(key)])
+      )
+      const parsed = ProgramParams.safeParse({
+        selector,
+        program: verb,
+        ...(flags.has('id') ? { id: flag('id') } : {}),
+        ...(verb === 'register'
+          ? {
+              definition: {
+                cwd: '.',
+                kind: 'daemon',
+                args: args === undefined ? [] : args,
+                ...changes
+              }
+            }
+          : verb === 'edit'
+            ? { changes: { ...changes, ...(args === undefined ? {} : { args }) } }
+            : {})
+      })
+      if (!parsed.success) {
+        invalid()
+      }
+      const response = await client.call('investment.programs', parsed.data)
+      process.stdout.write(`${JSON.stringify(response, null, json ? undefined : 2)}\n`)
+      return
+    }
     const streaming = action === 'stream'
     const stdin =
       streaming ||

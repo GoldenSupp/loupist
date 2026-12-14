@@ -1,6 +1,6 @@
 ---
 name: loupist-automation
-description: Inspect and plan Loupist investment automations.
+description: Draft local programs and inspect Loupist automations.
 ---
 
 Run loupist from the session PATH.

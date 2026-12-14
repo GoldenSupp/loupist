@@ -109,6 +109,9 @@ export class StorageClient {
       stop.removeEventListener('abort', cancel)
     }
   }
+  async programWorkspaces(current: () => boolean) {
+    return (await this.call({ op: 'programWorkspaces' }, current)).workspaces ?? []
+  }
   async books(
     scope: string,
     request: BooksOperation['request'],

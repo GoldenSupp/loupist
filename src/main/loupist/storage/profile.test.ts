@@ -5,7 +5,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { build } from 'esbuild'
-import { beforeAll, afterAll, expect, it } from 'vitest'
+import { localPrograms } from '../programs'
+import { ProgramParams } from '../../../shared/rpc-contract/program-params'
+import { beforeAll, afterAll, expect, it, vi } from 'vitest'
 import { profileStorage, retireStorage } from './client'
 import { getActiveRpcCaller, runWithActiveRpcCaller } from '../../runtime/rpc/callers/active-call'
 import { ChartStore } from '../../aie/chart-store'
@@ -106,6 +108,133 @@ it('preserves both workers’ writes across concurrent first open and last WAL c
     await Promise.all(workers.map((worker) => worker.terminate()))
   }
 })
+it('arms only reviewed versions, pins scheduled code and keeps bounded tails across a cold profile restart', async () => {
+  const cwd = await mkdtemp(join(root, 'programs-'))
+  const owner = { scope, cwd, current: live, workspace: selector }
+  let programs = localPrograms(open(cwd), notify)
+  const path = join(cwd, 'collector.cjs')
+  await writeFile(path, "console.log('한'.repeat(20000)+' API_KEY=synthetic-secret done')")
+  try {
+    const definition = {
+      name: 'collector',
+      command: process.execPath,
+      args: ['collector.cjs'],
+      kind: 'scheduled',
+      schedule: '*/5 * * * *',
+      cwd: '.'
+    } as const
+    const request = ProgramParams.parse({ selector, program: 'register', definition })
+    expect(ProgramParams.safeParse({ selector, program: 'start' }).success).toBe(false)
+    await expect(
+      programs.request(
+        owner,
+        ProgramParams.parse({
+          selector,
+          program: 'register',
+          definition: { ...definition, cwd: '..' }
+        })
+      )
+    ).rejects.toThrow('invalid_directory')
+    const [draft] = await programs.request(owner, request)
+    expect(await open(cwd).programWorkspaces(live)).toEqual([selector])
+    expect(draft.status).toBe('stopped')
+    const { id, revision } = draft
+    const start = { selector, program: 'start', id, revision } as const
+    const read = async () => (await programs.request(owner, { selector, program: 'logs', id }))[0]
+    await programs.tick(Date.UTC(2100, 0, 1))
+    expect((await read()).last).toBeUndefined()
+    expect(
+      await programs.request({ ...owner, scope: 'c'.repeat(64) }, { selector, program: 'list' })
+    ).toEqual([])
+    const [armed] = await programs.control(owner, start, notify)
+    await programs.tick(armed.next)
+    await vi.waitFor(async () => expect((await read()).last?.exitCode).toBe(0), { timeout: 5000 })
+    const last = (await read()).last!
+    expect(Buffer.byteLength(last.log)).toBeLessThanOrEqual(16384)
+    expect(last.log.endsWith('API_KEY=[redacted] done\n')).toBe(true)
+    await writeFile(path, 'process.exit(99)')
+    await programs.tick((await read()).next)
+    expect((await read()).status).toBe('modified')
+    await programs.control(owner, start, notify)
+    const [edited] = await programs.request(owner, {
+      selector,
+      program: 'edit',
+      id,
+      changes: { name: 'revised' }
+    })
+    expect(edited.status).toBe('stopped')
+    await expect(programs.control(owner, start, notify)).rejects.toThrow('stale')
+    await programs.control(owner, { ...start, revision: edited.revision }, notify)
+    await programs.tick((await read()).next)
+    await vi.waitFor(async () => expect((await read()).last?.exitCode).toBe(99), { timeout: 5000 })
+    await programs.close()
+    await retireStorage(cwd)
+    programs = localPrograms(open(cwd), notify)
+    expect(await read()).toMatchObject({ name: 'revised', last: { exitCode: 99 }, next: undefined })
+  } finally {
+    await programs.close()
+    await retireStorage(cwd)
+  }
+})
+
+it.each(['stop', 'edit', 'remove', 'close'])('joins the daemon tree on %s', async (action) => {
+  const cwd = await mkdtemp(join(root, 'daemon-'))
+  const owner = { scope, cwd, current: live, workspace: selector }
+  const programs = localPrograms(open(cwd), notify)
+  await writeFile(
+    join(cwd, 'daemon.cjs'),
+    `
+    const child=require('node:child_process').spawn(process.execPath,['-e','setInterval(()=>{},1000)'])
+    child.on('spawn',()=>console.error(JSON.stringify([process.pid,child.pid])))
+    setInterval(()=>{},1000)
+  `
+  )
+  try {
+    const [{ id, revision }] = await programs.request(owner, {
+      selector,
+      program: 'register',
+      definition: {
+        name: 'stream',
+        kind: 'daemon',
+        cwd: '.',
+        command: process.execPath,
+        args: ['daemon.cjs']
+      }
+    })
+    await programs.control(owner, { selector, program: 'start', id, revision }, notify)
+    const pids = await vi.waitFor(
+      async () => {
+        const [row] = await programs.request(owner, { selector, program: 'logs', id })
+        const ids: number[] = JSON.parse(row.last!.log)
+        expect(ids).toHaveLength(2)
+        return ids
+      },
+      { timeout: 5000 }
+    )
+    if (action === 'stop') {
+      await programs.control(owner, { selector, program: 'stop', id, revision }, notify)
+    } else if (action === 'edit') {
+      const [edited] = await programs.request(owner, {
+        selector,
+        program: 'edit',
+        id,
+        changes: { kind: 'scheduled', schedule: '2m' }
+      })
+      expect(edited.status).toBe('stopped')
+    } else if (action === 'remove') {
+      await programs.request(owner, { selector, program: 'remove', id })
+    } else {
+      await programs.close()
+    }
+    for (const pid of pids) {
+      await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow())
+    }
+  } finally {
+    await programs.close()
+    await retireStorage(cwd)
+  }
+})
+
 const row = (positionId: string, value = '2.50') => ({
   positionId,
   name: 'Example',

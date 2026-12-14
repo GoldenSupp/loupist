@@ -79,7 +79,7 @@ export function resolveInvestmentContextSnapshot(state: AppState): Context | nul
   return resolveContext(state, bot)
 }
 
-export function useInvestmentContext(): Context | null {
+export function useInvestmentContext(includeAutomations = false): Context | null {
   const id = useAppStore(selectActiveTabBucket)
   const host = useAppStore(activeHost)
   const bot = useWorkspaceAgent(id, host ?? undefined)
@@ -88,14 +88,15 @@ export function useInvestmentContext(): Context | null {
     useShallow((state) =>
       group || selectActiveTabBucket(state) !== id || activeHost(state) !== host
         ? null
-        : resolveContext(state, bot)
+        : resolveContext(state, bot, includeAutomations)
     )
   )
 }
 
 function resolveContext(
   state: AppState,
-  bot: ReturnType<typeof useWorkspaceAgent>
+  bot: ReturnType<typeof useWorkspaceAgent>,
+  includeAutomations = false
 ): Context | null {
   const id = selectActiveTabBucket(state)
   const host = activeHost(state)
@@ -106,7 +107,8 @@ function resolveContext(
     !host ||
     !profile ||
     ORCA_LAYOUT_OWNER_IS_MAIN ||
-    state.activeView !== 'terminal' ||
+    (state.activeView !== 'terminal' &&
+      !(includeAutomations && state.activeView === 'automations')) ||
     state.orcaProfileSwitching ||
     (auth && auth.activeProfileId !== profile)
   ) {

@@ -4,9 +4,13 @@ import {
   type PortfolioRequest,
   type KnowledgeRequest
 } from '../../shared/rpc-contract/loupist-params'
+import { ProgramParams, type ProgramRequest } from '../../shared/rpc-contract/program-params'
 import { defineMethod, type RpcContext } from '../runtime/rpc/core'
 
-type Service = (request: KnowledgeRequest | PortfolioRequest, ctx: RpcContext) => Promise<unknown>
+type Service = (
+  request: KnowledgeRequest | PortfolioRequest | ProgramRequest,
+  ctx: RpcContext
+) => Promise<unknown>
 let service: Service | undefined
 export function registerWorkspaceService(run: Service) {
   if (service) {
@@ -34,6 +38,13 @@ const local: Service = async (request, ctx) => {
   return service(request, ctx)
 }
 export const workspaceMethods = [
+  defineMethod({
+    name: 'investment.programs',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: ProgramParams,
+    handler: local
+  }),
   defineMethod({
     name: 'investment.portfolio',
     permission: 'workspace',

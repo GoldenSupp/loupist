@@ -8,7 +8,7 @@ import type { Authority } from '../portfolio/books'
 import type { ChartResult } from '../../../shared/chart'
 import type { ChartRequest } from '../../../shared/rpc-contract/chart-params'
 
-export type Family = 'watch' | 'saved' | 'views' | 'journal' | 'sources' | 'research'
+export type Family = 'watch' | 'saved' | 'views' | 'journal' | 'sources' | 'research' | 'programs'
 export type Row = { family: Family; scope: string }
 export type Version = { body: Uint8Array | null; version: number }
 export type BooksOperation = {
@@ -22,6 +22,7 @@ export type BooksResult = {
   change?: PortfolioReceipt
 }
 export type Operation =
+  | { op: 'programWorkspaces' }
   | BooksOperation
   | { op: 'close' }
   | { op: 'chart'; scope: string; request: ChartRequest; author: 'user' | 'agent' }
@@ -40,5 +41,6 @@ export type Reply = {
   error?: string
   row?: Version
   chart?: ChartResult
+  workspaces?: string[]
   books?: BooksResult
 }

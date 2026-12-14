@@ -7,7 +7,13 @@ function command(
   position?: string,
   input = false
 ): CommandSpec {
-  const flags = ['workspace', 'request-id', ...values, ...(position ? [position] : [])]
+  const program = path.includes(' program ')
+  const flags = [
+    'workspace',
+    ...(program ? [] : ['request-id']),
+    ...values,
+    ...(position ? [position] : [])
+  ]
   const verb = path.split(' ').at(-1)!
   return {
     path: path.split(' '),
@@ -18,7 +24,7 @@ function command(
       position && `<${position}>`,
       input && '--stdin',
       ...values.map((name) => `[--${name} <value>]`),
-      '[--workspace <id>] [--request-id <id>] [--json]'
+      program ? '[--workspace <id>] [--json]' : '[--workspace <id>] [--request-id <id>] [--json]'
     ]
       .filter(Boolean)
       .join(' '),
@@ -52,7 +58,32 @@ function engine(view: string, verbs: string[]) {
   )
 }
 const shared = ['list', 'show', 'history', 'propose', 'apply', 'discard', 'withdraw']
+function programCommands(group: string) {
+  const values = ['name', 'command', 'args', 'kind', 'mode', 'cwd', 'schedule']
+  return ['list', 'show', 'register', 'edit', 'logs', 'remove'].map((action) => {
+    const write = action === 'register' || action === 'edit'
+    const spec = command(
+      `${group} program ${action}`,
+      write ? values : [],
+      ['list', 'register'].includes(action) ? undefined : 'id'
+    )
+    return {
+      ...spec,
+      destructive: action === 'remove',
+      summary: write
+        ? 'Save a stopped local program. Review and start it in Automations.'
+        : spec.summary,
+      notes: write
+        ? [
+            'Use --name and --command with --args as a JSON array. --kind daemon (default) or scheduled with --schedule "*/5 * * * *" or 5m. --cwd defaults to the workspace. --mode paper, live, data or research is a label only.'
+          ]
+        : []
+    }
+  })
+}
 export const workspaceCommands = [
+  ...programCommands('automations'),
+  ...programCommands('automation'),
   command('portfolio list', ['book']),
   ...['propose', 'ingest', 'stream'].map((action) =>
     command(`portfolio ${action}`, [], undefined, true)

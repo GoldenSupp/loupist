@@ -1,3 +1,4 @@
+import type { Program, ProgramRequest, ProgramControl } from '../rpc-contract/program-params'
 import type { WorldRevision } from '../world-editor'
 import type { WorldProcessingState } from '../world-processing'
 import type { KnowledgeRequest, PortfolioRequest } from '../rpc-contract/loupist-params'
@@ -6,7 +7,7 @@ export type Domain = 'knowledge' | 'portfolio'
 export type Source = { id: string; kind: string; name: string; status: string }
 export type Notice = {
   workspace: string
-  domain: Domain
+  domain: Domain | 'programs'
   cursor?: number
   requestId?: string
   revoked?: boolean
@@ -17,7 +18,19 @@ export type Control = {
   domain: Domain
   id?: string
 }
-export type ResearchDraft = { id: string; summary: string }
+export type ResearchDraft = {
+  id: string
+  summary: string
+  fact?: {
+    from: string
+    relation: string
+    to: string
+    title: string
+    excerpt: string
+    revision: string
+    raw: string
+  }
+}
 export type Access = {
   allowed: boolean
   running: boolean
@@ -31,6 +44,8 @@ export type NotePage = {
   skipped: number
 }
 export type WorkspaceApi = {
+  programWorkspaces(): Promise<string[]>
+  programs(request: ProgramRequest | ProgramControl): Promise<Program[]>
   portfolio(request: PortfolioRequest & { action: 'list' }): Promise<PortfolioSnapshot>
   portfolio(request: PortfolioRequest): Promise<PortfolioSnapshot | PortfolioReceipt>
   knowledge(request: KnowledgeRequest & { action: 'sources' }): Promise<HubSnapshot>

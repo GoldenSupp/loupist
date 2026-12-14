@@ -52,16 +52,16 @@
     {
       "name": "loupist-automation",
       "sourcePath": "skills/loupist-automation",
-      "packageDigest": "46094fe8f6261b8c9a528a826698c891314f14e10e671c1895fe131596d51de7",
+      "packageDigest": "fb3294d5d423fa1851fc215cc3ca6808da740250d88223d1e00962747e9a55ec",
       "files": [
         {
           "path": "SKILL.md",
-          "size": 332,
+          "size": 337,
           "executable": false,
           "classification": "text",
-          "exactSha256": "731fa8e831ddd0c39b108d4a784b88706ade98de32840f1d0d5612f18a7d8b82",
-          "textNormalizedSha256": "731fa8e831ddd0c39b108d4a784b88706ade98de32840f1d0d5612f18a7d8b82",
-          "identitySha256": "731fa8e831ddd0c39b108d4a784b88706ade98de32840f1d0d5612f18a7d8b82"
+          "exactSha256": "95758004291831308a892395de283b4d2d186dfb24a31e33067ef5fca7c25f66",
+          "textNormalizedSha256": "95758004291831308a892395de283b4d2d186dfb24a31e33067ef5fca7c25f66",
+          "identitySha256": "95758004291831308a892395de283b4d2d186dfb24a31e33067ef5fca7c25f66"
         }
       ]
     },

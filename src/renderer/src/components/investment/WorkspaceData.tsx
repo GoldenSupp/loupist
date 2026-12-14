@@ -184,9 +184,41 @@ export function AccessControls({
         .filter((item) => !!settings || item.id !== 'setup')
         .map((item) => (
           <div key={item.id} className="space-y-2 rounded-md border p-3">
-            <pre className="scrollbar-sleek max-h-48 overflow-auto whitespace-pre-wrap break-words">
-              {item.summary}
-            </pre>
+            {item.fact ? (
+              <div className="space-y-2 [overflow-wrap:anywhere]">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  <span>{item.fact.from}</span>
+                  <Badge
+                    variant="secondary"
+                    className="max-w-full whitespace-normal [overflow-wrap:anywhere]"
+                  >
+                    → {item.fact.relation} →
+                  </Badge>
+                  <span>{item.fact.to}</span>
+                </div>
+                <blockquote className="scrollbar-sleek max-h-32 overflow-auto whitespace-pre-wrap border-l-2 pl-3">
+                  {item.fact.excerpt}
+                </blockquote>
+                <p className="text-xs text-muted-foreground">
+                  {item.fact.title} · {t('investment.programs.revision', 'Revision')}{' '}
+                  <span className="font-mono" title={item.fact.revision}>
+                    {item.fact.revision.slice(0, 12)}
+                  </span>
+                </p>
+                <details>
+                  <summary className="cursor-pointer text-xs text-muted-foreground">
+                    {t('investment.programs.payload', 'Original proposal')}
+                  </summary>
+                  <pre className="scrollbar-sleek mt-2 max-h-48 overflow-auto whitespace-pre-wrap">
+                    {item.fact.raw}
+                  </pre>
+                </details>
+              </div>
+            ) : (
+              <pre className="scrollbar-sleek max-h-48 overflow-auto whitespace-pre-wrap break-words">
+                {item.summary}
+              </pre>
+            )}
             <Button
               size="xs"
               disabled={busy}
@@ -239,6 +271,21 @@ export function FolderNotes({ source, data }: { source: Source; data: Data }) {
   }
   return (
     <div className="space-y-2 px-3.5 py-3 text-xs">
+      <div className="flex items-center justify-between gap-2">
+        <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{source.name}</span>
+        <Button
+          size="xs"
+          variant="ghost"
+          type="button"
+          onClick={() => {
+            setNote(undefined)
+            setPage(undefined)
+            void data.disconnect(source.id)
+          }}
+        >
+          {t('investment.notes.disconnect', 'Disconnect')}
+        </Button>
+      </div>
       <form
         className="flex items-center gap-2"
         onSubmit={(e) => {
@@ -246,7 +293,6 @@ export function FolderNotes({ source, data }: { source: Source; data: Data }) {
           search()
         }}
       >
-        <span className="truncate font-medium">{source.name}</span>
         <Input
           aria-label={t('investment.notes.query', 'Search notes')}
           value={query}
@@ -259,18 +305,6 @@ export function FolderNotes({ source, data }: { source: Source; data: Data }) {
         />
         <Button size="xs" variant="outline" type="submit" disabled={busy}>
           {query ? t('investment.notes.search', 'Search') : t('investment.notes.browse', 'Browse')}
-        </Button>
-        <Button
-          size="xs"
-          variant="ghost"
-          type="button"
-          onClick={() => {
-            setNote(undefined)
-            setPage(undefined)
-            void data.disconnect(source.id)
-          }}
-        >
-          {t('investment.notes.disconnect', 'Disconnect')}
         </Button>
       </form>
       {page?.hits.map((hit) => (

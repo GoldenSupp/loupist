@@ -225,6 +225,8 @@ export type UISliceCore = {
   setAutomationsPageFocusTitleOnOpen: (value: boolean) => void
   automationsPageNextVisitMode: AutomationsPageVisitMode
   setAutomationsPageNextVisitMode: (mode: AutomationsPageVisitMode) => void
+  automationsWorkspaceOnly: boolean
+  setAutomationsWorkspaceOnly: (only: boolean) => void
   openAutomationsPage: () => void
   /** The bot filter the Automations list applies next; the page applies it and clears it, and any
    *  other way of opening or leaving the page drops it. */

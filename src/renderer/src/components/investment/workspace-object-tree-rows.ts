@@ -44,7 +44,8 @@ export function buildWorkspaceTreeRows(params: {
   sessions: readonly Session[]
   chartItems: readonly WorkspaceTreeChartItem[]
   assetCount: number
-  automationsCount: number
+  automationsCount?: number
+  automationsActive?: boolean
   sampleEnabled: boolean
   hiddenSections?: SidebarTreePrefs
   expandedSections: Record<string, boolean>
@@ -236,8 +237,8 @@ export function buildWorkspaceTreeRows(params: {
       id: 'automations',
       label: t('auto.components.sidebar.SidebarNav.f323383e9a', 'Automations'),
       icon: CalendarClock,
-      meta: automationsCount > 0 ? String(automationsCount) : undefined,
-      selected: false,
+      meta: automationsCount === undefined ? undefined : String(automationsCount),
+      selected: !!params.automationsActive,
       onOpen: openAutomations
     })
   }
