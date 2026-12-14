@@ -11,6 +11,7 @@ import type { RpcContext } from '../runtime/rpc/core'
 import { getActiveRpcAgentSessionId } from '../runtime/rpc/callers/active-call'
 import { isRecordedStructuredWorkerSession } from '../runtime/orchestration/terminal-authority/structured-sessions/structured-worker-authority'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { agentSessionOwnerObservationIsLive } from '../../shared/agent-session/lifecycle/leases/agent-session-lease-adjudication'
 
 export type Access = Awaited<ReturnType<typeof workspaceAccess>>
 export async function workspaceAccess(
@@ -70,6 +71,13 @@ export async function workspaceAccess(
     )
   }
   requireThat(current(), 'denied')
+  const sessionLive = () => {
+    if (!session || !current()) {
+      return false
+    }
+    const row = getStructuredAgentSessionHost()?.deps.store.getConversation(session)
+    return !!(row && agentSessionOwnerObservationIsLive(row.ownerObservation))
+  }
   return {
     directory,
     profile,
@@ -81,6 +89,7 @@ export async function workspaceAccess(
     installation,
     cwd: binding.directory,
     current,
+    sessionLive,
     session
   }
 }

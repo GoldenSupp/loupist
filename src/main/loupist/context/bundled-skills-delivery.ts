@@ -1,0 +1,214 @@
+import { createHash } from 'node:crypto'
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { declaredSkillMetadata } from '../../../shared/skills/discovery/skill-metadata'
+import type {
+  LinkedProjectSkill,
+  LinkedSkills,
+  NativeChatSkillRoot
+} from '../../native-chat/native-chat-skill-roots'
+import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
+import {
+  BUNDLED_SKILL_SOURCES,
+  type BundledSkillSource
+} from '../../skills/bundled-skill-install/bundled-skill-sources'
+
+export const LOUPIST_BASE_SKILL_NAMES = [
+  'loupist-cli',
+  'loupist-chart',
+  'loupist-portfolio',
+  'loupist-assets',
+  'loupist-automation',
+  'loupist-execution'
+] as const
+
+export const LOUPIST_KNOWLEDGE_SKILL_NAMES = ['loupist-research', 'loupist-obsidian'] as const
+
+const PLUGIN_MANIFEST = JSON.stringify(
+  {
+    name: 'loupist-workspace-skills',
+    version: '1.0.0',
+    description: 'Read-only bundled Loupist workspace skill stubs.'
+  },
+  null,
+  2
+)
+
+export type BundledLoupistSkillsBundle = {
+  pluginDir: string
+  root: NativeChatSkillRoot
+  skillFolders: readonly string[]
+  linked: LinkedSkills
+}
+
+type LoggerLike = {
+  warn: (message: string, meta?: Record<string, unknown>) => void
+}
+
+const inFlight = new Map<string, Promise<BundledLoupistSkillsBundle | null>>()
+
+function selectedSources(
+  knowledgeEnabled: boolean,
+  sources: readonly BundledSkillSource[]
+): BundledSkillSource[] {
+  const names: readonly string[] = knowledgeEnabled
+    ? [...LOUPIST_BASE_SKILL_NAMES, ...LOUPIST_KNOWLEDGE_SKILL_NAMES]
+    : LOUPIST_BASE_SKILL_NAMES
+  const byName = new Map(sources.map((entry) => [entry.name, entry]))
+  return names.flatMap((name) => {
+    const found = byName.get(name)
+    return found ? [found] : []
+  })
+}
+
+function bundleDigest(entries: readonly BundledSkillSource[]): string {
+  const hash = createHash('sha256')
+  hash.update(PLUGIN_MANIFEST)
+  for (const entry of entries) {
+    hash.update('\0').update(entry.name).update('\0').update(entry.text)
+  }
+  return hash.digest('hex')
+}
+
+async function pruneUnexpectedFolders(dir: string, expected: ReadonlySet<string>): Promise<void> {
+  const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
+  await Promise.all(
+    entries
+      .filter((entry) => !expected.has(entry.name))
+      .map((entry) => rm(join(dir, entry.name), { recursive: true, force: true }))
+  )
+}
+
+async function materializeSkillsRoot(
+  pluginDir: string,
+  entries: readonly BundledSkillSource[],
+  digest: string
+): Promise<void> {
+  const manifestPath = join(pluginDir, '.manifest.json')
+  const pluginJsonPath = join(pluginDir, '.claude-plugin', 'plugin.json')
+  const skillsRoot = join(pluginDir, 'skills')
+  const claudeSkillsRoot = join(pluginDir, '.claude', 'skills')
+  const currentDigest = await readFile(manifestPath, 'utf8')
+    .then((raw) => {
+      const parsed: unknown = JSON.parse(raw)
+      return parsed &&
+        typeof parsed === 'object' &&
+        'digest' in parsed &&
+        typeof parsed.digest === 'string'
+        ? parsed.digest
+        : null
+    })
+    .catch(() => null)
+  const expectedNames = new Set(entries.map((entry) => entry.name))
+  if (currentDigest === digest) {
+    const pluginPresent = await readFile(pluginJsonPath, 'utf8')
+      .then((text) => text === PLUGIN_MANIFEST)
+      .catch(() => false)
+    if (pluginPresent) {
+      return
+    }
+  }
+  await Promise.all([
+    mkdir(join(pluginDir, '.claude-plugin'), { recursive: true }),
+    mkdir(skillsRoot, { recursive: true }),
+    mkdir(claudeSkillsRoot, { recursive: true })
+  ])
+  await Promise.all([
+    writeFile(pluginJsonPath, PLUGIN_MANIFEST, 'utf8'),
+    pruneUnexpectedFolders(skillsRoot, expectedNames),
+    pruneUnexpectedFolders(claudeSkillsRoot, expectedNames),
+    ...entries.flatMap((entry) => [
+      mkdir(join(skillsRoot, entry.name), { recursive: true }).then(() =>
+        writeFile(join(skillsRoot, entry.name, 'SKILL.md'), entry.text, 'utf8')
+      ),
+      mkdir(join(claudeSkillsRoot, entry.name), { recursive: true }).then(() =>
+        writeFile(join(claudeSkillsRoot, entry.name, 'SKILL.md'), entry.text, 'utf8')
+      )
+    ])
+  ])
+  await writeFile(manifestPath, JSON.stringify({ digest }), 'utf8')
+}
+
+function buildLinkedProjectSkills(
+  skillsRoot: string,
+  entries: readonly BundledSkillSource[]
+): LinkedProjectSkill[] {
+  return entries.map((entry) => {
+    const metadata = declaredSkillMetadata(entry.text)
+    return {
+      name: metadata?.name ?? entry.name,
+      description: metadata?.description.replace(/\s+/g, ' ').trim() ?? entry.name,
+      skillFile: join(skillsRoot, entry.name, 'SKILL.md')
+    }
+  })
+}
+
+/** Prepares an isolated, app-managed read-only skill root without touching user global skill folders. */
+export async function prepareBundledLoupistSkills(options: {
+  knowledgeEnabled: boolean
+  stateDirectory?: string
+  sources?: readonly BundledSkillSource[]
+  logger?: LoggerLike
+}): Promise<BundledLoupistSkillsBundle | null> {
+  const variant = options.knowledgeEnabled ? 'full' : 'no-knowledge'
+  let stateDir: string
+  try {
+    stateDir = options.stateDirectory ?? getProfileUserDataPath()
+  } catch (error) {
+    options.logger?.warn('loupist bundled skills could not resolve profile state directory', {
+      scope: 'loupistBundledSkills',
+      error
+    })
+    return null
+  }
+  const entries = selectedSources(
+    options.knowledgeEnabled,
+    options.sources ?? BUNDLED_SKILL_SOURCES
+  )
+  if (entries.length === 0) {
+    return null
+  }
+  const pluginDir = join(stateDir, 'loupist-bundled-skills', variant)
+  const digest = bundleDigest(entries)
+  const key = `${pluginDir}:${digest}`
+  const existing = inFlight.get(key)
+  if (existing) {
+    return existing
+  }
+  const run = async (): Promise<BundledLoupistSkillsBundle | null> => {
+    try {
+      await materializeSkillsRoot(pluginDir, entries, digest)
+      const skillsRoot = join(pluginDir, 'skills')
+      const root: NativeChatSkillRoot = { skillsRoot, pluginDir }
+      return {
+        pluginDir,
+        root,
+        skillFolders: entries.map((entry) => join(skillsRoot, entry.name)),
+        linked: {
+          root,
+          projects: [
+            {
+              name: 'Loupist',
+              repoPath: pluginDir,
+              skills: buildLinkedProjectSkills(skillsRoot, entries)
+            }
+          ]
+        }
+      }
+    } catch (error) {
+      options.logger?.warn('loupist bundled skills could not be materialized', {
+        scope: 'loupistBundledSkills',
+        pluginDir,
+        error
+      })
+      return null
+    }
+  }
+  const task = run().finally(() => {
+    if (inFlight.get(key) === task) {
+      inFlight.delete(key)
+    }
+  })
+  inFlight.set(key, task)
+  return task
+}

@@ -21,6 +21,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover'
 import type { InvestmentModel } from './investment-context'
 import type { ConnectedKnowledgeSource, KnowledgeSourcePreset } from './investment-view-prefs'
 import { ChatDraft, SessionChoices } from './SessionChoices'
+import { ChatKnowledgeSettingsControl } from './ChatKnowledgeSettingsControl'
 import { WorldProcessingSettingsControl } from './world-processor/WorldProcessingSettingsControl'
 
 type PresetMeta = {
@@ -231,8 +232,9 @@ export function KnowledgeSourcesPanel({
           )}
       </div>
       {model.scope.host === 'local' ? (
-        <div className="rounded-lg border border-border bg-card p-3.5 text-xs">
+        <div className="space-y-3 rounded-lg border border-border bg-card p-3.5 text-xs">
           <WorldProcessingSettingsControl workspace={model.scope.workspace} />
+          <ChatKnowledgeSettingsControl workspace={model.scope.workspace} />
         </div>
       ) : null}
       {data.hub && !data.hub.native && (

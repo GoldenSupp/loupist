@@ -16,6 +16,7 @@ import type { NativeChatSteerChordPreview } from '../../../../shared/native-chat
 import type { NativeChatComposerImageAttachment } from './attachments/chips/native-chat-image-attachment'
 import type { NativeChatOptionPickerRequest } from './session/options/controls/native-chat-option-picker-request'
 import type { NativeChatHarnessSwitchControl } from './session/options/structured/use-native-chat-harness-switch'
+import type { NativeChatKnowledgeToggleControl } from './composer/controls/use-native-chat-knowledge-toggle'
 
 export type NativeChatComposerFieldProps = {
   dock?: React.ReactNode
@@ -89,6 +90,7 @@ export type NativeChatComposerFieldProps = {
   contextUsage?: NativeChatContextUsageSummary | null
   sessionOptionsPickerRequest?: NativeChatOptionPickerRequest | null
   harnessSwitch?: NativeChatHarnessSwitchControl | null
+  knowledgeControl?: NativeChatKnowledgeToggleControl | null
   goalMode?: NativeChatComposerGoalMode
   agent?: string
   launchPrompt?: { placeholder: string }

@@ -85,6 +85,7 @@ export function NativeChatComposerField({
   contextUsage,
   sessionOptionsPickerRequest,
   harnessSwitch,
+  knowledgeControl,
   goalMode,
   agent,
   launchPrompt,
@@ -408,6 +409,7 @@ export function NativeChatComposerField({
                 contextUsage={contextUsage}
                 sessionOptionsPickerRequest={sessionOptionsPickerRequest}
                 harnessSwitch={harnessSwitch}
+                knowledgeControl={knowledgeControl}
                 focusComposer={focusComposer}
                 onExitGoalMode={goalMode?.active ? exitGoalMode : undefined}
                 launchPrompt={launch}

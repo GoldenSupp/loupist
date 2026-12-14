@@ -445,6 +445,9 @@
     "portfolioEmptyHint": "Add holdings manually, test paper trades, or connect a read-only feed.",
     "portfolioHeading": "Portfolio",
     "knowledgeHub": {
+      "chatKnowledgeEmptyHint": "Applies automatically once World records or local folders are added.",
+      "chatKnowledgeHint": "Allow workspace chats to read World, Lens, and connected notes by default.",
+      "chatKnowledgeLabel": "Use Knowledge in chats",
       "configureCriteria": "Edit definitions",
       "emptyHint": "Build an entity graph in World, or connect Obsidian, Neo4j, or local documents.",
       "engineTabs": "Knowledge engines and sources",
@@ -23523,6 +23526,10 @@
         "compactionTokensAfter": "now {{after}} tokens"
       },
       "composer": {
+        "knowledge": "Knowledge",
+        "knowledgeEmptyTooltip": "Knowledge on (no records or folders yet) — click to turn off for this chat",
+        "knowledgeOffTooltip": "Knowledge off — click to turn on for this chat",
+        "knowledgeOnTooltip": "Knowledge on — click to turn off for this chat",
         "send": "Send",
         "planMode": "Plan",
         "moreControls": "More chat controls",

@@ -210,22 +210,19 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
     })
 
     const dictation = useNativeChatDictation(textareaRef, disabled)
-    // What option commands and PTY sends share to reach, and read, the agent's input line.
-    const ptyCommandTarget = {
+    const sessionOptions = useNativeChatComposerSessionOptions({
       agent,
       disabled,
       resolveTarget,
       onSlashCommand,
       onSubmitted,
-      readTerminalDraft: launchSeed?.readTerminalDraft
-    }
-    const sessionOptions = useNativeChatComposerSessionOptions({
-      ...ptyCommandTarget,
+      readTerminalDraft: launchSeed?.readTerminalDraft,
       terminalTabId,
       targetPtyId,
       onSwitchToTerminal,
       paneKey,
-      structuredTransport
+      structuredTransport,
+      knowledgeDisabled: Boolean(editSession || launchPrompt || room || pending)
     })
     const contextUsageSummary = useNativeChatContextUsageSummary(structuredTransport)
 
@@ -242,7 +239,6 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
     })
 
     const ptyCommandRouting = {
-      ...ptyCommandTarget,
       ...sessionOptions.ptyCommandRouting,
       answerCommandLocally,
       trackPendingSend,
@@ -412,6 +408,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
             contextUsage={contextUsageSummary}
             sessionOptionsPickerRequest={structuredTransport?.optionPickerRequest ?? null}
             harnessSwitch={structuredTransport?.harnessSwitch ?? null}
+            knowledgeControl={sessionOptions.knowledgeControl}
             agent={agent}
             launchPrompt={launchPrompt}
             workspaceFooter={workspaceFooter}

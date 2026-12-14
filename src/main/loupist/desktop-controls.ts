@@ -29,6 +29,28 @@ export function focused() {
 
 export type ControlInput = z.infer<typeof control>
 
+export const chatKnowledgeControl = lazyZodSchema(() =>
+  z.discriminatedUnion('action', [
+    z.strictObject({
+      selector: z.string().min(1).max(4096),
+      action: z.literal('get'),
+      sessionId: z.string().min(1).max(256).optional()
+    }),
+    z.strictObject({
+      selector: z.string().min(1).max(4096),
+      action: z.literal('setWorkspaceDefault'),
+      enabled: z.boolean(),
+      sessionId: z.string().min(1).max(256).optional()
+    }),
+    z.strictObject({
+      selector: z.string().min(1).max(4096),
+      action: z.literal('setSessionOverride'),
+      sessionId: z.string().min(1).max(256),
+      enabled: z.boolean().nullable()
+    })
+  ])
+)
+
 export const notify = (notice: Notice) => {
   const sender = getTrustedUIRendererWebContents()
   if (sender && !sender.isDestroyed()) {

@@ -29,7 +29,7 @@ export type LinkedSkillProject = {
  *  directory), which Orca keeps current so a running Claude or Codex picks changes up; null for a
  *  chat that isn't a bot's. */
 export type LinkedSkills = {
-  root: (NativeChatSkillRoot & { linksOut: true }) | null
+  root: NativeChatSkillRoot | null
   projects: readonly LinkedSkillProject[]
 }
 

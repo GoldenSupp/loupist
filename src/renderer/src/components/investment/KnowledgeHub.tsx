@@ -17,6 +17,7 @@ import {
 import { KnowledgeSourcesPanel } from './KnowledgeSourcesPanel'
 import { Cite } from './SessionChoices'
 import { routeName } from './world-processor/Settings'
+import { ChatKnowledgeSettingsControl } from './ChatKnowledgeSettingsControl'
 import { WorldProcessingSettingsControl } from './world-processor/WorldProcessingSettingsControl'
 import { WorldExplorer } from './world-canvas/WorldExplorer'
 import type { WorldProcessingPreference } from '../../../../shared/world-processing'
@@ -167,12 +168,13 @@ export function KnowledgeHub({
             <PopoverContent tone="panel" align="end" className="w-80">
               <div className="space-y-3 p-3 text-xs">
                 {model.scope.host === 'local' ? (
-                  <div className="border-b border-border pb-3">
+                  <div className="space-y-3 border-b border-border pb-3">
                     <WorldProcessingSettingsControl
                       workspace={model.scope.workspace}
                       compact
                       onPreferenceChange={setProcessingModel}
                     />
+                    <ChatKnowledgeSettingsControl workspace={model.scope.workspace} compact />
                   </div>
                 ) : null}
                 <div className="space-y-1.5">

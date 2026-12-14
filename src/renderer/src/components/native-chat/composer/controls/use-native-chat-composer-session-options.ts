@@ -1,5 +1,9 @@
 import { useNativeChatSessionOptionCommand } from '../../session/options/terminal/use-native-chat-session-option-command'
 import { useNativeChatSessionOptions } from '../../session/options/terminal/use-native-chat-session-options'
+import {
+  useNativeChatKnowledgeToggle,
+  type NativeChatKnowledgeToggleControl
+} from './use-native-chat-knowledge-toggle'
 import type { NativeChatComposerProps } from '../native-chat-composer-types'
 import type { NativeChatSendHandle } from '../../session/terminal/send/native-chat-runtime-send'
 import type { NativeChatPtySessionOptionsSurface } from '../../../../../../shared/native-chat/input/session-options/native-chat-pty-session-options'
@@ -24,11 +28,14 @@ type ComposerSessionOptionsArgs = Pick<
   Pick<
     Parameters<typeof useNativeChatSessionOptionCommand>[0],
     'disabled' | 'resolveTarget' | 'readTerminalDraft'
-  >
+  > & {
+    knowledgeDisabled?: boolean
+  }
 
 export function useNativeChatComposerSessionOptions({
   agent,
   disabled,
+  knowledgeDisabled = false,
   onSlashCommand,
   onSubmitted,
   readTerminalDraft,
@@ -41,6 +48,12 @@ export function useNativeChatComposerSessionOptions({
 }: ComposerSessionOptionsArgs): {
   /** What a PTY command send needs from the session options. */
   ptyCommandRouting: {
+    agent: ComposerSessionOptionsArgs['agent']
+    disabled: boolean
+    resolveTarget: ComposerSessionOptionsArgs['resolveTarget']
+    onSlashCommand: ComposerSessionOptionsArgs['onSlashCommand']
+    onSubmitted: ComposerSessionOptionsArgs['onSubmitted']
+    readTerminalDraft: ComposerSessionOptionsArgs['readTerminalDraft']
     isDispatchingSessionOption: boolean
     sessionOptionsSurface: NativeChatPtySessionOptionsSurface | null
     /** Switches to Terminal once a command that opens a TUI screen is in. */
@@ -48,6 +61,7 @@ export function useNativeChatComposerSessionOptions({
   }
   surface: SessionOptionsSurface | null
   snapshot: SessionOptionDescriptor[]
+  knowledgeControl: NativeChatKnowledgeToggleControl | null
 } {
   const { dispatch, isDispatching } = useNativeChatSessionOptionCommand({
     agent,
@@ -79,13 +93,21 @@ export function useNativeChatComposerSessionOptions({
     },
     [agent, onSwitchToTerminal]
   )
+  const knowledgeControl = useNativeChatKnowledgeToggle(structuredTransport, knowledgeDisabled)
   return {
     ptyCommandRouting: {
+      agent,
+      disabled,
+      resolveTarget,
+      onSlashCommand,
+      onSubmitted,
+      readTerminalDraft,
       isDispatchingSessionOption: isDispatching,
       sessionOptionsSurface: pty.surface,
       onCommandSent
     },
     surface: structuredTransport?.optionsSurface ?? pty.surface,
-    snapshot: structuredTransport?.optionSnapshot ?? pty.snapshot
+    snapshot: structuredTransport?.optionSnapshot ?? pty.snapshot,
+    knowledgeControl
   }
 }

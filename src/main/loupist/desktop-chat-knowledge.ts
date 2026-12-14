@@ -1,0 +1,198 @@
+import { ipcMain, type IpcMainInvokeEvent } from 'electron'
+import type { KnowledgeRequest } from '../../shared/rpc-contract/loupist-params'
+import type { Domain } from '../../shared/loupist/bridge'
+import { workspaceKnowledgeClient } from '../aie/desktop-knowledge-graph'
+import { authorized, onKnowledgeCommit } from '../aie/world/publisher'
+import type { RpcContext } from '../runtime/rpc/core'
+import type { mainProcessState } from '../startup/main-process-state'
+import {
+  createChatKnowledgeStore,
+  registerChatKnowledgeSettingsPort
+} from './context/chat-knowledge-settings'
+import { decideKnowledgeRpcAccess } from './context/knowledge-access-policy'
+import { chatKnowledgeControl, notify } from './desktop-controls'
+import type { StorageClient } from './storage/client'
+import { desktopReader, workspaceAccess, type Access } from './workspace-access'
+
+export type ChatKnowledgeRoom = {
+  current: () => boolean
+  hasGrant: (domain: Domain) => boolean
+  close: () => void
+  dispatch: (
+    req: KnowledgeRequest,
+    a: Access,
+    ctx?: RpcContext,
+    sessionReadOnly?: boolean
+  ) => Promise<unknown>
+}
+
+export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
+  state: typeof mainProcessState
+  storage: StorageClient
+  current: () => boolean
+  signal: () => AbortSignal
+  rooms: Map<string, R>
+  trusted: (event: IpcMainInvokeEvent) => boolean
+  createRoom: (access: Access) => R
+}) {
+  const { state, storage, current, signal, rooms, trusted, createRoom } = deps
+  const store = createChatKnowledgeStore(storage)
+  const sourcesCache = new Map<string, boolean>()
+
+  const invalidateSources = (workspace?: string) => {
+    if (workspace) {
+      sourcesCache.delete(workspace)
+    } else {
+      sourcesCache.clear()
+    }
+  }
+
+  const checkAccess = (event?: IpcMainInvokeEvent) =>
+    !signal().aborted && current() && (!event || trusted(event))
+
+  async function hasKnowledgeSources(a: Access, liveSignal: AbortSignal): Promise<boolean> {
+    const cached = sourcesCache.get(a.workspace)
+    if (cached !== undefined) {
+      return cached
+    }
+    let has = false
+    try {
+      const { body } = await storage.read(
+        { family: 'sources', scope: a.scope },
+        () => !liveSignal.aborted && a.current()
+      )
+      if (body) {
+        const parsed: unknown = JSON.parse(body.toString())
+        const mounts = Array.isArray(parsed)
+          ? parsed
+          : parsed &&
+              typeof parsed === 'object' &&
+              'mounts' in parsed &&
+              Array.isArray(parsed.mounts)
+            ? parsed.mounts
+            : []
+        if (mounts.length > 0) {
+          has = true
+        }
+      }
+    } catch {
+      /* ignore missing/unreadable sources */
+    }
+    if (!has && workspaceKnowledgeClient()) {
+      try {
+        has = await desktopReader(a, liveSignal)('world', async (context) => {
+          const { revisions } = await authorized(
+            context,
+            { scope: context.scope, purpose: 'editor' },
+            context.signal
+          )
+          return revisions.some((row) => row.available && row.current)
+        })
+      } catch {
+        has = false
+      }
+    }
+    sourcesCache.set(a.workspace, has)
+    return has
+  }
+
+  const unregisterPort = registerChatKnowledgeSettingsPort({
+    isEnabled: (workspaceId, sessionId) =>
+      store.isEnabled(workspaceId, sessionId, () => checkAccess()),
+    hasKnowledgeContent: async (workspaceId) => {
+      try {
+        const liveSignal = signal()
+        const a = await workspaceAccess(state, `id:${workspaceId}`, () => checkAccess())
+        return await hasKnowledgeSources(a, liveSignal)
+      } catch {
+        return false
+      }
+    }
+  })
+
+  const uncommit = onKnowledgeCommit((scope) => {
+    invalidateSources(scope.workspace)
+  })
+
+  ipcMain.handle('loupist:chatKnowledge', async (event, input) => {
+    const request = chatKnowledgeControl.parse(input)
+    const liveSignal = signal()
+    const a = await workspaceAccess(state, request.selector, () => checkAccess(event))
+    let result
+    if (request.action === 'get') {
+      result = await store.getState(a.workspace, request.sessionId, a.current)
+    } else if (request.action === 'setWorkspaceDefault') {
+      result = await store.setWorkspaceDefault(
+        a.workspace,
+        request.enabled,
+        request.sessionId,
+        a.current
+      )
+      notify({ workspace: a.workspace, domain: 'knowledge', chatKnowledge: true })
+    } else {
+      result = await store.setSessionOverride(
+        a.workspace,
+        request.sessionId,
+        request.enabled,
+        a.current
+      )
+      notify({ workspace: a.workspace, domain: 'knowledge', chatKnowledge: true })
+    }
+    return {
+      ...result,
+      hasSources: await hasKnowledgeSources(a, liveSignal)
+    }
+  })
+
+  async function dispatchRpc(req: KnowledgeRequest, ctx: RpcContext): Promise<unknown> {
+    const a = await workspaceAccess(state, req.selector, () => checkAccess(), ctx)
+    let target = rooms.get(a.scope)
+    if (target && !target.current()) {
+      target.close()
+      rooms.delete(a.scope)
+      target = undefined
+    }
+    const enabled = a.session
+      ? await store.isEnabled(a.workspace, a.session, () => checkAccess())
+      : true
+    const decision = decideKnowledgeRpcAccess({
+      isDesktop: false,
+      hasWorkspaceGrant: target?.hasGrant('knowledge') ?? false,
+      sessionId: a.session,
+      sessionLive: a.sessionLive(),
+      sessionKnowledgeEnabled: enabled,
+      request: req
+    })
+    if (!decision.allowed) {
+      throw new Error(decision.error)
+    }
+    if (!target) {
+      const roomAccess = await workspaceAccess(state, req.selector, () => checkAccess())
+      target = rooms.get(roomAccess.scope)
+      if (target && !target.current()) {
+        target.close()
+        rooms.delete(roomAccess.scope)
+        target = undefined
+      }
+      if (!target) {
+        target = createRoom(roomAccess)
+        rooms.set(roomAccess.scope, target)
+      }
+    }
+    return target.dispatch(req, a, ctx, decision.mode === 'session-read-only')
+  }
+
+  return {
+    isEnabledCached: (workspaceId: string, sessionId?: string) =>
+      store.isEnabledCached(workspaceId, sessionId),
+    dispatchRpc,
+    invalidateSources,
+    dispose: () => {
+      uncommit()
+      unregisterPort()
+      sourcesCache.clear()
+      store.invalidate()
+      ipcMain.removeHandler('loupist:chatKnowledge')
+    }
+  }
+}

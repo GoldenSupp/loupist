@@ -22,6 +22,17 @@ export type Notice = {
   requestId?: string
   revoked?: boolean
   lensAlert?: boolean
+  chatKnowledge?: boolean
+}
+export type ChatKnowledgeRequest =
+  | { selector: string; action: 'get'; sessionId?: string }
+  | { selector: string; action: 'setWorkspaceDefault'; enabled: boolean; sessionId?: string }
+  | { selector: string; action: 'setSessionOverride'; sessionId: string; enabled: boolean | null }
+export type ChatKnowledgeState = {
+  workspaceDefault: boolean
+  sessionOverride: boolean | null
+  effective: boolean
+  hasSources: boolean
 }
 export type Control = {
   selector: string
@@ -77,5 +88,6 @@ export type WorkspaceApi = {
   ): Promise<NotePage | { status: string }>
   knowledge(request: KnowledgeRequest): Promise<unknown>
   control(request: Control): Promise<Access>
+  chatKnowledge?(request: ChatKnowledgeRequest): Promise<ChatKnowledgeState>
   subscribe(listener: (notice: Notice) => void): () => void
 }

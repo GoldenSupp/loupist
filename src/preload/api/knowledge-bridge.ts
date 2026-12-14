@@ -13,6 +13,7 @@ export const workspaceApi: WorkspaceApi = {
     }),
   knowledge: (input) => ipcRenderer.invoke('loupist:knowledge', input),
   control: (input) => ipcRenderer.invoke('loupist:control', input),
+  chatKnowledge: (input) => ipcRenderer.invoke('loupist:chatKnowledge', input),
   subscribe(listener) {
     const notify = (_event: Electron.IpcRendererEvent, notice: Notice) => listener(notice)
     ipcRenderer.on('loupist:changed', notify)

@@ -13,6 +13,8 @@ import type {
   SessionOptionsSurface
 } from '../../../../../../shared/native-chat/input/native-chat-session-options'
 import { NativeChatComposerPlanChip, useNativeChatPlanMode } from './NativeChatComposerPlanChip'
+import { NativeChatComposerKnowledgeChip } from './NativeChatComposerKnowledgeChip'
+import type { NativeChatKnowledgeToggleControl } from './use-native-chat-knowledge-toggle'
 import {
   NativeChatComposerToolbar,
   type NativeChatComposerControl
@@ -66,6 +68,7 @@ export type NativeChatComposerActionsProps = {
   sessionOptionsSnapshot: SessionOptionDescriptor[]
   sessionOptionsPickerRequest?: NativeChatOptionPickerRequest | null
   harnessSwitch?: NativeChatHarnessSwitchControl | null
+  knowledgeControl?: NativeChatKnowledgeToggleControl | null
   focusComposer?: () => void
   /** Present while the composer is in goal mode; the chip calls it to leave. */
   onExitGoalMode?: () => void
@@ -106,6 +109,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
   sessionOptionsSnapshot,
   sessionOptionsPickerRequest,
   harnessSwitch,
+  knowledgeControl,
   onExitGoalMode,
   contextUsage,
   focusComposer,
@@ -244,6 +248,27 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
         />
       )
     },
+    ...(knowledgeControl
+      ? [
+          {
+            id: 'knowledge',
+            priority: 4,
+            content: (
+              <NativeChatComposerKnowledgeChip
+                control={knowledgeControl}
+                focusComposer={focusComposer}
+              />
+            ),
+            overflow: (close: () => void) => (
+              <NativeChatComposerKnowledgeChip
+                control={knowledgeControl}
+                onToggle={close}
+                focusComposer={focusComposer}
+              />
+            )
+          }
+        ]
+      : []),
     ...(mode
       ? [
           {
