@@ -66,6 +66,22 @@ function runForceAtlas2Layout(
   nodes: readonly WorldLayoutNodeInput[],
   edges: WorldLayoutRequest['edges']
 ): WorldLayoutPositions {
+  // ForceAtlas2 scatters disconnected communities far beyond a readable fit.
+  if (nodes.every((n) => n.kind === 'supernode') && edges.length * 2 < nodes.length) {
+    const connected = new Set(edges.flatMap(({ from, to }) => [from, to]))
+    const ordered = [...nodes].sort(
+      (a, b) => Number(connected.has(b.id)) - Number(connected.has(a.id))
+    )
+    const cols = Math.max(1, Math.round(Math.sqrt(nodes.length * 0.8)))
+    const width = Math.max(...nodes.map((n) => n.width)) + 36
+    const height = Math.max(...nodes.map((n) => n.height)) + 24
+    return Object.fromEntries(
+      ordered.map((node, i) => [
+        node.id,
+        { x: (i % cols) * width, y: Math.floor(i / cols) * height }
+      ])
+    )
+  }
   const seeded = computePresetLayout(nodes, edges, 'forceatlas2')
   const graph = new Graph({ multi: true, type: 'directed', allowSelfLoops: false })
   const nodeById = new Map<string, WorldLayoutNodeInput>()

@@ -213,16 +213,18 @@ export function WorldCanvas({
       )}
       onKeyDown={handleKeyDown}
       data-world-canvas-container="true"
-      className="relative h-[440px] w-full min-w-0 overflow-hidden rounded-lg border border-border bg-background outline-none focus-visible:ring-2 focus-visible:ring-ring @lg:h-[520px]"
+      className="relative h-[440px] max-h-[65vh] w-full min-w-0 overflow-hidden rounded-lg border border-border bg-background outline-none focus-visible:ring-2 focus-visible:ring-ring @lg:h-[520px]"
     >
       <canvas
         ref={canvasRef}
         width={Math.round(viewport.width * viewport.dpr)}
         height={Math.round(viewport.height * viewport.dpr)}
         className={
-          hovered
-            ? 'block size-full cursor-pointer'
-            : 'block size-full cursor-grab active:cursor-grabbing'
+          !page.nodes.length
+            ? 'invisible size-full'
+            : hovered
+              ? 'block size-full cursor-pointer'
+              : 'block size-full cursor-grab active:cursor-grabbing'
         }
         onPointerDown={(event) => {
           if (event.button !== 0) {

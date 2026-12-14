@@ -122,9 +122,8 @@ export function useWorldCanvasController(args: {
       return
     }
     const syncMetrics = () => {
-      const rect = container.getBoundingClientRect()
-      const width = Math.max(320, Math.round(rect.width))
-      const height = Math.max(320, Math.round(rect.height))
+      const width = Math.max(1, container.clientWidth)
+      const height = Math.max(1, container.clientHeight)
       const dpr = Math.min(2, window.devicePixelRatio || 1)
       setViewport({ width, height, dpr })
       setTheme(readWorldCanvasTheme(container))

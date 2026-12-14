@@ -378,7 +378,13 @@ impl WorldCsr {
                     neighbors.insert(&self.entities[target].id);
                     relations.insert(&a.fact.relation);
                 } else if let Some(obs) = &a.fact.observation {
-                    metrics.entry(dimensions(obs, true)?).or_insert(i);
+                    let class = a
+                        .fact
+                        .citation
+                        .cell
+                        .as_ref()
+                        .and_then(|cell| cell["shareClass"].as_str());
+                    metrics.entry((dimensions(obs, true)?, class)).or_insert(i);
                 }
             }
             Ok((neighbors, relations, metrics))

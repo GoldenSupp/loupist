@@ -176,7 +176,15 @@ function InspectorDetail({
 
         <div className="flex flex-wrap items-center gap-1.5 pt-1">
           {viewModel.authorityRanks.map((rank) => (
-            <Badge key={rank} variant={authorityBadgeVariant(rank)}>
+            <Badge
+              key={rank}
+              variant={authorityBadgeVariant(rank)}
+              title={
+                rank === viewModel.highestRank
+                  ? t('investment.worldCanvas.authorityHeading', 'Highest source authority')
+                  : undefined
+              }
+            >
               {formatAuthorityLabel(rank, t)}
             </Badge>
           ))}

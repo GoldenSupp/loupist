@@ -1,10 +1,10 @@
 import type { Translate } from '@/i18n/use-translate'
+import { fence, restricted } from '../../../../../shared/loupist/world-disclosure'
 import type { WorldHit } from '../../../../../shared/loupist/world-query'
 import {
   formatAuthorityLabel,
   formatObservationAmount,
-  formatObservationPeriod,
-  type AuthorityRank
+  formatObservationPeriod
 } from './world-authority'
 
 export type ContestedWitnessGroup = {
@@ -74,44 +74,60 @@ export function buildContestedGroups(hits: readonly WorldHit[]): {
   return { contestedGroups, contestedStatements }
 }
 
-/** Builds a bounded citation and discrepancy brief suitable for the unsent workspace chat draft. */
+// Only a hit carries its own disclosure policy. Projected labels may mix origins.
+function draftCitation(hit: WorldHit, t: Translate): string {
+  if (restricted(hit.originTaintJson)) {
+    return hit.revisionId
+  }
+  const obs = hit.observation
+  const value = obs
+    ? [
+        obs.measurement.metric,
+        formatObservationPeriod(obs.measurement.startUs, obs.measurement.endUs),
+        formatObservationAmount(obs)
+      ].join(' ')
+    : ''
+  const statement = [hit.from, hit.relation, hit.to].join(' ')
+  const summary = [statement, value, hit.excerpt === statement ? '' : hit.excerpt.slice(0, 140)]
+    .join(' ')
+    .replace(/\s+/gu, ' ')
+    .trim()
+    .slice(0, 240)
+  if (fence(summary).length > 400) {
+    return hit.revisionId
+  }
+  return `[${hit.revisionId} · ${formatAuthorityLabel(hit.authorityRank, t)}] ${summary}`
+}
+
 export function buildAskAgentDraft(args: {
-  title: string
-  subtitle: string
-  highestRank: AuthorityRank
+  citations: readonly WorldHit['citation'][]
   contestedGroups: readonly ContestedWitnessGroup[]
+  contestedStatements: readonly WorldHit[]
   evidenceHits: readonly WorldHit[]
   t: Translate
 }): string {
   const { t } = args
-  const lines: string[] = [
-    `${args.title}${args.subtitle ? ` (${args.subtitle})` : ''}`,
-    `${t('investment.worldCanvas.authorityHeading', 'Highest source authority')}: ${formatAuthorityLabel(args.highestRank, t)}`
-  ]
+  const contested = t('investment.worldCanvas.contestedLabel', 'Contested')
+  const lines: string[] = []
   for (const group of args.contestedGroups.slice(0, 2)) {
-    const sides = group.witnesses
-      .slice(0, 3)
-      .map((w) =>
-        w.observation
-          ? `${formatObservationAmount(w.observation)} (${formatAuthorityLabel(w.authorityRank, t)})`
-          : w.excerpt.slice(0, 80)
-      )
-      .join(' vs ')
-    lines.push(
-      `${t('investment.worldCanvas.contestedLabel', 'Contested')} · ${group.metricLabel} (${group.periodLabel}): ${sides}`
-    )
+    lines.push(contested, ...group.witnesses.slice(0, 3).map((hit) => draftCitation(hit, t)))
+  }
+  for (const hit of args.contestedStatements.slice(0, 2)) {
+    lines.push(contested, draftCitation(hit, t))
   }
   for (const hit of args.evidenceHits.slice(0, 3)) {
-    const valueText = hit.observation ? ` — ${formatObservationAmount(hit.observation)}` : ''
-    lines.push(
-      `- [${hit.revisionId.slice(0, 8)} · ${formatAuthorityLabel(hit.authorityRank, t)}] ${hit.from} ${hit.relation} ${hit.to}${valueText}: "${hit.excerpt.replace(/\s+/g, ' ').trim().slice(0, 140)}"`
-    )
+    lines.push(draftCitation(hit, t))
   }
-  lines.push(
-    t(
-      'investment.worldCanvas.askPromptFooter',
-      'Review the citations above, highlight any unresolved discrepancies, and summarize key investment implications.'
-    )
+  if (!lines.length) {
+    lines.push(...args.citations.map(({ revisionId }) => revisionId))
+  }
+  const prompt = t(
+    'investment.worldCanvas.askPromptFooter',
+    'Review the citations above, highlight any unresolved discrepancies, and summarize key investment implications.'
   )
-  return lines.join('\n').slice(0, 1200)
+  const budget = 1200 - prompt.length - 1
+  while (lines.length && fence(lines.join('\n')).length > budget) {
+    lines.pop()
+  }
+  return `${fence(lines.join('\n'))}\n${prompt}`
 }

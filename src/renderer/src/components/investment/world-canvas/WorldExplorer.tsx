@@ -179,6 +179,8 @@ export function WorldExplorer({
   }
 
   const resolvedPage = queries.displayPage ?? EMPTY_WORLD_PAGE
+  // Keep the keyboard target mounted during drill-down, with no prior cut visible.
+  const pending = !queries.rawPage && !queries.errorMessage
 
   return (
     <section
@@ -209,7 +211,7 @@ export function WorldExplorer({
 
       <div className="grid min-w-0 gap-3 @[54rem]:grid-cols-[minmax(0,1fr)_330px]">
         <div className="min-w-0">
-          {resolvedPage.nodes.length === 0 ? (
+          {resolvedPage.nodes.length === 0 && !pending ? (
             <div className="flex h-[320px] flex-col items-center justify-center gap-2 rounded-lg border border-border bg-card p-4 text-center text-xs">
               <p className="font-medium text-foreground">
                 {t('investment.worldCanvas.noFilterMatches', 'No matching entities or connections')}

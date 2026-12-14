@@ -67,6 +67,24 @@ export function drawWorldNodeCard(
   const padX = 12
   const innerW = size.width - padX * 2
   const topY = top + 11
+  if (input.camera.zoom < 0.85) {
+    // Keep labels legible in screen pixels when several communities share a viewport.
+    const zoom = input.camera.zoom
+    ctx.translate(left, top)
+    ctx.scale(1 / zoom, 1 / zoom)
+    ctx.font = `600 12px ${theme.fontSans}`
+    ctx.fillStyle = theme.foreground
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'middle'
+    const label = node.kind === 'supernode' ? `${title} · ${node.memberCount}` : title
+    ctx.fillText(
+      truncateCanvasText(ctx, label, size.width * zoom - 16),
+      8,
+      (size.height * zoom) / 2
+    )
+    ctx.restore()
+    return
+  }
   if (node.kind === 'supernode') {
     drawSupernodeCardBody(ctx, node, title, left + padX, topY, innerW, contested, lod, input)
   } else {

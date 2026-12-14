@@ -80,17 +80,10 @@ function hitMatchesNode(
 }
 
 function hitMatchesEdge(hit: WorldHit, edge: WorldEdge): boolean {
-  if (edge.citations.some((citation) => citation.revisionId === hit.revisionId)) {
-    return true
-  }
   if (edge.kind === 'relation') {
-    return (
-      hit.relation === edge.label &&
-      ((hit.fromId === edge.from && hit.toId === edge.to) ||
-        (hit.fromId === edge.to && hit.toId === edge.from))
-    )
+    return hit.revisionId === edge.id && hit.fromId === edge.from && hit.toId === edge.to
   }
-  return false
+  return edge.citations.some((citation) => citation.revisionId === hit.revisionId)
 }
 
 function collectPeerCandidates(
@@ -190,10 +183,9 @@ export function buildWorldInspectorModel(args: {
       chartSymbol: resolveChartSymbolForNode(node, allHits, watchedAssets, locale),
       peers: collectPeerCandidates(node, page, displayLabels),
       askAgentDraft: buildAskAgentDraft({
-        title,
-        subtitle,
-        highestRank,
+        citations: node.citations,
         contestedGroups,
+        contestedStatements,
         evidenceHits,
         t
       })
@@ -226,10 +218,9 @@ export function buildWorldInspectorModel(args: {
     chartSymbol: null,
     peers: [],
     askAgentDraft: buildAskAgentDraft({
-      title: edge.label,
-      subtitle,
-      highestRank,
+      citations: edge.citations,
       contestedGroups,
+      contestedStatements,
       evidenceHits,
       t
     })
