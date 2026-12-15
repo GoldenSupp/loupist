@@ -60,6 +60,7 @@ export function transact(
   if (req.action === 'list') {
     const result: PortfolioSnapshot = {
       books: state.books(req.book),
+      superseded: state.superseded.filter((p) => !req.book || p.frame.book === req.book),
       pending: state.pending.filter((p) => !req.book || p.frame.book === req.book),
       cursor: version,
       receipt: old?.receipt
@@ -119,7 +120,7 @@ export function transact(
         book: name,
         stream: 'undo',
         seq: prior.revision,
-        observedUs: Math.max(Date.now() * 1000, prior.observedUs),
+        observedUs: previous.observedUs,
         complete: true,
         baseRevision: prior.revision,
         holdings: previous.positions
@@ -145,7 +146,7 @@ export function transact(
     const last = state.latest(name, frame.stream)
     if (
       (last !== undefined && frame.seq <= last) ||
-      frame.observedUs < prior.observedUs ||
+      (frame.kind === 'delta' && frame.observedUs < prior.observedUs) ||
       (frame.kind === 'delta' &&
         (prior.stale || prior.stream !== frame.stream || prior.seq + 1 !== frame.seq))
     ) {
@@ -177,7 +178,11 @@ export function transact(
       digest(preview(prior, frame).after) === digest(draft.after),
     'stale'
   )
+  if (!draft.undo) {
+    portfolioFrame.parse(frame)
+  }
   const book: Book = {
+    committedUs: Date.now() * 1000,
     book: name,
     positions: draft.after,
     observedUs: frame.observedUs,

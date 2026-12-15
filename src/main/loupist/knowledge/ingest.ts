@@ -1,3 +1,4 @@
+import type { ChartState } from '../../../shared/chart'
 import { priceImport } from './price-import'
 import { createHash, randomUUID } from 'node:crypto'
 import type {
@@ -12,6 +13,7 @@ import { requireThat } from '../../aie/contract'
 import type { StorageClient } from '../storage/client'
 
 type Staged = {
+  requestId: string
   ticket: ImportTicket
   input: StructuredInput
   expires: number
@@ -23,9 +25,23 @@ type Action = Extract<
   KnowledgeRequest,
   { action: 'ingest' | 'previewImport' | 'discardImport' | 'approveImport' }
 >
-export function importQueue(storage: StorageClient, chartScope: string, notify: () => void) {
+export function importQueue(
+  storage: StorageClient,
+  chartScope: string,
+  notify: () => void,
+  chartChanged?: (state: ChartState) => void
+) {
+  const completed = new Map<
+    string,
+    { ticket: ImportTicket; expires: number; status: 'committed' | 'discarded' }
+  >()
   const staged = new Map<string, Staged>()
   const list = () => {
+    for (const [key, value] of completed) {
+      if (value.expires <= Date.now()) {
+        completed.delete(key)
+      }
+    }
     for (const [key, item] of staged) {
       if (item.expires <= Date.now() && !item.busy) {
         staged.delete(key)
@@ -46,10 +62,25 @@ export function importQueue(storage: StorageClient, chartScope: string, notify: 
       requireThat(!connector || desktop, 'desktop_required')
       const input = connector ? { raw, connector, rank: await rank(connector) } : { raw }
       const digest = createHash('sha256').update(raw).digest('hex')
-      requireThat(current() && staged.size < 8, 'queue_unavailable')
+      requireThat(current(), 'denied')
+      const existing =
+        Array.from(staged.values()).find((row) => row.requestId === request.requestId) ??
+        completed.get(request.requestId)
+      if (existing) {
+        requireThat(
+          existing.ticket.digest === digest && existing.ticket.connector === connector,
+          'request_conflict'
+        )
+        return {
+          status: 'status' in existing ? existing.status : 'approval_required',
+          proposalId: existing.ticket.id,
+          digest
+        }
+      }
+      requireThat(staged.size < 8 && completed.size < 1024, 'queue_unavailable')
       const id = randomUUID()
       const ticket = { id, digest, connector, bytes: Buffer.byteLength(raw) }
-      staged.set(id, { ticket, input, expires: Date.now() + 900000 })
+      staged.set(id, { requestId: request.requestId, ticket, input, expires: Date.now() + 900000 })
       notify()
       return { status: 'approval_required', proposalId: id, digest }
     }
@@ -57,6 +88,11 @@ export function importQueue(storage: StorageClient, chartScope: string, notify: 
     const item = staged.get(request.ref)
     requireThat(item && !item.busy, 'stale')
     if (request.action === 'discardImport') {
+      completed.set(item.requestId, {
+        ticket: item.ticket,
+        status: 'discarded',
+        expires: Date.now() + 900000
+      })
       staged.delete(request.ref)
       notify()
       return { status: 'discarded' }
@@ -94,8 +130,12 @@ export function importQueue(storage: StorageClient, chartScope: string, notify: 
             source: `Import ${ticket.digest}`
           }
         })
-        await storage.chart(chartScope, payload, 'user', current)
+        const { state } = await storage.chart(chartScope, payload, 'user', current)
+        if (state) {
+          chartChanged?.(state)
+        }
       }
+      completed.set(item.requestId, { ticket, status: 'committed', expires: Date.now() + 900000 })
       staged.delete(ticket.id)
       notify()
       return { status: 'committed' }

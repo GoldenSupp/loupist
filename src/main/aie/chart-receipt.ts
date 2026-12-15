@@ -5,6 +5,8 @@ export function chartReceipt({ objects, state }: ChartResult, command: ChartComm
   if (!state) {
     return { objects }
   }
+  const cited =
+    (command.action === 'read-selection' || command.action === 'open') && command.revision
   const {
     objectRef,
     cursor,
@@ -17,7 +19,10 @@ export function chartReceipt({ objects, state }: ChartResult, command: ChartComm
     drawings,
     selection,
     bars
-  } = state
+  } =
+    cited && state.selection
+      ? { ...state.selection, selection: state.selection, feed: undefined }
+      : state
   const summary: Omit<ChartView, 'bars' | 'events' | 'drawings'> = {
     objectRef,
     cursor,
@@ -33,6 +38,8 @@ export function chartReceipt({ objects, state }: ChartResult, command: ChartComm
     count: bars.length,
     last: bars.at(-1),
     selectionId: selection?.id,
-    ...(command.action === 'read-selection' ? { selection, drawings, events: state.events } : {})
+    ...(command.action === 'read-selection'
+      ? { selection, drawings, events: cited ? selection?.events : state.events }
+      : {})
   }
 }

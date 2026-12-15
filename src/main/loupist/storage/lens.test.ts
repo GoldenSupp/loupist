@@ -1,3 +1,6 @@
+import { builtin } from '../knowledge/builtin'
+import { knowledgeHub } from '../knowledge/hub'
+import { KnowledgeParams } from '../../../shared/rpc-contract/loupist-params'
 import { createRequire } from 'node:module'
 import { createHash } from 'node:crypto'
 import Database from '../../sqlite/sync-database'
@@ -264,3 +267,174 @@ it.skipIf(!binary)(
     }
   }
 )
+
+const selector = 'id:folder:synthetic'
+const auth = { signal: new AbortController().signal }
+const notify = () => {}
+it('reviews and commits price CSV and JSON with no World store', async () => {
+  const directory = await mkdtemp(join(root, 'prices-'))
+  const storage = open(directory)
+  const published: string[] = []
+  const hub = knowledgeHub(storage, scope, scope, notify, scope, (notice) =>
+    published.push(notice.objectRef.id)
+  )
+  const run = (action: string, params: object) =>
+    hub.run(
+      KnowledgeParams.parse({ selector, requestId: randomUUID(), action, ...params }),
+      live,
+      auth.signal,
+      {
+        world: async () => 'setup-required',
+        process: async () => {
+          throw new Error('World unavailable')
+        },
+        list: async () => [],
+        pick: async () => undefined,
+        setup: async () => {},
+        builtin: async () => {}
+      }
+    )
+  try {
+    for (const input of [
+      'symbol,date,close\nABC,2025-01-01,42',
+      '[{"symbol":"ABC","date":"2025-01-01","last":42}]'
+    ]) {
+      const requestId = randomUUID()
+      const ticket = await run('ingest', { input, requestId })
+      for (let retry = 0; retry < 9; retry++) {
+        expect(await run('ingest', { input, requestId })).toEqual(ticket)
+      }
+      await expect(run('ingest', { input: 'other', requestId })).rejects.toThrow('request_conflict')
+      expect(published.length).toBe(input.startsWith('[') ? 1 : 0)
+      if (!ticket || typeof ticket !== 'object' || !('proposalId' in ticket)) {
+        throw new Error('no ticket')
+      }
+      const ref = ticket.proposalId
+      const preview = await run('previewImport', { ref })
+      expect(preview).toMatchObject({
+        batch: {
+          chart: { symbol: 'ABC', tf: '1D', bars: [{ timestamp: 1735689600000, close: 42 }] }
+        }
+      })
+      if (!preview || typeof preview !== 'object' || !('review' in preview)) {
+        throw new Error('no preview')
+      }
+      await expect(run('approveImport', { ref, review: preview.review })).resolves.toEqual({
+        status: 'committed'
+      })
+      const saved = await storage.chart(
+        scope,
+        { selector, objectId: `ABC · ${ref}`, command: { action: 'open' } },
+        'user',
+        live
+      )
+      expect(published.at(-1)).toBe(`ABC · ${ref}`)
+      expect(await run('ingest', { input, requestId })).toMatchObject({
+        status: 'committed',
+        proposalId: ref
+      })
+      expect(saved.state?.bars).toMatchObject([{ timestamp: 1735689600000, close: 42 }])
+    }
+  } finally {
+    await retireStorage(directory)
+  }
+})
+
+it('rejects a cancelled discard before writing the research queue', async () => {
+  const directory = await mkdtemp(join(root, 'discard-'))
+  try {
+    const storage = open(directory)
+    const row = { family: 'research' as const, scope }
+    const ref = randomUUID()
+    const raw = Buffer.from(
+      JSON.stringify([{ id: ref, request: { action: 'world' }, expires: Number.MAX_SAFE_INTEGER }])
+    )
+    await storage.write(row, 0, raw, live)
+    const stop = new AbortController()
+    const service = builtin(storage, scope, live, stop.signal, notify)
+    const result = service.run(
+      async () => {
+        throw new Error('unexpected reader')
+      },
+      { selector, requestId: randomUUID(), action: 'world', verb: 'discard', ref }
+    )
+    stop.abort()
+    await expect(result).rejects.toThrow('denied')
+    expect((await storage.read(row, live)).body).toEqual(raw)
+  } finally {
+    await retireStorage(directory)
+  }
+})
+
+it('keeps a disconnected mount denied across a failed settings write, rank conflict and restart', async () => {
+  const directory = await mkdtemp(join(root, 'disconnect-'))
+  const folder = await mkdtemp(join(root, 'folder-'))
+  const storage = open(directory)
+  const record = { family: 'sources' as const, scope }
+  const ports = {
+    world: async () => 'ready' as const,
+    list: async () => [],
+    process: async () => {
+      throw new Error('unexpected')
+    },
+    pick: async () => folder,
+    builtin: async () => {},
+    setup: async () => {}
+  }
+  const request = (action: string, params: object = {}) =>
+    KnowledgeParams.parse({ selector, requestId: randomUUID(), action, ...params })
+  try {
+    const hub = knowledgeHub(storage, scope, selector, notify, scope)
+    const result = await hub.run(
+      request('connect', { preset: 'markdown' }),
+      live,
+      auth.signal,
+      ports
+    )
+    if (!result || typeof result !== 'object' || !('sourceId' in result)) {
+      throw new Error('missing mount')
+    }
+    const disconnect = request('disconnect', { source: result.sourceId })
+    await rm(folder, { recursive: true })
+    const write = storage.write.bind(storage)
+    storage.write = async (row, ...args) => {
+      if (row.family === 'sources') {
+        throw new Error('unavailable')
+      }
+      return write(row, ...args)
+    }
+    await expect(hub.run(disconnect, live, auth.signal, ports)).rejects.toThrow('unavailable')
+    await retireStorage(directory)
+    const restarted = open(directory)
+    const fresh = knowledgeHub(restarted, scope, selector, notify, scope)
+    expect(await fresh.run(request('sources'), live, auth.signal, ports)).toMatchObject({
+      sources: [
+        { id: 'builtin', capabilities: ['browse', 'read', 'search', 'cite', 'world', 'lens'] }
+      ]
+    })
+    const commit = restarted.write.bind(restarted)
+    let competing = true
+    restarted.write = async (row, ...args) => {
+      if (row.family === 'sources' && competing) {
+        competing = false
+        const { version, body } = await restarted.read(record, live)
+        await commit(
+          record,
+          version,
+          Buffer.from(JSON.stringify({ ...JSON.parse(body!.toString()), ranks: { sample: 40 } })),
+          live
+        )
+      }
+      return commit(row, ...args)
+    }
+    expect(await fresh.run(disconnect, live, auth.signal, ports)).toEqual({
+      status: 'disconnected'
+    })
+    expect(JSON.parse((await restarted.read(record, live)).body!.toString())).toEqual({
+      mounts: [],
+      ranks: { sample: 40 }
+    })
+  } finally {
+    await retireStorage(directory)
+  }
+})

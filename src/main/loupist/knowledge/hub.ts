@@ -1,3 +1,4 @@
+import type { ChartNotice } from '../../../shared/chart'
 import type { ConnectorRank, ImportPreview, StructuredInput } from '../../../shared/loupist/import'
 import type { WorldStorageState } from '../../../shared/world-processing'
 import { importQueue } from './ingest'
@@ -7,6 +8,7 @@ import { isReadOnlyKnowledgeRequest } from '../context/knowledge-access-policy'
 import type { StorageClient } from '../storage/client'
 import type { KnowledgeRequest } from '../../../shared/rpc-contract/loupist-params'
 import type { McpServer } from '../../../shared/mcp-servers/mcp-servers'
+import { disconnectSource } from './disconnect'
 import { sources } from './sources'
 import { mount, markdown, type Mount } from './markdown'
 
@@ -15,10 +17,14 @@ export function knowledgeHub(
   scope: string,
   workspace: string,
   notify: () => void,
-  chartScope: string
+  chartScope: string,
+  publish?: (notice: ChartNotice) => void
 ) {
-  const imports = importQueue(storage, chartScope, notify)
+  const imports = importQueue(storage, chartScope, notify, ({ cursor, objectRef }) =>
+    publish?.({ workspace, cursor, objectRef, reveal: {} })
+  )
   const record = { family: 'sources' as const, scope }
+  const denials = { family: 'source_revocations' as const, scope }
   const revoked = new Set<string>()
   const pending = new Map<string, Set<AbortController>>()
   const revoke = (id: string) => {
@@ -49,6 +55,13 @@ export function knowledgeHub(
       : []
     const { mounts: all, ranks }: { mounts: Mount[]; ranks: Record<string, ConnectorRank> } =
       Array.isArray(data) ? { mounts: data, ranks: {} } : data
+    if (all.length) {
+      const prior = await storage.read(denials, current)
+      const ids: string[] = prior.body ? JSON.parse(prior.body.toString()) : []
+      for (const id of ids) {
+        revoked.add(id)
+      }
+    }
     const mounts = all.filter((m) => !revoked.has(m.id))
     const check = () => requireThat(current() && !signal.aborted, 'denied')
     check()
@@ -106,14 +119,29 @@ export function knowledgeHub(
           source.kind === 'mcp'
             ? {
                 ...source,
+                capabilities: ['native_mcp_required'],
+                desktopOnly: ['setRank'],
                 name: ports.pick ? source.name : source.id,
                 rank: ranks[source.id] ?? 30
               }
             : source.kind === 'builtin'
-              ? { ...source, status: world }
-              : source
+              ? {
+                  ...source,
+                  status: world,
+                  capabilities: ['browse', 'read', 'search', 'cite', 'world', 'lens']
+                }
+              : {
+                  ...source,
+                  capabilities: ['browse', 'read', 'search', 'cite'],
+                  desktopOnly: ['disconnect']
+                }
         ),
-        ...(ports.pick ? { imports: imports.list() } : {}),
+        ...(ports.pick
+          ? {
+              imports: imports.list(),
+              pendingDisconnects: all.filter((m) => revoked.has(m.id)).map((m) => m.id)
+            }
+          : {}),
         world,
         native: world === 'ready' || world === 'empty'
       }
@@ -162,12 +190,15 @@ export function knowledgeHub(
     if (request.source.startsWith('mcp:')) {
       return { status: 'native_mcp_required', sourceId: request.source }
     }
-    const selected = mounts.find((m) => m.id === request.source)
+    const selected = (request.action === 'disconnect' ? all : mounts).find(
+      (m) => m.id === request.source
+    )
     requireThat(selected, 'unknown_source')
     if (request.action === 'disconnect') {
       requireThat(ports.pick, 'desktop_required')
       revoke(selected.id)
-      await save(mounts)
+      await disconnectSource(storage, scope, selected.id, current, signal)
+      notify()
       return { status: 'disconnected' }
     }
     const abort = new AbortController()

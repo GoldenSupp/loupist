@@ -32,8 +32,8 @@ export async function confirmWorld(
           ? `저장하고 ${destination}에 포함`
           : `Save and include in ${destination}`
         : ko
-          ? '비공개 초안 저장'
-          : 'Save private draft'
+          ? '초안 저장'
+          : 'Save draft'
   const owner =
     scope.kind === 'project' ? (ko ? '프로젝트' : 'Project') : ko ? '독립 봇' : 'Standalone bot'
   const revision = edit.op === 'remove' ? edit.revisionId : edit.previousRevisionId
@@ -87,9 +87,16 @@ export async function confirmWorld(
     : []
   const proposal = trace && edit.op === 'save' ? describeProposal(trace, edit) : undefined
   const detail = [
-    `${owner} ${JSON.stringify(identity.principal.projectId)}`,
-    `${ko ? '프로필' : 'Profile'} ${JSON.stringify(profileId)} · ${ko ? '대화' : 'Chat'} ${JSON.stringify(scope.sessionId)}`,
+    `${owner} ${JSON.stringify(context.projectName ?? identity.principal.projectId)}`,
+    `${ko ? '프로필' : 'Profile'} ${JSON.stringify(profileId)}`,
     `${ko ? '작업 공간' : 'Workspace'} ${JSON.stringify(scope.workspace)}`,
+    ...(scope.kind === 'project'
+      ? [
+          ko
+            ? '이 프로젝트에서 권한이 있는 다른 작업 공간의 편집자도 원문과 초안, 이력을 볼 수 있습니다. 공개한 기록은 허용된 CLI와 채팅 세션에서도 읽을 수 있습니다.'
+            : 'Editors in eligible sibling workspaces can see sources, drafts and history. Authorized CLI and chat sessions can read published records.'
+        ]
+      : []),
     ...(revision ? [`${ko ? '대상 버전' : 'Target revision'} ${revision}`] : []),
     '',
     ...(proposal
@@ -121,12 +128,12 @@ export async function confirmWorld(
         : 'Keep the complete history. No other revision will take its place.'
       : edit.available && perspective
         ? ko
-          ? '원문과 버전을 이 프로필에 보관합니다. 이 대화에서 조건을 충족할 때만 관계와 근거를 표시합니다. 대체된 버전에 의존하는 관점은 다시 검토해야 합니다.'
-          : 'Keep this revision and source in this profile. Show the relationship and evidence only in this chat when the conditions match. Review dependent perspectives again after replacing a revision.'
+          ? '원문과 버전을 이 프로필에 보관합니다. 조건을 충족할 때만 관계와 근거를 표시합니다. 대체된 버전에 의존하는 관점은 다시 검토해야 합니다.'
+          : 'Keep this revision and source in this profile. Show the relationship and evidence when the conditions match. Review dependent perspectives again after replacing a revision.'
         : edit.available
           ? ko
-            ? `이 프로필에 원문과 버전을 보관합니다. 이 대화의 로컬 ${destination}에 이 버전을 표시하고 기존 버전은 제외합니다.`
-            : `Keep the source and revision in this profile. Include this revision in this chat’s local ${destination}, replacing any previously included revision of this fact.`
+            ? `이 프로필에 원문과 버전을 보관합니다. 로컬 ${destination}에 이 버전을 표시하고 기존 버전은 제외합니다.`
+            : `Keep the source and revision in this profile. Include this revision in the local ${destination}, replacing any previously included revision of this fact.`
           : ko
             ? `이 프로필에 원문과 초안을 보관합니다. 로컬 ${destination} 보기는 그대로 유지됩니다.`
             : `Keep this source and draft in this profile. Leave the current local ${destination} unchanged.`
@@ -184,7 +191,7 @@ export async function confirmExtraction(
     type: 'question',
     message: ko ? '선택한 구절을 이 모델에 보낼까요?' : 'Send the selected passage to this model?',
     detail: [
-      `${owner} ${JSON.stringify(context.identity.principal.projectId)} · ${ko ? '대화' : 'Chat'} ${JSON.stringify(context.scope.sessionId)}`,
+      `${owner} ${JSON.stringify(context.identity.principal.projectId)}`,
       `${ko ? '프로필' : 'Profile'} ${JSON.stringify(context.profileId)} · ${ko ? '작업 공간' : 'Workspace'} ${JSON.stringify(context.scope.workspace)}`,
       `${agentLabel} · ${modelLabel} (${route.provider}) · ${isolationNote}`,
       `UTF-8 [${first}, ${first + Buffer.byteLength(passage)})`,

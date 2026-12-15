@@ -4,13 +4,23 @@ import { registerChartControl } from './chart-control'
 import { profileStorage } from '../loupist/storage/client'
 import { resolveWatchOwner } from './watchlist-owner'
 import { requireThat, key } from './contract'
-import { ipcMain, type IpcMainInvokeEvent } from 'electron'
-import { watchlistScope } from './investment-storage'
-import { getTrustedUIRendererWebContents } from '../ipc/ui'
+import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { chartScope, watchlistScope } from './investment-storage'
+import { getTrustedUIRendererWindow, getTrustedUIRendererWebContents } from '../ipc/ui'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
 import { readStoreInstallationId } from '../runtime/hosts/platform-probe/host-descriptor'
 import type { mainProcessState } from '../startup/main-process-state'
 
+export function publishChart(notice: ChartNotice) {
+  const sender = getTrustedUIRendererWebContents()
+  if (sender && !sender.isDestroyed()) {
+    try {
+      sender.send('assets:chartChanged', notice)
+    } catch {
+      /* Renderer detached after commit. */
+    }
+  }
+}
 export function bindDesktopCharts(
   state: typeof mainProcessState,
   profileCurrent: () => boolean,
@@ -36,13 +46,36 @@ export function bindDesktopCharts(
       installation && profileCurrent() && attached() && binding.current(),
       'Workspace unavailable'
     )
-    const scope = key(
-      'chart',
-      watchlistScope(installation, profile, 'project', binding.owner),
-      binding.workspace
-    )
+    const project = watchlistScope(installation, profile, 'project', binding.owner)
+    const scope = chartScope(project, binding.workspace, binding.instance, binding.directory)
     const current = () => profileCurrent() && attached() && binding.current()
-    const result = await charts.chart(scope, request, author, current)
+    const legacy =
+      author === 'user' && request.command.action === 'list'
+        ? key('chart', project, binding.workspace)
+        : undefined
+    if (request.command.action === 'list' && request.command.recoverLegacy) {
+      const window = getTrustedUIRendererWindow()
+      requireThat(legacy && window && window.isFocused(), 'denied')
+      const result = await dialog.showMessageBox(window, {
+        type: 'warning',
+        buttons: ['Cancel', 'Restore charts'],
+        defaultId: 0,
+        cancelId: 0,
+        message: 'Restore charts from this path?',
+        detail: `${JSON.stringify(binding.directory)}\nThese charts may belong to an earlier workspace at this path. Move charts and citations into this workspace, skipping names already in use. Local agents with chart access can read restored data.`
+      })
+      requireThat(current(), 'denied')
+      if (!result.response) {
+        return charts.chart(
+          scope,
+          { ...request, command: { action: 'list' } },
+          author,
+          current,
+          legacy
+        )
+      }
+    }
+    const result = await charts.chart(scope, request, author, current, legacy)
     requireThat(current(), 'Workspace unavailable')
     const { command } = request
     if (result.state && command.action !== 'read-selection') {
@@ -55,7 +88,7 @@ export function bindDesktopCharts(
           ? { reveal: { sessionId: command.sessionId, revision: command.revision } }
           : {})
       }
-      getTrustedUIRendererWebContents()?.send('assets:chartChanged', notice)
+      publishChart(notice)
     }
     return result
   }

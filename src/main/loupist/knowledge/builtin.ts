@@ -38,6 +38,7 @@ export function builtin(
   const record = { family: 'research' as const, scope }
   const load = async () => {
     const { body, version } = await storage.read(record, current)
+    requireThat(current() && !signal.aborted, 'denied')
     const drafts: Draft[] = body ? JSON.parse(body.toString()) : []
     return { version, drafts: drafts.filter((d) => d.expires > Date.now()) }
   }

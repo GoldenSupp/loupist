@@ -143,6 +143,7 @@ export function AccessControls({
 }) {
   const t = useTranslate()
   const { access, busy, error, manage } = data
+  const [opened, setOpened] = useState<string>()
   return (
     <div className="space-y-2 text-xs">
       <div className="flex flex-wrap items-center gap-2">
@@ -180,6 +181,16 @@ export function AccessControls({
           </p>
         ) : null}
       </div>
+      {data.hub?.pendingDisconnects?.map((id) => (
+        <Button key={id} variant="outline" size="xs" onClick={() => void data.disconnect(id)}>
+          {t('investment.data.retryDisconnect', 'Folder blocked. Retry disconnect')}
+        </Button>
+      ))}
+      {opened === data.workspace && (
+        <p className="text-muted-foreground">
+          {t('investment.data.opened', 'Settings opened. Check Sources for a configured server.')}
+        </p>
+      )}
       {access?.pending
         .filter((item) => !!settings || item.id !== 'setup')
         .map((item) => (
@@ -225,9 +236,12 @@ export function AccessControls({
               onClick={() => {
                 if (
                   item.id === 'setup' &&
-                  !['Connect obsidian', 'Connect markdown'].includes(item.summary)
+                  item.preset &&
+                  !['obsidian', 'markdown'].includes(item.preset) &&
+                  settings
                 ) {
-                  settings?.()
+                  settings()
+                  setOpened(data.workspace)
                 }
                 void manage('accept', item.id)
               }}

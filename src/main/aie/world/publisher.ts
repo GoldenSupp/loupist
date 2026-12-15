@@ -6,7 +6,7 @@ import type { WorldContext } from '../desktop-knowledge-graph'
 import { runDesktopKnowledge } from '../../loupist/lifetime'
 import { freeze } from '../graph/publication'
 import type { KnowledgeSession, Scope } from '../knowledge-operations'
-import type { AuthorCommand } from './operation'
+import type { AuthorCommand, AuthorResult } from './operation'
 import { confirmWorld } from './consent'
 import type { Review, Trace } from './proposal'
 
@@ -49,7 +49,8 @@ export async function authorized(context: WorldContext, input: AuthorCommand, si
   }
   const value = freeze(structuredClone(input))
   const writing =
-    value.purpose === 'editor' && (!!value.initialize || !!value.edit || !!value.structured?.review)
+    value.purpose === 'editor' &&
+    (!!value.transition || !!value.initialize || !!value.edit || !!value.structured?.review)
   const current = () => {
     signal.throwIfAborted()
     check()
@@ -73,7 +74,10 @@ export async function authorized(context: WorldContext, input: AuthorCommand, si
   const bound = client.bind(() => (current() ? session : undefined), signal)
   const answer = await bound.author(value)
   requireThat(current(), 'denied')
-  if (writing && (answer.receipt || answer.preview)) {
+  if (
+    writing &&
+    (answer.receipt || answer.preview || value.initialize || typeof value.transition === 'object')
+  ) {
     for (const listener of committed) {
       listener(scope)
     }
@@ -81,20 +85,63 @@ export async function authorized(context: WorldContext, input: AuthorCommand, si
   return answer
 }
 
-export async function initializeWorld(context: WorldContext, assertFocused: () => void) {
-  await runDesktopKnowledge(() =>
-    authorized(
-      {
-        ...context,
-        check() {
-          context.check()
-          assertFocused()
-        }
-      },
-      { purpose: 'editor', scope: context.scope, initialize: true },
-      context.signal
-    )
-  )
+export async function initializeWorld(
+  context: WorldContext,
+  assertFocused: () => void,
+  confirm?: (detail: string) => Promise<boolean>
+) {
+  const checked = {
+    ...context,
+    check() {
+      context.check()
+      assertFocused()
+    }
+  }
+  await runDesktopKnowledge(async () => {
+    try {
+      await authorized(
+        checked,
+        { purpose: 'editor', scope: context.scope, initialize: true },
+        context.signal
+      )
+      return
+    } catch (error) {
+      if (!confirm || !(error instanceof Error) || error.message !== 'conflict') {
+        throw error
+      }
+    }
+    const pending: { target: WorldContext; transition: NonNullable<AuthorResult['transition']> }[] =
+      []
+    for (const view of ['lens', 'world'] as const) {
+      const scope = { ...context.scope, view }
+      const target = { ...checked, scope }
+      const { transition } = await authorized(
+        target,
+        { purpose: 'editor', scope, transition: 'inspect' },
+        context.signal
+      )
+      if (transition) {
+        pending.push({ target, transition })
+      }
+    }
+    requireThat(pending.length, 'conflict')
+    const detail = pending
+      .map(
+        ({ target, transition: t }) =>
+          `${target.scope.view} · ${t.seq} revisions · configuration ${t.configRevision} · access epoch ${t.scopeEpoch}`
+      )
+      .join('\n')
+    if (!(await confirm(detail))) {
+      return
+    }
+    for (const { target, transition } of pending) {
+      await authorized(
+        target,
+        { purpose: 'editor', scope: target.scope, transition: { review: transition.review } },
+        context.signal
+      )
+    }
+  })
 }
 
 export async function importWorld(

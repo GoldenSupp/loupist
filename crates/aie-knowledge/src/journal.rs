@@ -13,6 +13,9 @@ use serde_json::{json, Value};
 )]
 pub enum Operation {
     Manifest {},
+    Transition {
+        review: String,
+    },
     Query {
         request: Request,
         desktop: bool,
@@ -139,35 +142,56 @@ fn transact(
             },
         )
         .optional()?;
-    let (mut seq, generation) =
-        if let Some((seq, generation, scope, viewer, kind, epoch, revision)) = prior {
-            if scope != s.scope
-                || viewer != ctx.viewer_id
-                || kind != view
-                || head != (epoch, revision)
-            {
-                return Err(Error::Denied);
-            }
-            (seq, generation)
-        } else if matches!(operation, Operation::Import { .. }) {
-            db.execute(
-                "INSERT INTO world_head(destination,scope,viewer,view,epoch,config_revision)
-             VALUES(?,?,?,?,?,?)",
-                params![d, s.scope, ctx.viewer_id, view, head.0, head.1],
-            )?;
-            (0, 0)
-        } else if matches!(
-            operation,
-            Operation::Manifest {}
-                | Operation::Page {
-                    after: 0,
-                    generation: None
+    let (mut seq, generation) = if let Some((
+        seq,
+        generation,
+        scope,
+        viewer,
+        kind,
+        epoch,
+        revision,
+    )) = prior
+    {
+        if scope != s.scope
+            || viewer != ctx.viewer_id
+            || kind != view
+            || head.0 < epoch
+            || head.1 < revision
+        {
+            return Err(Error::Denied);
+        }
+        if head != (epoch, revision) {
+            let review = digest(json(&(d, generation, epoch, revision, head))?.as_bytes());
+            match operation {
+                Operation::Manifest {} => return Ok(json!({"review":review,"seq":seq})),
+                Operation::Transition { review: accepted } if accepted == review => {
+                    verify_transition(s, d, seq, epoch, live)?;
+                    db.execute("UPDATE world_head SET epoch=?,config_revision=?,generation=generation+1 WHERE destination=?",params![head.0,head.1,d])?;
+                    return Ok(json!(generation + 1));
                 }
-        ) {
-            return Ok(Value::Null);
-        } else {
-            return Err(Error::HeadConflict);
-        };
+                _ => return Err(Error::Denied),
+            }
+        }
+        (seq, generation)
+    } else if matches!(operation, Operation::Import { .. }) {
+        db.execute(
+            "INSERT INTO world_head(destination,scope,viewer,view,epoch,config_revision)
+             VALUES(?,?,?,?,?,?)",
+            params![d, s.scope, ctx.viewer_id, view, head.0, head.1],
+        )?;
+        (0, 0)
+    } else if matches!(
+        operation,
+        Operation::Manifest {}
+            | Operation::Page {
+                after: 0,
+                generation: None
+            }
+    ) {
+        return Ok(Value::Null);
+    } else {
+        return Err(Error::HeadConflict);
+    };
     match operation {
         Operation::Manifest {} => {
             let digest: String = db.query_row(
@@ -385,6 +409,48 @@ fn transact(
         params![seq, d],
     )?;
     Ok(json!(generation + 1))
+}
+
+// Rebind only original, still-enabled author routes inside the same writer transaction.
+fn verify_transition(
+    s: &Session<'_>,
+    d: &str,
+    seq: i64,
+    epoch: i64,
+    live: &impl Fn() -> bool,
+) -> Result<()> {
+    let mut stmt=s.db.prepare("SELECT r.seq,r.body,r.checksum,p.pin FROM world_revision r LEFT JOIN world_pin p USING(destination,seq) WHERE r.destination=? ORDER BY r.seq")?;
+    let mut rows = stmt.query([d])?;
+    let mut count = 0;
+    while let Some(row) = rows.next()? {
+        if !live() {
+            return Err(Error::Denied);
+        }
+        count += 1;
+        let body: String = row.get(1)?;
+        if row.get::<_, i64>(0)? != count || digest(body.as_bytes()) != row.get::<_, String>(2)? {
+            return Err(Error::Storage);
+        }
+        let change: Value = serde_json::from_str(&body).map_err(|_| Error::Storage)?;
+        let stored = row.get::<_, Option<String>>(3)?;
+        if change["edit"]["op"] == "remove" && stored.is_none() && change.get("pin").is_none() {
+            continue;
+        }
+        let pin = parse_pin(&change["pin"])?;
+        if stored != Some(json(&change["pin"])?)
+            || pin.digest != digest(field(&change["edit"], "source")?.as_bytes())
+        {
+            return Err(Error::Storage);
+        }
+        if s.epoch != epoch {
+            s.db.execute("UPDATE route_access SET scope_epoch=? WHERE scope=? AND viewer=? AND route=? AND scope_epoch=? AND epoch=1 AND generation=1 AND enabled=1",params![s.epoch,s.scope,s.ctx.viewer_id,pin.route_id,epoch])?;
+        }
+        s.verify_author_pin(&pin)?;
+    }
+    if count != seq {
+        return Err(Error::Storage);
+    }
+    Ok(())
 }
 
 fn reserve(s: &Session<'_>, d: &str, id: &str, hash: &str) -> Result<()> {

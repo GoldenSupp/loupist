@@ -9,6 +9,8 @@ import type { KnowledgeRequest, PortfolioRequest } from '../rpc-contract/loupist
 import type { PortfolioSnapshot, PortfolioReceipt } from './portfolio'
 export type Domain = 'knowledge' | 'portfolio'
 export type Source = {
+  capabilities?: string[]
+  desktopOnly?: string[]
   rank?: ConnectorRank
   id: string
   kind: string
@@ -41,6 +43,7 @@ export type Control = {
   id?: string
 }
 export type ResearchDraft = {
+  preset?: string
   id: string
   summary: string
   fact?: {
@@ -62,6 +65,7 @@ export type Access = {
 export type HubSnapshot = {
   world?: WorldStorageState
   imports?: ImportTicket[]
+  pendingDisconnects?: string[]
   sources: Source[]
   native: boolean
 }

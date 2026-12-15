@@ -32,9 +32,16 @@ export const ProgramParams = lazyZodSchema(() => {
   const id = z.uuid()
   return z.discriminatedUnion('program', [
     z.strictObject({ ...base, program: z.literal('list') }),
-    z.strictObject({ ...base, program: z.enum(['show', 'logs', 'remove']), id }),
+    z.strictObject({ ...base, program: z.enum(['show', 'logs']), id }),
+    z.strictObject({ ...base, program: z.literal('remove'), id, expectedRevision: z.uuid() }),
     z.strictObject({ ...base, program: z.literal('register'), definition: fields() }),
-    z.strictObject({ ...base, program: z.literal('edit'), id, changes: fields().partial() })
+    z.strictObject({
+      ...base,
+      program: z.literal('edit'),
+      id,
+      expectedRevision: z.uuid(),
+      changes: fields().partial()
+    })
   ])
 })
 export const DesktopProgramControl = lazyZodSchema(() =>
@@ -59,6 +66,7 @@ export type Program = Definition & {
   id: string
   revision: string
   file?: string
+  mutable?: boolean
   status: 'stopped' | 'running' | 'waiting' | 'modified' | 'error'
   next?: number
   last?: ProgramRun

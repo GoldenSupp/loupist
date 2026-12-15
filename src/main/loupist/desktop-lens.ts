@@ -75,7 +75,12 @@ export function desktopLens(
   return { run, refresh: desk.refresh, revoke }
 }
 
-type Room = { workspace: string; desk: ReturnType<typeof desktopLens> }
+type Room = {
+  workspace: string
+  worldOwner: string
+  current: () => boolean
+  desk: ReturnType<typeof desktopLens>
+}
 export function bindLens(
   service: AutomationService | null,
   rooms: ReadonlyMap<string, Room>,
@@ -88,7 +93,7 @@ export function bindLens(
   })
   const uncommit = onKnowledgeCommit((scope) => {
     for (const target of rooms.values()) {
-      if (target.workspace === scope.workspace) {
+      if (target.current() && target.worldOwner === scope.owner && scope.kind === 'project') {
         notify({ workspace: target.workspace, domain: 'knowledge' })
         void target.desk.refresh('commit')
       }

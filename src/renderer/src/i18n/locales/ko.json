@@ -22,6 +22,8 @@
       "approveWorld": "World 가져오기 승인"
     },
     "programs": {
+      "mutable": "실행 경로나 의존성이 변경될 수 있어 별도 승인이 필요합니다.",
+      "pinned": "직접 실행하는 파일이 바뀌면 승인이 필요합니다. 외부 의존성은 변경될 수 있습니다.",
       "scheduleExample": "*/5 * * * * 또는 5m",
       "commandExample": "예시 · python3",
       "argsExample": "예시 · collector.py",
@@ -488,6 +490,12 @@
     "watchCustomCurrencyPlaceholder": "예: KRW",
     "watchCustomExchangePlaceholder": "예: KOSDAQ",
     "data": {
+      "retryDisconnect": "폴더 차단됨. 연결 해제 다시 시도",
+      "restoreCharts": "이 경로의 이전 차트 검토",
+      "projectTotals": "프로젝트 전체 장부 합계",
+      "resetClock": "승인하면 장부의 관측 시각을 재설정합니다. 이력은 유지됩니다.",
+      "superseded": "버전 {{revision}} 반영으로 만료되었습니다. 최신 장부를 기준으로 다시 제안하세요.",
+      "opened": "설정을 열었습니다. 소스에서 서버 설정을 확인하세요.",
       "review": "검토 대기 중",
       "before": "현재 보유 내역",
       "after": "변경 후 보유 내역",

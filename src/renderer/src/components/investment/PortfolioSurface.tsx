@@ -8,13 +8,7 @@ import { ChatDraft, SessionChoices } from './SessionChoices'
 import { WorkspaceBooks } from './WorkspaceBooks'
 import { useWorkspaceData } from './WorkspaceData'
 
-function formatPortfolioQuantity(value: string, locale: string): string {
-  const num = Number(value)
-  if (!Number.isFinite(num)) {
-    return value
-  }
-  return new Intl.NumberFormat(locale, { maximumFractionDigits: 8 }).format(num)
-}
+import { exactTotal } from './portfolio-review'
 
 function PortfolioKpiStrip({
   positionCount,
@@ -36,7 +30,7 @@ function PortfolioKpiStrip({
         <p className="text-2xs text-muted-foreground">
           {t('investment.portfolioView.kpi.positions', 'Positions')}
         </p>
-        <p className="mt-0.5 font-mono text-base font-semibold tabular-nums text-foreground">
+        <p className="mt-0.5 break-all font-mono text-base font-semibold tabular-nums text-foreground">
           {positionCount}
         </p>
       </div>
@@ -44,7 +38,7 @@ function PortfolioKpiStrip({
         <p className="text-2xs text-muted-foreground">
           {t('investment.portfolioView.kpi.cash', 'Cash')}
         </p>
-        <p className="mt-0.5 font-mono text-base font-semibold tabular-nums text-foreground">
+        <p className="mt-0.5 break-all font-mono text-base font-semibold tabular-nums text-foreground">
           {cashTotal ? `${cashTotal} ${cashCurrency ?? ''}`.trim() : '—'}
         </p>
       </div>
@@ -52,7 +46,7 @@ function PortfolioKpiStrip({
         <p className="text-2xs text-muted-foreground">
           {t('investment.portfolioView.kpi.holdings', 'Tracked units')}
         </p>
-        <p className="mt-0.5 truncate font-mono text-base font-semibold tabular-nums text-foreground">
+        <p className="mt-0.5 break-all font-mono text-base font-semibold tabular-nums text-foreground">
           {holdingsSummary ?? '—'}
         </p>
         {pendingCount > 0 ? (
@@ -76,33 +70,33 @@ export function PortfolioSurface({ model }: { model: InvestmentModel }): React.J
   const isLocal = model.scope.host === 'local'
   const showBooks = isLocal && !!window.api?.loupist
   const data = useWorkspaceData(showBooks ? model.scope.workspace : '', 'portfolio')
-  const hasBooks = showBooks && !!(data.books?.books.length || data.books?.pending.length)
+  const hasBooks =
+    showBooks &&
+    !!(data.books?.books.length || data.books?.pending.length || data.books?.superseded?.length)
   const activePositions = data.books?.books.flatMap((book) => book.positions) ?? []
 
   const nonCashPositions = activePositions.filter((p) => !p.isCash)
   const cashPositions = activePositions.filter((p) => p.isCash)
   const primaryCash = cashPositions[0]
-  const cashSum = cashPositions.reduce((acc, row) => {
-    const val = Number(row.quantity.value)
-    return Number.isFinite(val) ? acc + val : acc
-  }, 0)
   const formattedCash =
-    cashPositions.length > 0 &&
-    cashPositions.every((p) => p.currency === primaryCash?.currency) &&
-    Number.isFinite(cashSum)
-      ? formatPortfolioQuantity(String(cashSum), locale)
+    cashPositions.length &&
+    cashPositions.every(
+      (row) => row.currency === primaryCash.currency && row.unit === primaryCash.unit
+    )
+      ? exactTotal(
+          cashPositions.map((row) => row.quantity.value),
+          locale
+        )
       : null
-
-  const holdingsUnits = new Map<string, number>()
+  const holdingsUnits = new Map<string, string[]>()
   for (const row of nonCashPositions) {
-    const numeric = Number(row.quantity.value)
-    if (Number.isFinite(numeric)) {
-      holdingsUnits.set(row.unit, (holdingsUnits.get(row.unit) ?? 0) + numeric)
-    }
+    const values = holdingsUnits.get(row.unit) ?? []
+    values.push(row.quantity.value)
+    holdingsUnits.set(row.unit, values)
   }
   const holdingsSummary =
-    [...holdingsUnits.entries()]
-      .map(([unit, sum]) => `${formatPortfolioQuantity(String(sum), locale)} ${unit}`)
+    [...holdingsUnits]
+      .map(([unit, values]) => `${exactTotal(values, locale)} ${unit}`)
       .join(' · ') || null
 
   const pendingCount = data.books?.pending.length ?? 0
@@ -142,13 +136,18 @@ export function PortfolioSurface({ model }: { model: InvestmentModel }): React.J
       />
 
       {activePositions.length > 0 ? (
-        <PortfolioKpiStrip
-          positionCount={activePositions.length}
-          cashTotal={formattedCash}
-          cashCurrency={primaryCash?.currency ?? null}
-          holdingsSummary={holdingsSummary}
-          pendingCount={pendingCount}
-        />
+        <>
+          <p className="text-xs text-muted-foreground">
+            {t('investment.data.projectTotals', 'Totals across all project books')}
+          </p>
+          <PortfolioKpiStrip
+            positionCount={activePositions.length}
+            cashTotal={formattedCash}
+            cashCurrency={primaryCash?.currency ?? null}
+            holdingsSummary={holdingsSummary}
+            pendingCount={pendingCount}
+          />
+        </>
       ) : null}
 
       {showBooks && <WorkspaceBooks data={data} />}

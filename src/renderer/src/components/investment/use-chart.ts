@@ -50,8 +50,9 @@ export function useChart(
         if (!live || !result?.state) {
           return
         }
-        accept(result.state)
-        if (result.state.cursor < observed) {
+        const latest = result.current ?? result.state
+        accept(result.current ? { ...latest, selection: result.state.selection } : result.state)
+        if (latest.cursor < observed) {
           void refresh()
         }
       } catch (e) {

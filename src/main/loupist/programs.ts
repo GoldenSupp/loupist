@@ -1,3 +1,4 @@
+import { programView } from './program-view'
 import { randomUUID } from 'node:crypto'
 import { nextTime, programClock } from './program-schedule'
 import type {
@@ -19,7 +20,11 @@ type Active = {
   child?: ReturnType<typeof launch>
 }
 
-export function localPrograms(storage: StorageClient, changed: (workspace: string) => void) {
+export function localPrograms(
+  storage: StorageClient,
+  changed: (workspace: string) => void,
+  approveMutable?: (program: Program) => Promise<boolean>
+) {
   const active = new Map<string, Active>()
   const queues = new Map<string, Promise<unknown>>()
   let closed = false
@@ -161,28 +166,8 @@ export function localPrograms(storage: StorageClient, changed: (workspace: strin
     confirm?: () => void
   ): Promise<Program[]> {
     requireThat(!closed && owner.current(), 'denied')
-    if (req.program === 'stop') {
-      const entry = active.get(key(owner, req.id))
-      if (entry) {
-        await halt(entry)
-        await record(entry)
-      }
-    }
     const { items, save } = await load(owner)
-    const view = (p: Program, log = false): Program => {
-      const entry = active.get(key(owner, p.id))
-      const last = entry?.child?.snapshot(false, log) ?? p.last
-      return {
-        ...p,
-        next: entry?.next,
-        status: entry?.child
-          ? 'running'
-          : entry?.next && p.status !== 'error'
-            ? 'waiting'
-            : p.status,
-        last: last && !log ? { ...last, log: '' } : last
-      }
-    }
+    const view = (p: Program, log = false) => programView(p, active.get(key(owner, p.id)), log)
     if (req.program === 'list') {
       return items.map((p) => view(p))
     }
@@ -198,7 +183,9 @@ export function localPrograms(storage: StorageClient, changed: (workspace: strin
         delete p.schedule
       }
       nextTime(p, Date.now())
-      p.file = (await programTarget(owner.cwd, p, false)).file
+      const target = await programTarget(owner.cwd, p, false)
+      p.file = target.file
+      p.mutable = target.mutable
       items.push(p)
       await save()
       return [p]
@@ -206,11 +193,21 @@ export function localPrograms(storage: StorageClient, changed: (workspace: strin
     const p = items.find((item) => item.id === req.id)
     requireThat(p, 'unknown_program')
     const entry = active.get(key(owner, p.id))
+    if (req.program === 'edit' || req.program === 'remove' || req.program === 'stop') {
+      const expected = 'revision' in req ? req.revision : req.expectedRevision
+      requireThat(expected === p.revision && (!entry || entry.item.revision === expected), 'stale')
+    }
     switch (req.program) {
       case 'show':
       case 'logs':
-      case 'stop':
         return [view(p, req.program === 'logs')]
+      case 'stop':
+        if (entry) {
+          await halt(entry)
+          await record(entry)
+          return [view(entry.item)]
+        }
+        return [view(p)]
       case 'remove':
         if (entry) {
           await halt(entry)
@@ -224,7 +221,9 @@ export function localPrograms(storage: StorageClient, changed: (workspace: strin
           delete p.schedule
         }
         nextTime(p, Date.now())
-        p.file = (await programTarget(owner.cwd, p, false)).file
+        const target = await programTarget(owner.cwd, p, false)
+        p.file = target.file
+        p.mutable = target.mutable
         if (entry) {
           await halt(entry)
         }
@@ -240,6 +239,15 @@ export function localPrograms(storage: StorageClient, changed: (workspace: strin
         const target = await programTarget(owner.cwd, p, true)
         confirm()
         requireThat(!closed && owner.current(), 'denied')
+        if (target.mutable) {
+          requireThat(
+            approveMutable && (await approveMutable({ ...p, file: target.file })),
+            'approval_required'
+          )
+          confirm()
+          requireThat((await programTarget(owner.cwd, p, true)).digest === target.digest, 'stale')
+        }
+        requireThat(!closed && owner.current(), 'denied')
         const armed = entry?.digest === target.digest ? entry.next : undefined
         if (entry) {
           await halt(entry)
@@ -248,6 +256,7 @@ export function localPrograms(storage: StorageClient, changed: (workspace: strin
         const approved: Active = { owner, item: p, digest: target.digest, next }
         p.status = 'stopped'
         p.file = target.file
+        p.mutable = target.mutable
         await save()
         confirm()
         requireThat(!closed && owner.current(), 'denied')

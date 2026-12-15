@@ -1,3 +1,4 @@
+import { indirectFiles, hashPath } from './program-inputs'
 import { createHash } from 'node:crypto'
 import { constants } from 'node:fs'
 import { open, realpath, stat } from 'node:fs/promises'
@@ -121,11 +122,15 @@ export async function programTarget(workspace: string, p: Definition, approve: b
   const root = await realpath(workspace)
   const cwd = await realpath(resolve(workspace, p.cwd))
   requireThat(within(root, cwd) && (await stat(cwd)).isDirectory(), 'invalid_directory')
-  const hash = createHash('sha256').update(JSON.stringify(cwd))
+  const hash = createHash('sha256').update(JSON.stringify([cwd, p.command, p.args]))
   let file: string | undefined
   const commandPath =
     p.command.includes('/') || (process.platform === 'win32' && /[\\:]/.test(p.command))
-  const candidates = [...programArguments(p)]
+  const indirect = indirectFiles(cwd, root, p)
+  const candidates = [...programArguments(p), ...indirect]
+  if (!commandPath) {
+    await hashPath(hash, p, environment().PATH)
+  }
   if (commandPath) {
     candidates.unshift(p.command)
   }
@@ -181,7 +186,17 @@ export async function programTarget(workspace: string, p: Definition, approve: b
       await handle.close()
     }
   }
-  return { cwd, file, digest: hash.digest('hex') }
+  const direct =
+    commandPath &&
+    file &&
+    !indirect.length &&
+    !shell.test(basename(p.command)) &&
+    (within(root, resolve(cwd, p.command)) ||
+      (/^(node|python[\d.]*)(\.exe)?$/i.test(basename(p.command)) &&
+        p.args[0] &&
+        !p.args[0].startsWith('-') &&
+        (await realpath(resolve(cwd, p.args[0])).catch(() => undefined)) === file))
+  return { cwd, file, mutable: !direct, digest: hash.digest('hex') }
 }
 
 function spawnProgram(p: Definition, cwd: string, workspace?: string) {

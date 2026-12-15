@@ -61,6 +61,7 @@ function handler(path: string[]): CommandHandler {
       const parsed = ProgramParams.safeParse({
         selector,
         program: verb,
+        ...(flags.has('expected-revision') ? { expectedRevision: flag('expected-revision') } : {}),
         ...(flags.has('id') ? { id: flag('id') } : {}),
         ...(verb === 'register'
           ? {

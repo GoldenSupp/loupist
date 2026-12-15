@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { key, requireThat } from '../aie/contract'
+import { publishChart } from '../aie/desktop-charts'
+import { chartScope } from '../aie/investment-storage'
+import { requireThat } from '../aie/contract'
 import { initializeWorld } from '../aie/world/publisher'
 import { worldStorageState } from './knowledge/builtin-processing'
 import type { RpcContext } from '../runtime/rpc/core'
@@ -12,6 +14,7 @@ import {
 } from '../../shared/rpc-contract/loupist-params'
 import type { Access as GrantStatus, Domain } from '../../shared/loupist/bridge'
 import {
+  confirmTransition,
   confirmSharing,
   focused,
   needsFocus,
@@ -51,7 +54,14 @@ export function createWorkspaceRoom(
   }
   const desk = desktopLens(storage, access, signal, editor)
   const publish = () => changed('knowledge')
-  const hub = knowledgeHub(storage, scope, workspace, publish, key('chart', project, workspace))
+  const hub = knowledgeHub(
+    storage,
+    scope,
+    workspace,
+    publish,
+    chartScope(project, workspace, access.instance, access.cwd),
+    publishChart
+  )
   const active = () => access.current() && !signal.aborted
   const research = builtin(storage, scope, active, signal, publish)
   const bookChange = (receipt: { cursor: number; requestId: string }) => {
@@ -99,7 +109,13 @@ export function createWorkspaceRoom(
       builtin: async (request) => {
         const owner = desktop ? editor : (reader ?? sessionReader)
         requireThat(owner, 'approval_required')
-        return research.run(owner, request, undefined, desktop)
+        const guarded = desktopReader({ ...access, current: live }, lifetime)
+        return builtin(storage, scope, live, lifetime, publish).run(
+          guarded,
+          request,
+          undefined,
+          desktop
+        )
       }
     })
   }
@@ -162,11 +178,13 @@ export function createWorkspaceRoom(
     }
     if (action === 'initializeWorld') {
       requireThat(domain === 'knowledge', 'denied')
-      await editor('world', (context) => initializeWorld(context, focused))
+      await editor('world', (context) =>
+        initializeWorld(context, focused, (detail) => confirmTransition(access.projectName, detail))
+      )
       changed('knowledge')
     }
     if (action === 'allow') {
-      if (await confirmSharing(domain, workspace)) {
+      if (await confirmSharing(domain, workspace, access.projectName)) {
         requireThat(access.current() && !signal.aborted, 'denied')
         revoke(domain)
         const grant = new AbortController()
@@ -227,7 +245,17 @@ export function createWorkspaceRoom(
       pending:
         domain === 'knowledge'
           ? [
-              ...(setup ? [{ id: 'setup', summary: `Connect ${setup}` }] : []),
+              ...(setup
+                ? [
+                    {
+                      id: 'setup',
+                      preset: setup,
+                      summary: ['markdown', 'obsidian'].includes(setup)
+                        ? `Connect ${setup}`
+                        : `Open settings for ${setup}`
+                    }
+                  ]
+                : []),
               ...(await research.pending())
             ]
           : []
@@ -236,6 +264,7 @@ export function createWorkspaceRoom(
 
   return {
     workspace,
+    worldOwner: JSON.stringify(['project', access.projectId]),
     project,
     manage,
     desk,

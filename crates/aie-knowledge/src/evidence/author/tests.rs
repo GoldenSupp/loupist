@@ -290,8 +290,52 @@ fn interrupted_lens_cutover_rolls_back_then_replays_exactly_once() {
         store.journal(&ctx, (1, 1), conflict, || true),
         Err(Error::RequestConflict)
     );
+    let settings = serde_json::from_str(r#"{"fields":{"version":1,"fields":[{"id":"note","label":"New note","kind":"text"}],"view":null,"operations":[]}}"#).unwrap();
+    setup(&mut store, &ctx, 1, settings);
+    let manifest = || request(Operation::Manifest {});
+    let transition = |preview: &serde_json::Value| {
+        request(Operation::Transition {
+            review: preview["review"].as_str().unwrap().into(),
+        })
+    };
+    let preview = store.journal(&ctx, (1, 2), manifest(), || true).unwrap();
+    assert!(store.journal(&ctx, (1, 2), read(), || true).is_err());
+    store
+        .journal(&ctx, (1, 2), transition(&preview), || true)
+        .unwrap();
+    assert_eq!(
+        store.journal(&ctx, (1, 2), read(), || true).unwrap()["changes"],
+        changes
+    );
+    store.set_access(&ctx.scope, &ctx.viewer_id, false).unwrap();
+    assert!(store.journal(&ctx, (2, 2), manifest(), || true).is_err());
+    store.set_access(&ctx.scope, &ctx.viewer_id, true).unwrap();
+    assert!(store
+        .journal(&ctx, (3, 2), transition(&preview), || true)
+        .is_err());
+    let preview = store.journal(&ctx, (3, 2), manifest(), || true).unwrap();
+    calls.set(0);
+    assert!(store
+        .journal(&ctx, (3, 2), transition(&preview), || {
+            calls.set(calls.get() + 1);
+            calls.get() < 5
+        })
+        .is_err());
+    assert_eq!(
+        db.query_row("SELECT max(scope_epoch) FROM route_access", [], |r| r
+            .get::<_, i64>(0))
+            .unwrap(),
+        1
+    );
+    store
+        .journal(&ctx, (3, 2), transition(&preview), || true)
+        .unwrap();
+    assert_eq!(
+        store.journal(&ctx, (3, 2), read(), || true).unwrap()["changes"],
+        changes
+    );
     store.remove_passage("local", &first.object).unwrap();
-    assert!(store.journal(&ctx, (1, 1), read(), || true).is_err());
+    assert!(store.journal(&ctx, (3, 2), read(), || true).is_err());
 }
 
 #[test]

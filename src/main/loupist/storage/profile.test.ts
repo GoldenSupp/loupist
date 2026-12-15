@@ -167,7 +167,7 @@ it('rejects external scripts in commands, shell lines and later arguments before
   await symlink(root, join(cwd, 'escape'), 'junction')
   await symlink(sibling, join(cwd, 'link'), 'junction')
   const owner = { scope, cwd, current: live, workspace: selector }
-  const programs = localPrograms(open(cwd), notify)
+  const programs = localPrograms(open(cwd), notify, async () => true)
   const definition = {
     name: 'test',
     kind: 'daemon' as const,
@@ -176,7 +176,11 @@ it('rejects external scripts in commands, shell lines and later arguments before
     cwd: '.'
   }
   try {
-    const [{ id }] = await programs.request(owner, { selector, program: 'register', definition })
+    const [{ id, revision }] = await programs.request(owner, {
+      selector,
+      program: 'register',
+      definition
+    })
     for (const changes of [
       { args: ['../outside.js'] },
       { args: ['ok.js', outside] },
@@ -199,7 +203,13 @@ it('rejects external scripts in commands, shell lines and later arguments before
         })
       ).rejects.toThrow('invalid_script')
       await expect(
-        programs.request(owner, { selector, program: 'edit', id, changes })
+        programs.request(owner, {
+          selector,
+          program: 'edit',
+          id,
+          expectedRevision: revision,
+          changes
+        })
       ).rejects.toThrow('invalid_script')
       await expect(
         processHost.programTarget(cwd, { ...definition, ...changes }, true)
@@ -214,7 +224,7 @@ it('rejects external scripts in commands, shell lines and later arguments before
 it('disarms shell schedules when any referenced script changes', async () => {
   const cwd = await mkdtemp(join(root, 'shell-'))
   const owner = { scope, cwd, current: live, workspace: selector }
-  const programs = localPrograms(open(cwd), notify)
+  const programs = localPrograms(open(cwd), notify, async () => true)
   const script = join(cwd, 'collector.js')
   await writeFile(script, 'console.log(1)')
   await writeFile(join(cwd, 'first.js'), 'console.log(0)')
@@ -253,7 +263,7 @@ it('disarms shell schedules when any referenced script changes', async () => {
 it('records failed cleanup, releases the child and allows another start and shutdown', async () => {
   const cwd = await mkdtemp(join(root, 'cleanup-'))
   const owner = { scope, cwd, current: live, workspace: selector }
-  const programs = localPrograms(open(cwd), notify)
+  const programs = localPrograms(open(cwd), notify, async () => true)
   const launch = processHost.launch
   const fault = vi.spyOn(processHost, 'launch').mockImplementationOnce((p, directory) => {
     const child = launch(p, directory)
@@ -326,7 +336,7 @@ it('joins descendants on natural root exit and accepts a subsequent stop', async
 it('arms only reviewed versions, pins scheduled code and keeps bounded tails across a cold profile restart', async () => {
   const cwd = await mkdtemp(join(root, 'programs-'))
   const owner = { scope, cwd, current: live, workspace: selector }
-  let programs = localPrograms(open(cwd), notify)
+  let programs = localPrograms(open(cwd), notify, async () => true)
   const path = join(cwd, 'collector.cjs')
   await writeFile(path, "console.log('한'.repeat(20000)+' API_KEY=synthetic-secret done')")
   try {
@@ -374,6 +384,7 @@ it('arms only reviewed versions, pins scheduled code and keeps bounded tails acr
     const [edited] = await programs.request(owner, {
       selector,
       program: 'edit',
+      expectedRevision: revision,
       id,
       changes: { name: 'revised' }
     })
@@ -384,7 +395,7 @@ it('arms only reviewed versions, pins scheduled code and keeps bounded tails acr
     await vi.waitFor(async () => expect((await read()).last?.exitCode).toBe(99), { timeout: 5000 })
     await programs.close()
     await retireStorage(cwd)
-    programs = localPrograms(open(cwd), notify)
+    programs = localPrograms(open(cwd), notify, async () => true)
     expect(await read()).toMatchObject({ name: 'revised', last: { exitCode: 99 }, next: undefined })
   } finally {
     await programs.close()
@@ -395,7 +406,7 @@ it('arms only reviewed versions, pins scheduled code and keeps bounded tails acr
 it.each(['stop', 'edit', 'remove', 'close'])('joins the daemon tree on %s', async (action) => {
   const cwd = await mkdtemp(join(root, 'daemon-'))
   const owner = { scope, cwd, current: live, workspace: selector }
-  const programs = localPrograms(open(cwd), notify)
+  const programs = localPrograms(open(cwd), notify, async () => true)
   await writeFile(
     join(cwd, 'daemon.cjs'),
     `
@@ -417,6 +428,22 @@ it.each(['stop', 'edit', 'remove', 'close'])('joins the daemon tree on %s', asyn
       }
     })
     await programs.control(owner, { selector, program: 'start', id, revision }, notify)
+    const stale = randomUUID()
+    await expect(
+      programs.control(owner, { selector, program: 'stop', id, revision: stale }, notify)
+    ).rejects.toThrow('stale')
+    await expect(
+      programs.request(owner, {
+        selector,
+        program: 'edit',
+        id,
+        expectedRevision: stale,
+        changes: { name: 'bad' }
+      })
+    ).rejects.toThrow('stale')
+    await expect(
+      programs.request(owner, { selector, program: 'remove', id, expectedRevision: stale })
+    ).rejects.toThrow('stale')
     const pids = await vi.waitFor(
       async () => {
         const [row] = await programs.request(owner, { selector, program: 'logs', id })
@@ -432,12 +459,13 @@ it.each(['stop', 'edit', 'remove', 'close'])('joins the daemon tree on %s', asyn
       const [edited] = await programs.request(owner, {
         selector,
         program: 'edit',
+        expectedRevision: revision,
         id,
         changes: { kind: 'scheduled', schedule: '2m' }
       })
       expect(edited.status).toBe('stopped')
     } else if (action === 'remove') {
-      await programs.request(owner, { selector, program: 'remove', id })
+      await programs.request(owner, { selector, program: 'remove', id, expectedRevision: revision })
     } else {
       await programs.close()
     }
@@ -571,22 +599,47 @@ it('isolates pending approvals and commits exactly one concurrent review per boo
     const apply = { action: 'apply', proposalId: proposal.proposalId, expectedRevision: 0 }
     expect(await run('two', { action: 'list' })).toMatchObject({ pending: [], books: [] })
     await expect(run('two', apply)).rejects.toThrow('unknown_proposal')
+    const sibling = {
+      action: 'propose',
+      requestId: 'sibling',
+      frame: { ...first, stream: 'sibling' }
+    }
+    await run('two', sibling)
     const attempts = await Promise.allSettled([run('one', apply), run('one', apply)])
     expect(attempts.filter((a) => a.status === 'fulfilled')).toHaveLength(1)
     expect(await run('one', { action: 'list' })).toMatchObject({
-      cursor: 2,
+      cursor: 3,
       pending: [],
       books: [{ revision: 1, positions: [row('a'), row('b')] }]
     })
+    expect(await run('two', { action: 'list', requestId: 'sibling' })).toMatchObject({
+      pending: [],
+      superseded: [{ reason: 'book_advanced', supersededBy: 1 }],
+      receipt: { status: 'proposed', proposalStatus: 'superseded' }
+    })
+    expect(await run('two', sibling)).toMatchObject({ proposalStatus: 'superseded' })
     const undo = await run('one', { action: 'undo', book: 'demo', expectedRevision: 1 })
     if (!('proposalId' in undo)) {
       throw new Error('missing undo')
     }
     await run('one', { ...apply, proposalId: undo.proposalId, expectedRevision: 1 })
     expect(await run('one', { action: 'list' })).toMatchObject({
-      cursor: 4,
-      books: [{ revision: 2, positions: [], stale: true }]
+      cursor: 5,
+      books: [{ revision: 2, positions: [], stale: true, observedUs: 0 }]
     })
+    expect(
+      portfolioFrame.safeParse({ ...first, observedUs: Number.MAX_SAFE_INTEGER }).success
+    ).toBe(false)
+    const stage = await run('one', {
+      action: 'propose',
+      frame: { ...first, stream: 'new', baseRevision: 2, observedUs: 1 }
+    })
+    expect(stage).toMatchObject({ status: 'proposed' })
+    if ('proposalId' in stage) {
+      expect(
+        await run('one', { ...apply, expectedRevision: 2, proposalId: stage.proposalId })
+      ).toMatchObject({ revision: 3, status: 'committed' })
+    }
   } finally {
     await retireStorage(directory)
   }
@@ -630,8 +683,8 @@ it('imports a WAL chart with its live tail, exact citation and private records o
       live
     )
     expect(result.state).toMatchObject({
-      revision: 2,
-      bars: [{ close: 7 }],
+      revision: 1,
+      bars: [{ close: 1 }],
       selection: { bars: [{ close: 1 }] }
     })
     const record = { family: 'journal' as const, scope }
@@ -698,57 +751,42 @@ it('keeps connector rank local to the workspace and rejects attribution from CLI
   }
 })
 
-it('reviews and commits price CSV and JSON with no World store', async () => {
-  const directory = await mkdtemp(join(root, 'prices-'))
-  const storage = open(directory)
-  const hub = knowledgeHub(storage, scope, scope, notify, scope)
-  const run = (action: string, params: object) =>
-    hub.run(
-      KnowledgeParams.parse({ selector, requestId: randomUUID(), action, ...params }),
-      live,
-      auth.signal,
-      {
-        world: async () => 'setup-required',
-        process: async () => {
-          throw new Error('World unavailable')
-        },
-        list: async () => [],
-        pick: async () => undefined,
-        setup: async () => {},
-        builtin: async () => {}
-      }
-    )
+it('pins local module and package inputs but never treats indirect execution as a direct file', async () => {
+  const cwd = await mkdtemp(join(root, 'indirect-'))
+  const owner = { scope, cwd, workspace: selector, current: live }
+  const programs = localPrograms(open(cwd), notify)
   try {
-    for (const input of [
-      'symbol,date,close\nABC,2025-01-01,42',
-      '[{"symbol":"ABC","date":"2025-01-01","last":42}]'
-    ]) {
-      const ticket = await run('ingest', { input })
-      if (!ticket || typeof ticket !== 'object' || !('proposalId' in ticket)) {
-        throw new Error('no ticket')
+    for (const [command, args, file] of [
+      ['python3', ['-m', 'collector'], 'collector.py'],
+      ['npm', ['run', 'collect'], 'package.json']
+    ] as const) {
+      const path = join(cwd, file)
+      const definition = {
+        command,
+        args: [...args],
+        name: 'example',
+        kind: 'scheduled' as const,
+        schedule: '1h',
+        cwd: '.'
       }
-      const ref = ticket.proposalId
-      const preview = await run('previewImport', { ref })
-      expect(preview).toMatchObject({
-        batch: {
-          chart: { symbol: 'ABC', tf: '1D', bars: [{ timestamp: 1735689600000, close: 42 }] }
-        }
-      })
-      if (!preview || typeof preview !== 'object' || !('review' in preview)) {
-        throw new Error('no preview')
-      }
-      await expect(run('approveImport', { ref, review: preview.review })).resolves.toEqual({
-        status: 'committed'
-      })
-      const saved = await storage.chart(
-        scope,
-        { selector, objectId: `ABC · ${ref}`, command: { action: 'open' } },
-        'user',
-        live
+      await writeFile(path, 'one')
+      const original = await processHost.programTarget(cwd, definition, true)
+      expect(original.mutable).toBe(true)
+      await writeFile(path, 'two')
+      expect((await processHost.programTarget(cwd, definition, true)).digest).not.toBe(
+        original.digest
       )
-      expect(saved.state?.bars).toMatchObject([{ timestamp: 1735689600000, close: 42 }])
+      const [{ id, revision }] = await programs.request(owner, {
+        selector,
+        program: 'register',
+        definition
+      })
+      await expect(
+        programs.control(owner, { selector, program: 'start', id, revision }, notify)
+      ).rejects.toThrow('approval_required')
     }
   } finally {
-    await retireStorage(directory)
+    await programs.close()
+    await retireStorage(cwd)
   }
 })

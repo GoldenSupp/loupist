@@ -1,4 +1,4 @@
-import { ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import {
   ProgramParams,
   DesktopProgramControl,
@@ -21,7 +21,29 @@ export function desktopPrograms(
 ) {
   let lifetime = new AbortController()
   const createPrograms = () =>
-    localPrograms(storage, (workspace) => notify({ workspace, domain: 'programs' }))
+    localPrograms(
+      storage,
+      (workspace) => notify({ workspace, domain: 'programs' }),
+      async (p) => {
+        const result = await dialog.showMessageBox(focused(), {
+          type: 'warning',
+          message: 'Allow a mutable command?',
+          buttons: ['Cancel', 'Allow mutable command'],
+          cancelId: 0,
+          defaultId: 0,
+          detail: [
+            JSON.stringify([p.command, ...p.args]),
+            p.cwd,
+            p.schedule,
+            p.file,
+            'Loupist checks recognized local files before scheduled runs. PATH lookup, package scripts, modules and dependencies may execute different code without another prompt. This approval covers subsequent runs while armed.'
+          ]
+            .filter(Boolean)
+            .join('\n')
+        })
+        return result.response === 1
+      }
+    )
   let programs = createPrograms()
   const retiring = new Set<Promise<void>>()
   async function programOwner(selector: string, event?: IpcMainInvokeEvent, ctx?: RpcContext) {

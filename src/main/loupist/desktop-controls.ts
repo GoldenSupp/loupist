@@ -93,7 +93,22 @@ export function needsFocus(req: PortfolioRequest | KnowledgeRequest) {
   return !['sources', 'list', 'browse', 'search', 'read', 'cite'].includes(req.action)
 }
 
-export async function confirmSharing(domain: Notice['domain'], workspace: string) {
+export async function confirmTransition(project: string, detail: string) {
+  const result = await dialog.showMessageBox(focused(), {
+    type: 'warning',
+    message: `Restore project history for ${JSON.stringify(project)}?`,
+    buttons: ['Cancel', 'Restore history'],
+    cancelId: 0,
+    defaultId: 0,
+    detail: [
+      detail,
+      'Recheck the saved sources under the current permissions. Eligible sibling workspaces can see the history and drafts. Published records may also be read by authorized CLI and chat sessions.'
+    ].join('\n')
+  })
+  return result.response === 1
+}
+
+export async function confirmSharing(domain: Notice['domain'], workspace: string, project: string) {
   const result = await dialog.showMessageBox(focused(), {
     type: 'warning',
     buttons: ['Cancel', 'Allow access'],
@@ -101,11 +116,11 @@ export async function confirmSharing(domain: Notice['domain'], workspace: string
     cancelId: 0,
     message: `Share ${domain} data with the local CLI and owner sessions?`,
     detail: [
-      workspace,
-      'Until disabled or signed out, these callers can read private data and stage changes.',
+      `Project ${JSON.stringify(project)} · Workspace ${JSON.stringify(workspace)}`,
+      'Until disabled or signed out, local CLI callers and eligible owner sessions in this workspace can read data and stage changes.',
       domain === 'knowledge'
-        ? 'This includes every connected Markdown folder.'
-        : 'Changes still need desktop approval.'
+        ? 'Access includes project World and Lens records shared across eligible workspaces, plus all Markdown and Obsidian folders connected here. Review requests stay in this workspace.'
+        : 'Committed books are visible to eligible sibling workspaces. Proposals stay in this workspace and need desktop approval.'
     ].join('\n')
   })
   return result.response === 1

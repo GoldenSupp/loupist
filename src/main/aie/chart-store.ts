@@ -157,11 +157,38 @@ export class ChartStore {
     scope: string,
     { objectId: id, command: c }: ChartRequest,
     author: Actor,
-    check?: () => void
+    check?: () => void,
+    legacyScope?: string
   ): ChartResult {
     if (c.action === 'list') {
+      let legacyAvailable: boolean | undefined
+      if (legacyScope && author === 'user' && scope !== legacyScope) {
+        const available = this.db.prepare(
+          'SELECT id FROM charts WHERE scope=? EXCEPT SELECT id FROM charts WHERE scope=?'
+        )
+        if (c.recoverLegacy) {
+          this.db.exec('BEGIN IMMEDIATE')
+          try {
+            for (const table of ['tails', 'citations', 'charts']) {
+              this.db
+                .prepare(
+                  `UPDATE ${table} SET scope=? WHERE scope=? AND id IN (SELECT id FROM charts WHERE scope=? EXCEPT SELECT id FROM charts WHERE scope=?)`
+                )
+                .run(scope, legacyScope, legacyScope, scope)
+            }
+            check?.()
+            this.db.exec('COMMIT')
+            this.hot = undefined
+          } finally {
+            if (this.db.isTransaction) {
+              this.db.exec('ROLLBACK')
+            }
+          }
+        }
+        legacyAvailable = !!available.get(legacyScope, scope)
+      }
       const rows = this.db.prepare('SELECT id FROM charts WHERE scope=? ORDER BY id').all(scope)
-      return { objects: rows.map((r) => String(r.id)) }
+      return { objects: rows.map((r) => String(r.id)), legacyAvailable }
     }
     let state =
       this.hot?.scope === scope && this.hot.state.objectRef.id === id ? this.hot.state : undefined
@@ -188,7 +215,7 @@ export class ChartStore {
         .get(scope, id, c.revision)
       requireThat(row, 'Unknown citation revision')
       const selection: CitationSnapshot = JSON.parse(String(row.data))
-      return { objects: [], state: { ...view(state, selection.tf), selection } }
+      return { objects: [], state: { ...selection, selection }, current: view(state, selection.tf) }
     }
     const next = update(state, c, author)
     if (next !== state || isNew) {

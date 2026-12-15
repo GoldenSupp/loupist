@@ -247,7 +247,14 @@ class ProfileDatabase {
       return { id, books: runBooks(this.db, request, check) }
     }
     if (request.op === 'chart') {
-      return { id, chart: this.charts.run(scope, request.request, request.author, check) }
+      const chart = this.charts.run(
+        scope,
+        request.request,
+        request.author,
+        check,
+        request.legacyScope
+      )
+      return { id, chart }
     }
     const { db } = this
     const { family } = request

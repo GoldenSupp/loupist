@@ -11,6 +11,7 @@ import { execute } from './journal'
 
 export type JournalOperation =
   | { kind: 'manifest' }
+  | { kind: 'transition'; review: string }
   | { kind: 'query'; request: WorldQuery; desktop: boolean }
   | {
       kind: 'structured'
@@ -54,6 +55,7 @@ export type AuthorCommand = { scope: GraphDestination } & (
   | {
       purpose: 'editor' | 'graph'
       initialize?: true
+      transition?: 'inspect' | { review: string }
       retrieval?: { request: WorldQuery; desktop: boolean }
       structured?: { input: StructuredInput; review?: string }
       edit?: WorldEdit
@@ -63,6 +65,7 @@ export type AuthorCommand = { scope: GraphDestination } & (
   | { purpose: 'processing'; edit?: never; command: ProcessingCommand }
 )
 export type AuthorResult = {
+  transition?: Header & { review: string; seq: number }
   page?: WorldPage
   preview?: ImportPreview
   origins?: Record<string, string[]>

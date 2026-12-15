@@ -39,7 +39,7 @@ function ledger(
     .prepare("SELECT max(version) AS n FROM changes WHERE family='portfolio' AND scope=?")
     .get(scope)
   const cursor = Number(latest?.n ?? 0)
-  const pending = db
+  const proposals = db
     .prepare(
       'SELECT body FROM proposals WHERE scope=? AND workspace=? AND expires>? ORDER BY rowid'
     )
@@ -53,7 +53,8 @@ function ledger(
   }
   return {
     cursor,
-    pending,
+    pending: proposals.filter((p) => !p.supersededBy),
+    superseded: proposals.filter((p) => p.supersededBy),
     books(name?: string) {
       const heads = name
         ? db.prepare('SELECT head FROM books WHERE scope=? AND book=?').all(scope, name)
@@ -75,6 +76,14 @@ function ledger(
           .prepare('SELECT digest,body FROM receipts WHERE scope=? AND workspace=? AND request=?')
           .get(scope, workspace, id)
       )
+      if (saved?.receipt.status === 'proposed') {
+        const proposal = proposals.find((p) => p.id === saved.receipt.proposalId)
+        saved.receipt.proposalStatus = proposal?.supersededBy
+          ? 'superseded'
+          : proposal
+            ? 'pending'
+            : 'closed'
+      }
       return saved && { hash: saved.digest, receipt: saved.receipt }
     },
     save(hash: string, receipt: PortfolioReceipt) {
@@ -154,7 +163,17 @@ function ledger(
         JSON.stringify(prior),
         receipt.requestId
       )
-      db.prepare('DELETE FROM proposals WHERE scope=? AND book=?').run(scope, name)
+      db.prepare('DELETE FROM proposals WHERE scope=? AND workspace=? AND id=?').run(
+        scope,
+        workspace,
+        draft.id
+      )
+      db.prepare(`UPDATE proposals SET body=json_set(body,'$.supersededBy',?,'$.reason','book_advanced')
+         WHERE scope=? AND book=? AND json_extract(body,'$.supersededBy') IS NULL`).run(
+        book.revision,
+        scope,
+        name
+      )
       if (!draft.undo) {
         db.prepare('INSERT INTO streams VALUES(?,?,?,?,?,?)').run(
           scope,

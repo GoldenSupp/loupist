@@ -5,6 +5,7 @@ import { expect, it } from 'vitest'
 import { ChartParams, type ChartCommand } from '../../shared/rpc-contract/chart-params'
 import { aggregate, compareLatest, feedStatus } from '../../shared/chart'
 import { chartReceipt } from './chart-receipt'
+import { chartScope } from './investment-storage'
 import { ChartStore } from './chart-store'
 
 it('rolls only contiguous batches, preserves unknown volume and resumes after gaps', () => {
@@ -90,27 +91,90 @@ it('replays an immutable selection after a corrected bar and restart without cro
     })
     store.close()
     store = new ChartStore(path)
+    run({
+      action: 'load',
+      source: 'second',
+      tf: '1D',
+      bars: [{ timestamp: 0, close: 90, volume: 0 }]
+    })
     const command = { action: 'read-selection', revision: snapshot.id } as const
     const state = run(command)
     expect(chartReceipt({ objects: [], state }, command)).toMatchObject({
-      feed: { seq: 2 },
-      revision: 3,
+      source: 'fixture',
+      last: { close: 3 },
+      revision: 1,
       studies: ['VOL', 'RSI'],
-      drawings: [{ author: 'user' }],
+      drawings: [{ author: 'user' }, { author: 'agent' }],
       selection: {
         bars: [{ close: 3, volume: 0 }],
         drawings: [{ author: 'user' }, { author: 'agent' }],
         events: [{ eventDate: '1970-01-01', publishedAt: '1970-01-02' }]
       }
     })
-    expect(compareLatest(state.selection!, state)).toEqual([
-      { timestamp: 0, field: 'close', before: 3, after: 5 }
-    ])
+    expect(
+      compareLatest(
+        state.selection!,
+        store.run('a', { selector: 'id:a', objectId: 'A', command }, 'user').current!
+      )
+    ).toEqual([{ timestamp: 0, field: 'close', before: 3, after: 90 }])
     expect(() => store.run('b', { selector: 'id:b', objectId: 'A', command }, 'agent')).toThrow(
       'Unknown citation'
     )
   } finally {
     store.close()
     rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+it('keeps recreated worktrees out of a previous chart scope', () => {
+  const store = new ChartStore(':memory:')
+  try {
+    const scope = (id: string) => chartScope('project', 'workspace', id, 'same-path')
+    const base = { objectId: 'test', selector: 'id:workspace' }
+    store.run(
+      scope('old'),
+      {
+        ...base,
+        command: { action: 'load', source: 'a', tf: '1D', bars: [{ timestamp: 0, close: 7 }] }
+      },
+      'user'
+    )
+    expect(
+      store.run(scope('new'), { ...base, command: { action: 'list' } }, 'user').objects
+    ).toEqual([])
+    const legacy = 'legacy'
+    store.run(
+      legacy,
+      {
+        ...base,
+        command: { action: 'load', tf: '1D', source: 'legacy', bars: [{ timestamp: 0, close: 2 }] }
+      },
+      'user'
+    )
+    const revision = store.run(
+      legacy,
+      { ...base, command: { action: 'select', tf: '1D', revision: 1, from: 0, to: 0 } },
+      'user'
+    ).state!.selection!.id
+    const restore = { ...base, command: { action: 'list', recoverLegacy: true } } as const
+    expect(store.run(scope('new'), restore, 'agent', undefined, legacy).objects).toEqual([])
+    expect(() =>
+      store.run(
+        scope('new'),
+        restore,
+        'user',
+        () => {
+          throw new Error('denied')
+        },
+        legacy
+      )
+    ).toThrow('denied')
+    expect(store.run(scope('new'), restore, 'user', undefined, legacy).objects).toEqual(['test'])
+    expect(
+      store.run(scope('new'), { ...base, command: { action: 'read-selection', revision } }, 'user')
+        .state?.bars[0].close
+    ).toBe(2)
+  } finally {
+    store.close()
   }
 })

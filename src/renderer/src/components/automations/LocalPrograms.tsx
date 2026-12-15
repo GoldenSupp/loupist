@@ -157,6 +157,17 @@ function ProgramCard({ p, workspace, agent }: { p: Program; workspace: string; a
               .map((arg) => (/^[\w./-]+$/.test(arg) ? arg : JSON.stringify(arg)))
               .join(' ')}
           </code>
+          <p className="text-muted-foreground">
+            {p.mutable !== false
+              ? t(
+                  'investment.programs.mutable',
+                  'Command resolution or dependencies can change. Separate approval required.'
+                )
+              : t(
+                  'investment.programs.pinned',
+                  'Direct file changes require approval. Imported dependencies can change.'
+                )}
+          </p>
           <p className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
             {p.cwd !== '.' && <span className="font-mono [overflow-wrap:anywhere]">{p.cwd}</span>}
             {p.schedule && <span className="font-mono">{p.schedule}</span>}
@@ -229,7 +240,12 @@ function ProgramCard({ p, workspace, agent }: { p: Program; workspace: string; a
                 disabled={busy}
                 onClick={() =>
                   void perform(() =>
-                    window.api.loupist!.programs({ selector, id, program: 'remove' })
+                    window.api.loupist!.programs({
+                      selector,
+                      id,
+                      expectedRevision: revision,
+                      program: 'remove'
+                    })
                   )
                 }
               >

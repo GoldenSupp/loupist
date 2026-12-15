@@ -22,6 +22,8 @@
       "approveWorld": "Approve World import"
     },
     "programs": {
+      "mutable": "Command resolution or dependencies can change. Separate approval required.",
+      "pinned": "Direct file changes require approval. Imported dependencies can change.",
       "scheduleExample": "*/5 * * * * or 5m",
       "commandExample": "Example · python3",
       "argsExample": "Example · collector.py",
@@ -488,6 +490,12 @@
     "watchCustomCurrencyPlaceholder": "e.g. KRW",
     "watchCustomExchangePlaceholder": "e.g. KOSDAQ",
     "data": {
+      "retryDisconnect": "Folder blocked. Retry disconnect",
+      "restoreCharts": "Review charts from this path",
+      "projectTotals": "Totals across all project books",
+      "resetClock": "Approval resets the book event time. History is retained.",
+      "superseded": "Superseded by revision {{revision}}. Submit a new proposal against the latest book.",
+      "opened": "Settings opened. Check Sources for a configured server.",
       "review": "Pending review",
       "before": "Current positions",
       "after": "Proposed positions",

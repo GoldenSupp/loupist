@@ -3,6 +3,7 @@ export type Book = {
   book: string
   revision: number
   observedUs: number
+  committedUs?: number
   positions: Position[]
   stream: string
   seq: number
@@ -16,6 +17,8 @@ export type Proposal = {
   after: Position[]
   expires: number
   undo?: boolean
+  supersededBy?: number
+  reason?: 'book_advanced'
 }
 export type PortfolioReceipt = {
   requestId: string
@@ -24,10 +27,12 @@ export type PortfolioReceipt = {
   objectRef: string
   status: 'committed' | 'proposed' | 'discarded' | 'approval_required' | 'resnapshot_required'
   proposalId?: string
+  proposalStatus?: 'pending' | 'superseded' | 'closed'
 }
 export type PortfolioSnapshot = {
   books: Book[]
   pending: Proposal[]
+  superseded?: Proposal[]
   cursor: number
   receipt?: PortfolioReceipt
 }

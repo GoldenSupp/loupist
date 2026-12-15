@@ -99,6 +99,8 @@ export async function workspaceAccess(
     profile,
     scope,
     project,
+    projectName: 'displayName' in owner ? owner.displayName : binding.directory,
+    projectId: owner.id.startsWith('[') ? key('workspace.project', project) : owner.id,
     owner,
     workspace,
     instance,
@@ -111,10 +113,9 @@ export async function workspaceAccess(
 }
 
 export function desktopReader(access: Access, signal: AbortSignal) {
-  const { profile, owner, workspace, instance, installation } = access
+  const { profile, projectId, workspace, instance, installation } = access
   const sessionId = key('knowledge.desktop', access.scope)
   const viewerId = key('knowledge.local.viewer', profile.id, profile.createdAt, installation)
-  const projectId = owner.id.startsWith('[') ? key('workspace.project', access.project) : owner.id
   const epoch = randomUUID()
   return async function read<T>(
     view: 'world' | 'lens',
@@ -134,6 +135,7 @@ export function desktopReader(access: Access, signal: AbortSignal) {
       check()
       const context: WorldContext = {
         profileId: profile.id,
+        projectName: access.projectName,
         client,
         signal: lifetime,
         check,

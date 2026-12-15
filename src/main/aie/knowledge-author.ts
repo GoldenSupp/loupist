@@ -51,7 +51,7 @@ export function bindAuthor(
           same(current.identity, actor) &&
           current.permissions.canRead(structuredClone(actor)) === true &&
           ((value.edit === undefined &&
-            !(value.purpose === 'editor' && value.initialize) &&
+            !(value.purpose === 'editor' && (value.initialize || value.transition)) &&
             !(value.purpose === 'editor' && value.structured?.review !== undefined) &&
             (value.purpose !== 'processing' || value.command.op === 'read')) ||
             current.permissions.canWrite(structuredClone(actor)) === true) &&

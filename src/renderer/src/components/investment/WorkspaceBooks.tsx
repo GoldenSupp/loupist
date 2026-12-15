@@ -1,5 +1,6 @@
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import type { Position } from '../../../../shared/rpc-contract/loupist-params'
+import { proposalDiff } from './portfolio-review'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '../ui/button'
 import { SecuritySurface } from '../ui/security-surface'
@@ -41,6 +42,19 @@ export function WorkspaceBooks({ data }: { data: ReturnType<typeof useWorkspaceD
   return (
     <div className="space-y-3 text-xs">
       <AccessControls data={data} sync />
+      {books?.superseded?.map((p) => (
+        <details key={p.id} className="break-all text-muted-foreground">
+          <summary>
+            {p.frame.book} ·{' '}
+            {t(
+              'investment.data.superseded',
+              'Superseded by revision {{revision}}. Submit a new proposal against the latest book.',
+              { revision: p.supersededBy }
+            )}
+          </summary>
+          <pre className="whitespace-pre-wrap">{JSON.stringify(p.frame, null, 2)}</pre>
+        </details>
+      ))}
       {books?.pending.map((p) => (
         <SecuritySurface key={p.id}>
           <section className="space-y-2 rounded-lg border border-dashed border-status-warning-border bg-status-warning-background/25 p-3">
@@ -50,6 +64,31 @@ export function WorkspaceBooks({ data }: { data: ReturnType<typeof useWorkspaceD
                 ? t('investment.tree.proposed', '1 pending')
                 : t('investment.data.review', 'Pending review')}
             </p>
+            <p>
+              {p.frame.kind} · {t('investment.data.revision', 'Revision')} {p.frame.baseRevision}
+            </p>
+            {(p.undo ||
+              p.frame.observedUs <
+                (books.books.find((b) => b.book === p.frame.book)?.observedUs ?? 0)) && (
+              <p className="text-status-warning-text">
+                {t(
+                  'investment.data.resetClock',
+                  'Approval resets the book event time. History is retained.'
+                )}
+              </p>
+            )}
+            <div className="scrollbar-sleek max-h-72 overflow-auto divide-y divide-border font-mono">
+              {proposalDiff(
+                p,
+                books.books.find((b) => b.book === p.frame.book)
+              ).map(({ field, before, after }) => (
+                <div key={field} className="grid grid-cols-3 gap-2 break-all py-1">
+                  <span>{field}</span>
+                  <span className="text-muted-foreground">{before}</span>
+                  <span>→ {after}</span>
+                </div>
+              ))}
+            </div>
             {p.before.length > 0 && (
               <>
                 <p className="text-muted-foreground">

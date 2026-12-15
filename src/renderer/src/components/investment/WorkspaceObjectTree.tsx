@@ -65,6 +65,7 @@ export function WorkspaceObjectTree({
   }
 
   const revealChart = useEffectEvent(model.openObject)
+  const [recover, setRecover] = useState<() => void>()
   const [saved, setSaved] = useState<string[]>([])
   const [knowledgeEntityState, setKnowledgeEntityState] = useState<
     { workspace: string; count: number } | undefined
@@ -111,16 +112,30 @@ export function WorkspaceObjectTree({
       return
     }
     const api = window.api.assets
+    setRecover(undefined)
+    setSaved([])
     const workspaceId = scope.workspace
     let mounted = true
-    void api
-      .chart({ selector: `id:${workspaceId}`, objectId: 'list', command: { action: 'list' } })
-      .then(({ objects }) => {
+    const load = async (recoverLegacy?: true) => {
+      const result = await api.chart({
+        selector: `id:${workspaceId}`,
+        objectId: 'list',
+        command: { action: 'list', recoverLegacy }
+      })
+      if (mounted) {
+        setRecover(result.legacyAvailable ? () => restore : undefined)
+        setSaved((prev) => [...new Set([...prev, ...result.objects])])
+      }
+    }
+    function restore() {
+      setRecover(undefined)
+      void load(true).catch(() => {
         if (mounted) {
-          setSaved((prev) => [...new Set([...prev, ...objects])])
+          setRecover(() => restore)
         }
       })
-      .catch(() => {})
+    }
+    void load().catch(() => {})
     const stop = api.onChartChanged(({ workspace: id, objectRef, reveal }) => {
       if (id !== workspaceId) {
         return
@@ -150,7 +165,7 @@ export function WorkspaceObjectTree({
       mounted = false
       stop()
     }
-  }, [scope.workspace, scope.host, scope.kind])
+  }, [scope.workspace, scope.instance, scope.host, scope.kind])
 
   const activeChartObjectId =
     active?.contentType === 'investment'
@@ -281,6 +296,11 @@ export function WorkspaceObjectTree({
         onOpenRef={(ref) => openRef(ref)}
       />
 
+      {treeOpen && recover && (
+        <Button variant="ghost" size="xs" onClick={recover}>
+          {t('investment.data.restoreCharts', 'Review charts from this path')}
+        </Button>
+      )}
       {treeOpen ? (
         <div
           ref={treeRef}

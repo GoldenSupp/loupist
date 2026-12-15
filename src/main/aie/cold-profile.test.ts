@@ -1,3 +1,5 @@
+import { build } from 'esbuild'
+import Database from '../sqlite/sync-database'
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -10,9 +12,10 @@ import { authorized, importWorld, initializeWorld } from './world/publisher'
 import type { WorldContext } from './graph/context'
 import { worldStorageState } from '../loupist/knowledge/builtin-processing'
 
+let workerPath: string
 vi.mock('../worker-threads/worker-thread-entry-path', () => ({
   currentWorkerEntryLayout: () => ({}),
-  resolveWorkerThreadEntryPath: () => join(__dirname, 'aie-receipts-worker-entry.ts')
+  resolveWorkerThreadEntryPath: () => workerPath
 }))
 
 const addonPath = resolve(
@@ -69,6 +72,15 @@ test.skipIf(!existsSync(addonPath) || !['darwin', 'win32'].includes(process.plat
       }
     }
     try {
+      workerPath = join(directory, 'worker.cjs')
+      await build({
+        entryPoints: [join(__dirname, 'aie-receipts-worker-entry.ts')],
+        outfile: workerPath,
+        platform: 'node',
+        bundle: true,
+        format: 'cjs',
+        logLevel: 'silent'
+      })
       const missing = start(true)
       expect(await worldStorageState((_view, run) => run(missing))).toBe('missing-binary')
       await closeProfileReceipts(directory)
@@ -119,6 +131,51 @@ test.skipIf(!existsSync(addonPath) || !['darwin', 'win32'].includes(process.plat
       expect(result.revisions.map((row) => row.from)).toEqual(['005930', 'X'])
       expect(result.revisions[0].source).toContain('7.010')
       expect(result.revisions[1].source).toBe('X makes Y')
+      const change = async (sql: string) => {
+        await closeProfileReceipts(directory)
+        const db = new Database(join(directory, 'loupist', 'knowledge-v1.sqlite'))
+        try {
+          db.exec(sql)
+        } finally {
+          db.close()
+        }
+        return start()
+      }
+      const revised = await change(
+        "INSERT INTO config(scope,revision,parent,document,rollback_from,preview_hash,approved_by,request_id) SELECT scope,2,1,document,NULL,preview_hash,approved_by,'second' FROM config"
+      )
+      await expect(authorized(revised, editor, revised.signal)).rejects.toThrow('setup-required')
+      await initializeWorld(
+        revised,
+        () => {},
+        async () => true
+      )
+      expect((await authorized(revised, editor, revised.signal)).revisions).toEqual(
+        result.revisions
+      )
+      const revoked = await change('UPDATE scope_access SET enabled=0,epoch=2')
+      await expect(
+        initializeWorld(
+          revoked,
+          () => {},
+          async () => true
+        )
+      ).rejects.toThrow('denied')
+      const granted = await change('UPDATE scope_access SET enabled=1,epoch=3')
+      await initializeWorld(
+        granted,
+        () => {},
+        async () => false
+      )
+      await expect(authorized(granted, editor, granted.signal)).rejects.toThrow('setup-required')
+      await initializeWorld(
+        granted,
+        () => {},
+        async () => true
+      )
+      expect((await authorized(granted, editor, granted.signal)).revisions).toEqual(
+        result.revisions
+      )
     } finally {
       await closeProfileReceipts(directory)
       rmSync(directory, { recursive: true, force: true })

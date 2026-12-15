@@ -73,7 +73,10 @@ export function desktopFeed(
             pin.digest,
             `Book ${frame.book} · Stream ${frame.stream}`,
             'Only consecutive delta upserts can commit automatically. Snapshots and removals pause for review. Stop in Portfolio.',
-            JSON.stringify(frame).slice(0, 2000)
+            'Automatic changes include valuations, cost basis, cash classification and event times up to five minutes ahead.',
+            JSON.stringify(frame).length <= 2000
+              ? JSON.stringify(frame)
+              : 'Frame exceeds the preview limit. Review the complete snapshot in Portfolio.'
           ].join('\n')
         })
         if (!accepted.response) {

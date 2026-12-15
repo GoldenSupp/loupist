@@ -14,6 +14,7 @@ export type Family =
   | 'views'
   | 'journal'
   | 'sources'
+  | 'source_revocations'
   | 'research'
   | 'programs'
   | 'sleep_budget_ledger'
@@ -35,7 +36,13 @@ export type Operation =
   | { op: 'programWorkspaces' }
   | BooksOperation
   | { op: 'close' }
-  | { op: 'chart'; scope: string; request: ChartRequest; author: 'user' | 'agent' }
+  | {
+      op: 'chart'
+      scope: string
+      legacyScope?: string
+      request: ChartRequest
+      author: 'user' | 'agent'
+    }
   | (Row & { op: 'read' })
   | (Row & {
       op: 'write'

@@ -36,7 +36,10 @@ export const portfolioFrame = lazyZodSchema(() => {
     stream: id,
     seq: z.int().positive(),
     baseRevision: z.int().nonnegative(),
-    observedUs: z.int().nonnegative()
+    observedUs: z
+      .int()
+      .nonnegative()
+      .refine((time) => time <= (Date.now() + 300_000) * 1000, 'future_observation')
   }
   const rows = z.array(position).max(1024)
   return z

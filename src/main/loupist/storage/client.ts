@@ -129,9 +129,10 @@ export class StorageClient {
     scope: string,
     request: ChartRequest,
     author: 'user' | 'agent',
-    current: () => boolean
+    current: () => boolean,
+    legacyScope?: string
   ) {
-    const { chart } = await this.call({ op: 'chart', scope, request, author }, current)
+    const { chart } = await this.call({ op: 'chart', scope, request, author, legacyScope }, current)
     if (!chart) {
       throw new Error('Chart unavailable')
     }

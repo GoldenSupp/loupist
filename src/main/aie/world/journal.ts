@@ -1,3 +1,4 @@
+import { journalManifest } from './transition'
 import { worldPage } from '../../../shared/loupist/world-query'
 import { importPreview } from '../../../shared/loupist/import'
 import { reviewedChanges } from './structured'
@@ -110,7 +111,10 @@ export async function execute(turn: AuthorTurn): Promise<AuthorResult> {
   const origins: Record<string, string[]> = {}
   let pending: Reservation[] = []
   let generation: number | undefined
-  const sourceDigest = journal({ kind: 'manifest' })
+  const sourceDigest = journalManifest(journal, value, config)
+  if (sourceDigest && typeof sourceDigest === 'object') {
+    return sourceDigest
+  }
   await withLegacySnapshot(directory, destination, (bytes) => {
     const digest = createHash('sha256')
       .update(bytes ?? '')

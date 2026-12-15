@@ -37,7 +37,12 @@ export type ChartNotice = {
   cursor: number
   reveal?: { sessionId?: string; revision?: string }
 }
-export type ChartResult = { objects: string[]; state?: ChartState }
+export type ChartResult = {
+  objects: string[]
+  state?: ChartState
+  current?: ChartState
+  legacyAvailable?: boolean
+}
 
 export function feedStatus(feed: Feed | undefined, now: number) {
   if (!feed) {

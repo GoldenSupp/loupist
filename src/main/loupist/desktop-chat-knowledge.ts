@@ -117,8 +117,8 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
     }
   })
 
-  const uncommit = onKnowledgeCommit((scope) => {
-    invalidateSources(scope.workspace)
+  const uncommit = onKnowledgeCommit(() => {
+    invalidateSources()
   })
 
   ipcMain.handle('loupist:chatKnowledge', async (event, input) => {

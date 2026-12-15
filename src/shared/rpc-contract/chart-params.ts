@@ -71,7 +71,7 @@ export const ChartParams = lazyZodSchema(() => {
         revision: z.uuid().optional(),
         sessionId: label.optional()
       }),
-      z.strictObject({ action: z.literal('list') }),
+      z.strictObject({ action: z.literal('list'), recoverLegacy: z.literal(true).optional() }),
       z.strictObject({ action: z.literal('read-selection'), revision: z.uuid().optional() }),
       z.strictObject({
         action: z.literal('select'),

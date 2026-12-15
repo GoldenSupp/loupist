@@ -7,6 +7,7 @@ export type Client = ReturnType<typeof registerProfileKnowledge<() => KnowledgeS
 export type WorldContext = {
   identity: Identity
   profileId: string
+  projectName?: string
   scope: GraphDestination
   client: Client
   signal: AbortSignal

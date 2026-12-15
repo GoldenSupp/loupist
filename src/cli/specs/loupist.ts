@@ -17,7 +17,12 @@ function command(
   const verb = path.split(' ').at(-1)!
   return {
     path: path.split(' '),
-    summary: `${path} in the selected workspace.`,
+    summary:
+      path === 'knowledge disconnect'
+        ? 'Folder removal is desktop-only. Use Disconnect in Knowledge Sources.'
+        : path.startsWith('knowledge ')
+          ? 'Browse, search, read and cite World or connected Markdown folders. Folder changes require desktop approval. MCP servers use native tools and settings.'
+          : `${path} in the selected workspace.`,
     usage: [
       'loupist',
       path,
@@ -77,15 +82,21 @@ function programCommands(group: string) {
     const write = action === 'register' || action === 'edit'
     const spec = command(
       `${group} program ${action}`,
-      write ? values : [],
+      [
+        ...(write ? values : []),
+        ...(['edit', 'remove'].includes(action) ? ['expected-revision'] : [])
+      ],
       ['list', 'register'].includes(action) ? undefined : 'id'
     )
     return {
       ...spec,
-      destructive: action === 'remove',
-      summary: write
-        ? 'Save a stopped local program. Review and start it in Automations.'
-        : spec.summary,
+      destructive: action === 'remove' || action === 'edit',
+      summary:
+        action === 'edit' || action === 'remove'
+          ? `Requires --expected-revision from show. Stops any active process before ${action === 'edit' ? 'saving the edit' : 'removing the program'}.`
+          : write
+            ? 'Save a stopped local program. Review and start it in Automations. Indirect commands require separate approval.'
+            : spec.summary,
       notes: write
         ? [
             'Use --name and --command with --args as a JSON array. --kind daemon (default) or scheduled with --schedule "*/5 * * * *" or 5m. --cwd defaults to the workspace. --mode paper, live, data or research is a label only.'

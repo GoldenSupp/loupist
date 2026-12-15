@@ -30,6 +30,15 @@ export function watchlistScope(
   )
 }
 
+export function chartScope(
+  project: string,
+  workspace: string,
+  instance: string | undefined,
+  directory: string
+) {
+  return key('chart', project, workspace, instance, directory)
+}
+
 export function worldDestination(
   installation: string,
   profileId: string,
