@@ -70,5 +70,6 @@ test('decimal equality preserves significant digits across scales without coerci
   }
   expect(equal('-9007199254740992.100', '-9007199254740992.1')).toBe('supported')
   expect(equal('-9007199254740992.101', '-9007199254740992.1')).toBe('unmet')
+  expect(equal('+9007199254740992.100', '9007199254740992.1')).toBe('supported')
   expect(equal('1e2', '100')).toBe('unmet')
 })

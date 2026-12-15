@@ -9,11 +9,11 @@ export type Perspective = {
   when: 'supported' | 'contradicted' | 'unmet'
 }
 
+export const decimalPattern = /^[+-]?\d+(?:\.\d+)?$/
+
 export function exactDecimal(value: string) {
   return (
-    value.length <= 130 &&
-    /^-?\d+(?:\.\d+)?$/.test(value) &&
-    value.replace(/[-.]/g, '').length <= 128
+    value.length <= 130 && decimalPattern.test(value) && value.replace(/[+.-]/g, '').length <= 128
   )
 }
 

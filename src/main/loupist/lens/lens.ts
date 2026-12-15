@@ -1,10 +1,10 @@
 import { z } from 'zod'
+import { decimalPattern } from '../../../shared/lens-perspective'
 import { id, time } from '../../../shared/rpc-contract/loupist-execution-params'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { key } from '../contract'
 import { identity, resolution } from '../knowledge-boundary'
 
-const decimalPattern = /^-?\d+(?:\.\d+)?$/
 const head = lazyZodSchema(() =>
   z.strictObject({
     schema: z.literal(1),

@@ -11,6 +11,8 @@ Use the native interactive Chart for prices and indicators. Use custom visuals f
 
 For public prices, use dated historical rows for the exact listing and interval. Check the source’s session, time zone and adjustment basis. Exclude unfinished bars when the user requests completed periods. Identify the data source, including the venue for assets traded on multiple venues. Distinguish a provider’s published bar from an official exchange close.
 
+Before importing a date range, compare the session dates with a trading calendar or another history for that listing. Check for skipped rows at page boundaries. Fill gaps only with verified bars on the same basis and disclose any missing sessions.
+
 Check `loupist chart list --json` before importing. `load` replaces current history and resets the feed sequence. Reuse an ID only for the same series with permission to replace it. Pipe an array of 1–10,000 bars, or an object with `bars` and optional `events` (each has `eventDate`, `publishedAt` or null, and `text`). Use finite JSON numbers, increasing UTC milliseconds aligned to the source interval, and a source label. Input is limited to 2 MiB.
 
 ```sh
