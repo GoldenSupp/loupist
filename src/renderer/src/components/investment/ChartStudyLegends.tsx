@@ -1,10 +1,13 @@
 import { memo, useRef, useState } from 'react'
+import { usesVolumeAxis } from './chart-panes'
+import { ChartStudyValues } from './ChartStudyValues'
 import {
   ChevronsDownUp,
   ChevronsUpDown,
   ChevronDown,
   ChevronUp,
   CopyPlus,
+  Code2,
   Ellipsis,
   Eye,
   EyeOff,
@@ -24,6 +27,7 @@ import {
   visibleValuePlots,
   type StudyInstance
 } from '../../../../shared/chart-compute'
+import type { ChartScriptTarget } from './chart-script-editor'
 import type { ChartCommand, ChartLayout } from '../../../../shared/rpc-contract/chart-params'
 import { Button } from '../ui/button'
 import {
@@ -34,10 +38,9 @@ import {
 } from '../ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip'
 import { AgentBadge, PaneActions, StudyAction } from './ChartStudyActions'
-import { PlotValues } from './ChartPlotValues'
 import {
   defaultSettings,
-  studySettings,
+  duplicateStudy,
   studySummary,
   studyUnavailable,
   studyVisible,
@@ -61,6 +64,7 @@ export const ChartStudyLegends = memo(function ChartStudyLegends({
   run,
   onError,
   edit,
+  editScript,
   inspect,
   cite
 }: Pick<ChartView, 'tf' | 'studies' | 'layoutRevision'> & {
@@ -75,6 +79,7 @@ export const ChartStudyLegends = memo(function ChartStudyLegends({
   run: RunChart
   onError: (message: string) => void
   edit: (study: StudyInstance) => void
+  editScript: (target: ChartScriptTarget) => void
   inspect: () => void
   cite: (timestamp: number) => void
 }) {
@@ -105,7 +110,9 @@ export const ChartStudyLegends = memo(function ChartStudyLegends({
     const { id, origin } = study
     const name = studySummary(study)
     const left = study.paneId === layout.leftAxis
-    const primary = activePlots(study).find((p) => p.kind === 'plot')
+    const primary =
+      activePlots(study).find((p) => p.kind === 'plot') ??
+      (origin.kind === 'script' ? origin.manifest.plots.find((p) => p.kind !== 'fill') : undefined)
     const [first] = visibleValuePlots(study)
     const shown = studyVisible(study, tf) && !!first
     const status =
@@ -136,7 +143,7 @@ export const ChartStudyLegends = memo(function ChartStudyLegends({
         >
           {name}
         </span>
-        {(left || (study.paneId === 'candle_pane' && study.params.source === 'volume')) && (
+        {(left || usesVolumeAxis(study)) && (
           <span className="text-muted-foreground">
             {t('investment.chart.leftAxis', 'Left axis')}
           </span>
@@ -145,7 +152,7 @@ export const ChartStudyLegends = memo(function ChartStudyLegends({
         {status ? (
           <span className="truncate text-muted-foreground">{status}</span>
         ) : shown && first ? (
-          <PlotValues study={study} store={store} />
+          <ChartStudyValues study={study} store={store} />
         ) : (
           <EyeOff className="size-3 shrink-0 text-muted-foreground" />
         )}
@@ -185,6 +192,22 @@ export const ChartStudyLegends = memo(function ChartStudyLegends({
             <StudyAction label={settings} disabled={busy} onClick={() => edit(study)}>
               <SlidersHorizontal className="size-3.5" />
             </StudyAction>
+            {origin.kind === 'script' && origin.source && (
+              <StudyAction
+                label={t('investment.script.edit', 'Edit {{name}} code', { name })}
+                disabled={busy}
+                onClick={() =>
+                  editScript({
+                    slug: origin.slug,
+                    versionHash: origin.versionHash,
+                    source: origin.source,
+                    id
+                  })
+                }
+              >
+                <Code2 className="size-3.5" />
+              </StudyAction>
+            )}
             <DropdownMenu
               onOpenChange={(open) => {
                 if (open) {
@@ -213,14 +236,7 @@ export const ChartStudyLegends = memo(function ChartStudyLegends({
               <DropdownMenuContent align="start">
                 <DropdownMenuItem
                   disabled={studies.length >= 24}
-                  onSelect={() =>
-                    apply({
-                      action: 'study-add',
-                      type: origin.type,
-                      patch: studySettings(study),
-                      layoutRevision
-                    })
-                  }
+                  onSelect={() => apply(duplicateStudy(study, layoutRevision))}
                 >
                   <CopyPlus />
                   {t('investment.study.duplicate', 'Duplicate')}

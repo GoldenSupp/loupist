@@ -9,6 +9,14 @@ const collapsedHeight = 32
 const minHeight = 72
 export const paneHeight = (height = 100) => Math.min(4096, Math.max(minHeight, height))
 
+export function usesVolumeAxis(study: StudyInstance) {
+  return (
+    study.origin.kind === 'builtin' &&
+    study.paneId === pricePane &&
+    study.params.source === 'volume'
+  )
+}
+
 function paneRows(studies: StudyInstance[], layout: ChartLayout) {
   const saved = new Map(layout.panes?.map((p) => [p.id, p]))
   return [

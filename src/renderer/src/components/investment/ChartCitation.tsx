@@ -2,9 +2,10 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useState } from 'react'
 import { Quote, X } from 'lucide-react'
 import type { ChartComparison, CitationSnapshot } from '../../../../shared/chart'
-import { studySpec, visibleValuePlots } from '../../../../shared/chart-compute'
+import { instanceSpec, visibleValuePlots } from '../../../../shared/chart-compute'
 import { chartLink } from '../../../../shared/loupist/object-link'
 import { fieldLabel, studySummary, studyVisible } from './chart-studies'
+import { packedColor } from './chart-viewport'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import {
@@ -50,10 +51,10 @@ export function ChartCitation({
     if (!study) {
       return key
     }
-    const field = plot && studySpec(study.origin.type).plots.find((p) => p.key === plot)
+    const field = plot && instanceSpec(study).plots.find((p) => p.key === plot)
     const title = studySummary(study)
     return field && field.label !== study.origin.type
-      ? `${title} · ${fieldLabel(t, field.label)}`
+      ? `${title} · ${study.origin.kind === 'script' ? field.label : fieldLabel(t, field.label)}`
       : title
   }
   async function compare() {
@@ -105,7 +106,7 @@ export function ChartCitation({
         .map(({ key, label }) =>
           label === study.origin.type
             ? String(last?.[key])
-            : `${fieldLabel(t, label)} ${last?.[key]}`
+            : `${study.origin.kind === 'script' ? label : fieldLabel(t, label)} ${last?.[key]}`
         )
       return plots.length ? [`${studySummary(study)} · ${plots.join(' · ')}`] : []
     })
@@ -182,6 +183,15 @@ export function ChartCitation({
                 )}
               </p>
             )}
+          {comparison.unavailable?.length && (
+            <p>
+              {t(
+                'investment.script.unavailable',
+                'Could not recalculate {{names}} on the latest prices.',
+                { names: comparison.unavailable.map((key) => studyLabel(key)).join(', ') }
+              )}
+            </p>
+          )}
           {comparison.edits.length > 0 && (
             <p>
               {t(
@@ -196,12 +206,21 @@ export function ChartCitation({
               {chartTime(c.timestamp)} · {labels[c.field]} {c.before ?? '—'} → {c.after ?? '—'}
             </div>
           ))}
-          {comparison.plots.map((c) => (
-            <div className="font-mono" key={c.timestamp + c.id + c.plot}>
-              {chartTime(c.timestamp)} · {studyLabel(c.id, c.plot)} {c.before ?? '—'} →{' '}
-              {c.after ?? '—'}
-            </div>
-          ))}
+          {comparison.plots.map((c) => {
+            const color = c.plot.endsWith('$color')
+            const label = color
+              ? t('investment.study.plotColor', '{{plot}} color', {
+                  plot: studyLabel(c.id, c.plot.slice(0, -'$color'.length))
+                })
+              : studyLabel(c.id, c.plot)
+            const before = color ? packedColor(c.before) : c.before
+            const after = color ? packedColor(c.after) : c.after
+            return (
+              <div className="font-mono" key={c.timestamp + c.id + c.plot}>
+                {chartTime(c.timestamp)} · {label} {before ?? '—'} → {after ?? '—'}
+              </div>
+            )
+          })}
           {comparison.bars.length + comparison.plots.length < comparison.total && (
             <p>
               {t(

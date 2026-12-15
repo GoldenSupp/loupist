@@ -7,10 +7,12 @@ import { atr, type Calculate, type Sample } from './rolling'
 import { averages, bands, ichimoku, parabolic, supertrend } from './trend'
 import { cmf, mfi, obv, vwap } from './volume'
 
-function compile(study: StudyInstance): Calculate {
+export function compileStudy(study: StudyInstance): Calculate {
   const p = study.params
   const n = Number(p.length)
   switch (study.origin.type) {
+    case 'SCRIPT':
+      throw new Error('Use the Study Script kernel')
     case 'SMA':
     case 'EMA':
     case 'WMA':
@@ -59,7 +61,19 @@ function compile(study: StudyInstance): Calculate {
   }
 }
 
-function sourceValue(bar: Sample, key: StudyValue) {
+export function barSample(bar: ChartBar): Sample {
+  return {
+    timestamp: bar.timestamp,
+    close: bar.close,
+    open: bar.open ?? Number.NaN,
+    low: bar.low ?? Number.NaN,
+    high: bar.high ?? Number.NaN,
+    volume: bar.volume ?? Number.NaN,
+    source: bar.close
+  }
+}
+
+export function sourceValue(bar: Sample, key: StudyValue) {
   const { open, high, low, close, volume } = bar
   if (typeof key !== 'string') {
     return close
@@ -96,12 +110,18 @@ function compact(row: PlotRow) {
 }
 
 export function studyLag(study: StudyInstance): number {
+  if (study.origin.kind === 'script') {
+    return 0
+  }
   return study.origin.type === 'ICHIMOKU'
     ? Number(study.params.displacement) - 1
     : Math.max(0, -Number(study.params.offset ?? 0))
 }
 
 export function studyLead(study: StudyInstance): number {
+  if (study.origin.kind === 'script') {
+    return 0
+  }
   return study.origin.type === 'ICHIMOKU'
     ? studyLag(study)
     : Math.max(0, Number(study.params.offset ?? 0))
@@ -130,15 +150,7 @@ export class TaKernel {
   }
 
   private sample(bar: ChartBar, commit: boolean): PlotRow {
-    const sample = {
-      timestamp: bar.timestamp,
-      close: bar.close,
-      open: bar.open ?? Number.NaN,
-      low: bar.low ?? Number.NaN,
-      high: bar.high ?? Number.NaN,
-      volume: bar.volume ?? Number.NaN,
-      source: bar.close
-    }
+    const sample = barSample(bar)
     sample.source = sourceValue(sample, this.study.params.source)
     if (
       !Number.isFinite(sample.source) ||
@@ -150,7 +162,7 @@ export class TaKernel {
       }
       return {}
     }
-    this.calculate ??= compile(this.study)
+    this.calculate ??= compileStudy(this.study)
     return compact(this.calculate(sample, commit))
   }
 

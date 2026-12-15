@@ -1,3 +1,4 @@
+import type { ScriptResult, ScriptDiagnostic } from './chart-script/contracts'
 import type { StudyInstance, PlotRow } from './chart-compute/model'
 import type { ObjectRef } from './desktop-assets'
 import {
@@ -32,6 +33,7 @@ export type ChartView = {
   layout?: ChartLayout
   studies: StudyInstance[]
   studyValues?: Record<string, PlotRow[]>
+  studyErrors?: Record<string, ScriptDiagnostic>
   coverage?: ChartCoverage
   delta?: { from: number; baseRevision: number; previous: { from: number; baseRevision: number }[] }
   drawings: Drawing[]
@@ -99,6 +101,7 @@ export type ChartNotice = {
   reveal?: { sessionId?: string; revision?: string }
 }
 export type ChartResult = {
+  script?: ScriptResult
   objects: string[]
   state?: ChartState
   current?: ChartState
@@ -236,6 +239,7 @@ export type ChartComparison = {
   source: string
   historyStart: number
   edits: string[]
+  unavailable?: string[]
   plots: { timestamp: number; id: string; plot: string; before?: number; after?: number }[]
   total: number
 }

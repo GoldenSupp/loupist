@@ -1,11 +1,12 @@
 import { z } from 'zod'
+import { ScriptOriginSchema } from '../chart-script/schema'
+import type { ScriptOrigin } from '../chart-script/contracts'
 import type { ChartCoverage } from '../chart'
 import { StudyPatchSchema, studies, type Timeframe } from '../rpc-contract/chart-params'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { studySpec, plotStyle } from './catalog'
 import {
   builtinStudies,
-  type IndicatorSpec,
   type InputDef,
   type PlotDef,
   type StudyInstance,
@@ -32,6 +33,13 @@ function checkInput(def: InputDef, value: StudyValue) {
     )
   } else if (def.type === 'bool') {
     requireStudy(typeof value === 'boolean', `${def.key} must be a boolean`)
+  } else if (def.type === 'color') {
+    requireStudy(
+      typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value),
+      `${def.key} must be #RRGGBB`
+    )
+  } else if (def.type === 'string' && !def.options) {
+    requireStudy(typeof value === 'string' && value.length <= 64, `${def.key} must be text`)
   } else {
     requireStudy(
       typeof value === 'string' && def.options?.includes(value),
@@ -42,7 +50,7 @@ function checkInput(def: InputDef, value: StudyValue) {
 
 function applyPatch(
   instance: StudyInstance,
-  spec: IndicatorSpec,
+  spec: ReturnType<typeof instanceSpec>,
   patch: StudyPatch
 ): StudyInstance {
   const params = { ...instance.params, ...patch.params }
@@ -56,7 +64,7 @@ function applyPatch(
   if (spec.type === 'PSAR') {
     requireStudy(params.start <= params.maximum, 'start must not exceed maximum')
   }
-  const styles = { ...instance.styles }
+  const styles: StudyInstance['styles'] = patch.replaceStyles ? {} : { ...instance.styles }
   for (const [key, style] of Object.entries(patch.styles ?? {})) {
     const plot = spec.plots.find((p) => p.key === key)
     requireStudy(plot, 'unknown plot')
@@ -80,24 +88,34 @@ function applyPatch(
   }
 }
 
+export function instanceSpec({ origin }: Pick<StudyInstance, 'origin'>) {
+  return origin.kind === 'script'
+    ? { ...origin.manifest, type: origin.type }
+    : studySpec(origin.type)
+}
+
 export function patchStudy(instance: StudyInstance, patch: StudyPatch): StudyInstance {
   const parsed = StudyPatchSchema.safeParse(patch)
   requireStudy(parsed.success, 'check the label, input, style and timeframe settings')
-  return applyPatch(instance, studySpec(instance.origin.type), parsed.data)
+  return applyPatch(instance, instanceSpec(instance), parsed.data)
 }
 
 export function createStudy(
-  type: string,
+  type: string | ScriptOrigin,
   id: string,
   author: StudyInstance['author'],
   patch?: StudyPatch
 ): StudyInstance {
-  const spec = studySpec(type)
+  const origin =
+    typeof type === 'string'
+      ? { kind: 'builtin' as const, type: studySpec(type).type, version: 1 as const }
+      : type
+  const spec = instanceSpec({ origin })
   const instance: StudyInstance = {
     id,
     author,
     adoptedByUser: author === 'user',
-    origin: { kind: 'builtin', type: spec.type, version: 1 },
+    origin,
     paneId: spec.overlay ? 'candle_pane' : `study-${id}`,
     params: Object.fromEntries(spec.inputs.map((def) => [def.key, def.default])),
     styles: {},
@@ -133,11 +151,14 @@ const persisted = lazyZodSchema(() =>
             .string()
             .regex(/^[a-zA-Z0-9_-]{1,120}$/)
             .refine((id) => !Object.hasOwn(Object.prototype, id)),
-          origin: z.strictObject({
-            kind: z.literal('builtin'),
-            type: z.enum(builtinStudies),
-            version: z.literal(1)
-          }),
+          origin: z.union([
+            ScriptOriginSchema,
+            z.strictObject({
+              kind: z.literal('builtin'),
+              type: z.enum(builtinStudies),
+              version: z.literal(1)
+            })
+          ]),
           paneId: z.string().max(128),
           author: z.enum(['user', 'agent', 'legacy']),
           adoptedByUser: z.boolean()
@@ -162,13 +183,17 @@ export function normalizeStudies(input: unknown): StudyInstance[] {
     const { id, author, origin, adoptedByUser, paneId, ...patch } = item
     requireStudy(!ids.has(id), 'duplicate instance')
     ids.add(id)
-    const instance = createStudy(origin.type, id, author)
+    const instance = createStudy(origin.kind === 'script' ? origin : origin.type, id, author)
     requireStudy(instance.paneId === paneId, 'invalid pane')
-    return applyPatch({ ...instance, adoptedByUser }, studySpec(origin.type), patch)
+    return applyPatch({ ...instance, adoptedByUser }, instanceSpec(instance), patch)
   })
 }
 
 export function supportsStudy(instance: StudyInstance, coverage: ChartCoverage): boolean {
+  if (instance.origin.kind === 'script') {
+    // Scripts handle sparse data explicitly with na and nz.
+    return true
+  }
   const spec = studySpec(instance.origin.type)
   const source = instance.params.source
   const candles =
@@ -180,7 +205,7 @@ export function supportsStudy(instance: StudyInstance, coverage: ChartCoverage):
 export function activePlots(instance: StudyInstance): PlotDef[] {
   const { type } = instance.origin
   const p = instance.params
-  return studySpec(type).plots.filter(({ key }) => {
+  return instanceSpec(instance).plots.filter(({ key }) => {
     if (type === 'EMA' || type === 'VOL') {
       if (key === 'ma1') {
         return p.length !== 0
@@ -208,6 +233,13 @@ export function visibleValuePlots(study: StudyInstance) {
     const style = plotStyle(study, plot)
     return style.visible && style.opacity > 0
   }
+  if (study.origin.kind === 'script') {
+    const visible = plots.filter((plot) => plot.kind !== 'fill' && enabled(plot))
+    const values = visible.filter((plot) => plot.kind === 'plot' || plot.kind === 'signal')
+    if (visible.length) {
+      return values.length ? values : visible
+    }
+  }
   const lines = plots.filter((plot) => plot.kind === 'plot' && enabled(plot))
   if (lines.length) {
     return lines
@@ -215,7 +247,8 @@ export function visibleValuePlots(study: StudyInstance) {
   const fills = plots.filter((plot) => plot.kind === 'fill' && enabled(plot))
   return plots.filter(
     (plot) =>
-      plot.kind === 'plot' && fills.some((fill) => fill.from === plot.key || fill.to === plot.key)
+      (plot.kind === 'plot' || plot.kind === 'hline') &&
+      fills.some((fill) => fill.from === plot.key || fill.to === plot.key)
   )
 }
 

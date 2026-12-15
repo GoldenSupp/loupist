@@ -73,6 +73,50 @@ export const chartFlags = {
 }
 const patchFlags = ['params', 'styles', 'label', 'visible', 'timeframes']
 export const studyCommands = [
+  ['script list', 'List saved Study Scripts and their versions.', [], []],
+  [
+    'script get',
+    'Read source by slug or by chart and attached study ID.',
+    [],
+    ['slug', 'object', 'id']
+  ],
+  [
+    'script put',
+    'Save UTF-8 Study Script source from stdin or a file.',
+    ['slug'],
+    ['file', 'expected-hash']
+  ],
+  [
+    'script delete',
+    'Delete one saved script, preserving attachments and citations.',
+    ['slug', 'expected-hash'],
+    []
+  ],
+  ['script check', 'Compile Study Script source without saving it.', [], ['file', 'params']],
+  [
+    'script test',
+    'Run a JSON test fixture from stdin or test against chart history.',
+    [],
+    ['object', 'slug', 'file', 'tail', 'params']
+  ],
+  [
+    'script preview',
+    'Preview a saved script or stdin source on the displayed chart history.',
+    [],
+    ['slug', 'file', 'tail', 'params']
+  ],
+  [
+    'script attach',
+    'Attach a tested script version as an independent study.',
+    ['slug', 'expected-hash', 'expected-layout'],
+    ['preview', 'params', 'styles']
+  ],
+  [
+    'script revise',
+    'Apply new source to one attached study and update the library.',
+    ['slug', 'id', 'expected-hash', 'expected-layout'],
+    ['file', 'preview', 'params', 'styles']
+  ],
   ['study catalog', 'Show built-in indicators, inputs, plot keys and defaults.', [], []],
   ['study list', 'Read the chart layout revision and each indicator instance.', [], ['revision']],
   [
@@ -116,7 +160,9 @@ function studyCommand([
   required,
   optional
 ]: (typeof studyCommands)[number]): CommandSpec {
-  const object = path !== 'study catalog' && path !== 'template list'
+  const object = path.startsWith('script ')
+    ? ['script preview', 'script attach', 'script revise'].includes(path)
+    : path !== 'study catalog' && path !== 'template list'
   const values = ['workspace', ...(object ? ['object'] : []), ...required, ...optional]
   return {
     path: ['chart', ...path.split(' ')],
@@ -134,7 +180,10 @@ function studyCommand([
     ],
     allowedFlags: [...CLI_GLOBAL_FLAGS, ...values],
     valueFlags: values,
-    destructive: required.some((flag) => flag === 'expected-layout')
+    destructive:
+      path === 'script put' ||
+      path === 'script delete' ||
+      required.some((flag) => flag === 'expected-layout')
   }
 }
 

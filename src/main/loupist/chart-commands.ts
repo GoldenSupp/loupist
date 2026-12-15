@@ -1,3 +1,4 @@
+import type { ScriptCommand } from './chart-script'
 import {
   aggregate,
   bucket,
@@ -36,7 +37,7 @@ export function view(stored: StoredChart, tf: Timeframe, author?: Actor): ChartS
 
 export function update(
   state: StoredChart,
-  c: ChartCommand,
+  c: Exclude<ChartCommand, ScriptCommand>,
   author: Actor,
   templates: ChartTemplate[]
 ): StoredChart {
@@ -118,7 +119,7 @@ export function update(
         c,
         author,
         templates,
-        c.action === 'study-move' ? view(state, state.tf) : state
+        c.action === 'study-move' || c.action === 'study-update' ? view(state, state.tf) : state
       )
     case 'draw':
     case 'draw-update':

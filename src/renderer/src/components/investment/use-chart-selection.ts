@@ -59,6 +59,7 @@ export function useChartSelection(
     if (
       !(e.target instanceof Node) ||
       !e.currentTarget.contains(e.target) ||
+      (e.target instanceof Element && !!e.target.closest('[data-chart-script-editor]')) ||
       e.target instanceof HTMLInputElement ||
       e.target instanceof HTMLTextAreaElement ||
       (e.target instanceof HTMLElement && e.target.isContentEditable) ||

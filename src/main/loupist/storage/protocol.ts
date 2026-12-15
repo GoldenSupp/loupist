@@ -12,6 +12,7 @@ import type { ChartRequest } from '../../../shared/rpc-contract/chart-params'
 
 export type Family =
   | 'chart_templates'
+  | 'chart_scripts'
   | 'watch'
   | 'saved'
   | 'views'

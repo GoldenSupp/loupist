@@ -16,6 +16,7 @@ import { ChartSeriesClient } from './chart-series-client'
 import { chartMinHeight } from './chart-panes'
 import { mountChart } from './chart-engine'
 import { studyVisible, hasVisiblePlots } from './chart-studies'
+import type { StudyErrors } from './chart-compute.worker'
 import { ChartStudyClient } from './chart-study-client'
 import {
   barChange,
@@ -58,7 +59,7 @@ export default function ChartCanvas({
   hover: (i: number) => void
   pinned: boolean
   onPanes: (panes: Record<string, PaneBounds>) => void
-  onValues: (values: StudyValues) => void
+  onValues: (values: StudyValues, errors: StudyErrors) => void
   coverage: ChartCoverage
   children?: ReactNode
 }) {
@@ -113,9 +114,9 @@ export default function ChartCanvas({
       }
     )
     const client = new ChartStudyClient(
-      (rows, pending) => {
+      (rows, pending, errors) => {
         viewport.setValues(rows, pending)
-        reportValues(rows)
+        reportValues(rows, errors)
       },
       () => setFailed(true)
     )

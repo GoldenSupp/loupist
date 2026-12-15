@@ -22,6 +22,7 @@ import {
   type ChartCommand,
   type ChartLayout
 } from '../../shared/rpc-contract/chart-params'
+import { checkedScriptRows } from './chart-script-run'
 import { requireThat } from './contract'
 
 export type Actor = 'agent' | 'user'
@@ -40,7 +41,11 @@ type Edit = Extract<
 type Templates = { templates: ChartTemplate[]; templateVersion: number }
 
 // Study order is authoritative. Template copies allocate new pane IDs at the same indices.
-function remapLayout(layout: ChartLayout, studies: StudyInstance[], source = studies): ChartLayout {
+export function remapLayout(
+  layout: ChartLayout,
+  studies: StudyInstance[],
+  source = studies
+): ChartLayout {
   const ids = new Map([['candle_pane', 'candle_pane']])
   for (const [i, study] of studies.entries()) {
     ids.set(source[i].paneId, study.paneId)
@@ -96,7 +101,10 @@ export function checkLayout(state: ChartState, command: ChartCommand) {
 function canEdit(study: StudyInstance, author: Actor) {
   return author === 'user' || (study.author !== 'user' && !study.adoptedByUser)
 }
-function editable(study: StudyInstance | undefined, author: Actor): asserts study is StudyInstance {
+export function editable(
+  study: StudyInstance | undefined,
+  author: Actor
+): asserts study is StudyInstance {
   requireThat(study, 'Unknown study')
   requireThat(canEdit(study, author), 'User study is protected')
 }
@@ -162,6 +170,12 @@ export function editStudies(
         studies.splice(i, 1)
       } else {
         const edited = c.action === 'study-update' ? patchStudy(current, c.patch) : { ...current }
+        if (
+          edited.origin.kind === 'script' &&
+          Object.keys(edited.params).some((key) => edited.params[key] !== current.params[key])
+        ) {
+          checkedScriptRows(edited, display.bars)
+        }
         if (author === 'user') {
           edited.adoptedByUser = true
         }
@@ -195,15 +209,11 @@ export function editStudies(
       const template = saved.find((t) => t.name === c.name)
       requireThat(template, 'Unknown template')
       const applied = template.studies.map((s) => {
-        const { params, styles, timeframes, visible, label } = s
+        const { origin, params, styles, timeframes, visible, label } = s
+        const type = origin.kind === 'script' ? origin : origin.type
         const owner = author === 'user' && s.author === 'agent' ? 'agent' : author
-        const study = createStudy(s.origin.type, randomUUID(), owner, {
-          params,
-          styles,
-          timeframes,
-          visible,
-          label
-        })
+        const patch = { params, styles, timeframes, visible, label }
+        const study = createStudy(type, randomUUID(), owner, patch)
         return { ...study, adoptedByUser: author === 'user' }
       })
       if (author === 'user' && template.layout) {
@@ -212,7 +222,14 @@ export function editStudies(
       }
       // Study-only replacements retain user placements, matching repeated studies in order.
       const source = applied.map((s) => {
-        const index = studies.findIndex((old) => old.origin.type === s.origin.type)
+        const index = studies.findIndex((old) =>
+          s.origin.kind === 'script'
+            ? old.origin.kind === 'script' &&
+              old.origin.slug === s.origin.slug &&
+              old.paneId !== 'candle_pane' &&
+              s.paneId !== 'candle_pane'
+            : old.origin.type === s.origin.type
+        )
         return index === -1 ? s : studies.splice(index, 1)[0]
       })
       const layout = state.layout && remapLayout(state.layout, applied, source)

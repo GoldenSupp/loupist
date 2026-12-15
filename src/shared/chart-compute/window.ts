@@ -35,45 +35,42 @@ function combine(kind: Kind, left: Aggregate, right: Aggregate): Aggregate {
   }
 }
 
-function block(size: number) {
-  return {
-    values: new Float64Array(size),
-    suffix: Array.from({ length: size + 1 }, () => empty),
-    current: empty
-  }
-}
-
-export function rolling(length: number, kind: Kind): Series {
+export function rollingAggregate<T extends { n: number }>(
+  length: number,
+  empty: T,
+  merge: (a: T, b: T) => T
+) {
   if (length === 1) {
-    return (v) => (kind === 'deviation' && Number.isFinite(v) ? 0 : v)
+    return (value: T) => value
   }
   // Build one suffix of the middle block per closed bar, ready when it becomes the oldest block.
   const size = Math.floor(length / 2)
-  const single = (v: number) => ({ n: 1, total: v, moment: kind === 'WMA' ? v : 0 })
-  let oldest = block(size)
-  let middle = block(size)
-  let newest = block(size)
+  const block = () => ({
+    values: Array.from({ length: size }, () => empty),
+    suffix: Array.from({ length: size + 1 }, () => empty),
+    current: empty
+  })
+  let oldest = block()
+  let middle = block()
+  let newest = block()
   let index = 0
-  return (v, commit) => {
-    if (!Number.isFinite(v)) {
+  return (value: T, commit: boolean) => {
+    if (!value.n) {
       if (commit) {
         index = 0
         newest.current = empty
       }
-      return Number.NaN
+      return empty
     }
     const slot = index % size
-    const current = combine(kind, newest.current, single(v))
+    const current = merge(newest.current, value)
     const need = length - size - current.n
-    const ready = index + 1 >= length
-    const window = ready
-      ? combine(kind, oldest.suffix[need], combine(kind, middle.current, current))
-      : empty
+    const window =
+      index + 1 >= length ? merge(oldest.suffix[need], merge(middle.current, current)) : empty
     if (commit) {
-      newest.values[slot] = v
+      newest.values[slot] = value
       newest.current = current
-      const next = single(middle.values[size - slot - 1])
-      middle.suffix[slot + 1] = combine(kind, next, middle.suffix[slot])
+      middle.suffix[slot + 1] = merge(middle.values[size - slot - 1], middle.suffix[slot])
       index++
       if (current.n === size) {
         const recycled = oldest
@@ -83,7 +80,19 @@ export function rolling(length: number, kind: Kind): Series {
         newest.current = empty
       }
     }
-    if (!ready) {
+    return window
+  }
+}
+
+export function rolling(length: number, kind: Kind): Series {
+  if (length === 1) {
+    return (v) => (kind === 'deviation' && Number.isFinite(v) ? 0 : v)
+  }
+  const aggregate = rollingAggregate(length, empty, (a, b) => combine(kind, a, b))
+  return (v, commit) => {
+    const value = Number.isFinite(v) ? { n: 1, total: v, moment: kind === 'WMA' ? v : 0 } : empty
+    const window = aggregate(value, commit)
+    if (!window.n) {
       return Number.NaN
     }
     switch (kind) {

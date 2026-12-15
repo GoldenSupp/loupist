@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, useRef, useEffectEvent } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
-import { applyChartTail, type BoundChart, type ChartState } from '../../../../shared/chart'
+import { applyChartTail, type BoundChart, type ChartResult } from '../../../../shared/chart'
 import type { DesktopAssets } from '../../../../shared/desktop-assets'
 import type { ChartCommand } from '../../../../shared/rpc-contract/chart-params'
 import { isEmptyChartObjectId } from './workspace-object-ref'
@@ -180,6 +180,26 @@ export function useChart(
 
   const failure = (command: ChartCommand, e: unknown) => {
     const message = e instanceof Error ? e.message : ''
+    const diagnostic = /Invalid study: [A-Z_]+ at (\d+):(\d+) · ([^\n]+)/.exec(message)
+    if (diagnostic) {
+      const [, line, col, reason] = diagnostic
+      return `${t('investment.script.drawer.where', 'Line {{line}}:{{col}}', { line, col })} · ${reason}`
+    }
+    if (message.includes('Script changed') || message.includes('Unknown script')) {
+      return t(
+        'investment.script.changed',
+        'This script changed or was deleted. Check My Scripts for the latest version or save a copy under a new name.'
+      )
+    }
+    if (message.includes('Script limit reached')) {
+      return t('investment.script.libraryLimit', 'Delete a saved script before adding another.')
+    }
+    if (message.includes('Script chart limit reached')) {
+      return t(
+        'investment.script.chartLimit',
+        'A chart can have up to 8 scripts and 48 script outputs.'
+      )
+    }
     if (message.includes('Drawing limit reached')) {
       return t('investment.chart.limit', 'Drawing limit reached. Remove a drawing and try again.')
     }
@@ -212,7 +232,7 @@ export function useChart(
 
   const run = (
     command: ChartCommand,
-    onSuccess?: (state?: ChartState) => void,
+    onSuccess?: (result: ChartResult) => void,
     onFailure?: (message: string) => void
   ) => {
     if (!api || pinned || isEmptyChartObjectId(symbol)) {
@@ -227,7 +247,7 @@ export function useChart(
           if (result.state) {
             accept({ ...result.state, scopeKey: result.scopeKey })
           }
-          onSuccess?.(result.state)
+          onSuccess?.(result)
         }
       })
       .catch((e: unknown) => {

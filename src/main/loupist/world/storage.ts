@@ -1,5 +1,5 @@
 import { pinKnowledgeFile } from '../knowledge-files'
-import { connect } from '../storage/database'
+import { openProfileDatabase } from '../storage/profile-database'
 import { constants } from 'node:fs'
 import { lstat, open, realpath } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -154,13 +154,13 @@ async function legacy(
 }
 
 // The receipts worker serializes turns for one profile and retires the handle after its last turn.
-let profile: { directory: string; connection: ReturnType<typeof connect> } | undefined
+let profile: { directory: string; connection: ReturnType<typeof openProfileDatabase> } | undefined
 
 function connection(directory: string) {
   if (!profile) {
     profile = {
       directory,
-      connection: connect(directory, 'journal').catch((error) => {
+      connection: openProfileDatabase(directory, 'journal').catch((error) => {
         profile = undefined
         throw error
       })

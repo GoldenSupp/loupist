@@ -5,12 +5,14 @@ import type { ChartCoverage, ChartView } from '../../../../shared/chart'
 import {
   createStudy,
   plotStyle,
+  instanceSpec,
   studySpec,
   supportsStudy,
-  type IndicatorSpec,
   type StudyInstance,
   type StudyPatch
 } from '../../../../shared/chart-compute'
+import type { ChartCommand } from '../../../../shared/rpc-contract/chart-params'
+import type { StudyErrors } from './chart-compute.worker'
 import type { StudyValues } from './chart-viewport'
 import type { useChart } from './use-chart'
 
@@ -21,11 +23,12 @@ type Readout = {
   index: number
   timestamp?: number
   rows: StudyValues
+  errors: StudyErrors
 }
 
 // Crosshair updates only notify the value labels, not the chart or its toolbar.
 export function useChartReadout(data?: ChartView) {
-  const [store] = useState(() => createStore<Readout>(() => ({ index: -1, rows: {} })))
+  const [store] = useState(() => createStore<Readout>(() => ({ index: -1, rows: {}, errors: {} })))
   const bars = data?.bars
   useLayoutEffect(() => {
     const { index, timestamp } = store.getState()
@@ -48,12 +51,15 @@ export function useChartReadout(data?: ChartView) {
         store.setState({ index: timestamp === undefined ? -1 : index, timestamp })
       }
     },
-    receive: (rows: StudyValues) => store.setState({ rows })
+    receive: (rows: StudyValues, errors: StudyErrors) => store.setState({ rows, errors })
   }
 }
 export type ChartReadout = ReturnType<typeof useChartReadout>
 
-export function studyName(t: Translate, spec: IndicatorSpec) {
+export function studyName(t: Translate, spec: ReturnType<typeof instanceSpec>) {
+  if (spec.type === 'SCRIPT') {
+    return spec.name
+  }
   return t(`investment.study.names.${spec.type}`, spec.name)
 }
 
@@ -63,13 +69,18 @@ export function fieldLabel(t: Translate, label: string) {
 
 export function studySummary(study: StudyInstance) {
   const { params, origin, label } = study
-  const values = studySpec(origin.type)
+  const values = instanceSpec(study)
     .inputs.filter((def) =>
       def.type === 'int' || def.type === 'float'
         ? params[def.key] !== 0
-        : def.type === 'source' && params.source !== 'close'
+        : def.type === 'source' && params[def.key] !== 'close'
     )
     .map(({ key }) => params[key])
+  if (origin.kind === 'script') {
+    return [label || origin.manifest.shortTitle || origin.manifest.name, values.join(' · ')]
+      .filter(Boolean)
+      .join('  ')
+  }
   if (params.seed === 'SMA') {
     values.push('SMA')
   }
@@ -84,7 +95,8 @@ export function studyUnavailable(t: Translate, study: StudyInstance, coverage: C
     return undefined
   }
   return !coverage.volume &&
-    (studySpec(study.origin.type).volume || study.params.source === 'volume')
+    ((study.origin.kind === 'builtin' && studySpec(study.origin.type).volume) ||
+      study.params.source === 'volume')
     ? t('investment.study.needsVolume', 'Needs volume on every bar')
     : t('investment.study.needsCandles', 'Needs open, high and low on every bar')
 }
@@ -92,16 +104,41 @@ export function studyUnavailable(t: Translate, study: StudyInstance, coverage: C
 export { hasVisiblePlots, studyVisible } from '../../../../shared/chart-compute'
 
 export function studySettings({
+  origin,
   label,
   params,
   styles,
   visible,
   timeframes
 }: StudyInstance): StudyPatch {
-  return { label: label ?? '', params, styles, visible, timeframes: timeframes ?? [] }
+  return {
+    label: label ?? '',
+    params,
+    styles,
+    visible,
+    timeframes: timeframes ?? [],
+    ...(origin.kind === 'script' ? { replaceStyles: true } : {})
+  }
+}
+
+export function duplicateStudy(study: StudyInstance, layoutRevision: number): ChartCommand {
+  const { origin } = study
+  const options = { patch: studySettings(study), layoutRevision }
+  return origin.kind === 'script'
+    ? {
+        action: 'script-attach',
+        slug: origin.slug,
+        copyId: study.id,
+        expectedHash: origin.versionHash,
+        ...options
+      }
+    : { action: 'study-add', type: origin.type, ...options }
 }
 
 export function defaultSettings(study: StudyInstance): StudyPatch {
+  if (study.origin.kind === 'script') {
+    return studySettings(createStudy(study.origin, study.id, study.author))
+  }
   const { type } = study.origin
   const defaults = createStudy(type, study.id, study.author)
   return {

@@ -60,7 +60,7 @@ export function useChartInteractions(
     commit: (command, rollback) => {
       run(
         command,
-        (state) => {
+        ({ state }) => {
           if (command.action === 'draw') {
             select(state?.drawings.at(-1)?.id)
           }

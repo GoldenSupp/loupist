@@ -21,6 +21,8 @@ import {
   writeTemplates,
   type Actor
 } from './chart-layout'
+import { isScriptCommand, scriptCommand } from './chart-script'
+import { retainScriptVersions, scriptVersion } from './chart-script-store'
 import { studyNames } from './chart-receipt'
 import { chartTail } from './chart-feed'
 import { requireThat } from './contract'
@@ -91,6 +93,8 @@ export class ChartStore {
       c.action === 'study-list' ||
       c.action === 'study-values' ||
       c.action === 'compare' ||
+      (isScriptCommand(c) &&
+        !['script-attach', 'script-revise', 'script-put', 'script-delete'].includes(c.action)) ||
       (c.action === 'open' && c.revision)
     this.db.exec(read ? 'BEGIN' : 'BEGIN IMMEDIATE')
     try {
@@ -147,7 +151,9 @@ export class ChartStore {
         if (c.action === 'compare') {
           return {
             objects: [],
-            comparison: compareObservations(selection, view(state, selection.tf))
+            comparison: compareObservations(selection, view(state, selection.tf), (origin) =>
+              scriptVersion(this.db, scope, origin)
+            )
           }
         }
         return {
@@ -175,17 +181,36 @@ export class ChartStore {
         }
       }
       checkLayout(state, c)
-      let saved = c.action === 'stream' ? undefined : readTemplates(this.db, scope)
+      const saved =
+        c.action === 'stream' ||
+        (isScriptCommand(c) && c.action !== 'script-attach' && c.action !== 'script-revise')
+          ? undefined
+          : readTemplates(this.db, scope)
       if ('templateVersion' in c && c.templateVersion !== undefined) {
         requireThat(c.templateVersion === saved?.templateVersion, 'Templates changed')
       }
       if (saved && (c.action === 'template-save' || c.action === 'template-delete')) {
-        saved = writeTemplates(this.db, scope, state, author, c, saved)
+        const templates = writeTemplates(this.db, scope, state, author, c, saved)
         check?.()
         this.db.exec('COMMIT')
-        return { objects: [], state: { ...view(state, state.tf, author), ...saved } }
+        return { objects: [], state: { ...view(state, state.tf, author), ...templates } }
       }
-      const changed = update(state, c, author, saved?.templates ?? [])
+      let changed: StoredChart
+      let script: ChartResult['script']
+      if (isScriptCommand(c)) {
+        const result = scriptCommand(this.db, scope, state, c, author)
+        script = result.script
+        if (!result.state) {
+          if (script.ok && !read) {
+            check?.()
+            this.db.exec('COMMIT')
+          }
+          return { objects: [], script }
+        }
+        changed = result.state
+      } else {
+        changed = update(state, c, author, saved?.templates ?? [])
+      }
       const next = changed === state && isNew ? { ...state } : changed
       if (next !== state) {
         next.cursor = state.cursor + 1
@@ -193,6 +218,7 @@ export class ChartStore {
           next.layoutRevision++
         }
         if (c.action === 'select' && next.selection) {
+          retainScriptVersions(this.db, scope, next.studies)
           this.db
             .prepare('INSERT INTO citations VALUES (?,?,?,?)')
             .run(scope, id, next.selection.id, JSON.stringify(next.selection))
@@ -263,7 +289,7 @@ export class ChartStore {
           }
         }
       }
-      return { objects: [], state: { ...result, ...saved } }
+      return { objects: [], state: { ...result, ...saved }, script }
     } finally {
       if (this.db.isTransaction) {
         this.db.exec('ROLLBACK')

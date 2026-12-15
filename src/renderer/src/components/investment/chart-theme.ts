@@ -1,5 +1,5 @@
 import type { SeriesMode } from './chart-series'
-import type { Chart } from 'klinecharts'
+import type { CandleBarColorCallback, Chart } from 'klinecharts'
 export function colors(node: HTMLElement) {
   const css = getComputedStyle(node)
   const token = (name: string) => css.getPropertyValue(`--${name}`).trim()
@@ -14,7 +14,12 @@ export function colors(node: HTMLElement) {
     amber: token('status-warning')
   }
 }
-export function style(chart: Chart, node: HTMLElement, series: SeriesMode) {
+export function style(
+  chart: Chart,
+  node: HTMLElement,
+  series: SeriesMode,
+  barColor: (index: number) => string | undefined
+) {
   const line = series === 'area'
   const type = {
     candles: 'candle_solid',
@@ -25,6 +30,17 @@ export function style(chart: Chart, node: HTMLElement, series: SeriesMode) {
   } as const
   const { up, down, ink, muted, grid, bg, blue } = colors(node)
   const direction = { upColor: up, downColor: down, noChangeColor: muted }
+  const bar: CandleBarColorCallback = ({ current }) => {
+    const tint = typeof current?.studyIndex === 'number' ? barColor(current.studyIndex) : undefined
+    const color =
+      tint ??
+      (!current || current.close === current.open
+        ? muted
+        : current.close > current.open
+          ? up
+          : down)
+    return { color, borderColor: color, wickColor: color }
+  }
   const axis = {
     axisLine: { color: grid },
     tickLine: { color: grid },
@@ -70,15 +86,7 @@ export function style(chart: Chart, node: HTMLElement, series: SeriesMode) {
         }
       },
       tooltip: { showRule: 'none' },
-      bar: {
-        ...direction,
-        upBorderColor: up,
-        downBorderColor: down,
-        noChangeBorderColor: muted,
-        upWickColor: up,
-        downWickColor: down,
-        noChangeWickColor: muted
-      },
+      bar,
       priceMark: {
         high: { show: !line, color: muted },
         low: { show: !line, color: muted },

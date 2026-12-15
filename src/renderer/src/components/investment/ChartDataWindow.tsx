@@ -35,7 +35,7 @@ export function ChartDataWindow({
   close: () => void
 }) {
   const t = useTranslate()
-  const { index, rows } = useStore(readout.store)
+  const { index, rows, errors } = useStore(readout.store)
   const at = data.bars[index] ? index : data.bars.length - 1
   const bar = data.bars[at]
   const labels = chartFieldLabels(t)
@@ -45,8 +45,10 @@ export function ChartDataWindow({
     const unavailable =
       pinned && !data.studyValues
         ? t('investment.study.notCaptured', 'Values not captured')
-        : studyUnavailable(t, study, coverage)
-    const plots = activePlots(study).filter((p) => p.kind === 'plot')
+        : (errors[study.id]?.message ?? studyUnavailable(t, study, coverage))
+    const plots = activePlots(study).filter(
+      (p) => p.kind === 'plot' || (study.origin.kind === 'script' && p.kind !== 'fill')
+    )
     return { study, row, unavailable, plots }
   })
   const pending = items.some(({ row, unavailable }) => !unavailable && !row)
@@ -60,6 +62,9 @@ export function ChartDataWindow({
       studies: items.map(({ study, row, plots }) => ({
         id: study.id,
         type: study.origin.type,
+        ...(study.origin.kind === 'script'
+          ? { slug: study.origin.slug, versionHash: study.origin.versionHash }
+          : {}),
         params: study.params,
         values: Object.fromEntries(plots.map(({ key }) => [key, row?.[key] ?? null]))
       }))
@@ -145,9 +150,17 @@ export function ChartDataWindow({
                         <span
                           className="size-1.5 shrink-0 rounded-full"
                           aria-hidden="true"
-                          style={{ background: plotColor(plot, style, row ?? {}, bar) }}
+                          style={{
+                            background: plotColor(
+                              plot,
+                              style,
+                              row ?? {},
+                              bar,
+                              study.styles[plot.key]?.color
+                            )
+                          }}
                         />
-                        {fieldLabel(t, plot.label)}
+                        {study.origin.kind === 'script' ? plot.label : fieldLabel(t, plot.label)}
                       </dt>
                       <dd className="ml-auto text-right wrap-anywhere">
                         {value ?? (row ? '—' : '…')}

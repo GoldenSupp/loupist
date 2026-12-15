@@ -1,13 +1,8 @@
 import { z } from 'zod'
-import { builtinStudies, plotStyles } from '../chart-compute/model'
+import { builtinStudies } from '../chart-compute/model'
+import { chartField, chartStyle, scriptCommands } from '../chart-script/schema'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
-import {
-  ChartLayoutSchema,
-  chartColor,
-  drawingFields,
-  shapes,
-  validDrawingSteps
-} from './chart-view-params'
+import { ChartLayoutSchema, drawingFields, shapes, validDrawingSteps } from './chart-view-params'
 
 export const intervals = ['1m', '5m', '15m', '1H', '4H', '1D', '1W', '1M'] as const
 export const studies = ['MA', 'EMA', 'BOLL', 'VOL', 'MACD', 'RSI', 'KDJ'] as const
@@ -40,23 +35,11 @@ export const StudyPatchSchema = lazyZodSchema(() => {
     .min(1)
     .max(64)
     .regex(/^[^\p{Cc}]+$/u)
-  const style = z.strictObject({
-    color: chartColor.optional(),
-    downColor: chartColor.optional(),
-    lineWidth: z.int().min(1).max(4).optional(),
-    lineStyle: z.enum(['solid', 'dashed', 'dotted']).optional(),
-    plotStyle: z.enum(plotStyles).optional(),
-    opacity: z.number().min(0).max(1).optional(),
-    visible: z.boolean().optional()
-  })
-  const field = z
-    .string()
-    .regex(/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/)
-    .refine((key) => !Object.hasOwn(Object.prototype, key))
   return z.strictObject({
     label: z.union([name, z.literal('')]).optional(),
-    params: z.record(field, z.union([z.string().max(64), z.number(), z.boolean()])).optional(),
-    styles: z.record(field, style).optional(),
+    params: z.record(chartField, z.union([z.string().max(64), z.number(), z.boolean()])).optional(),
+    styles: z.record(chartField, chartStyle).optional(),
+    replaceStyles: z.boolean().optional(),
     visible: z.boolean().optional(),
     timeframes: z.array(z.enum(intervals)).max(intervals.length).optional()
   })
@@ -100,6 +83,7 @@ export const ChartParams = lazyZodSchema(() => {
     objectId: label,
     expectedScope: z.string().min(1).max(128).optional(),
     command: z.discriminatedUnion('action', [
+      ...scriptCommands(ChartBarSchema, patch),
       z.strictObject({
         action: z.literal('open'),
         revision: z.uuid().optional(),
