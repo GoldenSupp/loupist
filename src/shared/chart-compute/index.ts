@@ -10,4 +10,4 @@ export {
   patchStudy,
   supportsStudy
 } from './instances'
-export { TaKernel, studyLag } from './ta-kernel'
+export { TaKernel, studyLag, studyLead } from './ta-kernel'

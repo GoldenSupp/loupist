@@ -1,6 +1,7 @@
 import { init, dispose, type KLineData, type PeriodType } from 'klinecharts'
 import type { ChartBar, Timeframe } from '../../../../shared/rpc-contract/chart-params'
 import type { StudyInstance } from '../../../../shared/chart-compute/model'
+import { studyLead } from '../../../../shared/chart-compute/ta-kernel'
 import { pricePrecision } from './chart-labels'
 import { chartMarks } from './chart-marks'
 import { studyPlots } from './chart-study-plots'
@@ -51,6 +52,7 @@ export function mountChart(
   const marks = chartMarks(chart, node)
   let tf: Timeframe | undefined
   let line: boolean | undefined
+  let projection = 0
   let bars: ChartBar[] = []
   let studies: StudyInstance[] = []
   let panes = [pricePane]
@@ -67,12 +69,17 @@ export function mountChart(
     }
   })
 
-  const fit = (reset = false) => {
-    if (!reset && chart.getBarSpace().bar !== fittedSpace) {
-      return
+  const fitTail = (reset = false) => {
+    const maxMargin = node.clientWidth / 3
+    if (reset || chart.getBarSpace().bar === fittedSpace) {
+      const width = node.clientWidth - 96
+      const count = Math.max(1, bars.length)
+      const spacing = Math.max(width / (count + projection), (width - maxMargin) / count)
+      fittedSpace = line ? Math.max(8, Math.min(1024, spacing)) : 8
+      chart.setBarSpace(fittedSpace)
     }
-    fittedSpace = line ? Math.max(8, Math.min(1024, (node.clientWidth - 96) / bars.length)) : 8
-    chart.setBarSpace(fittedSpace)
+    const space = Math.min(maxMargin, (projection + 1) * chart.getBarSpace().bar)
+    chart.setOffsetRightDistance(Math.max(line ? 16 : 52, projection ? space : 0))
   }
 
   let frame = 0
@@ -133,8 +140,7 @@ export function mountChart(
       const atTail = chart.getVisibleRange().to >= bars.length
       chart.resize()
       if (atTail) {
-        fit()
-        chart.scrollToRealTime()
+        fitTail()
       }
       measure()
     }
@@ -194,9 +200,11 @@ export function mountChart(
           chart.resetData()
         }
       }
-      if (format || timeframe || (line && countChanged && atTail)) {
-        fit(format)
-        chart.setOffsetRightDistance(line ? 16 : 52)
+      const lead = data.studyValues ? 0 : Math.max(0, ...nextStudies.map(studyLead))
+      const projected = projection !== lead
+      projection = lead
+      if (format || timeframe || (atTail && (projected || (line && countChanged)))) {
+        fitTail(format)
       }
       if (
         right !== undefined &&

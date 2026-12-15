@@ -43,7 +43,7 @@ self.onmessage = ({ data }: MessageEvent<StudyRequest>) => {
     }
   }
   for (const study of added) {
-    const kernel = new TaKernel(study)
+    const kernel = new TaKernel(study, { projectForward: true })
     kernels.set(study.id, kernel)
     result.replacements[study.id] = kernel.reset(bars)
   }

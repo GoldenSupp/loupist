@@ -98,24 +98,32 @@ export function studyLag(study: StudyInstance): number {
     : Math.max(0, -Number(study.params.offset ?? 0))
 }
 
+export function studyLead(study: StudyInstance): number {
+  return study.origin.type === 'ICHIMOKU'
+    ? studyLag(study)
+    : Math.max(0, Number(study.params.offset ?? 0))
+}
+
 export class TaKernel {
   private readonly study: StudyInstance
   private readonly candles: boolean
   private readonly volume: boolean
   private readonly offset: number
   private readonly lag: number
+  private readonly lead: number
   private calculate?: Calculate
   private last?: ChartBar
   private raw: PlotRow[] = []
   rows: PlotRow[] = []
 
-  constructor(study: StudyInstance) {
+  constructor(study: StudyInstance, options?: { projectForward: boolean }) {
     const spec = studySpec(study.origin.type)
     this.study = study
     this.candles = !!spec.candles
     this.volume = !!spec.volume
     this.offset = Number(study.params.offset ?? 0)
     this.lag = studyLag(study)
+    this.lead = options?.projectForward ? studyLead(study) : 0
   }
 
   private sample(bar: ChartBar, commit: boolean): PlotRow {
@@ -147,11 +155,11 @@ export class TaKernel {
     if (!this.lag || this.offset) {
       return this.raw[index - this.offset] ?? {}
     }
-    const { conversion, base } = this.raw[index]
+    const current = this.raw[index]
     const cloud = this.raw[index - this.lag]
     return compact({
-      conversion,
-      base,
+      conversion: current?.conversion,
+      base: current?.base,
       spanA: cloud?.spanA,
       spanB: cloud?.spanB,
       lagging: this.raw[index + this.lag]?.lagging
@@ -161,7 +169,10 @@ export class TaKernel {
   reset(bars: readonly ChartBar[]): PlotRow[] {
     this.calculate = undefined
     this.raw = bars.map((bar, i) => this.sample(bar, i < bars.length - 1))
-    this.rows = this.lag || this.offset ? this.raw.map((_, i) => this.align(i)) : this.raw
+    this.rows =
+      this.lag || this.offset
+        ? Array.from({ length: bars.length ? bars.length + this.lead : 0 }, (_, i) => this.align(i))
+        : this.raw
     const last = bars.at(-1)
     this.last = last ? { ...last } : undefined
     return this.rows
@@ -175,7 +186,7 @@ export class TaKernel {
     if (append && this.last) {
       this.sample(this.last, true)
     }
-    const index = this.rows.length - (append ? 0 : 1)
+    const index = this.raw.length - (append ? 0 : 1)
     this.last = { ...bar }
     this.raw[index] = this.sample(bar, false)
     const row = this.align(index)
@@ -185,6 +196,14 @@ export class TaKernel {
     if (lag > 0 && index >= lag) {
       this.rows[index - lag] = this.align(index - lag)
       patches.unshift({ index: index - lag, row: this.rows[index - lag] })
+    }
+    if (this.lead) {
+      const projected = index + this.lead
+      while (this.rows.length < projected) {
+        this.rows.push({})
+      }
+      this.rows[projected] = this.align(projected)
+      patches.push({ index: projected, row: this.rows[projected] })
     }
     return patches
   }

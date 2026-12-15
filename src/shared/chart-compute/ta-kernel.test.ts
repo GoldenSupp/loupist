@@ -58,12 +58,19 @@ it('flips a trend only once on a rewritten gap and carries the closed true range
 })
 
 it('revises displaced cloud values at their displayed indices', () => {
-  const cloud = kernel('ICHIMOKU', { conversion: 2, base: 3, spanB: 4, displacement: 3 })
-  cloud.reset([10, 12, 14, 13, 16, 17].map(bar))
+  const study = createStudy('ICHIMOKU', 'cloud', 'user', {
+    params: { conversion: 2, base: 3, spanB: 4, displacement: 3 }
+  })
+  const cloud = new TaKernel(study, { projectForward: true })
+  const bars = [10, 12, 14, 13, 16, 17].map(bar)
+  expect(new TaKernel(study).reset(bars)).toHaveLength(6)
+  cloud.reset(bars)
   expect(cloud.update(bar(20, 5))).toEqual([
     { index: 3, row: { conversion: 13.5, base: 13, lagging: 20 } },
-    { index: 5, row: { conversion: 18, base: 16.5, spanA: 13.25, spanB: 12 } }
+    { index: 5, row: { conversion: 18, base: 16.5, spanA: 13.25, spanB: 12 } },
+    { index: 7, row: { spanA: 17.25, spanB: 16.5 } }
   ])
+  expect(cloud.update(bar(8, 6)).at(-1)).toEqual({ index: 8, row: { spanA: 14, spanB: 14 } })
 })
 
 it('distinguishes missing and zero volume when rolling and resetting an anchor', () => {

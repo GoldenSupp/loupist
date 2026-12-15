@@ -1,5 +1,5 @@
 import type { ChartView } from '../../../../shared/chart'
-import { studyLag, type StudyInstance } from '../../../../shared/chart-compute'
+import { studyLag, studyLead, type StudyInstance } from '../../../../shared/chart-compute'
 import { barChange, type BarChange, type StudyValues } from './chart-viewport'
 import type { StudyReply, StudyRequest } from './chart-compute.worker'
 
@@ -69,8 +69,12 @@ export class ChartStudyClient {
         }
         const rows = this.rows[study.id]
         if (typeof change === 'number') {
-          if (rows.length > change) {
-            rows.length = change
+          const end = change + studyLead(study)
+          if (rows.length > end) {
+            rows.length = end
+          }
+          for (let i = change; i < Math.min(rows.length, data.bars.length); i++) {
+            delete rows[i]
           }
           const lag = studyLag(study)
           // The incoming close may also replace an earlier, displaced sample.
