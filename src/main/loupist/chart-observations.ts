@@ -1,6 +1,7 @@
 import { createScriptKernel, scriptDiagnostic } from '../../shared/chart-script'
 import type { ScriptOrigin } from '../../shared/chart-script/contracts'
-import { omitScriptSource, scriptRecord } from './chart-script-store'
+import { omitScriptSource } from './chart-receipt'
+import { scriptRecord } from './chart-script-store'
 import { checkedScriptRows } from './chart-script-run'
 import { randomUUID } from 'node:crypto'
 import {

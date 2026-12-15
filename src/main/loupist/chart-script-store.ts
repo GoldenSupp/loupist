@@ -99,14 +99,6 @@ export function readScripts(db: Database, scope: string) {
   }
 }
 
-export function omitScriptSource(study: StudyInstance): StudyInstance {
-  if (study.origin.kind !== 'script') {
-    return study
-  }
-  const { source: _, ...origin } = study.origin
-  return { ...study, origin }
-}
-
 // Only explicit comparison needs the original program. Pins contain inert manifests and rows.
 export function retainScriptVersions(db: Database, scope: string, studies: StudyInstance[]) {
   for (const study of studies) {

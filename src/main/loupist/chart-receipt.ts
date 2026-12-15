@@ -1,4 +1,3 @@
-import { omitScriptSource } from './chart-script-store'
 import { chartLink } from '../../shared/loupist/object-link'
 import {
   chartCoverage,
@@ -18,6 +17,14 @@ import { isChartReplay } from '../../shared/chart-sample'
 import type { ChartCommand } from '../../shared/rpc-contract/chart-params'
 
 export type ChartReply = ChartResult & { receipt?: ReturnType<typeof chartReceipt> }
+
+export function omitScriptSource(study: StudyInstance): StudyInstance {
+  if (study.origin.kind !== 'script') {
+    return study
+  }
+  const { source: _, ...origin } = study.origin
+  return { ...study, origin }
+}
 
 export function chartReply(
   result: ChartResult,
