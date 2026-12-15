@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 
 const recordKnowledge =
-  'Save verified research findings with their sources directly to World via `loupist world propose --stdin` or `loupist knowledge ingest --stdin`. After a successful save, tell the user in one line what you saved in Knowledge → World.'
+  'Read `loupist skills get loupist-research` before saving verified findings. Use `loupist world propose --stdin` for a sourced link between two distinct named entities. Keep figures, dates and units out of graph labels. Use `loupist knowledge ingest --stdin` for original structured data. Use Lens only for user-defined conditions. After a confirmed save, tell the user in one line what you saved and where.'
 
 function cliInstructions(knowledgeEnabled: boolean, bot: boolean): string[] {
   const guides = [

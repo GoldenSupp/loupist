@@ -9,6 +9,7 @@ import type {
 } from '../../../shared/world-processing'
 import { key, requireThat } from '../contract'
 import type { WorldContext } from '../desktop-knowledge-graph'
+import { mentionsEndpoints } from '../world/relationship'
 import { binding } from './binding'
 import {
   processingDigest,
@@ -256,7 +257,7 @@ export function createWorldProcessor(
         check()
         received = true
         const triple = proposal(runId, text)
-        if (!triple) {
+        if (!triple || !mentionsEndpoints(selected, triple)) {
           const done = await bound.access({ op: 'finish', revision, runId, status: 'no_evidence' })
           check()
           active.delete(owner)

@@ -6,10 +6,9 @@ import { key, requireThat } from '../contract'
 import type { Identity } from '../knowledge-boundary'
 import { processingDigest, processingRevision, route } from '../processing/contract'
 import type { ProcessingSnapshot } from '../processing/settings'
-import { label, source, exactPassage } from './fields'
+import { label, labels, source, exactPassage } from './fields'
 
 const digest = lazyZodSchema(() => z.string().regex(/^[a-f0-9]{64}$/))
-const labels = lazyZodSchema(() => z.strictObject({ from: label, relation: label, to: label }))
 
 export const processingBody = lazyZodSchema(() =>
   z.discriminatedUnion('op', [

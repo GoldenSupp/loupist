@@ -1,0 +1,8 @@
+{
+  "currencyCodes": "usd eur gbp krw jpy cny rmb twd hkd cad aud chf sgd inr brl mxn rub sek nok dkk nzd zar idr thb vnd php myr pln try sar aed ils ars clp cop egp pkr bdt btc eth usdt usdc sol xrp doge bnb ltc xau xag",
+  "currencies": "dollar dollars euro euros yen yuan won pounds pence dólares dólar libras livres yens yuans reais ريال دولار درهم 원 달러 엔 유로 위안 円 ドル ユーロ 元 人民币 人民幣 新台幣 港元 日元 美元 pound sterling rupee rupees zł доллар руб 米ドル 위안화 홍콩달러 대만달러",
+  "scales": "k m b bn mn tn mm billions trillions milhão milhões bilhão bilhões de millionen milliarden billionen crore lakh ألف مليون مليار تريليون",
+  "units": "e p pp percentage point points bp bps x 배 퍼센트 포인트 个百分点 個百分點 pour cent ciento units stück bbl barrels tonnes oz kg kwh mwh basis barrel troy tonne ton tons percentuale",
+  "periods": "q fy h 년 분기 월 일 年 月 月期 日 季度 년도 연도 年度 半期",
+  "qualifiers": "약 대략 전년비 전년대비 전분기비 前年比 前年同期比 同比 环比 约 約 yoy mom qoq ytd interanual year over on quarter month approx approximately about nearly around circa ca d 매출 순이익 영업마진"
+}

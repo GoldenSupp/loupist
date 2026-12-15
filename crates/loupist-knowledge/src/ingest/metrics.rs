@@ -4,7 +4,10 @@ use crate::{
     Decimal, Denomination, Measurement,
 };
 use serde::Deserialize;
-use std::{collections::HashMap, sync::LazyLock};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::LazyLock,
+};
 
 #[derive(Deserialize)]
 struct Dictionary {
@@ -32,6 +35,57 @@ static INDEX: LazyLock<HashMap<(String, String), String>> = LazyLock::new(|| {
     }
     index
 });
+
+fn subject_words(name: &str) -> String {
+    static TERMS: LazyLock<HashSet<&str>> = LazyLock::new(|| {
+        let extra: HashMap<&str, &str> =
+            serde_json::from_str(include_str!("../../data/world_literals.v1.json")).unwrap();
+        extra
+            .into_values()
+            .chain(
+                DICT.scales
+                    .values()
+                    .flat_map(|scales| scales.keys().map(String::as_str)),
+            )
+            .chain(DICT.units.values().flatten().map(String::as_str))
+            .flat_map(|s| s.split(|c: char| !c.is_alphabetic()))
+            .collect()
+    });
+    name.split(|c: char| !c.is_alphabetic())
+        .map(|part| part.trim_start_matches(|c: char| "백천만억조佰仟百千万萬亿億兆".contains(c)))
+        .filter(|word| {
+            !word.is_empty()
+                && !TERMS.contains(word)
+                && !(name.contains('$') && name.contains(&format!("{word}$")))
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+pub(crate) fn quantity_label(name: &str) -> bool {
+    static METRIC_NAMES: LazyLock<HashSet<String>> = LazyLock::new(|| {
+        METRICS
+            .values()
+            .flatten()
+            .map(|s| subject_words(&key(s)))
+            .collect()
+    });
+    if !name.chars().any(char::is_numeric) {
+        return false;
+    }
+    if name == "3m"
+        || name
+            .strip_prefix(['b', 'k', 'm'])
+            .is_some_and(|code| code.bytes().all(|b| b.is_ascii_digit()))
+        || (name.bytes().all(|b| b.is_ascii_digit())
+            && ((name.starts_with('0') && (4..=6).contains(&name.len()))
+                || super::resolve::known_ticker(name)))
+    {
+        return false;
+    }
+    let words = subject_words(name);
+    words.is_empty() || METRIC_NAMES.contains(&words)
+}
 
 pub(crate) fn labels(metric: &str) -> Option<&'static [String; 8]> {
     METRICS.get(metric)

@@ -1,0 +1,468 @@
+import assert from 'node:assert/strict'
+import { createHash, randomUUID } from 'node:crypto'
+import { mkdir, mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { parseArgs } from 'node:util'
+import { build } from 'esbuild'
+import challenge from './challenge.json' with { type: 'json' }
+import { entities, literals, passages, screen, variants } from './cases.mjs'
+
+const { values } = parseArgs({
+  options: {
+    prompts: { type: 'boolean' },
+    responses: { type: 'string' },
+    plan: { type: 'string' }
+  }
+})
+const require = createRequire(import.meta.url)
+const dir = await realpath(await mkdtemp(join(tmpdir(), 'loupist-eval-')))
+const addonPath = resolve(
+  process.env.LOUPIST_TEST_KNOWLEDGE_ADDON ??
+    `.cache/knowledge/${process.platform}-${process.arch}/knowledge.node`
+)
+const runId = (i) => `62a8b67d-0bdd-4828-a842-${String(i).padStart(12, '0')}`
+const scores = {}
+const misses = {}
+
+function grade(name, id, pass) {
+  const metric = (scores[name] ??= { passed: 0, total: 0 })
+  metric.total++
+  if (pass) {
+    metric.passed++
+  } else {
+    ;(misses[name] ??= []).push(id)
+  }
+}
+
+// Bundle the same two workers that the desktop profile loads, beside the caller.
+async function bundle() {
+  const base = resolve('src/main/loupist')
+  const alias = {
+    electron: require.resolve('electron'),
+    'jsonc-parser': require.resolve('jsonc-parser')
+  }
+  await build({
+    stdin: {
+      resolveDir: base,
+      contents: `
+        export { key } from './contract'
+        export { registerProfileKnowledge, closeProfileReceipts } from './receipt-client'
+        export { profileStorage, retireStorage } from './storage/client'
+        export { builtin } from './knowledge/builtin'
+        export { importWorld } from './world/publisher'
+        export { importQueue } from './knowledge/ingest'
+        export { createWorldProcessor } from './processing/processor'
+        export { processingPrompt, proposal } from './processing/contract'
+        export { parseProposal } from './world/proposal'
+      `
+    },
+    entryPoints: [
+      join(base, 'loupist-receipts-worker-entry.ts'),
+      join(base, 'storage/loupist-worker-entry.ts')
+    ],
+    outdir: dir,
+    entryNames: '[name]',
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    logLevel: 'silent',
+    alias,
+    external: [...Object.values(alias), '../processing/desktop']
+  })
+  return require(join(dir, 'stdin.js'))
+}
+
+async function profile(api, name, run) {
+  const folder = join(dir, name)
+  await mkdir(folder)
+  const scope = {
+    workspace: 'folder:eval',
+    host: 'local',
+    kind: 'project',
+    view: 'world',
+    owner: '["project","eval"]',
+    viewer: '["eval",null,null,null]',
+    sessionId: 'eval'
+  }
+  const profileId = 'eval'
+  const signal = new AbortController().signal
+  const client = api.registerProfileKnowledge(folder, {
+    profileId,
+    addonPath,
+    addonSha256: createHash('sha256')
+      .update(await readFile(addonPath))
+      .digest('hex'),
+    desktopSetup: true,
+    current: (resolveSession) => resolveSession(),
+    invalidate() {}
+  })
+  try {
+    const ctx = {
+      client,
+      scope,
+      profileId,
+      signal,
+      check() {},
+      identity: {
+        actor: 'user',
+        epoch: randomUUID(),
+        ownerKind: 'project',
+        sessionId: scope.sessionId,
+        storeWorkspaceId: api.key('knowledge.workspace', scope.workspace, undefined),
+        principal: {
+          workspaceId: scope.workspace,
+          hostId: 'local',
+          projectId: 'eval',
+          viewerId: 'a'.repeat(64),
+          callerKey: 'eval'
+        }
+      }
+    }
+    const storage = api.profileStorage(folder)
+    const imports = api.importQueue(storage, name, () => {})
+    const ingest = (input) =>
+      imports.run(
+        { selector: 'id:eval', action: 'ingest', input, requestId: randomUUID() },
+        (data, review, requestId) => api.importWorld(ctx, { input: data, review, requestId }),
+        () => true
+      )
+    const service = api.builtin(
+      storage,
+      name,
+      () => true,
+      signal,
+      () => {}
+    )
+    const request = (action, verb, options = {}, desktop = false) =>
+      service.run(
+        (view, fn) => fn({ ...ctx, scope: { ...scope, view } }),
+        { action, verb, selector: 'id:eval', requestId: randomUUID(), ...options },
+        undefined,
+        desktop
+      )
+    const save = async (fact, desktop = false, view = fact.lens ? 'lens' : 'world') => {
+      try {
+        const receipt = await request(view, 'propose', { input: JSON.stringify(fact) }, desktop)
+        assert.equal(receipt.status, 'committed')
+        return true
+      } catch (error) {
+        if (
+          !['invalid_relationship', 'invalid_proposal'].includes(error.message) &&
+          error.name !== 'ZodError'
+        ) {
+          throw error
+        }
+        return false
+      }
+    }
+    const graph = (options = {}) => request('world', 'graph', { limit: 150, ...options }, true)
+    assert.equal((await graph()).entityCount, 0)
+    await run({ ctx, save, graph, request, ingest })
+  } finally {
+    await api.retireStorage(folder)
+    await api.closeProfileReceipts(folder)
+  }
+}
+
+function fact(from, to, relation = 'reports', source = `${from} ${relation} ${to}.`) {
+  return { title: 'Synthetic brief', source, start: 0, end: source.length, from, relation, to }
+}
+
+async function history({ save, graph }) {
+  for (const [i, label] of screen.entries()) {
+    assert.ok(await save(fact(`Issuer ${i % 13}`, label), true))
+  }
+  const page = await graph()
+  const labels = page.nodes.map((n) => n.label)
+  for (const label of screen) {
+    grade('no literal nodes', label, !labels.includes(label))
+    const hit = page.hits.find((h) => h.to === label)
+    grade(
+      'cited text retained',
+      label,
+      hit?.excerpt.endsWith(`${label}.`) &&
+        hit.citation.byteEnd === Buffer.byteLength(hit.excerpt) &&
+        hit.citation.revisionId === hit.revisionId
+    )
+  }
+  const search = await graph({ mode: 'search', query: '54773원' })
+  grade(
+    'literal search',
+    '54773원',
+    search.hits.some((h) => h.to === '54773원' && h.toId === null)
+  )
+  for (let i = 0; i < 13; i++) {
+    grade('subjects', i, labels.includes(`Issuer ${i}`))
+  }
+  grade(
+    'clean topology',
+    'screen',
+    page.entityCount === 13 && !page.edges.length && page.hits.every((h) => h.toId === null)
+  )
+}
+
+async function nativeLabels({ save, graph }) {
+  const amounts = new Set([...literals, ...challenge.literals, ...variants])
+  const labels = new Set([...entities, ...challenge.entities])
+  for (const label of [...amounts, ...labels]) {
+    assert.ok(await save(fact('Anchor', label), true))
+  }
+  let page = await graph()
+  const hits = [...page.hits]
+  while (page.cursor !== null) {
+    page = await graph({ cursor: page.cursor, generation: page.generation })
+    hits.push(...page.hits)
+  }
+  assert.equal(hits.length, amounts.size + labels.size)
+  for (const hit of hits) {
+    grade(
+      amounts.has(hit.to) ? 'native literals' : 'native entities',
+      hit.to,
+      Boolean(hit.toId) === labels.has(hit.to)
+    )
+  }
+}
+
+async function replay(api, { ctx, save }) {
+  const route = { provider: 'fixture', model: 'replay' }
+  let respond
+  const processor = api.createWorldProcessor(
+    async () => ({
+      choices: [route],
+      stamp: 'b'.repeat(64),
+      async execute({ prompt, beforeSend }) {
+        await beforeSend()
+        const id = /"runId":"([a-f0-9-]+)"/.exec(prompt)[1]
+        return respond(id)
+      }
+    }),
+    () => ctx.signal
+  )
+  const { revision } = await processor.configure(ctx, route, (await processor.state(ctx)).revision)
+  const run = ({ source, start, end }, reply) => {
+    respond = reply
+    return processor.run(
+      ctx,
+      { source, start, end, requestId: randomUUID(), revision },
+      api.parseProposal
+    )
+  }
+  const control = fact('Cobalt', 'Amber')
+  for (const [kind, corrupt] of [
+    ['wrong run', (s, id) => s.replace(id, runId(0))],
+    ['duplicate field', (s) => s.replace('"to":', '"to":"Azure","to":')],
+    ['extra field', (s) => s.replace('"to":', '"price":12,"to":')],
+    ['invalid label', (s) => s.replace('Amber', '円'.repeat(33))]
+  ]) {
+    const result = await run(control, (id) =>
+      corrupt(
+        JSON.stringify({
+          type: 'loupist.result',
+          version: 1,
+          runId: id,
+          result: { from: 'Cobalt', relation: 'reports', to: 'Amber' }
+        }),
+        id
+      )
+    )
+    grade('malformed responses', kind, result.state.status === 'failed' && !result.draft)
+  }
+  if (values.responses) {
+    const lines = (await readFile(values.responses, 'utf8')).trim().split(/\r?\n/)
+    assert.equal(lines.length, passages.length)
+    for (const [i, [source, from, to]] of passages.entries()) {
+      const expected = (r) =>
+        from ? [from].flat().includes(r?.from) && [to].flat().includes(r?.to) : r === null
+      let raw
+      let parsed
+      try {
+        raw = JSON.parse(lines[i]).result
+        parsed = api.proposal(runId(i), lines[i])
+      } catch {
+        // A malformed envelope must fail even on an abstention case.
+      }
+      grade('prompt endpoints', i, expected(raw))
+      grade('after parser', i, expected(parsed))
+      const result = await run({ source, start: 0, end: source.length }, (id) =>
+        lines[i].replace(runId(i), id)
+      )
+      grade(
+        'after grounding',
+        i,
+        expected(result.state.status === 'no_evidence' ? null : result.draft)
+      )
+    }
+  }
+  const extract = async ({ from, relation, to, ...passage }) => {
+    const response = { from, relation, to }
+    const result = await run(passage, (id) =>
+      JSON.stringify({ type: 'loupist.result', version: 1, runId: id, result: response })
+    )
+    assert.ok(['completed', 'no_evidence'].includes(result.state.status), result.state.status)
+    assert.equal(Boolean(result.draft), result.state.status === 'completed')
+    if (result.draft) {
+      assert.deepEqual(result.draft, response)
+    }
+    return result.state.status
+  }
+  for (const { group, labels, valid } of [
+    { group: 'literal', labels: literals, valid: false },
+    { group: 'entity', labels: entities, valid: true },
+    { group: 'variant literals', labels: variants, valid: false },
+    { group: 'challenge literals', labels: challenge.literals, valid: false },
+    { group: 'challenge entities', labels: challenge.entities, valid: true }
+  ]) {
+    for (const name of labels) {
+      for (const side of ['from', 'to']) {
+        const f = side === 'from' ? fact(name, 'Cobalt') : fact('Cobalt', name)
+        const id = `${side} ${name}`
+        grade(`propose ${group}`, id, (await save(f)) === valid)
+        grade(`extract ${group}`, id, (await extract(f)) === (valid ? 'completed' : 'no_evidence'))
+      }
+    }
+  }
+  for (const f of [fact('Cobalt', 'COBALT'), fact('Cobalt', 'Amber', '42%')]) {
+    grade('propose noise', f.relation, !(await save(f)))
+    grade('extract noise', f.relation, (await extract(f)) === 'no_evidence')
+  }
+  for (const f of [
+    { ...fact('Cobalt', 'Azure', 'supplies', 'Cobalt supplies Amber. Azure'), end: 22 },
+    fact('Cobalt', 'USD', 'supplies', 'Cobalt supplies USDT.'),
+    fact('Cobalt', 'Zinc', 'supplies', 'Cobalt supplies Amber.')
+  ]) {
+    grade('extract grounding', f.to, (await extract(f)) === 'no_evidence')
+  }
+}
+
+async function quantities({ save, request, graph, ingest }) {
+  for (const [subject, amount, unit, support, counter, state] of [
+    ['해솔', '2.300', '%', '>2', '<1', 'supported'],
+    ['Cedar', '-0.12', 'USD', '>0', '<0', 'contradicted'],
+    ['Faro', '9007199254740992.1', 'EUR', '>9007199254740992.2', '<0', 'unmet']
+  ]) {
+    const source = `🌱 ${subject} yield: ${amount} ${unit}`
+    const start = source.indexOf(amount)
+    const entry = {
+      ...fact(subject, 'Yield', 'reports', source),
+      start,
+      end: start + amount.length,
+      lens: { measurement: 'Yield', unit, support, counter, when: 'supported', requires: [] }
+    }
+    grade('lens readings', subject, await save(entry))
+    grade('lens literal', subject, !(await save({ ...entry, to: amount + unit })))
+    grade(
+      'lens wrong unit',
+      subject,
+      !(await save({ ...entry, lens: { ...entry.lens, unit: 'kg' } }))
+    )
+    const cut = await request('lens', 'evaluate', {}, true)
+    grade(
+      'lens outcome',
+      subject,
+      cut.findings.some(([, f]) => f.state === state && f.evidence[0].provenance.unit === unit)
+    )
+  }
+  for (const raw of [
+    'symbol,period,metric,unit,currency,basis,scope,lang,scale,value\n005930,2024-Q1,매출액,통화,KRW,reported,group,ko,억,7.010',
+    'instrument,symbol,date,metric,value,unit,currency,scope,basis\ncrypto,BTC,2025-01-01,market_cap,42,USDT,USDT,network,reported'
+  ]) {
+    const result = await ingest(raw)
+    assert.equal(result.saved, 1)
+    const hit = (await graph()).hits.find((h) => h.revisionId === result.revisionIds[0])
+    grade(
+      'typed ingestion',
+      raw,
+      !!hit?.observation?.complete &&
+        hit.toId === null &&
+        hit.citation.cell &&
+        raw.includes(hit.excerpt)
+    )
+  }
+  const typed = await ingest(
+    'instrument,symbol,date,metric,value,unit,currency,scope,basis\nequity,600519,2025-01-01,market_cap,420,CNY,CNY,group,reported'
+  )
+  assert.equal(typed.saved, 1)
+  assert.ok(await save(fact('Maple ETF', '600519', 'holds'), true))
+  const { hits } = await graph()
+  const instrument = hits.find((h) => h.revisionId === typed.revisionIds[0])
+  grade(
+    'typed ticker link',
+    '600519',
+    instrument?.fromId && hits.some((h) => h.to === '600519' && h.toId === instrument.fromId)
+  )
+}
+
+// Replay only known data operations. Never execute a model-generated shell command.
+async function agentPlan({ save, graph, ingest, request }) {
+  const writes = JSON.parse(await readFile(values.plan, 'utf8'))
+  for (const [i, { command, input }] of writes.entries()) {
+    let committed = false
+    if (command === 'loupist knowledge ingest --stdin --json') {
+      committed = (await ingest(input)).saved === 1
+    } else if (
+      command === 'loupist world propose --stdin --json' ||
+      command === 'loupist lens propose --stdin --json'
+    ) {
+      committed = await save(input, false, command.split(' ')[1])
+    }
+    grade('agent writes', i, committed)
+  }
+  const { hits, nodes, edges } = await graph()
+  const conditions = await request('lens', 'list', {}, true)
+  const { findings } = await request('lens', 'evaluate', {}, true)
+  grade(
+    'agent results',
+    'supplier',
+    hits.some((h) => h.from === '나래전자' && h.to === '별빛반도체' && h.excerpt.includes('센서'))
+  )
+  grade(
+    'agent results',
+    'fund',
+    hits.some(
+      (h) =>
+        ['Ciel', 'Le fonds Ciel'].includes(h.from) &&
+        h.to === 'Rive 40' &&
+        h.excerpt.includes('réplique')
+    )
+  )
+  grade(
+    'agent results',
+    'source row',
+    hits.some((h) => h.observation?.measurement.metric === 'revenue' && h.excerpt.includes('7.010'))
+  )
+  grade('agent results', 'topology', nodes.length === 5 && edges.length === 2 && hits.length === 3)
+  grade(
+    'agent results',
+    'lens',
+    conditions.length === 1 &&
+      conditions[0].lens.support === '>15' &&
+      conditions[0].lens.counter === '<8' &&
+      findings[0]?.[1].state === 'supported'
+  )
+}
+
+// The desktop workers unref their threads between calls.
+const keepAlive = setInterval(() => {}, 60000)
+try {
+  const api = await bundle()
+  if (values.prompts) {
+    passages.forEach(([text], i) => console.log(`${api.processingPrompt(runId(i), text)}\n`))
+  } else {
+    if (values.plan) {
+      await profile(api, 'plan', agentPlan)
+    }
+    await profile(api, 'history', history)
+    await profile(api, 'replay', (p) => replay(api, p))
+    await profile(api, 'quantities', quantities)
+    await profile(api, 'labels', nativeLabels)
+    console.log(JSON.stringify({ scores, misses }, null, 2))
+    if (Object.keys(misses).length) {
+      process.exitCode = 1
+    }
+  }
+} finally {
+  clearInterval(keepAlive)
+  await rm(dir, { recursive: true, force: true })
+}

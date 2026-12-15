@@ -19,6 +19,9 @@ export const label = lazyZodSchema(() =>
     .max(WORLD_LABEL_BYTES)
     .refine((value) => validFieldLabel(value) && Buffer.byteLength(value) <= WORLD_LABEL_BYTES)
 )
+export const labels = lazyZodSchema(() =>
+  z.strictObject({ from: label, relation: label, to: label })
+)
 export const source = lazyZodSchema(() =>
   z
     .string()

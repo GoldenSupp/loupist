@@ -45,6 +45,11 @@ static PACK: LazyLock<Vec<Issuer>> = LazyLock::new(|| {
     serde_json::from_slice(bytes).expect("checked issuer pack")
 });
 
+pub(super) fn known_ticker(code: &str) -> bool {
+    PACK.iter()
+        .any(|issuer| issuer.listings.iter().any(|l| l.ticker == code))
+}
+
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Subject {

@@ -26,7 +26,12 @@ function summary(path: string, verb: string) {
     return 'Save eligible CSV or JSON findings to World. Price series create a separate chart.'
   }
   if (verb === 'propose') {
-    return 'Save a verified entry directly with its supporting passage.'
+    return path.includes('lens')
+      ? 'Save a user-defined condition with an exact decimal passage and its matching unit.'
+      : 'Save a sourced relationship between two named entities. Use knowledge ingest for structured figures.'
+  }
+  if (verb === 'extract') {
+    return 'Request approval to send a selected passage to the extraction model for one World relationship.'
   }
   if (verb === 'withdraw') {
     return 'Retract a saved revision and retain its history.'

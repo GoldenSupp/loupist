@@ -139,11 +139,10 @@ impl WorldCsr {
         for (seq, fact) in facts {
             let i = assertions.len();
             by_seq.insert(seq, i);
-            let mut enroll = |name: &str, asset: Option<&str>, aliases: &[String]| {
-                let normalized = key(name);
+            let mut enroll = |name: &str, norm: String, asset: Option<&str>, aliases: &[String]| {
                 let identity = asset
-                    .or_else(|| assets.get(&normalized).and_then(|a| a.as_deref()))
-                    .map_or_else(|| format!("label:{normalized}"), |a| format!("asset:{a}"));
+                    .or_else(|| assets.get(&norm).and_then(|a| a.as_deref()))
+                    .map_or_else(|| format!("label:{norm}"), |a| format!("asset:{a}"));
                 let n = *ids.entry(identity.clone()).or_insert_with(|| {
                     let id = digest(identity.as_bytes());
                     let n = entities.len();
@@ -155,7 +154,7 @@ impl WorldCsr {
                     });
                     n
                 });
-                for alias in std::iter::once(normalized).chain(aliases.iter().map(|s| key(s))) {
+                for alias in std::iter::once(norm).chain(aliases.iter().map(|s| key(s))) {
                     let slot = lookup.entry(alias).or_insert(Some(n));
                     if *slot != Some(n) {
                         *slot = None;
@@ -168,15 +167,21 @@ impl WorldCsr {
             };
             let from = enroll(
                 &fact.from,
+                key(&fact.from),
                 fact.observation
                     .as_ref()
                     .map(|o| o.measurement.asset_id.as_str()),
                 &fact.aliases,
             );
-            let to = fact
-                .observation
-                .is_none()
-                .then(|| enroll(&fact.to, None, &[]));
+            // Keep legacy amounts in cited hits without linking unrelated subjects through them.
+            let to = if fact.observation.is_some() {
+                None
+            } else {
+                let target = key(&fact.to);
+                (!crate::ingest::metrics::quantity_label(&target)
+                    || assets.get(&target).is_some_and(Option::is_some))
+                .then(|| enroll(&fact.to, target, None, &[]))
+            };
             assertions.push(Assertion {
                 fact,
                 from,

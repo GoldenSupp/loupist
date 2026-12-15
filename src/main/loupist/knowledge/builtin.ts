@@ -11,6 +11,7 @@ import { requireThat } from '../contract'
 import { journalRequestId } from '../world/structured'
 import { evaluateLens } from '../lens/lens'
 import { authorized, editWorld, inspectWorld } from '../world/publisher'
+import { validRelationship } from '../world/relationship'
 import { editSchema } from '../world/validation'
 import { confirmExtraction } from '../world/consent'
 import { parseProposal, checkCompletion, sourceRevision } from '../world/proposal'
@@ -263,10 +264,14 @@ export function builtin(
           : { ...body, op: 'save', requestId: id, reviewed: true, available: true }
       )
       requireThat(edit.op === 'remove' || (view === 'lens') === !!edit.lens, 'invalid_proposal')
+      const agent = !item.desktop || !!trace
+      if (edit.op === 'save' && agent) {
+        requireThat(validRelationship(edit), 'invalid_relationship')
+      }
       const receipt = await editWorld(
         context,
         edit,
-        !item.desktop || !!trace,
+        agent,
         trace ? { proposalId: id, trace } : undefined,
         async (ctx, t) => {
           const { worldProcessor } = await import('../processing/desktop')
