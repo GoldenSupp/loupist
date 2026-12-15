@@ -629,7 +629,10 @@ it('imports a WAL chart with its live tail, exact citation and private records o
     )
     const citation = chart.run(
       scope,
-      { ...request, command: { action: 'select', revision: 1, tf: '1m', from: 0, to: 0 } },
+      {
+        ...request,
+        command: { action: 'select', revision: 1, layoutRevision: 1, tf: '1m', from: 0, to: 0 }
+      },
       'user'
     ).state!.selection!
     chart.run(

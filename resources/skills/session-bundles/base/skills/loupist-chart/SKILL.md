@@ -1,6 +1,6 @@
 ---
 name: loupist-chart
-description: Load, open and annotate native Charts, share exact selections and stream live ticks or bars.
+description: Load and annotate charts, configure indicators and templates, read exact values, share selections and stream live bars.
 ---
 
 Run loupist from the session PATH.

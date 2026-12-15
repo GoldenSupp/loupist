@@ -1,0 +1,165 @@
+import { useStore } from 'zustand'
+import { Copy, Quote, X } from 'lucide-react'
+import { toast } from 'sonner'
+import { useTranslate } from '@/i18n/use-translate'
+import type { ChartCoverage, ChartView } from '../../../../shared/chart'
+import { activePlots, plotStyle } from '../../../../shared/chart-compute'
+import { Button } from '../ui/button'
+import { chartFieldLabels } from './chart-labels'
+import { AgentBadge, StudyAction } from './ChartStudyActions'
+import {
+  fieldLabel,
+  hasVisiblePlots,
+  studySummary,
+  studyUnavailable,
+  studyVisible,
+  type ChartReadout
+} from './chart-studies'
+import { plotColor } from './chart-viewport'
+
+const fields = ['open', 'high', 'low', 'close', 'volume'] as const
+
+export function ChartDataWindow({
+  data,
+  coverage,
+  pinned,
+  readout,
+  cite,
+  close
+}: {
+  data: ChartView
+  coverage: ChartCoverage
+  pinned: boolean
+  readout: ChartReadout
+  cite: (timestamp: number) => void
+  close: () => void
+}) {
+  const t = useTranslate()
+  const { index, rows } = useStore(readout.store)
+  const at = data.bars[index] ? index : data.bars.length - 1
+  const bar = data.bars[at]
+  const labels = chartFieldLabels(t)
+  const utc = new Date(bar.timestamp).toISOString()
+  const items = data.studies.map((study) => {
+    const row = rows[study.id]?.[at]
+    const unavailable =
+      pinned && !data.studyValues
+        ? t('investment.study.notCaptured', 'Values not captured')
+        : studyUnavailable(t, study, coverage)
+    const plots = activePlots(study).filter((p) => p.kind === 'plot')
+    return { study, row, unavailable, plots }
+  })
+  const pending = items.some(({ row, unavailable }) => !unavailable && !row)
+  async function copy() {
+    const payload = {
+      object: data.objectRef.id,
+      timeframe: data.tf,
+      revision: data.revision,
+      utc,
+      bar,
+      studies: items.map(({ study, row, plots }) => ({
+        id: study.id,
+        type: study.origin.type,
+        params: study.params,
+        values: Object.fromEntries(plots.map(({ key }) => [key, row?.[key] ?? null]))
+      }))
+    }
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(payload, null, 2))
+      toast.success(t('investment.study.copied', 'Bar and indicator values copied'))
+    } catch {
+      toast.error(t('investment.study.copyFailed', 'Could not copy values.'))
+    }
+  }
+  const title = t('investment.study.data', 'Data window')
+  return (
+    <aside
+      aria-label={title}
+      className="flex max-h-56 min-h-0 w-full shrink-0 flex-col border-t bg-card text-xs text-card-foreground @3xl:max-h-none @3xl:w-64 @3xl:border-t-0 @3xl:border-l"
+    >
+      <div className="flex items-center justify-between gap-1 border-b px-3 py-1.5">
+        <h3 className="font-medium">{title}</h3>
+        <div className="flex items-center gap-1">
+          <StudyAction
+            label={t('investment.study.copy', 'Copy exact values')}
+            disabled={pending}
+            onClick={() => void copy()}
+          >
+            <Copy className="size-3.5" />
+          </StudyAction>
+          {!pinned && (
+            <StudyAction
+              label={t('investment.study.cite', 'Cite this bar')}
+              disabled={pending}
+              onClick={() => cite(bar.timestamp)}
+            >
+              <Quote className="size-3.5" />
+            </StudyAction>
+          )}
+          <StudyAction label={t('investment.close', 'Close')} onClick={close}>
+            <X className="size-3.5" />
+          </StudyAction>
+        </div>
+      </div>
+      <div className="flex items-center justify-between gap-1 px-3 py-1">
+        <time className="font-mono text-2xs text-muted-foreground" dateTime={utc}>
+          {utc.slice(0, 16).replace('T', ' ')} {t('investment.chart.utc', 'UTC')}
+        </time>
+        <Button size="xs" variant="ghost" disabled={index < 0} onClick={() => readout.hover(-1)}>
+          {t('investment.study.latest', 'Latest')}
+        </Button>
+      </div>
+      <div className="min-h-0 flex-1 select-text divide-y overflow-y-auto px-3 pb-2 font-mono text-2xs tabular-nums scrollbar-sleek">
+        <dl className="space-y-1 py-2">
+          {fields.map((field) => (
+            <div key={field} className="flex flex-wrap justify-between gap-x-2">
+              <dt className="font-sans text-muted-foreground">{labels[field]}</dt>
+              <dd className="ml-auto wrap-anywhere">{bar[field] ?? '—'}</dd>
+            </div>
+          ))}
+        </dl>
+        {items.map(({ study, plots, row, unavailable }) => (
+          <section key={study.id} className="space-y-1.5 py-2">
+            <h4 className="flex flex-wrap items-center gap-1.5 font-sans text-xs font-medium wrap-anywhere">
+              {studySummary(study)}
+              {study.author === 'agent' && <AgentBadge />}
+              {(!studyVisible(study, data.tf) || !hasVisiblePlots(study)) && (
+                <span className="text-2xs font-normal text-muted-foreground">
+                  {t('investment.study.hidden', 'Hidden')}
+                </span>
+              )}
+            </h4>
+            {unavailable ? (
+              <p className="font-sans text-muted-foreground">{unavailable}</p>
+            ) : (
+              <dl className="space-y-1">
+                {plots.map((plot) => {
+                  const style = plotStyle(study, plot)
+                  const value = row?.[plot.key]
+                  return (
+                    <div
+                      key={plot.key}
+                      className="flex flex-wrap items-baseline justify-between gap-x-1"
+                    >
+                      <dt className="flex items-center gap-1.5 font-sans text-muted-foreground">
+                        <span
+                          className="size-1.5 shrink-0 rounded-full"
+                          aria-hidden="true"
+                          style={{ background: plotColor(plot, style, row ?? {}, bar) }}
+                        />
+                        {fieldLabel(t, plot.label)}
+                      </dt>
+                      <dd className="ml-auto text-right wrap-anywhere">
+                        {value ?? (row ? '—' : '…')}
+                      </dd>
+                    </div>
+                  )
+                })}
+              </dl>
+            )}
+          </section>
+        ))}
+      </div>
+    </aside>
+  )
+}

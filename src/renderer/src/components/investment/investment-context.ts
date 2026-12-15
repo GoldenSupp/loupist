@@ -52,6 +52,7 @@ function bookFor(scope: InvestmentScope) {
 }
 
 export type Context = SessionScope & {
+  chartDirectory?: string
   title: string
   workspaceName: string
   hostName: string
@@ -168,6 +169,7 @@ function resolveContext(
     owner,
     title,
     workspaceName: folder?.name ?? worktree?.displayName ?? title,
+    chartDirectory: folder?.folderPath ?? worktree?.path,
     instance: worktree?.instanceId
   }
 }

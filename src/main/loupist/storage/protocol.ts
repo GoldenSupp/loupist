@@ -7,10 +7,11 @@ import type {
   Proposal
 } from '../../../shared/loupist/portfolio'
 import type { Authority } from '../portfolio/books'
-import type { ChartResult } from '../../../shared/chart'
+import type { ChartReply } from '../chart-receipt'
 import type { ChartRequest } from '../../../shared/rpc-contract/chart-params'
 
 export type Family =
+  | 'chart_templates'
   | 'watch'
   | 'saved'
   | 'views'
@@ -61,7 +62,7 @@ export type Reply = {
   verdict?: Int32Array
   error?: string
   row?: Version
-  chart?: ChartResult
+  chart?: ChartReply
   workspaces?: string[]
   books?: BooksResult
 }

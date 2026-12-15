@@ -39,6 +39,7 @@ export type SidebarTreePrefs = {
 }
 
 export type ChartPresetPrefs = {
+  favorites: string[]
   savedStudies: string[] | null
 }
 
@@ -72,6 +73,7 @@ export const DEFAULT_SIDEBAR_TREE_PREFS: SidebarTreePrefs = {
 }
 
 export const DEFAULT_CHART_PRESET_PREFS: ChartPresetPrefs = {
+  favorites: [],
   savedStudies: null
 }
 

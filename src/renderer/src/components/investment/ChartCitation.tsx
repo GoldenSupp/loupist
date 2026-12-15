@@ -1,7 +1,10 @@
 import { useTranslate } from '@/i18n/use-translate'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Quote, X } from 'lucide-react'
-import { compareLatest, type ChartState, type CitationSnapshot } from '../../../../shared/chart'
+import type { ChartComparison, CitationSnapshot } from '../../../../shared/chart'
+import { visibleValuePlots } from '../../../../shared/chart-compute'
+import { chartLink } from '../../../../shared/loupist/object-link'
+import { studySummary, studyVisible } from './chart-studies'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import {
@@ -17,19 +20,20 @@ import { chartBarCount, chartFieldLabels, chartSource, chartTime } from './chart
 export function ChartCitation({
   model,
   snapshot,
-  state,
   hide,
   pinned
 }: {
   model: InvestmentModel
   snapshot: CitationSnapshot
-  state: ChartState
   hide: () => void
   pinned: boolean
 }) {
   const t = useTranslate()
   const [draft, setDraft] = useState('')
-  const [compare, setCompare] = useState(false)
+  const [comparison, setComparison] = useState<ChartComparison>()
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [unsupported, setUnsupported] = useState(false)
   const [error, setError] = useState(false)
   const {
     objectRef: { id },
@@ -39,10 +43,33 @@ export function ChartCitation({
     to,
     events
   } = snapshot
-  const changes = useMemo(
-    () => (state.tf === tf ? compareLatest(snapshot, state) : []),
-    [state, snapshot, tf]
-  )
+  const studyLabel = (key: string) => {
+    const study = snapshot.studies.find((s) => s.id === key)
+    return study ? studySummary(study) : key
+  }
+  async function compare() {
+    if (comparison) {
+      setComparison(undefined)
+      return
+    }
+    setBusy(true)
+    setFailed(false)
+    setUnsupported(false)
+    try {
+      const result = await window.api.assets?.chart({
+        selector: `id:${model.scope.workspace}`,
+        objectId: id,
+        command: { action: 'compare', revision: snapshot.id }
+      })
+      setComparison(result?.comparison)
+      setFailed(!result?.comparison)
+    } catch (error) {
+      setUnsupported(error instanceof Error && error.message.includes('Unsupported timeframe'))
+      setFailed(true)
+    } finally {
+      setBusy(false)
+    }
+  }
   const range = `${id} · ${tf} · ${chartTime(from)}${to === from ? '' : ` – ${chartTime(to)}`}`
   const source = chartSource(t, snapshot)
   const labels = chartFieldLabels(t)
@@ -59,6 +86,16 @@ export function ChartCitation({
   ]
     .filter(Boolean)
     .join(' · ')
+  const link = chartLink(id, snapshot.id)
+  const values = snapshot.studies
+    .filter((s) => studyVisible(s, tf))
+    .flatMap((study) => {
+      const last = snapshot.studyValues?.[study.id]?.at(-1)
+      const plots = visibleValuePlots(study)
+        .filter(({ key }) => last?.[key] !== undefined)
+        .map(({ key }) => `${key} ${last?.[key]}`)
+      return plots.length ? [`${studySummary(study)} · ${plots.join(' · ')}`] : []
+    })
   const quote = [
     range,
     details,
@@ -72,6 +109,8 @@ export function ChartCitation({
       }
     ),
     `${labels.close} ${bars[0].close}${bars.length > 1 ? ` → ${bars.at(-1)!.close}` : ''}`,
+    ...values,
+    link && `[${snapshot.id.slice(0, 8)}](${link})`,
     draft
   ]
     .filter(Boolean)
@@ -93,21 +132,71 @@ export function ChartCitation({
   }
   return (
     <div className="space-y-1 border-t bg-card px-3 py-2 text-xs">
-      {changes.length > 0 && (
-        <div className="max-h-20 overflow-auto scrollbar-sleek">
-          <Button size="toolbar" variant="outline" onClick={() => setCompare(!compare)}>
-            {changes.length === 1
-              ? t('investment.chart.compareOne', 'Compare latest · 1 change')
-              : t('investment.chart.compareLatest', 'Compare latest · {{total}} changes', {
-                  total: changes.length
-                })}
-          </Button>
-          {compare &&
-            changes.map((c) => (
-              <div className="font-mono" key={c.timestamp + c.field}>
-                {chartTime(c.timestamp)} · {labels[c.field]} {c.before ?? '—'} → {c.after ?? '—'}
-              </div>
-            ))}
+      {!snapshot.studyValues && snapshot.studies.length > 0 && (
+        <p className="text-muted-foreground">
+          {t('investment.chart.noSavedValues', 'This citation has no saved indicator values.')}
+        </p>
+      )}
+      {failed && (
+        <p role="alert">
+          {unsupported
+            ? t(
+                'investment.chart.compareUnavailable',
+                'Latest prices are unavailable for this interval.'
+              )
+            : t(
+                'investment.chart.compareFailed',
+                'Could not compare with the latest prices. Try again.'
+              )}
+        </p>
+      )}
+      {comparison && (
+        <div className="max-h-24 overflow-auto scrollbar-sleek">
+          <p className="text-muted-foreground">
+            {t(
+              'investment.chart.compareBasis',
+              'Original settings · {{source}} · data v{{version}}',
+              { source: comparison.source, version: comparison.revision }
+            )}
+          </p>
+          {snapshot.historyStart !== undefined &&
+            comparison.historyStart !== snapshot.historyStart && (
+              <p>
+                {t(
+                  'investment.chart.compareHistory',
+                  'Price history now starts on {{date}}. Earlier prices can affect indicator values.',
+                  { date: chartTime(comparison.historyStart) }
+                )}
+              </p>
+            )}
+          {comparison.edits.length > 0 && (
+            <p>
+              {t(
+                'investment.chart.compareEdits',
+                'Changed or removed since selection · {{names}}',
+                { names: comparison.edits.map(studyLabel).join(', ') }
+              )}
+            </p>
+          )}
+          {comparison.bars.map((c) => (
+            <div className="font-mono" key={c.timestamp + c.field}>
+              {chartTime(c.timestamp)} · {labels[c.field]} {c.before ?? '—'} → {c.after ?? '—'}
+            </div>
+          ))}
+          {comparison.plots.map((c) => (
+            <div className="font-mono" key={c.timestamp + c.id + c.plot}>
+              {chartTime(c.timestamp)} · {studyLabel(c.id)} · {c.plot} {c.before ?? '—'} →{' '}
+              {c.after ?? '—'}
+            </div>
+          ))}
+          {comparison.bars.length + comparison.plots.length < comparison.total && (
+            <p>
+              {t(
+                'investment.chart.compareLimit',
+                'Showing up to 500 price changes and 500 indicator changes.'
+              )}
+            </p>
+          )}
         </div>
       )}
       <div className="flex items-center gap-1">
@@ -134,6 +223,21 @@ export function ChartCitation({
         >
           {details.slice(source.length + 3) || source}
         </span>
+        <Button
+          size="toolbar"
+          variant="outline"
+          onClick={() => void compare()}
+          aria-expanded={!!comparison}
+          disabled={busy}
+        >
+          {!comparison
+            ? t('investment.chart.compare', 'Compare latest')
+            : comparison.total === 1
+              ? t('investment.chart.compareOne', 'Compare latest · 1 change')
+              : t('investment.chart.compareLatest', 'Compare latest · {{total}} changes', {
+                  total: comparison.total
+                })}
+        </Button>
         {!pinned && (
           <Button
             variant="ghost"

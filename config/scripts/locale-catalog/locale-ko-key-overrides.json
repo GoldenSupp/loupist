@@ -5921,6 +5921,39 @@
   "investment.chart.citationVersion": {
     "ko": "차트 인용 {{citation}} · 데이터 v{{version}} · {{bars}}"
   },
+  "investment.chart.shorter": {
+    "ko": "지표 값이 너무 많습니다. 더 짧은 구간을 선택하세요."
+  },
+  "investment.chart.staleLayout": {
+    "ko": "차트가 변경되었습니다. 설정을 다시 열어 변경 사항을 확인하세요."
+  },
+  "investment.chart.duplicateTemplate": {
+    "ko": "이미 사용 중인 이름입니다. 다른 템플릿 이름을 입력하세요."
+  },
+  "investment.chart.templateLimit": {
+    "ko": "템플릿을 추가하려면 기존 템플릿을 삭제하세요."
+  },
+  "investment.chart.studyLimit": {
+    "ko": "지표를 추가하려면 기존 지표를 삭제하세요."
+  },
+  "investment.chart.noSavedValues": {
+    "ko": "이 인용에는 저장된 지표 값이 없습니다."
+  },
+  "investment.chart.compareFailed": {
+    "ko": "최신 가격과 비교할 수 없습니다. 다시 시도하세요."
+  },
+  "investment.chart.compareBasis": {
+    "ko": "인용 당시 설정 · {{source}} · 데이터 v{{version}}"
+  },
+  "investment.chart.compareEdits": {
+    "ko": "선택한 뒤 변경되거나 삭제된 지표 · {{names}}"
+  },
+  "investment.chart.compareLimit": {
+    "ko": "가격과 지표 변경 사항을 각각 최대 500건까지 표시합니다."
+  },
+  "investment.chart.compare": {
+    "ko": "최신 데이터와 비교"
+  },
   "investment.chart.compareOne": {
     "ko": "최신 데이터와 비교 · 변경 1건"
   },
@@ -6406,5 +6439,587 @@
   },
   "investment.lens.saveFailed": {
     "ko": "렌즈 변경 사항을 저장하지 못했습니다. 로컬 지식 접근 권한을 확인하고 다시 시도하세요."
+  },
+  "investment.study.notCaptured": {
+    "ko": "저장된 값 없음"
+  },
+  "investment.study.copied": {
+    "ko": "봉과 지표 값을 복사했습니다."
+  },
+  "investment.study.copyFailed": {
+    "ko": "값을 복사할 수 없습니다."
+  },
+  "investment.study.data": {
+    "ko": "데이터 창"
+  },
+  "investment.study.copy": {
+    "ko": "정확한 값 복사"
+  },
+  "investment.study.cite": {
+    "ko": "이 봉 인용"
+  },
+  "investment.study.latest": {
+    "ko": "최신"
+  },
+  "investment.study.hidden": {
+    "ko": "숨김"
+  },
+  "investment.study.agent": {
+    "ko": "에이전트"
+  },
+  "investment.study.more": {
+    "ko": "추가 작업"
+  },
+  "investment.study.settings": {
+    "ko": "{{name}} 설정"
+  },
+  "investment.study.hide": {
+    "ko": "{{name}} 숨기기"
+  },
+  "investment.study.show": {
+    "ko": "{{name}} 표시"
+  },
+  "investment.study.duplicate": {
+    "ko": "복제"
+  },
+  "investment.study.reset": {
+    "ko": "기본값 복원"
+  },
+  "investment.study.remove": {
+    "ko": "{{name}} 삭제"
+  },
+  "investment.study.up": {
+    "ko": "패널 위로 이동"
+  },
+  "investment.study.down": {
+    "ko": "패널 아래로 이동"
+  },
+  "investment.study.restore": {
+    "ko": "패널 크기 복원"
+  },
+  "investment.study.maximize": {
+    "ko": "패널 최대화"
+  },
+  "investment.study.closePane": {
+    "ko": "패널 닫기"
+  },
+  "investment.study.builtIn": {
+    "ko": "기본 지표"
+  },
+  "investment.study.favorites": {
+    "ko": "즐겨찾기"
+  },
+  "investment.study.onChart": {
+    "ko": "차트에 추가됨"
+  },
+  "investment.study.templates": {
+    "ko": "템플릿"
+  },
+  "investment.study.trend": {
+    "ko": "추세"
+  },
+  "investment.study.momentum": {
+    "ko": "모멘텀"
+  },
+  "investment.study.volatility": {
+    "ko": "변동성 및 추세 강도"
+  },
+  "investment.study.findTemplate": {
+    "ko": "템플릿 검색…"
+  },
+  "investment.study.search": {
+    "ko": "지표 검색…"
+  },
+  "investment.study.unstar": {
+    "ko": "즐겨찾기에서 {{name}} 삭제"
+  },
+  "investment.study.star": {
+    "ko": "즐겨찾기에 {{name}} 추가"
+  },
+  "investment.study.overlay": {
+    "ko": "가격 차트"
+  },
+  "investment.study.newPane": {
+    "ko": "새 패널"
+  },
+  "investment.study.noIndicators": {
+    "ko": "추가된 지표가 없습니다."
+  },
+  "investment.study.deleteTemplate": {
+    "ko": "‘{{name}}’ 템플릿 삭제"
+  },
+  "investment.study.noFavorites": {
+    "ko": "기본 지표에서 별표를 눌러 즐겨찾기에 추가하세요."
+  },
+  "investment.study.noTemplates": {
+    "ko": "현재 차트의 지표를 템플릿으로 저장해 보세요."
+  },
+  "investment.study.noResults": {
+    "ko": "검색 결과가 없습니다."
+  },
+  "investment.study.importPreset": {
+    "ko": "저장한 프리셋 가져오기"
+  },
+  "investment.study.saveTemplate": {
+    "ko": "템플릿 저장"
+  },
+  "investment.study.limit": {
+    "ko": "한 차트에 지표를 최대 24개까지 추가할 수 있습니다. 지표를 하나 삭제한 뒤 다시 시도하세요."
+  },
+  "investment.study.integerRange": {
+    "ko": "{{label}} 항목에 {{min}}부터 {{max}}까지의 정수를 입력하세요."
+  },
+  "investment.study.range": {
+    "ko": "{{label}} 항목에 {{min}}부터 {{max}}까지의 숫자를 입력하세요."
+  },
+  "investment.study.fastSlow": {
+    "ko": "단기 기간은 장기 기간보다 짧아야 합니다."
+  },
+  "investment.study.startMax": {
+    "ko": "초깃값은 최댓값을 넘을 수 없습니다."
+  },
+  "investment.study.invalid": {
+    "ko": "지표 이름과 입력값을 확인하세요."
+  },
+  "investment.study.visible": {
+    "ko": "차트에 표시"
+  },
+  "investment.study.timeframes": {
+    "ko": "표시할 시간 간격"
+  },
+  "investment.study.allIntervals": {
+    "ko": "모든 간격 선택"
+  },
+  "investment.study.changed": {
+    "ko": "차트 또는 템플릿이 변경되었습니다. 이 창을 닫고 변경 사항을 확인하세요."
+  },
+  "investment.study.adopt": {
+    "ko": "변경 사항을 적용하면 에이전트가 이 지표를 더 이상 수정할 수 없습니다."
+  },
+  "investment.study.preview": {
+    "ko": "변경 사항을 적용하기 전에 차트에서 미리 확인하세요."
+  },
+  "investment.study.inputs": {
+    "ko": "입력값"
+  },
+  "investment.study.style": {
+    "ko": "스타일"
+  },
+  "investment.study.visibility": {
+    "ko": "표시 범위"
+  },
+  "investment.study.label": {
+    "ko": "표시 이름"
+  },
+  "investment.study.apply": {
+    "ko": "적용"
+  },
+  "investment.study.swatch": {
+    "ko": "색상 {{number}}"
+  },
+  "investment.study.customColor": {
+    "ko": "사용자 지정 색상"
+  },
+  "investment.study.needHex": {
+    "ko": "16진수 여섯 자리를 입력하세요."
+  },
+  "investment.study.plotColor": {
+    "ko": "{{plot}} 색상"
+  },
+  "investment.study.downColor": {
+    "ko": "{{plot}} 하락 색상"
+  },
+  "investment.study.shape": {
+    "ko": "{{plot}} 유형"
+  },
+  "investment.study.stroke": {
+    "ko": "{{plot}} 선 모양"
+  },
+  "investment.study.width": {
+    "ko": "{{plot}} 굵기"
+  },
+  "investment.study.opacity": {
+    "ko": "불투명도"
+  },
+  "investment.study.plotOpacity": {
+    "ko": "{{plot}} 불투명도"
+  },
+  "investment.study.volumeMissing": {
+    "ko": "일부 봉에 거래량 정보가 없어 거래량을 사용하는 지표를 숨겼습니다."
+  },
+  "investment.study.applyTemplate": {
+    "ko": "‘{{name}}’ 템플릿 적용"
+  },
+  "investment.study.duplicateName": {
+    "ko": "이미 사용 중인 템플릿 이름입니다."
+  },
+  "investment.study.deleteHint": {
+    "ko": "이 워크스페이스에서 템플릿을 삭제합니다. 이미 적용한 차트는 바뀌지 않습니다."
+  },
+  "investment.study.importHint": {
+    "ko": "기존 프리셋에 이름을 붙여 이 워크스페이스의 템플릿으로 옮깁니다."
+  },
+  "investment.study.saveHint": {
+    "ko": "이 워크스페이스의 다른 차트에서도 사용할 수 있도록 현재 지표와 순서, 설정을 저장합니다."
+  },
+  "investment.study.applyHint": {
+    "ko": "현재 지표를 아래 지표로 교체합니다. 가격, 그리기, 인용은 그대로 유지됩니다."
+  },
+  "investment.study.templateName": {
+    "ko": "템플릿 이름"
+  },
+  "investment.study.current": {
+    "ko": "현재 차트"
+  },
+  "investment.study.save": {
+    "ko": "저장"
+  },
+  "investment.study.delete": {
+    "ko": "삭제"
+  },
+  "investment.study.needsVolume": {
+    "ko": "모든 봉에 거래량 필요"
+  },
+  "investment.study.needsCandles": {
+    "ko": "모든 봉에 시가·고가·저가 필요"
+  },
+  "investment.study.names.SMA": {
+    "ko": "단순이동평균선"
+  },
+  "investment.study.names.EMA": {
+    "ko": "지수이동평균선"
+  },
+  "investment.study.names.WMA": {
+    "ko": "가중이동평균선"
+  },
+  "investment.study.names.HMA": {
+    "ko": "헐 이동평균선"
+  },
+  "investment.study.names.MA_RIBBON": {
+    "ko": "이동평균 리본"
+  },
+  "investment.study.names.VWAP": {
+    "ko": "거래량 가중 평균가"
+  },
+  "investment.study.names.BB": {
+    "ko": "볼린저 밴드"
+  },
+  "investment.study.names.KC": {
+    "ko": "켈트너 채널"
+  },
+  "investment.study.names.DC": {
+    "ko": "돈치안 채널"
+  },
+  "investment.study.names.SUPERTREND": {
+    "ko": "슈퍼트렌드"
+  },
+  "investment.study.names.PSAR": {
+    "ko": "파라볼릭 SAR"
+  },
+  "investment.study.names.ICHIMOKU": {
+    "ko": "일목균형표"
+  },
+  "investment.study.names.VOL": {
+    "ko": "거래량"
+  },
+  "investment.study.names.OBV": {
+    "ko": "누적 거래량 지표"
+  },
+  "investment.study.names.CMF": {
+    "ko": "차이킨 자금 흐름"
+  },
+  "investment.study.names.MFI": {
+    "ko": "자금 흐름 지수"
+  },
+  "investment.study.names.RSI": {
+    "ko": "상대강도지수"
+  },
+  "investment.study.names.MACD": {
+    "ko": "이동평균 수렴·확산 지수"
+  },
+  "investment.study.names.STOCH": {
+    "ko": "스토캐스틱"
+  },
+  "investment.study.names.STOCH_RSI": {
+    "ko": "스토캐스틱 RSI"
+  },
+  "investment.study.names.KDJ": {
+    "ko": "KDJ"
+  },
+  "investment.study.names.CCI": {
+    "ko": "상품 채널 지수"
+  },
+  "investment.study.names.ROC": {
+    "ko": "변화율"
+  },
+  "investment.study.names.WILLR": {
+    "ko": "윌리엄스 %R"
+  },
+  "investment.study.names.ATR": {
+    "ko": "평균 실제 범위"
+  },
+  "investment.study.names.ADX": {
+    "ko": "평균 방향성 지수"
+  },
+  "investment.study.names.BBW": {
+    "ko": "볼린저 밴드 폭"
+  },
+  "investment.study.fields.Length": {
+    "ko": "기간"
+  },
+  "investment.study.fields.Source": {
+    "ko": "기준값"
+  },
+  "investment.study.fields.close": {
+    "ko": "종가"
+  },
+  "investment.study.fields.open": {
+    "ko": "시가"
+  },
+  "investment.study.fields.high": {
+    "ko": "고가"
+  },
+  "investment.study.fields.low": {
+    "ko": "저가"
+  },
+  "investment.study.fields.hl2": {
+    "ko": "고가·저가 평균"
+  },
+  "investment.study.fields.hlc3": {
+    "ko": "고가·저가·종가 평균"
+  },
+  "investment.study.fields.ohlc4": {
+    "ko": "시가·고가·저가·종가 평균"
+  },
+  "investment.study.fields.hlcc4": {
+    "ko": "종가 가중 평균"
+  },
+  "investment.study.fields.volume": {
+    "ko": "거래량"
+  },
+  "investment.study.fields.Offset": {
+    "ko": "이동 칸 수"
+  },
+  "investment.study.fields.Length20off": {
+    "ko": "기간 2 (0이면 끔)"
+  },
+  "investment.study.fields.Length30off": {
+    "ko": "기간 3 (0이면 끔)"
+  },
+  "investment.study.fields.EMAseed": {
+    "ko": "EMA 초깃값"
+  },
+  "investment.study.fields.Firstvalue": {
+    "ko": "첫 번째 값"
+  },
+  "investment.study.fields.Length1": {
+    "ko": "기간 1"
+  },
+  "investment.study.fields.Average1": {
+    "ko": "평균 유형 1"
+  },
+  "investment.study.fields.Length2": {
+    "ko": "기간 2"
+  },
+  "investment.study.fields.Average2": {
+    "ko": "평균 유형 2"
+  },
+  "investment.study.fields.Length3": {
+    "ko": "기간 3"
+  },
+  "investment.study.fields.Average3": {
+    "ko": "평균 유형 3"
+  },
+  "investment.study.fields.Length4": {
+    "ko": "기간 4"
+  },
+  "investment.study.fields.Average4": {
+    "ko": "평균 유형 4"
+  },
+  "investment.study.fields.AnchorUTC": {
+    "ko": "초기화 주기 (UTC)"
+  },
+  "investment.study.fields.Session": {
+    "ko": "일간"
+  },
+  "investment.study.fields.Week": {
+    "ko": "주간"
+  },
+  "investment.study.fields.Month": {
+    "ko": "월간"
+  },
+  "investment.study.fields.Deviationbands": {
+    "ko": "표준편차 밴드 수"
+  },
+  "investment.study.fields.Fill1": {
+    "ko": "채우기 1"
+  },
+  "investment.study.fields.Fill2": {
+    "ko": "채우기 2"
+  },
+  "investment.study.fields.Fill3": {
+    "ko": "채우기 3"
+  },
+  "investment.study.fields.Standarddeviations": {
+    "ko": "표준편차 배수"
+  },
+  "investment.study.fields.Basis": {
+    "ko": "중심선"
+  },
+  "investment.study.fields.Upper": {
+    "ko": "상단선"
+  },
+  "investment.study.fields.Lower": {
+    "ko": "하단선"
+  },
+  "investment.study.fields.Fill": {
+    "ko": "채우기"
+  },
+  "investment.study.fields.Multiplier": {
+    "ko": "배수"
+  },
+  "investment.study.fields.ATRlength": {
+    "ko": "ATR 기간"
+  },
+  "investment.study.fields.Factor": {
+    "ko": "계수"
+  },
+  "investment.study.fields.Uptrend": {
+    "ko": "상승 추세"
+  },
+  "investment.study.fields.Downtrend": {
+    "ko": "하락 추세"
+  },
+  "investment.study.fields.Bodymidpoint": {
+    "ko": "몸통 중간값"
+  },
+  "investment.study.fields.Uptrendfill": {
+    "ko": "상승 구간 채우기"
+  },
+  "investment.study.fields.Downtrendfill": {
+    "ko": "하락 구간 채우기"
+  },
+  "investment.study.fields.Start": {
+    "ko": "초깃값"
+  },
+  "investment.study.fields.Increment": {
+    "ko": "증가분"
+  },
+  "investment.study.fields.Maximum": {
+    "ko": "최댓값"
+  },
+  "investment.study.fields.Conversionlength": {
+    "ko": "전환선 기간"
+  },
+  "investment.study.fields.Baselength": {
+    "ko": "기준선 기간"
+  },
+  "investment.study.fields.LeadingspanBlength": {
+    "ko": "선행스팬 B 기간"
+  },
+  "investment.study.fields.Displacement": {
+    "ko": "이동 기간"
+  },
+  "investment.study.fields.Conversion": {
+    "ko": "전환선"
+  },
+  "investment.study.fields.Base": {
+    "ko": "기준선"
+  },
+  "investment.study.fields.Lagging": {
+    "ko": "후행스팬"
+  },
+  "investment.study.fields.LeadingspanA": {
+    "ko": "선행스팬 A"
+  },
+  "investment.study.fields.LeadingspanB": {
+    "ko": "선행스팬 B"
+  },
+  "investment.study.fields.Cloud": {
+    "ko": "구름대"
+  },
+  "investment.study.fields.MAlength0off": {
+    "ko": "이동평균 기간 (0이면 끔)"
+  },
+  "investment.study.fields.Volume": {
+    "ko": "거래량"
+  },
+  "investment.study.fields.Smoothinglength0off": {
+    "ko": "평활 기간 (0이면 끔)"
+  },
+  "investment.study.fields.Smoothing": {
+    "ko": "평활 방식"
+  },
+  "investment.study.fields.Signal": {
+    "ko": "시그널"
+  },
+  "investment.study.fields.Fastlength": {
+    "ko": "단기 기간"
+  },
+  "investment.study.fields.Slowlength": {
+    "ko": "장기 기간"
+  },
+  "investment.study.fields.Signallength": {
+    "ko": "시그널 기간"
+  },
+  "investment.study.fields.Doublehistogram": {
+    "ko": "히스토그램 값 2배"
+  },
+  "investment.study.fields.Histogram": {
+    "ko": "히스토그램"
+  },
+  "investment.study.fields.Ksmoothing": {
+    "ko": "K 평활 기간"
+  },
+  "investment.study.fields.Dsmoothing": {
+    "ko": "D 평활 기간"
+  },
+  "investment.study.fields.RSIlength": {
+    "ko": "RSI 기간"
+  },
+  "investment.study.fields.DIlength": {
+    "ko": "DI 기간"
+  },
+  "investment.study.fields.ADXsmoothing": {
+    "ko": "ADX 평활 기간"
+  },
+  "investment.study.fields.Line": {
+    "ko": "선"
+  },
+  "investment.study.fields.Stepline": {
+    "ko": "계단형 선"
+  },
+  "investment.study.fields.Columns": {
+    "ko": "막대"
+  },
+  "investment.study.fields.Area": {
+    "ko": "영역"
+  },
+  "investment.study.fields.Circles": {
+    "ko": "원"
+  },
+  "investment.study.fields.Cross": {
+    "ko": "십자"
+  },
+  "investment.study.fields.Solid": {
+    "ko": "실선"
+  },
+  "investment.study.fields.Dashed": {
+    "ko": "파선"
+  },
+  "investment.study.fields.Dotted": {
+    "ko": "점선"
+  },
+  "investment.chart.studyError": {
+    "ko": "지표를 계산할 수 없습니다. 차트를 다시 열어 보세요."
+  },
+  "investment.chart.compareUnavailable": {
+    "ko": "이 주기의 최신 가격 데이터가 없어 비교할 수 없습니다."
+  },
+  "investment.chart.compareHistory": {
+    "ko": "현재 가격 기록은 {{date}}부터 시작합니다. 이전 가격에 따라 지표 값이 달라질 수 있습니다."
+  },
+  "investment.study.hex": {
+    "ko": "16진수 색상 코드 (#RRGGBB)"
   }
 }

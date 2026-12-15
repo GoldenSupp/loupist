@@ -15,6 +15,7 @@ import type { InvestmentModel } from './investment-context'
 import { parseLocalPriceSeries, type LocalPriceSeries } from './local-price-series-parser'
 
 type Conflict = {
+  scopeKey: string
   series: LocalPriceSeries
   copyId: string
   cursor: number
@@ -37,7 +38,12 @@ export function useChartImport(
       )
     )
 
-  async function save(series: LocalPriceSeries, objectId: string, expectedCursor: number) {
+  async function save(
+    series: LocalPriceSeries,
+    objectId: string,
+    expectedCursor: number,
+    expectedScope: string
+  ) {
     if (!api) {
       return
     }
@@ -46,6 +52,7 @@ export function useChartImport(
       await api.chart({
         selector,
         objectId,
+        expectedScope,
         command: {
           action: 'load',
           tf: '1D',
@@ -87,14 +94,19 @@ export function useChartImport(
         return
       }
       const { objectId } = series
-      const { objects } = await api.chart({ selector, objectId, command: { action: 'list' } })
+      const { objects, scopeKey } = await api.chart({
+        selector,
+        objectId,
+        command: { action: 'list' }
+      })
       if (!objects.includes(objectId)) {
-        await save(series, objectId, 0)
+        await save(series, objectId, 0, scopeKey)
         return
       }
       const { state } = await api.chart({
         selector,
         objectId,
+        expectedScope: scopeKey,
         command: { action: 'read-selection' }
       })
       if (!state) {
@@ -106,7 +118,7 @@ export function useChartImport(
       while (used.has(`${objectId} (${index})`)) {
         index++
       }
-      setConflict({ series, cursor: state.cursor, copyId: `${objectId} (${index})` })
+      setConflict({ scopeKey, series, cursor: state.cursor, copyId: `${objectId} (${index})` })
     } catch {
       failed()
     }
@@ -133,11 +145,21 @@ export function useChartImport(
           <Button
             variant="destructive"
             disabled={busy}
-            onClick={() => void save(conflict.series, conflict.series.objectId, conflict.cursor)}
+            onClick={() =>
+              void save(
+                conflict.series,
+                conflict.series.objectId,
+                conflict.cursor,
+                conflict.scopeKey
+              )
+            }
           >
             {t('investment.chart.replace', 'Replace chart')}
           </Button>
-          <Button disabled={busy} onClick={() => void save(conflict.series, conflict.copyId, 0)}>
+          <Button
+            disabled={busy}
+            onClick={() => void save(conflict.series, conflict.copyId, 0, conflict.scopeKey)}
+          >
             {t('investment.chart.keepBoth', 'Keep both')}
           </Button>
         </DialogFooter>

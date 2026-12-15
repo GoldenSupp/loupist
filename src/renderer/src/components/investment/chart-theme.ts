@@ -14,7 +14,7 @@ export function colors(node: HTMLElement) {
   }
 }
 export function style(chart: Chart, node: HTMLElement, line: boolean) {
-  const { up, down, ink, muted, grid, bg, blue, amber } = colors(node)
+  const { up, down, ink, muted, grid, bg, blue } = colors(node)
   const direction = { upColor: up, downColor: down, noChangeColor: muted }
   const axis = {
     axisLine: { color: grid },
@@ -26,7 +26,6 @@ export function style(chart: Chart, node: HTMLElement, line: boolean) {
     line: { color: muted },
     text: { ...priceLabel, backgroundColor: ink, borderColor: ink }
   }
-  const old = chart.getStyles().indicator
   chart.overrideYAxis({
     paneId: 'candle_pane',
     createTicks: ({ defaultTicks }) => {
@@ -53,7 +52,7 @@ export function style(chart: Chart, node: HTMLElement, line: boolean) {
     },
     xAxis: axis,
     yAxis: axis,
-    separator: { color: grid },
+    separator: { color: grid, activeBackgroundColor: grid },
     crosshair: { horizontal: cross, vertical: cross },
     candle: {
       type: line ? 'area' : 'candle_solid',
@@ -94,14 +93,8 @@ export function style(chart: Chart, node: HTMLElement, line: boolean) {
       }
     },
     indicator: {
-      ohlc: direction,
-      tooltip: {
-        showRule: 'follow_cross',
-        title: { color: ink, family: 'Geist' },
-        legend: { color: muted, family: 'Geist' }
-      },
-      bars: old.bars.map((s) => ({ ...s, ...direction })),
-      lines: old.lines.map((s, i) => ({ ...s, color: [blue, amber, muted][i % 3] }))
+      tooltip: { showRule: 'none' },
+      lastValueMark: { show: false }
     }
   })
 }

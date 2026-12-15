@@ -129,6 +129,27 @@ function Surface({
       tabIndex={-1}
       aria-label={title}
       ref={section}
+      onKeyDown={(event) => {
+        if (
+          objectRef.kind === 'chart' &&
+          event.target === event.currentTarget &&
+          event.key === '/' &&
+          !event.defaultPrevented &&
+          !event.nativeEvent.isComposing &&
+          !event.ctrlKey &&
+          !event.metaKey &&
+          !event.altKey
+        ) {
+          const button = event.currentTarget.querySelector<HTMLButtonElement>(
+            'button[aria-keyshortcuts="/"]:enabled'
+          )
+          if (button) {
+            event.preventDefault()
+            event.stopPropagation()
+            button.click()
+          }
+        }
+      }}
       className="@container scrollbar-sleek min-h-0 flex-1 overflow-y-auto bg-background text-sm text-foreground outline-none"
     >
       <div
@@ -164,7 +185,7 @@ function Surface({
         )}
         {objectRef.kind === 'chart' ? (
           <ChartSurface
-            key={JSON.stringify(objectRef)}
+            key={JSON.stringify([objectRef, scope.chartDirectory])}
             model={model}
             symbol={objectRef.objectId}
             revision={objectRef.revision}

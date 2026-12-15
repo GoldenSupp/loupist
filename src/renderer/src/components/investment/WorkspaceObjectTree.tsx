@@ -134,6 +134,7 @@ export function WorkspaceObjectTree({
         setRecover(result.legacyAvailable ? () => restore : undefined)
         setSaved((prev) => [...new Set([...prev, ...result.objects])])
       }
+      return result.scopeKey
     }
     function restore() {
       setRecover(undefined)
@@ -143,37 +144,42 @@ export function WorkspaceObjectTree({
         }
       })
     }
-    void load().catch(() => {})
-    const stop = api.onChartChanged(({ workspace: id, objectRef, reveal }) => {
+    const owner = load().catch(() => undefined)
+    const stop = api.onChartChanged(({ workspace: id, scopeKey, objectRef, reveal }) => {
       if (id !== workspaceId) {
         return
       }
-      setSaved((prev) => (prev.includes(objectRef.id) ? prev : [...prev, objectRef.id]))
-      if (!reveal) {
-        return
-      }
-      const state = useAppStore.getState()
-      const sessionId = reveal.sessionId
-      const sourceGroupId = sessionId
-        ? state.unifiedTabsByWorktree[workspaceId]?.find((tab) => tab.entityId === sessionId)
-            ?.groupId
-        : state.activeGroupIdByWorktree[workspaceId]
-      if (!sourceGroupId) {
-        return
-      }
-      revealChart(
-        { kind: 'chart', objectId: objectRef.id, revision: reveal.revision },
-        'reveal',
-        sessionId
-          ? { kind: 'agent', sessionId, sourceGroupId }
-          : { kind: 'local-cli', sourceGroupId }
-      )
+      void owner.then((key) => {
+        if (!mounted || key !== scopeKey) {
+          return
+        }
+        setSaved((prev) => (prev.includes(objectRef.id) ? prev : [...prev, objectRef.id]))
+        if (!reveal) {
+          return
+        }
+        const state = useAppStore.getState()
+        const sessionId = reveal.sessionId
+        const sourceGroupId = sessionId
+          ? state.unifiedTabsByWorktree[workspaceId]?.find((tab) => tab.entityId === sessionId)
+              ?.groupId
+          : state.activeGroupIdByWorktree[workspaceId]
+        if (!sourceGroupId) {
+          return
+        }
+        revealChart(
+          { kind: 'chart', objectId: objectRef.id, revision: reveal.revision },
+          'reveal',
+          sessionId
+            ? { kind: 'agent', sessionId, sourceGroupId }
+            : { kind: 'local-cli', sourceGroupId }
+        )
+      })
     })
     return () => {
       mounted = false
       stop()
     }
-  }, [scope.workspace, scope.instance, scope.host, scope.kind])
+  }, [scope.workspace, scope.instance, scope.host, scope.kind, scope.chartDirectory])
 
   const activeChartObjectId =
     active?.contentType === 'investment'

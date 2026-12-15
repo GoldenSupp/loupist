@@ -1,11 +1,28 @@
-import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import {
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent,
+  type ReactNode
+} from 'react'
 import { useTranslate } from '@/i18n/use-translate'
-import { chartCoverage, supportsStudy, type ChartView } from '../../../../shared/chart'
+import type { ChartCoverage, ChartView } from '../../../../shared/chart'
+import { supportsStudy } from '../../../../shared/chart-compute'
 import type { ChartCommand, Drawing } from '../../../../shared/rpc-contract/chart-params'
-import { mountChart, paint } from './chart-engine'
+import { mountChart } from './chart-engine'
+import { studyVisible, hasVisiblePlots } from './chart-studies'
+import { ChartStudyClient } from './chart-study-client'
+import {
+  barChange,
+  type Anchor,
+  type ChartViewportAdapter,
+  type PaneBounds,
+  type StudyValues
+} from './chart-viewport'
 
 export type Tool = 'pan' | 'select' | 'level' | 'ray' | 'zone' | 'trend' | 'text'
-type Anchor = Drawing['points'][number]
 export default function ChartCanvas({
   data,
   line,
@@ -15,7 +32,13 @@ export default function ChartCanvas({
   range,
   hover,
   run,
-  reset
+  reset,
+  pinned,
+  maximized,
+  onPanes,
+  onValues,
+  coverage,
+  children
 }: {
   data: ChartView
   line: boolean
@@ -26,90 +49,88 @@ export default function ChartCanvas({
   hover: (i: number) => void
   run: (c: ChartCommand) => void
   reset: () => void
+  pinned: boolean
+  maximized?: string
+  onPanes: (panes: Record<string, PaneBounds>) => void
+  onValues: (values: StudyValues) => void
+  coverage: ChartCoverage
+  children?: ReactNode
 }) {
   const t = useTranslate()
-  const initial = useRef({ data, hover, line })
   const root = useRef<HTMLDivElement>(null)
-  const engine = useRef<ReturnType<typeof mountChart> | null>(null)
+  const mounted = useRef<{
+    viewport: ChartViewportAdapter
+    client: ChartStudyClient
+    previous?: ChartView
+  } | null>(null)
   const [preview, setPreview] = useState<[Anchor, Anchor]>()
-  const redraw = useRef(() => {})
-  const { bars, tf, studies } = data
+  const [failed, setFailed] = useState(false)
+  const { tf, studies } = data
+  const available = useMemo(
+    () => studies.filter((s) => supportsStudy(s, coverage)),
+    [studies, coverage]
+  )
+  const visible = useMemo(
+    () =>
+      available.filter(
+        (s) => studyVisible(s, tf) && hasVisiblePlots(s) && (!pinned || !!data.studyValues?.[s.id])
+      ),
+    [available, tf, pinned, data.studyValues]
+  )
+  const count = visible.filter((s) => s.paneId !== 'candle_pane').length
+  const reportHover = useEffectEvent(hover)
+  const reportPanes = useEffectEvent(onPanes)
+  const reportValues = useEffectEvent(onValues)
+
   useLayoutEffect(() => {
-    const handle = mountChart(
+    const viewport = mountChart(
       root.current!,
-      initial.current.data,
-      initial.current.line,
-      initial.current.hover,
-      () => redraw.current()
+      (index) => reportHover(index),
+      (panes) => reportPanes(panes)
     )
-    engine.current = handle
+    const client = new ChartStudyClient(
+      (rows, pending) => {
+        viewport.setValues(rows, pending)
+        reportValues(rows)
+      },
+      () => setFailed(true)
+    )
+    mounted.current = { viewport, client }
     return () => {
-      handle.destroy()
-      engine.current = null
+      client.stop()
+      viewport.destroy()
+      mounted.current = null
     }
   }, [])
   useLayoutEffect(() => {
-    engine.current?.update(bars)
-  }, [bars])
+    const current = mounted.current!
+    const change = barChange(current.previous, data)
+    current.viewport.update(data, change, line, visible, maximized)
+    current.client.update(data, change, available, pinned)
+    current.previous = data
+  }, [data, line, available, visible, maximized, pinned])
   useLayoutEffect(() => {
-    const chart = engine.current!.chart
-    const coverage = chartCoverage(bars)
-    const enabled = studies.filter((s) => supportsStudy(s, coverage))
-    for (const indicator of chart.getIndicators()) {
-      if (!enabled.some((s) => s === indicator.name)) {
-        chart.removeIndicator({ id: indicator.id })
-      }
-    }
-    for (const name of enabled) {
-      if (chart.getIndicators({ name }).length) {
-        continue
-      }
-      const price = ['MA', 'EMA', 'BOLL'].includes(name)
-      const paneId = price ? 'candle_pane' : `study-${name}`
-      chart.createIndicator(
-        { name, paneId, ...(name === 'RSI' ? { calcParams: [14] } : {}) },
-        price
-      )
-      if (!price) {
-        chart.setPaneOptions({ id: paneId, height: name === 'VOL' ? 82 : 100, minHeight: 55 })
-      }
-    }
-  }, [studies, bars])
-  useLayoutEffect(() => {
-    redraw.current = () => {
-      const chart = engine.current?.chart
-      if (!chart || !root.current) {
-        return
-      }
-      const draft: Drawing | undefined =
-        preview && (tool === 'trend' || tool === 'zone')
-          ? { id: 'draft', kind: tool, author: 'user', points: preview, action: 'draw' }
-          : undefined
-      paint(
-        chart,
-        root.current,
-        draft ? { ...data, drawings: [...data.drawings, draft] } : data,
-        agents,
-        preview && tool === 'select' ? [preview[0].timestamp, preview[1].timestamp] : range
-      )
-    }
-    redraw.current()
+    const draft: Drawing | undefined =
+      preview && (tool === 'trend' || tool === 'zone')
+        ? { id: 'draft', kind: tool, author: 'user', points: preview, action: 'draw' }
+        : undefined
+    mounted.current?.viewport.paint({
+      data,
+      agents,
+      draft,
+      range: preview && tool === 'select' ? [preview[0].timestamp, preview[1].timestamp] : range
+    })
   }, [data, agents, preview, tool, range])
-  function point(event: PointerEvent<HTMLDivElement>): Anchor | undefined {
-    const chart = engine.current?.chart
+
+  function point(event: PointerEvent<HTMLDivElement>) {
     const rect = event.currentTarget.getBoundingClientRect()
-    const points = chart?.convertFromPixel([
-      { x: event.clientX - rect.left, y: event.clientY - rect.top }
-    ])
-    const p = Array.isArray(points) ? points[0] : points
-    if (p?.dataIndex === undefined || p.value === undefined) {
-      return
-    }
-    return {
-      timestamp: bars[Math.max(0, Math.min(bars.length - 1, p.dataIndex))].timestamp,
-      value: Number(p.value.toFixed(Math.max(6, chart?.getSymbol()?.pricePrecision ?? 0)))
-    }
+    return mounted.current?.viewport.point(
+      event.clientX - rect.left,
+      event.clientY - rect.top,
+      tool === 'select'
+    )
   }
+
   function finish(event: PointerEvent<HTMLDivElement>) {
     const end = point(event)
     setPreview(undefined)
@@ -122,6 +143,7 @@ export default function ChartCanvas({
         action: 'select',
         tf,
         revision: data.revision,
+        layoutRevision: data.layoutRevision,
         from: Math.min(start.timestamp, end.timestamp),
         to: Math.max(start.timestamp, end.timestamp)
       })
@@ -136,36 +158,56 @@ export default function ChartCanvas({
     reset()
   }
   return (
-    <div className="relative min-h-0 min-w-0 flex-1" onMouseLeave={() => hover(-1)}>
+    <div
+      className="min-h-0 min-w-0 flex-1 overflow-y-auto scrollbar-sleek"
+      onMouseLeave={() => hover(-1)}
+    >
       <div
-        className="absolute inset-0"
-        data-chart-canvas=""
-        data-chart-style={line ? 'line' : 'candles'}
-        ref={root}
-      />
-      {tool !== 'pan' && (
+        className="relative h-full"
+        style={{ minHeight: maximized ? undefined : 180 + count * 102 }}
+      >
         <div
-          className="absolute inset-0 z-10 touch-none cursor-crosshair"
-          onPointerDown={(event) => {
-            const p = point(event)
-            if (!p || event.button !== 0) {
-              return
-            }
-            event.currentTarget.setPointerCapture(event.pointerId)
-            setPreview([p, p])
-          }}
-          onPointerMove={(event) => {
-            if (preview) {
-              const p = point(event)
-              if (p) {
-                setPreview([preview[0], p])
-              }
-            }
-          }}
-          onPointerUp={finish}
-          onPointerCancel={() => setPreview(undefined)}
+          className="absolute inset-0"
+          data-chart-canvas=""
+          data-chart-style={line ? 'line' : 'candles'}
+          ref={root}
         />
-      )}
+        {tool !== 'pan' && (
+          <div
+            className="absolute inset-0 z-10 touch-none cursor-crosshair"
+            onPointerDown={(event) => {
+              const p = point(event)
+              if (!p || event.button !== 0) {
+                return
+              }
+              event.currentTarget.setPointerCapture(event.pointerId)
+              setPreview([p, p])
+            }}
+            onPointerMove={(event) => {
+              if (preview) {
+                const p = point(event)
+                if (p) {
+                  setPreview([preview[0], p])
+                }
+              }
+            }}
+            onPointerUp={finish}
+            onPointerCancel={() => setPreview(undefined)}
+          />
+        )}
+        {children}
+        {failed && !pinned && (
+          <p
+            role="alert"
+            className="absolute bottom-6 left-2 z-20 rounded-md bg-background px-2 py-1 text-xs text-destructive"
+          >
+            {t(
+              'investment.chart.studyError',
+              'Could not calculate indicators. Reopen the chart to try again.'
+            )}
+          </p>
+        )}
+      </div>
     </div>
   )
 }

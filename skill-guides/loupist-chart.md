@@ -1,11 +1,11 @@
 ---
 name: loupist-chart
-description: Load, open and annotate native Charts, share exact selections and stream live ticks or bars.
+description: Load and annotate charts, configure indicators and templates, read exact values, share selections and stream live bars.
 ---
 
 # Loupist Charts
 
-Use the native interactive Chart for prices and indicators. Use custom visuals for bespoke comparisons and reports. Run the local owner CLI in the project or folder workspace, or pass `--workspace <id>`. Commands except `list` require `--object <id>`. For a watched listing, copy the exact `chartId` from `loupist watchlist list --json`. Use distinct IDs for different feeds and price bases. LUMA is a synthetic example.
+Use the native interactive Chart for prices and indicators. Use custom visuals for bespoke comparisons and reports. Run the local owner CLI in the project or folder workspace, or pass `--workspace <id>`. Commands except `list`, `study catalog` and `template list` require `--object <id>`. For a watched listing, copy the exact `chartId` from `loupist watchlist list --json`. Use distinct IDs for different feeds and price bases. LUMA is a synthetic example.
 
 ## Load and open
 
@@ -30,7 +30,37 @@ loupist chart open --object "$chart_id" --revision "$selection_id" --json
 
 Use the `selectionId` UUID for `--revision`. The numeric `revision` is the data version. For a clickable reply, use `result.link` for the requested view and `result.selectionLink` for the immutable range. For example, `[Daily prices](loupist:chart/Asset%20%2F%20A)` opens the current chart in this workspace. Links grant no access to other workspaces.
 
-## Studies and overlays
+New citations include the original study instances and exact per-bar `selection.studyValues`, keyed by instance ID and aligned with the selected bars. Large selections return `studyValuesPaged` and `lastStudyValues`. Read pages with `study values --revision`. Older citations can lack saved values. Never infer a saved value from today's prices or only the selected bars.
+
+## Indicator settings and values
+
+Read `result.catalog` for the available indicator types, inputs, ranges, defaults and plot keys. The chart can hold multiple instances of one type. Use `result.instances` and the host-assigned `study.id` to address the right one. For each edit pass the latest `layoutRevision` as `--expected-layout`. A tick changes the data version independently. On conflict or a lost reply, read the layout again and reconcile before retrying. Agents cannot alter user-owned indicators or ones the user has edited, including by applying a template.
+
+```sh
+loupist chart study catalog --json
+loupist chart study list --object LUMA --json
+loupist chart study add --object LUMA --type EMA --params '{"length":20,"source":"close"}' --styles '{"ema":{"lineWidth":2,"color":"chart-2"}}' --expected-layout "$layout" --json
+loupist chart study update --object LUMA --id "$study" --params '{"length":50}' --visible true --timeframes '["1D","1W"]' --expected-layout "$layout" --json
+loupist chart study values --object LUMA --id "$study" --tail 5 --json
+loupist chart study list --object LUMA --revision "$selection_id" --json
+loupist chart study values --object LUMA --id "$saved_study" --revision "$selection_id" --json
+loupist chart study remove --object LUMA --id "$study" --expected-layout "$layout" --json
+```
+
+Each command above is an example. Substitute the IDs and current revision from the matching chart or citation. Inputs and plot styles are JSON objects. Set `--label` for a display name or `--timeframes '[]'` for all intervals. Values come from the full displayed history. Missing plot keys indicate unavailable inputs, insufficient history or undefined results. A zero is a value. Without a range, the latest bar is returned. Use inclusive UTC milliseconds in `--from` and `--to` and request up to 500 rows with `--tail`. Pass `previousTo` as the next `--to` for earlier rows. Restart a live query if the data or layout revision changes between pages.
+
+### Named templates
+
+Templates are shared by charts in this workspace. Save under a new name. Applying replaces all studies at once with new instance IDs, preserving prices, drawings and citations. Review the destination first. Use the returned `templateVersion` to guard against a template changing while you review it.
+
+```sh
+loupist chart template save --object LUMA --name Daily --expected-layout "$layout" --json
+loupist chart template list --json
+loupist chart template apply --object "$chart_id" --name Daily --expected-layout "$destination_layout" --expected-templates "$version" --json
+loupist chart template delete --object LUMA --name Daily --expected-layout "$layout" --expected-templates "$version" --json
+```
+
+## Timeframes and overlays
 
 ```sh
 loupist chart timeframe --object LUMA --tf 1D --json
@@ -41,7 +71,7 @@ loupist chart zone --object LUMA --points '[{"timestamp":1792368000000,"value":1
 loupist chart mark --object LUMA --kind earnings --points '[{"timestamp":1792368000000,"value":118.3}]' --text Q3 --event-date 2026-10-19 --published-at 2026-10-20 --json
 ```
 
-Intervals are 1m, 5m, 15m, 1H, 4H, 1D, 1W and 1M, with UTC buckets and Monday weeks. Finer intervals require finer data. Check `visibleStudies` for MA, EMA, BOLL, MACD, RSI, VOL (volume required) and KDJ (full OHLC required). Draw a level, ray, text or two-point trend. Mark buy, sell, earnings or news. Distinguish event and publication dates. Drawings never place orders. Label simulations. `loupist chart clear --object LUMA --json` removes agent overlays only.
+Intervals are 1m, 5m, 15m, 1H, 4H, 1D, 1W and 1M, with UTC buckets and Monday weeks. Finer intervals require finer data. The older `indicator` command accepts MA, EMA, BOLL, MACD, RSI, VOL and KDJ. Use IDs if multiple instances match. Check `visibleStudies` for availability. VOL requires volume and KDJ requires complete OHLC. Draw a level, ray, text or two-point trend. Mark buy, sell, earnings or news. Distinguish event and publication dates. Drawings never place orders. Label simulations. `loupist chart clear --object LUMA --json` removes agent overlays only.
 
 ## Live feed
 

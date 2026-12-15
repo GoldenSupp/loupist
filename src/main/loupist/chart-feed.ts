@@ -1,5 +1,11 @@
 import { createHash } from 'node:crypto'
-import { bucket, priceChangePercent, type ChartState } from '../../shared/chart'
+import {
+  bucket,
+  priceChangePercent,
+  type ChartCoverage,
+  type ChartTail,
+  type ChartState
+} from '../../shared/chart'
 import { maxBars, type ChartBar, type ChartCommand } from '../../shared/rpc-contract/chart-params'
 import { requireThat } from './contract'
 
@@ -30,7 +36,9 @@ export function applyFrames(state: ChartState, batch: Batch, now: number): Chart
     quote: prev?.quote,
     lastTick: prev?.lastTick
   }
-  const bars = state.bars.slice()
+  const bars = frames.some((f) => f.type !== 'heartbeat' && f.type !== 'reconnect')
+    ? state.bars.slice()
+    : state.bars
   let changed = false
   let quoted = false
   for (const frame of frames) {
@@ -115,5 +123,48 @@ export function applyFrames(state: ChartState, batch: Batch, now: number): Chart
       changePercent: priceChangePercent(last.close, bars.at(-2)?.close)
     }
   }
-  return { ...state, bars: bars.slice(-maxBars), feed, revision: state.revision + Number(changed) }
+  return {
+    ...state,
+    bars: bars.length > maxBars ? bars.slice(-maxBars) : bars,
+    feed,
+    revision: state.revision + Number(changed)
+  }
+}
+
+// Both inputs are displayed buckets. Eviction can also change the first partial bucket.
+export function chartTail(
+  before: ChartState,
+  after: ChartState,
+  batch: Batch,
+  coverage: ChartCoverage
+): ChartTail | undefined {
+  if (after.cursor === before.cursor || batch.frames.some((f) => f.type === 'correct')) {
+    return
+  }
+  const { revision, tf, feed, bars } = after
+  const base = {
+    baseCursor: before.cursor,
+    baseRevision: before.revision,
+    revision,
+    tf,
+    feed,
+    coverage
+  }
+  if (before.revision === revision) {
+    return { ...base, drop: 0, from: before.bars.length, bars: [] }
+  }
+  let drop = 0
+  while (drop < before.bars.length && before.bars[drop].timestamp < bars[0].timestamp) {
+    drop++
+  }
+  const from = Math.max(0, before.bars.length - drop - 1)
+  const first =
+    from &&
+    (drop ||
+      (tf !== before.resolution &&
+        before.bars[0].timestamp === bars[0].timestamp &&
+        JSON.stringify(bars[0]) !== JSON.stringify(before.bars[0])))
+      ? bars[0]
+      : undefined
+  return { ...base, drop, first, from, bars: bars.slice(from) }
 }

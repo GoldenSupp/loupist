@@ -2146,6 +2146,11 @@ body[data-modal-overlay-open]
   --app-layout-modal-blur: blur(2px);
 }
 
+/* The underlying chart is the live preview for this dialog. */
+:root body[data-modal-overlay-open]:has(> [data-chart-preview][data-state='open']) .app-layout {
+  --app-layout-modal-blur: none;
+}
+
 /* Always applies, so it overrides any filter utility on a direct child of .app-layout. */
 .app-layout > :not(.window-controls) {
   --app-layout-modal-blur: inherit;

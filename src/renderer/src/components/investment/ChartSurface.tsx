@@ -1,25 +1,29 @@
 import { useTranslate } from '@/i18n/use-translate'
 import { lazy, Suspense, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { FileSpreadsheet } from 'lucide-react'
-import { chartCoverage, feedStatus } from '../../../../shared/chart'
-import { isChartReplay } from '../../../../shared/chart-sample'
+import { chartCoverage } from '../../../../shared/chart'
+import { supportsStudy, type StudyInstance } from '../../../../shared/chart-compute'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { ChartTools } from './ChartTools'
 import { ChartToolbar } from './ChartToolbar'
-import { ChartTitle } from './ChartTitle'
+import { ChartStudyLegends } from './ChartStudyLegends'
+import { ChartDataWindow } from './ChartDataWindow'
+import { hasVisiblePlots, studyVisible, useChartReadout } from './chart-studies'
+import type { PaneBounds } from './chart-viewport'
+import { ChartHeader } from './ChartTitle'
 import { useChartImport } from './ChartImport'
 import type { InvestmentModel } from './investment-context'
 import { useChart } from './use-chart'
 import { ChartTable, Legend } from './ChartPrices'
 import { ChartEmptyState } from './ChartEmptyState'
-import { chartStatusLabel, ChartStatusFooter } from './ChartStatusFooter'
-import { ChartReplay } from './ChartReplay'
+import { ChartStatusFooter } from './ChartStatusFooter'
 import { ChartCitation } from './ChartCitation'
 import type { Tool } from './ChartCanvas'
 import { isEmptyChartObjectId } from './workspace-object-ref'
 
 const Canvas = lazy(() => import('./ChartCanvas'))
+const StudyPicker = lazy(() => import('./ChartStudyPicker'))
+const StudySettings = lazy(() => import('./ChartStudySettings'))
 export function ChartSurface({
   model,
   symbol,
@@ -41,15 +45,29 @@ export function ChartSurface({
   const [tool, setTool] = useState<Tool>('pan')
   const [agents, setAgents] = useState(true)
   const [table, setTable] = useState(false)
-  const [hover, setHover] = useState(-1)
+  const [dataWindow, setDataWindow] = useState(false)
+  const [picker, setPicker] = useState(false)
+  const [editing, setEditing] = useState<{ study: StudyInstance; layoutRevision: number }>()
+  const [preview, setPreview] = useState<StudyInstance>()
+  const [panes, setPanes] = useState<Record<string, PaneBounds>>({})
+  const [zoom, setZoom] = useState<string>()
   const [note, setNote] = useState('')
   const [dismissed, setDismissed] = useState('')
   const [cursor, setCursor] = useState<number>()
   const anchor = useRef<number | undefined>(undefined)
-  const input = useRef<HTMLInputElement>(null)
   const snapshot = state?.selection?.id === dismissed ? undefined : state?.selection
-  const data = pinned && snapshot ? snapshot : state
-  const coverage = useMemo(() => chartCoverage(data?.bars ?? []), [data?.bars])
+  const view = pinned && snapshot ? snapshot : state
+  const data = useMemo(() => {
+    if (!view || !preview || editing?.layoutRevision !== view.layoutRevision) {
+      return view
+    }
+    return { ...view, studies: view.studies.map((s) => (s.id === preview.id ? preview : s)) }
+  }, [editing, view, preview])
+  const readout = useChartReadout(data)
+  const coverage = useMemo(
+    () => data?.coverage ?? chartCoverage(data?.bars ?? []),
+    [data?.bars, data?.coverage]
+  )
   if (!api) {
     return (
       <p className="p-4">
@@ -87,10 +105,31 @@ export function ChartSurface({
     )
   }
   const { tf, bars, drawings, revision: dataRevision } = data
+  const layoutRevision = data.layoutRevision
+  const maximized =
+    zoom &&
+    data.studies.some(
+      (s) =>
+        s.paneId === zoom && studyVisible(s, tf) && supportsStudy(s, coverage) && hasVisiblePlots(s)
+    )
+      ? zoom
+      : undefined
+  const edit = (study: StudyInstance) => {
+    setPicker(false)
+    setEditing({ study, layoutRevision })
+  }
+  const cite = (timestamp: number) => {
+    const index = bars.findIndex((bar) => bar.timestamp === timestamp)
+    if (index === -1) {
+      setError(t('investment.chart.selectAgain', 'The chart changed. Select the bars again.'))
+      return
+    }
+    select(index, false)
+  }
   const selected = snapshot?.tf === tf ? snapshot : undefined
   const line = preferLine || !coverage.candles
   function select(index: number, extend: boolean) {
-    if (!bars.length || pinned) {
+    if (!bars.length) {
       return
     }
     const i = Math.min(Math.max(0, index), bars.length - 1)
@@ -99,12 +138,16 @@ export function ChartSurface({
     }
     const start = Math.min(anchor.current, bars.length - 1)
     setCursor(i)
-    setHover(i)
+    readout.hover(i)
+    if (pinned) {
+      return
+    }
     run({
       action: 'select',
       from: bars[Math.min(i, start)].timestamp,
       to: bars[Math.max(i, start)].timestamp,
       revision: dataRevision,
+      layoutRevision,
       tf
     })
   }
@@ -113,8 +156,20 @@ export function ChartSurface({
       !(e.target instanceof Node) ||
       !e.currentTarget.contains(e.target) ||
       e.target instanceof HTMLInputElement ||
+      e.target instanceof HTMLTextAreaElement ||
+      (e.target instanceof HTMLElement && e.target.isContentEditable) ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey ||
+      e.defaultPrevented ||
       e.nativeEvent.isComposing
     ) {
+      return
+    }
+    if (e.key === '/' && !table && !pinned && bars.length) {
+      e.preventDefault()
+      e.stopPropagation()
+      setPicker(true)
       return
     }
     if (e.key === 'Escape') {
@@ -127,14 +182,6 @@ export function ChartSurface({
       select((cursor ?? bars.length - 1) + (e.key === 'ArrowLeft' ? -1 : 1), e.shiftKey)
     }
   }
-  const rawStatus = pinned
-    ? 'Snapshot'
-    : isChartReplay(data)
-      ? 'Simulation'
-      : state.sample
-        ? 'Sample'
-        : feedStatus(state.feed, now)
-  const statusLabel = chartStatusLabel(t, rawStatus)
   return (
     <div
       className="flex min-h-0 flex-1 flex-col outline-none focus-visible:ring-1 focus-visible:ring-ring"
@@ -151,50 +198,16 @@ export function ChartSurface({
         }
       }}
     >
-      <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
-        <ChartTitle model={model} data={data} />
-        <span
-          className={`rounded-full border px-2 py-0.5 text-2xs ${
-            rawStatus === 'Live'
-              ? 'text-status-success'
-              : rawStatus === 'Stale' || rawStatus === 'Reconnecting'
-                ? 'text-status-warning-text'
-                : 'text-muted-foreground'
-          }`}
-        >
-          {pinned && isChartReplay(data)
-            ? `${chartStatusLabel(t, 'Simulation')} · ${statusLabel}`
-            : statusLabel}
-        </span>
-        <div className="ml-auto flex max-w-full flex-wrap items-center gap-1">
-          {!pinned && (
-            <>
-              <ChartReplay model={model} state={state} run={run} />
-              <input
-                type="file"
-                accept=".csv,.json"
-                className="hidden"
-                ref={input}
-                onChange={(e) => {
-                  const f = e.target.files?.[0]
-                  e.target.value = ''
-                  if (f) {
-                    void load(f)
-                  }
-                }}
-              />
-              <Button
-                size="toolbar"
-                variant={openCsvOnMount ? 'default' : 'ghost'}
-                onClick={() => input.current?.click()}
-              >
-                <FileSpreadsheet />
-                {t('investment.chart.openCsv', 'Open CSV')}
-              </Button>
-            </>
-          )}
-        </div>
-      </div>
+      <ChartHeader
+        model={model}
+        data={data}
+        state={state}
+        now={now}
+        pinned={!!pinned}
+        run={run}
+        load={load}
+        openCsvOnMount={openCsvOnMount}
+      />
       {confirmation}
       <ChartToolbar
         data={data}
@@ -204,9 +217,15 @@ export function ChartSurface({
         table={table}
         agents={agents}
         setAgents={setAgents}
+        dataWindow={dataWindow && !table}
+        openPicker={() => setPicker(true)}
+        toggleData={() => {
+          readout.hover(-1)
+          setDataWindow(!dataWindow)
+        }}
         setView={(view) => {
           setTool('pan')
-          setHover(-1)
+          readout.hover(-1)
           if (view === 'prices') {
             setTable(!table)
           } else {
@@ -217,11 +236,35 @@ export function ChartSurface({
         setTimeframe={(value) => {
           setCursor(undefined)
           anchor.current = undefined
-          setHover(-1)
+          readout.hover(-1)
           run({ action: 'timeframe', tf: value })
         }}
-        run={run}
       />
+      <Suspense fallback={null}>
+        {picker && !pinned && (
+          <StudyPicker
+            state={state}
+            coverage={coverage}
+            run={run}
+            edit={edit}
+            close={() => setPicker(false)}
+            initialTab="all"
+          />
+        )}
+        {editing && !pinned && (
+          <StudySettings
+            {...editing}
+            coverage={coverage}
+            stale={editing.layoutRevision !== layoutRevision}
+            run={run}
+            preview={setPreview}
+            close={() => {
+              setEditing(undefined)
+              setPreview(undefined)
+            }}
+          />
+        )}
+      </Suspense>
       {tool === 'text' && (
         <Input
           className="mx-2 mt-1 h-7 w-40"
@@ -237,7 +280,7 @@ export function ChartSurface({
           {error}
         </p>
       )}
-      <Legend data={data} index={hover} />
+      <Legend data={data} readout={readout} />
       {!!bars.length && !table && !coverage.candles && (
         <p className="px-3 py-1 text-xs text-muted-foreground">
           {t(
@@ -246,11 +289,11 @@ export function ChartSurface({
           )}
         </p>
       )}
-      {!!bars.length && !table && !coverage.volume && coverage.candles && (
+      {!!bars.length && !table && !coverage.volume && (
         <p className="px-3 text-xs text-muted-foreground">
           {t(
-            'investment.chart.volumeUnavailable',
-            'Volume unavailable for some bars. VOL is hidden.'
+            'investment.study.volumeMissing',
+            'Some bars lack volume. Indicators that use volume are hidden.'
           )}
         </p>
       )}
@@ -261,27 +304,67 @@ export function ChartSurface({
       ) : table ? (
         <ChartTable data={data} choose={pinned ? undefined : select} />
       ) : (
-        <div className="flex min-h-72 min-w-0 flex-1">
-          {!pinned && <ChartTools tool={tool} setTool={setTool} run={run} />}
-          <Suspense
-            fallback={<div className="p-3">{t('investment.chart.loading', 'Loading chart…')}</div>}
-          >
-            <Canvas
-              key={`${tf}:${line}`}
+        <div className="flex min-h-72 min-w-0 flex-1 flex-col has-[aside]:min-h-112 @3xl:flex-row @3xl:has-[aside]:min-h-72">
+          <div className="flex min-h-56 min-w-0 flex-1">
+            {!pinned && <ChartTools tool={tool} setTool={setTool} run={run} />}
+            <Suspense
+              fallback={
+                <div className="p-3">{t('investment.chart.loading', 'Loading chart…')}</div>
+              }
+            >
+              <Canvas
+                data={data}
+                coverage={coverage}
+                pinned={!!pinned}
+                maximized={maximized}
+                onPanes={setPanes}
+                onValues={readout.receive}
+                line={line}
+                tool={tool}
+                note={note}
+                agents={agents}
+                range={selected ? [selected.from, selected.to] : undefined}
+                hover={(i) => {
+                  if (i >= 0 || !dataWindow) {
+                    readout.hover(i)
+                  }
+                }}
+                run={run}
+                reset={() => {
+                  setTool('pan')
+                  setNote('')
+                }}
+              >
+                <ChartStudyLegends
+                  data={data}
+                  coverage={coverage}
+                  panes={panes}
+                  readout={readout}
+                  maximized={maximized}
+                  pinned={!!pinned}
+                  maximize={setZoom}
+                  onError={setError}
+                  run={run}
+                  edit={edit}
+                  inspect={() => setDataWindow(true)}
+                  cite={cite}
+                />
+              </Canvas>
+            </Suspense>
+          </div>
+          {dataWindow && (
+            <ChartDataWindow
               data={data}
-              line={line}
-              tool={tool}
-              note={note}
-              agents={agents}
-              range={selected ? [selected.from, selected.to] : undefined}
-              hover={setHover}
-              run={run}
-              reset={() => {
-                setTool('pan')
-                setNote('')
+              coverage={coverage}
+              pinned={!!pinned}
+              readout={readout}
+              cite={cite}
+              close={() => {
+                setDataWindow(false)
+                readout.hover(-1)
               }}
             />
-          </Suspense>
+          )}
         </div>
       )}
       <ChartStatusFooter
@@ -295,9 +378,9 @@ export function ChartSurface({
       />
       {snapshot && (
         <ChartCitation
+          key={snapshot.id}
           model={model}
           snapshot={snapshot}
-          state={state}
           pinned={!!pinned}
           hide={() => setDismissed(snapshot.id)}
         />

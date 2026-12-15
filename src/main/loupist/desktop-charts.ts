@@ -51,6 +51,7 @@ export function bindDesktopCharts(
     )
     const project = watchlistScope(installation, profile, 'project', binding.owner)
     const scope = chartScope(project, binding.workspace, binding.instance, binding.directory)
+    requireThat(!request.expectedScope || request.expectedScope === scope, 'Workspace unavailable')
     const current = () => profileCurrent() && attached() && binding.current()
     const legacy =
       author === 'user' && request.command.action === 'list'
@@ -81,34 +82,43 @@ export function bindDesktopCharts(
       })
       requireThat(current(), 'denied')
       if (!result.response) {
-        return charts.chart(
+        const result = await charts.chart(
           scope,
           { ...request, command: { action: 'list' } },
           author,
           current,
           legacy
         )
+        requireThat(current(), 'Workspace unavailable')
+        return { ...result, scopeKey: scope }
       }
     }
     const result = await charts.chart(scope, request, author, current, legacy)
     requireThat(current(), 'Workspace unavailable')
     const { command } = request
-    if (result.state && command.action !== 'read-selection') {
+    const changed = result.stream ?? result.state
+    if (changed && !['read-selection', 'study-list', 'study-values'].includes(command.action)) {
       if (command.action === 'stream' || command.action === 'load') {
-        quotes.chart(scope, result.state)
+        quotes.chart(scope, changed)
       }
-      const { cursor, objectRef } = result.state
+      const { cursor, objectRef } = changed
       const notice: ChartNotice = {
         workspace: binding.workspace,
+        scopeKey: scope,
         cursor,
         objectRef,
+        tail: result.stream?.tail,
+        templateVersion:
+          command.action === 'template-save' || command.action === 'template-delete'
+            ? result.state?.templateVersion
+            : undefined,
         ...(command.action === 'open' && author === 'agent'
           ? { reveal: { sessionId: command.sessionId, revision: command.revision } }
           : {})
       }
       publishChart(notice)
     }
-    return result
+    return { ...result, scopeKey: scope }
   }
   const removeCharts = registerChartControl((request) => chart(request, 'agent', () => true))
   ipcMain.handle('assets:chart', (event, input: unknown) => {

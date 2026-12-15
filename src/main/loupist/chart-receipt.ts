@@ -1,28 +1,124 @@
 import { chartLink } from '../../shared/loupist/object-link'
-import { chartCoverage, supportsStudy, type ChartResult } from '../../shared/chart'
+import {
+  chartCoverage,
+  type ChartResult,
+  type ChartView,
+  type ChartCoverage,
+  type CitationSnapshot
+} from '../../shared/chart'
+import {
+  catalog,
+  supportsStudy,
+  hasVisiblePlots,
+  studyVisible,
+  type StudyInstance
+} from '../../shared/chart-compute'
 import { isChartReplay } from '../../shared/chart-sample'
 import type { ChartCommand } from '../../shared/rpc-contract/chart-params'
 
-export function chartReceipt({ objects, state }: ChartResult, command: ChartCommand) {
+export type ChartReply = ChartResult & { receipt?: ReturnType<typeof chartReceipt> }
+
+export function chartReply(
+  result: ChartResult,
+  command: ChartCommand,
+  author: 'user' | 'agent'
+): ChartReply {
+  if (result.stream) {
+    return { objects: [], stream: result.stream }
+  }
+  if (
+    author === 'agent' &&
+    ['study-list', 'study-values', 'read-selection'].includes(command.action)
+  ) {
+    return { objects: [], receipt: chartReceipt(result, command) }
+  }
+  return result
+}
+
+function legacyName(study: StudyInstance) {
+  const { type } = study.origin
+  return type === 'MA_RIBBON' ? 'MA' : type === 'BB' ? 'BOLL' : type
+}
+export function studyNames(view: ChartView, coverage: ChartCoverage) {
+  return {
+    studies: view.studies.map(legacyName),
+    visibleStudies: view.bars.length
+      ? view.studies
+          .filter(
+            (s) => studyVisible(s, view.tf) && supportsStudy(s, coverage) && hasVisiblePlots(s)
+          )
+          .map(legacyName)
+      : []
+  }
+}
+
+function evidence(selection?: CitationSnapshot) {
+  if (
+    !selection?.studyValues ||
+    Buffer.byteLength(JSON.stringify(selection.studyValues)) < 512 * 1024
+  ) {
+    return selection
+  }
+  const { studyValues, ...summary } = selection
+  return {
+    ...summary,
+    studyValuesPaged: true,
+    lastStudyValues: Object.fromEntries(
+      Object.entries(studyValues).map(([id, rows]) => [id, rows.at(-1)])
+    )
+  }
+}
+
+export function chartReceipt(
+  { objects, state, templates, templateVersion, stream, page, comparison }: ChartResult,
+  command: ChartCommand
+) {
+  if (command.action === 'study-catalog') {
+    return { catalog }
+  }
+  if (templates) {
+    return { templates, templateVersion }
+  }
+  if (comparison) {
+    return { comparison }
+  }
+  if (stream) {
+    const { tail: _, ...summary } = stream
+    return {
+      ...summary,
+      link: chartLink(stream.objectRef.id),
+      selectionLink: stream.selectionId && chartLink(stream.objectRef.id, stream.selectionId)
+    }
+  }
   if (!state) {
     return { objects }
   }
   const cited =
-    (command.action === 'read-selection' || command.action === 'open') && command.revision
+    'revision' in command && typeof command.revision === 'string' ? command.revision : undefined
   const view = cited && state.selection ? state.selection : state
-  const { objectRef, cursor, revision, source, tf, resolution, studies, bars } = view
-  const coverage = chartCoverage(bars)
+  const { objectRef, cursor, revision, layoutRevision, source, tf, resolution, studies, bars } =
+    view
+  const coverage = view.coverage ?? chartCoverage(bars)
   return {
     objectRef,
-    link: chartLink(objectRef.id, cited || undefined),
+    link: chartLink(objectRef.id, cited),
     selectionLink: state.selection && chartLink(objectRef.id, state.selection.id),
     cursor,
     revision,
+    layoutRevision,
     source,
     tf,
     resolution,
-    studies,
-    visibleStudies: bars.length ? studies.filter((study) => supportsStudy(study, coverage)) : [],
+    ...studyNames(view, coverage),
+    instances: studies,
+    ...(command.action === 'study-add' ? { study: studies.at(-1) } : {}),
+    ...(command.action === 'study-update'
+      ? { study: studies.find((s) => s.id === command.id) }
+      : {}),
+    ...page,
+    ...(command.action.startsWith('template-')
+      ? { templateVersion: state.templateVersion, templates: state.templates }
+      : {}),
     sample: view.sample || isChartReplay(view),
     coverage,
     feed: cited ? undefined : state.feed,
@@ -31,7 +127,7 @@ export function chartReceipt({ objects, state }: ChartResult, command: ChartComm
     selectionId: state.selection?.id,
     ...(command.action === 'read-selection'
       ? {
-          selection: state.selection,
+          selection: evidence(state.selection),
           drawings: view.drawings,
           events: view.events,
           eventsScope: cited ? 'selection' : 'chart'

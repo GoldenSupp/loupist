@@ -1,10 +1,10 @@
+import type { StudyInstance, PlotRow } from './chart-compute/model'
 import type { ObjectRef } from './desktop-assets'
 import {
   intervals,
   type ChartBar,
   type ChartEvent,
   type Drawing,
-  type Study,
   type Timeframe
 } from './rpc-contract/chart-params'
 
@@ -26,22 +26,82 @@ export type ChartView = {
   tf: Timeframe
   resolution: Timeframe
   bars: ChartBar[]
-  studies: Study[]
+  previousClose?: number
+  layoutRevision: number
+  studies: StudyInstance[]
+  studyValues?: Record<string, PlotRow[]>
+  coverage?: ChartCoverage
+  delta?: { from: number; baseRevision: number; previous: { from: number; baseRevision: number }[] }
   drawings: Drawing[]
   events: ChartEvent[]
 }
-export type CitationSnapshot = ChartView & { id: string; from: number; to: number }
-export type ChartState = ChartView & { feed?: Feed; selection?: CitationSnapshot }
+export type CitationSnapshot = ChartView & {
+  id: string
+  from: number
+  to: number
+  historyStart?: number
+}
+export type ChartTemplate = { name: string; author: 'user' | 'agent'; studies: StudyInstance[] }
+export type ChartState = ChartView & {
+  feed?: Feed
+  selection?: CitationSnapshot
+  templates?: ChartTemplate[]
+  templateVersion?: number
+}
+export type ChartTail = {
+  baseCursor: number
+  baseRevision: number
+  revision: number
+  tf: Timeframe
+  feed?: Feed
+  coverage: ChartCoverage
+  drop: number
+  first?: ChartBar
+  from: number
+  bars: ChartBar[]
+}
+export type ChartStream = Pick<
+  ChartState,
+  | 'objectRef'
+  | 'cursor'
+  | 'revision'
+  | 'layoutRevision'
+  | 'tf'
+  | 'resolution'
+  | 'source'
+  | 'sample'
+  | 'feed'
+> & {
+  count: number
+  last?: ChartBar
+  coverage: ChartCoverage
+  studies: string[]
+  visibleStudies: string[]
+  selectionId?: string
+  tail?: ChartTail
+}
 export type ChartNotice = {
   workspace: string
+  scopeKey: string
   objectRef: ObjectRef<'chart'>
   cursor: number
+  tail?: ChartTail
+  templateVersion?: number
   reveal?: { sessionId?: string; revision?: string }
 }
 export type ChartResult = {
   objects: string[]
   state?: ChartState
   current?: ChartState
+  stream?: ChartStream
+  templateVersion?: number
+  templates?: ChartTemplate[]
+  comparison?: ChartComparison
+  page?: {
+    study: StudyInstance
+    values: { timestamp: number; plots: PlotRow }[]
+    previousTo?: number
+  }
   legacyAvailable?: boolean
 }
 
@@ -86,10 +146,6 @@ export function chartCoverage(bars: ChartBar[]): ChartCoverage {
       bars.length > 0 && bars.every((b) => b.open != null && b.high != null && b.low != null),
     volume: bars.length > 0 && bars.every((b) => b.volume != null)
   }
-}
-
-export function supportsStudy(study: Study, coverage: ChartCoverage) {
-  return (study !== 'VOL' || coverage.volume) && (study !== 'KDJ' || coverage.candles)
 }
 
 export function priceChangePercent(close: number, previous?: number | null) {
@@ -163,4 +219,59 @@ export function compareLatest(snapshot: CitationSnapshot, latest: ChartView) {
     changes.push({ timestamp: row.timestamp, field: 'added', after: row.close })
   }
   return changes
+}
+
+export type ChartComparison = {
+  bars: ReturnType<typeof compareLatest>
+  revision: number
+  source: string
+  historyStart: number
+  edits: string[]
+  plots: { timestamp: number; id: string; plot: string; before?: number; after?: number }[]
+  total: number
+}
+
+export type BoundChart = ChartState & { scopeKey: string }
+
+export function applyChartTail(
+  state: BoundChart,
+  { scopeKey, objectRef, cursor, tail }: ChartNotice
+): BoundChart | undefined {
+  if (
+    !tail ||
+    scopeKey !== state.scopeKey ||
+    objectRef.id !== state.objectRef.id ||
+    state.cursor !== tail.baseCursor ||
+    state.tf !== tail.tf ||
+    state.revision !== tail.baseRevision ||
+    cursor !== state.cursor + 1 ||
+    tail.from < 0 ||
+    tail.from + tail.drop > state.bars.length
+  ) {
+    return
+  }
+  const { feed, revision, coverage, from, baseRevision } = tail
+  if (revision === baseRevision) {
+    return { ...state, cursor, feed }
+  }
+  const bars = state.bars.slice(tail.drop, tail.drop + from).concat(tail.bars)
+  if (tail.first && bars.length) {
+    bars[0] = tail.first
+  }
+  const prior = state.delta
+  const previous = prior
+    ? [{ from: prior.from, baseRevision: prior.baseRevision }, ...prior.previous.slice(0, 31)]
+    : []
+  const delta = tail.first || tail.drop ? undefined : { from, baseRevision, previous }
+  return { ...state, cursor, revision, bars, coverage, delta, feed }
+}
+
+export function chartTailStart(previous: ChartView, next: ChartView) {
+  if (!next.delta || previous.objectRef.id !== next.objectRef.id || previous.tf !== next.tf) {
+    return
+  }
+  if (next.delta.baseRevision === previous.revision) {
+    return next.delta.from
+  }
+  return next.delta.previous.find((row) => row.baseRevision === previous.revision)?.from
 }

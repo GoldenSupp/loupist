@@ -49,11 +49,9 @@ export function createWorkspaceRoom(
   }
   const desk = desktopLens(storage, access, signal, editor)
   const publish = () => changed('knowledge')
-  const imports = importQueue(
-    storage,
-    chartScope(project, workspace, access.instance, access.cwd),
-    publish,
-    ({ cursor, objectRef }) => publishChart({ workspace, cursor, objectRef, reveal: {} })
+  const scopeKey = chartScope(project, workspace, access.instance, access.cwd)
+  const imports = importQueue(storage, scopeKey, publish, ({ cursor, objectRef }) =>
+    publishChart({ workspace, scopeKey, cursor, objectRef, reveal: {} })
   )
   const active = () => access.current() && !signal.aborted
   const research = builtin(storage, scope, active, signal, publish)

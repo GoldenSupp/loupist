@@ -1,3 +1,4 @@
+import { normalizeStudies } from './chart-compute/instances'
 import type { ChartState, ChartView } from './chart'
 import type { ChartBar } from './rpc-contract/chart-params'
 export type SamplePriceBar = {
@@ -149,12 +150,13 @@ export function initialChart(id: string): ChartState {
     objectRef: { kind: 'chart', id },
     cursor: 0,
     revision: 0,
+    layoutRevision: 0,
     tf: '1D',
     resolution: '1D',
     source: sample ? sampleSource : 'No data',
     bars: sample ? sampleDays() : [],
     drawings: [],
-    studies: sample ? ['MA', 'VOL', 'MACD'] : ['VOL'],
+    studies: normalizeStudies(sample ? ['MA', 'VOL', 'MACD'] : ['VOL']),
     events: sample
       ? [
           {

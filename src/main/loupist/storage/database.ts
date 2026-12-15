@@ -15,19 +15,14 @@ import {
 } from '../sqlite-format'
 import { pinKnowledgeFile } from '../knowledge-files'
 import { ChartStore } from '../chart-store'
+import { chartReply } from '../chart-receipt'
 import type { Request, Reply, Row } from './protocol'
+import { chartAndRecordTables } from './table-schema'
 
 const schema = {
-  charts: 'CREATE TABLE charts(scope TEXT, id TEXT, data TEXT, PRIMARY KEY(scope,id))',
-  tails: 'CREATE TABLE tails(scope TEXT, id TEXT, data TEXT, PRIMARY KEY(scope,id))',
-  citations:
-    'CREATE TABLE citations(scope TEXT, id TEXT, revision TEXT, data TEXT, PRIMARY KEY(scope,id,revision))',
-  records:
-    'CREATE TABLE records(family TEXT, scope TEXT, version INTEGER NOT NULL, body BLOB NOT NULL, PRIMARY KEY(family,scope)) STRICT',
+  ...chartAndRecordTables,
   imports:
     'CREATE TABLE imports(family TEXT, scope TEXT, digest TEXT NOT NULL, PRIMARY KEY(family,scope)) STRICT',
-  changes:
-    'CREATE TABLE changes(cursor INTEGER PRIMARY KEY, family TEXT, scope TEXT, version INTEGER NOT NULL) STRICT',
   ...ledgerSchema
 }
 async function importCharts(db: Database, directory: string) {
@@ -239,7 +234,7 @@ class ProfileDatabase {
         check,
         request.legacyScope
       )
-      return { id, chart }
+      return { id, chart: chartReply(chart, request.request.command, request.author) }
     }
     const { db } = this
     const { family } = request

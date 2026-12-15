@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { builtinStudies, plotStyles, studyColors } from '../chart-compute/model'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 
 export const intervals = ['1m', '5m', '15m', '1H', '4H', '1D', '1W', '1M'] as const
@@ -33,11 +34,49 @@ export const ChartBarSchema = lazyZodSchema(() =>
     )
 )
 
+export const StudyPatchSchema = lazyZodSchema(() => {
+  const name = z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .regex(/^[^\p{Cc}]+$/u)
+  const color = z.union([z.enum(studyColors), z.string().regex(/^#[a-f0-9]{6}$/i)])
+  const style = z.strictObject({
+    color: color.optional(),
+    downColor: color.optional(),
+    lineWidth: z.int().min(1).max(4).optional(),
+    lineStyle: z.enum(['solid', 'dashed', 'dotted']).optional(),
+    plotStyle: z.enum(plotStyles).optional(),
+    opacity: z.number().min(0).max(1).optional(),
+    visible: z.boolean().optional()
+  })
+  const field = z
+    .string()
+    .regex(/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/)
+    .refine((key) => !Object.hasOwn(Object.prototype, key))
+  return z.strictObject({
+    label: z.union([name, z.literal('')]).optional(),
+    params: z.record(field, z.union([z.string().max(64), z.number(), z.boolean()])).optional(),
+    styles: z.record(field, style).optional(),
+    visible: z.boolean().optional(),
+    timeframes: z.array(z.enum(intervals)).max(intervals.length).optional()
+  })
+})
+
 export const ChartParams = lazyZodSchema(() => {
   const stamp = z.int().nonnegative().max(8640000000000000)
   const label = z.string().trim().min(1).max(120)
   const point = z.strictObject({ timestamp: stamp, value: z.number() })
   const interval = z.enum(intervals)
+  const layoutRevision = z.int().nonnegative()
+  const name = z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .regex(/^[^\p{Cc}]+$/u)
+  const patch = StudyPatchSchema
   const event = z.strictObject({
     eventDate: z.iso.date(),
     publishedAt: z.string().max(40).nullable(),
@@ -61,6 +100,7 @@ export const ChartParams = lazyZodSchema(() => {
   return z.strictObject({
     selector: z.string().min(1).max(4096),
     objectId: label,
+    expectedScope: z.string().min(1).max(128).optional(),
     command: z.discriminatedUnion('action', [
       z.strictObject({
         action: z.literal('open'),
@@ -74,9 +114,54 @@ export const ChartParams = lazyZodSchema(() => {
         from: stamp,
         to: stamp,
         revision: z.int(),
+        layoutRevision,
         tf: interval
       }),
       z.strictObject({ action: z.literal('timeframe'), tf: interval }),
+      z.strictObject({ action: z.literal('study-catalog') }),
+      z.strictObject({ action: z.literal('study-list'), revision: z.uuid().optional() }),
+      z.strictObject({
+        action: z.literal('study-add'),
+        type: z.enum([...builtinStudies, 'MA', 'BOLL', 'SAR', 'DMI', 'STOCHRSI', 'WR']),
+        patch: patch.optional(),
+        layoutRevision
+      }),
+      z.strictObject({ action: z.literal('study-update'), id: label, patch, layoutRevision }),
+      z.strictObject({ action: z.literal('study-remove'), id: label, layoutRevision }),
+      z.strictObject({
+        action: z.literal('study-move'),
+        id: label,
+        direction: z.enum(['up', 'down']),
+        layoutRevision
+      }),
+      z.strictObject({
+        action: z.literal('study-values'),
+        id: label,
+        revision: z.uuid().optional(),
+        from: stamp.optional(),
+        to: stamp.optional(),
+        tail: z.int().min(1).max(500).optional()
+      }),
+      z.strictObject({ action: z.literal('template-list') }),
+      z.strictObject({
+        action: z.literal('template-save'),
+        name,
+        layoutRevision,
+        legacyStudies: z.array(z.enum(studies)).max(studies.length).optional()
+      }),
+      z.strictObject({
+        action: z.literal('template-delete'),
+        name,
+        layoutRevision,
+        templateVersion: layoutRevision.optional()
+      }),
+      z.strictObject({
+        action: z.literal('template-apply'),
+        name,
+        layoutRevision,
+        templateVersion: layoutRevision.optional()
+      }),
+      z.strictObject({ action: z.literal('compare'), revision: z.uuid() }),
       z.strictObject({
         action: z.literal('indicator'),
         study: z.enum(studies),

@@ -1,0 +1,366 @@
+import { useMemo, useRef, useState } from 'react'
+import { useStore } from 'zustand'
+import {
+  ChevronDown,
+  ChevronUp,
+  CopyPlus,
+  Ellipsis,
+  Eye,
+  EyeOff,
+  Maximize2,
+  Minimize2,
+  PanelRight,
+  Quote,
+  RotateCcw,
+  SlidersHorizontal,
+  X
+} from 'lucide-react'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import type { ChartCoverage, ChartView } from '../../../../shared/chart'
+import {
+  activePlots,
+  plotStyle,
+  visibleValuePlots,
+  type StudyInstance
+} from '../../../../shared/chart-compute'
+import type { ChartCommand } from '../../../../shared/rpc-contract/chart-params'
+import { Button } from '../ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger
+} from '../ui/dropdown-menu'
+import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip'
+import { AgentBadge, StudyAction } from './ChartStudyActions'
+import {
+  defaultSettings,
+  studySettings,
+  studySummary,
+  studyUnavailable,
+  studyVisible,
+  type ChartReadout,
+  type RunChart
+} from './chart-studies'
+import { plotColor, studyColor, type PaneBounds } from './chart-viewport'
+
+function PlotValues({
+  study,
+  data,
+  readout
+}: {
+  study: StudyInstance
+  data: ChartView
+  readout: ChartReadout
+}) {
+  const locale = useIntlLocale()
+  const format = useMemo(
+    () => new Intl.NumberFormat(locale, { maximumSignificantDigits: 6 }),
+    [locale]
+  )
+  const { index, rows } = useStore(readout.store)
+  const at = data.bars[index] ? index : data.bars.length - 1
+  const row = rows[study.id]?.[at]
+  if (!row) {
+    return <span className="text-muted-foreground">…</span>
+  }
+  return (
+    <span className="flex min-w-0 gap-2 overflow-hidden font-mono tabular-nums">
+      {visibleValuePlots(study).map((plot) => {
+        const style = plotStyle(study, plot)
+        const value = row[plot.key]
+        const color = plotColor(plot, style, row, data.bars[at])
+        return (
+          <span
+            key={plot.key}
+            className="shrink-0"
+            style={{ color: `color-mix(in srgb, ${color} 76%, var(--foreground))` }}
+          >
+            {value == null ? '—' : format.format(value)}
+          </span>
+        )
+      })}
+    </span>
+  )
+}
+
+export function ChartStudyLegends({
+  data,
+  coverage,
+  panes,
+  readout,
+  maximized,
+  pinned,
+  maximize,
+  run,
+  onError,
+  edit,
+  inspect,
+  cite
+}: {
+  data: ChartView
+  coverage: ChartCoverage
+  panes: Record<string, PaneBounds>
+  readout: ChartReadout
+  maximized?: string
+  pinned: boolean
+  maximize: (paneId?: string) => void
+  run: RunChart
+  onError: (message: string) => void
+  edit: (study: StudyInstance) => void
+  inspect: () => void
+  cite: (timestamp: number) => void
+}) {
+  const t = useTranslate()
+  const [busy, setBusy] = useState(false)
+  const menuBar = useRef<number | undefined>(undefined)
+  const { layoutRevision, studies } = data
+  const subPanes = studies.filter((s) => s.paneId !== 'candle_pane' && !!panes[s.paneId])
+  const overlay = studies.filter((s) => s.paneId === 'candle_pane' || !panes[s.paneId])
+  const more = t('investment.study.more', 'More actions')
+  function apply(command: ChartCommand) {
+    if (busy) {
+      return
+    }
+    setBusy(true)
+    const complete = () => setBusy(false)
+    run(command, complete, (message) => {
+      complete()
+      onError(message)
+    })
+  }
+  function remove(id: string) {
+    apply({ action: 'study-remove', id, layoutRevision })
+  }
+  function row(study: StudyInstance) {
+    const { id, origin } = study
+    const name = studySummary(study)
+    const primary = activePlots(study).find((p) => p.kind === 'plot')
+    const [first] = visibleValuePlots(study)
+    const shown = studyVisible(study, data.tf) && !!first
+    const status =
+      pinned && !data.studyValues
+        ? t('investment.study.notCaptured', 'Values not captured')
+        : studyUnavailable(t, study, coverage)
+    const settings = t('investment.study.settings', '{{name}} settings', { name })
+    const toggle = shown
+      ? t('investment.study.hide', 'Hide {{name}}', { name })
+      : t('investment.study.show', 'Show {{name}}', { name })
+    return (
+      <div
+        key={id}
+        data-study-id={id}
+        role="group"
+        aria-label={name}
+        className="group/legend pointer-events-auto flex h-6 w-fit max-w-full items-center gap-1.5 rounded-md bg-background/85 px-1.5 text-2xs whitespace-nowrap hover:bg-background focus-within:bg-background"
+      >
+        {first && (
+          <span
+            aria-hidden="true"
+            className="h-0.5 w-3 shrink-0 rounded-full"
+            style={{ background: studyColor(plotStyle(study, first).color) }}
+          />
+        )}
+        <span
+          className={shown && !status ? 'truncate font-medium' : 'truncate text-muted-foreground'}
+        >
+          {name}
+        </span>
+        {study.author === 'agent' && <AgentBadge />}
+        {status ? (
+          <span className="truncate text-muted-foreground">{status}</span>
+        ) : shown && first ? (
+          <PlotValues study={study} data={data} readout={readout} />
+        ) : (
+          <EyeOff className="size-3 shrink-0 text-muted-foreground" />
+        )}
+        {!pinned && (
+          <div className="flex w-0 shrink-0 overflow-hidden group-focus-within/legend:w-auto group-hover/legend:w-auto pointer-coarse:w-auto has-[[aria-expanded=true]]:w-auto">
+            <StudyAction
+              label={toggle}
+              disabled={busy}
+              onClick={() =>
+                apply({
+                  action: 'study-update',
+                  id,
+                  layoutRevision,
+                  patch: shown
+                    ? { visible: false }
+                    : {
+                        visible: true,
+                        styles:
+                          !first && primary
+                            ? {
+                                [primary.key]: {
+                                  visible: true,
+                                  opacity: plotStyle(study, primary).opacity || 1
+                                }
+                              }
+                            : undefined,
+                        timeframes:
+                          study.timeframes?.length && !study.timeframes.includes(data.tf)
+                            ? [...study.timeframes, data.tf]
+                            : study.timeframes
+                      }
+                })
+              }
+            >
+              {shown ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
+            </StudyAction>
+            <StudyAction label={settings} disabled={busy} onClick={() => edit(study)}>
+              <SlidersHorizontal className="size-3.5" />
+            </StudyAction>
+            <DropdownMenu
+              onOpenChange={(open) => {
+                if (open) {
+                  menuBar.current =
+                    readout.store.getState().timestamp ?? data.bars.at(-1)?.timestamp
+                }
+              }}
+            >
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      size="icon-xs"
+                      variant="ghost-muted-inset"
+                      aria-label={more}
+                      disabled={busy}
+                    >
+                      <Ellipsis className="size-3.5" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                </TooltipTrigger>
+                <TooltipContent side="top" sideOffset={4}>
+                  {more}
+                </TooltipContent>
+              </Tooltip>
+              <DropdownMenuContent align="start">
+                <DropdownMenuItem
+                  disabled={studies.length >= 24}
+                  onSelect={() =>
+                    apply({
+                      action: 'study-add',
+                      type: origin.type,
+                      patch: studySettings(study),
+                      layoutRevision
+                    })
+                  }
+                >
+                  <CopyPlus />
+                  {t('investment.study.duplicate', 'Duplicate')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={inspect}>
+                  <PanelRight />
+                  {t('investment.study.data', 'Data window')}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => {
+                    if (menuBar.current !== undefined) {
+                      cite(menuBar.current)
+                    }
+                  }}
+                >
+                  <Quote />
+                  {t('investment.study.cite', 'Cite this bar')}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() =>
+                    apply({
+                      action: 'study-update',
+                      id,
+                      layoutRevision,
+                      patch: defaultSettings(study)
+                    })
+                  }
+                >
+                  <RotateCcw />
+                  {t('investment.study.reset', 'Reset defaults')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <StudyAction
+              label={t('investment.study.remove', 'Remove {{name}}', { name })}
+              disabled={busy}
+              onClick={() => remove(id)}
+            >
+              <X className="size-3.5" />
+            </StudyAction>
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden">
+      {Object.entries(panes).map(([paneId, bounds]) => {
+        if (maximized && maximized !== paneId) {
+          return null
+        }
+        const price = paneId === 'candle_pane'
+        const index = subPanes.findIndex((s) => s.paneId === paneId)
+        const study = subPanes[index]
+        if (!price && !study) {
+          return null
+        }
+        const move = (direction: 'up' | 'down') =>
+          apply({ action: 'study-move', id: study.id, direction, layoutRevision })
+        const large = maximized === paneId
+        return (
+          <div
+            key={paneId}
+            data-study-pane={paneId}
+            className="absolute flex items-start justify-between gap-1 px-1.5 pt-1"
+            style={{ ...bounds, maxHeight: Math.max(28, bounds.height * 0.55) }}
+          >
+            <div className="pointer-events-auto max-h-full min-w-0 overflow-x-hidden overflow-y-auto scrollbar-sleek">
+              {price ? overlay.map(row) : row(study)}
+            </div>
+            {!price && (
+              <div className="pointer-events-auto flex shrink-0 items-center rounded-md bg-background/80">
+                {!pinned && !large && (
+                  <>
+                    <StudyAction
+                      label={t('investment.study.up', 'Move pane up')}
+                      disabled={busy || index === 0}
+                      onClick={() => move('up')}
+                    >
+                      <ChevronUp className="size-3.5" />
+                    </StudyAction>
+                    <StudyAction
+                      label={t('investment.study.down', 'Move pane down')}
+                      disabled={busy || index === subPanes.length - 1}
+                      onClick={() => move('down')}
+                    >
+                      <ChevronDown className="size-3.5" />
+                    </StudyAction>
+                  </>
+                )}
+                <StudyAction
+                  label={
+                    large
+                      ? t('investment.study.restore', 'Restore panes')
+                      : t('investment.study.maximize', 'Maximize pane')
+                  }
+                  onClick={() => maximize(large ? undefined : paneId)}
+                >
+                  {large ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
+                </StudyAction>
+                {!pinned && (
+                  <StudyAction
+                    label={t('investment.study.closePane', 'Close pane')}
+                    disabled={busy}
+                    onClick={() => remove(study.id)}
+                  >
+                    <X className="size-3.5" />
+                  </StudyAction>
+                )}
+              </div>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}

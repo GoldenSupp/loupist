@@ -1,3 +1,5 @@
+import { useStore } from 'zustand'
+import type { ChartReadout } from './chart-studies'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { priceChangePercent, type ChartView } from '../../../../shared/chart'
 import { Button } from '../ui/button'
@@ -51,7 +53,8 @@ export function ChartTable({
   )
 }
 
-export function Legend({ data, index }: { data: ChartView; index: number }) {
+export function Legend({ data, readout }: { data: ChartView; readout: ChartReadout }) {
+  const index = useStore(readout.store, (state) => state.index)
   const t = useTranslate()
   const locale = useIntlLocale()
   const i = data.bars[index] ? index : data.bars.length - 1
@@ -59,7 +62,7 @@ export function Legend({ data, index }: { data: ChartView; index: number }) {
   if (!bar) {
     return null
   }
-  const base = data.bars[i - 1]?.close ?? bar.open
+  const base = data.bars[i - 1]?.close ?? data.previousClose ?? bar.open
   const delta = base == null ? undefined : bar.close - base
   const percent = priceChangePercent(bar.close, base)
   const color = !delta ? 'text-foreground' : delta > 0 ? 'text-status-success' : 'text-destructive'

@@ -97,7 +97,7 @@ it('replays an immutable selection after a corrected bar and restart without cro
     run({ ...drawing, points: [...drawing.points] }, 'user')
     run({ ...drawing, points: [...drawing.points] })
     const snapshot = run(
-      { action: 'select', tf: '1D', revision: 1, from: 0, to: 0 },
+      { action: 'select', tf: '1D', revision: 1, layoutRevision: 4, from: 0, to: 0 },
       'user'
     ).selection!
     run({ action: 'clear' })
@@ -107,7 +107,7 @@ it('replays an immutable selection after a corrected bar and restart without cro
       streamId: 'x',
       frames: [{ type: 'correct', baseRevision: 1, bar: { timestamp: 0, close: 4, volume: 0 } }]
     })
-    run({ action: 'select', tf: '1D', revision: 2, from: 0, to: 0 }, 'user')
+    run({ action: 'select', tf: '1D', revision: 2, layoutRevision: 5, from: 0, to: 0 }, 'user')
     run({
       action: 'stream',
       seq: 2,
@@ -178,7 +178,10 @@ it('keeps recreated worktrees out of a previous chart scope', () => {
     )
     const revision = store.run(
       legacy,
-      { ...base, command: { action: 'select', tf: '1D', revision: 1, from: 0, to: 0 } },
+      {
+        ...base,
+        command: { action: 'select', tf: '1D', revision: 1, layoutRevision: 1, from: 0, to: 0 }
+      },
       'user'
     ).state!.selection!.id
     const restore = { ...base, command: { action: 'list', recoverLegacy: true } } as const

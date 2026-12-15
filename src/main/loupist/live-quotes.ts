@@ -118,7 +118,7 @@ export class LiveQuotes {
     this.changed()
   }
 
-  chart(scope: string, state: ChartState) {
+  chart(scope: string, state: Pick<ChartState, 'objectRef' | 'feed' | 'sample' | 'source'>) {
     const id = JSON.stringify([scope, state.objectRef.id])
     const feed = state.feed
     if (!feed?.quote || feed.reconnecting || state.sample || state.source === replaySource) {

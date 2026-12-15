@@ -1,9 +1,8 @@
 import type { ChartRequest } from '../../shared/rpc-contract/chart-params'
-import type { ChartResult } from '../../shared/chart'
 import { requireThat } from './contract'
-import { chartReceipt } from './chart-receipt'
+import { chartReceipt, type ChartReply } from './chart-receipt'
 
-type Handler = (request: ChartRequest) => Promise<ChartResult>
+type Handler = (request: ChartRequest) => Promise<ChartReply>
 let current: Handler | undefined
 export function registerChartControl(handler: Handler) {
   current = handler
@@ -18,5 +17,6 @@ export async function runChartRequest(request: ChartRequest) {
     current && request.command.action !== 'select',
     'Desktop chart service unavailable or unauthorized'
   )
-  return chartReceipt(await current(request), request.command)
+  const result = await current(request)
+  return result.receipt ?? chartReceipt(result, request.command)
 }

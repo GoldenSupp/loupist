@@ -71,6 +71,73 @@ export const chartFlags = {
   load: ['tf', 'source'],
   stream: ['stream-id', 'seq']
 }
+const patchFlags = ['params', 'styles', 'label', 'visible', 'timeframes']
+export const studyCommands = [
+  ['study catalog', 'Show built-in indicators, inputs, plot keys and defaults.', [], []],
+  ['study list', 'Read the chart layout revision and each indicator instance.', [], ['revision']],
+  [
+    'study add',
+    'Attach an independent indicator and return its ID.',
+    ['type', 'expected-layout'],
+    patchFlags
+  ],
+  ['study update', 'Edit one indicator by ID.', ['id', 'expected-layout'], patchFlags],
+  ['study remove', 'Remove one indicator by ID.', ['id', 'expected-layout'], []],
+  [
+    'study values',
+    'Read exact live or frozen plot values by indicator ID.',
+    ['id'],
+    ['revision', 'from', 'to', 'tail']
+  ],
+  ['template list', 'List named indicator layouts saved in this workspace.', [], []],
+  [
+    'template save',
+    'Save this chart’s indicators under a new name.',
+    ['name', 'expected-layout'],
+    []
+  ],
+  [
+    'template apply',
+    'Replace the chart’s indicators in one operation.',
+    ['name', 'expected-layout'],
+    ['expected-templates']
+  ],
+  [
+    'template delete',
+    'Delete a named indicator layout.',
+    ['name', 'expected-layout'],
+    ['expected-templates']
+  ]
+] as const
+
+function studyCommand([
+  path,
+  summary,
+  required,
+  optional
+]: (typeof studyCommands)[number]): CommandSpec {
+  const object = path !== 'study catalog' && path !== 'template list'
+  const values = ['workspace', ...(object ? ['object'] : []), ...required, ...optional]
+  return {
+    path: ['chart', ...path.split(' ')],
+    summary,
+    usage: [
+      'loupist chart',
+      path,
+      ...(object ? ['--object <id>'] : []),
+      ...required.map((key) => `--${key} <value>`),
+      ...optional.map((key) => `[--${key} <value>]`),
+      '[--workspace <id>] [--json]'
+    ].join(' '),
+    notes: [
+      'Read layoutRevision with chart study list before editing. See loupist skills get loupist-chart for JSON inputs and examples.'
+    ],
+    allowedFlags: [...CLI_GLOBAL_FLAGS, ...values],
+    valueFlags: values,
+    destructive: required.some((flag) => flag === 'expected-layout')
+  }
+}
+
 function chart(action: string, extra: string[]): CommandSpec {
   const values = ['workspace', 'object', ...extra]
   return {
@@ -113,6 +180,7 @@ function chart(action: string, extra: string[]): CommandSpec {
 }
 export const LOUPIST_COMMAND_SPECS = [
   ...workspaceCommands,
+  ...studyCommands.map(studyCommand),
   ...Object.entries(chartFlags).map(([name, flags]) => chart(name, flags)),
   investment('asset search', 'Search the cached OpenFIGI asset catalog.', 'query'),
   investment(

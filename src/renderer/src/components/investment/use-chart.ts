@@ -1,6 +1,6 @@
-import { useEffect, useState, useRef, useEffectEvent } from 'react'
+import { useCallback, useEffect, useState, useRef, useEffectEvent } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
-import type { ChartState } from '../../../../shared/chart'
+import { applyChartTail, type BoundChart } from '../../../../shared/chart'
 import type { DesktopAssets } from '../../../../shared/desktop-assets'
 import type { ChartCommand } from '../../../../shared/rpc-contract/chart-params'
 import { isEmptyChartObjectId } from './workspace-object-ref'
@@ -12,17 +12,24 @@ export function useChart(
   pinned?: string
 ) {
   const t = useTranslate()
-  const [state, setState] = useState<ChartState>()
+  const [state, setState] = useState<BoundChart>()
   const [error, setError] = useState('')
   const [now, setNow] = useState(Date.now)
 
   const generation = useRef(0)
   const selector = `id:${workspace}`
-  const accept = (next?: ChartState) => {
-    if (next) {
-      setState((prev) => (prev && prev.cursor >= next.cursor ? prev : next))
+  const current = useRef<BoundChart | undefined>(undefined)
+  const accept = useCallback((next: BoundChart) => {
+    const prev = current.current
+    if (prev && (prev.scopeKey !== next.scopeKey || prev.cursor > next.cursor)) {
+      return
     }
-  }
+    if (prev && (prev.templateVersion ?? 0) > (next.templateVersion ?? 0)) {
+      next = { ...next, templates: prev.templates, templateVersion: prev.templateVersion }
+    }
+    current.current = next
+    setState(next)
+  }, [])
   const readFailed = useEffectEvent(() =>
     setError(
       pinned
@@ -41,6 +48,7 @@ export function useChart(
       generation.current++
     }
     invalidate()
+    current.current = undefined
     setState(undefined)
     setError('')
     if (!api || isEmptyChartObjectId(symbol)) {
@@ -49,11 +57,14 @@ export function useChart(
     let live = true
     let observed = -1
     let pending = false
+    let recheckOwner = false
+    let templates = 0
     async function refresh() {
       if (pending) {
         return
       }
       pending = true
+      recheckOwner = false
       try {
         const result = await api?.chart({
           selector,
@@ -64,9 +75,19 @@ export function useChart(
         if (!live || !result?.state) {
           return
         }
+        if (current.current && current.current.scopeKey !== result.scopeKey) {
+          invalidate()
+          current.current = undefined
+          observed = -1
+          templates = 0
+        }
         const latest = result.current ?? result.state
-        accept(result.current ? { ...latest, selection: result.state.selection } : result.state)
-        if (latest.cursor < observed) {
+        accept({ ...latest, selection: result.state.selection, scopeKey: result.scopeKey })
+        if (
+          recheckOwner ||
+          latest.cursor < observed ||
+          templates > (current.current?.templateVersion ?? 0)
+        ) {
           void refresh()
         }
       } catch {
@@ -77,8 +98,50 @@ export function useChart(
       }
     }
     const stop = api.onChartChanged((n) => {
-      if (n.workspace === workspace && n.objectRef.id === symbol && n.cursor > observed) {
-        observed = n.cursor
+      if (pinned || n.workspace !== workspace) {
+        return
+      }
+      const prev = current.current
+      if (!prev || prev.scopeKey !== n.scopeKey) {
+        recheckOwner = true
+        void refresh()
+        return
+      }
+      if (n.templateVersion && n.templateVersion > (prev?.templateVersion ?? 0)) {
+        templates = n.templateVersion
+        if (n.objectRef.id !== symbol) {
+          void api
+            .chart({
+              selector,
+              objectId: symbol,
+              expectedScope: prev.scopeKey,
+              command: { action: 'template-list' }
+            })
+            .then((result) => {
+              if (live && current.current?.scopeKey === result.scopeKey && result.templates) {
+                accept({
+                  ...current.current,
+                  templates: result.templates,
+                  templateVersion: result.templateVersion
+                })
+              }
+            })
+            .catch(() => {
+              if (live) {
+                void refresh()
+              }
+            })
+          return
+        }
+      }
+      if (n.objectRef.id !== symbol || n.cursor <= observed || n.cursor <= prev.cursor) {
+        return
+      }
+      observed = n.cursor
+      const next = applyChartTail(prev, n)
+      if (next) {
+        accept(next)
+      } else {
         void refresh()
       }
     })
@@ -88,7 +151,7 @@ export function useChart(
       live = false
       stop()
     }
-  }, [api, selector, symbol, pinned, workspace])
+  }, [api, selector, symbol, pinned, workspace, accept])
   const received = state?.sample ? undefined : state?.feed?.received
   const reconnecting = state?.feed?.reconnecting
   useEffect(() => {
@@ -115,30 +178,65 @@ export function useChart(
     }
   }, [received, reconnecting, pinned])
 
-  const run = (command: ChartCommand, onSuccess?: () => void) => {
+  const failure = (command: ChartCommand, e: unknown) => {
+    const message = e instanceof Error ? e.message : ''
+    if (message.includes('Drawing limit reached')) {
+      return t('investment.chart.limit', 'Drawing limit reached. Remove a drawing and try again.')
+    }
+    if (message.includes('Select a shorter range')) {
+      return t('investment.chart.shorter', 'Too many indicator values. Select a shorter range.')
+    }
+    if (command.action === 'select') {
+      return t('investment.chart.selectAgain', 'The chart changed. Select the bars again.')
+    }
+    if (message.includes('Chart layout changed') || message.includes('Templates changed')) {
+      return t(
+        'investment.chart.staleLayout',
+        'The chart changed. Reopen the settings and review your changes.'
+      )
+    }
+    if (message.includes('Template already exists')) {
+      return t(
+        'investment.chart.duplicateTemplate',
+        'That name is taken. Choose another template name.'
+      )
+    }
+    if (message.includes('Template limit reached')) {
+      return t('investment.chart.templateLimit', 'Delete a template before saving another.')
+    }
+    if (message.includes('Study limit reached')) {
+      return t('investment.chart.studyLimit', 'Remove an indicator before adding another.')
+    }
+    return t('investment.chart.updateFailed', 'Could not update this chart. Try again.')
+  }
+
+  const run = (
+    command: ChartCommand,
+    onSuccess?: () => void,
+    onFailure?: (message: string) => void
+  ) => {
     if (!api || pinned || isEmptyChartObjectId(symbol)) {
       return
     }
     setError('')
     const id = generation.current
     void api
-      .chart({ selector, objectId: symbol, command })
+      .chart({ selector, objectId: symbol, expectedScope: state?.scopeKey, command })
       .then((result) => {
         if (id === generation.current) {
-          accept(result.state)
+          if (result.state) {
+            accept({ ...result.state, scopeKey: result.scopeKey })
+          }
           onSuccess?.()
         }
       })
       .catch((e: unknown) => {
         if (id === generation.current) {
-          if (e instanceof Error && e.message.includes('Drawing limit reached')) {
-            setError(
-              t('investment.chart.limit', 'Drawing limit reached. Remove a drawing and try again.')
-            )
-          } else if (command.action === 'select') {
-            setError(t('investment.chart.selectAgain', 'The chart changed. Select the bars again.'))
+          const message = failure(command, e)
+          if (onFailure) {
+            onFailure(message)
           } else {
-            setError(t('investment.chart.updateFailed', 'Could not update this chart. Try again.'))
+            setError(message)
           }
         }
       })

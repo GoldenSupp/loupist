@@ -1,11 +1,15 @@
 import { ChartParams } from '../../shared/rpc-contract/chart-params'
 import { parseOrcaSessionAddress } from '../../shared/agent-session/identity/orca-session-address'
-import { getOptionalStringFlag, getRequiredStringFlag } from '../arguments/flags'
+import {
+  getOptionalStringFlagAllowingEmpty,
+  getPresentNonBlankStringFlag,
+  getRequiredStringFlag
+} from '../arguments/flags'
 import { resolveCurrentWorktreeSelector } from '../workspace-selection/workspace-selector'
 import { once } from 'node:events'
 import { readStdin } from './input'
 import { RuntimeClientError } from '../runtime/connection/types'
-import { chartFlags } from '../specs/loupist-investment'
+import { chartFlags, studyCommands } from '../specs/loupist-investment'
 import type { CommandHandler } from '../dispatch/dispatch'
 
 function invalid(message: string): never {
@@ -20,14 +24,16 @@ function decode(text: string): unknown {
 }
 function handler(action: string): CommandHandler {
   return async ({ client, cwd, flags, json }) => {
-    const flag = (name: string) => getOptionalStringFlag(flags, name)
+    const flag = (name: string) => getPresentNonBlankStringFlag(flags, name)
     const workspace = flag('workspace')
     const selector = workspace
       ? workspace.startsWith('id:')
         ? workspace
         : `id:${workspace}`
       : await resolveCurrentWorktreeSelector(cwd, client)
-    const objectId = flag('object') ?? (action === 'list' ? 'list' : undefined)
+    const objectId =
+      flag('object') ??
+      (['list', 'study catalog', 'template list'].includes(action) ? 'list' : undefined)
     if (!objectId) {
       invalid('Specify --object <id> from chart list or the exact chartId from watchlist list.')
     }
@@ -67,6 +73,70 @@ function handler(action: string): CommandHandler {
       }
     }
     const revision = flag('revision') === 'latest' ? undefined : flag('revision')
+    if (action.includes(' ')) {
+      const numberFlag = (name: string) =>
+        flag(name) === undefined ? undefined : Number(flag(name))
+      const field = (name: string) => {
+        const value = flag(name)
+        if (value === undefined) {
+          return
+        }
+        if (Buffer.byteLength(value) > 16384) {
+          invalid('Chart setting is too large')
+        }
+        return decode(value)
+      }
+      const edit = {
+        action: action.replace(' ', '-'),
+        layoutRevision: numberFlag('expected-layout')
+      }
+      switch (action) {
+        case 'study catalog':
+        case 'template list':
+          return send({ action: edit.action })
+        case 'study list':
+          return send({ action: edit.action, revision })
+        case 'study values':
+          return send({
+            action: edit.action,
+            id: flag('id'),
+            revision,
+            from: numberFlag('from'),
+            to: numberFlag('to'),
+            tail: numberFlag('tail')
+          })
+        case 'study add':
+        case 'study update': {
+          const target =
+            action === 'study add' ? { type: flag('type')?.toUpperCase() } : { id: flag('id') }
+          const patch = {
+            params: field('params'),
+            styles: field('styles'),
+            label: getOptionalStringFlagAllowingEmpty(flags, 'label'),
+            visible: field('visible'),
+            timeframes: field('timeframes')
+          }
+          if (
+            action === 'study update' &&
+            Object.values(patch).every((value) => value === undefined)
+          ) {
+            invalid('Specify a setting to update.')
+          }
+          return send({ ...edit, ...target, patch })
+        }
+        case 'study remove':
+          return send({ ...edit, id: flag('id') })
+        case 'template save':
+          return send({ ...edit, name: flag('name') })
+        case 'template apply':
+        case 'template delete':
+          return send({
+            ...edit,
+            name: flag('name'),
+            templateVersion: numberFlag('expected-templates')
+          })
+      }
+    }
     switch (action) {
       case 'open': {
         const session = flag('session')
@@ -142,5 +212,8 @@ function handler(action: string): CommandHandler {
   }
 }
 export const chartHandlers = Object.fromEntries(
-  Object.keys(chartFlags).map((name) => [`chart ${name}`, handler(name)])
+  [...Object.keys(chartFlags), ...studyCommands.map(([path]) => path)].map((name) => [
+    `chart ${name}`,
+    handler(name)
+  ])
 )

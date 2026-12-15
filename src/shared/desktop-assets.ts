@@ -58,7 +58,7 @@ export type AssetReply =
 export type AssetDelivery = { requestId: string; deliveryId: string; reply: AssetReply }
 
 export type DesktopAssets = {
-  chart: (request: ChartRequest) => Promise<ChartResult>
+  chart: (request: ChartRequest) => Promise<ChartResult & { scopeKey: string }>
   onChartChanged: (listener: (notice: ChartNotice) => void) => () => void
   request: (
     command: AssetRequest | { action: 'cancelOpen'; attempt: string },
