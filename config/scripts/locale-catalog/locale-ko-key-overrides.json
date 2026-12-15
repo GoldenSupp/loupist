@@ -5990,9 +5990,6 @@
   "investment.chart.lineHint": {
     "ko": "종가를 선으로 표시합니다. 캔들로 보려면 모든 봉에 시가, 고가, 저가가 필요합니다."
   },
-  "investment.chart.lineView": {
-    "ko": "선"
-  },
   "investment.chart.note": {
     "ko": "메모"
   },
@@ -6659,9 +6656,6 @@
   "investment.study.importHint": {
     "ko": "기존 프리셋에 이름을 붙여 이 워크스페이스의 템플릿으로 옮깁니다."
   },
-  "investment.study.saveHint": {
-    "ko": "이 워크스페이스의 다른 차트에서도 사용할 수 있도록 현재 지표와 순서, 설정을 저장합니다."
-  },
   "investment.study.applyHint": {
     "ko": "현재 지표를 아래 지표로 교체합니다. 가격, 그리기, 인용은 그대로 유지됩니다."
   },
@@ -7189,5 +7183,8 @@
   },
   "investment.chart.decreaseHeight": {
     "ko": "패널 높이 줄이기"
+  },
+  "investment.chart.ray": {
+    "ko": "수평 반직선"
   }
 }

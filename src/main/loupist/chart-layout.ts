@@ -65,6 +65,7 @@ export function paneLayout(input: ChartLayout, studies: StudyInstance[]): ChartL
   const mapped = remapLayout(layout, studies)
   requireThat(
     mapped.panes?.length === layout.panes?.length &&
+      !mapped.panes?.some((pane) => pane.id === 'candle_pane') &&
       mapped.maximized === layout.maximized &&
       mapped.leftAxis === layout.leftAxis &&
       mapped.leftAxis !== 'candle_pane' &&

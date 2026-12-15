@@ -123,7 +123,7 @@ export function AgentDetails({ drawing }: { drawing: Drawing }) {
     <div className="max-w-72 space-y-1 text-xs wrap-anywhere">
       <div className="flex items-center gap-2">
         <AgentBadge />
-        {text || drawingLabels(t)[kind]}
+        {text || drawingLabels(t, drawing)[kind]}
       </div>
       {event && (
         <>

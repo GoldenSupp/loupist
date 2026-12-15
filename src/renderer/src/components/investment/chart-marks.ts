@@ -53,7 +53,7 @@ export function chartMarks(
       text = 'E'
       color = palette.ink
     } else if (kind !== 'range') {
-      const labels = drawingLabels(t)
+      const labels = drawingLabels(t, d)
       if (['buy', 'sell', 'news', 'earnings'].includes(kind)) {
         const prefix = kind === 'buy' ? '▲ ' : kind === 'sell' ? '▼ ' : ''
         text = prefix + (text || labels[kind])
@@ -113,13 +113,17 @@ export function chartMarks(
           }
         }
       }
-      if (active.has(id)) {
+      const existing = active.has(id)
+      if (existing && (kind !== 'ray' || chart.getOverlays({ id })[0]?.name === overlay.name)) {
         chart.overrideOverlay(overlay)
       } else {
+        if (existing) {
+          chart.removeOverlay({ id })
+        }
         chart.createOverlay({
           ...overlay,
           groupId: d ? 'drawings' : 'annotations',
-          mode: drawing.mode(),
+          mode: 'normal',
           onRightClick: ({ preventDefault }) => preventDefault?.(),
           ...(d && !pinned ? drawing.interactions(d) : {})
         })

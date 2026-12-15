@@ -1,4 +1,4 @@
-import type { ChartBar } from '../../../../shared/rpc-contract/chart-params'
+import type { ChartBar, Drawing } from '../../../../shared/rpc-contract/chart-params'
 import type { Translate } from '@/i18n/use-translate'
 import type { ChartView } from '../../../../shared/chart'
 import { isChartReplay } from '../../../../shared/chart-sample'
@@ -54,11 +54,14 @@ export function pricePrecision(bars: ChartBar[], start = 0, minimum = 2) {
   return precision
 }
 
-export function drawingLabels(t: Translate) {
+export function drawingLabels(t: Translate, drawing?: Drawing) {
   return {
     trend: t('investment.chart.trend', 'Trendline'),
     level: t('investment.chart.level', 'Horizontal level'),
-    ray: t('investment.chart.slopedRay', 'Ray'),
+    ray:
+      drawing?.kind === 'ray' && drawing.points.length === 1
+        ? t('investment.chart.ray', 'Horizontal ray')
+        : t('investment.chart.slopedRay', 'Ray'),
     extended: t('investment.chart.extended', 'Extended line'),
     vertical: t('investment.chart.vertical', 'Vertical line'),
     channel: t('investment.chart.channel', 'Parallel channel'),

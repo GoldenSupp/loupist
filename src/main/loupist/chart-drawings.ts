@@ -72,7 +72,10 @@ function changeFor(
       const points = patch.points ?? drawing.points
       requireThat(validDrawingSteps(drawing.kind, points.length), 'Incorrect anchor count')
       requireThat(!patch.levels || drawing.kind === 'fib', 'Only Fibonacci drawings have levels')
-      const next = { ...drawing, ...patch, points }
+      const changes = Object.fromEntries(
+        Object.entries(patch).filter(([, value]) => value !== undefined)
+      )
+      const next = { ...drawing, ...changes, points }
       if (!next.text) {
         delete next.text
       }

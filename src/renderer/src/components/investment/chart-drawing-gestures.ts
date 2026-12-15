@@ -3,6 +3,7 @@ import { drawingSteps, type Drawing } from '../../../../shared/rpc-contract/char
 import { bucket } from '../../../../shared/chart'
 import { markName, pressedAnchor, type Layer } from './chart-drawing-figures'
 import type { Anchor, ChartGestures, ChartMarks } from './chart-viewport'
+import { drawingCoordinates } from './chart-drawing-coordinates'
 import { pricePane } from './chart-panes'
 
 const draft = 'drawing-draft'
@@ -39,19 +40,20 @@ export function drawingGestures(
   let armed = false
   let temporary = false
 
+  const { insidePrice, priceAt, grabPrice } = drawingCoordinates(
+    chart,
+    node,
+    axisId,
+    () => current?.data.bars
+  )
   const mode = () => (temporary ? 'weak_magnet' : (current?.magnet ?? 'normal'))
-  function setModifier(next: boolean) {
-    if (temporary === next) {
-      return
-    }
-    temporary = next
-    chart.overrideOverlay({ groupId: 'drawings', mode: mode() })
-  }
+  const win = node.ownerDocument.defaultView!
+  const mac = win.navigator.userAgent.includes('Mac')
   function modifier(event: KeyboardEvent | PointerEvent) {
-    setModifier(navigator.userAgent.includes('Mac') ? event.metaKey : event.ctrlKey)
+    temporary = mac ? event.metaKey : event.ctrlKey
   }
   function release() {
-    setModifier(false)
+    temporary = false
   }
   function disarm() {
     if (!armed) {
@@ -61,43 +63,11 @@ export function drawingGestures(
     chart.removeOverlay({ id: draft })
   }
 
-  // Native magnets use displayed candles. Resolve against the actual OHLC, even on synthetic series.
   function snap(event: OverlayEvent<unknown>, index: number) {
-    const { overlay, x, y } = event
-    const pane = chart.getSize(pricePane, 'main')
-    const point = overlay.points[index]
-    if (!current || overlay.paneId !== pricePane || !pane || !point || x == null || y == null) {
-      return
-    }
-    const filter = { paneId: pricePane, yAxisId: axisId(pricePane), absolute: true }
-    const position = chart.convertFromPixel([{ x, y: y + pane.top }], filter)
-    const p = Array.isArray(position) ? position[0] : position
-    if (p?.dataIndex == null || p.value == null) {
-      return
-    }
-    point.value = p.value
-    const bar = current.data.bars[p.dataIndex]
-    if (!bar || mode() === 'normal') {
-      return
-    }
-    const prices = [bar.open, bar.high, bar.low, bar.close].filter((v): v is number => v != null)
-    const pixels = chart.convertToPixel(
-      prices.map((value) => ({ value })),
-      filter
-    )
-    if (!Array.isArray(pixels)) {
-      return
-    }
-    let closest = mode() === 'weak_magnet' ? overlay.modeSensitivity : Infinity
-    for (const [i, pixel] of pixels.entries()) {
-      if (pixel.y == null) {
-        continue
-      }
-      const distance = Math.abs(pixel.y - pane.top - y)
-      if (distance <= closest) {
-        closest = distance
-        point.value = prices[i]
-      }
+    const point = event.overlay.points[index]
+    const target = priceAt(event, mode())
+    if (point && target) {
+      point.value = target.value
     }
   }
 
@@ -111,17 +81,7 @@ export function drawingGestures(
     if (!marks || marks.pinned || marks.tool === 'pan' || marks.tool === 'select') {
       return
     }
-    const pane = chart.getSize(pricePane, 'main')
-    const rect = node.getBoundingClientRect()
-    const x = event.clientX - rect.left,
-      y = event.clientY - rect.top
-    if (
-      !pane ||
-      x < pane.left ||
-      y < pane.top ||
-      x >= pane.left + pane.width ||
-      y >= pane.top + pane.height
-    ) {
+    if (!insidePrice(event)) {
       if (armed && chart.getOverlays({ id: draft })[0]?.currentStep === 1) {
         disarm()
       }
@@ -140,7 +100,7 @@ export function drawingGestures(
       groupId: 'drawings',
       paneId: pricePane,
       name: markName(count),
-      mode: mode(),
+      mode: 'normal',
       needDefaultPointFigure: true,
       extendData: () => extendData,
       onDrawing: (event) => snap(event, event.overlay.currentStep - 1),
@@ -167,6 +127,8 @@ export function drawingGestures(
   function interactions(d: Drawing): Partial<OverlayCreate> {
     const { id } = d
     let revision: number | undefined
+    let origin: number | undefined
+    let logarithm = false
     let moving = false
     return {
       onClick: () => gestures.select(id),
@@ -177,21 +139,59 @@ export function drawingGestures(
             onMouseLeave: () => gestures.hoverAgent()
           }
         : {}),
-      onPressedMoveStart: () => {
+      onPressedMoveStart: (event) => {
         revision = current?.data.layoutRevision
+        origin = grabPrice(event)
+        logarithm = chart
+          .getYAxes({ paneId: pricePane })
+          .some((a) => a.position === 'right' && a.name === 'logarithm')
         moving = false
         gestures.select(id)
       },
       onPressedMoving: (event) => {
         moving = true
+        if (!insidePrice(event)) {
+          refresh(event.overlay.id)
+          return
+        }
         if (event.figure?.type === 'circle') {
           const index = pressedAnchor.get(event.overlay.points)
           if (index !== undefined) {
             snap(event, index)
           }
+          return
+        }
+        // Keep the native horizontal offset. Only the drop target should snap, never the grab.
+        const points = event.overlay.points
+        const offset = points.length === 1 && d.kind !== 'level'
+        const target = priceAt(event, offset ? 'normal' : mode())
+        const start = current?.data.drawings.find((item) => item.id === id)?.points
+        if (!target || origin == null || !start) {
+          return
+        }
+        if (d.kind === 'level' && target.timestamp != null) {
+          points[0] = target
+          return
+        }
+        for (const [i, point] of points.entries()) {
+          const value = start[i]?.value
+          if (value != null) {
+            if (value === origin) {
+              point.value = target.value
+            } else {
+              point.value =
+                logarithm && origin > 0
+                  ? value * (target.value / origin)
+                  : value + (target.value - origin)
+            }
+            if (offset && mode() !== 'normal') {
+              point.value = priceAt(event, mode(), point)?.value ?? point.value
+            }
+          }
         }
       },
-      onPressedMoveEnd: ({ overlay }) => {
+      onPressedMoveEnd: (event) => {
+        const { overlay } = event
         if (!moving || revision == null) {
           return
         }
@@ -203,7 +203,7 @@ export function drawingGestures(
         const { tf, layoutRevision } = current.data
         const rollback = () => refresh(overlay.id)
         const points = anchors(overlay, original.points.length)
-        if (!points || layoutRevision !== revision) {
+        if (!insidePrice(event) || !points || layoutRevision !== revision) {
           rollback()
           return
         }
@@ -219,9 +219,9 @@ export function drawingGestures(
     }
   }
 
-  window.addEventListener('keydown', modifier)
-  window.addEventListener('keyup', modifier)
-  window.addEventListener('blur', release)
+  win.addEventListener('keydown', modifier)
+  win.addEventListener('keyup', modifier)
+  win.addEventListener('blur', release)
   node.addEventListener('pointermove', arm)
   node.addEventListener('pointerdown', arm)
   return {
@@ -236,16 +236,12 @@ export function drawingGestures(
       ) {
         disarm()
       }
-      if (prev?.magnet !== marks.magnet) {
-        chart.overrideOverlay({ groupId: 'drawings', mode: mode() })
-      }
     },
-    mode,
     interactions,
     destroy() {
-      window.removeEventListener('keydown', modifier)
-      window.removeEventListener('keyup', modifier)
-      window.removeEventListener('blur', release)
+      win.removeEventListener('keydown', modifier)
+      win.removeEventListener('keyup', modifier)
+      win.removeEventListener('blur', release)
       node.removeEventListener('pointermove', arm)
       node.removeEventListener('pointerdown', arm)
     }
