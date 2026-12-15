@@ -95,7 +95,7 @@ export function openChatObject(url: string, source: Source): boolean {
   }
   const result = openWorkspaceObject(scope, ref, 'focus', {
     kind: 'user',
-    targetGroupId: tab.groupId
+    sourceGroupId: tab.groupId
   })
   return result.status === 'opened' || result.status === 'reused'
 }

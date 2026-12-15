@@ -3,6 +3,9 @@ import { exactDecimal, parseComparison, reviewedQuantity } from '../../../shared
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { label, source, exactPassage } from './fields'
 
+const quantityGuidance =
+  'Select the complete signed decimal using UTF-16 offsets (end exclusive). Keep the exact unit immediately after it in the original passage, outside the selection.'
+
 export const storedEditSchema = lazyZodSchema(() => {
   const requestId = z.uuidv4()
   const revisionId = z.string().regex(/^[a-f0-9]{64}$/)
@@ -40,17 +43,18 @@ export const storedEditSchema = lazyZodSchema(() => {
         to: label,
         lens: lens.optional()
       })
-      .refine(({ source, start, end, lens }) => {
-        if (
-          lens &&
-          (!exactDecimal(source.slice(start, end)) ||
-            /[\d.+−-]$|\d(?:[eE][+-]?|[,_'])$/.test(source.slice(0, start)) ||
-            /^[\d.]|^[eE][+-]?\d|^[,_']\d/.test(source.slice(end)))
-        ) {
-          return false
-        }
-        return exactPassage({ source, start, end })
-      }),
+      .refine(exactPassage, {
+        error: 'Select a nonempty original passage using UTF-16 offsets (end exclusive).',
+        abort: true
+      })
+      .refine(
+        ({ source, start, end, lens }) =>
+          !lens ||
+          (exactDecimal(source.slice(start, end)) &&
+            !/[\d.+−-]$|\d(?:[eE][+-]?|[,_'])$/.test(source.slice(0, start)) &&
+            !/^[\d.]|^[eE][+-]?\d|^[,_']\d/.test(source.slice(end))),
+        { error: quantityGuidance, abort: true }
+      ),
     z.strictObject({ op: z.literal('remove'), requestId, revisionId })
   ])
 })
@@ -61,6 +65,6 @@ export const editSchema = lazyZodSchema(() =>
       edit.op !== 'save' ||
       !edit.lens ||
       reviewedQuantity(edit.source, edit.start, edit.end, edit.lens.unit),
-    'Select the complete signed decimal using UTF-16 offsets (end exclusive). Keep the exact unit immediately after it in the original passage, outside the selection.'
+    quantityGuidance
   )
 )

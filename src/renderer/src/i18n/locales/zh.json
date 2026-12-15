@@ -34578,6 +34578,16 @@
     }
   },
   "investment": {
+    "extraction": {
+      "project": "项目",
+      "bot": "独立机器人",
+      "profile": "配置文件",
+      "workspace": "工作区",
+      "restricted": "提取的事实将标记为来源受限。",
+      "question": "将所选段落发送给此模型吗？",
+      "effect": "仅发送此段落。提取的关系将保存到 World。可能会产生费用。",
+      "send": "仅发送一次"
+    },
     "programs": {
       "searchEmpty": "没有与搜索匹配的本地程序。",
       "empty": "此工作区尚未注册本地程序。"

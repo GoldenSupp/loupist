@@ -34575,6 +34575,16 @@
     }
   },
   "investment": {
+    "extraction": {
+      "project": "Projekt",
+      "bot": "Eigenständiger Bot",
+      "profile": "Profil",
+      "workspace": "Arbeitsbereich",
+      "restricted": "Der Zugriff auf die Quellen der extrahierten Fakten ist eingeschränkt.",
+      "question": "Die ausgewählte Textstelle an dieses Modell senden?",
+      "effect": "Nur diese Textstelle wird gesendet. Die extrahierte Beziehung wird in World gespeichert. Es können Kosten anfallen.",
+      "send": "Einmal senden"
+    },
     "programs": {
       "searchEmpty": "Keine lokalen Programme entsprechen Ihrer Suche.",
       "empty": "In diesem Arbeitsbereich sind noch keine lokalen Programme registriert."

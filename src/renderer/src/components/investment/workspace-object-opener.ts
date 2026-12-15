@@ -221,7 +221,7 @@ export function openWorkspaceObject(
       executionHostId: scope.host,
       ...(placement && 'split' in placement
         ? { split: { ...placement.split, activate: true } }
-        : { targetGroupId: placement?.groupId })
+        : { targetGroupId: placement?.groupId ?? origin.sourceGroupId })
     })
   if (
     existing &&

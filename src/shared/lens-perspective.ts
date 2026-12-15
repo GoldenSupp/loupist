@@ -1,3 +1,5 @@
+import terms from './loupist/percentage-terms.json'
+
 export type Perspective = {
   measurement: string
   unit: string
@@ -39,11 +41,36 @@ export type DecimalProvenance = {
   unit: string
 }
 
+const enclosures = new Map([
+  ['(', ')'],
+  ['[', ']'],
+  ['{', '}'],
+  ['【', '】'],
+  ['「', '」'],
+  ['『', '』'],
+  ['〈', '〉'],
+  ['《', '》']
+])
+
+function enclosedPercent(before: string, after: string, inTable: boolean) {
+  const opening = before.at(-1)?.normalize('NFKC') ?? ''
+  const closing = enclosures.get(opening)
+  if (!closing || !after.slice(1).trimStart().normalize('NFKC').startsWith(closing)) {
+    return false
+  }
+  // Parentheses around a whole accounting cell can encode a negative number.
+  return (
+    opening !== '(' || !inTable || before.slice(before.lastIndexOf('\n') + 1).trimStart().length > 1
+  )
+}
+
 export function completeDecimal(source: string, start: number, end: number) {
-  const left = source.slice(0, start)
-  const right = source.slice(end)
+  const columnStart = source.lastIndexOf('|', start - 1) + 1
+  const left = source.slice(columnStart, start)
+  const right = source.slice(end).split('|', 1)[0]
   const before = left.trimEnd()
   const after = right.trimStart()
+  const percent = after.startsWith('%')
   // A separator may be a Unicode symbol, punctuation, or a run of spaces and marks.
   const continuation = /[\p{P}\p{S}\p{M}\s]*$/u.exec(before)?.[0] ?? ''
   const preceding = before.slice(0, before.length - continuation.length)
@@ -52,8 +79,12 @@ export function completeDecimal(source: string, start: number, end: number) {
     start < end &&
     end <= source.length &&
     exactDecimal(source.slice(start, end)) &&
-    (!left || /[\s:：=]$/u.test(left)) &&
-    !/[\p{Pd}\p{Sc}＋﹢±(（]/u.test(continuation) &&
+    (!left ||
+      /[\s:：=]$/u.test(left) ||
+      (percent && /[\p{Lo}\p{Ps}\p{Quotation_Mark}]$/u.test(left))) &&
+    !/[\p{Pd}\p{Sc}＋﹢±*/⁄／]/u.test(continuation) &&
+    (!/\p{Ps}/u.test(continuation) ||
+      (percent && enclosedPercent(before, after, columnStart > 0 || source.includes('|', end)))) &&
     !/(?:^|\s)[.．٫]$/u.test(before) &&
     !/\p{Sm}/u.test(continuation.replaceAll('=', '')) &&
     !/\p{N}(?:\s*[EeＥｅ])?$/u.test(preceding) &&
@@ -62,11 +93,70 @@ export function completeDecimal(source: string, start: number, end: number) {
   )
 }
 
+const pointUnits = terms.points.split(' ')
+const compoundOperator = /^[\p{Sm}\p{M}\p{Cf}⁄/·×^%‰‱〜]/u
+const joinedPoints = terms.joinedPoints.split(' ')
+const unitSymbols = terms.symbols.split(' ')
+const bounds = terms.bounds.split(' ')
+
+function extendsPercent(text: string, attached: boolean) {
+  return (
+    joinedPoints.some((unit) => text.startsWith(unit)) ||
+    unitSymbols.some(
+      (unit) => text.startsWith(unit) && (attached || !/^\p{L}/u.test(text.slice(unit.length)))
+    ) ||
+    pointUnits.some(
+      (word) => text.startsWith(word) && !/^\p{Cased_Letter}/u.test(text.slice(word.length))
+    )
+  )
+}
+
+function percentBoundary(rest: string) {
+  // Keep the original selection literal. Fold width and case only for unit comparisons.
+  const tail = rest.normalize('NFKC').toLowerCase()
+  if (extendsPercent(tail, true) || bounds.some((word) => tail.startsWith(word))) {
+    return false
+  }
+
+  const boundary = tail.replace(/^\p{Lo}+/u, '')
+  if (!boundary || /^\p{Terminal_Punctuation}/u.test(boundary)) {
+    return !/^[.,]\p{N}/u.test(boundary)
+  }
+  const next = boundary.replace(/^[\s\p{Pe}\p{Quotation_Mark}–—-]+/u, '')
+  if (/^\p{Ps}/u.test(next)) {
+    const note = next
+      .slice(1)
+      .split(/\p{Pe}/u, 1)[0]
+      .trim()
+    return (
+      !compoundOperator.test(note) &&
+      !note
+        .split(/\s+/u)
+        .every(
+          (word) =>
+            pointUnits.includes(word) ||
+            unitSymbols.includes(word) ||
+            joinedPoints.some((unit) => word.startsWith(unit))
+        )
+    )
+  }
+  return (
+    next !== boundary &&
+    !extendsPercent(next, false) &&
+    !compoundOperator.test(next) &&
+    !/^per\b/u.test(next) &&
+    (!/^\p{N}/u.test(next) || (boundary !== tail && /^\s/u.test(boundary)))
+  )
+}
+
 export function reviewedQuantity(source: string, start: number, end: number, unit: string) {
   if (!completeDecimal(source, start, end)) {
     return false
   }
-  const suffix = source.slice(end).replace(/^[\p{Zs}\t]+/u, '')
+  const suffix = source
+    .slice(end)
+    .split('|', 1)[0]
+    .replace(/^[\p{Zs}\t]+/u, '')
   const rest = suffix.slice(unit.length)
   // The declared unit must be a whole literal next to the quantity, never inferred from a title.
   return (
@@ -76,8 +166,6 @@ export function reviewedQuantity(source: string, start: number, end: number, uni
     suffix.startsWith(unit) &&
     !/^[\p{Zs}\t]*(?:[/⁄／·×^]|per\b)/iu.test(rest) &&
     !/^[\p{P}\p{S}\p{M}\p{Zs}\t]*\p{N}/u.test(rest) &&
-    (/^(?:$|\s|[.,;:!?。，、](?:\s|$))/u.test(rest) ||
-      (unit === '%' &&
-        /^(?:이다|다|입니다|였다|이었다|였습니다|이었습니다)(?:$|[.。](?:\s|$))/u.test(rest)))
+    (unit === '%' ? percentBoundary(rest) : /^(?:$|\s|[.,;:!?。，、](?:\s|$))/u.test(rest))
   )
 }

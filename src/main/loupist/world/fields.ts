@@ -2,22 +2,19 @@ import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { WORLD_LABEL_BYTES, WORLD_SOURCE_BYTES } from '../../../shared/world-editor'
 
-function validFieldLabel(value: string) {
-  return (
-    value.length > 0 &&
-    value.length <= 256 &&
-    value === value.trim() &&
-    value.isWellFormed() &&
-    !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value) &&
-    new TextEncoder().encode(value).length <= 256
-  )
-}
-
 export const label = lazyZodSchema(() =>
   z
     .string()
-    .max(WORLD_LABEL_BYTES)
-    .refine((value) => validFieldLabel(value) && Buffer.byteLength(value) <= WORLD_LABEL_BYTES)
+    .refine(
+      (value) =>
+        value.length > 0 &&
+        value.length <= WORLD_LABEL_BYTES &&
+        value === value.trim() &&
+        value.isWellFormed() &&
+        !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value) &&
+        Buffer.byteLength(value) <= WORLD_LABEL_BYTES,
+      `Keep the title and each label on one trimmed line of 1–${WORLD_LABEL_BYTES} UTF-8 bytes. Use a short source title and cite long URLs in the reply.`
+    )
 )
 export const labels = lazyZodSchema(() =>
   z.strictObject({ from: label, relation: label, to: label })

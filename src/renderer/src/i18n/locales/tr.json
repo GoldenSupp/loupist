@@ -34578,6 +34578,16 @@
     }
   },
   "investment": {
+    "extraction": {
+      "project": "Proje",
+      "bot": "Bağımsız bot",
+      "profile": "Profil",
+      "workspace": "Çalışma alanı",
+      "restricted": "Çıkarılan bilgilerin kaynaklarına erişim kısıtlanacak.",
+      "question": "Seçilen metin bu modele gönderilsin mi?",
+      "effect": "Yalnızca bu metin gönderilecek. Çıkarılan ilişki World bölümüne kaydedilecek. Ücret alınabilir.",
+      "send": "Bir kez gönder"
+    },
     "programs": {
       "searchEmpty": "Aramanızla eşleşen yerel program yok.",
       "empty": "Bu çalışma alanında henüz kayıtlı yerel program yok."

@@ -35178,6 +35178,16 @@
     }
   },
   "investment": {
+    "extraction": {
+      "project": "Proyecto",
+      "bot": "Bot independiente",
+      "profile": "Perfil",
+      "workspace": "Espacio de trabajo",
+      "restricted": "Las fuentes de los hechos extraídos tendrán acceso restringido.",
+      "question": "¿Enviar el fragmento seleccionado a este modelo?",
+      "effect": "Solo se enviará este fragmento. La relación extraída se guardará en World. Pueden aplicarse cargos.",
+      "send": "Enviar una vez"
+    },
     "programs": {
       "searchEmpty": "Ningún programa local coincide con tu búsqueda.",
       "empty": "Todavía no hay programas locales registrados en este espacio de trabajo."

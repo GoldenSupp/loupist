@@ -3,6 +3,9 @@ import { createHash } from 'node:crypto'
 const recordKnowledge =
   'Read `loupist skills get loupist-research` before saving verified findings. Use `loupist world propose --stdin` for a sourced link between two distinct named entities. Keep figures, dates and units out of graph labels. Use `loupist knowledge ingest --stdin` for original structured data. Use Lens only for user-defined conditions. After a confirmed save, tell the user in one line what you saved and where.'
 
+const knowledgeOff =
+  'Knowledge is now OFF for this chat. For requests to retrieve or save knowledge, explain that the user can enable it here. Do not call tools to check its status, read it or write to it.'
+
 function cliInstructions(knowledgeEnabled: boolean, bot: boolean): string[] {
   const links = [
     'chart/<encoded-id>[/<selection-uuid>]',
@@ -21,10 +24,10 @@ function cliInstructions(knowledgeEnabled: boolean, bot: boolean): string[] {
           'For bot schedules read `loupist-automation`. Manage this bot’s MCP servers via `loupist bot tools`. Respect project-only access limits.'
         ]
       : [
-          'For live account sync read `loupist-portfolio` and `loupist-automation`. Use one live book per account and a local bridge in My programs & bots. The user starts it. Use scheduled agents for recurring briefs.',
+          'For live account sync read `loupist-portfolio` and `loupist-automation`. Use one live book per account and a local bridge in [My programs & bots](loupist:programs). The user starts it. Use [Automations](loupist:automations) for recurring briefs.',
           'Use `loupist-execution` when a program needs an existing chat. For workspace MCP servers see `loupist-cli`.'
         ]),
-    ...(knowledgeEnabled ? [recordKnowledge] : []),
+    knowledgeEnabled ? recordKnowledge : knowledgeOff,
     'Link verified results in replies as Markdown, e.g. [Watchlist](loupist:watchlist). Use returned link, selectionLink or chartLink values when available.',
     `Use loupist: (or loupist:// when requested) with ${links.join(', ')}. Keep encoded IDs unchanged. Omit an unknown ID to link the view. Links navigate inside this workspace and never run commands.`
   ]
@@ -58,7 +61,7 @@ export function loupistBotInstructions(options: { knowledgeEnabled: boolean }): 
 export function loupistKnowledgeToggleDeltaNote(enabled: boolean): string {
   return enabled
     ? `[Loupist workspace update: Knowledge is now ON for this chat. ${recordKnowledge}]`
-    : '[Loupist workspace update: Knowledge is now OFF for this chat. Do not read or write Knowledge. Knowledge CLI calls are blocked while off.]'
+    : `[Loupist workspace update: ${knowledgeOff}]`
 }
 
 export function loupistKnowledgeToggleKey(enabled: boolean): string {

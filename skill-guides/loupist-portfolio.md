@@ -7,6 +7,10 @@ description: Manage live and paper books, wire multi-account exchange and broker
 
 A book holds local records shared across this profile’s workspaces. Loupist does not connect to accounts or place orders itself. Use the local owner’s project or folder workspace. Add `--workspace <id>` outside it. Keep read-only keys local and out of chat.
 
+## Verify paper valuations
+
+For a public close, match the listing, currency, session date and price basis before saving. Check `loupist watchlist list --json` and `loupist chart list --json` for an existing series. For a matching chart, check `result.source` and `result.last` with `loupist chart read-selection --object "$chart_id" --json`. Verify the completed bar against a dated market source. Cite the source and date in the reply. If figures disagree, reconcile them before writing or leave the valuation unknown. Use the observation time for each valuation.
+
 ## Connect multiple accounts
 
 When asked to sync accounts, build one local bridge in the workspace with a read-only adapter per account. Use the user’s available APIs, SDKs or local data sources. Identify the actual accounts, position keys and units before writing. If a connection is unavailable, report which account is pending. Never substitute examples for account data.

@@ -1,5 +1,15 @@
 {
   "investment": {
+    "extraction": {
+      "project": "Project",
+      "bot": "Standalone bot",
+      "profile": "Profile",
+      "workspace": "Workspace",
+      "restricted": "The extracted facts will have restricted sources.",
+      "question": "Send the selected passage to this model?",
+      "effect": "Only this passage will be sent. The extracted relationship will be saved in World. Charges may apply.",
+      "send": "Send once"
+    },
     "programs": {
       "mutable": "Command resolution or dependencies can change. Separate approval required.",
       "pinned": "Direct file changes require approval. Imported dependencies can change.",
