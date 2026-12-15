@@ -266,11 +266,13 @@ function WatchPanel({
 export function LensWorkspace({
   workspace,
   seed,
-  onClose
+  onClose,
+  onOpenWorld
 }: {
   workspace: string
   seed: LensComparisonSeed | null
   onClose: () => void
+  onOpenWorld?: () => void
 }) {
   const t = useTranslate()
   const api = window.api?.loupist
@@ -341,6 +343,7 @@ export function LensWorkspace({
         workspace={workspace}
         seed={seed}
         onClose={onClose}
+        onOpenWorld={onOpenWorld}
         submit={desk ? submit : undefined}
         busy={busy}
       />

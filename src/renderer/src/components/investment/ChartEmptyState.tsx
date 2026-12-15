@@ -1,9 +1,8 @@
 import { useRef } from 'react'
-import { FileSpreadsheet, LineChart, ListChecks, Sparkles } from 'lucide-react'
+import { FileSpreadsheet, LineChart, ListChecks } from 'lucide-react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { Button } from '../ui/button'
 import type { InvestmentModel } from './investment-context'
-import { SAMPLE_SERIES_META } from './sample-research-data'
 import { useProjectWatch } from './use-project-watch'
 import { resolveWatchDisplay } from './watch-display'
 
@@ -92,23 +91,6 @@ export function ChartEmptyState({
         >
           <ListChecks className="size-3.5" />
           {t('investment.watch', 'Watchlist')}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          onClick={() => {
-            model.actions.update({ sampleEnabled: true })
-            model.openObject({
-              kind: 'chart',
-              objectId: SAMPLE_SERIES_META.symbol,
-              label: SAMPLE_SERIES_META.symbol,
-              sampleId: SAMPLE_SERIES_META.revision
-            })
-          }}
-        >
-          <Sparkles className="size-3.5" />
-          {t('investment.chart.viewSample', 'View sample chart')}
         </Button>
       </div>
 

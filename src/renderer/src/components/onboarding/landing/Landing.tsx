@@ -1,13 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
-import {
-  AlertTriangle,
-  ExternalLink,
-  FileSpreadsheet,
-  FolderPlus,
-  LineChart,
-  Sparkles,
-  X
-} from 'lucide-react'
+import { AlertTriangle, ExternalLink, FileSpreadsheet, FolderPlus, Sparkles, X } from 'lucide-react'
 import { useAppStore } from '../../../store/index'
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import {
@@ -26,13 +18,9 @@ import {
   LandingShortcutList,
   type LandingShortcutItem
 } from './landing-layout'
-import {
-  resolveInvestmentContextSnapshot,
-  setWorkspaceSampleEnabled
-} from '../../investment/investment-context'
+import { resolveInvestmentContextSnapshot } from '../../investment/investment-context'
 import { openWorkspaceObject } from '../../investment/workspace-object-opener'
 import { defaultChartRef } from '../../investment/workspace-object-ref'
-import { SAMPLE_SERIES_META } from '../../investment/sample-research-data'
 import {
   selectFolderWorkspaces,
   selectWorktreesByRepo
@@ -87,7 +75,7 @@ function PreflightBanner({
           key={issue.id}
           className="flex items-start gap-3 rounded-md px-1 py-1.5 first:pt-0 last:pb-0"
         >
-          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-500/70" />
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-status-warning-text/80" />
           <div className="min-w-0 flex-1 space-y-0.5">
             <p className="text-[13px] font-medium leading-snug text-foreground">{issue.title}</p>
             <p className="text-xs leading-snug text-muted-foreground">{issue.description}</p>
@@ -150,7 +138,7 @@ export default function Landing(): React.JSX.Element {
     t
   ])
 
-  const openInDefaultWorkspace = (mode: 'sample' | 'csv' | 'blank'): void => {
+  const openInDefaultWorkspace = (mode: 'csv' | 'blank'): void => {
     const state = useAppStore.getState()
     if (!state.activeWorkspaceKey && !state.activeWorktreeId) {
       const firstFolder = selectFolderWorkspaces(state)?.[0]
@@ -167,26 +155,16 @@ export default function Landing(): React.JSX.Element {
       }
     }
     const scope = resolveInvestmentContextSnapshot(useAppStore.getState())
-    if (scope) {
-      setWorkspaceSampleEnabled(scope, mode === 'sample')
-      if (mode === 'sample' || mode === 'csv') {
-        openWorkspaceObject(
-          scope,
-          mode === 'sample'
-            ? {
-                kind: 'chart',
-                objectId: SAMPLE_SERIES_META.symbol,
-                label: SAMPLE_SERIES_META.symbol,
-                sampleId: SAMPLE_SERIES_META.revision
-              }
-            : {
-                ...defaultChartRef(t),
-                revision: 'csv-pending'
-              },
-          'focus',
-          { kind: 'user' }
-        )
-      }
+    if (scope && mode === 'csv') {
+      openWorkspaceObject(
+        scope,
+        {
+          ...defaultChartRef(t),
+          revision: 'csv-pending'
+        },
+        'focus',
+        { kind: 'user' }
+      )
     }
   }
 
@@ -206,20 +184,13 @@ export default function Landing(): React.JSX.Element {
                 )
               : t(
                   'landing.welcomeSubtitle',
-                  'Explore a read-only sample, open a local CSV, or open a folder.'
+                  'Start researching with an agent, open a local CSV, or open a folder.'
                 )}
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-2.5">
             {hasProjects ? (
               <>
-                <button
-                  className={LANDING_ACTION_BUTTON_CLASS}
-                  onClick={() => openInDefaultWorkspace('sample')}
-                >
-                  <LineChart className="size-3.5" />
-                  {t('onboarding.welcome.exploreSample', 'Explore sample')}
-                </button>
                 <button
                   className={LANDING_ACTION_BUTTON_CLASS}
                   onClick={() => openInDefaultWorkspace('csv')}

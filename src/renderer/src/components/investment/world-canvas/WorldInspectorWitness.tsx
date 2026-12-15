@@ -1,8 +1,10 @@
-import { AlertTriangle, FileText } from 'lucide-react'
+import { AlertTriangle, FileText, Trash2, Undo2, X } from 'lucide-react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { adjusted } from '../../../../../shared/loupist/lens'
-import type { WorldHit } from '../../../../../shared/loupist/world-query'
+import type { WorldHit, WorldPage } from '../../../../../shared/loupist/world-query'
 import { Badge } from '../../ui/badge'
+import { Button } from '../../ui/button'
+import type { LastDeletedWorldFact } from './use-world-fact-actions'
 import {
   authorityBadgeVariant,
   classifyOriginTaint,
@@ -11,12 +13,56 @@ import {
   formatObservationPeriod
 } from './world-authority'
 
+export function WorldInspectorUndoBanner({
+  item,
+  restoring,
+  onUndo,
+  onDismiss
+}: {
+  item: LastDeletedWorldFact | null
+  restoring: boolean
+  onUndo: () => void
+  onDismiss: () => void
+}): React.JSX.Element | null {
+  const t = useTranslate()
+  if (!item?.restore) {
+    return null
+  }
+  return (
+    <div
+      data-world-inspector-undo="true"
+      className="flex items-center justify-between gap-2 rounded-md border border-border bg-muted/40 px-2.5 py-2 text-2xs"
+    >
+      <span className="min-w-0 truncate text-muted-foreground">{item.summary}</span>
+      <div className="flex shrink-0 items-center gap-1">
+        <Button type="button" size="xs" variant="outline" disabled={restoring} onClick={onUndo}>
+          <Undo2 className="size-3" />
+          {t('common.undo', 'Undo')}
+        </Button>
+        <Button
+          type="button"
+          size="icon-xs"
+          variant="ghost"
+          aria-label={t('investment.close', 'Close')}
+          onClick={onDismiss}
+        >
+          <X className="size-3" />
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 export function WorldInspectorWitness({
   hit,
-  contested = false
+  contested = false,
+  onDelete,
+  deleting = false
 }: {
   hit: WorldHit
   contested?: boolean
+  onDelete?: (hit: WorldHit) => void
+  deleting?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const locale = useIntlLocale()
@@ -80,11 +126,26 @@ export function WorldInspectorWitness({
             </Badge>
           ) : null}
         </div>
-        {formattedDate ? (
-          <span className="font-mono text-2xs text-muted-foreground tabular-nums">
-            {formattedDate}
-          </span>
-        ) : null}
+        <div className="flex items-center gap-1">
+          {formattedDate ? (
+            <span className="font-mono text-2xs text-muted-foreground tabular-nums">
+              {formattedDate}
+            </span>
+          ) : null}
+          {onDelete ? (
+            <Button
+              type="button"
+              size="icon-xs"
+              variant="ghost-muted-destructive"
+              disabled={deleting}
+              aria-label={t('investment.worldCanvas.deleteFact', 'Remove fact')}
+              data-world-delete-witness={hit.revisionId}
+              onClick={() => onDelete(hit)}
+            >
+              <Trash2 className="size-3" />
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       {amountText ? (
@@ -124,5 +185,91 @@ export function WorldInspectorWitness({
         </span>
       </div>
     </article>
+  )
+}
+
+export function WorldInspectorIdle({
+  page,
+  lastDeleted,
+  restoring,
+  onUndo,
+  onDismissUndo,
+  onSelectContested
+}: {
+  page: WorldPage
+  lastDeleted: LastDeletedWorldFact | null
+  restoring: boolean
+  onUndo: () => void
+  onDismissUndo: () => void
+  onSelectContested: () => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const contestedNodes = page.nodes.filter((node) => node.contestedCount > 0).length
+  const supernodeCount = page.nodes.filter((node) => node.kind === 'supernode').length
+
+  return (
+    <aside
+      aria-label={t('investment.worldCanvas.inspectorTitle', 'Citation & authority inspector')}
+      className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3.5 text-xs"
+    >
+      <WorldInspectorUndoBanner
+        item={lastDeleted}
+        restoring={restoring}
+        onUndo={onUndo}
+        onDismiss={onDismissUndo}
+      />
+      <div className="space-y-1 border-b border-border pb-2.5">
+        <p className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
+          {t('investment.worldCanvas.inspectorShortTitle', 'Inspector')}
+        </p>
+        <p className="font-medium text-foreground">
+          {t(
+            'investment.worldCanvas.inspectorIdleHeading',
+            'Select a node or link to inspect sources'
+          )}
+        </p>
+        <p className="text-muted-foreground">
+          {supernodeCount > 0
+            ? t(
+                'investment.worldCanvas.inspectorClusterHint',
+                'Click any cluster to preview its summary, or press Enter / double-click to drill into members.'
+              )
+            : t(
+                'investment.worldCanvas.inspectorEntityHint',
+                'Click an entity or connection to verify authority tiers, conflicting witnesses, and citations.'
+              )}
+        </p>
+      </div>
+      <dl className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <dt className="text-muted-foreground">
+            {t('investment.worldCanvas.visibleCardsLabel', 'Visible nodes')}
+          </dt>
+          <dd className="font-mono font-medium text-foreground tabular-nums">
+            {page.nodes.length}
+          </dd>
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <dt className="text-muted-foreground">
+            {t('investment.worldCanvas.visibleLinksLabel', 'Visible connections')}
+          </dt>
+          <dd className="font-mono font-medium text-foreground tabular-nums">
+            {page.edges.length}
+          </dd>
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <dt className="text-muted-foreground">
+            {t('investment.worldCanvas.contestedItemsLabel', 'Contested items')}
+          </dt>
+          <dd className="font-mono font-medium text-foreground tabular-nums">{contestedNodes}</dd>
+        </div>
+      </dl>
+      {contestedNodes > 0 ? (
+        <Button type="button" size="xs" variant="outline" onClick={onSelectContested}>
+          <AlertTriangle className="size-3.5" />
+          {t('investment.worldCanvas.inspectFirstContested', 'Inspect contested item')}
+        </Button>
+      ) : null}
+    </aside>
   )
 }

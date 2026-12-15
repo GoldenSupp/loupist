@@ -19,7 +19,9 @@
       "unverified": "Unverified input",
       "preview": "Preview",
       "approveChart": "Create chart",
-      "approveWorld": "Approve World import"
+      "approveWorld": "Approve World import",
+      "committedToast": "Imported data into World.",
+      "reviewNeededToast": "Some rows need review before saving to World."
     },
     "programs": {
       "mutable": "Command resolution or dependencies can change. Separate approval required.",
@@ -70,9 +72,7 @@
       "title": "My programs & bots",
       "hint": "Runs locally while the app is open. Review code before starting.",
       "here": "This workspace",
-      "all": "All",
-      "revision": "Revision",
-      "payload": "Original proposal"
+      "all": "All"
     },
     "version": "v{{number}}",
     "setup": "Investment setup",
@@ -151,13 +151,10 @@
       "title": "World processor",
       "info": "Choose a model for this project or standalone bot. You can always enter facts by hand.",
       "chat": "Conversation model",
-      "separate": "Change the conversation model in the chat. World runs isolated extraction with your chosen agent.",
-      "isolationToolFree": "Tool-free isolated",
-      "isolationReadOnly": "Read-only sandbox (review-only)",
-      "isolationReadOnlyHint": "This agent runs in a read-only sandbox instead of tool-free mode. Suggestions require manual review and are marked as restricted provenance.",
-      "unprovisionedHint": "Open World and check access before choosing a model.",
+      "separate": "Change the conversation model in the chat. World uses the selected model here to extract facts.",
+      "unprovisionedHint": "Open World to finish setup before choosing a model.",
       "sectionTitle": "AI extraction model",
-      "sectionHint": "Uses configured agents. All extracted facts require review before saving.",
+      "sectionHint": "Choose an agent and model to extract entities and relationships into World.",
       "missing": "Model unavailable",
       "choice": "World model",
       "current": "Saved World model",
@@ -203,7 +200,6 @@
       "emptyTitle": "No chart open",
       "openCsvTitle": "Open a local price CSV",
       "emptyDescription": "Import a local CSV price file or open a tracked symbol from your Watchlist.",
-      "viewSample": "View sample chart",
       "openFailed": "Could not open the research workspace. Try again.",
       "colOpen": "Open",
       "colHigh": "High",
@@ -269,40 +265,12 @@
       }
     },
     "knowledge": "Knowledge",
-    "loadSampleWorld": "Load sample graph",
     "ledger": {
       "source": "Source",
-      "proposed": "Proposed",
       "apply": "Apply"
     },
     "alertRule": {
       "manage": "Open Automations"
-    },
-    "world": {
-      "previewLabel": "Research graph",
-      "counts": "{{nodes}} entities · {{edges}} links",
-      "resetGraph": "Reset preview",
-      "saveEdge": "Apply",
-      "dismiss": "Dismiss",
-      "sample": {
-        "lumaTitle": "LUMA · Luma Photonics Corp.",
-        "briefingTitle": "Q3 Investor Briefing",
-        "noteTitle": "Briefing.md · Lines 12–14",
-        "thesisTitle": "HBM4 Packaging Tightness",
-        "proposalDetail": "Earnings briefing co-occurrence",
-        "disclosedRelation": "disclosed in",
-        "excerptedRelation": "excerpted in",
-        "correlatedRelation": "correlated with",
-        "lumaMeta": "XNAS · Optical interconnects",
-        "briefingMeta": "+4.97% 1D on 508,000 vol",
-        "noteMeta": "HBM4 packaging lead-time excerpt",
-        "thesisMeta": "Published thesis",
-        "typeEntity": "Entity",
-        "typeEvent": "Event",
-        "typeSource": "Source",
-        "typeThesis": "Thesis"
-      },
-      "entitiesHeading": "Research Graph"
     },
     "menu": {
       "research": "Research"
@@ -314,12 +282,12 @@
       "expand": "Expand",
       "sessions": "Sessions",
       "charts": "Charts",
-      "worldSampleNodes": "3 entities",
       "proposed": "1 pending",
       "hideInspector": "Hide inspector",
       "showInspector": "Show inspector",
       "visibleSections": "Sidebar sections",
-      "workspacePrefix": "Workspace"
+      "workspacePrefix": "Workspace",
+      "resize": "Resize workspace tree"
     },
     "inThisWorkspace": "In this workspace",
     "palette": {
@@ -346,7 +314,6 @@
       "ticker": "ticker",
       "csv": "csv",
       "price": "price",
-      "luma": "luma",
       "world": "world",
       "graph": "graph",
       "knowledge": "knowledge",
@@ -364,7 +331,6 @@
     "addCustomInline": "Add \"{{name}}\" as a manual label",
     "addShort": "Add",
     "citeInChat": "Cite in chat",
-    "citeSelection": "Cite",
     "clearSearch": "Clear search",
     "emptyWatchShort": "No watched assets yet.",
     "askToConnect": "Ask AI to connect",
@@ -404,7 +370,9 @@
       "obsidianMcp": "Obsidian MCP",
       "nativeMcp": "Configure a native MCP server and assign this workspace.",
       "notion": "Notion MCP",
-      "choose": "Choose folder"
+      "choose": "Choose folder",
+      "emptyExternalHint": "No external folders or MCP servers connected yet. Connect an Obsidian vault, local folder, or MCP source when needed.",
+      "readOnlyBadge": "Read-only"
     },
     "searching": "Checking local records…",
     "viewOptions": "View options",
@@ -432,25 +400,62 @@
     },
     "watchSearchPlaceholder": "Add a label or look up an exact FIGI locally…",
     "portfolioView": {
-      "connectGuide": "Connect brokerage feeds via MCP or generate a read-only CSV import script in chat.",
+      "connectGuide": "Import holdings via chat, CSV, or a read-only MCP connection.",
       "kpi": {
         "cash": "Cash",
-        "holdings": "Tracked units",
         "pendingChanges": "{{count}} pending review",
-        "positions": "Positions"
+        "booksAndPositions": "Portfolios · Positions",
+        "valuation": "Total valuation",
+        "unrealizedPnl": "Unrealized P&L"
       },
       "source": {
         "chat": "Chat"
-      }
+      },
+      "cashBadge": "Cash",
+      "renameAction": "Rename",
+      "historyAction": "History",
+      "deleteAction": "Delete",
+      "emptyBookHint": "No positions in this portfolio yet.",
+      "createTitle": "Create portfolio",
+      "createDesc": "Choose a display name and whether this book tracks live holdings or paper trades.",
+      "nameLabel": "Portfolio name",
+      "namePlaceholder": "e.g. Core Equity",
+      "modeLabel": "Mode",
+      "bookIdLabel": "Book identifier (optional)",
+      "customIdToggle": "Set custom identifier",
+      "createConfirm": "Create",
+      "renameTitle": "Rename portfolio",
+      "switcherLabel": "Portfolios",
+      "allSummary": "All portfolios",
+      "newPortfolio": "New portfolio",
+      "history": {
+        "create": "Created",
+        "rename": "Renamed",
+        "delete": "Deleted",
+        "undo": "Reverted",
+        "snapshot": "Snapshot",
+        "delta": "Update",
+        "legacy": "Imported",
+        "revertedFrom": "← r{{revision}}"
+      },
+      "historyLoading": "Loading commit history…",
+      "historyEmpty": "No recorded changes yet.",
+      "loadEarlierHistory": "Load earlier commits",
+      "positionCount": "{{count}} positions",
+      "historyLoadFailed": "Could not load history.",
+      "createdToast": "Created portfolio {{name}}.",
+      "renamedToast": "Portfolio renamed.",
+      "undoneToast": "Reverted last portfolio change.",
+      "deletedToast": "Deleted {{name}}.",
+      "bookIdPlaceholder": "core-equity"
     },
-    "portfolioEmptyHint": "Add holdings manually, test paper trades, or connect a read-only feed.",
+    "portfolioEmptyHint": "Create a portfolio, record holdings in chat, or connect a read-only CSV or MCP source.",
     "portfolioHeading": "Portfolio",
     "knowledgeHub": {
       "chatKnowledgeEmptyHint": "Chats can save findings directly to World and Lens. You can turn this off in each chat.",
       "chatKnowledgeHint": "Chats can read and update World and Lens by default. Connected notes are read-only.",
       "chatKnowledgeLabel": "Use Knowledge in chats",
       "configureCriteria": "Edit definitions",
-      "emptyHint": "Build an entity graph in World, or connect Obsidian, Neo4j, or local documents.",
       "engineTabs": "Knowledge engines and sources",
       "showDates": "Show event dates",
       "showRevisions": "Show revisions",
@@ -485,9 +490,10 @@
       "unmet": "Unmet",
       "watch": "Watch idea",
       "watches": "Idea watches",
-      "emptyHint": "Define analytical checkpoints and quantitative watch criteria for this workspace.",
       "savedUpdates": "Some saved alerts or drafts are hidden. Watch the same idea or follow the same figure and condition again to view evidence that still matches.",
-      "dismissUpdates": "Dismiss all saved alerts and drafts"
+      "dismissUpdates": "Dismiss all saved alerts and drafts",
+      "emptyWorldGuidance": "No World entities to compare yet. Add research or import figures in World to compare peers side by side here.",
+      "openWorld": "Open World"
     },
     "watchCustomCurrencyPlaceholder": "e.g. KRW",
     "watchCustomExchangePlaceholder": "e.g. KOSDAQ",
@@ -495,7 +501,6 @@
       "retryDisconnect": "Folder blocked. Retry disconnect",
       "restoreCharts": "Review charts from this path",
       "deletedBook": "Deleted portfolio · {{name}}",
-      "projectTotals": "Totals across all portfolios in this profile",
       "resetClock": "Approval resets the book event time. History is retained.",
       "superseded": "Superseded by revision {{revision}}. Submit a new proposal against the latest book.",
       "opened": "Settings opened. Check Sources for a configured server.",
@@ -507,11 +512,7 @@
       "discard": "Discard",
       "revision": "Revision",
       "stale": "Snapshot required",
-      "failed": "Workspace data unavailable. Check access and refresh.",
-      "extractionStale": "This suggestion is out of date. Discard it and extract the passage again."
-    },
-    "review": {
-      "request": "Review request"
+      "failed": "Workspace data unavailable. Refresh and try again."
     },
     "notes": {
       "query": "Search notes",
@@ -530,9 +531,6 @@
       "zoomOut": "Zoom out",
       "zoomIn": "Zoom in",
       "fitView": "Fit graph to view",
-      "sampleBanner": "Showing sample preview until real data is imported.",
-      "importData": "Import data",
-      "exitSample": "Hide sample",
       "setupHint": "Review access before restoring this project’s history.",
       "setupAction": "Restore project history",
       "setupFailed": "Could not restore project history. Try again.",
@@ -540,7 +538,7 @@
       "storageError": "World and Lens could not open your records.",
       "storageDisabled": "World and Lens are turned off for this project.",
       "localOnly": "Open a local workspace to use World and Lens.",
-      "emptyTitle": "No World entities yet",
+      "emptyTitle": "Start building your World graph",
       "importCsvJson": "Import CSV or JSON",
       "loadingWorld": "Loading World graph…",
       "noFilterMatches": "No matching entities or connections",
@@ -629,7 +627,21 @@
       "unlabeledSecurity": "Unlabeled security",
       "factsCountShort": "{{count}} facts",
       "authorityHeading": "Highest source authority",
-      "askPromptFooter": "Review the citations above, highlight any unresolved discrepancies, and summarize key investment implications."
+      "askPromptFooter": "Review the citations above, highlight any unresolved discrepancies, and summarize key investment implications.",
+      "folderConnectedToast": "Folder connected in read-only mode.",
+      "importFailedToast": "Could not import this file into World.",
+      "emptySummary": "Research with an agent or add files to build your World graph automatically and compare metrics in Lens.",
+      "starterAgentTitle": "Research with an agent",
+      "starterAgentDesc": "Discuss companies, supply chains, or filings and accumulate entities automatically.",
+      "starterFolderTitle": "Connect Obsidian or folder",
+      "starterFolderDesc": "Mount Markdown research notes as a read-only knowledge source.",
+      "starterImportTitle": "Import CSV or JSON",
+      "starterImportDesc": "Load financial tables, filings, or structured notes directly into World.",
+      "deleteFact": "Remove fact",
+      "factRestored": "Fact restored to World.",
+      "factRestoreFailed": "Could not restore fact to World.",
+      "factDeleted": "Removed fact from World.",
+      "factDeleteFailed": "Could not remove fact from World."
     },
     "watchLocalLookup": "Only an exact FIGI can match an asset saved on this device.",
     "watchManualPlaceholder": "Add a ticker or name as a label…"
@@ -8497,7 +8509,7 @@
           "2d9eb39264": "Total tokens",
           "beb6f24f37": "Est. cost",
           "da62578d9d": "Usage",
-          "0eb31e79ee": "Orca IDE",
+          "0eb31e79ee": "Loupist",
           "960324e9b8": "events",
           "6adac63cfe": "turns"
         },
@@ -8539,7 +8551,7 @@
         "share": {
           "card": {
             "utils": {
-              "19f4b4dc75": "github.com/stablyai/orca",
+              "19f4b4dc75": "github.com/loupistai/loupist",
               "d864fc5f98": "output",
               "5d66fdd7c2": "input",
               "7080aeaebb": "Reasoning",
@@ -29439,7 +29451,6 @@
       "scanning": "Checking…",
       "noAgents": "No local agent CLI required to start. Connect Codex, Claude, Gemini, Grok, or Pi any time in Settings.",
       "optional": "Optional",
-      "exploreSample": "Explore sample",
       "openCsv": "Open CSV",
       "startBlank": "Start blank"
     }
@@ -35312,16 +35323,13 @@
     "evidenceSource": "Source",
     "workspaceLocal": "Workspace",
     "revision": "Revision",
-    "eventDate": "Event date",
-    "publishedAt": "Updated",
     "showDevTools": "Show Files & tools",
     "knowledgeGraph": "Knowledge graph",
     "inspectorTitle": "Inspector",
-    "sampleCsvSource": "Sample CSV · Read-only",
     "workspacePortfolio": "Workspace portfolio"
   },
   "landing": {
-    "welcomeSubtitle": "Explore a read-only sample, open a local CSV, or open a folder.",
+    "welcomeSubtitle": "Start researching with an agent, open a local CSV, or open a folder.",
     "openFolder": "Open folder"
   }
 }

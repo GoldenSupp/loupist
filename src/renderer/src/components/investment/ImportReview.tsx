@@ -1,3 +1,4 @@
+import { toast } from 'sonner'
 import { useRef, useState } from 'react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { createNonSecureContextUuid as uuid } from '../../../../shared/identifiers/non-secure-context-uuid'
@@ -35,13 +36,26 @@ export function ImportFile({ data, source }: { data: Data; source?: Source }) {
             const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
               await file.arrayBuffer()
             )
-            return data.api?.knowledge({
+            const result = await data.api?.knowledge({
               action: 'ingest',
               requestId: uuid(),
               selector: data.selector,
               source: source?.id,
               input: text
             })
+            if (result && typeof result === 'object' && 'status' in result) {
+              if (result.status === 'committed') {
+                toast.success(t('investment.import.committedToast', 'Imported data into World.'))
+              } else if (result.status === 'incomplete') {
+                toast.info(
+                  t(
+                    'investment.import.reviewNeededToast',
+                    'Some rows need review before saving to World.'
+                  )
+                )
+              }
+            }
+            return result
           })
         }}
       />

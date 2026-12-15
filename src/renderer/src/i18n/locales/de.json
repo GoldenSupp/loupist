@@ -7864,7 +7864,7 @@
           "2d9eb39264": "Token insgesamt",
           "beb6f24f37": "Geschätzte Kosten",
           "da62578d9d": "Nutzung",
-          "0eb31e79ee": "Orca IDE",
+          "0eb31e79ee": "Loupist",
           "960324e9b8": "Ereignisse",
           "6adac63cfe": "Dialogschritte"
         },
@@ -7906,7 +7906,7 @@
         "share": {
           "card": {
             "utils": {
-              "19f4b4dc75": "github.com/stablyai/orca",
+              "19f4b4dc75": "github.com/loupistai/loupist",
               "d864fc5f98": "Ausgabe",
               "5d66fdd7c2": "Eingabe",
               "7080aeaebb": "Denkprozess",

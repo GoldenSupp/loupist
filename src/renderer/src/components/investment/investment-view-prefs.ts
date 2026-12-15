@@ -19,10 +19,23 @@ export type KnowledgeViewPrefs = {
   showRevisions: boolean
 }
 
+export const WORKSPACE_TREE_MIN_HEIGHT = 112
+export const WORKSPACE_TREE_MAX_STORED_HEIGHT = 640
+
+export function normalizeWorkspaceTreeHeight(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+    return null
+  }
+  return Math.round(
+    Math.min(WORKSPACE_TREE_MAX_STORED_HEIGHT, Math.max(WORKSPACE_TREE_MIN_HEIGHT, value))
+  )
+}
+
 export type SidebarTreePrefs = {
   hideSessions: boolean
   hideCharts: boolean
   hideAutomations: boolean
+  treeHeight: number | null
 }
 
 export type ChartPresetPrefs = {
@@ -64,7 +77,8 @@ export const DEFAULT_KNOWLEDGE_PREFS: KnowledgeViewPrefs = {
 export const DEFAULT_SIDEBAR_TREE_PREFS: SidebarTreePrefs = {
   hideSessions: false,
   hideCharts: false,
-  hideAutomations: false
+  hideAutomations: false,
+  treeHeight: null
 }
 
 export const DEFAULT_CHART_PRESET_PREFS: ChartPresetPrefs = {
@@ -151,5 +165,25 @@ export function useInvestmentViewPrefs<T extends Record<string, unknown>>(
     [defaults, storageKey]
   )
 
+  return [value, update] as const
+}
+
+export function useSidebarTreePrefs(): readonly [
+  SidebarTreePrefs,
+  (patch: Partial<SidebarTreePrefs>) => void
+] {
+  const [raw, setRaw] = useInvestmentViewPrefs(SIDEBAR_TREE_PREFS_KEY, DEFAULT_SIDEBAR_TREE_PREFS)
+  const treeHeight = normalizeWorkspaceTreeHeight(raw.treeHeight)
+  const value: SidebarTreePrefs = treeHeight === raw.treeHeight ? raw : { ...raw, treeHeight }
+  const update = useCallback(
+    (patch: Partial<SidebarTreePrefs>) => {
+      setRaw(
+        Object.hasOwn(patch, 'treeHeight')
+          ? { ...patch, treeHeight: normalizeWorkspaceTreeHeight(patch.treeHeight) }
+          : patch
+      )
+    },
+    [setRaw]
+  )
   return [value, update] as const
 }

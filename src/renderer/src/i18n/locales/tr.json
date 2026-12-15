@@ -7844,7 +7844,7 @@
           "2d9eb39264": "Toplam token",
           "beb6f24f37": "Tahmini maliyet",
           "da62578d9d": "Kullanım",
-          "0eb31e79ee": "Orca IDE",
+          "0eb31e79ee": "Loupist",
           "960324e9b8": "olay",
           "6adac63cfe": "tur"
         },
@@ -7886,7 +7886,7 @@
         "share": {
           "card": {
             "utils": {
-              "19f4b4dc75": "github.com/stablyai/orca",
+              "19f4b4dc75": "github.com/loupistai/loupist",
               "d864fc5f98": "çıktı",
               "5d66fdd7c2": "girdi",
               "7080aeaebb": "Akıl yürütme",

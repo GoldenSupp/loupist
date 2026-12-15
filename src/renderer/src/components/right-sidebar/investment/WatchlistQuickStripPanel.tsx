@@ -5,6 +5,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useInvestment, useInvestmentContext } from '@/components/investment/investment-context'
 import { useProjectWatch } from '@/components/investment/use-project-watch'
 import { resolveWatchDisplay } from '@/components/investment/watch-display'
+import { formatWatchQuote, watchDeltaToneClass } from '@/components/investment/watch-quote-format'
 
 export function WatchlistQuickStripPanel(): React.JSX.Element {
   const t = useTranslate()
@@ -30,6 +31,10 @@ function WatchlistStripBody({
   const locale = useIntlLocale()
   const model = useInvestment(scope)
   const watch = useProjectWatch(scope)
+  const watchQuotesById =
+    watch && typeof watch === 'object'
+      ? new Map(watch.entries.map((entry) => [entry.id, entry.quote]))
+      : undefined
   const entries = watch && typeof watch === 'object' ? watch.entries : model.assets
   const items = entries.map((entry) => {
     const display = resolveWatchDisplay(entry.asset, locale)
@@ -37,7 +42,8 @@ function WatchlistStripBody({
       id: entry.id,
       title: display.primaryName,
       chartSymbol: display.chartSymbol,
-      secondary: [display.ticker, display.exchange].filter(Boolean).join(' · ')
+      secondary: [display.ticker, display.exchange].filter(Boolean).join(' · '),
+      quote: formatWatchQuote(watchQuotesById?.get(entry.id), locale)
     }
   })
 
@@ -89,10 +95,25 @@ function WatchlistStripBody({
                   }
                 >
                   <LineChart className="size-3.5 shrink-0 text-muted-foreground" />
-                  <span className="truncate font-medium text-foreground">{item.title}</span>
+                  <span className="min-w-0 flex-1 truncate font-medium text-foreground">
+                    {item.title}
+                  </span>
                   {item.secondary ? (
                     <span className="shrink-0 font-mono text-2xs text-muted-foreground">
                       {item.secondary}
+                    </span>
+                  ) : null}
+                  {item.quote ? (
+                    <span
+                      data-watch-strip-quote="true"
+                      className="ml-auto flex shrink-0 items-baseline gap-1 font-mono text-2xs tabular-nums"
+                    >
+                      <span className="text-foreground">{item.quote.priceText}</span>
+                      {item.quote.deltaText ? (
+                        <span className={watchDeltaToneClass(item.quote.direction)}>
+                          {item.quote.deltaText}
+                        </span>
+                      ) : null}
                     </span>
                   ) : null}
                 </Button>

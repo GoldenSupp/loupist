@@ -1,27 +1,30 @@
 import { useEffectEvent, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronRight, Columns2 } from 'lucide-react'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import { cn } from '@/lib/class-names'
 import { Button } from '../ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip'
 import { useInvestment, type Context } from './investment-context'
 import { viewLabels } from './investment-labels'
-import {
-  DEFAULT_SIDEBAR_TREE_PREFS,
-  SIDEBAR_TREE_PREFS_KEY,
-  useInvestmentViewPrefs
-} from './investment-view-prefs'
-import { SAMPLE_SERIES_META } from './sample-research-data'
+import { useSidebarTreePrefs } from './investment-view-prefs'
 import { resolveWatchDisplay } from './watch-display'
+import { formatWatchQuote } from './watch-quote-format'
 import {
   isEmptyChartObjectId,
   parseInvestmentEntityId,
   type WorkspaceObjectRef
 } from './workspace-object-ref'
-import { buildWorkspaceTreeRows, type WorkspaceTreeChartItem } from './workspace-object-tree-rows'
+import {
+  buildWorkspaceTreeRows,
+  type WorkspaceTreeChartDelta,
+  type WorkspaceTreeChartItem
+} from './workspace-object-tree-rows'
 import { WorkspaceObjectTreeHeader } from './WorkspaceObjectTreeHeader'
+import { WorkspaceObjectTreeRow } from './WorkspaceObjectTreeRow'
+import {
+  useWorkspaceTreeResize,
+  WorkspaceObjectTreeResizeHandle
+} from './WorkspaceObjectTreeResizeHandle'
 import { useWorkspaceAutomationCount } from '../automations/workspace-automation-scope'
 import { useProjectWatch } from './use-project-watch'
 
@@ -40,10 +43,7 @@ export function WorkspaceObjectTree({
   const labels = viewLabels(t)
   const treeRef = useRef<HTMLDivElement>(null)
   const [treeOpen, setTreeOpen] = useState(true)
-  const [treePrefs, setTreePrefs] = useInvestmentViewPrefs(
-    SIDEBAR_TREE_PREFS_KEY,
-    DEFAULT_SIDEBAR_TREE_PREFS
-  )
+  const [treePrefs, setTreePrefs] = useSidebarTreePrefs()
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
     sessions: true,
     charts: true,
@@ -53,7 +53,11 @@ export function WorkspaceObjectTree({
   const count = useWorkspaceAutomationCount(scope)
   const automationsActive = useAppStore((s) => s.activeView === 'automations')
   const openAutomationsPage = useAppStore((s) => s.openAutomationsPage)
-  const sampleEnabled = workspace.sampleEnabled === true
+  const { containerRef, isResizing, startResize, normalizedSaved } = useWorkspaceTreeResize({
+    treeOpen,
+    savedHeight: treePrefs.treeHeight,
+    onChangeHeight: (treeHeight) => setTreePrefs({ treeHeight })
+  })
 
   const toggleSection = (key: string): void => {
     setExpandedSections((prev) => ({ ...prev, [key]: !prev[key] }))
@@ -177,8 +181,9 @@ export function WorkspaceObjectTree({
 
   const chartItems = useMemo((): WorkspaceTreeChartItem[] => {
     const labelsBySymbol = new Map<string, string>()
+    const deltaBySymbol = new Map<string, WorkspaceTreeChartDelta>()
     const orderedSymbols: string[] = []
-    const pushSymbol = (sym: string, label?: string): void => {
+    const pushSymbol = (sym: string, label?: string, delta?: WorkspaceTreeChartDelta): void => {
       const clean = sym.trim()
       if (!clean || isEmptyChartObjectId(clean)) {
         return
@@ -189,20 +194,21 @@ export function WorkspaceObjectTree({
       } else if (label && labelsBySymbol.get(clean) === clean) {
         labelsBySymbol.set(clean, label)
       }
+      if (delta) {
+        deltaBySymbol.set(clean, delta)
+      }
     }
 
     for (const sym of [...saved, ...(workspace.openChartSymbols ?? [])]) {
-      if (!sampleEnabled && sym === SAMPLE_SERIES_META.symbol && activeChartObjectId !== sym) {
+      if ((sym === 'LUMA' || sym === 'LUMA-replay') && activeChartObjectId !== sym) {
         continue
       }
       pushSymbol(sym)
     }
-    if (sampleEnabled) {
-      pushSymbol(
-        SAMPLE_SERIES_META.symbol,
-        `${SAMPLE_SERIES_META.symbol} · ${SAMPLE_SERIES_META.market}`
-      )
-    }
+    const watchQuotesById =
+      watch && typeof watch === 'object'
+        ? new Map(watch.entries.map((entry) => [entry.id, entry.quote]))
+        : undefined
     const entries = watch && typeof watch === 'object' ? watch.entries : assets
     for (const entry of entries) {
       const display = resolveWatchDisplay(entry.asset, locale)
@@ -213,13 +219,23 @@ export function WorkspaceObjectTree({
         display.ticker && display.primaryName !== display.ticker
           ? `${display.primaryName} · ${display.ticker}`
           : display.primaryName
-      pushSymbol(display.chartSymbol, itemLabel)
+      const formattedQuote = formatWatchQuote(watchQuotesById?.get(entry.id), locale)
+      const liveDelta: WorkspaceTreeChartDelta | undefined =
+        formattedQuote?.deltaText && formattedQuote.direction
+          ? {
+              text: formattedQuote.deltaText,
+              positive: formattedQuote.direction !== 'down',
+              ...(formattedQuote.direction === 'flat' ? { flat: true } : {})
+            }
+          : undefined
+      pushSymbol(display.chartSymbol, itemLabel, liveDelta)
     }
     return orderedSymbols.map((symbol) => ({
       symbol,
-      label: labelsBySymbol.get(symbol) ?? symbol
+      label: labelsBySymbol.get(symbol) ?? symbol,
+      ...(deltaBySymbol.has(symbol) ? { delta: deltaBySymbol.get(symbol) } : {})
     }))
-  }, [activeChartObjectId, assets, locale, saved, sampleEnabled, watch, workspace.openChartSymbols])
+  }, [activeChartObjectId, assets, locale, saved, watch, workspace.openChartSymbols])
 
   const rows = buildWorkspaceTreeRows({
     t,
@@ -233,7 +249,6 @@ export function WorkspaceObjectTree({
       knowledgeEntityState?.workspace === scope.workspace ? knowledgeEntityState.count : undefined,
     automationsCount: count,
     automationsActive,
-    sampleEnabled,
     hiddenSections: treePrefs,
     expandedSections,
     toggleSection,
@@ -282,10 +297,20 @@ export function WorkspaceObjectTree({
 
   return (
     <nav
+      ref={containerRef}
       aria-label={t('investment.inThisWorkspace', 'In this workspace')}
       data-workspace-object-tree=""
-      className="shrink-0 border-t border-worktree-sidebar-border px-2 py-2 text-worktree-sidebar-foreground"
+      className="relative flex shrink-0 flex-col border-t border-worktree-sidebar-section-divider px-2 py-2 text-worktree-sidebar-foreground"
     >
+      {treeOpen ? (
+        <WorkspaceObjectTreeResizeHandle
+          containerRef={containerRef}
+          savedHeight={normalizedSaved}
+          isResizing={isResizing}
+          onStartResize={startResize}
+          onChangeHeight={(treeHeight) => setTreePrefs({ treeHeight })}
+        />
+      ) : null}
       <WorkspaceObjectTreeHeader
         scopeTitle={scope.title}
         setupLabel={labels.setup}
@@ -305,105 +330,19 @@ export function WorkspaceObjectTree({
         <div
           ref={treeRef}
           role="tree"
-          className="scrollbar-sleek worktree-sidebar-scrollbar max-h-[34vh] space-y-0.5 overflow-y-auto"
+          className={cn(
+            'scrollbar-sleek worktree-sidebar-scrollbar space-y-0.5 overflow-y-auto',
+            normalizedSaved !== null || isResizing ? 'min-h-0 flex-1' : 'max-h-[34vh]'
+          )}
           onKeyDown={handleTreeKeyDown}
         >
-          {rows.map((row) => {
-            const Icon = row.icon
-            const nested = row.id.includes(':')
-            const sideLabel = t('investment.openBeside', 'Open {{view}} to the side', {
-              view: row.label
-            })
-            return (
-              <div
-                key={row.id}
-                role="treeitem"
-                data-workspace-object-row={row.id}
-                aria-selected={row.selected}
-                aria-expanded={row.expandable ? row.expandable.expanded : undefined}
-                tabIndex={row.selected ? 0 : -1}
-                className={cn(
-                  'group flex items-center rounded-md',
-                  nested && 'pl-3',
-                  row.selected
-                    ? 'bg-worktree-sidebar-accent text-worktree-sidebar-accent-foreground'
-                    : 'hover:bg-worktree-sidebar-accent/60'
-                )}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault()
-                    row.onOpen()
-                  }
-                }}
-              >
-                {row.expandable ? (
-                  <button
-                    type="button"
-                    tabIndex={-1}
-                    aria-label={
-                      row.expandable.expanded
-                        ? t('investment.tree.collapse', 'Collapse')
-                        : t('investment.tree.expand', 'Expand')
-                    }
-                    onClick={row.expandable.onToggle}
-                    className="flex size-5 shrink-0 items-center justify-center rounded text-worktree-sidebar-foreground/60 hover:text-worktree-sidebar-foreground"
-                  >
-                    <ChevronRight
-                      className={cn(
-                        'size-3 transition-transform',
-                        row.expandable.expanded && 'rotate-90'
-                      )}
-                    />
-                  </button>
-                ) : (
-                  <span className="w-2 shrink-0" aria-hidden="true" />
-                )}
-                <button
-                  type="button"
-                  aria-current={row.selected ? 'page' : undefined}
-                  onClick={row.onOpen}
-                  className="flex min-w-0 flex-1 items-center gap-1.5 rounded px-1.5 py-1 text-left text-xs text-worktree-sidebar-foreground"
-                >
-                  <Icon className="size-3.5 shrink-0 text-worktree-sidebar-foreground/70" />
-                  <span className="min-w-0 flex-1 truncate">{row.label}</span>
-                  {row.delta ? (
-                    <span
-                      className={cn(
-                        'shrink-0 font-mono text-2xs tabular-nums',
-                        row.delta.positive ? 'text-status-success' : 'text-destructive'
-                      )}
-                    >
-                      {row.delta.text}
-                    </span>
-                  ) : row.meta ? (
-                    <span className="shrink-0 font-mono text-2xs tabular-nums text-worktree-sidebar-foreground/55">
-                      {row.meta}
-                    </span>
-                  ) : null}
-                </button>
-                {row.onOpenBeside ? (
-                  <span className="inline-flex opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="ghost-muted-inset"
-                          size="icon-sm"
-                          aria-label={sideLabel}
-                          onClick={row.onOpenBeside}
-                        >
-                          <Columns2 className="size-3.5" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent side="top" sideOffset={4}>
-                        {sideLabel}
-                      </TooltipContent>
-                    </Tooltip>
-                  </span>
-                ) : null}
-              </div>
-            )
-          })}
+          {rows.map((row, index) => (
+            <WorkspaceObjectTreeRow
+              key={row.id}
+              row={row}
+              defaultTabStop={index === 0 && !rows.some((item) => item.selected)}
+            />
+          ))}
         </div>
       ) : null}
     </nav>

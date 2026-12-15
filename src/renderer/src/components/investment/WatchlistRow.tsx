@@ -8,6 +8,7 @@ import { buildCatalogQuoteText, WatchCitationPopover } from './CatalogReference'
 import type { InvestmentModel } from './investment-context'
 import type { WatchlistViewPrefs } from './investment-view-prefs'
 import { resolveWatchDisplay } from './watch-display'
+import { formatWatchQuote, watchDeltaToneClass } from './watch-quote-format'
 
 export type WatchListItem = Omit<WatchEntry, 'status'> & { status?: WatchEntry['status'] }
 
@@ -65,6 +66,8 @@ export function WatchlistRow({
         : t('investment.referenceMissing', 'Offline')
       : null
 
+  const formattedQuote = formatWatchQuote(entry.quote, locale)
+
   return (
     <li
       className={cn(
@@ -103,21 +106,19 @@ export function WatchlistRow({
       </button>
 
       <div className="flex shrink-0 items-center gap-2">
-        {entry.quote && (
-          <span className="font-mono text-xs tabular-nums">
-            {entry.quote.price.toLocaleString(locale, { maximumSignificantDigits: 12 })}
-            {entry.quote.currency && ` ${entry.quote.currency}`}
-            {entry.quote.changePercent !== undefined && (
-              <span className="ml-1 text-muted-foreground">
-                {entry.quote.changePercent.toLocaleString(locale, {
-                  signDisplay: 'exceptZero',
-                  maximumFractionDigits: 2
-                })}
-                %
+        {formattedQuote ? (
+          <span
+            data-watch-quote="true"
+            className="flex shrink-0 items-baseline gap-1.5 font-mono text-xs tabular-nums"
+          >
+            <span className="font-medium text-foreground">{formattedQuote.priceText}</span>
+            {formattedQuote.deltaText ? (
+              <span className={watchDeltaToneClass(formattedQuote.direction)}>
+                {formattedQuote.deltaText}
               </span>
-            )}
+            ) : null}
           </span>
-        )}
+        ) : null}
         <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
           <Tooltip>
             <TooltipTrigger asChild>

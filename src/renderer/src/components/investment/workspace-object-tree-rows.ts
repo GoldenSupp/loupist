@@ -11,14 +11,20 @@ import {
 import type { Translate } from '@/i18n/use-translate'
 import { viewLabels } from './investment-labels'
 import type { SidebarTreePrefs } from './investment-view-prefs'
-import { SAMPLE_SERIES_META } from './sample-research-data'
 import type { Configuration, Session } from './investment-state'
 import { defaultChartRef, objectEntityId, type WorkspaceObjectRef } from './workspace-object-ref'
 import type { Context } from './investment-context'
 
+export type WorkspaceTreeChartDelta = {
+  text: string
+  positive: boolean
+  flat?: boolean
+}
+
 export type WorkspaceTreeChartItem = {
   symbol: string
   label: string
+  delta?: WorkspaceTreeChartDelta
 }
 
 export type WorkspaceTreeItemRow = {
@@ -26,7 +32,7 @@ export type WorkspaceTreeItemRow = {
   label: string
   icon: typeof LineChart
   meta?: string
-  delta?: { text: string; positive: boolean }
+  delta?: WorkspaceTreeChartDelta
   selected: boolean
   onOpen: () => void
   onOpenBeside?: () => void
@@ -47,7 +53,6 @@ export function buildWorkspaceTreeRows(params: {
   knowledgeEntityCount?: number
   automationsCount?: number
   automationsActive?: boolean
-  sampleEnabled: boolean
   hiddenSections?: SidebarTreePrefs
   expandedSections: Record<string, boolean>
   toggleSection: (key: string) => void
@@ -65,7 +70,6 @@ export function buildWorkspaceTreeRows(params: {
     assetCount,
     knowledgeEntityCount,
     automationsCount,
-    sampleEnabled,
     hiddenSections,
     expandedSections,
     toggleSection,
@@ -153,10 +157,7 @@ export function buildWorkspaceTreeRows(params: {
           id: `chart:${item.symbol}`,
           label: item.label,
           icon: LineChart,
-          delta:
-            sampleEnabled && item.symbol === SAMPLE_SERIES_META.symbol
-              ? { text: '+8.58%', positive: true }
-              : undefined,
+          delta: item.delta,
           selected: isSelected({ kind: 'chart', objectId: item.symbol }),
           onOpen: () => openRef({ kind: 'chart', objectId: item.symbol, label: item.symbol }),
           onOpenBeside: () =>
@@ -171,11 +172,7 @@ export function buildWorkspaceTreeRows(params: {
     label: t('investment.knowledge', 'Knowledge'),
     icon: BookOpen,
     meta:
-      knowledgeEntityCount && knowledgeEntityCount > 0
-        ? String(knowledgeEntityCount)
-        : sampleEnabled
-          ? t('investment.tree.worldSampleNodes', '3 entities')
-          : undefined,
+      knowledgeEntityCount && knowledgeEntityCount > 0 ? String(knowledgeEntityCount) : undefined,
     selected:
       isSelected({ kind: 'knowledge', objectId: 'knowledge' }) ||
       isSelected({ kind: 'world', objectId: 'world' }),

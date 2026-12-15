@@ -9,10 +9,14 @@ export type PortfolioRoute = 'record' | 'connect' | null
 
 export function PortfolioHeaderControls({
   route,
+  showCreate = true,
+  onOpenCreate,
   onSelectRoute,
   onCancelRoute
 }: {
   route: PortfolioRoute
+  showCreate?: boolean
+  onOpenCreate?: () => void
   onSelectRoute: (next: PortfolioRoute) => void
   onCancelRoute: () => void
 }): React.JSX.Element {
@@ -34,38 +38,56 @@ export function PortfolioHeaderControls({
             {t('investment.close', 'Close')}
           </Button>
         ) : (
-          <Popover open={addOpen} onOpenChange={setAddOpen}>
-            <PopoverTrigger asChild>
-              <Button type="button" size="sm" variant="default">
+          <>
+            {showCreate && onOpenCreate ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="default"
+                data-portfolio-create-trigger="true"
+                onClick={onOpenCreate}
+              >
                 <Plus className="size-3.5" />
-                {t('investment.addAction', 'Add')}
+                {t('investment.portfolioView.newPortfolio', 'New portfolio')}
               </Button>
-            </PopoverTrigger>
-            <PopoverContent tone="panel" align="end" className="w-60">
-              <div className="space-y-1 p-1.5 text-xs">
-                <button
+            ) : null}
+            <Popover open={addOpen} onOpenChange={setAddOpen}>
+              <PopoverTrigger asChild>
+                <Button
                   type="button"
-                  onClick={() => {
-                    setAddOpen(false)
-                    onSelectRoute('record')
-                  }}
-                  className="flex w-full items-center rounded-sm px-2.5 py-1.5 text-left text-foreground hover:bg-accent"
+                  size="sm"
+                  variant={showCreate && onOpenCreate ? 'outline' : 'default'}
                 >
-                  {t('investment.record', 'Describe holdings in chat')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAddOpen(false)
-                    onSelectRoute('connect')
-                  }}
-                  className="flex w-full items-center rounded-sm px-2.5 py-1.5 text-left text-foreground hover:bg-accent"
-                >
-                  {t('investment.connect', 'Connect MCP / CSV / Script')}
-                </button>
-              </div>
-            </PopoverContent>
-          </Popover>
+                  <Plus className="size-3.5" />
+                  {t('investment.addAction', 'Add')}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent tone="panel" align="end" className="w-60">
+                <div className="space-y-1 p-1.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAddOpen(false)
+                      onSelectRoute('record')
+                    }}
+                    className="flex w-full items-center rounded-sm px-2.5 py-1.5 text-left text-foreground hover:bg-accent"
+                  >
+                    {t('investment.record', 'Describe holdings in chat')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAddOpen(false)
+                      onSelectRoute('connect')
+                    }}
+                    className="flex w-full items-center rounded-sm px-2.5 py-1.5 text-left text-foreground hover:bg-accent"
+                  >
+                    {t('investment.connect', 'Connect MCP / CSV / Script')}
+                  </button>
+                </div>
+              </PopoverContent>
+            </Popover>
+          </>
         )}
 
         <Popover>
@@ -85,7 +107,7 @@ export function PortfolioHeaderControls({
                 <p className="text-2xs text-muted-foreground">
                   {t(
                     'investment.portfolioView.connectGuide',
-                    'Connect brokerage feeds via MCP or generate a read-only CSV import script in chat.'
+                    'Import holdings via chat, CSV, or a read-only MCP connection.'
                   )}
                 </p>
                 <Button

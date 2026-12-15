@@ -51,10 +51,6 @@ function bookFor(scope: InvestmentScope) {
   return book
 }
 
-export function setWorkspaceSampleEnabled(scope: InvestmentScope, enabled: boolean): void {
-  workspaceActions(bookFor(scope), scope).update({ sampleEnabled: enabled })
-}
-
 export type Context = SessionScope & {
   title: string
   workspaceName: string

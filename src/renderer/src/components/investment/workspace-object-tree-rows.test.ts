@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Context } from './investment-context'
 import { buildWorkspaceTreeRows } from './workspace-object-tree-rows'
 import { EMPTY_CHART_OBJECT_ID } from './workspace-object-ref'
-import { SAMPLE_SERIES_META } from './sample-research-data'
 
 const TEST_SCOPE: Context = {
   viewer: JSON.stringify(['p1', null, null, null]),
@@ -28,7 +27,6 @@ describe('buildWorkspaceTreeRows', () => {
       sessions: [],
       chartItems: [],
       assetCount: 0,
-      sampleEnabled: false,
       expandedSections: {
         sessions: true,
         charts: true,
@@ -54,7 +52,7 @@ describe('buildWorkspaceTreeRows', () => {
     })
   })
 
-  it('never injects LUMA when a real CSV chart exists with sample mode disabled', () => {
+  it('shows real CSV chart rows without sample deltas and shows live delta when provided', () => {
     const openRef = vi.fn()
     const rows = buildWorkspaceTreeRows({
       t,
@@ -62,9 +60,11 @@ describe('buildWorkspaceTreeRows', () => {
       current: undefined,
       active: undefined,
       sessions: [],
-      chartItems: [{ symbol: 'NVDA-CSV', label: 'NVDA-CSV' }],
+      chartItems: [
+        { symbol: 'NVDA-CSV', label: 'NVDA-CSV' },
+        { symbol: 'AAPL', label: 'Apple · AAPL', delta: { text: '+1.25%', positive: true } }
+      ],
       assetCount: 0,
-      sampleEnabled: false,
       expandedSections: {
         sessions: true,
         charts: true,
@@ -82,6 +82,8 @@ describe('buildWorkspaceTreeRows', () => {
     const csvRow = rows.find((row) => row.id === 'chart:NVDA-CSV')
     expect(csvRow).toBeDefined()
     expect(csvRow?.delta).toBeUndefined()
+    const liveRow = rows.find((row) => row.id === 'chart:AAPL')
+    expect(liveRow?.delta).toEqual({ text: '+1.25%', positive: true })
     const chartsRow = rows.find((row) => row.id === 'charts')
     chartsRow?.onOpen()
     expect(openRef).toHaveBeenCalledWith({
@@ -91,36 +93,7 @@ describe('buildWorkspaceTreeRows', () => {
     })
   })
 
-  it('includes LUMA and its sample delta only when sample mode is explicitly enabled', () => {
-    const openRef = vi.fn()
-    const rows = buildWorkspaceTreeRows({
-      t,
-      scope: TEST_SCOPE,
-      current: undefined,
-      active: undefined,
-      sessions: [],
-      chartItems: [{ symbol: SAMPLE_SERIES_META.symbol, label: 'LUMA · XNAS' }],
-      assetCount: 0,
-      sampleEnabled: true,
-      expandedSections: {
-        sessions: true,
-        charts: true,
-        knowledge: true,
-        assets: true,
-        automations: true
-      },
-      toggleSection: vi.fn(),
-      openRef,
-      openSession: vi.fn(),
-      openAutomations: vi.fn()
-    })
-
-    const lumaRow = rows.find((row) => row.id === `chart:${SAMPLE_SERIES_META.symbol}`)
-    expect(lumaRow).toBeDefined()
-    expect(lumaRow?.delta).toEqual({ text: '+8.58%', positive: true })
-  })
-
-  it('shows real entity count or undefined for knowledge instead of sub-tab count', () => {
+  it('shows real entity count or undefined for knowledge without sample placeholders', () => {
     const base = {
       t,
       scope: TEST_SCOPE,
@@ -129,7 +102,6 @@ describe('buildWorkspaceTreeRows', () => {
       sessions: [],
       chartItems: [],
       assetCount: 0,
-      sampleEnabled: false,
       expandedSections: {
         sessions: true,
         charts: true,
@@ -148,18 +120,6 @@ describe('buildWorkspaceTreeRows', () => {
         (row) => row.id === 'knowledge'
       )?.meta
     ).toBe('14')
-    expect(
-      buildWorkspaceTreeRows({ ...base, sampleEnabled: true }).find((row) => row.id === 'knowledge')
-        ?.meta
-    ).toBe('investment.tree.worldSampleNodes')
-    expect(
-      buildWorkspaceTreeRows({ ...base, sampleEnabled: true, knowledgeEntityCount: 7 }).find(
-        (row) => row.id === 'knowledge'
-      )?.meta
-    ).toBe('7')
-    expect(
-      buildWorkspaceTreeRows({ ...base, sampleEnabled: true }).find((row) => row.id === 'watchlist')
-        ?.meta
-    ).toBeUndefined()
+    expect(buildWorkspaceTreeRows(base).find((row) => row.id === 'watchlist')?.meta).toBeUndefined()
   })
 })

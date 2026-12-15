@@ -86,13 +86,13 @@ describe('workspace object identity codec', () => {
   it('encodes multi-instance and versioned refs as investment-v2 with round-trip distinctness', () => {
     const refA = {
       kind: 'chart' as const,
-      objectId: 'LUMA',
-      revision: 'v2026.10.29-sample',
+      objectId: 'NVDA',
+      revision: 'v2026.10.29-snapshot',
       viewId: 'cmp-1'
     }
     const refB = {
       kind: 'chart' as const,
-      objectId: 'LUMA',
+      objectId: 'NVDA',
       revision: 'v2026.10.30-live',
       viewId: 'cmp-2'
     }
@@ -142,7 +142,7 @@ describe('workspace object placement and focusless agent reveal', () => {
     })
     const chart = makeTab({
       id: 't-chart',
-      entityId: objectEntityId(TEST_SCOPE, { kind: 'chart', objectId: 'LUMA' }),
+      entityId: objectEntityId(TEST_SCOPE, { kind: 'chart', objectId: 'NVDA' }),
       groupId: 'g-right',
       contentType: 'investment'
     })
@@ -199,7 +199,7 @@ describe('workspace object placement and focusless agent reveal', () => {
 
     const revealResult = openWorkspaceObject(
       TEST_SCOPE,
-      { kind: 'chart', objectId: 'LUMA', label: 'LUMA' },
+      { kind: 'chart', objectId: 'NVDA', label: 'NVDA' },
       'reveal',
       { kind: 'agent', sessionId: 'chat-session-1', sourceGroupId }
     )
@@ -234,7 +234,7 @@ describe('workspace object placement and focusless agent reveal', () => {
     // User compare click opens a second distinct instance and focuses it.
     const compareResult = openWorkspaceObject(
       TEST_SCOPE,
-      { kind: 'chart', objectId: 'LUMA', label: 'LUMA' },
+      { kind: 'chart', objectId: 'NVDA', label: 'NVDA' },
       'compare',
       { kind: 'user', sourceGroupId }
     )
@@ -247,6 +247,6 @@ describe('workspace object placement and focusless agent reveal', () => {
       )
     }
     const _unused: Workspace = emptyWorkspace
-    expect(_unused.sampleEnabled).toBeUndefined()
+    expect(_unused.openChartSymbols).toBeUndefined()
   })
 })

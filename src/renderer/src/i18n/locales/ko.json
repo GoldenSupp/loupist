@@ -19,7 +19,9 @@
       "unverified": "미검증 입력",
       "preview": "미리보기",
       "approveChart": "차트 만들기",
-      "approveWorld": "World 가져오기 승인"
+      "approveWorld": "World 가져오기 승인",
+      "committedToast": "World에 데이터를 가져왔습니다.",
+      "reviewNeededToast": "일부 행은 World에 저장하기 전에 검토가 필요합니다."
     },
     "programs": {
       "mutable": "실행 경로나 의존성이 변경될 수 있어 별도 승인이 필요합니다.",
@@ -70,9 +72,7 @@
       "title": "내 프로그램 · 봇",
       "hint": "앱이 열려 있는 동안 이 기기에서 실행됩니다. 시작 전에 코드를 확인하세요.",
       "here": "이 작업공간",
-      "all": "전체",
-      "revision": "리비전",
-      "payload": "제안 원문"
+      "all": "전체"
     },
     "menu": {
       "research": "리서치"
@@ -89,14 +89,13 @@
       "showInspector": "인스펙터 열기",
       "visibleSections": "사이드바 섹션",
       "workspacePrefix": "작업 공간",
-      "worldSampleNodes": "엔티티 3"
+      "resize": "작업공간 목록 높이 조절"
     },
     "knowledge": "지식",
     "chart": {
       "emptyTitle": "열린 차트가 없습니다",
       "openCsvTitle": "로컬 가격 CSV 열기",
       "emptyDescription": "로컬 CSV 가격 파일을 불러오거나 관심 종목에서 종목을 선택해 차트를 열어보세요.",
-      "viewSample": "샘플 차트 보기",
       "openFailed": "리서치 작업 공간을 열 수 없습니다. 다시 시도해 주세요.",
       "agents": "에이전트",
       "applyPreset": "프리셋 적용 ({{count}})",
@@ -238,13 +237,10 @@
       "title": "World 처리 설정",
       "info": "이 프로젝트 또는 독립 봇에서 사용할 모델을 선택하세요. 사실은 언제든 직접 입력할 수 있습니다.",
       "chat": "대화 모델",
-      "separate": "대화 모델은 대화에서 변경하세요. World는 선택된 에이전트로 격리된 추출을 실행합니다.",
-      "isolationToolFree": "도구 차단 격리",
-      "isolationReadOnly": "읽기 전용 샌드박스 (검토 전용)",
-      "isolationReadOnlyHint": "이 에이전트는 도구 차단 모드 대신 읽기 전용 샌드박스로 실행됩니다. 제안은 저장 전 직접 검토해야 하며 제한 출처로 기록됩니다.",
-      "unprovisionedHint": "모델을 선택하기 전에 World를 열어 접근 권한을 확인하세요.",
+      "separate": "대화 모델은 대화에서 변경하세요. World는 여기에서 선택한 모델로 사실을 추출합니다.",
+      "unprovisionedHint": "모델을 선택하기 전에 World에서 초기 설정을 완료하세요.",
       "sectionTitle": "AI 추출 모델",
-      "sectionHint": "설정된 에이전트를 사용합니다. 추출된 모든 사실은 저장 전 검토가 필요합니다.",
+      "sectionHint": "World에 기업·관계·수치를 추출할 에이전트와 모델을 선택하세요.",
       "missing": "모델 확인 불가",
       "choice": "World 모델",
       "current": "저장된 World 모델",
@@ -290,7 +286,6 @@
     "addCustomInline": "\"{{name}}\" 직접 추가",
     "addShort": "추가",
     "citeInChat": "대화에서 인용",
-    "citeSelection": "인용",
     "clearSearch": "검색어 지우기",
     "emptyWatchShort": "등록된 관심 자산이 없습니다.",
     "askToConnect": "AI로 연결 설정",
@@ -298,7 +293,6 @@
     "kind": {
       "chart": "차트"
     },
-    "loadSampleWorld": "샘플 그래프 불러오기",
     "noHoldingsTitle": "등록된 보유 내역이 없습니다",
     "openChartForAsset": "차트 열기",
     "sources": {
@@ -332,7 +326,9 @@
       "obsidianMcp": "Obsidian MCP",
       "notion": "Notion MCP",
       "nativeMcp": "MCP 서버를 설정하고 이 작업공간에 연결하세요.",
-      "choose": "폴더 선택"
+      "choose": "폴더 선택",
+      "emptyExternalHint": "연결된 외부 폴더나 MCP 서버가 아직 없습니다. 필요할 때 Obsidian 볼트, 로컬 폴더 또는 MCP 소스를 읽기 전용으로 연결하세요.",
+      "readOnlyBadge": "읽기 전용"
     },
     "alertRule": {
       "manage": "자동화 열기"
@@ -367,29 +363,65 @@
     "watchManualPlaceholder": "티커나 이름 직접 추가…",
     "ledger": {
       "apply": "적용",
-      "proposed": "변경 제안",
       "source": "출처"
     },
     "portfolioView": {
-      "connectGuide": "MCP를 연결하거나 대화에서 읽기 전용 CSV/스크립트 가져오기를 구성하세요.",
+      "connectGuide": "대화, CSV 또는 읽기 전용 MCP 연결로 보유 자산을 가져올 수 있습니다.",
       "kpi": {
         "cash": "현금",
-        "holdings": "총 수량",
         "pendingChanges": "검토 대기 {{count}}건",
-        "positions": "보유 종목"
+        "booksAndPositions": "포트폴리오 · 보유 종목",
+        "valuation": "총 평가금액",
+        "unrealizedPnl": "평가 손익"
       },
       "source": {
         "chat": "대화"
-      }
+      },
+      "cashBadge": "현금",
+      "renameAction": "이름 변경",
+      "historyAction": "이력",
+      "deleteAction": "삭제",
+      "emptyBookHint": "이 포트폴리오에 아직 보유 종목이 없습니다.",
+      "createTitle": "새 포트폴리오 만들기",
+      "createDesc": "포트폴리오 이름과 실전/모의 운용 모드를 선택하세요.",
+      "nameLabel": "포트폴리오 이름",
+      "namePlaceholder": "예: 핵심 성장주",
+      "modeLabel": "모드",
+      "bookIdLabel": "식별 ID (선택)",
+      "customIdToggle": "식별 ID 직접 지정",
+      "createConfirm": "만들기",
+      "renameTitle": "포트폴리오 이름 변경",
+      "switcherLabel": "포트폴리오 목록",
+      "allSummary": "전체 요약",
+      "newPortfolio": "새 포트폴리오",
+      "history": {
+        "create": "생성",
+        "rename": "이름 변경",
+        "delete": "삭제",
+        "undo": "되돌리기",
+        "snapshot": "전체 스냅샷",
+        "delta": "변경 반영",
+        "legacy": "가져오기",
+        "revertedFrom": "← r{{revision}}"
+      },
+      "historyLoading": "커밋 이력을 불러오는 중…",
+      "historyEmpty": "아직 기록된 변경 이력이 없습니다.",
+      "loadEarlierHistory": "이전 이력 더 보기",
+      "positionCount": "종목 {{count}}개",
+      "historyLoadFailed": "커밋 이력을 불러오지 못했습니다.",
+      "createdToast": "포트폴리오 {{name}}을(를) 만들었습니다.",
+      "renamedToast": "포트폴리오 이름을 변경했습니다.",
+      "undoneToast": "이전 포트폴리오 상태로 되돌렸습니다.",
+      "deletedToast": "{{name}} 포트폴리오를 삭제했습니다.",
+      "bookIdPlaceholder": "core-equity"
     },
-    "portfolioEmptyHint": "보유 내역을 직접 추가하거나 모의 투자 또는 읽기 전용 데이터 피드를 연결하세요.",
+    "portfolioEmptyHint": "새 포트폴리오를 만들거나 대화로 보유 자산을 기록하거나 읽기 전용 CSV·MCP 소스를 연결하세요.",
     "portfolioHeading": "포트폴리오",
     "knowledgeHub": {
       "chatKnowledgeEmptyHint": "대화에서 조사 결과를 World와 Lens에 바로 저장할 수 있습니다. 대화별로 끌 수 있습니다.",
       "chatKnowledgeHint": "기본적으로 대화에서 World와 Lens를 읽고 수정할 수 있습니다. 연결한 노트는 읽기만 가능합니다.",
       "chatKnowledgeLabel": "대화에서 지식 활용",
       "configureCriteria": "기준 편집",
-      "emptyHint": "World에서 관계 그래프를 구성하거나 Obsidian, Neo4j, 로컬 문서를 연결하세요.",
       "engineTabs": "지식 엔진 및 소스",
       "showDates": "날짜 표시",
       "showRevisions": "버전 표시",
@@ -426,33 +458,8 @@
       "unmet": "조건 미충족",
       "watch": "아이디어 추적",
       "watches": "추적 중인 아이디어",
-      "emptyHint": "이 작업 공간의 분석 관점과 정량 체크 기준을 설정하세요."
-    },
-    "world": {
-      "counts": "엔티티 {{nodes}} · 연결 {{edges}}",
-      "dismiss": "닫기",
-      "entitiesHeading": "리서치 그래프",
-      "previewLabel": "리서치 그래프",
-      "resetGraph": "미리보기 초기화",
-      "sample": {
-        "briefingTitle": "3분기 투자자 브리핑",
-        "lumaTitle": "LUMA · 루마 포토닉스",
-        "noteTitle": "Briefing.md · 12–14행",
-        "thesisTitle": "HBM4 패키징 수급 병목",
-        "proposalDetail": "실적 브리핑 동시 언급",
-        "disclosedRelation": "공시 포함",
-        "excerptedRelation": "근거 인용",
-        "correlatedRelation": "연관 추정",
-        "lumaMeta": "XNAS · 광 인터커넥트",
-        "briefingMeta": "일일 +4.97% · 거래량 508,000",
-        "noteMeta": "HBM4 패키징 리드타임 발췌",
-        "thesisMeta": "저장된 투자 가설",
-        "typeEntity": "엔티티",
-        "typeEvent": "이벤트",
-        "typeSource": "소스",
-        "typeThesis": "가설"
-      },
-      "saveEdge": "적용"
+      "emptyWorldGuidance": "비교할 World 엔티티가 아직 없습니다. World에서 리서치를 시작하거나 자료를 가져오면 이곳에서 기업·지표를 나란히 비교할 수 있습니다.",
+      "openWorld": "World로 이동"
     },
     "palette": {
       "chartSubtitle": "차트 · 일별 시세",
@@ -479,7 +486,6 @@
       "holdings": "보유종목",
       "knowledge": "지식",
       "lens": "렌즈",
-      "luma": "luma",
       "notes": "노트",
       "obsidian": "옵시디언",
       "portfolio": "포트폴리오",
@@ -497,10 +503,8 @@
       "retryDisconnect": "폴더 차단됨. 연결 해제 다시 시도",
       "restoreCharts": "이 경로의 이전 차트 검토",
       "deletedBook": "삭제된 포트폴리오 · {{name}}",
-      "projectTotals": "이 프로필의 전체 포트폴리오 합계",
       "resetClock": "승인하면 장부의 관측 시각을 재설정합니다. 이력은 유지됩니다.",
       "superseded": "버전 {{revision}} 반영으로 만료되었습니다. 최신 장부를 기준으로 다시 제안하세요.",
-      "extractionStale": "이 제안은 더 이상 적용할 수 없습니다. 제안을 버리고 같은 구절에서 다시 추출하세요.",
       "opened": "설정을 열었습니다. 소스에서 서버 설정을 확인하세요.",
       "review": "검토 대기 중",
       "before": "현재 보유 내역",
@@ -510,10 +514,7 @@
       "discard": "폐기",
       "revision": "버전",
       "stale": "전체 내역 필요",
-      "failed": "작업공간 데이터를 불러올 수 없습니다. 접근 권한을 확인하고 새로고침하세요."
-    },
-    "review": {
-      "request": "요청 검토"
+      "failed": "작업공간 데이터를 불러오지 못했습니다. 새로고침 후 다시 시도하세요."
     },
     "notes": {
       "query": "노트 검색",
@@ -532,9 +533,6 @@
       "zoomOut": "축소",
       "zoomIn": "확대",
       "fitView": "화면에 맞추기",
-      "sampleBanner": "실제 데이터를 가져오기 전까지 샘플 미리보기를 표시합니다.",
-      "importData": "데이터 가져오기",
-      "exitSample": "샘플 숨기기",
       "setupHint": "이 프로젝트의 기록을 복원하기 전에 접근 권한을 확인하세요.",
       "setupAction": "프로젝트 기록 복원",
       "setupFailed": "프로젝트 기록을 복원하지 못했습니다. 다시 시도하세요.",
@@ -542,7 +540,7 @@
       "storageError": "World와 Lens에서 기록을 열지 못했습니다.",
       "storageDisabled": "이 프로젝트에서는 World와 Lens가 꺼져 있습니다.",
       "localOnly": "World와 Lens를 사용하려면 로컬 작업 공간을 여세요.",
-      "emptyTitle": "아직 World 엔티티가 없습니다",
+      "emptyTitle": "World 지식 그래프 시작하기",
       "importCsvJson": "CSV 또는 JSON 가져오기",
       "loadingWorld": "World 그래프를 불러오는 중…",
       "noFilterMatches": "일치하는 엔티티 또는 연결이 없습니다",
@@ -631,7 +629,21 @@
       "unlabeledSecurity": "미지정 종목",
       "factsCountShort": "근거 {{count}}",
       "authorityHeading": "최고 출처 신뢰도",
-      "askPromptFooter": "위 인용 내용을 검토하고 상충되는 수치가 있다면 원인과 투자 시사점을 정리해 주세요."
+      "askPromptFooter": "위 인용 내용을 검토하고 상충되는 수치가 있다면 원인과 투자 시사점을 정리해 주세요.",
+      "folderConnectedToast": "폴더를 읽기 전용으로 연결했습니다.",
+      "importFailedToast": "이 파일을 World로 가져오지 못했습니다.",
+      "emptySummary": "에이전트와 리서치하거나 자료를 넣으면 기업·공급망·수치가 World 그래프에 자동 축적되고 Lens에서 비교됩니다.",
+      "starterAgentTitle": "에이전트와 리서치 시작",
+      "starterAgentDesc": "기업·공급망·공시를 대화하며 World에 자동 축적",
+      "starterFolderTitle": "Obsidian·로컬 폴더 연결",
+      "starterFolderDesc": "로컬 마크다운 노트를 읽기 전용으로 연결",
+      "starterImportTitle": "CSV·JSON 자료 가져오기",
+      "starterImportDesc": "재무표·데이터 파일을 World에 바로 적재",
+      "deleteFact": "사실 삭제",
+      "factRestored": "삭제한 사실을 World에 복원했습니다.",
+      "factRestoreFailed": "삭제한 사실을 World에 복원하지 못했습니다.",
+      "factDeleted": "World에서 사실을 삭제했습니다.",
+      "factDeleteFailed": "World에서 사실을 삭제하지 못했습니다."
     }
   },
   "agentLaunch": {
@@ -7484,7 +7496,7 @@
           "2d9eb39264": "총 토큰",
           "beb6f24f37": "예상 비용",
           "da62578d9d": "사용량",
-          "0eb31e79ee": "Orca IDE",
+          "0eb31e79ee": "Loupist",
           "960324e9b8": "이벤트",
           "6adac63cfe": "턴"
         },
@@ -7526,7 +7538,7 @@
         "share": {
           "card": {
             "utils": {
-              "19f4b4dc75": "github.com/stablyai/orca",
+              "19f4b4dc75": "github.com/loupistai/loupist",
               "d864fc5f98": "출력",
               "5d66fdd7c2": "입력",
               "7080aeaebb": "추론",
@@ -29097,7 +29109,6 @@
       "scanning": "확인 중…",
       "noAgents": "에이전트 없이도 시작할 수 있습니다. 설정에서 언제든지 Codex, Claude, Gemini, Grok 또는 Pi를 연결하세요.",
       "optional": "선택 사항",
-      "exploreSample": "예제 둘러보기",
       "openCsv": "CSV 파일 열기",
       "startBlank": "빈 작업 공간으로 시작"
     },
@@ -35272,17 +35283,17 @@
     }
   },
   "rightSidebar": {
-    "eventDate": "기준일",
     "evidenceSource": "출처",
     "knowledgeGraph": "지식 그래프",
     "noSelection": "현재 작업 공간",
-    "publishedAt": "업데이트",
     "revision": "버전",
-    "sampleCsvSource": "샘플 CSV · 읽기 전용",
     "showDevTools": "파일 및 도구 보기",
     "inspectorTitle": "인스펙터",
     "sourceDetails": "출처 상세",
     "workspaceLocal": "작업 공간",
     "workspacePortfolio": "작업 공간 포트폴리오"
+  },
+  "landing": {
+    "welcomeSubtitle": "에이전트와 리서치를 시작하거나 로컬 CSV 또는 폴더를 열어보세요."
   }
 }

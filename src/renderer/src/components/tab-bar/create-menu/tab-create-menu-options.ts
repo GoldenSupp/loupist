@@ -174,8 +174,7 @@ export function buildTabCreateMenuOptions(
         t('investment.kw.chart', 'chart'),
         t('investment.kw.ticker', 'ticker'),
         t('investment.kw.csv', 'csv'),
-        t('investment.kw.price', 'price'),
-        t('investment.kw.luma', 'luma')
+        t('investment.kw.price', 'price')
       ]
     },
     {

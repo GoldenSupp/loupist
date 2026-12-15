@@ -156,7 +156,7 @@ export function AccessControls({ data, settings }: { data: Data; settings?: () =
     <div className="space-y-2 text-xs">
       {error && (
         <p role="alert">
-          {t('investment.data.failed', 'Workspace data unavailable. Check access and refresh.')}
+          {t('investment.data.failed', 'Workspace data unavailable. Refresh and try again.')}
         </p>
       )}
       {data.hub?.pendingDisconnects?.map((id) => (
@@ -169,85 +169,53 @@ export function AccessControls({ data, settings }: { data: Data; settings?: () =
           {t('investment.data.opened', 'Settings opened. Check Sources for a configured server.')}
         </p>
       )}
-      {access?.pending
-        .filter((item) => !!settings || item.id !== 'setup')
-        .map((item) => (
-          <div key={item.id} className="space-y-2 rounded-md border p-3">
-            {item.blocked ? (
-              <p role="alert" className="text-destructive">
-                {item.blocked === 'stale'
-                  ? t(
-                      'investment.data.extractionStale',
-                      'This suggestion is out of date. Discard it and extract the passage again.'
-                    )
-                  : t(
+      {settings
+        ? access?.pending
+            .filter((item) => item.id === 'setup')
+            .map((item) => (
+              <div key={item.id} className="space-y-2 rounded-md border border-border p-3">
+                {item.blocked ? (
+                  <p role="alert" className="text-destructive">
+                    {t(
                       'investment.data.failed',
-                      'Workspace data unavailable. Check access and refresh.'
+                      'Workspace data unavailable. Refresh and try again.'
                     )}
-              </p>
-            ) : item.fact ? (
-              <div className="space-y-2 [overflow-wrap:anywhere]">
-                <div className="flex flex-wrap items-center gap-2 font-medium">
-                  <span>{item.fact.from}</span>
-                  <Badge
-                    variant="secondary"
-                    className="max-w-full whitespace-normal [overflow-wrap:anywhere]"
-                  >
-                    → {item.fact.relation} →
-                  </Badge>
-                  <span>{item.fact.to}</span>
-                </div>
-                <blockquote className="scrollbar-sleek max-h-32 overflow-auto whitespace-pre-wrap border-l-2 pl-3">
-                  {item.fact.excerpt}
-                </blockquote>
-                <p className="text-xs text-muted-foreground">
-                  {item.fact.title} · {t('investment.programs.revision', 'Revision')}{' '}
-                  <span className="font-mono" title={item.fact.revision}>
-                    {item.fact.revision.slice(0, 12)}
-                  </span>
-                </p>
-                <details>
-                  <summary className="cursor-pointer text-xs text-muted-foreground">
-                    {t('investment.programs.payload', 'Original proposal')}
-                  </summary>
-                  <pre className="scrollbar-sleek mt-2 max-h-48 overflow-auto whitespace-pre-wrap">
-                    {item.fact.raw}
+                  </p>
+                ) : (
+                  <pre className="scrollbar-sleek max-h-48 overflow-auto whitespace-pre-wrap break-words">
+                    {item.summary}
                   </pre>
-                </details>
+                )}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Button
+                    size="xs"
+                    disabled={busy || !!item.blocked}
+                    onClick={() => {
+                      if (
+                        item.preset &&
+                        !['obsidian', 'markdown'].includes(item.preset) &&
+                        settings
+                      ) {
+                        settings()
+                        setOpened(data.workspace)
+                      }
+                      void manage('accept', item.id)
+                    }}
+                  >
+                    {t('investment.sources.connectButton', 'Connect source')}
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => void manage('reject', item.id)}
+                  >
+                    {t('investment.data.discard', 'Discard')}
+                  </Button>
+                </div>
               </div>
-            ) : (
-              <pre className="scrollbar-sleek max-h-48 overflow-auto whitespace-pre-wrap break-words">
-                {item.summary}
-              </pre>
-            )}
-            <Button
-              size="xs"
-              disabled={busy || !!item.blocked}
-              onClick={() => {
-                if (
-                  item.id === 'setup' &&
-                  item.preset &&
-                  !['obsidian', 'markdown'].includes(item.preset) &&
-                  settings
-                ) {
-                  settings()
-                  setOpened(data.workspace)
-                }
-                void manage('accept', item.id)
-              }}
-            >
-              {t('investment.review.request', 'Review request')}
-            </Button>
-            <Button
-              size="xs"
-              variant="ghost"
-              disabled={busy}
-              onClick={() => void manage('reject', item.id)}
-            >
-              {t('investment.data.discard', 'Discard')}
-            </Button>
-          </div>
-        ))}
+            ))
+        : null}
     </div>
   )
 }
@@ -277,6 +245,7 @@ export function FolderNotes({ source, data }: { source: Source; data: Data }) {
     <div className="space-y-2 px-3.5 py-3 text-xs">
       <div className="flex items-center justify-between gap-2">
         <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{source.name}</span>
+        <Badge variant="outline">{t('investment.sources.readOnlyBadge', 'Read-only')}</Badge>
         <Button
           size="xs"
           variant="ghost"

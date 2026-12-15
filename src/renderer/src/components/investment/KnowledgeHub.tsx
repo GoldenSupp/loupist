@@ -165,7 +165,17 @@ export function KnowledgeHub({
                 ) : null}
               </Button>
             </PopoverTrigger>
-            <PopoverContent tone="panel" align="end" className="w-80">
+            <PopoverContent
+              tone="panel"
+              align="end"
+              className="w-80"
+              onInteractOutside={(event) => {
+                const target = event.target
+                if (target instanceof Element && target.closest('[data-slot="popover-content"]')) {
+                  event.preventDefault()
+                }
+              }}
+            >
               <div className="space-y-3 p-3 text-xs">
                 {model.scope.host === 'local' ? (
                   <div className="space-y-3 border-b border-border pb-3">
@@ -276,29 +286,8 @@ export function KnowledgeHub({
               workspace={model.scope.workspace}
               seed={lensSeed}
               onClose={() => setLensSeed(null)}
+              onOpenWorld={() => setTab('world')}
             />
-          ) : null}
-
-          {tab === 'lens' && !lensSeed && (!field?.enabled || !field.text) ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-4 text-xs">
-              <div className="space-y-0.5">
-                <h2 className="text-sm font-medium text-foreground">{labels.lens}</h2>
-                <p className="text-muted-foreground">
-                  {t(
-                    'investment.lens.emptyHint',
-                    'Define analytical checkpoints and quantitative watch criteria for this workspace.'
-                  )}
-                </p>
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => model.open('setup', labels.setup)}
-              >
-                {t('investment.knowledgeHub.configureCriteria', 'Edit definitions')}
-              </Button>
-            </div>
           ) : null}
         </div>
       )}

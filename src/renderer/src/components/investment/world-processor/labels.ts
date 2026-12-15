@@ -12,29 +12,26 @@ export function useProcessingLabels() {
         ),
     chat: ko ? '대화 모델' : t('investment.processor.chat', 'Conversation model'),
     separate: ko
-      ? '대화 모델은 대화에서 변경하세요. World는 선택된 에이전트로 격리된 추출을 실행합니다.'
+      ? '대화 모델은 대화에서 변경하세요. World는 여기에서 선택한 모델로 사실을 추출합니다.'
       : t(
           'investment.processor.separate',
-          'Change the conversation model in the chat. World runs isolated extraction with your chosen agent.'
+          'Change the conversation model in the chat. World uses the selected model here to extract facts.'
         ),
-    isolationToolFree: t('investment.processor.isolationToolFree', 'Tool-free isolated'),
-    isolationReadOnly: t(
-      'investment.processor.isolationReadOnly',
-      'Read-only sandbox (review-only)'
-    ),
-    isolationReadOnlyHint: t(
-      'investment.processor.isolationReadOnlyHint',
-      'This agent runs in a read-only sandbox instead of tool-free mode. Suggestions require manual review and are marked as restricted provenance.'
-    ),
-    unprovisionedHint: t(
-      'investment.processor.unprovisionedHint',
-      'Open World and check access before choosing a model.'
-    ),
-    sectionTitle: t('investment.processor.sectionTitle', 'AI extraction model'),
-    sectionHint: t(
-      'investment.processor.sectionHint',
-      'Uses configured agents. All extracted facts require review before saving.'
-    ),
+    unprovisionedHint: ko
+      ? '모델을 선택하기 전에 World에서 초기 설정을 완료하세요.'
+      : t(
+          'investment.processor.unprovisionedHint',
+          'Open World to finish setup before choosing a model.'
+        ),
+    sectionTitle: ko
+      ? 'AI 추출 모델'
+      : t('investment.processor.sectionTitle', 'AI extraction model'),
+    sectionHint: ko
+      ? 'World에 기업·관계·수치를 추출할 에이전트와 모델을 선택하세요.'
+      : t(
+          'investment.processor.sectionHint',
+          'Choose an agent and model to extract entities and relationships into World.'
+        ),
     missing: ko ? '모델 확인 불가' : t('investment.processor.missing', 'Model unavailable'),
     choice: ko ? 'World 모델' : t('investment.processor.choice', 'World model'),
     current: ko ? '저장된 World 모델' : t('investment.processor.current', 'Saved World model'),

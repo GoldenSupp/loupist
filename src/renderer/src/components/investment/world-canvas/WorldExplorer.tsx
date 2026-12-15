@@ -42,8 +42,8 @@ export function WorldExplorer({
   model,
   viewMode,
   onChangeViewMode,
-  showDates,
-  showRevisions,
+  showDates: _showDates,
+  showRevisions: _showRevisions,
   controlledState,
   onDispatch,
   onOpenSources,
@@ -184,9 +184,7 @@ export function WorldExplorer({
     return (
       <WorldEmptyState
         model={model}
-        viewMode={viewMode}
-        showDates={showDates}
-        showRevisions={showRevisions}
+        onRefresh={queries.refresh}
         onOpenSources={onOpenSources}
         onConnectSource={onConnectSource}
       />
@@ -299,6 +297,7 @@ export function WorldExplorer({
             }
           }}
           onCompareInLens={onCompareInLens}
+          onRefresh={queries.refresh}
         />
       </div>
     </section>

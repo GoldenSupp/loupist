@@ -1,5 +1,4 @@
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
-import type { BookInfo } from '../../../../shared/loupist/portfolio'
 import type { Position } from '../../../../shared/rpc-contract/loupist-params'
 import { proposalDiff } from './portfolio-review'
 import { useTranslate } from '@/i18n/use-translate'
@@ -40,26 +39,6 @@ function Positions({ rows }: { rows: Position[] }) {
 export function WorkspaceBooks({ data }: { data: ReturnType<typeof useWorkspaceData> }) {
   const t = useTranslate()
   const { books, selector, busy, api, run } = data
-  const undo = (b: BookInfo) => (
-    <Button
-      size="xs"
-      variant="ghost"
-      disabled={busy || !(b.undoRevision ?? b.revision)}
-      onClick={() =>
-        void run(async () =>
-          api?.portfolio({
-            action: 'undo',
-            book: b.book,
-            expectedRevision: b.revision,
-            selector,
-            requestId: createNonSecureContextUuid()
-          })
-        )
-      }
-    >
-      {t('common.undo', 'Undo')}
-    </Button>
-  )
   return (
     <div className="space-y-3 text-xs">
       <AccessControls data={data} />
@@ -170,32 +149,6 @@ export function WorkspaceBooks({ data }: { data: ReturnType<typeof useWorkspaceD
             </details>
           </section>
         </SecuritySurface>
-      ))}
-      {books?.deletedBooks
-        .filter((b) => b.undoRevision !== 0)
-        .map((b) => (
-          <div key={b.book} className="flex flex-wrap items-center gap-2 text-muted-foreground">
-            {t('investment.data.deletedBook', 'Deleted portfolio · {{name}}', { name: b.name })}
-            {undo(b)}
-          </div>
-        ))}
-      {books?.books.map((b) => (
-        <section key={b.book} className="rounded-lg border border-border bg-card p-3">
-          <p className="break-all font-medium">
-            {b.name} ·{' '}
-            {b.mode === 'paper'
-              ? t('investment.programs.paper', 'Paper')
-              : t('investment.chart.status.live', 'Live')}{' '}
-            · {t('investment.data.revision', 'Revision')} {b.revision}{' '}
-            {b.stale ? t('investment.data.stale', 'Snapshot required') : ''}
-          </p>
-          <Positions rows={b.positions} />
-          {undo(b)}
-          <details className="mt-1 text-muted-foreground">
-            <summary>{t('investment.ledger.source', 'Source')}</summary>
-            <p className="break-all">{b.stream}</p>
-          </details>
-        </section>
       ))}
     </div>
   )

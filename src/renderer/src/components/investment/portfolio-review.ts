@@ -1,4 +1,54 @@
-import type { Book, Proposal } from '../../../../shared/loupist/portfolio'
+import type { Book, PortfolioTotal, Proposal } from '../../../../shared/loupist/portfolio'
+import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
+
+const BOOK_ID_RE = /^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}$/
+
+export function slugifyPortfolioBookId(name: string, existingIds: readonly string[]): string {
+  const taken = new Set(existingIds)
+  let base = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_.:-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 96)
+  if (!BOOK_ID_RE.test(base)) {
+    base = `book-${createNonSecureContextUuid().slice(0, 8)}`
+  }
+  if (!taken.has(base)) {
+    return base
+  }
+  let suffix = 2
+  while (taken.has(`${base}-${suffix}`)) {
+    suffix++
+  }
+  return `${base}-${suffix}`
+}
+
+export function formatPortfolioTotals(
+  rows: readonly PortfolioTotal[],
+  locale: string
+): string | null {
+  if (!rows.length) {
+    return null
+  }
+  const byGroup = new Map<string, string[]>()
+  for (const row of rows) {
+    const key = row.currency || row.unit
+    const bucket = byGroup.get(key)
+    if (bucket) {
+      bucket.push(row.amount.value)
+    } else {
+      byGroup.set(key, [row.amount.value])
+    }
+  }
+  return [...byGroup.entries()]
+    .map(([unitLabel, values]) => `${exactTotal(values, locale)} ${unitLabel}`.trim())
+    .join(' · ')
+}
+
+export function isValidPortfolioBookId(value: string): boolean {
+  return BOOK_ID_RE.test(value)
+}
 
 export function exactTotal(values: string[], locale: string) {
   const scale = 127

@@ -31,21 +31,20 @@ export async function confirmExtraction(
         : 'Standalone bot'
   const agentLabel = formatAgentTypeLabel(route.agent ?? 'pi')
   const modelLabel = route.label || route.model
-  const isolationNote =
+  const provenanceNote =
     route.isolation === 'read-only-sandbox'
       ? ko
-        ? '읽기 전용 샌드박스 실행 · 제한 출처로 저장'
-        : 'Read-only sandbox · saved revisions marked restricted'
-      : ko
-        ? '도구 차단 격리 실행'
-        : 'Tool-free isolated execution'
+        ? '추출된 사실은 제한 출처로 표시됩니다.'
+        : 'Extracted revisions are marked with restricted provenance.'
+      : null
   const { response } = await dialog.showMessageBox(window, {
     type: 'question',
     message: ko ? '선택한 구절을 이 모델에 보낼까요?' : 'Send the selected passage to this model?',
     detail: [
       `${owner} ${JSON.stringify(context.projectName ?? context.identity.principal.projectId)}`,
       `${ko ? '프로필' : 'Profile'} ${JSON.stringify(context.profileId)} · ${ko ? '작업 공간' : 'Workspace'} ${JSON.stringify(context.scope.workspace)}`,
-      `${agentLabel} · ${modelLabel} (${route.provider}) · ${isolationNote}`,
+      `${agentLabel} · ${modelLabel} (${route.provider})`,
+      ...(provenanceNote ? [provenanceNote] : []),
       `UTF-8 [${first}, ${first + Buffer.byteLength(passage)})`,
       JSON.stringify(passage),
       ko

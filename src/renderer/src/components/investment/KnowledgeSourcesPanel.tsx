@@ -216,9 +216,20 @@ export function KnowledgeSourcesPanel({
           )}
         </div>
 
-        {data.hub?.sources
-          .filter((source) => source.kind !== 'builtin')
-          .map((source) =>
+        {(() => {
+          const externalSources =
+            data.hub?.sources.filter((source) => source.kind !== 'builtin') ?? []
+          if (data.hub && externalSources.length === 0) {
+            return (
+              <p className="px-3.5 py-3 text-xs text-muted-foreground">
+                {t(
+                  'investment.sources.emptyExternalHint',
+                  'No external folders or MCP servers connected yet. Connect an Obsidian vault, local folder, or MCP source when needed.'
+                )}
+              </p>
+            )
+          }
+          return externalSources.map((source) =>
             source.kind === 'markdown' ? (
               <FolderNotes key={source.id} source={source} data={data} />
             ) : (
@@ -231,7 +242,8 @@ export function KnowledgeSourcesPanel({
                 <Badge variant="secondary">{source.status}</Badge>
               </div>
             )
-          )}
+          )
+        })()}
       </div>
       {model.scope.host === 'local' ? (
         <div className="space-y-3 rounded-lg border border-border bg-card p-3.5 text-xs">

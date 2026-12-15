@@ -1,7 +1,7 @@
 import product from '../../../../../shared/app-lifecycle/identity/loupist-product.json'
 import { ShortcutKeyCombo } from '../../ui/ShortcutKeyCombo'
 import type { ShortcutKeyComboDetails } from '@/lib/keyboard/useShortcutLabel'
-import logo from '../../../../../../resources/logo.svg'
+import { LoupistAppIcon } from '@/components/icons/LoupistLogo'
 import { useTranslate } from '@/i18n/use-translate'
 
 export type LandingShortcutItem = {
@@ -17,13 +17,10 @@ export function LandingBrand(): React.JSX.Element {
   const t = useTranslate()
   return (
     <>
-      <div className="flex size-20 items-center justify-center rounded-2xl border border-border bg-card shadow-xs">
-        <img
-          src={logo}
-          alt={t('auto.components.Landing.520304a067', 'Loupist logo')}
-          className="size-12 invert dark:invert-0"
-        />
-      </div>
+      <LoupistAppIcon
+        alt={t('auto.components.Landing.520304a067', 'Loupist logo')}
+        className="size-20 shrink-0"
+      />
       <h1 className="text-4xl font-bold tracking-tight text-foreground">{product.name}</h1>
     </>
   )
@@ -39,11 +36,7 @@ export function LandingShortcutList({
       {shortcuts.map((shortcut) => (
         <div key={shortcut.id} className="grid grid-cols-[1fr_auto] items-center gap-3">
           <span className="text-sm text-muted-foreground">{shortcut.action}</span>
-          <ShortcutKeyCombo
-            keys={shortcut.shortcut.keys}
-            doubleTap={shortcut.shortcut.doubleTap}
-            separatorClassName="mx-0.5 text-[10px] text-muted-foreground"
-          />
+          <ShortcutKeyCombo keys={shortcut.shortcut.keys} doubleTap={shortcut.shortcut.doubleTap} />
         </div>
       ))}
     </div>

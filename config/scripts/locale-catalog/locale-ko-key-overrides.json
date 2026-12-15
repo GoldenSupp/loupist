@@ -3621,7 +3621,7 @@
     "ko": "사용량 개요 새로고침"
   },
   "auto.components.stats.share.card.utils.19f4b4dc75": {
-    "ko": "github.com/stablyai/orca"
+    "ko": "github.com/loupistai/loupist"
   },
   "auto.components.stats.share.card.utils.7080aeaebb": {
     "ko": "추론"
@@ -5533,5 +5533,209 @@
   },
   "auto.components.settings.BrowserTerminalLinkActionsSetting.descriptionV3": {
     "ko": "터미널 창과 채팅 기록에 출력된 파일 경로와 URL을 클릭할 때의 동작을 제어합니다."
+  },
+  "auto.components.stats.ShareUsageCard.0eb31e79ee": {
+    "ko": "Loupist"
+  },
+  "investment.data.failed": {
+    "ko": "작업공간 데이터를 불러오지 못했습니다. 새로고침 후 다시 시도하세요."
+  },
+  "investment.portfolioEmptyHint": {
+    "ko": "새 포트폴리오를 만들거나 대화로 보유 자산을 기록하거나 읽기 전용 CSV·MCP 소스를 연결하세요."
+  },
+  "investment.portfolioView.connectGuide": {
+    "ko": "대화, CSV 또는 읽기 전용 MCP 연결로 보유 자산을 가져올 수 있습니다."
+  },
+  "investment.processor.sectionHint": {
+    "ko": "World에 기업·관계·수치를 추출할 에이전트와 모델을 선택하세요."
+  },
+  "investment.processor.separate": {
+    "ko": "대화 모델은 대화에서 변경하세요. World는 여기에서 선택한 모델로 사실을 추출합니다."
+  },
+  "investment.processor.unprovisionedHint": {
+    "ko": "모델을 선택하기 전에 World에서 초기 설정을 완료하세요."
+  },
+  "investment.worldCanvas.emptyTitle": {
+    "ko": "World 지식 그래프 시작하기"
+  },
+  "landing.welcomeSubtitle": {
+    "ko": "에이전트와 리서치를 시작하거나 로컬 CSV 또는 폴더를 열어보세요."
+  },
+  "investment.lens.emptyWorldGuidance": {
+    "ko": "비교할 World 엔티티가 아직 없습니다. World에서 리서치를 시작하거나 자료를 가져오면 이곳에서 기업·지표를 나란히 비교할 수 있습니다."
+  },
+  "investment.lens.openWorld": {
+    "ko": "World로 이동"
+  },
+  "investment.sources.emptyExternalHint": {
+    "ko": "연결된 외부 폴더나 MCP 서버가 아직 없습니다. 필요할 때 Obsidian 볼트, 로컬 폴더 또는 MCP 소스를 읽기 전용으로 연결하세요."
+  },
+  "investment.sources.readOnlyBadge": {
+    "ko": "읽기 전용"
+  },
+  "investment.import.committedToast": {
+    "ko": "World에 데이터를 가져왔습니다."
+  },
+  "investment.import.reviewNeededToast": {
+    "ko": "일부 행은 World에 저장하기 전에 검토가 필요합니다."
+  },
+  "investment.tree.resize": {
+    "ko": "작업공간 목록 높이 조절"
+  },
+  "investment.worldCanvas.folderConnectedToast": {
+    "ko": "폴더를 읽기 전용으로 연결했습니다."
+  },
+  "investment.worldCanvas.importFailedToast": {
+    "ko": "이 파일을 World로 가져오지 못했습니다."
+  },
+  "investment.worldCanvas.emptySummary": {
+    "ko": "에이전트와 리서치하거나 자료를 넣으면 기업·공급망·수치가 World 그래프에 자동 축적되고 Lens에서 비교됩니다."
+  },
+  "investment.worldCanvas.starterAgentTitle": {
+    "ko": "에이전트와 리서치 시작"
+  },
+  "investment.worldCanvas.starterAgentDesc": {
+    "ko": "기업·공급망·공시를 대화하며 World에 자동 축적"
+  },
+  "investment.worldCanvas.starterFolderTitle": {
+    "ko": "Obsidian·로컬 폴더 연결"
+  },
+  "investment.worldCanvas.starterFolderDesc": {
+    "ko": "로컬 마크다운 노트를 읽기 전용으로 연결"
+  },
+  "investment.worldCanvas.starterImportTitle": {
+    "ko": "CSV·JSON 자료 가져오기"
+  },
+  "investment.worldCanvas.starterImportDesc": {
+    "ko": "재무표·데이터 파일을 World에 바로 적재"
+  },
+  "investment.worldCanvas.deleteFact": {
+    "ko": "사실 삭제"
+  },
+  "investment.worldCanvas.factRestored": {
+    "ko": "삭제한 사실을 World에 복원했습니다."
+  },
+  "investment.worldCanvas.factRestoreFailed": {
+    "ko": "삭제한 사실을 World에 복원하지 못했습니다."
+  },
+  "investment.worldCanvas.factDeleted": {
+    "ko": "World에서 사실을 삭제했습니다."
+  },
+  "investment.worldCanvas.factDeleteFailed": {
+    "ko": "World에서 사실을 삭제하지 못했습니다."
+  },
+  "investment.portfolioView.cashBadge": {
+    "ko": "현금"
+  },
+  "investment.portfolioView.renameAction": {
+    "ko": "이름 변경"
+  },
+  "investment.portfolioView.historyAction": {
+    "ko": "이력"
+  },
+  "investment.portfolioView.deleteAction": {
+    "ko": "삭제"
+  },
+  "investment.portfolioView.emptyBookHint": {
+    "ko": "이 포트폴리오에 아직 보유 종목이 없습니다."
+  },
+  "investment.portfolioView.createTitle": {
+    "ko": "새 포트폴리오 만들기"
+  },
+  "investment.portfolioView.createDesc": {
+    "ko": "포트폴리오 이름과 실전/모의 운용 모드를 선택하세요."
+  },
+  "investment.portfolioView.nameLabel": {
+    "ko": "포트폴리오 이름"
+  },
+  "investment.portfolioView.namePlaceholder": {
+    "ko": "예: 핵심 성장주"
+  },
+  "investment.portfolioView.modeLabel": {
+    "ko": "모드"
+  },
+  "investment.portfolioView.bookIdLabel": {
+    "ko": "식별 ID (선택)"
+  },
+  "investment.portfolioView.customIdToggle": {
+    "ko": "식별 ID 직접 지정"
+  },
+  "investment.portfolioView.createConfirm": {
+    "ko": "만들기"
+  },
+  "investment.portfolioView.renameTitle": {
+    "ko": "포트폴리오 이름 변경"
+  },
+  "investment.portfolioView.switcherLabel": {
+    "ko": "포트폴리오 목록"
+  },
+  "investment.portfolioView.allSummary": {
+    "ko": "전체 요약"
+  },
+  "investment.portfolioView.newPortfolio": {
+    "ko": "새 포트폴리오"
+  },
+  "investment.portfolioView.history.create": {
+    "ko": "생성"
+  },
+  "investment.portfolioView.history.rename": {
+    "ko": "이름 변경"
+  },
+  "investment.portfolioView.history.delete": {
+    "ko": "삭제"
+  },
+  "investment.portfolioView.history.undo": {
+    "ko": "되돌리기"
+  },
+  "investment.portfolioView.history.snapshot": {
+    "ko": "전체 스냅샷"
+  },
+  "investment.portfolioView.history.delta": {
+    "ko": "변경 반영"
+  },
+  "investment.portfolioView.history.legacy": {
+    "ko": "가져오기"
+  },
+  "investment.portfolioView.historyLoading": {
+    "ko": "커밋 이력을 불러오는 중…"
+  },
+  "investment.portfolioView.historyEmpty": {
+    "ko": "아직 기록된 변경 이력이 없습니다."
+  },
+  "investment.portfolioView.loadEarlierHistory": {
+    "ko": "이전 이력 더 보기"
+  },
+  "investment.portfolioView.kpi.booksAndPositions": {
+    "ko": "포트폴리오 · 보유 종목"
+  },
+  "investment.portfolioView.kpi.valuation": {
+    "ko": "총 평가금액"
+  },
+  "investment.portfolioView.kpi.unrealizedPnl": {
+    "ko": "평가 손익"
+  },
+  "investment.portfolioView.positionCount": {
+    "ko": "종목 {{count}}개"
+  },
+  "investment.portfolioView.historyLoadFailed": {
+    "ko": "커밋 이력을 불러오지 못했습니다."
+  },
+  "investment.portfolioView.createdToast": {
+    "ko": "포트폴리오 {{name}}을(를) 만들었습니다."
+  },
+  "investment.portfolioView.renamedToast": {
+    "ko": "포트폴리오 이름을 변경했습니다."
+  },
+  "investment.portfolioView.undoneToast": {
+    "ko": "이전 포트폴리오 상태로 되돌렸습니다."
+  },
+  "investment.portfolioView.deletedToast": {
+    "ko": "{{name}} 포트폴리오를 삭제했습니다."
+  },
+  "investment.portfolioView.bookIdPlaceholder": {
+    "ko": "core-equity"
+  },
+  "investment.portfolioView.history.revertedFrom": {
+    "ko": "← r{{revision}}"
   }
 }

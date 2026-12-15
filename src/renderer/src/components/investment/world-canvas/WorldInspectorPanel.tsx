@@ -9,14 +9,19 @@ import {
   X
 } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
-import type { WorldPage } from '../../../../../shared/loupist/world-query'
+import type { WorldHit, WorldPage } from '../../../../../shared/loupist/world-query'
 import { Badge } from '../../ui/badge'
 import { Button } from '../../ui/button'
 import type { InvestmentModel } from '../investment-context'
+import { useWorldFactActions, type LastDeletedWorldFact } from './use-world-fact-actions'
 import { authorityBadgeVariant, formatAuthorityLabel } from './world-authority'
 import type { WorldInspectorModel, WorldPeerCandidate } from './world-inspector-model'
 import { WorldAskAgentBox } from './WorldAskAgentBox'
-import { WorldInspectorWitness } from './WorldInspectorWitness'
+import {
+  WorldInspectorIdle,
+  WorldInspectorUndoBanner,
+  WorldInspectorWitness
+} from './WorldInspectorWitness'
 
 export type LensComparisonSeed = {
   subjectId: string
@@ -32,7 +37,8 @@ export function WorldInspectorPanel({
   onClearSelection,
   onDrillDownCommunity,
   onSelectContested,
-  onCompareInLens
+  onCompareInLens,
+  onRefresh
 }: {
   model: InvestmentModel
   page: WorldPage
@@ -42,70 +48,26 @@ export function WorldInspectorPanel({
   onDrillDownCommunity: (communityId: string, label: string) => void
   onSelectContested: () => void
   onCompareInLens: (seed: LensComparisonSeed) => void
+  onRefresh?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const factActions = useWorldFactActions({
+    workspace: model.scope.workspace,
+    host: model.scope.host,
+    onRefresh: () => onRefresh?.(),
+    t
+  })
 
   if (!viewModel) {
-    const contestedNodes = page.nodes.filter((node) => node.contestedCount > 0).length
-    const supernodeCount = page.nodes.filter((node) => node.kind === 'supernode').length
     return (
-      <aside
-        aria-label={t('investment.worldCanvas.inspectorTitle', 'Citation & authority inspector')}
-        className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3.5 text-xs"
-      >
-        <div className="space-y-1 border-b border-border pb-2.5">
-          <p className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
-            {t('investment.worldCanvas.inspectorShortTitle', 'Inspector')}
-          </p>
-          <p className="font-medium text-foreground">
-            {t(
-              'investment.worldCanvas.inspectorIdleHeading',
-              'Select a node or link to inspect sources'
-            )}
-          </p>
-          <p className="text-muted-foreground">
-            {supernodeCount > 0
-              ? t(
-                  'investment.worldCanvas.inspectorClusterHint',
-                  'Click any cluster to preview its summary, or press Enter / double-click to drill into members.'
-                )
-              : t(
-                  'investment.worldCanvas.inspectorEntityHint',
-                  'Click an entity or connection to verify authority tiers, conflicting witnesses, and citations.'
-                )}
-          </p>
-        </div>
-        <dl className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <dt className="text-muted-foreground">
-              {t('investment.worldCanvas.visibleCardsLabel', 'Visible nodes')}
-            </dt>
-            <dd className="font-mono font-medium text-foreground tabular-nums">
-              {page.nodes.length}
-            </dd>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <dt className="text-muted-foreground">
-              {t('investment.worldCanvas.visibleLinksLabel', 'Visible connections')}
-            </dt>
-            <dd className="font-mono font-medium text-foreground tabular-nums">
-              {page.edges.length}
-            </dd>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <dt className="text-muted-foreground">
-              {t('investment.worldCanvas.contestedItemsLabel', 'Contested items')}
-            </dt>
-            <dd className="font-mono font-medium text-foreground tabular-nums">{contestedNodes}</dd>
-          </div>
-        </dl>
-        {contestedNodes > 0 ? (
-          <Button type="button" size="xs" variant="outline" onClick={onSelectContested}>
-            <AlertTriangle className="size-3.5" />
-            {t('investment.worldCanvas.inspectFirstContested', 'Inspect contested item')}
-          </Button>
-        ) : null}
-      </aside>
+      <WorldInspectorIdle
+        page={page}
+        lastDeleted={factActions.lastDeleted}
+        restoring={factActions.restoring}
+        onUndo={() => void factActions.undoLastDelete()}
+        onDismissUndo={factActions.dismissUndo}
+        onSelectContested={onSelectContested}
+      />
     )
   }
 
@@ -115,6 +77,14 @@ export function WorldInspectorPanel({
       model={model}
       viewModel={viewModel}
       detailLoading={detailLoading}
+      lastDeleted={factActions.lastDeleted}
+      deletingId={factActions.deletingId}
+      restoring={factActions.restoring}
+      onDeleteFact={
+        model.scope.host === 'local' ? (hit) => void factActions.deleteFact(hit) : undefined
+      }
+      onUndoDelete={() => void factActions.undoLastDelete()}
+      onDismissUndo={factActions.dismissUndo}
       onClearSelection={onClearSelection}
       onDrillDownCommunity={onDrillDownCommunity}
       onCompareInLens={onCompareInLens}
@@ -126,6 +96,12 @@ function InspectorDetail({
   model,
   viewModel,
   detailLoading,
+  lastDeleted,
+  deletingId,
+  restoring,
+  onDeleteFact,
+  onUndoDelete,
+  onDismissUndo,
   onClearSelection,
   onDrillDownCommunity,
   onCompareInLens
@@ -133,6 +109,12 @@ function InspectorDetail({
   model: InvestmentModel
   viewModel: WorldInspectorModel
   detailLoading: boolean
+  lastDeleted: LastDeletedWorldFact | null
+  deletingId: string | null
+  restoring: boolean
+  onDeleteFact?: (hit: WorldHit) => void
+  onUndoDelete: () => void
+  onDismissUndo: () => void
   onClearSelection: () => void
   onDrillDownCommunity: (communityId: string, label: string) => void
   onCompareInLens: (seed: LensComparisonSeed) => void
@@ -158,6 +140,12 @@ function InspectorDetail({
       aria-label={t('investment.worldCanvas.inspectorTitle', 'Citation & authority inspector')}
       className="scrollbar-sleek flex max-h-[520px] flex-col gap-3 overflow-y-auto rounded-lg border border-border bg-card p-3.5 text-xs"
     >
+      <WorldInspectorUndoBanner
+        item={lastDeleted}
+        restoring={restoring}
+        onUndo={onUndoDelete}
+        onDismiss={onDismissUndo}
+      />
       <div className="space-y-1.5 border-b border-border pb-3">
         <div className="flex items-center justify-between gap-2">
           <Badge variant="outline">{kindLabel}</Badge>
@@ -317,13 +305,25 @@ function InspectorDetail({
               </div>
               <div className="space-y-1.5">
                 {group.witnesses.map((witness) => (
-                  <WorldInspectorWitness key={witness.revisionId} hit={witness} contested />
+                  <WorldInspectorWitness
+                    key={witness.revisionId}
+                    hit={witness}
+                    contested
+                    onDelete={onDeleteFact}
+                    deleting={deletingId === witness.revisionId}
+                  />
                 ))}
               </div>
             </div>
           ))}
           {viewModel.contestedStatements.map((hit) => (
-            <WorldInspectorWitness key={hit.revisionId} hit={hit} contested />
+            <WorldInspectorWitness
+              key={hit.revisionId}
+              hit={hit}
+              contested
+              onDelete={onDeleteFact}
+              deleting={deletingId === hit.revisionId}
+            />
           ))}
         </section>
       ) : null}
@@ -357,7 +357,12 @@ function InspectorDetail({
         ) : (
           <div className="space-y-1.5">
             {viewModel.evidenceHits.slice(0, 20).map((hit) => (
-              <WorldInspectorWitness key={hit.revisionId} hit={hit} />
+              <WorldInspectorWitness
+                key={hit.revisionId}
+                hit={hit}
+                onDelete={onDeleteFact}
+                deleting={deletingId === hit.revisionId}
+              />
             ))}
           </div>
         )}

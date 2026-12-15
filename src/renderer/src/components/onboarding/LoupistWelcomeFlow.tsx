@@ -1,8 +1,8 @@
 import { toast } from 'sonner'
 import product from '../../../../shared/app-lifecycle/identity/loupist-product.json'
-import logo from '../../../../../resources/logo.svg'
+import { LoupistAppIcon } from '@/components/icons/LoupistLogo'
 import { useCallback, useEffect, useState } from 'react'
-import { Check, FileSpreadsheet, LineChart, Moon, Sparkles, Sun, Monitor } from 'lucide-react'
+import { Check, FileSpreadsheet, Moon, Sparkles, Sun, Monitor } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import { applyDocumentTheme } from '@/app-shell/appearance/document-theme'
@@ -24,19 +24,17 @@ import { useOnboardingLanguageOffer } from './use-onboarding-language-offer'
 import { OnboardingLanguageLoading } from './OnboardingLanguageLoading'
 import {
   resolveInvestmentContextSnapshot,
-  setWorkspaceSampleEnabled,
   useInvestmentContext
 } from '../investment/investment-context'
 import { openWorkspaceObject } from '../investment/workspace-object-opener'
 import { defaultChartRef } from '../investment/workspace-object-ref'
-import { SAMPLE_SERIES_META } from '../investment/sample-research-data'
 import {
   selectFolderWorkspaces,
   selectWorktreesByRepo
 } from '@/store/workspaces/catalog/workspace-record-fields'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 
-type EntryMode = 'sample' | 'csv' | 'blank'
+type EntryMode = 'start' | 'csv'
 
 export function LoupistWelcomeFlow({
   onboarding,
@@ -112,26 +110,16 @@ export function LoupistWelcomeFlow({
         }
 
         const resolvedScope = scope ?? resolveInvestmentContextSnapshot(useAppStore.getState())
-        if (resolvedScope) {
-          setWorkspaceSampleEnabled(resolvedScope, mode === 'sample')
-          if (mode === 'sample' || mode === 'csv') {
-            openWorkspaceObject(
-              resolvedScope,
-              mode === 'sample'
-                ? {
-                    kind: 'chart',
-                    objectId: SAMPLE_SERIES_META.symbol,
-                    label: SAMPLE_SERIES_META.symbol,
-                    sampleId: SAMPLE_SERIES_META.revision
-                  }
-                : {
-                    ...defaultChartRef(t),
-                    revision: 'csv-pending'
-                  },
-              'focus',
-              { kind: 'user' }
-            )
-          }
+        if (resolvedScope && mode === 'csv') {
+          openWorkspaceObject(
+            resolvedScope,
+            {
+              ...defaultChartRef(t),
+              revision: 'csv-pending'
+            },
+            'focus',
+            { kind: 'user' }
+          )
         }
       } catch {
         toast.error(
@@ -147,7 +135,7 @@ export function LoupistWelcomeFlow({
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape' && !languagePickerOpen) {
         event.preventDefault()
-        void finishOnboarding('blank')
+        void finishOnboarding('start')
       }
     }
     addAppKeyListener('keydown', onKeyDown)
@@ -180,12 +168,7 @@ export function LoupistWelcomeFlow({
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 text-base font-semibold tracking-tight">
-              <img
-                src={logo}
-                alt=""
-                aria-hidden="true"
-                className="h-7 w-auto shrink-0 invert dark:invert-0"
-              />
+              <LoupistAppIcon className="size-7 shrink-0" alt="" aria-hidden="true" />
               <span>{product.name}</span>
             </div>
             <OnboardingLanguageSwitcher
@@ -303,12 +286,12 @@ export function LoupistWelcomeFlow({
             <Button
               type="button"
               size="default"
-              data-entry-choice="sample"
+              data-entry-choice="start"
               disabled={busyMode !== null}
-              onClick={() => void finishOnboarding('sample')}
+              onClick={() => void finishOnboarding('start')}
             >
-              <LineChart className="size-4" />
-              {t('onboarding.welcome.exploreSample', 'Explore sample')}
+              <Sparkles className="size-4" />
+              {t('onboarding.welcome.startBlank', 'Start blank')}
             </Button>
             <Button
               type="button"
@@ -320,17 +303,6 @@ export function LoupistWelcomeFlow({
             >
               <FileSpreadsheet className="size-4" />
               {t('onboarding.welcome.openCsv', 'Open CSV')}
-            </Button>
-            <Button
-              type="button"
-              size="default"
-              variant="ghost"
-              data-entry-choice="blank"
-              disabled={busyMode !== null}
-              onClick={() => void finishOnboarding('blank')}
-            >
-              <Sparkles className="size-4" />
-              {t('onboarding.welcome.startBlank', 'Start blank')}
             </Button>
           </div>
         </section>

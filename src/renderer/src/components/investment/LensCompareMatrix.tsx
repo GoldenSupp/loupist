@@ -23,6 +23,7 @@ type Props = {
   workspace: string
   seed: LensComparisonSeed | null
   onClose: () => void
+  onOpenWorld?: () => void
   submit?: (request: LensRequest) => void
   busy: boolean
 }
@@ -40,7 +41,7 @@ function metricName(metric: string, locale: string) {
   return metricNames.get(code)?.[Math.max(0, languages.indexOf(language))] ?? metric
 }
 
-export function LensCompareMatrix({ workspace, seed, onClose, submit, busy }: Props) {
+export function LensCompareMatrix({ workspace, seed, onClose, onOpenWorld, submit, busy }: Props) {
   const t = useTranslate()
   const locale = useIntlLocale()
   const api = window.api?.loupist
@@ -192,115 +193,141 @@ export function LensCompareMatrix({ workspace, seed, onClose, submit, busy }: Pr
           </Button>
         )}
       </header>
-      <div className="flex flex-wrap gap-1.5">
-        {peers.map((p) => {
-          const active = ids.includes(p.id)
-          return (
-            <Button
-              key={p.id}
-              size="xs"
-              variant={active ? 'secondary' : 'outline'}
-              aria-pressed={active}
-              disabled={active ? p.id === seed?.subjectId || ids.length === 1 : ids.length === 8}
-              onClick={() => {
-                setPicked((previous) => {
-                  const next = previous ?? ids
-                  return next.includes(p.id)
-                    ? next.filter((id) => id !== p.id)
-                    : [...next, p.id].slice(0, 8)
-                })
-                setSelected('')
-              }}
-            >
-              {p.label}
+      {peers.length === 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-dashed border-border bg-background/60 p-3">
+          <p className="min-w-0 flex-1 text-muted-foreground">
+            {t(
+              'investment.lens.emptyWorldGuidance',
+              'No World entities to compare yet. Add research or import figures in World to compare peers side by side here.'
+            )}
+          </p>
+          {onOpenWorld ? (
+            <Button type="button" size="xs" variant="outline" onClick={onOpenWorld}>
+              {t('investment.lens.openWorld', 'Open World')}
             </Button>
-          )
-        })}
-      </div>
-      {ids.length < 2 ? (
+          ) : null}
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-1.5">
+          {peers.map((p) => {
+            const active = ids.includes(p.id)
+            return (
+              <Button
+                key={p.id}
+                size="xs"
+                variant={active ? 'secondary' : 'outline'}
+                aria-pressed={active}
+                disabled={active ? p.id === seed?.subjectId || ids.length === 1 : ids.length === 8}
+                onClick={() => {
+                  setPicked((previous) => {
+                    const next = previous ?? ids
+                    return next.includes(p.id)
+                      ? next.filter((id) => id !== p.id)
+                      : [...next, p.id].slice(0, 8)
+                  })
+                  setSelected('')
+                }}
+              >
+                {p.label}
+              </Button>
+            )
+          })}
+        </div>
+      )}
+      {peers.length > 0 && ids.length < 2 ? (
         <p className="text-muted-foreground">
           {t('investment.lens.choose', 'Select 2–8 peers or open a comparison from World.')}
         </p>
-      ) : result?.key === queryKey && result.failed ? (
-        <p role="alert">
-          {t('investment.worldCanvas.comparisonFailed', 'Could not compare these entities.')}
-        </p>
-      ) : !rows ? (
-        <p className="text-muted-foreground">
-          {t('investment.worldCanvas.loadingComparison', 'Comparing aligned metrics…')}
-        </p>
-      ) : !rows.length ? (
-        <p className="text-muted-foreground">
-          {t(
-            'investment.lens.noMatch',
-            'No compatible figures for these peers. Check the period, scope, basis, class, unit and currency.'
-          )}
-        </p>
-      ) : (
-        <div className="scrollbar-sleek max-h-80 overflow-auto rounded-md border border-border">
-          <table className="w-full text-left text-xs">
-            <thead className="sticky top-0 z-10 bg-muted text-muted-foreground">
-              <tr>
-                <th className="sticky left-0 z-10 min-w-48 bg-muted px-3 py-2 font-medium">
-                  {t('investment.worldCanvas.metricCol', 'Metric')}
-                </th>
-                {ids.map((id) => (
-                  <th key={id} className="min-w-40 px-3 py-2 font-medium">
-                    {peers.find((p) => p.id === id)?.label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            {[false, true].map((adjusted) => {
-              const group = rows.filter((row) => row.adjusted === adjusted)
-              if (!group.length) {
-                return null
-              }
-              return (
-                <tbody key={String(adjusted)} className="divide-y divide-border">
+      ) : null}
+      {ids.length >= 2 && (
+        <>
+          {result?.key === queryKey && result.failed ? (
+            <p role="alert">
+              {t('investment.worldCanvas.comparisonFailed', 'Could not compare these entities.')}
+            </p>
+          ) : !rows ? (
+            <p className="text-muted-foreground">
+              {t('investment.worldCanvas.loadingComparison', 'Comparing aligned metrics…')}
+            </p>
+          ) : !rows.length ? (
+            <p className="text-muted-foreground">
+              {t(
+                'investment.lens.noMatch',
+                'No compatible figures for these peers. Check the period, scope, basis, class, unit and currency.'
+              )}
+            </p>
+          ) : (
+            <div className="scrollbar-sleek max-h-80 overflow-auto rounded-md border border-border">
+              <table className="w-full text-left text-xs">
+                <thead className="sticky top-0 z-10 bg-muted text-muted-foreground">
                   <tr>
-                    <th
-                      colSpan={ids.length + 1}
-                      className="bg-muted/50 px-3 py-1.5 text-2xs font-medium"
-                    >
-                      <span className="sticky left-3">
-                        {adjusted
-                          ? t('investment.lens.adjusted', 'Non-GAAP / Adjusted')
-                          : t('investment.lens.reported', 'Reported figures')}
-                      </span>
+                    <th className="sticky left-0 z-10 min-w-48 bg-muted px-3 py-2 font-medium">
+                      {t('investment.worldCanvas.metricCol', 'Metric')}
                     </th>
+                    {ids.map((id) => (
+                      <th key={id} className="min-w-40 px-3 py-2 font-medium">
+                        {peers.find((p) => p.id === id)?.label}
+                      </th>
+                    ))}
                   </tr>
-                  {group.map(({ key, first, cells }) => {
-                    const m = first.observation.measurement
-                    return (
-                      <tr key={key}>
+                </thead>
+                {[false, true].map((adjusted) => {
+                  const group = rows.filter((row) => row.adjusted === adjusted)
+                  if (!group.length) {
+                    return null
+                  }
+                  return (
+                    <tbody key={String(adjusted)} className="divide-y divide-border">
+                      <tr>
                         <th
-                          scope="row"
-                          className="sticky left-0 max-w-64 space-y-0.5 bg-card px-3 py-2 font-medium break-words"
+                          colSpan={ids.length + 1}
+                          className="bg-muted/50 px-3 py-1.5 text-2xs font-medium"
                         >
-                          {metricName(m.metric, locale)}
-                          <div className="text-2xs font-normal text-muted-foreground">
-                            {formatObservationPeriod(m.startUs, m.endUs)}
-                          </div>
-                          <div className="text-2xs font-normal text-muted-foreground">
-                            {[m.measurementScope, m.basis, first.citation.cell?.shareClass, m.unit]
-                              .filter(Boolean)
-                              .join(' · ')}
-                          </div>
+                          <span className="sticky left-3">
+                            {adjusted
+                              ? t('investment.lens.adjusted', 'Non-GAAP / Adjusted')
+                              : t('investment.lens.reported', 'Reported figures')}
+                          </span>
                         </th>
-                        {cells.map((cell, index) => (
-                          <td key={ids[index]} className="px-2 py-1">
-                            {cellButton(cell)}
-                          </td>
-                        ))}
                       </tr>
-                    )
-                  })}
-                </tbody>
-              )
-            })}
-          </table>
-        </div>
+                      {group.map(({ key, first, cells }) => {
+                        const m = first.observation.measurement
+                        return (
+                          <tr key={key}>
+                            <th
+                              scope="row"
+                              className="sticky left-0 max-w-64 space-y-0.5 bg-card px-3 py-2 font-medium break-words"
+                            >
+                              {metricName(m.metric, locale)}
+                              <div className="text-2xs font-normal text-muted-foreground">
+                                {formatObservationPeriod(m.startUs, m.endUs)}
+                              </div>
+                              <div className="text-2xs font-normal text-muted-foreground">
+                                {[
+                                  m.measurementScope,
+                                  m.basis,
+                                  first.citation.cell?.shareClass,
+                                  m.unit
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </div>
+                            </th>
+                            {cells.map((cell, index) => (
+                              <td key={ids[index]} className="px-2 py-1">
+                                {cellButton(cell)}
+                              </td>
+                            ))}
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  )
+                })}
+              </table>
+            </div>
+          )}
+        </>
       )}
       {focus && witnesses && (
         <div className="space-y-2">

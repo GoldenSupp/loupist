@@ -2,7 +2,7 @@ import product from '../../../../shared/app-lifecycle/identity/loupist-product.j
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, MoreHorizontal } from 'lucide-react'
 import { SidebarToggleIcon } from '@/components/icons/SidebarToggleIcon'
-import logo from '../../../../../resources/logo.svg'
+import { LoupistMark } from '@/components/icons/LoupistLogo'
 import { useTranslate } from '@/i18n/use-translate'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { keepPaneFocusPressProps } from '@/lib/overlay-interaction/focus-keeping-press'
@@ -151,7 +151,10 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
           <>
             {/* Clears native buttons the desktop layout puts on the left (e.g. GNOME "close:"). */}
             <div className="window-controls-leading-spacer" aria-hidden />
-            <img src={logo} alt="" aria-hidden className="titlebar-logo" />
+            <LoupistMark
+              className="ml-2.5 mr-1 size-4 shrink-0 text-foreground/75"
+              aria-hidden="true"
+            />
             <Tooltip>
               <TooltipTrigger asChild>
                 <button
