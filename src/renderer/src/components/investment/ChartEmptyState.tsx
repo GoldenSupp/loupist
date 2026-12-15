@@ -4,7 +4,7 @@ import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { Button } from '../ui/button'
 import type { InvestmentModel } from './investment-context'
 import { useProjectWatch } from './use-project-watch'
-import { resolveWatchDisplay } from './watch-display'
+import { resolveWatchDisplay, watchListingLabel } from './watch-display'
 
 export function ChartEmptyState({
   model,
@@ -32,7 +32,7 @@ export function ChartEmptyState({
   return (
     <div
       data-chart-empty-state="true"
-      className="flex min-h-0 flex-1 flex-col items-center justify-center gap-5 p-6 text-center"
+      className="scrollbar-sleek flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center-safe gap-5 overflow-y-auto p-6 text-center"
     >
       <input
         ref={fileInputRef}
@@ -47,7 +47,7 @@ export function ChartEmptyState({
           }
         }}
       />
-      <div className="flex max-w-md flex-col items-center gap-3">
+      <div className="flex w-full max-w-md shrink-0 flex-col items-center gap-3">
         <div className="flex size-11 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground shadow-xs">
           <LineChart className="size-5" />
         </div>
@@ -55,7 +55,7 @@ export function ChartEmptyState({
           <h2 className="text-sm font-medium text-foreground">
             {openCsvOnMount
               ? t('investment.chart.openCsvTitle', 'Open a local price CSV')
-              : t('investment.chart.emptyTitle', 'No chart open')}
+              : t('investment.chart.emptyTitle', 'Open a chart')}
           </h2>
           <p className="text-xs leading-relaxed text-muted-foreground">
             {t(
@@ -67,12 +67,12 @@ export function ChartEmptyState({
       </div>
 
       {error ? (
-        <p role="alert" className="max-w-md text-xs text-destructive">
+        <p role="alert" className="w-full max-w-md shrink-0 text-xs wrap-anywhere text-destructive">
           {error}
         </p>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-center gap-2">
+      <div className="flex w-full shrink-0 flex-wrap items-center justify-center gap-2">
         <Button type="button" size="sm" onClick={() => fileInputRef.current?.click()}>
           <FileSpreadsheet className="size-3.5" />
           {t('investment.chart.openCsv', 'Open CSV')}
@@ -95,27 +95,23 @@ export function ChartEmptyState({
       </div>
 
       {watchedCharts.length > 0 ? (
-        <div className="flex max-w-md flex-wrap items-center justify-center gap-1.5">
+        <div className="flex w-full max-w-md shrink-0 flex-wrap items-center justify-center gap-1.5">
           {watchedCharts.map((display) => (
             <Button
               key={display.chartSymbol}
               type="button"
               size="xs"
-              className="max-w-full"
+              className="min-w-0 max-w-full"
               variant="secondary"
               onClick={() =>
                 model.openObject({
                   kind: 'chart',
                   objectId: display.chartSymbol,
-                  label: display.primaryName
+                  label: watchListingLabel(display)
                 })
               }
             >
-              <span className="truncate">
-                {[display.primaryName, display.ticker, display.exchange, display.currency]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </span>
+              <span className="truncate">{watchListingLabel(display)}</span>
             </Button>
           ))}
         </div>

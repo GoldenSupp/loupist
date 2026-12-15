@@ -9,7 +9,6 @@ import { Button } from '../ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip'
 import type { InvestmentModel } from './investment-context'
-import { resolveWatchDisplay } from './watch-display'
 import { ChatDraft, SessionChoices } from './SessionChoices'
 
 export type Choice = { candidate: CatalogAsset; stale?: boolean; token?: string }
@@ -21,19 +20,6 @@ function loadAssetCatalog() {
 export async function searchLocalWatchCatalog(query: string): Promise<Choice[]> {
   const catalog = await loadAssetCatalog()
   return catalog.searchAssetCatalog(query, 12).map((candidate) => ({ candidate }))
-}
-
-export function buildCatalogQuoteText(
-  candidate: CatalogAsset,
-  locale: string,
-  primaryLabel?: string
-): string {
-  const display = resolveWatchDisplay({ name: '', market: '', currency: '', candidate }, locale)
-  const title = primaryLabel || display.primaryName
-  const meta = [display.ticker, display.exchange, candidate.securityType]
-    .filter(Boolean)
-    .join(' · ')
-  return [title, meta, candidate.figi].filter(Boolean).join('\n')
 }
 
 export function WatchCitationPopover({

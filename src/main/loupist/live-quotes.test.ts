@@ -7,7 +7,7 @@ import { LiveQuotes } from './live-quotes'
 it('isolates same-symbol quotes by listing and workspace when the feed has no market or currency', () => {
   const entries: WatchEntry[] = [
     { id: 'a', status: 'manual', asset: { name: 'XYZ', market: 'M1', currency: 'USD' } },
-    { id: 'b', status: 'manual', asset: { name: 'XYZ', market: 'M2', currency: 'KRW' } }
+    { id: 'b', status: 'manual', asset: { name: 'XYZ', market: 'M2', currency: 'GBp' } }
   ]
   const charts = new ChartStore(':memory:')
   const prices = new LiveQuotes(() => {})
@@ -31,9 +31,9 @@ it('isolates same-symbol quotes by listing and workspace when the feed has no ma
   try {
     tick('XYZ', 7)
     expect(prices.snapshot('one', entries).quotes).toEqual({})
-    tick('watch:b', 23)
+    tick('watch:b', 450)
     expect(prices.snapshot('one', entries).quotes).toEqual({
-      b: { source: 'chart', observedMs: 1000, price: 23, currency: 'KRW' }
+      b: { source: 'chart', observedMs: 1000, price: 450, currency: 'GBp' }
     })
     expect(prices.snapshot('two', entries).quotes).toEqual({})
   } finally {
@@ -42,55 +42,66 @@ it('isolates same-symbol quotes by listing and workspace when the feed has no ma
   }
 })
 
-it('does not let portfolio row order choose a denomination for an unqualified watch', () => {
-  const prices = new LiveQuotes(() => {})
-  const holding = (market: string, currency: string, price: number) => ({
-    positionId: market,
-    name: 'XYZ',
-    market,
-    currency,
-    unit: 'shares',
-    quantity: { value: '1', scale: 0 },
-    quote: { price }
+function publish(
+  prices: LiveQuotes,
+  book: string,
+  holdings: {
+    price: number
+    currency: string | null
+    market?: string
+    assetId?: string
+    unit?: string
+  }[],
+  observedUs = 1000000
+) {
+  const request = PortfolioParams.parse({
+    selector: 'id:one',
+    requestId: book,
+    action: 'stream',
+    frame: {
+      schema: 'portfolio.v1',
+      book,
+      stream: 'api',
+      seq: 1,
+      baseRevision: 0,
+      observedUs,
+      kind: 'snapshot',
+      complete: true,
+      holdings: holdings.map(({ price, unit, ...listing }, i) => ({
+        positionId: String(i),
+        name: 'XYZ',
+        ...listing,
+        unit: unit ?? 'shares',
+        quantity: { value: '1', scale: 0 },
+        quote: { price }
+      }))
+    }
   })
-  const holdings = [holding('M1', 'USD', 7), holding('M2', 'KRW', 23)]
-  const entry: WatchEntry = {
-    id: 'a',
-    status: 'manual',
-    asset: { name: 'XYZ', market: '', currency: '' }
-  }
+  prices.portfolio(request, {
+    objectRef: book,
+    mode: 'live',
+    requestId: book,
+    status: 'committed',
+    revision: 1,
+    cursor: 1
+  })
+}
+
+function watch(id: string, market = '', currency = ''): WatchEntry {
+  return { id, status: 'manual', asset: { name: 'XYZ', market, currency } }
+}
+
+it('keeps bare asset IDs in the same conflict pool as ticker matches in either row order', () => {
+  const prices = new LiveQuotes(() => {})
+  const holdings = [
+    { market: 'M1', currency: 'USD', price: 7 },
+    { market: 'M2', currency: 'KRW', price: 23, assetId: 'XYZ' }
+  ]
   try {
     for (const rows of [holdings, holdings.toReversed()]) {
-      const req = PortfolioParams.parse({
-        selector: 'id:one',
-        requestId: 'sync',
-        action: 'stream',
-        frame: {
-          schema: 'portfolio.v1',
-          book: 'first',
-          stream: 'api',
-          seq: 1,
-          baseRevision: 0,
-          observedUs: 1000000,
-          kind: 'snapshot',
-          complete: true,
-          holdings: rows
-        }
-      })
-      prices.portfolio(req, {
-        objectRef: 'first',
-        mode: 'live',
-        requestId: 'sync',
-        status: 'committed',
-        revision: 1,
-        cursor: 1
-      })
-      expect(prices.snapshot('one', [entry]).quotes).toEqual({})
-      expect(
-        prices.snapshot('one', [
-          { ...entry, asset: { ...entry.asset, market: 'M2', currency: 'KRW' } }
-        ]).quotes.a?.price
-      ).toBe(23)
+      publish(prices, 'first', rows)
+      expect(prices.snapshot('one', [watch('a')]).quotes).toEqual({})
+      expect(prices.snapshot('one', [watch('a', 'M2', 'KRW')]).quotes.a?.price).toBe(23)
     }
   } finally {
     prices.clear()
@@ -99,56 +110,47 @@ it('does not let portfolio row order choose a denomination for an unqualified wa
 
 it('resolves live prices by listing before comparing timestamps across books', () => {
   const prices = new LiveQuotes(() => {})
-  const entry: WatchEntry = {
-    id: 'a',
-    status: 'manual',
-    asset: { name: 'XYZ', market: 'LN', currency: '' }
-  }
-  function publish(book: string, assetId: string | undefined, currency: string, price: number) {
-    const request = PortfolioParams.parse({
-      selector: 'id:one',
-      requestId: book,
-      action: 'stream',
-      frame: {
-        schema: 'portfolio.v1',
-        book,
-        stream: 'api',
-        seq: 1,
-        baseRevision: 0,
-        observedUs: book === 'fallback' ? 2000000 : 1000000,
-        kind: 'snapshot',
-        complete: true,
-        holdings: [
-          {
-            positionId: 'position',
-            assetId,
-            name: 'XYZ',
-            market: 'LN',
-            currency,
-            unit: 'shares',
-            quantity: { value: '1', scale: 0 },
-            quote: { price }
-          }
-        ]
-      }
-    })
-    prices.portfolio(request, {
-      objectRef: book,
-      mode: 'live',
-      requestId: book,
-      status: 'committed',
-      revision: 1,
-      cursor: 1
-    })
-  }
+  const entry = watch('a', 'LN')
   try {
-    publish('exact', 'watch:a', 'GBP', 1.2)
-    publish('fallback', undefined, 'GBX', 120)
+    publish(prices, 'exact', [{ assetId: 'watch:a', market: 'LN', currency: 'GBP', price: 1.2 }])
+    publish(prices, 'fallback', [{ market: 'LN', currency: 'GBX', price: 120 }], 2000000)
     expect(prices.snapshot('one', [entry]).quotes.a).toMatchObject({ currency: 'GBP', price: 1.2 })
-    publish('conflict', 'watch:a', 'GBX', 120)
+    publish(prices, 'conflict', [{ assetId: 'watch:a', market: 'LN', currency: 'GBX', price: 120 }])
     expect(prices.snapshot('one', [entry]).quotes).toEqual({})
     const alias = { ...entry, asset: { ...entry.asset, name: 'watch:a' }, id: 'b' }
     expect(prices.snapshot('one', [alias]).quotes).toEqual({})
+  } finally {
+    prices.clear()
+  }
+})
+
+it('never borrows the watch currency for a holding that omitted its denomination', () => {
+  const prices = new LiveQuotes(() => {})
+  const listing = { assetId: 'watch:a', market: 'LN' }
+  try {
+    publish(prices, 'unknown', [{ ...listing, currency: null, price: 450 }], 2000000)
+    const qualified = watch('a', 'LN', 'GBP')
+    expect(prices.snapshot('one', [qualified]).quotes).toEqual({})
+    publish(prices, 'known', [{ ...listing, currency: 'GBP', price: 4.5 }])
+    expect(prices.snapshot('one', [qualified]).quotes.a).toMatchObject({
+      price: 4.5,
+      currency: 'GBP'
+    })
+    expect(prices.snapshot('one', [watch('a', 'LN')]).quotes).toEqual({})
+  } finally {
+    prices.clear()
+  }
+})
+
+it('does not allocate the leftover denomination to a less specific watch on the same market', () => {
+  const prices = new LiveQuotes(() => {})
+  try {
+    publish(prices, 'first', [{ market: 'LN', currency: 'GBP', price: 4.5 }])
+    publish(prices, 'other', [{ market: 'LN', currency: 'GBX', price: 450 }], 2000000)
+    const rows = [watch('a', 'LN'), watch('b', 'LN', 'GBP')]
+    expect(prices.snapshot('one', rows).quotes).toEqual({
+      b: { source: 'portfolio', price: 4.5, observedMs: 1000, currency: 'GBP' }
+    })
   } finally {
     prices.clear()
   }

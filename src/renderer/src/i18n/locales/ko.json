@@ -80,7 +80,7 @@
     },
     "knowledge": "지식",
     "chart": {
-      "emptyTitle": "열린 차트가 없습니다",
+      "emptyTitle": "차트 열기",
       "openCsvTitle": "로컬 가격 CSV 열기",
       "emptyDescription": "로컬 CSV 가격 파일을 불러오거나 관심 종목에서 종목을 선택해 차트를 열어보세요.",
       "openFailed": "리서치 워크스페이스를 열 수 없습니다. 다시 시도해 주세요.",

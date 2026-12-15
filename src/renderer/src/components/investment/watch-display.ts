@@ -148,6 +148,12 @@ export function resolveWatchDisplay(
   }
 }
 
+export function watchListingLabel({ primaryName, ticker, exchange, currency }: WatchDisplay) {
+  return [primaryName, ticker !== primaryName ? ticker : '', exchange, currency]
+    .filter(Boolean)
+    .join(' · ')
+}
+
 export function lookupChartCatalogMeta(
   symbol: string,
   _locale: string

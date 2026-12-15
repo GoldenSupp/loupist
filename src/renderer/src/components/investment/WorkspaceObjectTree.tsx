@@ -7,7 +7,7 @@ import { Button } from '../ui/button'
 import { useInvestment, type Context } from './investment-context'
 import { viewLabels } from './investment-labels'
 import { useSidebarTreePrefs } from './investment-view-prefs'
-import { resolveWatchDisplay } from './watch-display'
+import { resolveWatchDisplay, watchListingLabel } from './watch-display'
 import { formatWatchQuote } from './watch-quote-format'
 import {
   isEmptyChartObjectId,
@@ -219,14 +219,7 @@ export function WorkspaceObjectTree({
       if (!display.chartSymbol) {
         continue
       }
-      const itemLabel = [
-        display.primaryName,
-        display.ticker !== display.primaryName ? display.ticker : '',
-        display.exchange,
-        display.currency
-      ]
-        .filter(Boolean)
-        .join(' · ')
+      const itemLabel = watchListingLabel(display)
       const formattedQuote = formatWatchQuote(watchQuotesById?.get(entry.id), locale)
       const liveDelta: WorkspaceTreeChartDelta | undefined =
         formattedQuote?.deltaText && formattedQuote.direction

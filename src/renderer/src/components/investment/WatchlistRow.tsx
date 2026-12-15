@@ -5,10 +5,10 @@ import { cn } from '@/lib/class-names'
 import type { WatchEntry } from '../../../../shared/desktop-assets'
 import { Button } from '../ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip'
-import { buildCatalogQuoteText, WatchCitationPopover } from './CatalogReference'
+import { WatchCitationPopover } from './CatalogReference'
 import type { InvestmentModel } from './investment-context'
 import type { WatchlistViewPrefs } from './investment-view-prefs'
-import { resolveWatchDisplay } from './watch-display'
+import { resolveWatchDisplay, watchListingLabel } from './watch-display'
 import { WatchQuoteValue } from './WatchQuoteValue'
 
 export type WatchListItem = Omit<WatchEntry, 'status'> & { status?: WatchEntry['status'] }
@@ -45,21 +45,22 @@ export function WatchlistRow({
   const display = resolveWatchDisplay(entry.asset, locale, entry.id)
 
   const metaParts = [
-    prefs.showTicker ? display.ticker : '',
+    prefs.showTicker && display.ticker !== display.primaryName ? display.ticker : '',
     prefs.showExchange ? display.exchange : '',
     prefs.showCurrency && entry.quote?.currency !== display.currency ? display.currency : ''
   ].filter(Boolean)
 
-  const quoteText = entry.asset.candidate
-    ? buildCatalogQuoteText(entry.asset.candidate, locale, display.primaryName)
-    : [display.primaryName, ...metaParts].filter(Boolean).join(' · ')
+  const listing = watchListingLabel(display)
+  const quoteText = [listing, entry.asset.candidate?.securityType, display.figi]
+    .filter(Boolean)
+    .join('\n')
 
   const openChart = (): void => {
     model.openObject(
       {
         kind: 'chart',
         objectId: display.chartSymbol,
-        label: display.primaryName
+        label: listing
       },
       'open-beside',
       { kind: 'user' }
@@ -88,6 +89,7 @@ export function WatchlistRow({
       <button
         type="button"
         onClick={openChart}
+        aria-label={[listing, unavailableStatus].filter(Boolean).join(' · ')}
         className="flex min-w-0 flex-1 items-center gap-2.5 text-left outline-none focus-visible:ring-1 focus-visible:ring-ring"
       >
         <div className="min-w-0 flex-1">

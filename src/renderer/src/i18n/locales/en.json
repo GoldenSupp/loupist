@@ -145,7 +145,7 @@
       "stale": "Check settings and access. Refresh the status or reopen records before retrying."
     },
     "chart": {
-      "emptyTitle": "No chart open",
+      "emptyTitle": "Open a chart",
       "openCsvTitle": "Open a local price CSV",
       "emptyDescription": "Import a local CSV price file or open a tracked symbol from your Watchlist.",
       "openFailed": "Could not open the research workspace. Try again.",

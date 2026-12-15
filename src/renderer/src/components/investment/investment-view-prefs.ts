@@ -50,7 +50,7 @@ export const CHART_PRESETS_KEY = 'loupist:prefs:chart-presets:v1'
 export const DEFAULT_WATCHLIST_PREFS: WatchlistViewPrefs = {
   showTicker: true,
   showExchange: true,
-  showCurrency: false,
+  showCurrency: true,
   showFigi: false,
   showNotes: false,
   density: 'comfortable',
