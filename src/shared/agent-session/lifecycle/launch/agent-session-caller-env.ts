@@ -10,6 +10,9 @@ import {
 
 export const ORCA_AGENT_SESSION_ID_ENV = 'ORCA_AGENT_SESSION_ID'
 
+/** Per-launch host credential proving a CLI call originated in this chat's child process. */
+export const ORCA_AGENT_SESSION_CALLER_TOKEN_ENV = 'ORCA_AGENT_SESSION_CALLER_TOKEN'
+
 /** The reservation token distinguishes its live child from a process that reused the PID. */
 export const ORCA_AGENT_SESSION_SPAWN_TOKEN_ENV = 'ORCA_AGENT_SESSION_SPAWN_TOKEN'
 
@@ -79,10 +82,18 @@ export const SHARED_TOOL_PROCESS_CLI_ENV: readonly string[] = [
 /** What names the calling chat or bot: a process other chats share must never carry one chat's. */
 export const CALLER_IDENTITY_ENV: readonly string[] = [
   ORCA_AGENT_SESSION_ID_ENV,
+  ORCA_AGENT_SESSION_CALLER_TOKEN_ENV,
   'ORCA_TERMINAL_HANDLE',
   BOT_TOOLS_TOKEN_ENV,
   MCP_TOKEN_ENV
 ]
+
+export function readInjectedAgentSessionCallerToken(
+  env: Readonly<Record<string, string | undefined>> = process.env
+): string | undefined {
+  const value = env[ORCA_AGENT_SESSION_CALLER_TOKEN_ENV]?.trim()
+  return value && value.length <= 4_096 ? value : undefined
+}
 
 export function readInjectedBotToken(
   env: Readonly<Record<string, string | undefined>> = process.env

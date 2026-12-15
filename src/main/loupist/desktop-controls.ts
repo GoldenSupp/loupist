@@ -1,6 +1,7 @@
 import { importWorld } from '../aie/world/publisher'
 import type { desktopReader } from './workspace-access'
 import type { StructuredInput } from '../../shared/loupist/import'
+import { isOrcaSessionId } from '../../shared/agent-session/identity/orca-session-address'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { dialog } from 'electron'
 import type { KnowledgeRequest, PortfolioRequest } from '../../shared/rpc-contract/loupist-params'
@@ -38,27 +39,32 @@ export function focused() {
 
 export type ControlInput = z.infer<typeof control>
 
-export const chatKnowledgeControl = lazyZodSchema(() =>
-  z.discriminatedUnion('action', [
+export const chatKnowledgeControl = lazyZodSchema(() => {
+  const sessionId = z
+    .string()
+    .min(1)
+    .max(256)
+    .refine((value) => isOrcaSessionId(value), 'invalid_session_id')
+  return z.discriminatedUnion('action', [
     z.strictObject({
       selector: z.string().min(1).max(4096),
       action: z.literal('get'),
-      sessionId: z.string().min(1).max(256).optional()
+      sessionId: sessionId.optional()
     }),
     z.strictObject({
       selector: z.string().min(1).max(4096),
       action: z.literal('setWorkspaceDefault'),
       enabled: z.boolean(),
-      sessionId: z.string().min(1).max(256).optional()
+      sessionId: sessionId.optional()
     }),
     z.strictObject({
       selector: z.string().min(1).max(4096),
       action: z.literal('setSessionOverride'),
-      sessionId: z.string().min(1).max(256),
+      sessionId,
       enabled: z.boolean().nullable()
     })
   ])
-)
+})
 
 export const notify = (notice: Notice) => {
   const sender = getTrustedUIRendererWebContents()

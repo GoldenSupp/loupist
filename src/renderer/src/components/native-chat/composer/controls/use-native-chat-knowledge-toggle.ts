@@ -88,14 +88,15 @@ export function useNativeChatKnowledgeToggle(
       return
     }
     const nextEnabled = !state.effective
+    const nextOverride = nextEnabled === state.workspaceDefault ? null : nextEnabled
     const previous = state
     setBusy(true)
-    setState({ ...state, sessionOverride: nextEnabled, effective: nextEnabled })
+    setState({ ...state, sessionOverride: nextOverride, effective: nextEnabled })
     void update({
       selector: `id:${worktreeId}`,
       action: 'setSessionOverride',
       sessionId,
-      enabled: nextEnabled
+      enabled: nextOverride
     })
       .then((next) => {
         setState(next)

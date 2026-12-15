@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto'
-import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { declaredSkillMetadata } from '../../../shared/skills/discovery/skill-metadata'
 import type {
@@ -12,6 +11,14 @@ import {
   BUNDLED_SKILL_SOURCES,
   type BundledSkillSource
 } from '../../skills/bundled-skill-install/bundled-skill-sources'
+import {
+  assertNoLinkedEntries,
+  ensureVerifiedDir,
+  ensureVerifiedRoot,
+  pruneUnexpectedFolders,
+  readVerifiedFile,
+  writeVerifiedFile
+} from './safe-bundle-fs'
 
 export const LOUPIST_BASE_SKILL_NAMES = [
   'loupist-cli',
@@ -70,63 +77,57 @@ function bundleDigest(entries: readonly BundledSkillSource[]): string {
   return hash.digest('hex')
 }
 
-async function pruneUnexpectedFolders(dir: string, expected: ReadonlySet<string>): Promise<void> {
-  const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
-  await Promise.all(
-    entries
-      .filter((entry) => !expected.has(entry.name))
-      .map((entry) => rm(join(dir, entry.name), { recursive: true, force: true }))
-  )
-}
-
 async function materializeSkillsRoot(
-  pluginDir: string,
+  stateDir: string,
+  variant: string,
   entries: readonly BundledSkillSource[],
   digest: string
 ): Promise<void> {
-  const manifestPath = join(pluginDir, '.manifest.json')
-  const pluginJsonPath = join(pluginDir, '.claude-plugin', 'plugin.json')
-  const skillsRoot = join(pluginDir, 'skills')
-  const claudeSkillsRoot = join(pluginDir, '.claude', 'skills')
-  const currentDigest = await readFile(manifestPath, 'utf8')
-    .then((raw) => {
-      const parsed: unknown = JSON.parse(raw)
+  const rootReal = await ensureVerifiedRoot(stateDir)
+  const bundleBaseReal = await ensureVerifiedDir(rootReal, 'loupist-bundled-skills')
+  const pluginReal = await ensureVerifiedDir(bundleBaseReal, variant)
+  await assertNoLinkedEntries(pluginReal)
+
+  const claudePluginReal = await ensureVerifiedDir(pluginReal, '.claude-plugin')
+  const skillsRootReal = await ensureVerifiedDir(pluginReal, 'skills')
+  const claudeReal = await ensureVerifiedDir(pluginReal, '.claude')
+  const claudeSkillsReal = await ensureVerifiedDir(claudeReal, 'skills')
+
+  const rawManifest = await readVerifiedFile(pluginReal, '.manifest.json')
+  const currentDigest = (() => {
+    if (!rawManifest) {
+      return null
+    }
+    try {
+      const parsed: unknown = JSON.parse(rawManifest)
       return parsed &&
         typeof parsed === 'object' &&
         'digest' in parsed &&
         typeof parsed.digest === 'string'
         ? parsed.digest
         : null
-    })
-    .catch(() => null)
-  const expectedNames = new Set(entries.map((entry) => entry.name))
+    } catch {
+      return null
+    }
+  })()
   if (currentDigest === digest) {
-    const pluginPresent = await readFile(pluginJsonPath, 'utf8')
-      .then((text) => text === PLUGIN_MANIFEST)
-      .catch(() => false)
-    if (pluginPresent) {
+    const pluginText = await readVerifiedFile(claudePluginReal, 'plugin.json')
+    if (pluginText === PLUGIN_MANIFEST) {
       return
     }
   }
-  await Promise.all([
-    mkdir(join(pluginDir, '.claude-plugin'), { recursive: true }),
-    mkdir(skillsRoot, { recursive: true }),
-    mkdir(claudeSkillsRoot, { recursive: true })
-  ])
-  await Promise.all([
-    writeFile(pluginJsonPath, PLUGIN_MANIFEST, 'utf8'),
-    pruneUnexpectedFolders(skillsRoot, expectedNames),
-    pruneUnexpectedFolders(claudeSkillsRoot, expectedNames),
-    ...entries.flatMap((entry) => [
-      mkdir(join(skillsRoot, entry.name), { recursive: true }).then(() =>
-        writeFile(join(skillsRoot, entry.name, 'SKILL.md'), entry.text, 'utf8')
-      ),
-      mkdir(join(claudeSkillsRoot, entry.name), { recursive: true }).then(() =>
-        writeFile(join(claudeSkillsRoot, entry.name, 'SKILL.md'), entry.text, 'utf8')
-      )
-    ])
-  ])
-  await writeFile(manifestPath, JSON.stringify({ digest }), 'utf8')
+
+  const expectedNames = new Set(entries.map((entry) => entry.name))
+  await writeVerifiedFile(claudePluginReal, 'plugin.json', PLUGIN_MANIFEST)
+  await pruneUnexpectedFolders(skillsRootReal, expectedNames)
+  await pruneUnexpectedFolders(claudeSkillsReal, expectedNames)
+  for (const entry of entries) {
+    const skillDirReal = await ensureVerifiedDir(skillsRootReal, entry.name)
+    await writeVerifiedFile(skillDirReal, 'SKILL.md', entry.text)
+    const claudeSkillDirReal = await ensureVerifiedDir(claudeSkillsReal, entry.name)
+    await writeVerifiedFile(claudeSkillDirReal, 'SKILL.md', entry.text)
+  }
+  await writeVerifiedFile(pluginReal, '.manifest.json', JSON.stringify({ digest }))
 }
 
 function buildLinkedProjectSkills(
@@ -177,7 +178,7 @@ export async function prepareBundledLoupistSkills(options: {
   }
   const run = async (): Promise<BundledLoupistSkillsBundle | null> => {
     try {
-      await materializeSkillsRoot(pluginDir, entries, digest)
+      await materializeSkillsRoot(stateDir, variant, entries, digest)
       const skillsRoot = join(pluginDir, 'skills')
       const root: NativeChatSkillRoot = { skillsRoot, pluginDir }
       return {

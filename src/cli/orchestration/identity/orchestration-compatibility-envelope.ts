@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto'
-import { readInjectedAgentSessionId } from '../../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
+import { hasStructuredSessionMarker } from '../../../shared/agent-launch/environment/structured-session-marker'
+import {
+  readInjectedAgentSessionCallerToken,
+  readInjectedAgentSessionId
+} from '../../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import { readOrchestrationCompatibilityEvidence } from '../../../shared/orchestration/orchestration-compatibility-evidence'
 import {
   BOT_ITEM_READ_METHOD_NAMES,
@@ -29,8 +33,15 @@ export function createChatCallerEvidence(
   if (!agentSessionId || readOrchestrationCompatibilityEvidence(env)?.host) {
     return undefined
   }
-  return { agentSessionId }
+  const sessionCallerToken = readInjectedAgentSessionCallerToken(env)
+  return sessionCallerToken ? { agentSessionId, sessionCallerToken } : { agentSessionId }
 }
+
+const INVESTMENT_SESSION_METHODS: ReadonlySet<string> = new Set([
+  'investment.knowledge',
+  'investment.portfolio',
+  'investment.programs'
+])
 
 /** Methods whose calling agent session the host verifies: a launch, which it records in the caller's
  *  chat (older hosts ignore the evidence), and automation, item and connector post writes, which act
@@ -40,6 +51,7 @@ const SESSION_EVIDENCE_METHODS: ReadonlySet<string> = new Set([
   'agent.launchReplay',
   'automation.create',
   'automation.update',
+  ...INVESTMENT_SESSION_METHODS,
   ...BOT_ITEM_WRITE_METHOD_NAMES,
   ...CONNECTOR_POST_METHOD_NAMES
 ])
@@ -56,6 +68,7 @@ export class OrchestrationRequestEvidence {
   // A chat's session id means nothing on another server, so reads there go like a shell's.
   private readonly remoteRead: RuntimeOrchestrationEnvelope
   private readonly chatCaller: RuntimeOrchestrationEnvelope['orchestrationCompatibilityEvidence']
+  private readonly structuredSession: boolean
 
   constructor(env: NodeJS.ProcessEnv) {
     this.orchestration = createOrchestrationCompatibilityEnvelope(env)
@@ -66,12 +79,36 @@ export class OrchestrationRequestEvidence {
       orchestrationCompatibilityEvidence: Object.keys(shell).length > 0 ? shell : undefined
     }
     this.chatCaller = createChatCallerEvidence(env)
+    this.structuredSession = hasStructuredSessionMarker(env)
   }
 
   envelopeFor(
     method: string,
     request: { remote: boolean; mutation: boolean; requestId: string | undefined }
   ): RuntimeOrchestrationEnvelope {
+    if (INVESTMENT_SESSION_METHODS.has(method)) {
+      if (request.remote) {
+        return {}
+      }
+      if (this.chatCaller) {
+        return {
+          orchestrationCompatibilityEvidence: {
+            ...this.chatCaller,
+            ...(this.structuredSession ? { structuredSession: true as const } : {})
+          }
+        }
+      }
+      if (this.structuredSession) {
+        const host = this.orchestration.orchestrationCompatibilityEvidence?.host
+        return {
+          orchestrationCompatibilityEvidence: {
+            structuredSession: true as const,
+            ...(host ? { host } : {})
+          }
+        }
+      }
+      return {}
+    }
     if (method.startsWith('orchestration.')) {
       const base = request.remote && !request.mutation ? this.remoteRead : this.orchestration
       return {

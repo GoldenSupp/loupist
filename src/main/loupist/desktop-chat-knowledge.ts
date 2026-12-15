@@ -1,8 +1,10 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import type { KnowledgeRequest } from '../../shared/rpc-contract/loupist-params'
 import type { Domain } from '../../shared/loupist/bridge'
+import { requireThat } from '../aie/contract'
 import { workspaceKnowledgeClient } from '../aie/desktop-knowledge-graph'
 import { authorized, onKnowledgeCommit } from '../aie/world/publisher'
+import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { RpcContext } from '../runtime/rpc/core'
 import type { mainProcessState } from '../startup/main-process-state'
 import {
@@ -36,7 +38,12 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
   createRoom: (access: Access) => R
 }) {
   const { state, storage, current, signal, rooms, trusted, createRoom } = deps
-  const store = createChatKnowledgeStore(storage)
+  const store = createChatKnowledgeStore(storage, {
+    isSessionRetained: (sessionId) => {
+      const host = getStructuredAgentSessionHost()
+      return host ? host.deps.store.getConversation(sessionId) !== undefined : true
+    }
+  })
   const sourcesCache = new Map<string, boolean>()
 
   const invalidateSources = (workspace?: string) => {
@@ -130,6 +137,9 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
       )
       notify({ workspace: a.workspace, domain: 'knowledge', chatKnowledge: true })
     } else {
+      const host = getStructuredAgentSessionHost()
+      const rec = host?.deps.store.getConversation(request.sessionId)
+      requireThat(!rec || rec.location.workspaceId === a.workspace, 'denied')
       result = await store.setSessionOverride(
         a.workspace,
         request.sessionId,
@@ -159,7 +169,7 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
       isDesktop: false,
       hasWorkspaceGrant: target?.hasGrant('knowledge') ?? false,
       sessionId: a.session,
-      sessionLive: a.sessionLive(),
+      sessionAuthenticated: a.sessionAuthenticated(),
       sessionKnowledgeEnabled: enabled,
       request: req
     })

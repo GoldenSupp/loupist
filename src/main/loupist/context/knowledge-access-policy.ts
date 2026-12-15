@@ -37,7 +37,7 @@ export function decideKnowledgeRpcAccess(input: {
   isDesktop: boolean
   hasWorkspaceGrant: boolean
   sessionId?: string
-  sessionLive: boolean
+  sessionAuthenticated: boolean
   sessionKnowledgeEnabled: boolean
   request: KnowledgeRequest
 }): KnowledgeRpcAccessDecision {
@@ -48,7 +48,7 @@ export function decideKnowledgeRpcAccess(input: {
     if (!input.sessionKnowledgeEnabled) {
       return { allowed: false, error: CHAT_KNOWLEDGE_DISABLED_ERROR }
     }
-    if (input.sessionLive && isReadOnlyKnowledgeRequest(input.request)) {
+    if (input.sessionAuthenticated && isReadOnlyKnowledgeRequest(input.request)) {
       return {
         allowed: true,
         mode: input.hasWorkspaceGrant ? 'granted' : 'session-read-only'

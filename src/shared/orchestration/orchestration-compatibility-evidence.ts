@@ -28,15 +28,21 @@ export type OrchestrationCompatibilityEvidence = {
   host?: OrchestrationCompatibilityHostStamp
   /** Injected Orca session identity is authoritative when present; dispatch resolves it and validates any declared handle against it. */
   agentSessionId?: string
+  /** Host-issued per-launch credential bound to the active session spawn. */
+  sessionCallerToken?: string
+  /** Set when the calling environment carries the structured-session marker so missing identity cannot downgrade to an external caller. */
+  structuredSession?: true
 }
 
 const SECRET_KEYS = new Set([
   'launchToken',
+  'sessionCallerToken',
   'connectionIncarnation',
   'attachmentId',
   'compatibilityEvidence',
   'orchestrationCompatibilityEvidence',
   'ORCA_AGENT_LAUNCH_TOKEN',
+  'ORCA_AGENT_SESSION_CALLER_TOKEN',
   ORCHESTRATION_COMPATIBILITY_HOST_INCARNATION_ENV,
   ORCHESTRATION_COMPATIBILITY_ATTACHMENT_ENV
 ])

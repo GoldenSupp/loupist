@@ -3,6 +3,7 @@ import type { WorldStorageState } from '../../../shared/world-processing'
 import { importQueue } from './ingest'
 import { fence } from './disclosure'
 import { requireThat } from '../../aie/contract'
+import { isReadOnlyKnowledgeRequest } from '../context/knowledge-access-policy'
 import type { StorageClient } from '../storage/client'
 import type { KnowledgeRequest } from '../../../shared/rpc-contract/loupist-params'
 import type { McpServer } from '../../../shared/mcp-servers/mcp-servers'
@@ -52,6 +53,7 @@ export function knowledgeHub(
     const check = () => requireThat(current() && !signal.aborted, 'denied')
     check()
     const save = async (next: Mount[]) => {
+      requireThat(!isReadOnlyKnowledgeRequest(request), 'denied')
       requireThat(next.length <= 32, 'too_many_mounts')
       await storage.write(
         record,
@@ -200,11 +202,7 @@ export function knowledgeHub(
         }
       }
       return result
-    } catch (error) {
-      if (error instanceof Error && error.message === 'revoked' && !revoked.has(selected.id)) {
-        revoke(selected.id)
-        await save(mounts)
-      }
+    } catch {
       throw new Error('note_unavailable')
     } finally {
       group.delete(abort)

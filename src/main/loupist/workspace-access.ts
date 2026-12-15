@@ -34,13 +34,18 @@ export async function workspaceAccess(
   const project = watchlistScope(installation, profile, 'project', owner)
   const scope = key('workspace', project, workspace, instance, binding.directory)
   const caller = ctx?.orchestrationCaller
+  const hasSessionClaim = Boolean(
+    getActiveRpcAgentSessionId() ||
+    ctx?.orchestrationCompatibilityEvidence?.structuredSession ||
+    ctx?.orchestrationCompatibilityEvidence?.sessionCallerToken
+  )
   requireThat(
     !ctx ||
       (!ctx.plugin &&
         ctx.runtime === runtime &&
         !ctx.signal?.aborted &&
         caller?.kind !== 'peer' &&
-        (!getActiveRpcAgentSessionId() || caller)),
+        (!hasSessionClaim || caller)),
     'denied'
   )
   requireThat(caller?.kind !== 'peer', 'denied')
@@ -48,6 +53,7 @@ export async function workspaceAccess(
   const record = session
     ? getStructuredAgentSessionHost()?.deps.store.getConversation(session)
     : undefined
+  const initialSpawnToken = record?.ownerObservation.ownerProcess?.spawnToken ?? null
   const current = () => {
     if (!attached() || !binding.current() || ctx?.signal?.aborted) {
       return false
@@ -71,12 +77,22 @@ export async function workspaceAccess(
     )
   }
   requireThat(current(), 'denied')
-  const sessionLive = () => {
-    if (!session || !current()) {
+  const sessionAuthenticated = () => {
+    if (
+      !session ||
+      !current() ||
+      caller?.kind === 'peer' ||
+      caller?.launchCredentialVerified !== true ||
+      !initialSpawnToken
+    ) {
       return false
     }
     const row = getStructuredAgentSessionHost()?.deps.store.getConversation(session)
-    return !!(row && agentSessionOwnerObservationIsLive(row.ownerObservation))
+    return !!(
+      row &&
+      agentSessionOwnerObservationIsLive(row.ownerObservation) &&
+      row.ownerObservation.ownerProcess?.spawnToken === initialSpawnToken
+    )
   }
   return {
     directory,
@@ -89,7 +105,7 @@ export async function workspaceAccess(
     installation,
     cwd: binding.directory,
     current,
-    sessionLive,
+    sessionAuthenticated,
     session
   }
 }

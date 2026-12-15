@@ -40,7 +40,7 @@ export async function readSessionKnowledgePolicy(
     return { enabled: true, hasContent: false }
   }
   const [enabled, hasContent] = await Promise.all([
-    port.isEnabled(workspaceId, sessionId).catch(() => true),
+    port.isEnabled(workspaceId, sessionId).catch(() => false),
     port.hasKnowledgeContent(workspaceId).catch(() => false)
   ])
   return { enabled, hasContent }
@@ -50,9 +50,16 @@ function defaultRecord(): ChatKnowledgeWorkspaceRecord {
   return { defaultEnabled: true, sessions: {} }
 }
 
+function failClosedRecord(): ChatKnowledgeWorkspaceRecord {
+  return { defaultEnabled: false, sessions: {} }
+}
+
 function decodeRecord(body: Uint8Array | null): ChatKnowledgeWorkspaceRecord {
-  if (!body || body.length === 0) {
+  if (body === null) {
     return defaultRecord()
+  }
+  if (body.length === 0) {
+    return failClosedRecord()
   }
   try {
     const parsed = ChatKnowledgeWorkspaceRecordSchema.safeParse(
@@ -60,9 +67,9 @@ function decodeRecord(body: Uint8Array | null): ChatKnowledgeWorkspaceRecord {
     )
     return parsed.success
       ? { defaultEnabled: parsed.data.defaultEnabled, sessions: { ...parsed.data.sessions } }
-      : defaultRecord()
+      : failClosedRecord()
   } catch {
-    return defaultRecord()
+    return failClosedRecord()
   }
 }
 
@@ -81,25 +88,36 @@ function projectState(
 
 function pruneSessionOverrides(
   sessions: Record<string, boolean>,
-  keepSessionId?: string
+  keepSessionId?: string,
+  isSessionRetained?: (sessionId: string) => boolean
 ): Record<string, boolean> {
-  const entries = Object.entries(sessions)
+  let entries = Object.entries(sessions)
   if (entries.length <= MAX_SESSION_OVERRIDES) {
     return sessions
   }
-  const kept: Record<string, boolean> = {}
-  const excess = entries.length - MAX_SESSION_OVERRIDES
-  for (let i = 0; i < entries.length; i++) {
-    const [id, value] = entries[i]
-    if (i >= excess || id === keepSessionId) {
-      kept[id] = value
-    }
+  if (isSessionRetained) {
+    entries = entries.filter(([id]) => id === keepSessionId || isSessionRetained(id))
   }
-  return kept
+  if (entries.length > MAX_SESSION_OVERRIDES) {
+    let toDrop = entries.length - MAX_SESSION_OVERRIDES
+    entries = entries.filter(([id, value]) => {
+      // Never prune an explicit OFF override for a retained session.
+      if (toDrop > 0 && id !== keepSessionId && value === true) {
+        toDrop -= 1
+        return false
+      }
+      return true
+    })
+  }
+  return Object.fromEntries(entries)
 }
 
-export function createChatKnowledgeStore(storage: Pick<StorageClient, 'read' | 'write'>) {
+export function createChatKnowledgeStore(
+  storage: Pick<StorageClient, 'read' | 'write'>,
+  options?: { isSessionRetained?: (sessionId: string) => boolean }
+) {
   const cache = new Map<string, { record: ChatKnowledgeWorkspaceRecord; version: number }>()
+  const isSessionRetained = options?.isSessionRetained
 
   async function load(
     workspaceId: string,
@@ -209,7 +227,7 @@ export function createChatKnowledgeStore(storage: Pick<StorageClient, 'read' | '
           }
           return {
             defaultEnabled: record.defaultEnabled,
-            sessions: pruneSessionOverrides(sessions, sessionId)
+            sessions: pruneSessionOverrides(sessions, sessionId, isSessionRetained)
           }
         },
         sessionId,

@@ -5,6 +5,10 @@ import {
   agentSessionLeaseAdmitsWriter,
   agentSessionLeaseIsReleased
 } from '../../../../../shared/agent-session/lifecycle/leases/agent-session-lease-adjudication'
+import {
+  hasSessionCallerEvidence,
+  isLiveSessionCallerVerified
+} from '../../../agent-session/environment/session-caller-tokens'
 import type { AgentSessionRecord } from '../../../../../shared/agent-session/lifecycle/agent-session-record'
 import { ORCA_AGENT_SESSION_ID_ENV } from '../../../../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import {
@@ -82,7 +86,7 @@ export function needsOrchestrationCallerResolution(
   callerField: OrchestrationCallerField | undefined
 ): boolean {
   if (SESSION_CALLER_METHODS.has(request.method)) {
-    return request.orchestrationCompatibilityEvidence?.agentSessionId !== undefined
+    return hasSessionCallerEvidence(request.orchestrationCompatibilityEvidence)
   }
   if (!request.method.startsWith('orchestration.')) {
     return false
@@ -116,6 +120,13 @@ export async function resolveOrchestrationSessionCaller(
 ): Promise<ResolvedOrchestrationRequest> {
   const evidence = request.orchestrationCompatibilityEvidence
   if (evidence?.agentSessionId === undefined) {
+    if (evidence?.structuredSession === true || evidence?.sessionCallerToken !== undefined) {
+      throw new OrchestrationError(
+        CODES.unknown,
+        'This chat session could not be identified on this host. No effects were applied.',
+        NO_EFFECTS
+      )
+    }
     return {
       request: bindDeclaredSessionAddress(runtime.getOrchestrationDb(), request, callerField)
     }
@@ -132,11 +143,13 @@ export async function resolveOrchestrationSessionCaller(
     )
   }
   const { sessionId, record } = await readActingSessionRecord(runtime, claimed, request.method)
+  const launchCredentialVerified = isLiveSessionCallerVerified(sessionId, record, evidence)
   const db = runtime.getOrchestrationDb()
   const caller: OrchestrationSessionCaller = Object.freeze({
     ...resolveOrcaSessionParty(sessionId, db),
     sessionId,
-    workspaceId: record.location.workspaceId
+    workspaceId: record.location.workspaceId,
+    ...(launchCredentialVerified ? { launchCredentialVerified: true as const } : {})
   })
   return {
     request: {

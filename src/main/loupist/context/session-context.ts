@@ -39,6 +39,7 @@ type TrackedSessionState = {
   workspaceId: string
   deliveredKey: string
   eachStart: boolean
+  generation: number
 }
 
 export function withLoupistSessionContext<T extends LoupistSessionWiringSurface>(
@@ -71,9 +72,19 @@ export function withLoupistSessionContext<T extends LoupistSessionWiringSurface>
     if (!entry) {
       return basePlan
     }
-    const { enabled } = await readPolicy(entry.workspaceId, sessionId)
+    const expectedGeneration = entry.generation
+    const expectedWorkspaceId = entry.workspaceId
+    const { enabled } = await readPolicy(expectedWorkspaceId, sessionId)
+    const current = tracked.get(sessionId)
+    if (
+      !current ||
+      current.generation !== expectedGeneration ||
+      current.workspaceId !== expectedWorkspaceId
+    ) {
+      return basePlan
+    }
     const nextKey = loupistKnowledgeToggleKey(enabled)
-    if (nextKey === entry.deliveredKey) {
+    if (nextKey === current.deliveredKey) {
       return basePlan
     }
     const delta = loupistKnowledgeToggleDeltaNote(enabled)
@@ -83,8 +94,16 @@ export function withLoupistSessionContext<T extends LoupistSessionWiringSurface>
       given: (receipt) => {
         basePlan?.given(receipt)
         const latest = tracked.get(sessionId)
-        if (latest) {
-          tracked.set(sessionId, { ...latest, deliveredKey: nextKey })
+        if (
+          latest &&
+          latest.generation === expectedGeneration &&
+          latest.workspaceId === expectedWorkspaceId
+        ) {
+          tracked.set(sessionId, {
+            ...latest,
+            deliveredKey: nextKey,
+            generation: latest.generation + 1
+          })
         }
       }
     }
@@ -109,8 +128,23 @@ export function withLoupistSessionContext<T extends LoupistSessionWiringSurface>
       const { enabled, hasContent } = await readPolicy(workspaceId, record.sessionId)
       const key = loupistKnowledgeToggleKey(enabled)
       const existing = tracked.get(record.sessionId)
-      if (!existing || eachStart || record.providerHandleChain.length === 0) {
-        tracked.set(record.sessionId, { workspaceId, deliveredKey: key, eachStart })
+      if (!existing) {
+        tracked.set(record.sessionId, { workspaceId, deliveredKey: key, eachStart, generation: 1 })
+      } else if (eachStart || record.providerHandleChain.length === 0) {
+        tracked.set(record.sessionId, {
+          workspaceId,
+          deliveredKey: key,
+          eachStart,
+          generation: existing.generation + 1
+        })
+      } else if (existing.workspaceId !== workspaceId) {
+        // Resumed across workspaces on a cached-instruction provider: keep previously delivered key so the next turn emits a delta if needed.
+        tracked.set(record.sessionId, {
+          workspaceId,
+          deliveredKey: existing.deliveredKey,
+          eachStart,
+          generation: existing.generation + 1
+        })
       }
       if (!isBot) {
         return loupistWorkspaceInstructions({

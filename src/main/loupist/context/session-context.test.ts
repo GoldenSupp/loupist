@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, symlink, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -302,5 +302,86 @@ describe('Loupist session context & bundled skill delivery', () => {
     })
     expect(result).toBeNull()
     expect(warn).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses symlinked bundle dirs/files without deleting or writing external targets', async () => {
+    const stateDir = await makeTempDir('loupist-symlink-state-')
+    const outsideDir = await makeTempDir('loupist-outside-')
+    const sentinelDir = join(outsideDir, 'sentinel')
+    const sentinelFile = join(sentinelDir, 'keep.txt')
+    await mkdir(sentinelDir, { recursive: true })
+    await writeFile(sentinelFile, 'do-not-delete', 'utf8')
+
+    // Pre-plant symlink at loupist-bundled-skills/full/skills -> outsideDir.
+    const fullDir = join(stateDir, 'loupist-bundled-skills', 'full')
+    await mkdir(fullDir, { recursive: true })
+    await symlink(outsideDir, join(fullDir, 'skills'))
+    const warn = vi.fn()
+
+    expect(
+      await prepareBundledLoupistSkills({
+        knowledgeEnabled: true,
+        stateDirectory: stateDir,
+        logger: { warn }
+      })
+    ).toBeNull()
+    expect(await readFile(sentinelFile, 'utf8')).toBe('do-not-delete')
+    expect(existsSync(join(outsideDir, 'loupist-cli'))).toBe(false)
+
+    // Clean symlinked dir, populate cleanly, then swap SKILL.md for a symlink -> fast-path must refuse.
+    await unlink(join(fullDir, 'skills'))
+    const clean = await prepareBundledLoupistSkills({
+      knowledgeEnabled: true,
+      stateDirectory: stateDir,
+      logger: { warn }
+    })
+    expect(clean).not.toBeNull()
+
+    const skillMd = join(fullDir, 'skills', 'loupist-cli', 'SKILL.md')
+    await unlink(skillMd)
+    await symlink(sentinelFile, skillMd)
+    expect(
+      await prepareBundledLoupistSkills({
+        knowledgeEnabled: true,
+        stateDirectory: stateDir,
+        logger: { warn }
+      })
+    ).toBeNull()
+    expect(await readFile(sentinelFile, 'utf8')).toBe('do-not-delete')
+  })
+
+  it('resets tracking on workspace change and guards late receipts across generations', async () => {
+    const policyByWs: Record<string, boolean> = { 'ws-1': true, 'ws-2': false }
+    const wired = withLoupistSessionContext(createBaseWiring({}), {
+      readPolicy: async (workspaceId) => ({
+        enabled: policyByWs[workspaceId] ?? true,
+        hasContent: true
+      }),
+      prepareSkills: async () => null
+    })
+
+    // Start sess-move in ws-1 (Knowledge ON).
+    const firstRecord = makeRecord({ sessionId: 'sess-move', workspaceId: 'ws-1', chainLength: 0 })
+    const ws1Instructions = await wired.resolveSessionInstructions!(
+      firstRecord,
+      '/ws1',
+      null,
+      false
+    )
+    expect(ws1Instructions).toContain('loupist-research')
+
+    // Resume same session ID in ws-2 (Knowledge OFF, cached instructionsEachStart=false).
+    const movedRecord = makeRecord({ sessionId: 'sess-move', workspaceId: 'ws-2', chainLength: 1 })
+    await wired.resolveSessionInstructions!(movedRecord, '/ws2', null, false)
+
+    // Next turn evaluates ws-2 policy -> emits OFF delta against previously delivered ON state.
+    const planOff = await wired.turnContext!.plan('sess-move', USER_MESSAGE)
+    expect(planOff?.text).toContain('Knowledge is now OFF for this chat')
+
+    // Move to ws-3 before stale planOff.given fires -> stale receipt must not clobber ws-3 state.
+    const thirdRecord = makeRecord({ sessionId: 'sess-move', workspaceId: 'ws-3', chainLength: 1 })
+    await wired.resolveSessionInstructions!(thirdRecord, '/ws3', null, true)
+    planOff!.given({ instructionsRecorded: false })
+    expect(await wired.turnContext!.plan('sess-move', USER_MESSAGE)).toBeNull()
   })
 })
