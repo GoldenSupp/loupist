@@ -206,15 +206,15 @@ export function AgentCatalogRow({
                 {cmdOverride ? (
                   <span>
                     <span className="text-muted-foreground/60 line-through">{defaultCmd}</span>
-                    <span className="ml-1.5 text-foreground/80">{cmdOverride}</span>
+                    <span className="text-foreground/80">{` ${cmdOverride}`}</span>
                   </span>
                 ) : (
                   defaultCmd
                 )}
-                {launchArgs && <span className="ml-1.5 text-foreground/70">{launchArgs}</span>}
+                {launchArgs && <span className="text-foreground/70">{` ${launchArgs}`}</span>}
               </>
             )}
-            {envSummary && <span className="ml-1.5 text-foreground/60">{envSummary}</span>}
+            {envSummary && <span className="text-foreground/60">{` ${envSummary}`}</span>}
           </div>
         </div>
 
