@@ -49,7 +49,9 @@
       "title": "My programs & bots",
       "hint": "Runs locally while the app is open. Review code before starting.",
       "here": "This workspace",
-      "all": "All"
+      "all": "All",
+      "searchEmpty": "No local programs match your search.",
+      "empty": "No local programs registered in this workspace yet."
     },
     "version": "v{{number}}",
     "setup": "Investment setup",
@@ -530,7 +532,46 @@
       "factDeleteFailed": "Could not remove fact from World."
     },
     "watchLocalLookup": "Only an exact FIGI can match an asset saved on this device.",
-    "watchManualPlaceholder": "Add a ticker or name as a label…"
+    "watchManualPlaceholder": "Add a ticker or name as a label…",
+    "automations": {
+      "scopeLabel": "Automation scope",
+      "editor": {
+        "namePlaceholder": "Weekday watchlist brief",
+        "promptPlaceholder": "Summarize overnight price moves, filings, and key news for this watchlist.",
+        "precheckPlaceholder": "python3 scripts/check_updates.py"
+      },
+      "templatesSubtitle": "Schedule recurring research briefs and monitoring with an agent.",
+      "templates": {
+        "watchlistBrief": {
+          "category": "Watchlist",
+          "label": "Weekday watchlist brief",
+          "description": "Summarize overnight price moves, news, and upcoming events across your watchlist.",
+          "name": "Weekday watchlist brief",
+          "prompt": "Review the assets on this workspace watchlist. Summarize notable price moves, recent news, and upcoming catalysts or scheduled events, citing sources. Flag items that need follow-up without prescribing trades."
+        },
+        "filingsMonitor": {
+          "category": "Filings & earnings",
+          "label": "Daily earnings & filing monitor",
+          "description": "Check for new disclosures, earnings releases, and guidance updates on tracked companies.",
+          "name": "Daily earnings & filing monitor",
+          "prompt": "Check tracked companies in this workspace for new regulatory filings, earnings releases, or guidance updates. Extract key reported figures and dates with primary-source citations, and list open questions to review."
+        },
+        "worldUpdate": {
+          "category": "World & Lens",
+          "label": "Weekly World & supply-chain check",
+          "description": "Review tracked entities, supply-chain links, and Lens falsifiers for new evidence.",
+          "name": "Weekly World & supply-chain check",
+          "prompt": "Review entities, supply-chain relationships, and active Lens falsifiers in World. Identify newly reported developments or contradictions with cited evidence, and note updates to propose for review."
+        },
+        "portfolioCheck": {
+          "category": "Portfolio",
+          "label": "Weekly portfolio check",
+          "description": "Summarize current positions, concentration shifts, and unreviewed changes across portfolios.",
+          "name": "Weekly portfolio check",
+          "prompt": "Review recorded portfolios in this workspace. Summarize current positions, notable weight or valuation shifts, cash balances, and any pending updates awaiting review. Report facts only without recommending trades."
+        }
+      }
+    }
   },
   "queueBatch": {
     "changed": "The queue changed. Check the latest messages and try again.",
@@ -21315,7 +21356,6 @@
           "02d351877e": "Project",
           "a4ac8fcc62": "/goal",
           "827b25a81e": "Supports skills, file paths, and built-in commands like",
-          "6d778190b7": "Run the weekly dependency audit and summarize risky changes.",
           "058c23cb3f": "Prompt",
           "c4b19094c2": "Schedule",
           "e46c1aa9ad": "Create",
@@ -21326,7 +21366,6 @@
         "AutomationEditorDialogHeader": {
           "31f9253920": "Use template",
           "58f56b73d9": "Automation name",
-          "1d9826933e": "Weekday repo audit",
           "4133d33862": "Create automation",
           "17086b48ee": "Edit automation"
         },
@@ -21352,7 +21391,6 @@
           "c820119736": "1 min",
           "51e28cdad9": "30 sec",
           "bb2dfb3629": "Timeout",
-          "99a577306c": "gh pr list --json number -q '.[0].number'",
           "c2a762a180": "Precheck"
         },
         "AutomationRunHistory": {
@@ -21484,36 +21522,6 @@
           "66a0cd9628": "Select workspace"
         },
         "automation": {
-          "templates": {
-            "37571fcb16": "Look for stuck work, stale generated files, and failed local validation.",
-            "8a0228bea3": "Hourly queue check",
-            "3b7281c75f": "Scan recent work and call out correctness, UX, and test coverage risks.",
-            "6023075b27": "Daily change review",
-            "513401db93": "Prepare a weekly release risk summary from the current project state.",
-            "39ed39280a": "Release readiness",
-            "a7fbd32ddb": "Check dependencies, failing tests, and risky open changes each weekday.",
-            "b84757677d": "Weekday repo audit",
-            "repoHealth": {
-              "category": "Repo health",
-              "name": "Weekday repo audit",
-              "prompt": "Review the repository health. Check dependency updates, failing tests, lint/typecheck status, and risky open changes. Summarize findings and suggest the next action."
-            },
-            "releasePrep": {
-              "category": "Release prep",
-              "name": "Release readiness review",
-              "prompt": "Prepare a release readiness summary. Look for blockers, unmerged risky changes, missing validation, and documentation gaps. End with a concise release/no-release recommendation."
-            },
-            "recurringReview": {
-              "category": "Recurring review",
-              "name": "Daily change review",
-              "prompt": "Review recent changes in this workspace. Focus on correctness risks, UX regressions, missing tests, and follow-up tasks. Keep the report short and actionable."
-            },
-            "maintenance": {
-              "category": "Maintenance",
-              "name": "Hourly maintenance check",
-              "prompt": "Check for stuck work, stale generated files, failing validation, and anything that needs human attention. Report only actionable issues."
-            }
-          },
           "list": {
             "last": {
               "run": {

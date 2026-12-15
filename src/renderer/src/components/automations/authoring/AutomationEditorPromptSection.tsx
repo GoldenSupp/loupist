@@ -21,8 +21,8 @@ export function AutomationEditorPromptSection({
   const t = useTranslate()
   const titleRef = React.useRef<HTMLTextAreaElement>(null)
   const namePlaceholder = t(
-    'auto.components.automations.AutomationEditorDialogHeader.1d9826933e',
-    'Weekday repo audit'
+    'investment.automations.editor.namePlaceholder',
+    'Weekday watchlist brief'
   )
   const nameLabel = t(
     'auto.components.automations.AutomationEditorDialogHeader.58f56b73d9',
@@ -75,7 +75,7 @@ export function AutomationEditorPromptSection({
           </TooltipContent>
         </Tooltip>
       </div>
-      <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+      <div className="mb-2 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
         {draft.bot
           ? t('automations.botTarget.prompt', 'What should it do?')
           : t('auto.components.automations.AutomationEditorDialog.058c23cb3f', 'Prompt')}
@@ -83,8 +83,8 @@ export function AutomationEditorPromptSection({
       <AutomationEditorPromptEditor
         value={draft.prompt}
         placeholder={t(
-          'auto.components.automations.AutomationEditorDialog.6d778190b7',
-          'Run the weekly dependency audit and summarize risky changes.'
+          'investment.automations.editor.promptPlaceholder',
+          'Summarize overnight price moves, filings, and key news for this watchlist.'
         )}
         ariaLabel={t('auto.components.automations.AutomationEditorDialog.058c23cb3f', 'Prompt')}
         onChange={(prompt) => onDraftChange((current) => ({ ...current, prompt }))}
@@ -95,7 +95,7 @@ export function AutomationEditorPromptSection({
           'auto.components.automations.AutomationEditorDialog.827b25a81e',
           'Supports skills, file paths, and built-in commands like'
         )}{' '}
-        <code className="rounded bg-muted px-1 font-mono text-[11px]">
+        <code className="rounded bg-muted px-1 font-mono text-2xs">
           {t('auto.components.automations.AutomationEditorDialog.a4ac8fcc62', '/goal')}
         </code>
         .

@@ -170,6 +170,7 @@ export async function executeOrcaCliExtraction(
       params: {
         agentId,
         model: input.route.model,
+        ...(input.route.effort ? { thinkingLevel: input.route.effort } : {}),
         ...(agentCommandOverride ? { agentCommandOverride } : {})
       },
       prompt: input.prompt,

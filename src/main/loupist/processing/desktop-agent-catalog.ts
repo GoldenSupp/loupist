@@ -5,6 +5,7 @@ import { parseAgentCommand } from '../../../shared/agent-launch/startup/agent-co
 import { unlistedModelLabel } from '../../../shared/agent-session/options/model-catalog/model-id-label'
 import { getCommitMessageAgentCapability } from '../../../shared/source-control/ai/generation/commit-message-agent-spec'
 import type { WorldProcessingRoute } from '../../../shared/world-processing'
+import { type RawWorldModelChoice, sanitizeWorldModelEfforts } from './world-model-efforts'
 import {
   resolveStructuredAgentCommandAsync,
   type StructuredAgentCommandSettings
@@ -139,7 +140,7 @@ export async function resolveAgentBinary(
 
 export function buildAgentRouteChoices(
   agent: TuiAgent,
-  rawModels: { id: string; label?: string }[]
+  rawModels: readonly RawWorldModelChoice[]
 ): WorldProcessingRoute[] {
   if (!isWorldProcessingAgent(agent)) {
     return []
@@ -162,7 +163,8 @@ export function buildAgentRouteChoices(
           model: row.id,
           option: row.id,
           label,
-          isolation
+          isolation,
+          ...sanitizeWorldModelEfforts(agent, row.id, row)
         })
       )
     } catch {

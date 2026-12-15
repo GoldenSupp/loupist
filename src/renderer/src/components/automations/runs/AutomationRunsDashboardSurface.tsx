@@ -13,6 +13,7 @@ import { automationRowHostId } from '../automations-page-navigation'
 
 export function AutomationRunsDashboardSurface({
   tabs,
+  scopeControl,
   notice,
   rows,
   entries,
@@ -28,6 +29,7 @@ export function AutomationRunsDashboardSurface({
   setIsDetailOpen
 }: {
   tabs: React.ReactNode
+  scopeControl?: React.ReactNode
   notice: React.ReactNode
   rows: readonly AutomationListRow[]
   entries: readonly AutomationRunsDashboardEntry[]
@@ -45,6 +47,7 @@ export function AutomationRunsDashboardSurface({
   return (
     <AutomationRunsDashboard
       tabs={tabs}
+      scopeControl={scopeControl}
       notice={notice}
       rows={rows}
       entries={entries}

@@ -20761,7 +20761,6 @@
           "02d351877e": "Projekt",
           "a4ac8fcc62": "/goal",
           "827b25a81e": "Unterstützt Skills, Dateipfade und integrierte Befehle wie",
-          "6d778190b7": "Die wöchentliche Prüfung der Abhängigkeiten ausführen und riskante Änderungen zusammenfassen.",
           "058c23cb3f": "Prompt",
           "c4b19094c2": "Zeitplan",
           "e46c1aa9ad": "Erstellen",
@@ -20772,7 +20771,6 @@
         "AutomationEditorDialogHeader": {
           "31f9253920": "Vorlage verwenden",
           "58f56b73d9": "Name der Automatisierung",
-          "1d9826933e": "Repository-Prüfung (Mo–Fr)",
           "4133d33862": "Automatisierung erstellen",
           "17086b48ee": "Automatisierung bearbeiten"
         },
@@ -20798,7 +20796,6 @@
           "c820119736": "1 min",
           "51e28cdad9": "30 s",
           "bb2dfb3629": "Zeitlimit",
-          "99a577306c": "gh pr list --json number -q '.[0].number'",
           "c2a762a180": "Vorabprüfung"
         },
         "AutomationRunHistory": {
@@ -20930,36 +20927,6 @@
           "66a0cd9628": "Arbeitsbereich auswählen"
         },
         "automation": {
-          "templates": {
-            "37571fcb16": "Nach festgefahrenen Aufgaben, veralteten generierten Dateien und fehlgeschlagenen lokalen Validierungen suchen.",
-            "8a0228bea3": "Stündliche Warteschlangenprüfung",
-            "3b7281c75f": "Aktuelle Arbeiten prüfen und auf Risiken bei Korrektheit, Benutzererfahrung und Testabdeckung hinweisen.",
-            "6023075b27": "Tägliches Änderungsreview",
-            "513401db93": "Aus dem aktuellen Projektstand eine wöchentliche Zusammenfassung der Veröffentlichungsrisiken erstellen.",
-            "39ed39280a": "Veröffentlichungsbereitschaft",
-            "a7fbd32ddb": "Montags bis freitags Abhängigkeiten, fehlschlagende Tests und riskante offene Änderungen prüfen.",
-            "b84757677d": "Repository-Prüfung (Mo–Fr)",
-            "repoHealth": {
-              "category": "Repository-Zustand",
-              "name": "Repository-Prüfung (Mo–Fr)",
-              "prompt": "Den Zustand des Repositorys prüfen. Aktualisierungen von Abhängigkeiten, fehlschlagende Tests, den Status von Lint- und Typprüfungen sowie riskante offene Änderungen prüfen. Ergebnisse zusammenfassen und den nächsten Schritt vorschlagen."
-            },
-            "releasePrep": {
-              "category": "Veröffentlichungsvorbereitung",
-              "name": "Review der Veröffentlichungsbereitschaft",
-              "prompt": "Eine Zusammenfassung zur Veröffentlichungsbereitschaft erstellen. Nach Hindernissen, noch nicht gemergten riskanten Änderungen, fehlender Validierung und Dokumentationslücken suchen. Mit einer kurzen Empfehlung für oder gegen die Veröffentlichung abschließen."
-            },
-            "recurringReview": {
-              "category": "Wiederkehrendes Review",
-              "name": "Tägliches Änderungsreview",
-              "prompt": "Aktuelle Änderungen in diesem Arbeitsbereich prüfen. Sich auf Korrektheitsrisiken, Verschlechterungen der Benutzererfahrung, fehlende Tests und Folgeaufgaben konzentrieren. Den Bericht kurz halten und konkrete Handlungsmöglichkeiten nennen."
-            },
-            "maintenance": {
-              "category": "Wartung",
-              "name": "Stündliche Wartungsprüfung",
-              "prompt": "Nach festgefahrenen Aufgaben, veralteten generierten Dateien, fehlschlagenden Validierungen und allem suchen, was menschliche Aufmerksamkeit erfordert. Nur Probleme melden, die konkrete Maßnahmen erfordern."
-            }
-          },
           "list": {
             "last": {
               "run": {
@@ -34607,6 +34574,51 @@
     "pairing": {
       "repair": "Falls das dein Client war, kopple ihn unter Einstellungen → Entfernte Orca-Server erneut.",
       "openServers": "Servereinstellungen öffnen"
+    }
+  },
+  "investment": {
+    "programs": {
+      "searchEmpty": "Keine lokalen Programme entsprechen Ihrer Suche.",
+      "empty": "In diesem Arbeitsbereich sind noch keine lokalen Programme registriert."
+    },
+    "automations": {
+      "scopeLabel": "Automatisierungsbereich",
+      "editor": {
+        "namePlaceholder": "Werktags-Watchlist-Briefing",
+        "promptPlaceholder": "Kursbewegungen über Nacht, Pflichtmitteilungen und wichtige Nachrichten für diese Watchlist zusammenfassen.",
+        "precheckPlaceholder": "python3 scripts/check_updates.py"
+      },
+      "templatesSubtitle": "Planen Sie wiederkehrende Research-Briefings und Kontrollen mit einem Agenten.",
+      "templates": {
+        "watchlistBrief": {
+          "category": "Watchlist",
+          "label": "Werktags-Watchlist-Briefing",
+          "description": "Kursbewegungen über Nacht, Nachrichten und bevorstehende Termine Ihrer Watchlist zusammenfassen.",
+          "name": "Werktags-Watchlist-Briefing",
+          "prompt": "Überprüfen Sie die Werte auf der Watchlist dieses Arbeitsbereichs. Fassen Sie nennenswerte Kursbewegungen, aktuelle Nachrichten sowie bevorstehende Katalysatoren oder Termine mit Quellenangaben zusammen. Kennzeichnen Sie Punkte zur Nachverfolgung, ohne Handelsentscheidungen zu empfehlen."
+        },
+        "filingsMonitor": {
+          "category": "Meldungen & Quartalszahlen",
+          "label": "Täglicher Berichts- & Meldungsmonitor",
+          "description": "Beobachtete Unternehmen auf neue Pflichtmitteilungen, Quartalsberichte und Ausblick-Änderungen prüfen.",
+          "name": "Täglicher Berichts- & Meldungsmonitor",
+          "prompt": "Prüfen Sie beobachtete Unternehmen in diesem Arbeitsbereich auf neue aufsichtsrechtliche Meldungen, Ergebnisveröffentlichungen oder Ausblick-Aktualisierungen. Extrahieren Sie gemeldete Kennzahlen und Daten mit Primärquellen und listen Sie offene Prüffragen auf."
+        },
+        "worldUpdate": {
+          "category": "World & Lens",
+          "label": "Wöchentliche World- & Lieferkettenprüfung",
+          "description": "Verfolgte Entitäten, Lieferkettenverknüpfungen und Lens-Falsifikatoren auf neue Belege prüfen.",
+          "name": "Wöchentliche World- & Lieferkettenprüfung",
+          "prompt": "Überprüfen Sie Entitäten, Lieferkettenbeziehungen und aktive Lens-Falsifikatoren in World. Identifizieren Sie neu gemeldete Entwicklungen oder Widersprüche mit belegten Quellen und notieren Sie vorzuschlagende Aktualisierungen zur Prüfung."
+        },
+        "portfolioCheck": {
+          "category": "Portfolio",
+          "label": "Wöchentliche Portfolioprüfung",
+          "description": "Aktuelle Positionen, Konzentrationsverschiebungen und ungeprüfte Änderungen über Portfolios hinweg zusammenfassen.",
+          "name": "Wöchentliche Portfolioprüfung",
+          "prompt": "Überprüfen Sie die erfassten Portfolios in diesem Arbeitsbereich. Fassen Sie aktuelle Positionen, spürbare Gewichtungs- oder Bewertungsveränderungen, Bargeldbestände und ausstehende Aktualisierungen zur Prüfung rein sachlich ohne Handelsempfehlungen zusammen."
+        }
+      }
     }
   }
 }

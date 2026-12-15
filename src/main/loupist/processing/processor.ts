@@ -1,6 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import { isDeepStrictEqual as same } from 'node:util'
-import { z } from 'zod'
 import { WORLD_SOURCE_BYTES } from '../../../shared/world-editor'
 import type {
   WorldProcessingPreference,
@@ -12,8 +10,20 @@ import type {
 import { key, requireThat } from '../contract'
 import type { WorldContext } from '../desktop-knowledge-graph'
 import { binding } from './binding'
-import { processingDigest, processingPrompt, processingRevision, proposal, route } from './contract'
+import {
+  processingDigest,
+  processingPrompt,
+  processingRevision,
+  proposal,
+  route,
+  routeMatchesChoice,
+  runRequest,
+  stripRouteCatalog
+} from './contract'
 import type { ProcessingSnapshot } from './settings'
+
+const hasChoice = (choices: readonly WorldProcessingRoute[], target: WorldProcessingPreference) =>
+  choices.some((choice) => routeMatchesChoice(target, choice))
 
 export type Execution = {
   route: WorldProcessingRoute
@@ -72,7 +82,7 @@ export function createWorldProcessor(
       capability.reason ??
       (preference.configuration !== snapshot.configuration
         ? 'host'
-        : !choices.some((choice) => same(preference.route, choice))
+        : !hasChoice(choices, preference.route)
           ? 'model'
           : preference.stamp !== stamp
             ? 'account'
@@ -114,7 +124,8 @@ export function createWorldProcessor(
     input: WorldProcessingPreference,
     expected: string
   ) {
-    const preference = route.nullable().parse(input)
+    const parsed = route.nullable().parse(input)
+    const preference = parsed ? stripRouteCatalog(parsed) : null
     const bound = bind(context)
     const { owner } = bound
     requireThat(!changing.has(owner), 'conflict')
@@ -125,7 +136,7 @@ export function createWorldProcessor(
       const { stamp, choices } = capability
       requireThat(expected === processingRevision(previous, stamp), 'stale')
       requireThat(
-        !preference || (!capability.reason && choices.some((choice) => same(choice, preference))),
+        !preference || (!capability.reason && hasChoice(choices, preference)),
         'unavailable'
       )
       if (preference) {
@@ -161,15 +172,7 @@ export function createWorldProcessor(
     deliver: (text: string, signal: AbortSignal) => T,
     beforeSend?: () => Promise<void>
   ): Promise<WorldProcessingResult<T>> {
-    const request = z
-      .strictObject({
-        requestId: z.uuidv4(),
-        revision: z.string().regex(/^[a-f0-9]{64}$/),
-        source: z.string().max(WORLD_SOURCE_BYTES),
-        start: z.int().nonnegative(),
-        end: z.int().positive()
-      })
-      .parse(input)
+    const request = runRequest.parse(input)
     const { requestId, source, start, end } = request
     const selected = source.slice(start, end)
     requireThat(
@@ -214,7 +217,7 @@ export function createWorldProcessor(
             latest.selected?.runId === runId &&
             now.stamp === stamp &&
             !now.reason &&
-            now.choices.some((option) => same(option, preference?.route)),
+            hasChoice(now.choices, preference?.route ?? null),
           'stale'
         )
       }
@@ -225,7 +228,7 @@ export function createWorldProcessor(
           preference.configuration === snapshot.configuration &&
           preference.stamp === stamp &&
           !capability.reason &&
-          capability.choices.some((option) => same(option, preference.route)),
+          hasChoice(capability.choices, preference.route),
         'unavailable'
       )
       const digest = processingDigest(context.identity, request, preference.route, runId)

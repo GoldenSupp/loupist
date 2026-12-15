@@ -20090,7 +20090,6 @@
           "02d351877e": "Proyecto",
           "a4ac8fcc62": "/goal",
           "827b25a81e": "Admite skills, rutas de archivos y comandos integrados como",
-          "6d778190b7": "Ejecute la auditoría de dependencia semanal y resuma los cambios riesgosos.",
           "058c23cb3f": "Prompt",
           "c4b19094c2": "Programación",
           "e46c1aa9ad": "Crear",
@@ -20101,7 +20100,6 @@
         "AutomationEditorDialogHeader": {
           "31f9253920": "Usar plantilla",
           "58f56b73d9": "Nombre de la automatización",
-          "1d9826933e": "Auditoría de repositorios entre semana",
           "4133d33862": "Crear automatización",
           "17086b48ee": "Editar automatización"
         },
@@ -20124,7 +20122,6 @@
           "c820119736": "1 minuto",
           "51e28cdad9": "30 seg",
           "bb2dfb3629": "Se acabó el tiempo",
-          "99a577306c": "gh pr list --json número -q '.[0].número'",
           "c2a762a180": "verificación previa"
         },
         "AutomationRunHistory": {
@@ -20255,36 +20252,6 @@
           "66a0cd9628": "Seleccionar espacio de trabajo"
         },
         "automation": {
-          "templates": {
-            "37571fcb16": "Busque trabajos atascados, archivos generados obsoletos y validación local fallida.",
-            "8a0228bea3": "Verificación de cola por hora",
-            "3b7281c75f": "Escanee trabajos recientes y mencione los riesgos de corrección, UX y cobertura de pruebas.",
-            "6023075b27": "Revisión diaria de cambios",
-            "513401db93": "Prepare un resumen semanal del riesgo de liberación del estado actual del proyecto.",
-            "39ed39280a": "Preparación para el lanzamiento",
-            "a7fbd32ddb": "Verifique las dependencias, las pruebas fallidas y los cambios abiertos riesgosos todos los días de la semana.",
-            "b84757677d": "Auditoría de repositorios entre semana",
-            "repoHealth": {
-              "category": "Salud del Repositorio",
-              "name": "Auditoría de repositorios entre semana",
-              "prompt": "Revisar el estado del repositorio. Verifique las actualizaciones de dependencia, las pruebas fallidas, el estado de pelusa/verificación de tipos y los cambios abiertos riesgosos. Resuma los hallazgos y sugiera la siguiente acción."
-            },
-            "releasePrep": {
-              "category": "Preparación de lanzamiento",
-              "name": "Revisión de preparación para el lanzamiento",
-              "prompt": "Prepare un resumen de preparación para el lanzamiento. Busque bloqueadores, cambios riesgosos no fusionados, validación faltante y lagunas en la documentación. Termine con una recomendación concisa de liberación/no liberación."
-            },
-            "recurringReview": {
-              "category": "Revisión recurrente",
-              "name": "Revisión diaria de cambios",
-              "prompt": "Revise los cambios recientes en este espacio de trabajo. Concéntrese en los riesgos de corrección, las regresiones de UX, las pruebas faltantes y las tareas de seguimiento. Mantenga el informe breve y práctico."
-            },
-            "maintenance": {
-              "category": "Mantenimiento",
-              "name": "Control de mantenimiento cada hora",
-              "prompt": "Compruebe si hay trabajos atascados, archivos generados obsoletos, validación fallida y cualquier cosa que necesite atención humana. Informe solo problemas procesables."
-            }
-          },
           "schedule": {
             "label": {
               "a95afb7483": "Cada hora en el minuto {{minute}}",
@@ -35210,6 +35177,51 @@
     "pairing": {
       "repair": "Si era tu cliente, vuelve a vincularlo en Configuración → Servidores remotos de Orca.",
       "openServers": "Abrir la configuración del servidor"
+    }
+  },
+  "investment": {
+    "programs": {
+      "searchEmpty": "Ningún programa local coincide con tu búsqueda.",
+      "empty": "Todavía no hay programas locales registrados en este espacio de trabajo."
+    },
+    "automations": {
+      "scopeLabel": "Alcance de automatización",
+      "editor": {
+        "namePlaceholder": "Resumen diario de lista de seguimiento",
+        "promptPlaceholder": "Resume movimientos de precios nocturnos, presentaciones regulatorias y noticias clave de esta lista de seguimiento.",
+        "precheckPlaceholder": "python3 scripts/check_updates.py"
+      },
+      "templatesSubtitle": "Programa resúmenes periódicos de análisis y seguimiento con un agente.",
+      "templates": {
+        "watchlistBrief": {
+          "category": "Lista de seguimiento",
+          "label": "Resumen entre semana de seguimiento",
+          "description": "Resume movimientos de precios nocturnos, noticias y próximos eventos de tu lista de seguimiento.",
+          "name": "Resumen entre semana de seguimiento",
+          "prompt": "Revisa los activos de la lista de seguimiento de este espacio de trabajo. Resume movimientos de precios destacados, noticias recientes y próximos catalizadores o eventos programados citando fuentes. Señala elementos para seguimiento sin prescribir operaciones."
+        },
+        "filingsMonitor": {
+          "category": "Informes y resultados",
+          "label": "Monitor diario de resultados y avisos",
+          "description": "Revisa nuevas presentaciones regulatorias, resultados trimestrales y cambios de previsiones en empresas seguidas.",
+          "name": "Monitor diario de resultados y avisos",
+          "prompt": "Comprueba si las empresas seguidas en este espacio de trabajo tienen nuevas presentaciones regulatorias, publicaciones de resultados o actualizaciones de previsiones. Extrae cifras y fechas clave con citas de fuentes primarias y enumera preguntas abiertas para revisar."
+        },
+        "worldUpdate": {
+          "category": "World y Lens",
+          "label": "Revisión semanal de World y cadena de suministro",
+          "description": "Revisa entidades seguidas, vínculos de cadena de suministro y falsadores de Lens en busca de nueva evidencia.",
+          "name": "Revisión semanal de World y cadena de suministro",
+          "prompt": "Revisa las entidades, las relaciones de cadena de suministro y los falsadores activos de Lens en World. Identifica novedades o contradicciones respaldadas por fuentes citadas y anota actualizaciones para proponer a revisión."
+        },
+        "portfolioCheck": {
+          "category": "Cartera",
+          "label": "Revisión semanal de cartera",
+          "description": "Resume posiciones actuales, cambios de concentración y actualizaciones sin revisar en tus carteras.",
+          "name": "Revisión semanal de cartera",
+          "prompt": "Revisa las carteras registradas en este espacio de trabajo. Resume posiciones actuales, cambios notables de peso o valoración, saldos en efectivo y actualizaciones pendientes de revisión. Informa solo hechos sin recomendar operaciones."
+        }
+      }
     }
   }
 }

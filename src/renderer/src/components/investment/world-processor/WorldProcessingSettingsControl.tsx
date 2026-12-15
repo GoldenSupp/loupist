@@ -6,7 +6,7 @@ import type {
 } from '../../../../../shared/world-processing'
 import { WorldSetup } from '../WorldSetup'
 import { useProcessingLabels } from './labels'
-import { ModelChoice, routeKey } from './Settings'
+import { ModelChoice, preferenceKey } from './Settings'
 
 function isWorldProcessingState(value: unknown): value is WorldProcessingState {
   return (
@@ -91,7 +91,7 @@ export function WorldProcessingSettingsControl({
   }
 
   const handleChange = (next: WorldProcessingPreference) => {
-    if (routeKey(next) === routeKey(state.preference)) {
+    if (state.status !== 'unavailable' && preferenceKey(next) === preferenceKey(state.preference)) {
       return
     }
     setBusy(true)
@@ -103,6 +103,7 @@ export function WorldProcessingSettingsControl({
         verb: 'configure',
         agent: next?.agent ?? 'off',
         model: next?.option ?? next?.model ?? 'off',
+        ...(next?.effort ? { effort: next.effort } : {}),
         requestId: createNonSecureContextUuid()
       })
       .then((updated) => {

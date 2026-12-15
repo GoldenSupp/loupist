@@ -2,8 +2,6 @@ import { usePrograms } from './workspace-automation-scope'
 import { hostStableKey } from '../../../../shared/automations/ownership/automation-owner-key'
 import { automationHostFilterStableKey } from '../../../../shared/automations/ownership/automation-host-filter'
 import { LocalPrograms } from './LocalPrograms'
-import { useAppStore } from '@/store'
-import { Button } from '../ui/button'
 import { Plus } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import {
@@ -26,6 +24,7 @@ export function AutomationsPageListPanel({
   title,
   count,
   tabs,
+  scopeControl,
   notice,
   controller,
   onOpenDetail
@@ -34,12 +33,12 @@ export function AutomationsPageListPanel({
   title: string
   count: number | null
   tabs: React.ReactNode
+  scopeControl?: React.ReactNode
   notice: React.ReactNode
   controller: AutomationsPageController
   onOpenDetail: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const setOnly = useAppStore((s) => s.setAutomationsWorkspaceOnly)
   const newAutomationLabel = t(
     'auto.components.automations.AutomationsPage.newAutomation',
     'New Automation'
@@ -147,34 +146,9 @@ export function AutomationsPageListPanel({
       ) : (
         <AutomationsListPanel
           tabs={tabs}
-          notice={
-            <>
-              {list.scope && (
-                <div className="mb-3 flex flex-wrap items-center gap-1">
-                  <Button
-                    size="xs"
-                    variant={list.scoped ? 'secondary' : 'ghost'}
-                    aria-pressed={!!list.scoped}
-                    onClick={() => {
-                      setOnly(true)
-                      hostCatalog.selectHost({ kind: 'all' })
-                    }}
-                  >
-                    {t('investment.programs.here', 'This workspace')}
-                  </Button>
-                  <Button
-                    size="xs"
-                    variant={!list.scoped ? 'secondary' : 'ghost'}
-                    aria-pressed={!list.scoped}
-                    onClick={() => setOnly(false)}
-                  >
-                    {t('investment.programs.all', 'All')}
-                  </Button>
-                </div>
-              )}
-              {notice}
-            </>
-          }
+          scopeControl={scopeControl}
+          notice={notice}
+          hasRegisteredPrograms={Boolean(groups?.some((group) => (group.items?.length ?? 0) > 0))}
           programs={
             !!groups?.length && (
               <LocalPrograms

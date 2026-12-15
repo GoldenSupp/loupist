@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { AGENT_EFFORT_LEVEL } from '../agent-launch/choices/agent-effort-level'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { portfolioContracts } from '../portfolio/contracts'
 
@@ -170,6 +171,7 @@ export const KnowledgeParams = lazyZodSchema(() => {
       input: z.string().min(1).max(16384).optional(),
       agent: id.optional(),
       model: text.optional(),
+      effort: z.string().regex(AGENT_EFFORT_LEVEL).optional(),
       mode: z.enum(['neighborhood', 'ppr', 'paths', 'compare']).optional(),
       query: text.optional(),
       from: text.optional(),

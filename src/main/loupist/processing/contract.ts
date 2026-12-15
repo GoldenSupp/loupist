@@ -1,9 +1,21 @@
 import { z } from 'zod'
+import { AGENT_EFFORT_LEVEL } from '../../../shared/agent-launch/choices/agent-effort-level'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { WORLD_SOURCE_BYTES } from '../../../shared/world-editor'
 import type { WorldProcessingRequest, WorldProcessingRoute } from '../../../shared/world-processing'
 import type { Identity } from '../knowledge-boundary'
 import { key, parseResult, requireThat } from '../contract'
 import type { ProcessingSnapshot } from './settings'
+
+const effortLevel = lazyZodSchema(() => z.string().regex(AGENT_EFFORT_LEVEL))
+const effortOption = lazyZodSchema(() =>
+  z.strictObject({
+    value: effortLevel,
+    label: z.string().min(1).max(80),
+    description: z.string().min(1).max(240).optional(),
+    shortLabel: z.string().min(1).max(32).optional()
+  })
+)
 
 export const route = lazyZodSchema(() =>
   z.strictObject({
@@ -15,9 +27,50 @@ export const route = lazyZodSchema(() =>
     provider: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/),
     model: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.:/-]{0,159}$/),
     label: z.string().min(1).max(160).optional(),
-    isolation: z.enum(['tool-free', 'read-only-sandbox']).optional()
+    isolation: z.enum(['tool-free', 'read-only-sandbox']).optional(),
+    effort: effortLevel.optional(),
+    efforts: z.array(effortOption).max(16).optional(),
+    defaultEffort: effortLevel.optional()
   })
 )
+
+export function stripRouteCatalog(value: WorldProcessingRoute): WorldProcessingRoute {
+  const { efforts: _efforts, defaultEffort: _defaultEffort, ...persisted } = value
+  return persisted
+}
+
+export const runRequest = lazyZodSchema(() =>
+  z.strictObject({
+    requestId: z.uuidv4(),
+    revision: z.string().regex(/^[a-f0-9]{64}$/),
+    source: z.string().max(WORLD_SOURCE_BYTES),
+    start: z.int().nonnegative(),
+    end: z.int().positive()
+  })
+)
+
+export function routeMatchesChoice(
+  preference: WorldProcessingRoute | null | undefined,
+  choice: WorldProcessingRoute
+): boolean {
+  if (!preference) {
+    return false
+  }
+  const baseMatch =
+    (preference.agent ?? undefined) === (choice.agent ?? undefined) &&
+    (preference.option ?? undefined) === (choice.option ?? undefined) &&
+    preference.provider === choice.provider &&
+    preference.model === choice.model &&
+    (preference.label ?? undefined) === (choice.label ?? undefined) &&
+    (preference.isolation ?? undefined) === (choice.isolation ?? undefined)
+  if (!baseMatch) {
+    return false
+  }
+  if (preference.effort === undefined) {
+    return true
+  }
+  return Boolean(choice.efforts?.some((option) => option.value === preference.effort))
+}
 
 export function processingOwner(profile: string, actor: Identity) {
   const { hostId, viewerId, projectId } = actor.principal

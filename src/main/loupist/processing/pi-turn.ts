@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { PI_THINKING_LEVELS } from '../../../shared/agent-session/options/reconciliation/structured-agent-session-effective-effort'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import type {
   JsonlRpcAgentConnection,
@@ -14,6 +15,7 @@ type Connection = Pick<JsonlRpcAgentConnection, 'request' | 'close'>
 const idle = lazyZodSchema(() =>
   z.object({
     model: piRpcModelSchema,
+    thinkingLevel: z.string().optional(),
     sessionId: z.string().min(1),
     sessionFile: z.null().optional(),
     isStreaming: z.literal(false),
@@ -29,11 +31,15 @@ export async function piTurn(
   connect: (events: JsonlRpcAgentConnectionOptions) => Connection
 ) {
   const { signal, route, prompt } = input
+  if (route.effort !== undefined) {
+    requireThat(PI_THINKING_LEVELS.includes(route.effort), 'unavailable')
+  }
   signal.throwIfAborted()
   const completed = Promise.withResolvers<void>()
   let failed = false
   let sent = false
   let settled = false
+  let configuringThinking = false
   let closing: ReturnType<Connection['close']> | undefined
   function reject() {
     failed = true
@@ -45,6 +51,9 @@ export async function piTurn(
     onOversizedEvent: reject,
     onDiagnostic: reject,
     onRecord: ({ type }) => {
+      if (type === 'thinking_level_changed' && configuringThinking && !sent) {
+        return
+      }
       if (type === 'agent_settled' && sent && !settled) {
         settled = true
         completed.resolve()
@@ -84,7 +93,9 @@ export async function piTurn(
     const value = idle.parse(await rpc.request('get_state'))
     check()
     requireThat(
-      value.model.provider === route.provider && value.model.id === route.model,
+      value.model.provider === route.provider &&
+        value.model.id === route.model &&
+        (route.effort === undefined || value.thinkingLevel === route.effort),
       'mismatch'
     )
     return value
@@ -95,7 +106,21 @@ export async function piTurn(
     await rpc.request('set_auto_compaction', { enabled: false })
     const models = await readPiRpcModelOptions(rpc)
     const id = piModelOptionId(route.provider, route.model)
-    requireThat(models.filter((row) => row.id === id).length === 1, 'unavailable')
+    const matching = models.filter((row) => row.id === id)
+    requireThat(matching.length === 1, 'unavailable')
+    if (route.effort !== undefined) {
+      requireThat(
+        matching[0].efforts.some((option) => option.value === route.effort),
+        'unavailable'
+      )
+      configuringThinking = true
+      try {
+        await rpc.request('set_thinking_level', { level: route.effort })
+      } finally {
+        configuringThinking = false
+      }
+      check()
+    }
     const initial = await state()
     requireThat(initial.messageCount === 0, 'unverified')
     await input.beforeSend()

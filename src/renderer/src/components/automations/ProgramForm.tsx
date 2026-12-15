@@ -1,7 +1,16 @@
 import { useState } from 'react'
+import { Folder } from 'lucide-react'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import type { Definition } from '../../../../shared/rpc-contract/program-params'
 import { Button } from '../ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '../ui/dialog'
 import { Input } from '../ui/input'
 import { Textarea } from '../ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select'
@@ -28,30 +37,39 @@ export function labels(t: Translate) {
   }
 }
 
-export function ProgramForm({ selector, close }: { selector: string; close: () => void }) {
+export function ProgramForm({
+  selector,
+  close,
+  onBusyChange
+}: {
+  selector: string
+  close: () => void
+  onBusyChange?: (busy: boolean) => void
+}) {
   const t = useTranslate()
   const words = labels(t)
   const [kind, setKind] = useState<Definition['kind']>('daemon')
   const [mode, setMode] = useState<Definition['mode']>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
+
+  const updateBusy = (next: boolean) => {
+    setBusy(next)
+    onBusyChange?.(next)
+  }
+
   return (
     <form
-      className="grid gap-3 rounded-xl border p-4 text-xs"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          event.stopPropagation()
-          close()
-        }
-      }}
+      className="grid gap-3.5 text-xs"
       onSubmit={(event) => {
         event.preventDefault()
         if (busy) {
           return
         }
         const data = new FormData(event.currentTarget)
+        const args = String(data.get('args') ?? '')
         const read = (key: string) => String(data.get(key) ?? '').trim()
-        setBusy(true)
+        updateBusy(true)
         setError(false)
         void window.api
           .loupist!.programs({
@@ -61,25 +79,31 @@ export function ProgramForm({ selector, close }: { selector: string; close: () =
               name: read('name'),
               command: read('command'),
               cwd: read('cwd') || '.',
-              args: read('args') ? read('args').split(/\r?\n/) : [],
+              args: args ? args.split(/\r?\n/) : [],
               kind,
               mode,
               schedule: kind === 'scheduled' ? read('schedule') : undefined
             }
           })
-          .then(close, () => {
-            setBusy(false)
-            setError(true)
-          })
+          .then(
+            () => {
+              updateBusy(false)
+              close()
+            },
+            () => {
+              updateBusy(false)
+              setError(true)
+            }
+          )
       }}
     >
-      <label className="grid gap-1">
-        {t('investment.programs.name', 'Name')}
+      <label className="grid gap-1.5 text-foreground">
+        <span className="font-medium">{t('investment.programs.name', 'Name')}</span>
         <Input autoFocus name="name" required maxLength={100} />
       </label>
-      <div className="flex flex-wrap gap-3">
-        <label className="grid grow gap-1">
-          {t('investment.programs.kind', 'Execution')}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label className="grid gap-1.5 text-foreground">
+          <span className="font-medium">{t('investment.programs.kind', 'Execution')}</span>
           <Select
             value={kind}
             onValueChange={(value) => setKind(value === 'scheduled' ? 'scheduled' : 'daemon')}
@@ -96,8 +120,8 @@ export function ProgramForm({ selector, close }: { selector: string; close: () =
             </SelectContent>
           </Select>
         </label>
-        <label className="grid grow gap-1">
-          {t('investment.programs.mode', 'Mode label')}
+        <label className="grid gap-1.5 text-foreground">
+          <span className="font-medium">{t('investment.programs.mode', 'Mode label')}</span>
           <Select
             value={mode ?? 'none'}
             onValueChange={(value) =>
@@ -122,8 +146,10 @@ export function ProgramForm({ selector, close }: { selector: string; close: () =
         </label>
       </div>
       {kind === 'scheduled' && (
-        <label className="grid gap-1">
-          {t('investment.programs.schedule', 'Local time · Cron or interval')}
+        <label className="grid gap-1.5 text-foreground">
+          <span className="font-medium">
+            {t('investment.programs.schedule', 'Local time · Cron or interval')}
+          </span>
           <Input
             required
             name="schedule"
@@ -131,45 +157,103 @@ export function ProgramForm({ selector, close }: { selector: string; close: () =
           />
         </label>
       )}
-      <label className="grid gap-1">
-        {t('investment.programs.command', 'Executable')}
+      <label className="grid gap-1.5 text-foreground">
+        <span className="font-medium">{t('investment.programs.command', 'Executable')}</span>
         <Input
           name="command"
           placeholder={t('investment.programs.commandExample', 'Example · python3')}
           required
         />
       </label>
-      <label className="grid gap-1">
-        {t('investment.programs.args', 'Arguments · One per line')}
+      <label className="grid gap-1.5 text-foreground">
+        <span className="font-medium">
+          {t('investment.programs.args', 'Arguments · One per line')}
+        </span>
         <Textarea
           name="args"
           placeholder={t('investment.programs.argsExample', 'Example · collector.py')}
           variant="code"
         />
       </label>
-      <label className="grid gap-1">
-        {t('investment.programs.cwd', 'Working folder in this workspace')}
+      <label className="grid gap-1.5 text-foreground">
+        <span className="font-medium">
+          {t('investment.programs.cwd', 'Working folder in this workspace')}
+        </span>
         <Input name="cwd" defaultValue="." />
       </label>
-      <p className="text-muted-foreground">
+      <p className="rounded-md border border-border/70 bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
         {t(
           'investment.programs.safety',
           'Keep secrets out of arguments and logs. Mode labels do not change what the code does.'
         )}
       </p>
       {error && (
-        <p role="alert" className="text-destructive">
+        <p role="alert" className="text-xs text-destructive">
           {t('investment.programs.invalid', 'Check the name, executable, folder and schedule.')}
         </p>
       )}
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" onClick={close}>
+      <DialogFooter>
+        <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={close}>
           {words.cancel}
         </Button>
         <Button type="submit" size="sm" disabled={busy}>
           {t('investment.programs.save', 'Save stopped draft')}
         </Button>
-      </div>
+      </DialogFooter>
     </form>
+  )
+}
+
+export function AddProgramDialog({
+  open,
+  onOpenChange,
+  selector,
+  workspaceName
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  selector: string
+  workspaceName?: string
+}): React.JSX.Element {
+  const t = useTranslate()
+  const [busy, setBusy] = useState(false)
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && busy) {
+          return
+        }
+        onOpenChange(nextOpen)
+      }}
+    >
+      <DialogContent size="form" surface="security" scrollable busy={busy}>
+        <DialogHeader>
+          <DialogTitle size="compact">{t('investment.programs.add', 'Add program')}</DialogTitle>
+          <DialogDescription size="compact">
+            {t(
+              'investment.programs.hint',
+              'Runs locally while the app is open. Review code before starting.'
+            )}
+          </DialogDescription>
+          {workspaceName ? (
+            <div className="pt-1">
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-muted/60 px-2 py-0.5 text-2xs font-medium text-foreground">
+                <Folder className="size-3 shrink-0 text-muted-foreground" />
+                {workspaceName}
+              </span>
+            </div>
+          ) : null}
+        </DialogHeader>
+        {open ? (
+          <ProgramForm
+            selector={selector}
+            onBusyChange={setBusy}
+            close={() => onOpenChange(false)}
+          />
+        ) : null}
+      </DialogContent>
+    </Dialog>
   )
 }

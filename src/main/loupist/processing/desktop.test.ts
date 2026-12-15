@@ -4,7 +4,10 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AgentModelCatalogService } from '../../native-chat/agent-model-catalog/agent-model-catalog-service-contract'
 import { setStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { resolveProcessingChoice } from '../knowledge/builtin-processing'
+import { routeMatchesChoice, stripRouteCatalog } from './contract'
 import { processingCapabilities } from './desktop'
+import { buildAgentRouteChoices } from './desktop-agent-catalog'
 import { WORLD_PROCESSING_AGENTS } from './orca-agent'
 
 type CatalogSources = {
@@ -138,5 +141,42 @@ describe('desktop World processing Claude route admission', () => {
         isolation: 'tool-free'
       })
     ])
+    expect(capability.choices[0]?.efforts).toBeUndefined()
+  })
+})
+
+describe('World processing model effort catalog and resolution', () => {
+  it('matches stripped persisted preferences against catalog choices and validates requested efforts', () => {
+    const choices = buildAgentRouteChoices('codex', [
+      {
+        id: 'gpt-6.3-astra',
+        label: 'GPT-6.3 Astra',
+        efforts: [
+          { value: 'low', label: 'Low' },
+          { value: 'high', label: 'High' }
+        ],
+        defaultEffort: 'low',
+        effortsKnown: true
+      }
+    ])
+    const resolved = resolveProcessingChoice(choices, 'codex', 'gpt-6.3-astra', 'high')
+    expect(resolved).toEqual({
+      agent: 'codex',
+      provider: 'openai',
+      model: 'gpt-6.3-astra',
+      option: 'gpt-6.3-astra',
+      label: 'GPT-6.3 Astra',
+      isolation: 'read-only-sandbox',
+      effort: 'high'
+    })
+    expect(resolved?.efforts).toBeUndefined()
+    expect(resolved?.defaultEffort).toBeUndefined()
+    expect(routeMatchesChoice(resolved, choices[0]!)).toBe(true)
+    expect(routeMatchesChoice(stripRouteCatalog(choices[0]!), choices[0]!)).toBe(true)
+    expect(routeMatchesChoice({ ...resolved!, effort: 'max' }, choices[0]!)).toBe(false)
+    expect(() => resolveProcessingChoice(choices, 'codex', 'gpt-6.3-astra', 'max')).toThrow(
+      'unknown_effort'
+    )
+    expect(() => resolveProcessingChoice(choices, 'off', 'off', 'high')).toThrow('invalid_request')
   })
 })

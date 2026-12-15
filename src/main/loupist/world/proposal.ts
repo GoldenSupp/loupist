@@ -89,7 +89,8 @@ export function checkCompletion(state: WorldProcessingState, proposed: Trace) {
       state.preference?.provider === proposed.route.provider &&
       state.preference.agent === proposed.route.agent &&
       state.preference.option === proposed.route.option &&
-      state.preference.model === proposed.route.model,
+      state.preference.model === proposed.route.model &&
+      state.preference.effort === proposed.route.effort,
     'stale'
   )
 }
@@ -113,6 +114,7 @@ export function verifyProposal(
       preference.route.agent === proposed.route.agent &&
       preference.route.option === proposed.route.option &&
       preference.route.model === proposed.route.model &&
+      preference.route.effort === proposed.route.effort &&
       processingRevision(snapshot, preference.stamp) === revision &&
       selected?.status === 'completed' &&
       selected.revision === snapshot.revision &&

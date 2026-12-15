@@ -17639,36 +17639,6 @@
           }
         },
         "automation": {
-          "templates": {
-            "37571fcb16": "Procure trabalho parado, arquivos gerados obsoletos e falhas de validação local.",
-            "8a0228bea3": "Verificação horária da fila",
-            "3b7281c75f": "Escaneie o trabalho recente e aponte riscos de correção, UX e cobertura de testes.",
-            "6023075b27": "Revisão diária de alterações",
-            "513401db93": "Prepare um resumo semanal de risco de release a partir do estado atual do projeto.",
-            "39ed39280a": "Prontidão para release",
-            "a7fbd32ddb": "Verifique dependências, testes com falha e alterações abertas arriscadas todo dia de semana.",
-            "b84757677d": "Auditoria de repositório em dias de semana",
-            "repoHealth": {
-              "category": "Saúde do repositório",
-              "name": "Auditoria de repositório em dias de semana",
-              "prompt": "Revise a saúde do repositório. Verifique atualizações de dependências, testes com falha, status de lint/typecheck e alterações abertas arriscadas. Resuma as descobertas e sugira a próxima ação."
-            },
-            "releasePrep": {
-              "category": "Preparação de release",
-              "name": "Revisão de prontidão para release",
-              "prompt": "Prepare um resumo de prontidão para release. Procure bloqueadores, alterações arriscadas não mescladas, validação faltante e lacunas de documentação. Termine com uma recomendação concisa de release/não release."
-            },
-            "recurringReview": {
-              "category": "Revisão recorrente",
-              "name": "Revisão diária de alterações",
-              "prompt": "Revise as alterações recentes neste espaço de trabalho. Foque em riscos de correção, regressões de UX, testes faltantes e tarefas de acompanhamento. Mantenha o relatório curto e acionável."
-            },
-            "maintenance": {
-              "category": "Manutenção",
-              "name": "Verificação horária de manutenção",
-              "prompt": "Verifique trabalho parado, arquivos gerados obsoletos, falhas de validação e qualquer coisa que precise de atenção humana. Relate apenas problemas acionáveis."
-            }
-          },
           "list": {
             "last": {
               "run": {
@@ -17794,7 +17764,6 @@
           "02d351877e": "Projeto",
           "a4ac8fcc62": "/goal",
           "827b25a81e": "Suporta skills, caminhos de arquivo e comandos integrados como",
-          "6d778190b7": "Execute a auditoria semanal de dependências e resuma as alterações arriscadas.",
           "058c23cb3f": "Prompt",
           "c4b19094c2": "Programação",
           "e46c1aa9ad": "Criar",
@@ -17859,7 +17828,6 @@
         "AutomationEditorDialogHeader": {
           "31f9253920": "Usar modelo",
           "58f56b73d9": "Nome da automação",
-          "1d9826933e": "Auditoria de repositório em dias de semana",
           "4133d33862": "Criar automação",
           "17086b48ee": "Editar automação"
         },
@@ -17900,7 +17868,6 @@
           "c820119736": "1 min",
           "51e28cdad9": "30 seg",
           "bb2dfb3629": "Tempo limite",
-          "99a577306c": "gh pr list --json number -q '.[0].number'",
           "c2a762a180": "Pré-verificação"
         },
         "CreateFromPicker": {
@@ -35210,6 +35177,51 @@
     "pairing": {
       "repair": "Se esse era seu cliente, emparelhe-o novamente em Configurações → Servidores Orca Remotos.",
       "openServers": "Abrir configurações do servidor"
+    }
+  },
+  "investment": {
+    "programs": {
+      "searchEmpty": "Nenhum programa local corresponde à sua busca.",
+      "empty": "Nenhum programa local registrado neste espaço de trabalho ainda."
+    },
+    "automations": {
+      "scopeLabel": "Escopo da automação",
+      "editor": {
+        "namePlaceholder": "Resumo diário da lista de observação",
+        "promptPlaceholder": "Resuma variações de preços noturnas, comunicados e notícias principais desta lista de observação.",
+        "precheckPlaceholder": "python3 scripts/check_updates.py"
+      },
+      "templatesSubtitle": "Agende resumos recorrentes de pesquisa e monitoramento com um agente.",
+      "templates": {
+        "watchlistBrief": {
+          "category": "Observação",
+          "label": "Resumo em dias úteis da observação",
+          "description": "Resuma movimentos de preço noturnos, notícias e próximos eventos da sua lista.",
+          "name": "Resumo em dias úteis da observação",
+          "prompt": "Revise os ativos na lista de observação deste espaço de trabalho. Resuma movimentos notáveis de preço, notícias recentes e próximos catalisadores ou eventos programados citando fontes. Sinalize itens para acompanhamento sem recomendar operações."
+        },
+        "filingsMonitor": {
+          "category": "Arquivos e resultados",
+          "label": "Monitor diário de resultados e comunicados",
+          "description": "Verifique novas divulgações, balanços e revisões de projeções de empresas monitoradas.",
+          "name": "Monitor diário de resultados e comunicados",
+          "prompt": "Verifique se as empresas monitoradas neste espaço de trabalho possuem novos arquivamentos regulatórios, divulgações de resultados ou atualizações de projeções. Extraia números e datas principais com citações de fontes primárias e liste questões em aberto para revisão."
+        },
+        "worldUpdate": {
+          "category": "World e Lens",
+          "label": "Verificação semanal de World e cadeia de suprimentos",
+          "description": "Revise entidades rastreadas, elos da cadeia de suprimentos e falseadores do Lens em busca de novas evidências.",
+          "name": "Verificação semanal de World e cadeia de suprimentos",
+          "prompt": "Revise entidades, relações de cadeia de suprimentos e falseadores ativos do Lens no World. Identifique novos desdobramentos ou contradições com evidências citadas e registre atualizações para propor revisão."
+        },
+        "portfolioCheck": {
+          "category": "Portfólio",
+          "label": "Verificação semanal de portfólio",
+          "description": "Resuma posições atuais, mudanças de concentração e alterações pendentes de revisão nos portfólios.",
+          "name": "Verificação semanal de portfólio",
+          "prompt": "Revise os portfólios registrados neste espaço de trabalho. Resuma posições atuais, mudanças relevantes de peso ou avaliação, saldos em caixa e atualizações aguardando revisão. Relate apenas fatos sem recomendar negociações."
+        }
+      }
     }
   }
 }

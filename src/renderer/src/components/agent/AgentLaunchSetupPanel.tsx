@@ -73,6 +73,7 @@ export type AgentLaunchSetupPanelProps = {
   /** Select mode: a column right of the models that takes effort and speed out of the footer. */
   effortSlot?: HTMLElement | null
   effortDefault?: boolean
+  hideUnavailableEffort?: boolean
   /** Row and search bar density; `switcher` matches the in-chat switcher mock. */
   density?: 'model' | 'switcher'
   /** Switcher pane showing an agent other than the committed one: suppress ✓ until a model is picked. */
@@ -369,9 +370,10 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
       {mode === 'select' ? (
         <>
           <AgentLaunchSetupSelectFooter
-            {...{ entry, draft, optionRows, currentModel, installed, searching, disabled }}
-            {...{ density, onEdit: editDraft }}
+            {...{ entry, draft, optionRows, currentModel, installed, searching, disabled, density }}
+            hideUnavailableEffort={props.hideUnavailableEffort}
             effortSlot={isSwitcher ? null : props.effortSlot}
+            onEdit={editDraft}
           >
             {props.children}
           </AgentLaunchSetupSelectFooter>
@@ -395,9 +397,7 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
           ) : null}
           <AgentLaunchSetupFooter
             ref={footer}
-            entry={entry}
-            terminalBlocked={props.terminalBlocked}
-            disabled={disabled}
+            {...{ entry, disabled, terminalBlocked: props.terminalBlocked }}
             onLaunch={(surface, prompt) => {
               const current = getDraft()
               return current

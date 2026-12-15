@@ -515,9 +515,6 @@
   "auto.components.automations.AutomationMissedRunGraceField.fc089e5fde": {
     "ko": "유예 시간"
   },
-  "auto.components.automations.AutomationPrecheckFields.99a577306c": {
-    "ko": "gh pr list --json number -q '.[0].number'"
-  },
   "auto.components.automations.AutomationProjectCombobox.addProject": {
     "ko": "프로젝트 추가"
   },
@@ -595,15 +592,6 @@
   },
   "auto.components.automations.ExternalAutomationRunTable.d5527d8fe7": {
     "ko": "실행"
-  },
-  "auto.components.automations.automation.templates.37571fcb16": {
-    "ko": "중단된 작업, 오래된 생성 파일, 실패한 로컬 검증을 찾아보세요."
-  },
-  "auto.components.automations.automation.templates.maintenance.category": {
-    "ko": "유지보수"
-  },
-  "auto.components.automations.automation.templates.repoHealth.category": {
-    "ko": "저장소 상태"
   },
   "auto.components.automations.external.automation.schedule.display.a8e92b815a": {
     "ko": "일정을 사용할 수 없음"
@@ -5695,5 +5683,86 @@
   },
   "investment.portfolioView.history.revertedFrom": {
     "ko": "← r{{revision}}"
+  },
+  "investment.programs.searchEmpty": {
+    "ko": "검색 조건과 일치하는 로컬 프로그램이 없습니다."
+  },
+  "investment.programs.empty": {
+    "ko": "이 작업공간에 아직 등록된 로컬 프로그램이 없습니다."
+  },
+  "investment.automations.scopeLabel": {
+    "ko": "자동화 범위"
+  },
+  "investment.automations.editor.namePlaceholder": {
+    "ko": "평일 관심 자산 브리핑"
+  },
+  "investment.automations.editor.promptPlaceholder": {
+    "ko": "이 관심 자산의 야간 시세 변동, 공시 및 주요 뉴스를 요약해 주세요."
+  },
+  "investment.automations.editor.precheckPlaceholder": {
+    "ko": "python3 scripts/check_updates.py"
+  },
+  "investment.automations.templatesSubtitle": {
+    "ko": "에이전트로 정기 리서치 브리핑과 모니터링 일정을 예약하세요."
+  },
+  "investment.automations.templates.watchlistBrief.category": {
+    "ko": "관심 자산"
+  },
+  "investment.automations.templates.watchlistBrief.label": {
+    "ko": "평일 관심 자산 브리핑"
+  },
+  "investment.automations.templates.watchlistBrief.description": {
+    "ko": "관심 자산의 야간 시세 변동, 주요 뉴스, 예정 일정을 요약합니다."
+  },
+  "investment.automations.templates.watchlistBrief.name": {
+    "ko": "평일 관심 자산 브리핑"
+  },
+  "investment.automations.templates.watchlistBrief.prompt": {
+    "ko": "이 작업공간의 관심 자산을 점검해 주세요. 주요 시세 변동, 최근 뉴스, 다가오는 이벤트나 주요 일정을 출처와 함께 요약하고, 매매 권고 없이 후속 확인이 필요한 항목을 표시해 주세요."
+  },
+  "investment.automations.templates.filingsMonitor.category": {
+    "ko": "공시 · 실적"
+  },
+  "investment.automations.templates.filingsMonitor.label": {
+    "ko": "일간 실적 · 공시 모니터"
+  },
+  "investment.automations.templates.filingsMonitor.description": {
+    "ko": "추적 중인 기업의 신규 공시, 실적 발표, 가이던스 변경 사항을 확인합니다."
+  },
+  "investment.automations.templates.filingsMonitor.name": {
+    "ko": "일간 실적 · 공시 모니터"
+  },
+  "investment.automations.templates.filingsMonitor.prompt": {
+    "ko": "이 작업공간에서 추적 중인 기업의 신규 공시, 실적 발표, 가이던스 변경 여부를 확인해 주세요. 주요 발표 수치와 일정을 원문 출처와 함께 추출하고, 검토가 필요한 확인 사항을 정리해 주세요."
+  },
+  "investment.automations.templates.worldUpdate.category": {
+    "ko": "World · Lens"
+  },
+  "investment.automations.templates.worldUpdate.label": {
+    "ko": "주간 World · 공급망 점검"
+  },
+  "investment.automations.templates.worldUpdate.description": {
+    "ko": "추적 중인 엔티티, 공급망 연결, Lens 반증 조건에 새 근거가 있는지 확인합니다."
+  },
+  "investment.automations.templates.worldUpdate.name": {
+    "ko": "주간 World · 공급망 점검"
+  },
+  "investment.automations.templates.worldUpdate.prompt": {
+    "ko": "World의 엔티티, 공급망 관계, 활성화된 Lens 반증 조건을 검토해 주세요. 인용 가능한 근거를 바탕으로 새로 보고된 변화나 상충 사항을 찾고, 검토를 위해 제안할 업데이트를 정리해 주세요."
+  },
+  "investment.automations.templates.portfolioCheck.category": {
+    "ko": "포트폴리오"
+  },
+  "investment.automations.templates.portfolioCheck.label": {
+    "ko": "주간 포트폴리오 점검"
+  },
+  "investment.automations.templates.portfolioCheck.description": {
+    "ko": "포트폴리오 전반의 현재 보유 종목, 비중 변화, 미검토 변경 사항을 요약합니다."
+  },
+  "investment.automations.templates.portfolioCheck.name": {
+    "ko": "주간 포트폴리오 점검"
+  },
+  "investment.automations.templates.portfolioCheck.prompt": {
+    "ko": "이 작업공간에 기록된 포트폴리오를 검토해 주세요. 현재 보유 종목, 두드러진 비중 또는 평가액 변화, 현금 잔고, 검토 대기 중인 업데이트를 요약하되 매매를 권유하지 말고 사실만 보고해 주세요."
   }
 }

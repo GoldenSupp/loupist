@@ -77,8 +77,8 @@ export function AutomationPrecheckFields({
         value={draft.precheckCommand}
         disabled={disabled}
         placeholder={t(
-          'auto.components.automations.AutomationPrecheckFields.99a577306c',
-          "gh pr list --json number -q '.[0].number'"
+          'investment.automations.editor.precheckPlaceholder',
+          'python3 scripts/check_updates.py'
         )}
         onChange={(event) =>
           onDraftChange((current) => ({

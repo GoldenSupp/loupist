@@ -192,7 +192,7 @@ export function builtin(
         }
         const state = await worldProcessor.state(context)
         if (verb === 'configure') {
-          const choice = resolveProcessingChoice(state.choices, req.agent, req.model)
+          const choice = resolveProcessingChoice(state.choices, req.agent, req.model, req.effort)
           if (!approve && !desktop) {
             return stage(item)
           }

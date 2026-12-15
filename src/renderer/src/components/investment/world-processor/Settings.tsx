@@ -25,7 +25,16 @@ export function routeKey(route: WorldProcessingPreference): string {
   return route ? JSON.stringify([route.agent ?? 'pi', route.provider, route.model]) : 'off'
 }
 
-function buildWorldModelPickerData(choices: readonly WorldProcessingRoute[]): {
+export function preferenceKey(route: WorldProcessingPreference): string {
+  return route
+    ? JSON.stringify([route.agent ?? 'pi', route.provider, route.model, route.effort ?? null])
+    : 'off'
+}
+
+function buildWorldModelPickerData(
+  choices: readonly WorldProcessingRoute[],
+  value: WorldProcessingPreference
+): {
   entries: AgentPickerEntry[]
   routeByKey: Map<string, WorldProcessingRoute>
 } {
@@ -43,6 +52,9 @@ function buildWorldModelPickerData(choices: readonly WorldProcessingRoute[]): {
     }
     routeByKey.set(routeKey(row), row)
   }
+
+  const savedKey = value?.effort ? routeKey(value) : null
+  const savedAgent = value ? (isTuiAgent(value.agent ?? 'pi') ? (value.agent ?? 'pi') : 'pi') : null
 
   const entries: AgentPickerEntry[] = [...grouped.entries()].map(([agent, routes]) => {
     const labelCounts = new Map<string, number>()
@@ -69,7 +81,8 @@ function buildWorldModelPickerData(choices: readonly WorldProcessingRoute[]): {
             label,
             isDefault: false,
             description: duplicateLabel ? route.provider : undefined,
-            efforts: []
+            efforts: route.efforts ?? [],
+            ...(route.defaultEffort ? { defaultEffort: route.defaultEffort } : {})
           }
         })
       },
@@ -81,7 +94,8 @@ function buildWorldModelPickerData(choices: readonly WorldProcessingRoute[]): {
         modelArgumentsUnrecognized: false,
         effortArgumentsUnrecognized: false,
         effortInModel: false,
-        effortByModel: {}
+        effortByModel:
+          savedKey && value?.effort && savedAgent === agent ? { [savedKey]: value.effort } : {}
       }
     }
   })
@@ -102,9 +116,18 @@ export function ModelChoice({
 }): React.JSX.Element {
   const { choices, preference: value } = state
   const [open, setOpen] = useState(false)
-  const draftScope = useAgentPickerDraftScope(choices)
-  const lost = Boolean(value && !choices.some((row) => routeKey(row) === routeKey(value)))
-  const { entries, routeByKey } = useMemo(() => buildWorldModelPickerData(choices), [choices])
+  const draftScope = useAgentPickerDraftScope(open)
+  const matchedChoice = value ? choices.find((row) => routeKey(row) === routeKey(value)) : undefined
+  const lost = Boolean(
+    value &&
+    (!matchedChoice ||
+      (value.effort !== undefined &&
+        !matchedChoice.efforts?.some((option) => option.value === value.effort)))
+  )
+  const { entries, routeByKey } = useMemo(
+    () => buildWorldModelPickerData(choices, value),
+    [choices, value]
+  )
 
   const selectedAgentRaw = value?.agent ?? 'pi'
   const selectedAgent: TuiAgent | null =
@@ -114,14 +137,28 @@ export function ModelChoice({
       ? {
           agent: selectedAgent,
           surface: 'terminal',
-          choices: { model: routeKey(value) }
+          choices: {
+            model: routeKey(value),
+            ...(value.effort ? { options: { effort: value.effort } } : {})
+          }
         }
       : undefined
 
   const triggerLabel = value ? formatAgentTypeLabel(value.agent ?? 'pi') : labels.off
-  const triggerDetail = value
+  const modelLabel = value
     ? value.label || unlistedModelLabel(value.agent ?? 'pi', value.model)
     : undefined
+  const effortOption = value?.effort
+    ? matchedChoice?.efforts?.find((option) => option.value === value.effort)
+    : undefined
+  const triggerDetail =
+    value && modelLabel
+      ? effortOption
+        ? `${modelLabel} · ${effortOption.label}`
+        : value.effort
+          ? `${modelLabel} · ${value.effort}`
+          : modelLabel
+      : undefined
 
   return (
     <div className="min-w-0 space-y-2">
@@ -162,6 +199,7 @@ export function ModelChoice({
               variant="switcher"
               inPopover
               effortDefault={false}
+              hideUnavailableEffort
               onPaneChange={() => {}}
               onClose={() => setOpen(false)}
               onPick={(_agent, draft) => {
@@ -171,8 +209,15 @@ export function ModelChoice({
                 }
                 const chosen = routeByKey.get(pickedKey)
                 if (chosen) {
-                  change(chosen)
-                  setOpen(false)
+                  const pickedEffort = draft?.choices.options?.effort
+                  const validEffort =
+                    pickedEffort && chosen.efforts?.some((option) => option.value === pickedEffort)
+                      ? pickedEffort
+                      : undefined
+                  change(validEffort ? { ...chosen, effort: validEffort } : chosen)
+                  if (!chosen.efforts?.length) {
+                    setOpen(false)
+                  }
                 }
               }}
               footer={
@@ -197,12 +242,14 @@ export function ModelChoice({
         </PopoverContent>
       </Popover>
       {lost ? <p className="text-2xs text-muted-foreground">{labels.model}</p> : null}
-      {!choices.length && (
+      {(!choices.length || (state.status === 'unavailable' && !lost)) && (
         <p className="text-2xs text-muted-foreground">
           {state.reason === 'account'
             ? labels.account
             : state.reason === 'model'
-              ? labels.noModel
+              ? value
+                ? labels.model
+                : labels.noModel
               : state.reason === 'host'
                 ? labels.unavailable
                 : labels.empty}

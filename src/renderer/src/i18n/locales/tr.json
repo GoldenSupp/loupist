@@ -20764,7 +20764,6 @@
           "02d351877e": "Proje",
           "a4ac8fcc62": "/goal",
           "827b25a81e": "Becerileri, dosya yollarını ve şu gibi yerleşik komutları destekler:",
-          "6d778190b7": "Haftalık bağımlılık denetimini çalıştırın ve riskli değişiklikleri özetleyin.",
           "058c23cb3f": "İstem",
           "c4b19094c2": "Zamanlama",
           "e46c1aa9ad": "Oluştur",
@@ -20775,7 +20774,6 @@
         "AutomationEditorDialogHeader": {
           "31f9253920": "Şablon kullan",
           "58f56b73d9": "Otomasyon adı",
-          "1d9826933e": "Hafta içi repo denetimi",
           "4133d33862": "Otomasyon oluştur",
           "17086b48ee": "Otomasyonu düzenle"
         },
@@ -20801,7 +20799,6 @@
           "c820119736": "1 dk",
           "51e28cdad9": "30 sn",
           "bb2dfb3629": "Zaman aşımı",
-          "99a577306c": "gh pr list --json number -q '.[0].number'",
           "c2a762a180": "Ön kontrol"
         },
         "AutomationRunHistory": {
@@ -20933,36 +20930,6 @@
           "66a0cd9628": "Çalışma alanı seç"
         },
         "automation": {
-          "templates": {
-            "37571fcb16": "Takılı kalmış işleri, eskimiş oluşturulmuş dosyaları ve başarısız yerel doğrulamaları arayın.",
-            "8a0228bea3": "Saatlik kuyruk kontrolü",
-            "3b7281c75f": "Son işleri tarayın ve doğruluk, kullanıcı deneyimi ve test kapsamı risklerini belirtin.",
-            "6023075b27": "Günlük değişiklik incelemesi",
-            "513401db93": "Mevcut proje durumuna göre haftalık bir sürüm riski özeti hazırlayın.",
-            "39ed39280a": "Sürüm hazırlığı",
-            "a7fbd32ddb": "Her hafta içi günü bağımlılıkları, başarısız testleri ve riskli açık değişiklikleri kontrol edin.",
-            "b84757677d": "Hafta içi repo denetimi",
-            "repoHealth": {
-              "category": "Repo sağlığı",
-              "name": "Hafta içi repo denetimi",
-              "prompt": "Repository sağlığını inceleyin. Bağımlılık güncellemelerini, başarısız testleri, lint/typecheck durumunu ve riskli açık değişiklikleri kontrol edin. Bulguları özetleyin ve bir sonraki adımı önerin."
-            },
-            "releasePrep": {
-              "category": "Sürüm hazırlığı",
-              "name": "Sürüm hazırlığı incelemesi",
-              "prompt": "Bir sürüm hazırlığı özeti hazırlayın. Engelleyicileri, merge edilmemiş riskli değişiklikleri, eksik doğrulamaları ve dokümantasyon boşluklarını arayın. Kısa bir sürüm/sürüm yok önerisiyle bitirin."
-            },
-            "recurringReview": {
-              "category": "Tekrarlanan inceleme",
-              "name": "Günlük değişiklik incelemesi",
-              "prompt": "Bu çalışma alanındaki son değişiklikleri inceleyin. Doğruluk risklerine, kullanıcı deneyimi gerilemelerine, eksik testlere ve takip görevlerine odaklanın. Raporu kısa ve uygulanabilir tutun."
-            },
-            "maintenance": {
-              "category": "Bakım",
-              "name": "Saatlik bakım kontrolü",
-              "prompt": "Takılı kalmış işleri, eskimiş oluşturulmuş dosyaları, başarısız doğrulamaları ve insan müdahalesi gerektiren her şeyi kontrol edin. Yalnızca uygulanabilir sorunları raporlayın."
-            }
-          },
           "list": {
             "last": {
               "run": {
@@ -34610,6 +34577,51 @@
     "pairing": {
       "repair": "Bu sizin istemcinizse Ayarlar → Uzak Orca Sunucuları bölümünde yeniden eşleştirin.",
       "openServers": "Sunucu ayarlarını aç"
+    }
+  },
+  "investment": {
+    "programs": {
+      "searchEmpty": "Aramanızla eşleşen yerel program yok.",
+      "empty": "Bu çalışma alanında henüz kayıtlı yerel program yok."
+    },
+    "automations": {
+      "scopeLabel": "Otomasyon kapsamı",
+      "editor": {
+        "namePlaceholder": "Hafta içi izleme listesi özeti",
+        "promptPlaceholder": "Bu izleme listesi için gece fiyat hareketlerini, bildirimleri ve öne çıkan haberleri özetle.",
+        "precheckPlaceholder": "python3 scripts/check_updates.py"
+      },
+      "templatesSubtitle": "Bir ajan ile düzenli araştırma özetleri ve izleme görevleri planlayın.",
+      "templates": {
+        "watchlistBrief": {
+          "category": "İzleme listesi",
+          "label": "Hafta içi izleme listesi özeti",
+          "description": "İzleme listenizdeki gece fiyat hareketlerini, haberleri ve yaklaşan etkinlikleri özetler.",
+          "name": "Hafta içi izleme listesi özeti",
+          "prompt": "Bu çalışma alanındaki izleme listesi varlıklarını incele. Öne çıkan fiyat hareketlerini, son haberleri ve yaklaşan katalizör veya takvimli olayları kaynak göstererek özetle. İşlem önerisi vermeden takip gerektiren noktaları işaretle."
+        },
+        "filingsMonitor": {
+          "category": "Bildirimler ve kârlar",
+          "label": "Günlük kazanç ve bildirim takipçisi",
+          "description": "İzlenen şirketler için yeni resmi bildirimleri, kâr açıklamalarını ve beklenti güncellemelerini kontrol eder.",
+          "name": "Günlük kazanç ve bildirim takipçisi",
+          "prompt": "Bu çalışma alanında izlenen şirketler için yeni düzenleyici bildirimler, finansal sonuçlar veya beklenti güncellemeleri olup olmadığını kontrol et. Birincil kaynak atıflarıyla bildirilen temel rakamları ve tarihleri çıkarıp incelenecek açık soruları listele."
+        },
+        "worldUpdate": {
+          "category": "World ve Lens",
+          "label": "Haftalık World ve tedarik zinciri kontrolü",
+          "description": "İzlenen varlıkları, tedarik zinciri bağlantılarını ve Lens yanlışlayıcılarını yeni kanıtlar açısından inceler.",
+          "name": "Haftalık World ve tedarik zinciri kontrolü",
+          "prompt": "World içindeki varlıkları, tedarik zinciri ilişkilerini ve etkin Lens yanlışlayıcılarını incele. Atıflı kanıtlarla yeni bildirilen gelişmeleri veya çelişkileri belirle ve inceleme için önerilecek güncellemeleri not et."
+        },
+        "portfolioCheck": {
+          "category": "Portföy",
+          "label": "Haftalık portföy kontrolü",
+          "description": "Portföylerdeki mevcut pozisyonları, yoğunlaşma değişimlerini ve incelenmemiş güncellemeleri özetler.",
+          "name": "Haftalık portföy kontrolü",
+          "prompt": "Bu çalışma alanında kayıtlı portföyleri incele. Mevcut pozisyonları, dikkat çekici ağırlık veya değerleme değişimlerini, nakit bakiyelerini ve inceleme bekleyen güncellemeleri işlem önerisi vermeden yalnızca olgularla özetle."
+        }
+      }
     }
   }
 }

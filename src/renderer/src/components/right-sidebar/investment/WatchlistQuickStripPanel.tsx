@@ -1,5 +1,6 @@
 import { Columns2, LineChart } from 'lucide-react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useInvestment, useInvestmentContext } from '@/components/investment/investment-context'
@@ -85,7 +86,7 @@ function WatchlistStripBody({
                   type="button"
                   size="toolbar"
                   variant="ghost-inset"
-                  className="min-w-0 flex-1 justify-start"
+                  className="min-w-0 flex-1 justify-between"
                   onClick={() =>
                     model.openObject(
                       { kind: 'chart', objectId: item.chartSymbol, label: item.title },
@@ -94,35 +95,42 @@ function WatchlistStripBody({
                     )
                   }
                 >
-                  <LineChart className="size-3.5 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 flex-1 truncate font-medium text-foreground">
-                    {item.title}
-                  </span>
-                  {item.secondary ? (
-                    <span className="shrink-0 font-mono text-2xs text-muted-foreground">
-                      {item.secondary}
+                  <span className="flex min-w-0 flex-1 items-center gap-1.5 pr-2 text-left">
+                    <LineChart className="size-3.5 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 truncate font-medium text-foreground">
+                      {item.title}
                     </span>
-                  ) : null}
+                    {item.secondary ? (
+                      <span className="max-w-20 shrink-0 truncate font-mono text-2xs text-muted-foreground">
+                        {item.secondary}
+                      </span>
+                    ) : null}
+                  </span>
                   {item.quote ? (
                     <span
                       data-watch-strip-quote="true"
-                      className="ml-auto flex shrink-0 items-baseline gap-1 font-mono text-2xs tabular-nums"
+                      className="flex shrink-0 items-baseline justify-end gap-1.5 font-mono text-2xs tabular-nums"
                     >
-                      <span className="text-foreground">{item.quote.priceText}</span>
+                      <span className="text-right text-foreground">{item.quote.priceText}</span>
                       {item.quote.deltaText ? (
-                        <span className={watchDeltaToneClass(item.quote.direction)}>
+                        <span
+                          className={cn(
+                            'min-w-13 text-right',
+                            watchDeltaToneClass(item.quote.direction)
+                          )}
+                        >
                           {item.quote.deltaText}
                         </span>
                       ) : null}
                     </span>
                   ) : null}
                 </Button>
-                <span className="inline-flex opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                <span className="inline-flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button
                         type="button"
-                        size="icon-sm"
+                        size="icon-xs"
                         variant="ghost-muted-inset"
                         aria-label={sideLabel}
                         onClick={() =>

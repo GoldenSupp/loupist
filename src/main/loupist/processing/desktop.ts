@@ -2,6 +2,7 @@ import { access, constants } from 'node:fs/promises'
 import { z } from 'zod'
 import { isTuiAgentEnabled } from '../../../shared/agent-launch/catalog/tui-agent-selection'
 import { unlistedModelLabel } from '../../../shared/agent-session/options/model-catalog/model-id-label'
+import { structuredModelEfforts } from '../../../shared/agent-session/options/model-catalog/structured-agent-session-discovered-model'
 import { getCommitMessageAgentCapability } from '../../../shared/source-control/ai/generation/commit-message-agent-spec'
 import { GROK_TEXT_TASK_ENV } from '../../grok/grok-text-task'
 import { executeClaude } from './claude'
@@ -14,13 +15,14 @@ import { attachedCatalogLaunch } from '../../runtime/agent-session/model-catalog
 import { key, requireThat } from '../contract'
 import type { WorldContext } from '../desktop-knowledge-graph'
 import { configurationLifetime } from '../world/publisher'
-import { route } from './contract'
+import { route, stripRouteCatalog } from './contract'
 import {
   buildAgentRouteChoices,
   resolveAgentBinary,
   unavailable,
   validateWorldLaunchTarget
 } from './desktop-agent-catalog'
+import { type RawWorldModelChoice, sanitizeWorldModelEfforts } from './world-model-efforts'
 import {
   executeGrokExtraction,
   executeOrcaCliExtraction,
@@ -110,7 +112,12 @@ async function resolveAgent(
               model: modelId,
               option: row.id,
               label: row.label || unlistedModelLabel(agent, modelId),
-              isolation: isolationForWorldAgent(agent)
+              isolation: isolationForWorldAgent(agent),
+              ...sanitizeWorldModelEfforts(agent, modelId, {
+                efforts: structuredModelEfforts(row),
+                ...(row.defaultEffort ? { defaultEffort: row.defaultEffort } : {}),
+                ...(row.effortsKnown !== undefined ? { effortsKnown: row.effortsKnown } : {})
+              })
             })
           ]
         } catch {
@@ -123,7 +130,7 @@ async function resolveAgent(
       const stamp = key(
         'processing.agent',
         agent,
-        choices,
+        choices.map(stripRouteCatalog),
         'pi-rpc',
         binary.command,
         binary.prefixArgs,
@@ -152,13 +159,31 @@ async function resolveAgent(
         : catalog.snapshot({ agent, savedOnly: false, verifiedOnly: false })
     const catalogModels = 'models' in anyListing ? anyListing.models : []
     const fallbackSpec = getCommitMessageAgentCapability(agent)
-    const rawModels: { id: string; label?: string }[] =
+    const rawModels: RawWorldModelChoice[] =
       agent === 'grok'
         ? [{ id: 'default', label: 'Default' }]
         : catalogModels.length > 0
-          ? catalogModels.map((row) => ({ id: row.id, label: row.label }))
+          ? catalogModels.map((row) => ({
+              id: row.id,
+              label: row.label,
+              efforts: structuredModelEfforts(row),
+              ...(row.defaultEffort ? { defaultEffort: row.defaultEffort } : {}),
+              ...(row.effortsKnown !== undefined ? { effortsKnown: row.effortsKnown } : {})
+            }))
           : fallbackSpec?.models.length
-            ? fallbackSpec.models.map((row) => ({ id: row.id, label: row.label }))
+            ? fallbackSpec.models.map((row) => ({
+                id: row.id,
+                label: row.label,
+                ...(row.thinkingLevels
+                  ? {
+                      efforts: row.thinkingLevels.map((level) => ({
+                        value: level.id,
+                        label: level.label
+                      }))
+                    }
+                  : {}),
+                ...(row.defaultThinkingLevel ? { defaultEffort: row.defaultThinkingLevel } : {})
+              }))
             : []
 
     if (!rawModels.length) {
@@ -180,7 +205,7 @@ async function resolveAgent(
     const stamp = key(
       'processing.agent',
       agent,
-      choices,
+      choices.map(stripRouteCatalog),
       executionMode,
       binary.command,
       binary.prefixArgs,

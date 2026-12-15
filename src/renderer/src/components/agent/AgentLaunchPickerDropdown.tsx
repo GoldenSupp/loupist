@@ -75,6 +75,7 @@ export type AgentLaunchPickerDropdownProps = {
   /** True when mounted inside a popover instead of `DropdownMenuContent`, so fallback avoids menu items. */
   inPopover?: boolean
   effortDefault?: boolean
+  hideUnavailableEffort?: boolean
   /** Returns why a rail agent is locked out, or null when selectable. */
   agentDisabledReason?: (entry: AgentPickerEntry) => string | null
   /** A row under the setup. */

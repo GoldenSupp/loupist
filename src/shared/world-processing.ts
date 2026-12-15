@@ -1,5 +1,12 @@
 export type WorldProcessingIsolation = 'tool-free' | 'read-only-sandbox'
 
+export type WorldProcessingEffortOption = {
+  value: string
+  label: string
+  description?: string
+  shortLabel?: string
+}
+
 export type WorldProcessingRoute = {
   agent?: string
   option?: string
@@ -7,6 +14,9 @@ export type WorldProcessingRoute = {
   model: string
   label?: string
   isolation?: WorldProcessingIsolation
+  effort?: string
+  efforts?: WorldProcessingEffortOption[]
+  defaultEffort?: string
 }
 export type WorldProcessingPreference = WorldProcessingRoute | null
 

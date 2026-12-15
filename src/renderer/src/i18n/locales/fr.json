@@ -20680,7 +20680,6 @@
           "02d351877e": "Projet",
           "a4ac8fcc62": "/goal",
           "827b25a81e": "Prend en charge les skills, les chemins de fichiers et les commandes intégrées comme",
-          "6d778190b7": "Exécuter l'audit hebdomadaire des dépendances et résumer les changements à risque.",
           "058c23cb3f": "Prompt",
           "c4b19094c2": "Planification",
           "e46c1aa9ad": "Créer",
@@ -20691,7 +20690,6 @@
         "AutomationEditorDialogHeader": {
           "31f9253920": "Utiliser un modèle",
           "58f56b73d9": "Nom de l'automatisation",
-          "1d9826933e": "Audit du dépôt en semaine",
           "4133d33862": "Créer une automatisation",
           "17086b48ee": "Modifier l'automatisation"
         },
@@ -20717,7 +20715,6 @@
           "c820119736": "1 min",
           "51e28cdad9": "30 s",
           "bb2dfb3629": "Délai d'expiration",
-          "99a577306c": "gh pr list --json number -q '.[0].number'",
           "c2a762a180": "Pré-vérification"
         },
         "AutomationRunHistory": {
@@ -20851,36 +20848,6 @@
           "66a0cd9628": "Sélectionner un espace de travail"
         },
         "automation": {
-          "templates": {
-            "37571fcb16": "Rechercher les travaux bloqués, les fichiers générés obsolètes et les validations locales en échec.",
-            "8a0228bea3": "Vérification horaire de la file d'attente",
-            "3b7281c75f": "Analyser le travail récent et signaler les risques de justesse, d'UX et de couverture de tests.",
-            "6023075b27": "Revue quotidienne des changements",
-            "513401db93": "Préparer un résumé hebdomadaire des risques de release à partir de l'état actuel du projet.",
-            "39ed39280a": "Préparation de la release",
-            "a7fbd32ddb": "Vérifier chaque jour de semaine les dépendances, les tests en échec et les changements ouverts à risque.",
-            "b84757677d": "Audit du dépôt en semaine",
-            "repoHealth": {
-              "category": "Santé du dépôt",
-              "name": "Audit du dépôt en semaine",
-              "prompt": "Passer en revue la santé du dépôt. Vérifier les mises à jour de dépendances, les tests en échec, l'état du lint/typecheck et les changements ouverts à risque. Résumer les constats et suggérer l'action suivante."
-            },
-            "releasePrep": {
-              "category": "Préparation de release",
-              "name": "Revue de préparation de release",
-              "prompt": "Préparer un résumé de préparation de release. Rechercher les bloqueurs, les changements à risque non mergés, les validations manquantes et les lacunes de documentation. Terminer par une recommandation concise : release ou pas."
-            },
-            "recurringReview": {
-              "category": "Revue récurrente",
-              "name": "Revue quotidienne des changements",
-              "prompt": "Passer en revue les changements récents de cet espace de travail. Se concentrer sur les risques de justesse, les régressions UX, les tests manquants et les tâches de suivi. Garder le rapport court et actionnable."
-            },
-            "maintenance": {
-              "category": "Maintenance",
-              "name": "Vérification de maintenance horaire",
-              "prompt": "Rechercher les travaux bloqués, les fichiers générés obsolètes, les validations en échec et tout ce qui requiert une attention humaine. Ne signaler que les problèmes actionnables."
-            }
-          },
           "list": {
             "last": {
               "run": {
@@ -35210,6 +35177,51 @@
     "pairing": {
       "repair": "S’il s’agissait de votre client, associez-le à nouveau dans Paramètres → Serveurs Orca distants.",
       "openServers": "Ouvrir les paramètres du serveur"
+    }
+  },
+  "investment": {
+    "programs": {
+      "searchEmpty": "Aucun programme local ne correspond à votre recherche.",
+      "empty": "Aucun programme local enregistré dans cet espace de travail pour le moment."
+    },
+    "automations": {
+      "scopeLabel": "Portée de l’automatisation",
+      "editor": {
+        "namePlaceholder": "Briefing semaine de la liste de suivi",
+        "promptPlaceholder": "Résumez les variations de cours nocturnes, dépôts réglementaires et actualités clés de cette liste de suivi.",
+        "precheckPlaceholder": "python3 scripts/check_updates.py"
+      },
+      "templatesSubtitle": "Planifiez des synthèses de recherche récurrentes et un suivi avec un agent.",
+      "templates": {
+        "watchlistBrief": {
+          "category": "Liste de suivi",
+          "label": "Briefing semaine de la liste de suivi",
+          "description": "Résumez les variations nocturnes, actualités et prochains événements de votre liste de suivi.",
+          "name": "Briefing semaine de la liste de suivi",
+          "prompt": "Passez en revue les actifs de la liste de suivi de cet espace de travail. Résumez les variations notables, les actualités récentes et les prochains catalyseurs ou événements prévus avec sources à l’appui. Signalez les points à approfondir sans recommander de transactions."
+        },
+        "filingsMonitor": {
+          "category": "Dépôts et résultats",
+          "label": "Suivi quotidien des résultats et dépôts",
+          "description": "Vérifiez les nouvelles déclarations, publications de résultats et révisions de prévisions des sociétés suivies.",
+          "name": "Suivi quotidien des résultats et dépôts",
+          "prompt": "Vérifiez si les sociétés suivies dans cet espace de travail ont publié de nouveaux dépôts réglementaires, résultats ou révisions de prévisions. Extrayez les chiffres et dates clés avec citations de sources primaires et listez les questions ouvertes à examiner."
+        },
+        "worldUpdate": {
+          "category": "World et Lens",
+          "label": "Contrôle hebdomadaire World et chaîne d’approvisionnement",
+          "description": "Examinez les entités suivies, liens de chaîne d’approvisionnement et critères de réfutation Lens à la recherche de nouvelles preuves.",
+          "name": "Contrôle hebdomadaire World et chaîne d’approvisionnement",
+          "prompt": "Passez en revue les entités, relations de chaîne d’approvisionnement et critères de réfutation Lens actifs dans World. Identifiez les évolutions ou contradictions nouvellement signalées avec preuves citées, et notez les mises à jour à proposer pour examen."
+        },
+        "portfolioCheck": {
+          "category": "Portefeuille",
+          "label": "Bilan hebdomadaire du portefeuille",
+          "description": "Résumez les positions actuelles, évolutions de concentration et modifications non examinées des portefeuilles.",
+          "name": "Bilan hebdomadaire du portefeuille",
+          "prompt": "Examinez les portefeuilles enregistrés dans cet espace de travail. Résumez les positions actuelles, les variations notables de pondération ou de valorisation, les soldes de trésorerie et les mises à jour en attente d’examen. Rapportez uniquement les faits sans recommander d’opérations."
+        }
+      }
     }
   }
 }

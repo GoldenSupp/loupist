@@ -1,14 +1,17 @@
+import { useAppStore } from '@/store'
 import { RailPageNav } from '@/components/rail-page/RailPageToolbar'
 import { useTranslate } from '@/i18n/use-translate'
+import { AutomationsScopeBar } from './AutomationsScopeBar'
 import type { AutomationsPageController } from './use-automations-page-controller'
 
-/** The title and tab bands sit flush: spacing, not rules, separates them from the list below. */
+/** The title band sits flush: spacing, not a rule, separates it from the tab bar below. */
 export const AUTOMATIONS_FLUSH_BAND_CLASS = 'border-b-0'
-/** The tab band over the list: a short gap stands in for its rule. */
-export const AUTOMATIONS_FLUSH_TABS_CLASS = 'mb-2 border-b-0'
+/** The tab band over the list and runs views: a crisp hairline separates tabs from content. */
+export const AUTOMATIONS_FLUSH_TABS_CLASS = 'border-b border-border/70'
 
 export function useAutomationsListChrome(controller: AutomationsPageController) {
   const t = useTranslate()
+  const setAutomationsWorkspaceOnly = useAppStore((s) => s.setAutomationsWorkspaceOnly)
   const { local, list, navigation } = controller
   const { hostCatalog } = list
   const { isLoading } = local
@@ -54,5 +57,17 @@ export function useAutomationsListChrome(controller: AutomationsPageController) 
       ]}
     />
   )
-  return { label, count, tabs }
+  const scopeControl = (
+    <AutomationsScopeBar
+      scope={list.scope}
+      scoped={Boolean(list.scoped)}
+      onSelectWorkspaceOnly={(workspaceOnly) => {
+        setAutomationsWorkspaceOnly(workspaceOnly)
+        if (workspaceOnly) {
+          hostCatalog.selectHost({ kind: 'all' })
+        }
+      }}
+    />
+  )
+  return { label, count, tabs, scopeControl }
 }

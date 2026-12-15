@@ -145,6 +145,7 @@ export function AgentLaunchPickerPane(
       searchSlot={props.searchSlot}
       effortSlot={props.effortSlot}
       effortDefault={props.effortDefault}
+      hideUnavailableEffort={props.hideUnavailableEffort}
       density={props.variant === 'switcher' ? 'switcher' : 'model'}
       search={{
         entries: searchEntries,

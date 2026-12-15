@@ -135,7 +135,7 @@ export function AutomationsPageSurface({
       items={items.filter((item): item is AutomationsCrumb => item !== null)}
     />
   )
-  const { label, count, tabs } = useAutomationsListChrome(controller)
+  const { label, count, tabs, scopeControl } = useAutomationsListChrome(controller)
   const header = (actions?: React.ReactNode): React.ReactNode => (
     <RailPageHeader
       title={label}
@@ -185,6 +185,7 @@ export function AutomationsPageSurface({
           )}
           <AutomationRunsDashboardSurface
             tabs={tabs('runs')}
+            scopeControl={scopeControl}
             notice={ownerNotice}
             rows={list.visibleRows}
             entries={runsDashboard.entries}
@@ -369,6 +370,7 @@ export function AutomationsPageSurface({
         title={label}
         count={count}
         tabs={tabs('automations')}
+        scopeControl={scopeControl}
         notice={ownerNotice}
         controller={controller}
         onOpenDetail={() => setIsDetailOpen(true)}

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { loadClaudeAgentSdk } from '../../claude/claude-agent-sdk-loader'
 import { createClaudeCodeProcessSpawn } from '../../claude/child-process/claude-agent-sdk-process-spawn'
 import { claudeReadOnlyOptions } from '../../claude/claude-structured-read-only-options'
+import { claudeEffortLevel } from '../../claude/structured/launch/claude-structured-options'
 import { requireThat } from '../contract'
 import type { Execution } from './processor'
 
@@ -13,6 +14,8 @@ export async function executeClaude(
   input: Execution
 ) {
   const { route, signal, prompt } = input
+  const effort = route.effort ? claudeEffortLevel(route.effort) : undefined
+  requireThat(!route.effort || effort !== undefined, 'unavailable')
   const { query } = await loadClaudeAgentSdk()
   const cwd = await mkdtemp(join(tmpdir(), 'world-'))
   const abortController = new AbortController()
@@ -39,6 +42,7 @@ export async function executeClaude(
         cwd,
         abortController,
         model: route.model,
+        ...(effort ? { effort } : {}),
         pathToClaudeCodeExecutable: command,
         spawnClaudeCodeProcess: (options) => spawner.spawn({ ...options, env: isolated }),
         settingSources: [],
@@ -59,13 +63,15 @@ export async function executeClaude(
           requireThat(session === message.session_id, 'mismatch')
         }
         if (message.type === 'assistant') {
-          requireThat(!answer && message.message.model === route.model, 'mismatch')
-          const [block, ...extra] = message.message.content
-          requireThat(
-            !extra.length && block?.type === 'text' && Buffer.byteLength(block.text) <= 16384,
-            'invalid'
-          )
-          answer = block.text
+          requireThat(!complete && message.message.model === route.model, 'mismatch')
+          for (const block of message.message.content) {
+            requireThat(answer === undefined, 'invalid')
+            if (block.type === 'thinking' || block.type === 'redacted_thinking') {
+              continue
+            }
+            requireThat(block.type === 'text' && Buffer.byteLength(block.text) <= 16384, 'invalid')
+            answer = block.text
+          }
         }
         if (message.type === 'result') {
           requireThat(

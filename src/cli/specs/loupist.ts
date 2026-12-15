@@ -93,7 +93,7 @@ function engine(view: string, verbs: string[]) {
     search: worldPageFlags,
     paths: worldGraphFlags,
     compare: worldGraphFlags,
-    configure: ['agent', 'model'],
+    configure: ['agent', 'model', 'effort'],
     propose: ['expected-revision'],
     withdraw: ['expected-revision'],
     apply: ['expected-revision']

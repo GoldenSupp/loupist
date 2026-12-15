@@ -31,7 +31,7 @@ import {
   type AutomationRunsStatusFilter
 } from './automation-runs-dashboard-model'
 import { AutomationRunsTable } from './AutomationRunsTable'
-import { AUTOMATIONS_FLUSH_BAND_CLASS } from '../use-automations-list-chrome'
+import { AUTOMATIONS_FLUSH_TABS_CLASS } from '../use-automations-list-chrome'
 
 const STATUS_LABELS: Record<AutomationRunsStatusFilter, { key: string; fallback: string }> = {
   all: { key: 'allStatuses', fallback: 'All statuses' },
@@ -52,6 +52,7 @@ function SummaryCard({ label, value }: { label: string; value: number }): React.
 
 export function AutomationRunsDashboard({
   tabs,
+  scopeControl,
   notice,
   rows,
   entries,
@@ -64,6 +65,7 @@ export function AutomationRunsDashboard({
   worktreeForRun
 }: {
   tabs: React.ReactNode
+  scopeControl?: React.ReactNode
   notice: React.ReactNode
   rows: readonly AutomationListRow[]
   entries: readonly AutomationRunsDashboardEntry[]
@@ -124,7 +126,7 @@ export function AutomationRunsDashboard({
     <>
       <RailPageToolbar
         start={tabs}
-        className={AUTOMATIONS_FLUSH_BAND_CLASS}
+        className={AUTOMATIONS_FLUSH_TABS_CLASS}
         end={
           <>
             <DropdownMenu>
@@ -207,6 +209,7 @@ export function AutomationRunsDashboard({
       />
       <RailPageNotice>{notice}</RailPageNotice>
       <RailPageBody>
+        {scopeControl ? <div className={cn('pt-3', RAIL_PAGE_GUTTER_X)}>{scopeControl}</div> : null}
         <div
           className={cn('my-3 grid shrink-0 grid-cols-2 gap-2 md:grid-cols-4', RAIL_PAGE_GUTTER_X)}
         >

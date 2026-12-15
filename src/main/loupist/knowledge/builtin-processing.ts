@@ -8,6 +8,7 @@ import type {
   WorldProcessingState
 } from '../../../shared/world-processing'
 import { requireThat } from '../contract'
+import { stripRouteCatalog } from '../processing/contract'
 import type { desktopReader } from '../workspace-access'
 
 type Engine = Extract<KnowledgeRequest, { action: 'world' | 'lens' }>
@@ -34,7 +35,10 @@ export async function pendingDrafts(drafts: Draft[], reader?: ReturnType<typeof 
           id,
           view: r.action,
           operation: r.verb,
-          summary: r.verb === 'extract' ? (r.input ?? '') : [r.agent, r.model].join(' · ')
+          summary:
+            r.verb === 'extract'
+              ? (r.input ?? '')
+              : [r.agent, r.model, r.effort].filter(Boolean).join(' · ')
         }
       }
       return {
@@ -91,16 +95,26 @@ async function blockedExtractions(
 export function resolveProcessingChoice(
   choices: readonly WorldProcessingRoute[],
   agent: string | undefined,
-  model: string | undefined
+  model: string | undefined,
+  effort?: string
 ): WorldProcessingRoute | null {
   if (agent === 'off' && model === 'off') {
+    requireThat(effort === undefined, 'invalid_request')
     return null
   }
-  const choice = choices.find(
-    (row) => row.agent === agent && (row.option === model || row.model === model)
-  )
-  requireThat(choice !== undefined, 'unknown_model')
-  return choice
+  const matching = choices.filter((row) => row.agent === agent)
+  const exact = matching.filter((row) => row.option === model)
+  const options = exact.length ? exact : matching.filter((row) => row.model === model)
+  requireThat(options.length === 1, 'unknown_model')
+  const choice = options[0]
+  if (effort !== undefined) {
+    requireThat(
+      choice.efforts?.some((option) => option.value === effort),
+      'unknown_effort'
+    )
+    return { ...stripRouteCatalog(choice), effort }
+  }
+  return stripRouteCatalog(choice)
 }
 
 export async function worldStorageState(
