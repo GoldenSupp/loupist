@@ -7,7 +7,7 @@ import type { Call, Expr } from './parser'
 import { binary, commonType, scalarCall, unary } from './scalar'
 import { technical } from './technical'
 
-export type Binding = { slot: Cell; mutable: boolean; output?: boolean }
+export type Binding = { slot: Cell; mutable: boolean; output?: boolean; captured?: boolean }
 export type Scope = Map<string, Binding>
 
 export class Expressions {

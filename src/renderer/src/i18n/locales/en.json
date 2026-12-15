@@ -653,7 +653,7 @@
     "watchMissing": "This item is no longer on the watchlist.",
     "watchInvalidQuery": "Enter up to 256 characters without control or invisible formatting characters.",
     "script": {
-      "changed": "This script changed or was deleted. Reopen it or save a copy under another name.",
+      "changed": "This script changed or was deleted. Check My Scripts for the latest version or save a copy under a new name.",
       "chartLimit": "A chart can have up to 8 scripts and 48 script outputs.",
       "confirm": "Remove this script from My Scripts? Charts and citations keep their copies.",
       "delete": "Delete {{name}}",

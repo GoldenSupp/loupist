@@ -82,6 +82,33 @@ it('keeps price names immutable and prevents a later assignment changing a prior
   })
   expect(rejected('var x=na\nplot(x)\nx:=color.blue').code).toBe('TYPE_ERROR')
   expect(rejected('var float x=na\nplot(x)\nx:="secret"').code).toBe('TYPE_ERROR')
+  expect(rejected('int x=na\nbarcolor(x)').code).toBe('TYPE_ERROR')
+})
+
+it('initializes a branch-local variable on its first committed use and preserves totals across gaps', () => {
+  const source = `study("Accumulation")
+n = input.int(2)
+change() =>
+    n = 0
+    if close >= 20
+        var initial = close
+        n := close - initial
+    n
+plot(ta.cum(close >= 20 ? change() : na), key="sum")
+plot(ta.sma(close, n), key="average")`
+  const live = createScriptKernel(source)
+  live.reset([10, 40].map(bar))
+  live.update(bar(20, 1))
+  live.update(bar(30, 2))
+  live.update(bar(10, 3))
+  live.update(bar(25, 4))
+  expect(live.rows).toEqual([
+    {},
+    { sum: 0, average: 15 },
+    { sum: 10, average: 25 },
+    { average: 20 },
+    { sum: 15, average: 17.5 }
+  ])
 })
 
 it('commits final mutable and rolling values only once when a live bar is rewritten', () => {

@@ -43,7 +43,7 @@ export const scriptFunctions: Record<string, string> = {
   'ta.falling': 'ta.falling(source, length) — Below all preceding values in the window.',
   'ta.valuewhen': 'ta.valuewhen(condition, source, occurrence=0) — Value at a matching bar.',
   'ta.barssince': 'ta.barssince(condition) — Bars since the last true value.',
-  'ta.cum': 'ta.cum(source) — Cumulative sum.',
+  'ta.cum': 'ta.cum(source) — Cumulative sum. Missing samples leave a gap and preserve the sum.',
   'ta.vwap': 'ta.vwap(source=hlc3) — Volume-weighted average price since midnight UTC.',
   'ta.supertrend': 'ta.supertrend(factor, atrPeriod) — Returns [line, direction] with −1 on rises.',
   'ta.sar': 'ta.sar(start, increment, maximum) — Parabolic stop and reverse.',

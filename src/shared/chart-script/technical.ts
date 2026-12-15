@@ -33,6 +33,9 @@ function crossover(name: string, a: Cell, b: Cell) {
 function counter(source: Cell, elapsed: boolean) {
   let previous = Number.NaN
   return ({ commit }: Frame) => {
+    if (!elapsed && !Number.isFinite(source.value)) {
+      return Number.NaN
+    }
     const result = elapsed ? (source.value ? 0 : previous + 1) : (previous || 0) + source.value
     if (commit) {
       previous = finite(result)

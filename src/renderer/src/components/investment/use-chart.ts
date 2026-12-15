@@ -188,7 +188,7 @@ export function useChart(
     if (message.includes('Script changed') || message.includes('Unknown script')) {
       return t(
         'investment.script.changed',
-        'This script changed or was deleted. Reopen it or save a copy under another name.'
+        'This script changed or was deleted. Check My Scripts for the latest version or save a copy under a new name.'
       )
     }
     if (message.includes('Script limit reached')) {

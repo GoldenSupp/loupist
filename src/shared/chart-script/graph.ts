@@ -168,20 +168,29 @@ export class Graph {
     return cell
   }
 
-  declare(at: Position, initial: Cell, persistent: boolean, mutable: boolean, type = initial.type) {
+  declare(
+    at: Position,
+    initial: Cell,
+    persistent: boolean,
+    mutable: boolean,
+    type: ValueType,
+    guard?: Cell
+  ) {
     if (!persistent && !mutable && initial.mode !== 'series') {
-      return initial
+      return type === initial.type ? initial : { ...initial, type }
     }
     const slot = this.series(type)
-    let saved = Number.NaN
+    let saved: number | undefined
     if (persistent) {
       this.stateful(at)
       this.saves.push(() => {
-        saved = slot.value
+        if (!guard || guard.value) {
+          saved = slot.value
+        }
       })
     }
-    this.emit(at, (frame) => {
-      slot.value = persistent && frame.index > 0 ? saved : initial.value
+    this.emit(at, () => {
+      slot.value = saved ?? (persistent && guard && !guard.value ? Number.NaN : initial.value)
     })
     return slot
   }

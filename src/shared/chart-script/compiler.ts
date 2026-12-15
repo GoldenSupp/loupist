@@ -28,10 +28,39 @@ function declaredType(at: Token, type: string | undefined, value: Cell): ValueTy
   return unsupported(at, type)
 }
 
-function unique(scope: Pick<Scope, 'has'>, name: Token) {
-  if (scope.has(name.text) || scriptConstants.includes(name.text)) {
+function unique(scope: Scope | Set<string>, name: Token) {
+  const captured = scope instanceof Map && scope.get(name.text)?.captured
+  if ((scope.has(name.text) && !captured) || scriptConstants.includes(name.text)) {
     fail(name, 'TYPE_ERROR', `${name.text} already exists. Use := to update a variable.`)
   }
+}
+
+function mutableDeclarations(code: Statement[]) {
+  const mutable = new Set<Token>()
+  function collect(list: Statement[], parent?: Map<string, Token>) {
+    const scope = new Map(parent)
+    for (const node of list) {
+      if (node.kind === 'set') {
+        if (node.update) {
+          const target = scope.get(node.names[0].text)
+          if (target) {
+            mutable.add(target)
+          }
+        } else {
+          for (const name of node.names) {
+            scope.set(name.text, name)
+          }
+        }
+      } else if (node.kind === 'if') {
+        collect(node.yes, scope)
+        collect(node.no, scope)
+      } else if ('body' in node) {
+        collect(node.body, node.kind === 'def' ? undefined : scope)
+      }
+    }
+  }
+  collect(code)
+  return mutable
 }
 
 export function build(source: string, params: Record<string, StudyValue>): Graph {
@@ -40,19 +69,8 @@ export function build(source: string, params: Record<string, StudyValue>): Graph
   const expressions = new Expressions(graph, invoke)
   const functions = new Map<string, Definition>()
   const active = new Set<string>()
-  const mutable = new Set<string>()
-  function collect(list: Statement[]) {
-    for (const node of list) {
-      if (node.kind === 'set' && node.update) {
-        mutable.add(node.names[0].text)
-      } else if (node.kind === 'if') {
-        collect(node.yes)
-        collect(node.no)
-      } else if ('body' in node) {
-        collect(node.body)
-      }
-    }
-  }
+  const code = parse(source)
+  const mutable = mutableDeclarations(code)
 
   function invoke(call: Call, args: Cell[]): Cell[] {
     const fn = functions.get(call.name)
@@ -95,7 +113,7 @@ export function build(source: string, params: Record<string, StudyValue>): Graph
         return
       }
       cells = [input(graph, value, name.text, read)]
-      if (mutable.has(name.text)) {
+      if (mutable.has(name)) {
         fail(at, 'TYPE_ERROR', 'Copy an input to a variable before changing it.')
       }
     } else {
@@ -123,7 +141,7 @@ export function build(source: string, params: Record<string, StudyValue>): Graph
         })
       } else {
         unique(scope, name)
-        const changing = mutable.has(name.text)
+        const changing = mutable.has(name)
         const kind = declaredType(at, type, cell)
         if (changing && kind === 'na') {
           fail(
@@ -132,7 +150,7 @@ export function build(source: string, params: Record<string, StudyValue>): Graph
             'Declare a type such as float, bool, color or string before assigning na.'
           )
         }
-        const slot = graph.declare(at, cell, persistent, changing, kind)
+        const slot = graph.declare(at, cell, persistent, changing, kind, guard)
         scope.set(name.text, { slot, mutable: changing })
       }
     }
@@ -169,7 +187,7 @@ export function build(source: string, params: Record<string, StudyValue>): Graph
           }
           const captured: Scope = new Map()
           for (const [key, value] of scope) {
-            captured.set(key, { ...value, mutable: false })
+            captured.set(key, { ...value, mutable: false, captured: true })
           }
           const seen = new Set<string>()
           for (const name of node.params) {
@@ -240,12 +258,12 @@ export function build(source: string, params: Record<string, StudyValue>): Graph
               !Number.isSafeInteger(begin) ||
               !Number.isSafeInteger(end) ||
               !Number.isSafeInteger(increment) ||
-              !increment
+              increment <= 0
             ) {
-              fail(at, 'INVALID_INPUT', 'Use integer loop bounds and a nonzero integer step.')
+              fail(at, 'INVALID_INPUT', 'Use integer loop bounds and a positive integer step.')
             }
             const up = end >= begin
-            const delta = (up ? 1 : -1) * Math.abs(increment)
+            const delta = up ? increment : -increment
             for (let i = begin; up ? i <= end : i >= end; i += delta) {
               spend(frame, at)
               slot.value = i
@@ -258,7 +276,6 @@ export function build(source: string, params: Record<string, StudyValue>): Graph
     }
   }
 
-  const code = parse(source)
   const first = code[0]
   if (
     first?.kind !== 'expr' ||
@@ -269,7 +286,6 @@ export function build(source: string, params: Record<string, StudyValue>): Graph
   }
   const scope: Scope = new Map()
   header(graph, first.value, (expr) => expressions.one(scope, expr))
-  collect(code)
   statements(code.slice(1), { scope, top: true })
   const { inputs, plots } = graph.manifest
   if (!plots.length) {

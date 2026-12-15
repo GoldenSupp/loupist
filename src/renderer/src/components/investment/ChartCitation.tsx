@@ -5,6 +5,7 @@ import type { ChartComparison, CitationSnapshot } from '../../../../shared/chart
 import { instanceSpec, visibleValuePlots } from '../../../../shared/chart-compute'
 import { chartLink } from '../../../../shared/loupist/object-link'
 import { fieldLabel, studySummary, studyVisible } from './chart-studies'
+import { packedColor } from './chart-viewport'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import {
@@ -205,12 +206,21 @@ export function ChartCitation({
               {chartTime(c.timestamp)} · {labels[c.field]} {c.before ?? '—'} → {c.after ?? '—'}
             </div>
           ))}
-          {comparison.plots.map((c) => (
-            <div className="font-mono" key={c.timestamp + c.id + c.plot}>
-              {chartTime(c.timestamp)} · {studyLabel(c.id, c.plot)} {c.before ?? '—'} →{' '}
-              {c.after ?? '—'}
-            </div>
-          ))}
+          {comparison.plots.map((c) => {
+            const color = c.plot.endsWith('$color')
+            const label = color
+              ? t('investment.study.plotColor', '{{plot}} color', {
+                  plot: studyLabel(c.id, c.plot.slice(0, -'$color'.length))
+                })
+              : studyLabel(c.id, c.plot)
+            const before = color ? packedColor(c.before) : c.before
+            const after = color ? packedColor(c.after) : c.after
+            return (
+              <div className="font-mono" key={c.timestamp + c.id + c.plot}>
+                {chartTime(c.timestamp)} · {label} {before ?? '—'} → {after ?? '—'}
+              </div>
+            )
+          })}
           {comparison.bars.length + comparison.plots.length < comparison.total && (
             <p>
               {t(
