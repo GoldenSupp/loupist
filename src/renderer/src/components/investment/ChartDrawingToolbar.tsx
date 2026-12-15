@@ -161,6 +161,8 @@ export function ChartDrawingToolbar({
     (kind === 'buy' ? 'status-success' : kind === 'sell' ? 'destructive' : 'chart-2')
   const dashed = t('investment.chart.dashed', 'Dashed')
   const solid = t('investment.chart.solid', 'Solid')
+  const widthLabel = (width: number) =>
+    t('auto.components.browser-pane.markup.widthOption', '{{value0}} px', { value0: width })
   return (
     <div
       data-drawing-toolbar=""
@@ -204,7 +206,7 @@ export function ChartDrawingToolbar({
                 variant="ghost"
                 aria-label={t('investment.chart.lineWidth', 'Line width')}
               >
-                {drawing.width ?? 1} px
+                {widthLabel(drawing.width ?? 1)}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent>
@@ -215,7 +217,7 @@ export function ChartDrawingToolbar({
                     value={String(width)}
                     onSelect={() => update({ width })}
                   >
-                    {width} px
+                    {widthLabel(width)}
                   </DropdownMenuRadioItem>
                 ))}
               </DropdownMenuRadioGroup>
