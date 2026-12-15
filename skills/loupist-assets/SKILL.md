@@ -1,6 +1,6 @@
 ---
 name: loupist-assets
-description: Search cached asset references and edit a workspace Watchlist.
+description: Add distinct listings to Watchlist, connect live prices and open the matching native Chart.
 ---
 
 Run loupist from the session PATH.

@@ -83,9 +83,7 @@ export function buildWorkspaceTreeRows(params: {
 
   const knowledgeChildren: WorkspaceObjectRef[] = [
     { kind: 'world', objectId: 'world', label: labels.world },
-    ...(current?.lens.enabled
-      ? [{ kind: 'lens' as const, objectId: 'lens', label: labels.lens }]
-      : []),
+    { kind: 'lens', objectId: 'lens', label: labels.lens },
     ...(current?.custom.enabled
       ? [
           {
@@ -173,9 +171,7 @@ export function buildWorkspaceTreeRows(params: {
     icon: BookOpen,
     meta:
       knowledgeEntityCount && knowledgeEntityCount > 0 ? String(knowledgeEntityCount) : undefined,
-    selected:
-      isSelected({ kind: 'knowledge', objectId: 'knowledge' }) ||
-      isSelected({ kind: 'world', objectId: 'world' }),
+    selected: isSelected({ kind: 'knowledge', objectId: 'knowledge' }),
     expandable: {
       expanded: expandedSections.knowledge,
       onToggle: () => toggleSection('knowledge')

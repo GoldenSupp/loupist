@@ -1,3 +1,4 @@
+import { translateMain } from '../i18n/main-i18n'
 import { ChartParams, type ChartRequest } from '../../shared/rpc-contract/chart-params'
 import type { ChartNotice } from '../../shared/chart'
 import type { LiveQuotes } from './live-quotes'
@@ -60,11 +61,23 @@ export function bindDesktopCharts(
       requireThat(legacy && window && window.isFocused(), 'denied')
       const result = await dialog.showMessageBox(window, {
         type: 'warning',
-        buttons: ['Cancel', 'Restore charts'],
+        buttons: [
+          translateMain('common.cancel', 'Cancel'),
+          translateMain('investment.data.restoreChartAction', 'Restore charts')
+        ],
         defaultId: 0,
         cancelId: 0,
-        message: 'Restore charts from this path?',
-        detail: `${JSON.stringify(binding.directory)}\nThese charts may belong to an earlier workspace at this path. Move charts and citations into this workspace, skipping names already in use. Local agents with chart access can read restored data.`
+        message: translateMain(
+          'investment.data.restoreChartTitle',
+          'Restore charts from this path?'
+        ),
+        detail: [
+          JSON.stringify(binding.directory),
+          translateMain(
+            'investment.data.restoreChartDetail',
+            'These charts may belong to an earlier workspace at this path. Loupist will move charts and citations into this workspace, skipping names already in use. Local agents with chart access can read the restored data.'
+          )
+        ].join('\n')
       })
       requireThat(current(), 'denied')
       if (!result.response) {

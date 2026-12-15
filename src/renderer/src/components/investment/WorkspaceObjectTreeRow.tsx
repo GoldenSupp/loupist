@@ -85,7 +85,7 @@ export function WorkspaceObjectTreeRow({
             {row.delta.text}
           </span>
         ) : row.meta ? (
-          <span className="shrink-0 font-mono text-2xs tabular-nums text-worktree-sidebar-foreground/55">
+          <span className="shrink-0 font-mono text-2xs tabular-nums text-worktree-sidebar-foreground/80">
             {row.meta}
           </span>
         ) : null}

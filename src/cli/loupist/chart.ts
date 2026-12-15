@@ -2,7 +2,8 @@ import { ChartParams } from '../../shared/rpc-contract/chart-params'
 import { parseOrcaSessionAddress } from '../../shared/agent-session/identity/orca-session-address'
 import { getOptionalStringFlag, getRequiredStringFlag } from '../arguments/flags'
 import { resolveCurrentWorktreeSelector } from '../workspace-selection/workspace-selector'
-import { writeStdoutLine } from '../output/stdout-line'
+import { once } from 'node:events'
+import { readStdin } from './input'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { chartFlags } from '../specs/loupist-investment'
 import type { CommandHandler } from '../dispatch/dispatch'
@@ -17,38 +18,6 @@ function decode(text: string): unknown {
     return invalid('Invalid chart JSON')
   }
 }
-async function* input(lines: boolean) {
-  if (process.stdin.isTTY) {
-    invalid('Pipe JSON to stdin')
-  }
-  let pending = ''
-  process.stdin.setEncoding('utf8')
-  const limit = lines ? 65536 : 2 * 1024 * 1024
-  for await (const chunk of process.stdin) {
-    pending += chunk
-    if (lines) {
-      let end = pending.indexOf('\n')
-      while (end >= 0) {
-        if (end > limit) {
-          invalid('Frame too large')
-        }
-        const line = pending.slice(0, end).trim()
-        pending = pending.slice(end + 1)
-        if (line) {
-          yield decode(line)
-        }
-        end = pending.indexOf('\n')
-      }
-    }
-    if (pending.length > limit) {
-      invalid('Chart input too large')
-    }
-  }
-  if (pending.trim()) {
-    yield decode(pending)
-  }
-}
-
 function handler(action: string): CommandHandler {
   return async ({ client, cwd, flags, json }) => {
     const flag = (name: string) => getOptionalStringFlag(flags, name)
@@ -60,7 +29,7 @@ function handler(action: string): CommandHandler {
       : await resolveCurrentWorktreeSelector(cwd, client)
     const objectId = flag('object') ?? (action === 'list' ? 'list' : undefined)
     if (!objectId) {
-      invalid('Specify --object <symbol>')
+      invalid('Specify --object <id> from chart list or the exact chartId from watchlist list.')
     }
     const send = async (command: unknown) => {
       const parsed = ChartParams.safeParse({ selector, objectId, command })
@@ -68,8 +37,34 @@ function handler(action: string): CommandHandler {
         invalid(parsed.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join(', '))
       }
       const result = await client.call('investment.chart', parsed.data)
-      writeStdoutLine(JSON.stringify(result, null, json ? undefined : 2))
-      return result.result
+      if (parsed.data.command.action === 'stream') {
+        const { seq } = parsed.data.command
+        const receipt = result.result
+        const feed =
+          receipt && typeof receipt === 'object' && 'feed' in receipt ? receipt.feed : null
+        if (!feed || typeof feed !== 'object' || !('seq' in feed) || typeof feed.seq !== 'number') {
+          invalid('Missing chart sequence. Read the chart before resuming.')
+        }
+        // Do not acknowledge a rejected batch before the CLI prints its error.
+        if (feed.seq !== seq) {
+          throw new RuntimeClientError(
+            'invalid_argument',
+            `Sequence gap. Resume at ${feed.seq + 1}.`,
+            {
+              acknowledgedSequence: feed.seq,
+              expectedSequence: feed.seq + 1,
+              receivedSequence: seq
+            }
+          )
+        }
+      }
+      if (
+        !process.stdout.write(
+          `${JSON.stringify(result, null, json || action === 'stream' ? undefined : 2)}\n`
+        )
+      ) {
+        await once(process.stdout, 'drain')
+      }
     }
     const revision = flag('revision') === 'latest' ? undefined : flag('revision')
     switch (action) {
@@ -111,7 +106,8 @@ function handler(action: string): CommandHandler {
         break
       }
       case 'load':
-        for await (const value of input(false)) {
+        for await (const text of readStdin('json', 2 * 1024 * 1024)) {
+          const value = decode(text)
           const data = value && typeof value === 'object' && 'bars' in value ? value : undefined
           await send({
             action,
@@ -127,21 +123,16 @@ function handler(action: string): CommandHandler {
       case 'stream': {
         const streamId = getRequiredStringFlag(flags, 'stream-id')
         let seq = Number(flag('seq') ?? 1)
-        for await (const line of input(true)) {
+        let received = false
+        for await (const text of readStdin('jsonl', 65536)) {
+          const line = decode(text)
           const frames = Array.isArray(line) ? line : [line]
-          const result = await send({ action, seq, streamId, frames })
-          if (
-            result &&
-            typeof result === 'object' &&
-            'feed' in result &&
-            result.feed &&
-            typeof result.feed === 'object' &&
-            'seq' in result.feed &&
-            result.feed.seq !== seq
-          ) {
-            invalid('Gap. Resume after the acknowledged sequence.')
-          }
+          await send({ action, seq, streamId, frames })
+          received = true
           seq++
+        }
+        if (!received) {
+          invalid('Pipe at least one chart frame to stdin.')
         }
         break
       }

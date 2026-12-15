@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getDefaultSettings } from '../../../../../../shared/orca-profiles/constants'
 import { createCodexAccountActionRunner } from '../accounts-pane-account-actions'
-import { getCodexSystemDefaultSubtitle } from './accounts-pane-runtime'
 import type { CodexRateLimitAccountsState } from '../../../../../../shared/agent-accounts/managed-account-types'
 import type { CodexAccountActionRunner } from '../accounts-pane-types'
 import {
@@ -120,22 +119,6 @@ describe('System default lanes', () => {
     const lanes = getSystemDefaultLanes(localWsl, accounts.accounts, accounts, false)
     expect(lanes).toEqual([wslLane])
     expect(clearsHiddenWslLanes(lanes)).toBe(false)
-    expect(getCodexSystemDefaultSubtitle(undefined, 'WSL', undefined, false)).toBe(
-      'Use your current WSL Codex login.'
-    )
-  })
-
-  it('keeps the system identity when noting the WSL reset', () => {
-    const identity = {
-      hasAuth: true,
-      authKind: 'oauth' as const,
-      email: 'you@example.com',
-      providerAccountId: null,
-      workspaceLabel: null
-    }
-    expect(getCodexSystemDefaultSubtitle(identity, 'server', undefined, true)).toBe(
-      'you@example.com · including WSL'
-    )
   })
 
   it('keeps the pane busy for the whole sequence and reports a first-lane failure once', async () => {

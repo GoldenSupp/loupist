@@ -8,6 +8,7 @@ import { Badge } from '../ui/badge'
 import { Input } from '../ui/input'
 import { Switch } from '../ui/switch'
 import type { LensComparisonSeed } from './world-canvas/WorldInspectorPanel'
+import type { WorldEvidenceDisplay } from './world-canvas/WorldInspectorWitness'
 import type { WorldSelection } from './world-canvas/world-explorer-state'
 import { WorldCanvas } from './world-canvas/WorldCanvas'
 import { LensCompareMatrix } from './LensCompareMatrix'
@@ -21,7 +22,7 @@ function status(finding: LensFinding, t: Translate) {
   }[finding.state]
 }
 
-function evidence(finding: LensFinding, t: Translate) {
+function evidence(finding: LensFinding, t: Translate, showRevisions: boolean) {
   return (
     <article
       key={finding.id}
@@ -39,7 +40,9 @@ function evidence(finding: LensFinding, t: Translate) {
       {finding.revisions.map((revision, i) => (
         <div key={revision} className="flex flex-wrap items-baseline gap-2 break-all">
           <span className="tabular-nums">{finding.values[i]}</span>
-          <span className="select-text font-mono text-2xs text-muted-foreground">{revision}</span>
+          {showRevisions && (
+            <span className="select-text font-mono text-2xs text-muted-foreground">{revision}</span>
+          )}
         </div>
       ))}
     </article>
@@ -98,37 +101,43 @@ function induced(findings: LensFinding[], t: Translate): WorldPage {
   }
 }
 
-function DependencyGraph({
-  findings,
-  submit,
-  busy
-}: {
-  findings: LensFinding[]
+type PanelProps = {
+  desk: LensDesk
   submit: (request: LensRequest) => void
   busy: boolean
-}) {
+  display: WorldEvidenceDisplay
+}
+
+type GraphProps = PanelProps & { initialIdeaId?: string }
+function DependencyGraph({ desk, submit, busy, display, initialIdeaId }: GraphProps) {
   const t = useTranslate()
-  const [selection, select] = useState<WorldSelection | null>(null)
-  const page = useMemo(() => induced(findings, t), [findings, t])
+  const { findings } = desk
+  const linked = initialIdeaId
+    ? findings.find((f) => f.id === initialIdeaId || f.revisions.at(-1) === initialIdeaId)
+    : undefined
+  const [selected, select] = useState<WorldSelection | null>()
+  const selection =
+    selected === undefined && linked ? { kind: 'node' as const, id: linked.id } : (selected ?? null)
+  const page = useMemo(() => {
+    if (!linked) {
+      return induced(findings, t)
+    }
+    // Keep the linked idea and its dependencies inside the bounded graph.
+    const sources = new Set(linked.revisions)
+    const priority = (f: LensFinding) => Number(sources.has(f.revisions.at(-1) ?? ''))
+    return induced(
+      [...findings].sort((a, b) => priority(b) - priority(a)),
+      t
+    )
+  }, [findings, linked, t])
   const labels = useMemo(() => new Map(page.nodes.map((n) => [n.id, n.label])), [page])
   const id =
     selection?.kind === 'edge' ? page.edges.find((e) => e.id === selection.id)?.to : selection?.id
-  const finding = findings.find((f) => f.id === id) ?? findings[0]
-  return (
-    <div className="space-y-2">
-      <h3 className="text-sm font-medium">{t('investment.lens.graph', 'Idea dependencies')}</h3>
-      <WorldCanvas
-        page={page}
-        mode="paths"
-        displayLabels={labels}
-        selection={selection}
-        hasCommunity={false}
-        onSelect={select}
-        onFocusEntity={(node) => select({ kind: 'node', id: node.id })}
-        onDrillDownCommunity={() => {}}
-        onExitCommunity={() => select(null)}
-      />
-      {evidence(finding, t)}
+  const fallback = initialIdeaId && !linked ? undefined : findings[0]
+  const finding = id ? findings.find((f) => f.id === id) : fallback
+  const details = finding && (
+    <>
+      {evidence(finding, t, display.showRevisions)}
       <Button
         size="sm"
         variant="outline"
@@ -137,19 +146,39 @@ function DependencyGraph({
       >
         {t('investment.lens.watch', 'Watch idea')}
       </Button>
-    </div>
+    </>
+  )
+  return (
+    <section className="space-y-2 rounded-lg border border-border bg-card p-3.5 text-xs text-card-foreground">
+      <h3 className="text-sm font-medium">{t('investment.lens.graph', 'Idea dependencies')}</h3>
+      {initialIdeaId && !linked && (
+        <p role="status" className="text-muted-foreground">
+          {t(
+            'investment.lens.unavailableIdea',
+            'The linked idea is unavailable in this workspace.'
+          )}
+        </p>
+      )}
+      {initialIdeaId && details}
+      {!!findings.length && (
+        <WorldCanvas
+          page={page}
+          mode="paths"
+          displayLabels={labels}
+          selection={selection}
+          hasCommunity={false}
+          onSelect={select}
+          onFocusEntity={(node) => select({ kind: 'node', id: node.id })}
+          onDrillDownCommunity={() => {}}
+          onExitCommunity={() => select(null)}
+        />
+      )}
+      {!initialIdeaId && details}
+    </section>
   )
 }
 
-function WatchPanel({
-  desk,
-  submit,
-  busy
-}: {
-  desk: LensDesk
-  submit: (request: LensRequest) => void
-  busy: boolean
-}) {
+function WatchPanel({ desk, submit, busy, display }: PanelProps) {
   const t = useTranslate()
   const [amount, setAmount] = useState<string>()
   const allocation = Number(amount ?? desk.allocation)
@@ -157,7 +186,7 @@ function WatchPanel({
     Number.isSafeInteger(allocation) &&
     allocation >= Math.max(10, desk.runs * 10) &&
     allocation <= 1000000 &&
-    desk.watches.length > 0
+    desk.watches.some((w) => !w.unavailable)
   const { delivery } = desk
   const sleep = t('investment.lens.sleep', 'Sleep-Time')
   return (
@@ -170,7 +199,14 @@ function WatchPanel({
       </div>
       {desk.watches.map((w) => (
         <div key={w.id} className="flex items-center justify-between gap-2">
-          <span className="break-all">{w.label}</span>
+          <div className="min-w-0 space-y-1 break-words">
+            <p>{w.label}</p>
+            {w.unavailable && (
+              <p className="text-status-warning-text">
+                {t('investment.lens.watchUnavailable', 'Source unavailable. Alerts are paused.')}
+              </p>
+            )}
+          </div>
           <Button
             size="xs"
             variant="ghost"
@@ -192,7 +228,7 @@ function WatchPanel({
       {desk.alerts.length > 0 && (
         <div className="space-y-2" role="status">
           <h4 className="font-medium">{t('investment.lens.alerts', 'Falsifier alerts')}</h4>
-          {desk.alerts.map((f) => evidence(f, t))}
+          {desk.alerts.map((f) => evidence(f, t, display.showRevisions))}
         </div>
       )}
       <div className="space-y-1.5 border-t border-border pt-3">
@@ -243,7 +279,7 @@ function WatchPanel({
           <h4 className="font-medium">
             {t('investment.lens.draft', 'Review draft · unpublished')}
           </h4>
-          {group.map((f) => evidence(f, t))}
+          {group.map((f) => evidence(f, t, display.showRevisions))}
         </div>
       ))}
       {delivery && (
@@ -256,20 +292,21 @@ function WatchPanel({
           {t('investment.lens.dismissUpdates', 'Dismiss all saved alerts and drafts')}
         </Button>
       )}
-      {!!desk.findings.length && (
-        <DependencyGraph findings={desk.findings} busy={busy} submit={submit} />
-      )}
     </section>
   )
 }
 
 export function LensWorkspace({
   workspace,
+  display,
+  initialIdeaId,
   seed,
   onClose,
   onOpenWorld
 }: {
   workspace: string
+  display: WorldEvidenceDisplay
+  initialIdeaId?: string
   seed: LensComparisonSeed | null
   onClose: () => void
   onOpenWorld?: () => void
@@ -336,11 +373,17 @@ export function LensWorkspace({
       .catch(() => setFailed(true))
       .finally(() => setBusy(false))
   }
+  const panel = desk && { desk, submit, busy, display }
+  const graph = panel && (initialIdeaId || panel.desk.findings.length > 0) && (
+    <DependencyGraph key={initialIdeaId ?? workspace} {...panel} initialIdeaId={initialIdeaId} />
+  )
   return (
     <div className="min-w-0 space-y-3">
+      {initialIdeaId && graph}
       <LensCompareMatrix
         key={seed?.subjectId ?? workspace}
         workspace={workspace}
+        display={display}
         seed={seed}
         onClose={onClose}
         onOpenWorld={onOpenWorld}
@@ -355,7 +398,8 @@ export function LensWorkspace({
           )}
         </p>
       )}
-      {desk && <WatchPanel desk={desk} busy={busy} submit={submit} />}
+      {panel && <WatchPanel {...panel} />}
+      {!initialIdeaId && graph}
     </div>
   )
 }

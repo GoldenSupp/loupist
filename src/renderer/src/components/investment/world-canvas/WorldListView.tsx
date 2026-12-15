@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { AlertTriangle, ChevronRight } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import type { WorldNode, WorldPage } from '../../../../../shared/loupist/world-query'
@@ -13,18 +14,23 @@ import type { WorldSelection } from './world-explorer-state'
 
 export function WorldListView({
   page,
+  nextPage,
   displayLabels,
   selection,
   onSelect,
   onDrillDownCommunity
 }: {
   page: WorldPage
+  nextPage: React.ReactNode
   displayLabels: ReadonlyMap<string, string>
   selection: WorldSelection | null
   onSelect: (next: WorldSelection | null) => void
   onDrillDownCommunity: (node: Extract<WorldNode, { kind: 'supernode' }>) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const [expanded, setExpanded] = useState(false)
+  const visibleEdges = expanded ? page.edges : page.edges.slice(0, 60)
+  const remaining = page.edges.length - visibleEdges.length
 
   return (
     <div
@@ -32,7 +38,7 @@ export function WorldListView({
       aria-label={t('investment.worldCanvas.listView', 'List view')}
       className="scrollbar-sleek max-h-[520px] space-y-3 overflow-y-auto rounded-lg border border-border bg-card p-3"
     >
-      <div className="grid gap-2 @md:grid-cols-2">
+      <div className="grid min-w-0 grid-cols-1 gap-2 @md:grid-cols-2">
         {page.nodes.map((node) => {
           const active = selection?.kind === 'node' && selection.id === node.id
           const rank = highestAuthorityRank(node.authorityRanks)
@@ -44,8 +50,8 @@ export function WorldListView({
               data-world-list-node={node.id}
               className={
                 active
-                  ? 'flex flex-col gap-2 rounded-md border border-ring bg-accent/50 p-3 text-xs'
-                  : 'flex flex-col gap-2 rounded-md border border-border bg-background p-3 text-xs hover:bg-accent/40'
+                  ? 'flex min-w-0 flex-col gap-2 rounded-md border border-ring bg-accent/50 p-3 text-xs'
+                  : 'flex min-w-0 flex-col gap-2 rounded-md border border-border bg-background p-3 text-xs hover:bg-accent/40'
               }
             >
               <div className="flex items-start justify-between gap-2">
@@ -67,7 +73,7 @@ export function WorldListView({
                     <p className="mt-0.5 text-2xs text-muted-foreground">
                       {t(
                         'investment.worldCanvas.entityMetaSummary',
-                        '{{degree}} connections · {{evidence}} facts',
+                        'Connections {{degree}} · Facts {{evidence}}',
                         {
                           degree: node.degree,
                           evidence: node.evidenceCount
@@ -124,7 +130,7 @@ export function WorldListView({
             })}
           </p>
           <div className="divide-y divide-border rounded-md border border-border bg-background">
-            {page.edges.slice(0, 60).map((edge) => {
+            {visibleEdges.map((edge) => {
               const active = selection?.kind === 'edge' && selection.id === edge.id
               const fromLabel = displayLabels.get(edge.from) ?? edge.from
               const toLabel = displayLabels.get(edge.to) ?? edge.to
@@ -159,8 +165,16 @@ export function WorldListView({
               )
             })}
           </div>
+          {remaining > 0 && (
+            <Button type="button" size="xs" variant="outline" onClick={() => setExpanded(true)}>
+              {t('investment.worldCanvas.showRemaining', 'Show remaining ({{count}})', {
+                count: remaining
+              })}
+            </Button>
+          )}
         </div>
       ) : null}
+      {nextPage}
     </div>
   )
 }

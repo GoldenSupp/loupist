@@ -7,7 +7,10 @@ import { GOOGLE_OWNER_ONLY, readGoogleRefusal } from '../../../bots/bot-google-a
 import { botOfToken } from '../../../bots/bot-of-caller'
 import type { GoogleConnect } from '../../../google/google-connect'
 import { resolveGoogleConnect } from '../../../google/google-connect-slot'
-import type { GoogleStatusView } from '../../../../shared/google/google-connect-types'
+import {
+  GOOGLE_UNAVAILABLE,
+  type GoogleStatusView
+} from '../../../../shared/google/google-connect-types'
 import {
   botAskerKeys,
   botOtherAskers,
@@ -33,8 +36,6 @@ import { isAgentRpcCaller, rpcCallerOperationKey } from '../callers/rpc-caller-i
 import { googleCallerAccount } from '../google-caller-api'
 import { botGoogleAccess } from '../../../../shared/google/google-bot-accounts'
 import { tellBotCardAnswer } from './bots-offer-answer'
-
-const GOOGLE_UNAVAILABLE = 'Google is not available on this computer. Update Orca on it.'
 
 async function google(): Promise<GoogleConnect> {
   const installed = await resolveGoogleConnect()

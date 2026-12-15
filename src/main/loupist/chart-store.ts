@@ -3,15 +3,18 @@ import Database from '../sqlite/sync-database'
 import {
   aggregate,
   bucket,
+  scopeChartCitation,
   supports,
   type ChartState,
   type CitationSnapshot,
   type ChartResult
 } from '../../shared/chart'
 import {
-  sampleDays,
+  isChartReplay,
+  initialChart,
+  sampleSource,
   sampleMinutes,
-  SAMPLE_SERIES_META,
+  legacySampleSource,
   replayId,
   replaySource
 } from '../../shared/chart-sample'
@@ -19,46 +22,6 @@ import type { ChartRequest, ChartCommand, Timeframe } from '../../shared/rpc-con
 import { applyFrames } from './chart-feed'
 import { requireThat } from './contract'
 
-const sampleSource = 'LUMA · Synthetic XNAS / USD'
-function initial(id: string): ChartState {
-  if (id === replayId) {
-    return {
-      ...initial('LUMA'),
-      sample: false,
-      objectRef: { kind: 'chart', id },
-      source: replaySource,
-      tf: '1m',
-      resolution: '1m',
-      bars: sampleMinutes().slice(390 * 7 - 120, 390 * 7),
-      events: []
-    }
-  }
-  const sample = id === 'LUMA'
-  return {
-    sample,
-    objectRef: { kind: 'chart', id },
-    cursor: 0,
-    revision: 0,
-    tf: '1D',
-    resolution: '1D',
-    source: sample ? sampleSource : 'No data',
-    bars: sample ? sampleDays() : [],
-    drawings: [],
-    studies: sample ? ['MA', 'VOL', 'MACD'] : ['VOL'],
-    events: sample
-      ? [
-          {
-            eventDate: SAMPLE_SERIES_META.eventDate,
-            publishedAt: SAMPLE_SERIES_META.publishedAt,
-            text: 'Q3 investor briefing'
-          }
-        ]
-      : []
-  }
-}
-function canView(state: ChartState, tf: Timeframe) {
-  return supports(state.resolution, tf) || state.source === sampleSource
-}
 function view(state: ChartState, tf: Timeframe): ChartState {
   if (tf === state.resolution) {
     return { ...state, tf }
@@ -75,7 +38,14 @@ type Actor = 'agent' | 'user'
 function update(state: ChartState, c: ChartCommand, author: Actor): ChartState {
   switch (c.action) {
     case 'load': {
-      requireThat(c.source !== sampleSource, 'Reserved source')
+      requireThat(
+        ![sampleSource, legacySampleSource, replaySource].includes(c.source),
+        'Reserved source'
+      )
+      requireThat(
+        c.expectedCursor === undefined || c.expectedCursor === state.cursor,
+        'Chart changed before import'
+      )
       requireThat(
         c.bars.every(
           (b, i) =>
@@ -86,6 +56,9 @@ function update(state: ChartState, c: ChartCommand, author: Actor): ChartState {
       )
       return {
         ...state,
+        ...(author === 'user' && c.expectedCursor !== undefined
+          ? { selection: undefined, drawings: [] }
+          : {}),
         sample: false,
         bars: c.bars,
         source: c.source,
@@ -94,6 +67,21 @@ function update(state: ChartState, c: ChartCommand, author: Actor): ChartState {
         revision: state.revision + 1,
         events: c.events ?? [],
         feed: undefined
+      }
+    }
+    case 'restart-replay': {
+      requireThat(
+        author === 'user' &&
+          isChartReplay(state) &&
+          (!state.feed || state.feed.streamId === replayId),
+        'Not a sample replay'
+      )
+      return {
+        ...state,
+        bars: initialChart(replayId).bars,
+        revision: state.revision + 1,
+        feed: undefined,
+        selection: undefined
       }
     }
     case 'stream':
@@ -107,10 +95,20 @@ function update(state: ChartState, c: ChartCommand, author: Actor): ChartState {
       const { selection: _, feed: __, ...display } = view(state, c.tf)
       const bars = display.bars.filter((b) => b.timestamp >= c.from && b.timestamp <= c.to)
       requireThat(bars[0]?.timestamp === c.from && bars.at(-1)?.timestamp === c.to, 'Invalid range')
-      return { ...state, selection: { ...display, id: randomUUID(), from: c.from, to: c.to, bars } }
+      const selection = scopeChartCitation({
+        ...display,
+        id: randomUUID(),
+        from: c.from,
+        to: c.to,
+        bars
+      })
+      return { ...state, selection }
     }
     case 'timeframe':
-      requireThat(canView(state, c.tf), 'Unsupported timeframe')
+      requireThat(
+        supports(state.resolution, c.tf) || state.source === sampleSource,
+        'Unsupported timeframe'
+      )
       return { ...state, tf: c.tf }
     case 'indicator':
       return {
@@ -195,7 +193,16 @@ export class ChartStore {
     let isNew = false
     if (!state) {
       const row = this.db.prepare('SELECT data FROM charts WHERE scope=? AND id=?').get(scope, id)
-      const stored: ChartState = row ? JSON.parse(String(row.data)) : initial(id)
+      const stored: ChartState = row ? JSON.parse(String(row.data)) : initialChart(id)
+      if (stored.sample && stored.source === legacySampleSource) {
+        stored.source = sampleSource
+      }
+      if (isChartReplay(stored)) {
+        stored.sample = true
+      }
+      if (stored.selection) {
+        stored.selection = scopeChartCitation(stored.selection)
+      }
       const tail = this.db.prepare('SELECT data FROM tails WHERE scope=? AND id=?').get(scope, id)
       if (tail) {
         const patch: Pick<ChartState, 'revision' | 'cursor' | 'feed'> & {
@@ -214,8 +221,11 @@ export class ChartStore {
         .prepare('SELECT data FROM citations WHERE scope=? AND id=? AND revision=?')
         .get(scope, id, c.revision)
       requireThat(row, 'Unknown citation revision')
-      const selection: CitationSnapshot = JSON.parse(String(row.data))
+      const selection: CitationSnapshot = scopeChartCitation(JSON.parse(String(row.data)))
       return { objects: [], state: { ...selection, selection }, current: view(state, selection.tf) }
+    }
+    if (isNew && c.action === 'read-selection') {
+      return { objects: [], state }
     }
     const next = update(state, c, author)
     if (next !== state || isNew) {

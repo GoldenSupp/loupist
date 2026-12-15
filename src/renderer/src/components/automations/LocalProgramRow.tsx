@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
@@ -34,10 +34,12 @@ export function programWorkspaceInfo(workspace: string) {
 
 export function LocalProgramRow({
   p,
+  selected,
   workspace,
   agent
 }: {
   p: Program
+  selected?: boolean
   workspace: string
   agent: TuiAgent
 }) {
@@ -48,6 +50,12 @@ export function LocalProgramRow({
   const [removing, remove] = useState(false)
   const [busy, setBusy] = useState(false)
   const [tail, setTail] = useState('')
+  const article = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (selected) {
+      article.current?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [selected])
   const selector = `id:${workspace}`
   const { id, revision, status } = p
   const running = status === 'running'
@@ -93,8 +101,24 @@ export function LocalProgramRow({
     setBusy(true)
     try {
       await work()
-    } catch {
-      toast.error(words.failed)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : ''
+      if (message.endsWith('approval_required')) {
+        toast.message(t('investment.programs.cancelled', 'Approval cancelled. No new run started.'))
+      } else if (message.endsWith('trusted_confirmation_required')) {
+        toast.error(
+          t('investment.programs.focusRequired', 'Return to the Loupist window and try again.')
+        )
+      } else if (message.endsWith('stale')) {
+        toast.error(
+          t(
+            'investment.programs.changed',
+            'The program changed. Check its details before trying again.'
+          )
+        )
+      } else {
+        toast.error(words.failed)
+      }
     }
     setBusy(false)
   }
@@ -153,7 +177,11 @@ export function LocalProgramRow({
   const time = (ms: number) =>
     new Date(ms).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })
   return (
-    <article className="min-w-0 space-y-2.5 px-4 py-3.5">
+    <article
+      ref={article}
+      aria-current={selected || undefined}
+      className="min-w-0 space-y-2.5 px-4 py-3.5 aria-current:bg-accent"
+    >
       <div className="flex flex-wrap items-center gap-2">
         <h4 className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{p.name}</h4>
         {p.mode && (

@@ -1,4 +1,5 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, useEffectEvent } from 'react'
+import { useTranslate } from '@/i18n/use-translate'
 import type { ChartState } from '../../../../shared/chart'
 import type { DesktopAssets } from '../../../../shared/desktop-assets'
 import type { ChartCommand } from '../../../../shared/rpc-contract/chart-params'
@@ -10,6 +11,7 @@ export function useChart(
   symbol: string,
   pinned?: string
 ) {
+  const t = useTranslate()
   const [state, setState] = useState<ChartState>()
   const [error, setError] = useState('')
   const [now, setNow] = useState(Date.now)
@@ -21,7 +23,19 @@ export function useChart(
       setState((prev) => (prev && prev.cursor >= next.cursor ? prev : next))
     }
   }
-  const fail = (e: unknown) => setError(e instanceof Error ? e.message : 'Chart unavailable')
+  const readFailed = useEffectEvent(() =>
+    setError(
+      pinned
+        ? t(
+            'investment.chart.snapshotUnavailable',
+            'This chart citation is unavailable. Open the latest chart instead.'
+          )
+        : t(
+            'investment.chart.readFailed',
+            'Could not open this chart. Check the workspace and chart name.'
+          )
+    )
+  )
   useEffect(() => {
     function invalidate() {
       generation.current++
@@ -55,10 +69,10 @@ export function useChart(
         if (latest.cursor < observed) {
           void refresh()
         }
-      } catch (e) {
+      } catch {
         pending = false
         if (live) {
-          fail(e)
+          readFailed()
         }
       }
     }
@@ -75,7 +89,7 @@ export function useChart(
       stop()
     }
   }, [api, selector, symbol, pinned, workspace])
-  const received = state?.feed?.received
+  const received = state?.sample ? undefined : state?.feed?.received
   const reconnecting = state?.feed?.reconnecting
   useEffect(() => {
     if (received === undefined || reconnecting || pinned) {
@@ -101,7 +115,7 @@ export function useChart(
     }
   }, [received, reconnecting, pinned])
 
-  const run = (command: ChartCommand) => {
+  const run = (command: ChartCommand, onSuccess?: () => void) => {
     if (!api || pinned || isEmptyChartObjectId(symbol)) {
       return
     }
@@ -112,14 +126,23 @@ export function useChart(
       .then((result) => {
         if (id === generation.current) {
           accept(result.state)
+          onSuccess?.()
         }
       })
-      .catch((e) => {
+      .catch((e: unknown) => {
         if (id === generation.current) {
-          fail(e)
+          if (e instanceof Error && e.message.includes('Drawing limit reached')) {
+            setError(
+              t('investment.chart.limit', 'Drawing limit reached. Remove a drawing and try again.')
+            )
+          } else if (command.action === 'select') {
+            setError(t('investment.chart.selectAgain', 'The chart changed. Select the bars again.'))
+          } else {
+            setError(t('investment.chart.updateFailed', 'Could not update this chart. Try again.'))
+          }
         }
       })
   }
 
-  return { state, error, setError, now, selector, fail, run }
+  return { state, error, setError, now, selector, run }
 }

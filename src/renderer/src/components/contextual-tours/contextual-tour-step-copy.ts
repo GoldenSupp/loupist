@@ -91,8 +91,8 @@ const LOCALIZED_STEP_COPY: Partial<Record<string, StepCopyThunk>> = {
       'Start another task in parallel'
     ),
     body: translate(
-      'auto.components.contextual.tours.contextual.tour.step.copy.agent.sessions.parallel.body',
-      'Each worktree gets its own branch, so parallel work stays separate.'
+      'investment.tour.parallelTasks',
+      'Use separate Git worktrees to isolate changes. Tasks in the same folder can edit the same files.'
     )
   }),
   'browser-annotate': () => ({

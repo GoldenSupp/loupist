@@ -1,3 +1,4 @@
+import { currentListingLabel } from './use-project-watch'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import { useAppStore } from '@/store'
@@ -85,7 +86,10 @@ export function openWorkspaceObject(
   const effectiveRef: WorkspaceObjectRef =
     intent === 'compare' ? { ...ref, viewId: createNonSecureContextUuid() } : ref
   const entityId = objectEntityId(scope, effectiveRef)
-  const label = defaultLabelForRef(effectiveRef)
+  const label =
+    (effectiveRef.kind === 'chart' && effectiveRef.objectId.startsWith('watch:')
+      ? currentListingLabel(scope, effectiveRef.objectId)
+      : undefined) ?? defaultLabelForRef(effectiveRef)
   const existingTabs = state.unifiedTabsByWorktree[worktreeId] ?? []
   const groups = state.groupsByWorktree[worktreeId] ?? []
 
@@ -219,6 +223,15 @@ export function openWorkspaceObject(
         ? { split: { ...placement.split, activate: true } }
         : { targetGroupId: placement?.groupId })
     })
+  if (
+    existing &&
+    existing.label === effectiveRef.objectId &&
+    existing.label !== label &&
+    effectiveRef.kind === 'chart' &&
+    effectiveRef.objectId.startsWith('watch:')
+  ) {
+    state.setTabLabel(existing.id, label)
+  }
   markWorkspaceObjectTabUserOwned(tab.id)
   state.activateTab(tab.id, { worktreeId })
   state.focusGroup(worktreeId, tab.groupId)

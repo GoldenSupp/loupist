@@ -1,6 +1,7 @@
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import type { ChartView } from '../../../../shared/chart'
 import type { Tool } from './ChartCanvas'
+import { chartBarCount } from './chart-labels'
 
 export function chartStatusLabel(t: Translate, rawStatus: string): string {
   switch (rawStatus) {
@@ -8,6 +9,8 @@ export function chartStatusLabel(t: Translate, rawStatus: string): string {
       return t('investment.chart.status.snapshot', 'Snapshot')
     case 'Sample':
       return t('investment.chart.status.sample', 'Sample')
+    case 'Simulation':
+      return t('investment.chart.status.simulation', 'Simulation')
     case 'Live':
       return t('investment.chart.status.live', 'Live')
     case 'Stale':
@@ -50,13 +53,10 @@ export function ChartStatusFooter({
               ? t('investment.chart.twoPrices', 'Drag between two prices')
               : t('investment.chart.place', 'Click to place')
           : snapshot
-            ? t('investment.chart.version', '{{total}} bars · v{{version}}', {
-                total: barsCount,
-                version: revision
-              })
+            ? `${chartBarCount(t, barsCount)} · v${revision}`
             : [...events, ...drawings.flatMap((d) => (agents && d.event ? [d.event] : []))]
                 .map((e) => (e.eventDate ? `${e.text} (${e.eventDate})` : e.text))
-                .join(' · ') || t('investment.chart.bars', '{{total}} bars', { total: barsCount })}
+                .join(' · ') || chartBarCount(t, barsCount)}
       </span>
       <span className="shrink-0">{t('investment.chart.credit', 'KLineChart')}</span>
     </div>

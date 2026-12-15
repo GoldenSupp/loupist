@@ -4,6 +4,9 @@ import {
   type LinkActionRequest
 } from '@/components/link-actions/link-action-request'
 import type { CommentMarkdownLinkClickHandler } from '@/components/comment-markdown/comment-markdown-element-renderers'
+import { toast } from 'sonner'
+import { translate } from '@/i18n/i18n'
+import { LOUPIST_CHAT_HREF_PREFIX } from '../../../../../../shared/loupist/object-link'
 import { routeNativeChatHref } from '../../../../../../shared/native-chat/file-access/native-chat-href-routing'
 import { useAppStore } from '../../../../store/index'
 import type { NativeChatFileLinkContext } from './native-chat-file-link-context'
@@ -69,6 +72,25 @@ export function useNativeChatLinkClick(
   const onLinkClick = useCallback<CommentMarkdownLinkClickHandler>(
     (event, href) => {
       if (!context) {
+        return
+      }
+      if (href?.startsWith(LOUPIST_CHAT_HREF_PREFIX)) {
+        event.preventDefault()
+        event.stopPropagation()
+        const unavailable = () =>
+          toast.error(
+            translate(
+              'investment.unavailable',
+              'This view is unavailable in the current workspace.'
+            )
+          )
+        void import('@/components/investment/open-chat-object')
+          .then(({ openChatObject }) => {
+            if (!openChatObject(href.slice(1), context)) {
+              unavailable()
+            }
+          })
+          .catch(unavailable)
         return
       }
       const route = routeNativeChatHref(href)

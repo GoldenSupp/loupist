@@ -229,7 +229,7 @@ export function useAutomationsPageDestinationForm({
   }
   const dialogRepos = editingAutomationId !== null ? editHostProjects : editorProjects
 
-  // Clear projects stranded by destination changes so defaults can select one the chosen host owns.
+  // Require a new selection when the destination no longer owns this project.
   useEffect(() => {
     if (!createOpen || editingAutomationId !== null) {
       return

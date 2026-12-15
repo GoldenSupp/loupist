@@ -207,9 +207,11 @@ export function localizedWorkspaceObjectKindLabel(
       return t('investment.portfolio', 'Portfolio')
     case 'chart':
       return isEmptyChartObjectId(objectId) ? t('investment.tree.charts', 'Charts') : null
-    case 'knowledge':
     case 'world':
+      return 'World'
     case 'lens':
+      return 'Lens'
+    case 'knowledge':
       return t('investment.knowledge', 'Knowledge')
     default:
       return null

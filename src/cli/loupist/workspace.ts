@@ -1,7 +1,7 @@
 import { ProgramParams } from '../../shared/rpc-contract/program-params'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import { boundedInput, rawInput } from '../../shared/loupist/input'
+import { readStdin } from './input'
 import { PortfolioParams, KnowledgeParams } from '../../shared/rpc-contract/loupist-params'
 import { getOptionalStringFlag } from '../arguments/flags'
 import {
@@ -175,18 +175,8 @@ function handler(path: string[]): CommandHandler {
       await submit()
       return
     }
-    if (process.stdin.isTTY) {
-      invalid()
-    }
-    if (group === 'knowledge' && !streaming) {
-      const bytes = await rawInput(process.stdin, 1048576)
-      if (!bytes.length) {
-        invalid()
-      }
-      await submit(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes))
-      return
-    }
-    for await (const line of boundedInput(process.stdin, streaming)) {
+    const mode = streaming ? 'jsonl' : group === 'knowledge' ? 'source' : 'json'
+    for await (const line of readStdin(mode, 1048576)) {
       const response = await submit(line)
       if (
         streaming &&

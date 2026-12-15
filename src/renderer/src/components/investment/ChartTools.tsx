@@ -38,7 +38,7 @@ export function ChartTools({
   ] as const
 
   return (
-    <div className="flex flex-col gap-1 overflow-y-auto border-r p-1 scrollbar-sleek">
+    <div className="flex shrink-0 flex-col gap-1 overflow-y-auto border-r p-1 scrollbar-sleek">
       {tools.map(([id, label, Icon]) => (
         <Tooltip key={id}>
           <TooltipTrigger asChild>

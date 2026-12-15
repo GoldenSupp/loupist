@@ -239,7 +239,7 @@ export function useAutomationsPageRefresh({
     }
   }, [refresh])
 
-  return { getDefaultTarget: destination.getDefaultTarget, refresh, hydratePersistedUIState }
+  return { refresh, hydratePersistedUIState }
 }
 
 export type AutomationsPageRefresh = ReturnType<typeof useAutomationsPageRefresh>

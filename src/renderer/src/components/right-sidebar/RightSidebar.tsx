@@ -25,8 +25,6 @@ import { getActiveChecksStatus } from './checks-panel/status/active-checks-statu
 import { useShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
 import {
   RIGHT_SIDEBAR_MIN_WIDTH,
-  clampRightSidebarPanelWidth,
-  computeMaxRightSidebarPanelWidth,
   RIGHT_SIDEBAR_SIDE_ACTIVITY_BAR_WIDTH as ACTIVITY_BAR_SIDE_WIDTH
 } from './layout/right-sidebar-width'
 import { useTranslate } from '@/i18n/use-translate'
@@ -56,11 +54,11 @@ import {
 } from './layout/right-sidebar-titlebar-drag-regions'
 import { useRightSidebarActivityItems } from './activity-bar/use-right-sidebar-activity-items'
 import { useRightSidebarTabRouting } from './activity-bar/use-right-sidebar-tab-routing'
-import { useWindowWidth } from './layout/use-window-width'
+import { useSidebarViewport } from './layout/use-window-width'
 import { usePluginViewCaptureStore } from '@/store/plugins/capture/plugin-view-capture'
 import { selectWorktreeCreationSurfaceShown } from '@/lib/workspace/creation/worktree-creation-surface'
 
-function RightSidebarInner(): React.JSX.Element {
+function RightSidebarInner({ leftWidth }: { leftWidth: number }): React.JSX.Element {
   const t = useTranslate()
   const contextPlugin = useActivityBarContextPlugin()
   const [sideContextMenuOpen, setSideContextMenuOpen] = useState(false)
@@ -162,12 +160,12 @@ function RightSidebarInner(): React.JSX.Element {
   useCancelVaultSearchFocusOnPress(focusVaultSearch, setFocusVaultSearch)
 
   const activityBarSideWidth = activityBarPosition === 'side' ? ACTIVITY_BAR_SIDE_WIDTH : 0
-  const windowWidth = useWindowWidth()
-  const maxWidth = computeMaxRightSidebarPanelWidth(windowWidth, activityBarSideWidth)
-  const renderedRightSidebarWidth = clampRightSidebarPanelWidth(
+  const { maxWidth, renderedRightSidebarWidth } = useSidebarViewport(
+    leftWidth,
     rightSidebarWidth,
-    windowWidth,
-    activityBarSideWidth
+    activityBarSideWidth,
+    rightSidebarOpen,
+    captureWidth !== null
   )
   const resizeHandleRef = useRef<HTMLDivElement | null>(null)
   const announceDraftWidth = useWidthReadout(resizeHandleRef)

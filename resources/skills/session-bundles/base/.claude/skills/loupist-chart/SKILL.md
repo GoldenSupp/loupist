@@ -1,6 +1,6 @@
 ---
 name: loupist-chart
-description: Read chart citations, draw agent overlays, load OHLCV or stream provider frames into Loupist.
+description: Load, open and annotate native Charts, share exact selections and stream live ticks or bars.
 ---
 
 Run loupist from the session PATH.

@@ -13,6 +13,7 @@ export async function withCliAgentLaunchRecovery<T>(
     replayed?: boolean
     rawArgs?: readonly string[]
     params: unknown
+    checkProgram?: (runtimeId?: string | null) => Promise<string | undefined>
   }
 ): Promise<T> {
   try {
@@ -71,23 +72,30 @@ export async function withCliAgentLaunchRecovery<T>(
       error instanceof RuntimeRpcFailureError && error.code === 'invalid_argument'
         ? error.message.trim()
         : ''
-    const message =
-      'Orca could not confirm the launch outcome; the agent may already be running and the prompt may already be submitted.'
-    throw new RuntimeClientError(
-      'agent_session_operation_unknown',
-      refusal ? `${message} ${refusal}` : message,
-      {
-        launchOutcome: 'unknown',
-        retrySafe: Boolean(recovery.operationId),
-        ...(recovery.operationId ? { operationId: recovery.operationId } : {}),
-        launchRequest: recovery.params,
-        ...(recoveryCommand ? { recoveryCommand } : {}),
-        nextSteps,
-        cause:
-          error instanceof Error
-            ? error.message.replace(/\bRestart Orca and try again\./g, '')
-            : String(error)
-      }
-    )
+    const programHint =
+      error instanceof RuntimeRpcFailureError &&
+      (error.code === 'agent_session_operation_unknown' ||
+        error.message === 'agent_session_operation_unknown')
+        ? await recovery.checkProgram?.(error.response._meta?.runtimeId)
+        : undefined
+    const message = [
+      programHint,
+      'Loupist could not confirm the launch outcome. The agent may already be running and the prompt may already be submitted.',
+      refusal
+    ]
+      .filter(Boolean)
+      .join(' ')
+    throw new RuntimeClientError('agent_session_operation_unknown', message, {
+      launchOutcome: 'unknown',
+      retrySafe: Boolean(recovery.operationId),
+      ...(recovery.operationId ? { operationId: recovery.operationId } : {}),
+      launchRequest: recovery.params,
+      ...(recoveryCommand ? { recoveryCommand } : {}),
+      nextSteps,
+      cause:
+        error instanceof Error
+          ? error.message.replace(/\bRestart (?:Orca|Loupist) and try again\./g, '')
+          : String(error)
+    })
   }
 }

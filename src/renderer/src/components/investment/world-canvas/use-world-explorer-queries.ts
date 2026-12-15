@@ -39,7 +39,8 @@ export function useWorldExplorerQueries(args: {
   const api = host === 'local' ? window.api?.loupist : undefined
   const selector = `id:${workspace}`
 
-  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState(state.searchText)
+  const searchText = state.searchText ? debouncedSearch : ''
   const [result, setResult] = useState<{
     key: QueryKey
     page: WorldPage | null
@@ -53,6 +54,8 @@ export function useWorldExplorerQueries(args: {
     page: WorldPage
     selectionKey: string
     hits: WorldHit[]
+    cursor: number | null
+    pending?: boolean
   } | null>(null)
 
   useEffect(() => {
@@ -60,45 +63,21 @@ export function useWorldExplorerQueries(args: {
     return () => clearTimeout(timer)
   }, [state.searchText])
 
-  const effectiveState = useMemo(
-    () => ({ ...state, searchText: debouncedSearch }),
-    [debouncedSearch, state]
-  )
-  const {
-    searchMode,
-    pathsOpen,
-    pathFrom,
-    pathTo,
-    community,
-    focusEntity,
-    timeSlice,
-    customAsOfDate
-  } = state
+  const effectiveState = useMemo(() => ({ ...state, searchText }), [searchText, state])
+  const { searchMode, activePath, community, focusEntity, timeSlice, customAsOfDate } = state
   const queryRequest: WorldQuery = useMemo(
     () =>
       buildWorldQueryRequest({
         ...INITIAL_WORLD_EXPLORER_STATE,
-        searchText: debouncedSearch,
+        searchText,
         searchMode,
-        pathsOpen,
-        pathFrom,
-        pathTo,
+        activePath,
         community,
         focusEntity,
         timeSlice,
         customAsOfDate
       }),
-    [
-      debouncedSearch,
-      searchMode,
-      pathsOpen,
-      pathFrom,
-      pathTo,
-      community,
-      focusEntity,
-      timeSlice,
-      customAsOfDate
-    ]
+    [searchText, searchMode, activePath, community, focusEntity, timeSlice, customAsOfDate]
   )
   const key = useMemo(
     () => ({ selector, host, queryRequest, refreshTick }),
@@ -189,7 +168,7 @@ export function useWorldExplorerQueries(args: {
     [page, state.contestedOnly]
   )
 
-  const selectedSelectionKey = state.selection
+  const selectionKey = state.selection
     ? `${state.selection.kind}:${state.selection.id}:${page?.generation ?? 0}:${state.timeSlice}:${state.customAsOfDate}`
     : ''
 
@@ -215,32 +194,40 @@ export function useWorldExplorerQueries(args: {
     return node
   }, [api, displayPage, state.selection])
 
+  const detail =
+    page && detailResult?.page === page && detailResult.selectionKey === selectionKey
+      ? detailResult
+      : null
+
   useEffect(() => {
-    if (!api || !detailNodeTarget || !page) {
+    if (!api || !detailNodeTarget || !page || (detail && !detail.pending)) {
       return
     }
     let active = true
     const { asOf } = queryRequest
-    const detailQuery =
+    const target =
       detailNodeTarget.kind === 'supernode'
-        ? {
-            mode: 'neighborhood' as const,
-            communityId: detailNodeTarget.communityId,
-            limit: 40,
-            ...(asOf ? { asOf } : {})
-          }
-        : {
-            mode: 'neighborhood' as const,
-            from: detailNodeTarget.id,
-            hops: 1,
-            limit: 150,
-            ...(asOf ? { asOf } : {})
-          }
+        ? { communityId: detailNodeTarget.communityId, limit: 40 }
+        : { from: detailNodeTarget.id, hops: 1, limit: 150 }
     void api
-      .worldQuery({ ...detailQuery, selector, requestId: createNonSecureContextUuid() })
+      .worldQuery({
+        ...target,
+        mode: 'neighborhood',
+        ...(asOf ? { asOf } : {}),
+        selector,
+        requestId: createNonSecureContextUuid(),
+        ...(detail && detail.cursor !== null
+          ? { cursor: detail.cursor, generation: page.generation }
+          : {})
+      })
       .then((res) => {
         if (active && res.generation === page.generation) {
-          setDetailResult({ page, selectionKey: selectedSelectionKey, hits: res.hits })
+          setDetailResult({
+            page,
+            selectionKey,
+            hits: [...(detail?.hits ?? []), ...res.hits],
+            cursor: res.cursor
+          })
         } else if (active) {
           invalidate()
         }
@@ -254,7 +241,7 @@ export function useWorldExplorerQueries(args: {
     return () => {
       active = false
     }
-  }, [api, detailNodeTarget, selectedSelectionKey, selector, page, queryRequest, invalidate, fail])
+  }, [api, detail, detailNodeTarget, selectionKey, selector, page, queryRequest, invalidate, fail])
 
   const handleLoadMore = useCallback(() => {
     if (!api || !page || page.cursor === null || loadingMore) {
@@ -289,11 +276,6 @@ export function useWorldExplorerQueries(args: {
       .finally(() => setPendingPage((pending) => (pending === page ? null : pending)))
   }, [api, key, loadingMore, page, queryRequest, selector])
 
-  const detail =
-    page && detailResult?.page === page && detailResult.selectionKey === selectedSelectionKey
-      ? detailResult
-      : null
-
   return {
     apiAvailable: Boolean(api),
     failure: result?.key === key ? result.failure : undefined,
@@ -308,8 +290,14 @@ export function useWorldExplorerQueries(args: {
       result?.key === key && !result.page && !result.failure
         ? t('investment.worldCanvas.queryFailed', 'Could not load matching World records.')
         : null,
-    detailHits: detail?.hits ?? [],
-    detailLoading: Boolean(detailNodeTarget) && !detail,
+    detailHits: state.contestedOnly
+      ? (detail?.hits.filter((hit) => hit.contested) ?? [])
+      : (detail?.hits ?? []),
+    detailLoading: Boolean(detailNodeTarget && (!detail || detail.pending)),
+    loadMoreDetails:
+      detail && detail.cursor !== null && !detail.pending
+        ? () => setDetailResult({ ...detail, pending: true })
+        : undefined,
     handleLoadMore,
     refresh: invalidate
   }

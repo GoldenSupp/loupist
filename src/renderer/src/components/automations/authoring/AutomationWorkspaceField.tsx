@@ -4,6 +4,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { CreateFromPicker } from '@/components/repo/CreateFromPicker'
 import { useTranslate } from '@/i18n/use-translate'
 import type { AutomationWorkspaceMode } from '../../../../../shared/automations/automation-definition'
+import { isFolderRepo } from '../../../../../shared/repository/repo-kind'
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import type { Worktree } from '../../../../../shared/worktree/types'
 import { AUTOMATION_EDITOR_SECTION_LABEL_CLASS, Field } from '../automation-page-parts'
@@ -26,6 +27,12 @@ export function AutomationWorkspaceField({
   onDraftChange
 }: AutomationWorkspaceFieldProps): React.JSX.Element {
   const t = useTranslate()
+  const project = repoMap.get(draft.projectId)
+  const folder = project && isFolderRepo(project)
+  const folderHint = t(
+    'investment.automations.folderRuns',
+    'Separate runs can change the same files in this folder.'
+  )
   return (
     <Field
       labelClassName={AUTOMATION_EDITOR_SECTION_LABEL_CLASS}
@@ -46,10 +53,12 @@ export function AutomationWorkspaceField({
               </button>
             </TooltipTrigger>
             <TooltipContent side="top" sideOffset={6} className="max-w-72">
-              {t(
-                'auto.components.automations.AutomationEditorDialog.6f9610e667',
-                'Worktree runs in the selected workspace. New run creates a fresh workspace from the selected branch each time.'
-              )}
+              {folder
+                ? folderHint
+                : t(
+                    'auto.components.automations.AutomationEditorDialog.6f9610e667',
+                    'Worktree runs in the selected workspace. New run creates a fresh workspace from the selected branch each time.'
+                  )}
             </TooltipContent>
           </Tooltip>
         </span>
@@ -72,7 +81,9 @@ export function AutomationWorkspaceField({
           variant="segmented-card"
         >
           <ToggleGroupItem value="existing">
-            {t('auto.components.automations.AutomationEditorDialog.a2e688226d', 'Worktree')}
+            {folder
+              ? t('investment.automations.folder', 'Folder')
+              : t('auto.components.automations.AutomationEditorDialog.a2e688226d', 'Worktree')}
           </ToggleGroupItem>
           <ToggleGroupItem value="new_per_run">
             {t('auto.components.automations.AutomationEditorDialog.6ff66f9012', 'New run')}
@@ -87,7 +98,7 @@ export function AutomationWorkspaceField({
               onDraftChange((current) => ({ ...current, workspaceId }))
             }
           />
-        ) : (
+        ) : folder ? null : (
           <CreateFromPicker
             // Reset project-specific branch search before paint when the project changes.
             key={draft.projectId}
@@ -99,6 +110,7 @@ export function AutomationWorkspaceField({
             onValueChange={(baseBranch) => onDraftChange((current) => ({ ...current, baseBranch }))}
           />
         )}
+        {folder && <p className="text-xs text-muted-foreground">{folderHint}</p>}
       </div>
     </Field>
   )

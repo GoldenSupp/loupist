@@ -62,7 +62,7 @@ export const CORE_HANDLERS: Record<string, CommandHandler> = {
     if (!paneKey) {
       throw new RuntimeClientError(
         'invalid_environment',
-        `${resolveInvokedCliCommand()} claude-teams must be run inside an Orca terminal.`
+        `${resolveInvokedCliCommand()} claude-teams must be run inside a Loupist terminal.`
       )
     }
     const inheritedEnv = envRecord()

@@ -1,6 +1,6 @@
 ---
 name: loupist-automation
-description: Draft local programs and inspect Loupist automations.
+description: Schedule recurring agent work or register and troubleshoot local scripts in Automations → My programs & bots.
 ---
 
 Run loupist from the session PATH.

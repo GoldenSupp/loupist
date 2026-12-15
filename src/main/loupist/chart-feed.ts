@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { bucket, type ChartState } from '../../shared/chart'
+import { bucket, priceChangePercent, type ChartState } from '../../shared/chart'
 import { maxBars, type ChartBar, type ChartCommand } from '../../shared/rpc-contract/chart-params'
 import { requireThat } from './contract'
 
@@ -49,7 +49,9 @@ export function applyFrames(state: ChartState, batch: Batch, now: number): Chart
       const timestamp = bucket(atMs, state.resolution)
       if (last?.timestamp === timestamp) {
         requireThat(
-          last.open !== undefined &&
+          last.open != null &&
+            last.high != null &&
+            last.low != null &&
             feed.lastTick !== undefined &&
             bucket(feed.lastTick, state.resolution) === timestamp,
           'Cannot mix ticks with a bar image'
@@ -57,8 +59,8 @@ export function applyFrames(state: ChartState, batch: Batch, now: number): Chart
         next = {
           ...last,
           close: price,
-          high: Math.max(last.high!, price),
-          low: Math.min(last.low!, price),
+          high: Math.max(last.high, price),
+          low: Math.min(last.low, price),
           volume: last.volume == null || size == null ? null : last.volume + size
         }
         requireThat(next.volume === null || Number.isFinite(next.volume), 'Invalid volume')
@@ -107,12 +109,10 @@ export function applyFrames(state: ChartState, batch: Batch, now: number): Chart
   }
   const last = bars.at(-1)
   if (changed && last && (quoted || feed.quote)) {
-    const previous = bars.at(-2)?.close
-    const change = previous ? ((last.close - previous) / Math.abs(previous)) * 100 : undefined
     feed.quote = {
       price: last.close,
       observedMs: feed.lastTick ?? last.timestamp,
-      changePercent: Number.isFinite(change) ? change : undefined
+      changePercent: priceChangePercent(last.close, bars.at(-2)?.close)
     }
   }
   return { ...state, bars: bars.slice(-maxBars), feed, revision: state.revision + Number(changed) }

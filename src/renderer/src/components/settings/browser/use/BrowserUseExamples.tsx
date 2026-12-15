@@ -1,24 +1,14 @@
 import { Copy, Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '../../../ui/button'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../../ui/tooltip'
+import { Tooltip, TooltipContent, TooltipTrigger } from '../../../ui/tooltip'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 
-const EXAMPLE_PROMPTS: string[] = [
-  'Using Orca CLI, open https://github.com/notifications and click the first unread pull request.',
-  "Take a screenshot of my open Linear board with the Orca CLI and tell me what's blocked.",
-  'With Orca CLI, go to our staging app, log in (my cookies are imported), and verify the checkout flow works.'
-]
-
-async function handleCopyText(text: string, label: string): Promise<void> {
+async function handleCopyText(text: string): Promise<void> {
   try {
     await window.api.ui.writeClipboardText(text)
-    toast.success(
-      translate('auto.components.settings.BrowserUseExamples.a602d43069', 'Copied {{value0}}.', {
-        value0: label
-      })
-    )
+    toast.success(translate('settings.browser.examples.copied', 'Prompt copied.'))
   } catch (error) {
     toast.error(
       error instanceof Error
@@ -30,6 +20,20 @@ async function handleCopyText(text: string, label: string): Promise<void> {
 
 export function BrowserUseExamples(): React.JSX.Element {
   const t = useTranslate()
+  const prompts = [
+    t(
+      'settings.browser.examples.notifications',
+      'Use the Loupist CLI to open https://github.com/notifications and select the first unread pull request.'
+    ),
+    t(
+      'settings.browser.examples.board',
+      'Use the Loupist CLI to capture my open Linear board and tell me what’s blocked.'
+    ),
+    t(
+      'settings.browser.examples.checkout',
+      'Use the Loupist CLI to open our staging app and verify the checkout flow with my existing session.'
+    )
+  ]
   return (
     <div className="rounded-xl border border-border/60 bg-card/50 p-4">
       <div className="flex items-center gap-2">
@@ -45,36 +49,34 @@ export function BrowserUseExamples(): React.JSX.Element {
         )}
       </p>
       <ul className="mt-3 space-y-2">
-        {EXAMPLE_PROMPTS.map((prompt) => (
+        {prompts.map((prompt) => (
           <li
             key={prompt}
             className="flex items-start gap-2 rounded-lg border border-border/50 bg-background/60 px-3 py-2"
           >
-            <p className="flex-1 text-[11px] leading-relaxed text-foreground/90">
+            <p className="flex-1 text-2xs leading-relaxed text-foreground/90">
               {t('auto.components.settings.BrowserUseExamples.59722f31b4', '"')}
               {prompt}
               {t('auto.components.settings.BrowserUseExamples.b84807f228', '"')}
             </p>
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    onClick={() => void handleCopyText(prompt, 'prompt')}
-                    aria-label={t(
-                      'auto.components.settings.BrowserUseExamples.1188e56af4',
-                      'Copy example prompt'
-                    )}
-                  >
-                    <Copy className="size-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="left" sideOffset={6}>
-                  {t('auto.components.settings.BrowserUseExamples.1199258ace', 'Copy')}
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={() => void handleCopyText(prompt)}
+                  aria-label={t(
+                    'auto.components.settings.BrowserUseExamples.1188e56af4',
+                    'Copy example prompt'
+                  )}
+                >
+                  <Copy className="size-3.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="left" sideOffset={6}>
+                {t('auto.components.settings.BrowserUseExamples.1199258ace', 'Copy')}
+              </TooltipContent>
+            </Tooltip>
           </li>
         ))}
       </ul>

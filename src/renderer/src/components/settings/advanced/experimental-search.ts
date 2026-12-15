@@ -1,3 +1,4 @@
+import { supportedBunAotTarget } from '../../../../../shared/runtime/bun-aot-runtime-contract'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
@@ -12,6 +13,14 @@ import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
  *  never reaches. */
 export function sharedCodexServersSettingAvailable(): boolean {
   return !isWebClientLocation()
+}
+
+export function bunAotRuntimeSettingAvailable(): boolean {
+  if (typeof window === 'undefined' || !window.api?.app?.bunAotRuntime) {
+    return false
+  }
+  const target = window.api.platform?.get?.()
+  return !!target && supportedBunAotTarget(target.platform, target.arch) !== null
 }
 
 export const getExperimentalSearchEntry = createLocalizedCatalog(
@@ -133,7 +142,7 @@ export const getExperimentalSearchEntry = createLocalizedCatalog(
         ),
         description: translate(
           'auto.components.settings.experimental.search.agentHibernation.description',
-          'Stops idle background agent terminals after the configured idle window and resumes supported sessions when opened again. Agent sleep preserves launch options for agents started by Orca; manually started agents may resume with current Orca defaults.'
+          'Stops idle background agent terminals after the configured idle window and resumes supported sessions when opened again. Agent sleep preserves launch options for agents started by Loupist; manually started agents may resume with current Loupist defaults.'
         ),
         keywords: [
           ...translateSearchKeyword(
@@ -221,7 +230,9 @@ function isOptInOnlyExperimentKey(key: string): key is OptInOnlyExperimentKey {
 const getAvailableExperimentalSearchEntries = createLocalizedCatalog(
   (): [string, SettingsSearchEntry][] =>
     Object.entries(getExperimentalSearchEntry()).filter(
-      ([key]) => key !== 'sharedCodexServers' || sharedCodexServersSettingAvailable()
+      ([key]) =>
+        (key !== 'sharedCodexServers' || sharedCodexServersSettingAvailable()) &&
+        (key !== 'bunAotRuntime' || bunAotRuntimeSettingAvailable())
     )
 )
 

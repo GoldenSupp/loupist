@@ -10,7 +10,8 @@ import { searchLocalWatchCatalog, type Choice } from './CatalogReference'
 import type { WatchlistViewPrefs } from './investment-view-prefs'
 import { resolveWatchDisplay } from './watch-display'
 import type { WatchSession } from './watch-session'
-import { WatchlistCustomFormPopover, isValidWatchField } from './WatchlistCustomFormPopover'
+import { isValidWatchField } from '../../../../shared/watch-listing'
+import { WatchlistCustomFormPopover } from './WatchlistCustomFormPopover'
 
 export function WatchlistControls({
   count,
@@ -46,15 +47,18 @@ export function WatchlistControls({
   const listboxId = useId()
 
   const trimmed = query.trim()
-  const showDropdown = dropdownOpen && !!trimmed && !disabled
+  const invalidQuery = !isValidWatchField(trimmed)
+  const showDropdown = dropdownOpen && !!trimmed && !disabled && !invalidQuery
 
   useEffect(() => {
-    if (!trimmed) {
+    if (!trimmed || invalidQuery) {
       setResults([])
       setSearching(false)
       return
     }
     let active = true
+    setResults([])
+    setHighlighted(0)
     setSearching(true)
     const searchPromise = session ? session.search(trimmed) : searchLocalWatchCatalog(trimmed)
     void searchPromise
@@ -69,7 +73,7 @@ export function WatchlistControls({
     return () => {
       active = false
     }
-  }, [session, trimmed])
+  }, [session, trimmed, invalidQuery])
 
   useEffect(() => {
     if (!dropdownOpen) {
@@ -228,6 +232,7 @@ export function WatchlistControls({
             type="text"
             role="combobox"
             aria-expanded={showDropdown}
+            aria-invalid={invalidQuery}
             aria-controls={showDropdown ? listboxId : undefined}
             aria-autocomplete="list"
             autoComplete="off"
@@ -244,11 +249,16 @@ export function WatchlistControls({
             className="h-8 min-w-0 flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
             onFocus={() => setDropdownOpen(true)}
             onChange={(event) => {
+              setResults([])
               setQuery(event.target.value)
               setDropdownOpen(true)
             }}
             onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) {
+              if (
+                invalidQuery ||
+                event.nativeEvent.isComposing ||
+                event.nativeEvent.keyCode === 229
+              ) {
                 return
               }
               if (event.key === 'ArrowDown' && totalOptions > 0) {
@@ -289,6 +299,14 @@ export function WatchlistControls({
           ) : null}
         </div>
 
+        {invalidQuery && (
+          <p role="alert" className="mt-1.5 text-xs text-destructive">
+            {t(
+              'investment.watchInvalidQuery',
+              'Enter up to 256 characters without control or invisible formatting characters.'
+            )}
+          </p>
+        )}
         {showDropdown ? (
           <div
             id={listboxId}

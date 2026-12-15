@@ -1,0 +1,30 @@
+import { expect, it } from 'vitest'
+import { chartLink, parseLoupistObjectLink } from './object-link'
+
+it('round-trips an opaque chart ID without interpreting its characters as routing fields', () => {
+  const id = '주가 (A/B) %2F?#'
+  const revision = 'cf333095-a978-486d-a2f0-63e3de61cebf'
+  const link = chartLink(id, revision)
+  expect(link).toBe(
+    'loupist:chart/%EC%A3%BC%EA%B0%80%20%28A%2FB%29%20%252F%3F%23/cf333095-a978-486d-a2f0-63e3de61cebf'
+  )
+  expect(parseLoupistObjectLink(link!)).toEqual({ kind: 'chart', id, revision })
+})
+
+it('does not accept command, upload or scope overrides from a transcript', () => {
+  for (const path of [
+    'programs/start',
+    'mcp/add',
+    'mcp/enter-key',
+    'portfolio/live/delete',
+    'chart/LUMA/csv-pending',
+    'chart/%00',
+    'chart/%ZZ',
+    'world?workspace=other',
+    '//user@other/portfolio',
+    'lens/#action',
+    'chart/%E2%80%AE'
+  ]) {
+    expect(parseLoupistObjectLink(`loupist:${path}`)).toBeNull()
+  }
+})

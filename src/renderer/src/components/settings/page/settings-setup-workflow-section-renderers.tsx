@@ -17,6 +17,7 @@ import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { getSettingsHostServerName, type SettingsRenderContext } from './settings-render-context'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
+import { workspaceCleanupSettingsAvailable } from '../host-scope/settings-host-scope'
 import { WorkspaceCleanupSettingsPane } from '../workspace-cleanup/WorkspaceCleanupSettingsPane'
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 
@@ -29,7 +30,7 @@ export function renderOrcaAccountSettingsSection(
   return model.showDesktopOnlySettings ? (
     <SettingsSection
       id="orca-account"
-      title={t('auto.components.settings.orcaAccount.title', 'Orca Account')}
+      title={t('auto.components.settings.orcaAccount.title', 'Loupist Account')}
       description={
         serverName === null
           ? t(
@@ -38,7 +39,7 @@ export function renderOrcaAccountSettingsSection(
             )
           : t(
               'components.settings.orcaAccount.server.sectionDescription',
-              'The Orca account {{host}} runs as, for its bots’ Slack, GitHub, Linear and webhooks.',
+              'The Loupist account {{host}} runs as, for its bots’ Slack, GitHub, Linear and webhooks.',
               { host: serverName }
             )
       }
@@ -70,7 +71,7 @@ export function renderSetupGuideSettingsSection(
       title={t('auto.components.settings.Settings.6d119427ef', 'Onboarding checklist')}
       description={t(
         'auto.components.settings.Settings.6855b0f77d',
-        'Finish the core workflows that make Orca useful for parallel agent work.'
+        'Finish the core workflows that make Loupist useful for parallel agent work.'
       )}
       searchEntries={navigation.getSectionSearchEntries('setup-guide')}
       bodyClassName="overflow-hidden"
@@ -303,13 +304,14 @@ export function renderWorkspaceCleanupSettingsSection(
 ): React.JSX.Element | null {
   const { model, navigation, view } = context
   // A paired browser's settings are its own; the cleanup rules live on the host it pairs with.
-  return model.showDesktopOnlySettings ? (
+  return model.showDesktopOnlySettings &&
+    workspaceCleanupSettingsAvailable(model.settingsHostScope.target) ? (
     <SettingsSection
       id="workspace-cleanup"
       title={t('components.settings.workspaceCleanup.title', 'Workspace Cleanup')}
       description={t(
         'components.settings.workspaceCleanup.description',
-        "Remove workspaces you're done with. Before removing anything, Orca checks again for unsaved work."
+        "Remove workspaces you're done with. Before removing anything, Loupist checks again for unsaved work."
       )}
       searchEntries={navigation.getSectionSearchEntries('workspace-cleanup')}
     >

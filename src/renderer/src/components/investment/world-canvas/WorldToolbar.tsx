@@ -46,6 +46,13 @@ export function WorldToolbar({
 }): React.JSX.Element {
   const t = useTranslate()
   const datalistId = useId()
+  const focused = state.focusEntity
+  const focusLabel =
+    focused &&
+    (entityOptions.find((item) => item.id === focused.id)?.label ??
+      (focused.id === focused.label
+        ? t('investment.worldCanvas.kindEntity', 'Entity')
+        : focused.label))
   const pathFromRef = useId()
   const pathToRef = useId()
 
@@ -89,7 +96,7 @@ export function WorldToolbar({
           {state.focusEntity ? (
             <>
               <ChevronRight className="size-3.5 text-muted-foreground" />
-              <span className="font-medium text-foreground">{state.focusEntity.label}</span>
+              <span className="min-w-0 font-medium text-foreground break-all">{focusLabel}</span>
             </>
           ) : null}
           <span className="ml-auto text-2xs text-muted-foreground">
@@ -99,7 +106,7 @@ export function WorldToolbar({
       ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-52 flex-1">
+        <div className="relative min-w-[min(100%,13rem)] flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             density="compact"
@@ -291,23 +298,25 @@ export function WorldToolbar({
               <option key={option.id} value={option.label} />
             ))}
           </datalist>
-          <div className="min-w-40 flex-1">
+          <div className="min-w-[min(100%,10rem)] flex-1">
             <Input
               id={pathFromRef}
               density="compact"
               list={datalistId}
-              defaultValue={state.pathFrom}
+              required
+              defaultValue={state.activePath?.from ?? ''}
               aria-label={t('investment.worldCanvas.pathFrom', 'Start entity')}
               placeholder={t('investment.worldCanvas.pathFrom', 'Start entity')}
             />
           </div>
           <span className="text-muted-foreground">→</span>
-          <div className="min-w-40 flex-1">
+          <div className="min-w-[min(100%,10rem)] flex-1">
             <Input
               id={pathToRef}
               density="compact"
               list={datalistId}
-              defaultValue={state.pathTo}
+              required
+              defaultValue={state.activePath?.to ?? ''}
               aria-label={t('investment.worldCanvas.pathTo', 'Target entity')}
               placeholder={t('investment.worldCanvas.pathTo', 'Target entity')}
             />

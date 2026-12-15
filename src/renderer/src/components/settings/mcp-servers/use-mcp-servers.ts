@@ -1,5 +1,3 @@
-// The picked host's MCP servers for Settings: its list and the servers found in its agents, re-read
-// whenever any client changes them, plus one problems check per page visit.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { BotToolProblem } from '../../../../../shared/bot-tools'
@@ -24,7 +22,7 @@ export type McpServersState = {
   checkingProblems: boolean
   reload: () => void
   refresh: () => void
-  checkProblems: (ids?: readonly string[]) => Promise<Record<string, BotToolProblem> | null>
+  checkProblems: (ids: readonly string[]) => Promise<Record<string, BotToolProblem> | null>
 }
 
 type HostScopedState = {
@@ -66,11 +64,8 @@ function pruneStaleProblems(
   return changed ? kept : problems
 }
 
-/**
- * `withChecks`: also the servers found in the host's agents and one problems check, which starts the
- * servers; only the list page shows them.
- */
-export function useMcpServers(target: RuntimeClientTarget, withChecks = false): McpServersState {
+// Discovery reads configuration only. A connection check starts commands and needs an explicit action.
+export function useMcpServers(target: RuntimeClientTarget, withDiscovery = false): McpServersState {
   const host = useStableMcpTarget(target)
   const hostId = getRuntimeTargetHostId(host)
   const [state, setState] = useState<HostScopedState>(() => emptyState(hostId))
@@ -99,7 +94,7 @@ export function useMcpServers(target: RuntimeClientTarget, withChecks = false): 
     const current = ++generation.current
     return Promise.all([
       readMcpServerList(host),
-      withChecks ? discoverMcpServers(host).catch(() => []) : []
+      withDiscovery ? discoverMcpServers(host).catch(() => []) : []
     ]).then(
       ([nextList, nextDiscovered]) => {
         if (mountedRef.current && generation.current === current) {
@@ -127,20 +122,20 @@ export function useMcpServers(target: RuntimeClientTarget, withChecks = false): 
         return false
       }
     )
-  }, [host, hostId, withChecks])
+  }, [host, hostId, withDiscovery])
 
   const reload = useCallback(() => {
     void readList()
   }, [readList])
 
   const checkProblems = useCallback(
-    async (ids?: readonly string[]): Promise<Record<string, BotToolProblem> | null> => {
+    async (ids: readonly string[]): Promise<Record<string, BotToolProblem> | null> => {
       cancelActiveProblemsCheck()
       const request = new AbortController()
       problemsRequestRef.current = request
       setCheckingProblems(true)
       return readMcpServerProblems(host, {
-        ...(ids ? { ids } : {}),
+        ids,
         signal: request.signal
       })
         .then((found) => {
@@ -148,9 +143,6 @@ export function useMcpServers(target: RuntimeClientTarget, withChecks = false): 
             problemsRequestRef.current = null
             setState((prev) => {
               const base = prev.hostId === hostId ? prev : emptyState(hostId)
-              if (!ids) {
-                return { ...base, hostId, problems: found }
-              }
               const nextProblems = { ...base.problems }
               for (const id of ids) {
                 if (found[id]) {
@@ -183,21 +175,12 @@ export function useMcpServers(target: RuntimeClientTarget, withChecks = false): 
 
   const refresh = useCallback(() => {
     setRefreshing(true)
-    setState((prev) => ({
-      ...(prev.hostId === hostId ? prev : emptyState(hostId)),
-      hostId,
-      problems: {}
-    }))
-    const tasks: Promise<unknown>[] = [readList()]
-    if (withChecks) {
-      tasks.push(checkProblems())
-    }
-    void Promise.all(tasks).finally(() => {
+    void readList().finally(() => {
       if (mountedRef.current) {
         setRefreshing(false)
       }
     })
-  }, [checkProblems, hostId, readList, withChecks])
+  }, [readList])
 
   useEffect(() => {
     setState(emptyState(hostId))
@@ -214,15 +197,9 @@ export function useMcpServers(target: RuntimeClientTarget, withChecks = false): 
   }, [host, hostId, reload])
 
   useEffect(() => {
-    if (!withChecks) {
-      return
-    }
-    void checkProblems()
-    return () => {
-      cancelActiveProblemsCheck()
-      setCheckingProblems(false)
-    }
-  }, [cancelActiveProblemsCheck, checkProblems, withChecks])
+    setCheckingProblems(false)
+    return cancelActiveProblemsCheck
+  }, [cancelActiveProblemsCheck, hostId])
 
   const scoped = state.hostId === hostId ? state : emptyState(hostId)
   return {

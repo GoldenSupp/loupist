@@ -105,6 +105,7 @@ export function CrashReportDialog(): React.JSX.Element | null {
   return (
     <Suspense fallback={null}>
       <CrashReportDialogSurface
+        key={report?.id ?? 'uncaptured'}
         open={open}
         report={report}
         loading={loading}

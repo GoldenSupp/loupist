@@ -42,8 +42,8 @@ export function WorldExplorer({
   model,
   viewMode,
   onChangeViewMode,
-  showDates: _showDates,
-  showRevisions: _showRevisions,
+  showDates,
+  showRevisions,
   controlledState,
   onDispatch,
   onCompareInLens
@@ -135,7 +135,6 @@ export function WorldExplorer({
     return queries.displayPage.nodes
       .filter((node) => node.kind === 'entity')
       .map((node) => ({ id: node.id, label: displayLabels.get(node.id) ?? node.label }))
-      .slice(0, 60)
   }, [displayLabels, queries.displayPage])
 
   if (queries.initialLoading) {
@@ -180,18 +179,41 @@ export function WorldExplorer({
   const resolvedPage = queries.displayPage ?? EMPTY_WORLD_PAGE
   // Keep the keyboard target mounted during drill-down, with no prior cut visible.
   const pending = !queries.rawPage && !queries.errorMessage
+  const { queryRequest } = queries
+  const noPath =
+    queryRequest.mode === 'paths' && queries.rawPage?.edges.length === 0
+      ? t(
+          'investment.worldCanvas.noDirectedPath',
+          'No directed path from {{from}} to {{to}} within 4 connections.',
+          { from: queryRequest.from, to: queryRequest.to }
+        )
+      : null
+  const nextPage =
+    resolvedPage.cursor !== null ? (
+      <Button
+        type="button"
+        size="xs"
+        variant="outline"
+        disabled={queries.loadingMore}
+        onClick={queries.handleLoadMore}
+      >
+        {queries.loadingMore
+          ? t('investment.worldCanvas.loadingMore', 'Loading…')
+          : t('investment.worldCanvas.loadMore', 'Load next page')}
+      </Button>
+    ) : null
 
   return (
     <section
       data-world-explorer="true"
       className="space-y-3"
       onKeyDown={(event) => {
-        if (isImeOwnedKeyboardEvent(event)) {
+        if (event.defaultPrevented || isImeOwnedKeyboardEvent(event)) {
           return
         }
-        if (event.key === 'Escape' && state.community) {
+        if (event.key === 'Escape' && (state.community || state.focusEntity)) {
           event.preventDefault()
-          dispatch({ type: 'exitCommunity' })
+          dispatch(state.community ? { type: 'exitCommunity' } : { type: 'clearFocusEntity' })
         }
       }}
     >
@@ -207,14 +229,27 @@ export function WorldExplorer({
         errorMessage={queries.errorMessage}
         onRetry={queries.refresh}
       />
+      {noPath && resolvedPage.nodes.length > 0 && (
+        <p
+          role="status"
+          className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-foreground break-words"
+        >
+          {noPath}
+        </p>
+      )}
 
       <div className="grid min-w-0 gap-3 @[54rem]:grid-cols-[minmax(0,1fr)_330px]">
         <div className="min-w-0">
           {resolvedPage.nodes.length === 0 && !pending ? (
-            <div className="flex h-[320px] flex-col items-center justify-center gap-2 rounded-lg border border-border bg-card p-4 text-center text-xs">
-              <p className="font-medium text-foreground">
-                {t('investment.worldCanvas.noFilterMatches', 'No matching entities or connections')}
+            <div className="flex min-h-[320px] flex-col items-center justify-center gap-2 rounded-lg border border-border bg-card p-4 text-center text-xs">
+              <p role="status" className="max-w-full font-medium text-foreground break-words">
+                {noPath ??
+                  t(
+                    'investment.worldCanvas.noFilterMatches',
+                    'No matching entities or connections'
+                  )}
               </p>
+              {nextPage}
               <Button
                 type="button"
                 size="xs"
@@ -253,6 +288,7 @@ export function WorldExplorer({
           ) : (
             <WorldListView
               page={resolvedPage}
+              nextPage={nextPage}
               displayLabels={displayLabels}
               selection={state.selection}
               onSelect={(next) => dispatch({ type: 'selectItem', selection: next })}
@@ -268,10 +304,13 @@ export function WorldExplorer({
         </div>
 
         <WorldInspectorPanel
+          key={scopeKey}
           model={model}
           page={resolvedPage}
           viewModel={inspectorModel}
+          display={{ showDates, showRevisions }}
           detailLoading={queries.detailLoading}
+          loadMoreDetails={queries.loadMoreDetails}
           onClearSelection={() => dispatch({ type: 'selectItem', selection: null })}
           onDrillDownCommunity={(communityId, label) =>
             dispatch({ type: 'drillDownCommunity', communityId, label })

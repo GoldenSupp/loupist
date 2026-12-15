@@ -2,6 +2,7 @@ import {
   createNativeChatFileHref,
   routeNativeChatHref
 } from '../../../../../shared/native-chat/file-access/native-chat-href-routing'
+import { parseLoupistObjectLink } from '../../../../../shared/loupist/object-link'
 import { formatFileLinkLocation } from '../../../../../shared/file-links/file-link-location'
 import { filePreviewForPath } from '../../../../../shared/file-preview/file-preview-kind'
 import {
@@ -104,6 +105,9 @@ function linkedImagePreviews(
 }
 
 function fileRewrite(url: string | undefined): FileRewrite | null {
+  if (url && parseLoupistObjectLink(url)) {
+    return { link: `#${url}`, image: '' }
+  }
   const route = url && SCHEME_PREFIX_PATTERN.test(url) ? routeNativeChatHref(url) : null
   return route?.kind === 'file'
     ? {

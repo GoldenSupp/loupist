@@ -25,8 +25,9 @@ const fields = new Set([
 
 function row(entries: [string, unknown][]): Row | undefined {
   const result: Row = {}
-  for (const [name, value] of entries) {
+  for (const [name, raw] of entries) {
     const key = name.trim().toLowerCase()
+    const value = raw === null && ['open', 'low', 'high', 'volume'].includes(key) ? '' : raw
     if (
       !fields.has(key) ||
       Object.hasOwn(result, key) ||
@@ -116,10 +117,10 @@ export function priceImport(input: StructuredInput, digest: string) {
     bars.push({
       timestamp,
       close: numeric(entry[prices[0]]),
-      ...('open' in entry || 'low' in entry || 'high' in entry
-        ? { open: numeric(entry.open), low: numeric(entry.low), high: numeric(entry.high) }
-        : {}),
-      ...('volume' in entry ? { volume: numeric(entry.volume) } : {})
+      ...(entry.open ? { open: numeric(entry.open) } : {}),
+      ...(entry.low ? { low: numeric(entry.low) } : {}),
+      ...(entry.high ? { high: numeric(entry.high) } : {}),
+      ...(entry.volume ? { volume: numeric(entry.volume) } : {})
     })
   }
   const batch = {

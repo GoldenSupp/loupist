@@ -1,3 +1,4 @@
+import { pricePrecision } from './chart-labels'
 import {
   init,
   dispose,
@@ -161,7 +162,9 @@ export function paint(
     const points = d.points.map((p) => ({ ...p, timestamp: bucket(p.timestamp, data.tf) }))
     const title =
       d.text ??
-      (['level', 'ray'].includes(d.kind) ? d.points[0].value.toFixed(2) : d.kind.toUpperCase())
+      (['level', 'ray'].includes(d.kind)
+        ? d.points[0].value.toFixed(chart.getSymbol()?.pricePrecision ?? 2)
+        : d.kind.toUpperCase())
     const prefix = d.kind === 'buy' ? '▲ ' : d.kind === 'sell' ? '▼ ' : ''
     add(
       d.kind,
@@ -175,19 +178,33 @@ export function paint(
 
 function candle(bar: ChartBar): KLineData {
   const { timestamp, open, high, low, close, volume } = bar
-  return { timestamp, open: open!, high: high!, low: low!, close, volume: volume ?? undefined }
+  // KLineChart requires OHLC even for a close-only area. Never persist these display fallbacks.
+  return {
+    timestamp,
+    open: open ?? close,
+    high: high ?? close,
+    low: low ?? close,
+    close,
+    volume: volume ?? undefined
+  }
 }
 export function mountChart(
   node: HTMLElement,
   data: ChartView,
+  line: boolean,
   hover: (i: number) => void,
   repaint: () => void
 ) {
-  const chart = init(node, { timezone: 'UTC', hotkey: { enabled: false } })
+  const chart = init(node, {
+    timezone: 'UTC',
+    decimalFold: { format: String },
+    hotkey: { enabled: false },
+    layout: { barSpaceLimit: { max: line ? 1024 : 50 } }
+  })
   if (!chart) {
     throw new Error('Chart unavailable')
   }
-  style(chart, node)
+  style(chart, node, line)
   let bars = data.bars
   let push: ((bar: KLineData) => void) | undefined
   chart.setDataLoader({
@@ -199,16 +216,19 @@ export function mountChart(
       push = undefined
     }
   })
-  chart.setSymbol({
-    ticker: data.objectRef.id,
-    pricePrecision: Math.max(
-      2,
-      ...bars.map((b) => Math.min(8, String(b.close).split('.')[1]?.length ?? 0))
-    )
-  })
+  let precision = pricePrecision(bars)
+  chart.setSymbol({ ticker: data.objectRef.id, pricePrecision: precision })
   chart.setPeriod({ type: periods[data.tf], span: Number.parseInt(data.tf, 10) })
-  chart.setOffsetRightDistance(52)
-  chart.setBarSpace(8)
+  let fittedSpace = chart.getBarSpace().bar
+  const fit = () => {
+    if (chart.getBarSpace().bar !== fittedSpace) {
+      return
+    }
+    fittedSpace = line ? Math.max(8, Math.min(1024, (node.clientWidth - 96) / bars.length)) : 8
+    chart.setBarSpace(fittedSpace)
+  }
+  fit()
+  chart.setOffsetRightDistance(line ? 16 : 52)
   chart.subscribeAction('onCrosshairChange', (event) => {
     if (event && typeof event === 'object' && 'x' in event && typeof event.x === 'number') {
       const p = chart.convertFromPixel([{ x: event.x }])
@@ -222,13 +242,14 @@ export function mountChart(
       const atTail = chart.getVisibleRange().to >= bars.length
       chart.resize()
       if (atTail) {
+        fit()
         chart.scrollToRealTime()
       }
     }
   })
   resize.observe(node)
   const theme = new MutationObserver(() => {
-    style(chart, node)
+    style(chart, node, line)
     repaint()
   })
   theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style'] })
@@ -250,13 +271,25 @@ export function mountChart(
               (key) => b[key] === next[i][key]
             )
         )
+      const fitTail =
+        line && bars.length !== next.length && chart.getVisibleRange().to >= bars.length
       bars = next
-      if (compatible && push) {
+      const nextPrecision = compatible
+        ? pricePrecision(bars, index, precision)
+        : pricePrecision(bars)
+      if (precision !== nextPrecision) {
+        precision = nextPrecision
+        chart.setSymbol({ ticker: data.objectRef.id, pricePrecision: precision })
+      } else if (compatible && push) {
         for (const row of bars.slice(index)) {
           push(candle(row))
         }
       } else {
         chart.resetData()
+      }
+      if (fitTail) {
+        fit()
+        chart.scrollToRealTime()
       }
     },
     destroy() {

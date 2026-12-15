@@ -1,7 +1,7 @@
 import { useTranslate } from '@/i18n/use-translate'
 import { useEffect, useState, useEffectEvent, useMemo } from 'react'
-import { Pause, Play } from 'lucide-react'
-import { replayId, replaySource, sampleMinutes } from '../../../../shared/chart-sample'
+import { Pause, Play, RotateCcw } from 'lucide-react'
+import { isChartReplay, replayId, sampleMinutes } from '../../../../shared/chart-sample'
 import type { ChartState } from '../../../../shared/chart'
 import type { ChartCommand } from '../../../../shared/rpc-contract/chart-params'
 import { Button } from '../ui/button'
@@ -14,16 +14,13 @@ export function ChartReplay({
 }: {
   model: InvestmentModel
   state: ChartState
-  run: (c: ChartCommand) => void
+  run: (c: ChartCommand, onSuccess?: () => void) => void
 }) {
   const t = useTranslate()
   const [playing, setPlaying] = useState(false)
   const seq = state.feed?.seq ?? 0
   const ended = seq >= 390
-  const enabled =
-    state.source === replaySource &&
-    state.objectRef.id === replayId &&
-    (!state.feed || state.feed.streamId === replayId)
+  const enabled = isChartReplay(state) && (!state.feed || state.feed.streamId === replayId)
   const send = useEffectEvent(run)
   const session = useMemo(() => (enabled ? sampleMinutes().slice(390 * 7, 390 * 8) : []), [enabled])
   useEffect(() => {
@@ -40,7 +37,7 @@ export function ChartReplay({
     }, 1000)
     return () => clearTimeout(timer)
   }, [enabled, playing, ended, seq, session])
-  if (state.sample) {
+  if (state.sample && !isChartReplay(state)) {
     return (
       <Button
         size="toolbar"
@@ -56,13 +53,23 @@ export function ChartReplay({
     return null
   }
   return (
-    <Button size="toolbar" variant="outline" disabled={ended} onClick={() => setPlaying(!playing)}>
-      {playing && !ended ? <Pause /> : <Play />}
-      {ended
-        ? t('investment.chart.complete', 'Complete')
-        : playing
-          ? t('investment.chart.pause', 'Pause')
-          : t('investment.chart.play', 'Play bars')}
-    </Button>
+    <>
+      {!ended && (
+        <Button size="toolbar" variant="outline" onClick={() => setPlaying(!playing)}>
+          {playing ? <Pause /> : <Play />}
+          {playing ? t('investment.chart.pause', 'Pause') : t('investment.chart.play', 'Play bars')}
+        </Button>
+      )}
+      {seq > 0 && (!playing || ended) && (
+        <Button
+          size="toolbar"
+          variant="ghost"
+          onClick={() => run({ action: 'restart-replay' }, () => setPlaying(true))}
+        >
+          <RotateCcw />
+          {t('investment.chart.restart', 'Restart replay')}
+        </Button>
+      )}
+    </>
   )
 }

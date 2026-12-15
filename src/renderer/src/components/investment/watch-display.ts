@@ -1,26 +1,7 @@
+import { watchChartId } from '../../../../shared/watch-listing'
 import { searchAssetCatalog, type CatalogAsset } from '../../../../shared/asset-catalog'
 
 const RAW_FIGI_RE = /^(?:BBG|KKG)[0-9A-Z]{9}$/i
-
-const EXCHANGE_DISPLAY_NAMES: Record<string, string> = {
-  KS: 'KRX',
-  KQ: 'KOSDAQ',
-  US: 'US',
-  JP: 'TSE',
-  HK: 'HKEX',
-  LN: 'LSE',
-  GR: 'XETRA',
-  FP: 'EPA',
-  NA: 'AMS',
-  CN: 'TSX',
-  AU: 'ASX',
-  CH: 'SSE',
-  IN: 'NSE',
-  BZ: 'B3',
-  SW: 'SIX',
-  SP: 'SGX',
-  SS: 'STO'
-}
 
 const PRESERVED_ACRONYMS = new Set([
   'SK',
@@ -49,7 +30,6 @@ const PRESERVED_ACRONYMS = new Set([
   'SDS',
   'KODEX',
   'TIGER',
-  'KIWOOM',
   'ORIX',
   'HSBC',
   'SAP',
@@ -74,13 +54,8 @@ export function isRawFigi(value: string): boolean {
   return RAW_FIGI_RE.test(value.trim())
 }
 
-/** Formats exchange codes into concise investor-facing venue labels (e.g. KS -> KRX). */
 export function formatExchangeCode(exchCode: string | null | undefined): string {
-  const code = exchCode?.trim().toUpperCase()
-  if (!code) {
-    return ''
-  }
-  return EXCHANGE_DISPLAY_NAMES[code] ?? code
+  return exchCode?.trim().toUpperCase() ?? ''
 }
 
 /** Formats an uppercase catalog security name into clean title case while preserving market acronyms. */
@@ -143,7 +118,8 @@ function resolveUserNote(typedName: string, primaryName: string, candidate: Cata
 /** Resolves a watchlist asset into clean display fields without leaking raw FIGIs or empty-field placeholders. */
 export function resolveWatchDisplay(
   asset: { name: string; market: string; currency: string; candidate?: CatalogAsset },
-  _locale: string
+  _locale: string,
+  entryId?: string
 ): WatchDisplay {
   const candidate = asset.candidate
   if (!candidate) {
@@ -155,7 +131,7 @@ export function resolveWatchDisplay(
       currency: asset.currency.trim(),
       figi: '',
       note: '',
-      chartSymbol: cleanName.toUpperCase()
+      chartSymbol: entryId ? watchChartId({ id: entryId, asset }) : cleanName.toUpperCase()
     }
   }
   const formattedName = formatCatalogCompanyName(candidate.name)
@@ -168,7 +144,7 @@ export function resolveWatchDisplay(
     currency: asset.currency.trim(),
     figi: candidate.figi,
     note: resolveUserNote(asset.name, primaryName, candidate),
-    chartSymbol: ticker || primaryName
+    chartSymbol: entryId ? watchChartId({ id: entryId, asset }) : candidate.figi
   }
 }
 
@@ -180,11 +156,12 @@ export function lookupChartCatalogMeta(
   if (!clean) {
     return null
   }
-  const exact = searchAssetCatalog(clean, 3).find(
-    (item) =>
-      item.ticker.toUpperCase() === clean.toUpperCase() ||
-      item.figi.toUpperCase() === clean.toUpperCase()
-  )
+  const matches = searchAssetCatalog(clean, 50)
+  const identifier = clean.toUpperCase()
+  const tickers = matches.filter((item) => item.ticker.toUpperCase() === identifier)
+  const exact =
+    matches.find((item) => item.figi.toUpperCase() === identifier) ??
+    (tickers.length === 1 && matches.length < 50 ? tickers[0] : undefined)
   if (!exact) {
     return null
   }

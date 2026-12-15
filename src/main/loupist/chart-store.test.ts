@@ -8,6 +8,31 @@ import { chartReceipt } from './chart-receipt'
 import { chartScope } from './investment-storage'
 import { ChartStore } from './chart-store'
 
+it('keeps edits made after a chart replacement was reviewed', () => {
+  const store = new ChartStore(':memory:')
+  const run = (command: ChartCommand) =>
+    store.run('work', { selector: 'id:work', objectId: '삼성.csv', command }, 'user').state!
+  try {
+    const load = {
+      action: 'load',
+      tf: '1D',
+      source: '삼성.csv',
+      bars: [{ timestamp: 0, close: 7 }]
+    } satisfies ChartCommand
+    const first = run({ ...load, expectedCursor: 0 })
+    run({ action: 'draw', kind: 'level', points: [{ timestamp: 0, value: 6 }] })
+    expect(() =>
+      run({ ...load, expectedCursor: first.cursor, bars: [{ timestamp: 0, close: 9 }] })
+    ).toThrow('Chart changed')
+    expect(run({ action: 'read-selection' })).toMatchObject({
+      bars: [{ close: 7 }],
+      drawings: [{ kind: 'level', points: [{ value: 6 }] }]
+    })
+  } finally {
+    store.close()
+  }
+})
+
 it('rolls only contiguous batches, preserves unknown volume and resumes after gaps', () => {
   const store = new ChartStore(':memory:')
   const run = (command: ChartCommand) =>

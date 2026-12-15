@@ -21,7 +21,7 @@ export type LensFinding = {
 }
 export type LensDesk = {
   findings: LensFinding[]
-  watches: { id: string; label: string }[]
+  watches: { id: string; label: string; unavailable?: boolean }[]
   alerts: LensFinding[]
   drafts: LensFinding[][]
   delivery?: Delivery

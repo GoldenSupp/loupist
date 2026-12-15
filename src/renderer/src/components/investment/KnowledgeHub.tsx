@@ -28,10 +28,16 @@ import { LensWorkspace } from './LensWorkspace'
 
 export function KnowledgeHub({
   model,
-  initialTab = 'world'
+  initialTab = 'world',
+  initialEntityId,
+  initialIdeaId,
+  initialGraph = false
 }: {
   model: InvestmentModel
   initialTab?: KnowledgeView
+  initialIdeaId?: string
+  initialEntityId?: string
+  initialGraph?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const labels = viewLabels(t)
@@ -51,7 +57,19 @@ export function KnowledgeHub({
   }, [model.scope.host, model.scope.workspace, labels.lens, t])
   const [prefs, setPrefs] = useInvestmentViewPrefs(KNOWLEDGE_PREFS_KEY, DEFAULT_KNOWLEDGE_PREFS)
   const [lensSeed, setLensSeed] = useState<LensComparisonSeed | null>(null)
-  const [worldState, dispatchWorld] = useReducer(worldExplorerReducer, INITIAL_WORLD_EXPLORER_STATE)
+  const [forceGraph, setForceGraph] = useState(initialGraph)
+  const [worldState, dispatchWorld] = useReducer(
+    worldExplorerReducer,
+    INITIAL_WORLD_EXPLORER_STATE,
+    (state) =>
+      initialEntityId
+        ? worldExplorerReducer(state, {
+            type: 'focusEntity',
+            id: initialEntityId,
+            label: initialEntityId
+          })
+        : state
+  )
 
   const { current, history, actions } = model
   const field = current?.[tab]
@@ -192,8 +210,11 @@ export function KnowledgeHub({
       {tab === 'world' ? (
         <WorldExplorer
           model={model}
-          viewMode={prefs.worldViewMode}
-          onChangeViewMode={(next) => setPrefs({ worldViewMode: next })}
+          viewMode={forceGraph ? 'graph' : prefs.worldViewMode}
+          onChangeViewMode={(next) => {
+            setForceGraph(false)
+            setPrefs({ worldViewMode: next })
+          }}
           showDates={prefs.showDates}
           showRevisions={prefs.showRevisions}
           controlledState={worldState}
@@ -210,6 +231,8 @@ export function KnowledgeHub({
           key={model.scope.workspace}
           workspace={model.scope.workspace}
           seed={lensSeed}
+          initialIdeaId={lensSeed ? undefined : initialIdeaId}
+          display={prefs}
           onClose={() => setLensSeed(null)}
           onOpenWorld={() => setTab('world')}
         />

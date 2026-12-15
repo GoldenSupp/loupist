@@ -10,8 +10,13 @@ import {
   listAutomationsForTarget
 } from './hosts/automation-host-client'
 
-export function inWorkspace(a: Automation, workspace: string, host: string) {
-  if (a.once || a.workspaceId !== workspace) {
+export function inWorkspace(a: Automation, scope: Context) {
+  const { host } = scope
+  const matches =
+    scope.kind === 'bot'
+      ? a.bot?.botId === scope.owner
+      : !a.bot && a.workspaceId === scope.workspace
+  if (a.once || !matches) {
     return false
   }
   return a.executionTargetType === 'ssh'
@@ -76,7 +81,8 @@ export function usePrograms(active?: string, all = false) {
   return snapshot?.active === active && snapshot?.all === all ? snapshot.groups : undefined
 }
 
-export function useWorkspaceAutomationCount({ workspace, host, kind }: Context) {
+export function useWorkspaceAutomationCount(scope: Context) {
+  const { workspace, host, kind } = scope
   const local = host === 'local' && kind === 'project'
   const programs = usePrograms(local ? workspace : undefined)?.[0]
   const [count, set] = useState<number>()
@@ -89,7 +95,7 @@ export function useWorkspaceAutomationCount({ workspace, host, kind }: Context) 
       ).then(
         (rows) => {
           if (id === request.version) {
-            set(rows.filter((a) => inWorkspace(a, workspace, host)).length)
+            set(rows.filter((a) => inWorkspace(a, scope)).length)
           }
         },
         () => {
@@ -107,7 +113,7 @@ export function useWorkspaceAutomationCount({ workspace, host, kind }: Context) 
       window.removeEventListener(AUTOMATIONS_CHANGED_EVENT, refresh)
       window.removeEventListener('focus', refresh)
     }
-  }, [host, workspace])
+  }, [host, scope])
   return count === undefined || (local && !programs?.items)
     ? undefined
     : count + (programs?.items?.length ?? 0)

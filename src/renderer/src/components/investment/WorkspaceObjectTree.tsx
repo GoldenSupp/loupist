@@ -25,6 +25,7 @@ import {
   useWorkspaceTreeResize,
   WorkspaceObjectTreeResizeHandle
 } from './WorkspaceObjectTreeResizeHandle'
+import { openWorkspaceAutomations } from '../automations/open-workspace-automations'
 import { useWorkspaceAutomationCount } from '../automations/workspace-automation-scope'
 import { useProjectWatch } from './use-project-watch'
 
@@ -47,12 +48,11 @@ export function WorkspaceObjectTree({
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
     sessions: true,
     charts: true,
-    knowledge: false
+    knowledge: true
   })
 
   const count = useWorkspaceAutomationCount(scope)
   const automationsActive = useAppStore((s) => s.activeView === 'automations')
-  const openAutomationsPage = useAppStore((s) => s.openAutomationsPage)
   const { containerRef, isResizing, startResize, normalizedSaved } = useWorkspaceTreeResize({
     treeOpen,
     savedHeight: treePrefs.treeHeight,
@@ -215,14 +215,18 @@ export function WorkspaceObjectTree({
         : undefined
     const entries = watch && typeof watch === 'object' ? watch.entries : assets
     for (const entry of entries) {
-      const display = resolveWatchDisplay(entry.asset, locale)
+      const display = resolveWatchDisplay(entry.asset, locale, entry.id)
       if (!display.chartSymbol) {
         continue
       }
-      const itemLabel =
-        display.ticker && display.primaryName !== display.ticker
-          ? `${display.primaryName} · ${display.ticker}`
-          : display.primaryName
+      const itemLabel = [
+        display.primaryName,
+        display.ticker !== display.primaryName ? display.ticker : '',
+        display.exchange,
+        display.currency
+      ]
+        .filter(Boolean)
+        .join(' · ')
       const formattedQuote = formatWatchQuote(watchQuotesById?.get(entry.id), locale)
       const liveDelta: WorkspaceTreeChartDelta | undefined =
         formattedQuote?.deltaText && formattedQuote.direction
@@ -263,12 +267,7 @@ export function WorkspaceObjectTree({
     },
     openAutomations: () => {
       onOpen()
-      openAutomationsPage()
-      const state = useAppStore.getState()
-      state.setAutomationsWorkspaceOnly(true)
-      state.setPendingAutomationRunNavigation(null)
-      state.setAutomationHostFilter({ kind: 'all' })
-      state.setAutomationsPageLocationRequest({ page: 'list' })
+      openWorkspaceAutomations()
     }
   })
 

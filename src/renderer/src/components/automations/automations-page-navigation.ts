@@ -28,6 +28,7 @@ type NavigationLocal = Pick<
   | 'setRunNotFound'
   | 'selectExternalKey'
   | 'setListSearchQuery'
+  | 'setLinkedPrograms'
 >
 
 /** Every page change goes through here, so the crumbs, Escape and Back agree on the state. */
@@ -50,6 +51,7 @@ export function createAutomationsPageNavigation({
     setRunPageOrigin,
     setRunNotFound,
     selectExternalKey,
+    setLinkedPrograms,
     setListSearchQuery
   } = local
   const leaveRun = (): void => {
@@ -58,6 +60,7 @@ export function createAutomationsPageNavigation({
     setRunNotFound(null)
   }
   const showList = (): void => {
+    setLinkedPrograms(undefined)
     leaveRun()
     setPageView('automations')
     setIsDetailOpen(false)
@@ -100,6 +103,10 @@ export function createAutomationsPageNavigation({
     switch (location.page) {
       case 'list':
         showList()
+        if (location.programs) {
+          setListSearchQuery('')
+          setLinkedPrograms(location.programs)
+        }
         return
       case 'runs':
         showAllHosts()

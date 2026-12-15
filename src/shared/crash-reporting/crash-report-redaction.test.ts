@@ -43,3 +43,23 @@ it('caps a breadcrumb name and origin without splitting an emoji', () => {
   expect(breadcrumb.name).toBe('a'.repeat(79))
   expect(breadcrumb.origin).toBe('b'.repeat(79))
 })
+
+it('removes workspace paths with spaces and file URLs from crash details', () => {
+  const [breadcrumb] = sanitizeCrashReportBreadcrumbs([
+    {
+      name: 'workspace',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      data: {
+        worktreeId: 'project::/Users/Tester/Library/Application Support/Secret Folder',
+        workspace_id: 'project::C:\\Users\\Tester\\Private Project\\file',
+        stack: 'at fn (file:///Users/Tester/Local%20Folder/app.js:12:34)'
+      }
+    }
+  ])!
+
+  expect(breadcrumb.data).toEqual({
+    worktreeId: '[redacted-path]',
+    workspace_id: '[redacted-path]',
+    stack: 'at fn ([redacted-path]:12:34)'
+  })
+})

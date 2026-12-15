@@ -30,6 +30,18 @@ function summary(path: string, verb: string) {
       ? 'Save a user-defined condition with an exact decimal passage and its matching unit.'
       : 'Save a sourced relationship between two named entities. Use knowledge ingest for structured figures.'
   }
+  if (verb === 'models') {
+    return 'List available extraction agents, model options and supported reasoning efforts.'
+  }
+  if (verb === 'configure') {
+    return 'Request a processing model from world models without changing the chat model.'
+  }
+  if (verb === 'graph') {
+    return 'Read the World graph. Use --from with a visible entity ID to inspect its neighborhood.'
+  }
+  if (verb === 'evaluate') {
+    return 'Evaluate the user’s saved Lens conditions with currently visible evidence.'
+  }
   if (verb === 'extract') {
     return 'Request approval to send a selected passage to the extraction model for one World relationship.'
   }
@@ -37,6 +49,27 @@ function summary(path: string, verb: string) {
     return 'Retract a saved revision and retain its history.'
   }
   return `${path} in the selected workspace.`
+}
+
+function requiredFlag(path: string, key: string): boolean {
+  if (path.endsWith(' program register')) {
+    return key === 'name' || key === 'command'
+  }
+  if (path.includes(' program ')) {
+    return key === 'expected-revision'
+  }
+  if (path.startsWith('portfolio ')) {
+    return (
+      (key === 'book' && path !== 'portfolio list' && path !== 'portfolio summary') ||
+      key === 'mode' ||
+      (key === 'name' && path === 'portfolio rename') ||
+      path === 'portfolio apply'
+    )
+  }
+  return (
+    (path.endsWith(' configure') && key !== 'effort') ||
+    (/ (paths|compare)$/.test(path) && (key === 'from' || key === 'to'))
+  )
 }
 
 function command(
@@ -61,11 +94,29 @@ function command(
       path,
       position && `<${position}>`,
       input && '--stdin',
-      ...values.map((name) => `[--${name} <value>]`),
+      ...values.map((name) =>
+        requiredFlag(path, name) ? `--${name} <value>` : `[--${name} <value>]`
+      ),
+      path === 'portfolio list' && '[--pending]',
       program ? '[--workspace <id>] [--json]' : '[--workspace <id>] [--request-id <id>] [--json]'
     ]
       .filter(Boolean)
       .join(' '),
+    notes: path.startsWith('portfolio ')
+      ? [
+          ...(input
+            ? [
+                'Use portfolio.v1 JSON with the current book revision as baseRevision and Unix microseconds for observedUs. A complete snapshot removes omitted positions.'
+              ]
+            : []),
+          ...(verb === 'stream'
+            ? [
+                'Read each receipt. On resnapshot_required, reread the book and restart from a complete source snapshot. Use separate live books per account.'
+              ]
+            : []),
+          'See loupist skills get loupist-portfolio for the frame format and a local sync example.'
+        ]
+      : ['See loupist skills get loupist-research for World, Lens and structured imports.'],
     positionalArgs: position ? [position] : [],
     valueFlags: flags,
     allowedFlags: [
@@ -144,7 +195,7 @@ function programCommands(group: string) {
         ? [
             'Use --name and --command with --args as a JSON array. --kind daemon (default) or scheduled with --schedule "*/5 * * * *" or 5m. --cwd defaults to the workspace. --mode paper, live, data or research is a label only.'
           ]
-        : []
+        : ['See loupist skills get loupist-automation for local programs and scheduled agent runs.']
     }
   })
 }

@@ -49,12 +49,10 @@ export function WorktreeCardSlot({
       className={cn(
         'inline-flex min-w-[2.5em] shrink-0 items-center justify-end whitespace-nowrap text-3xs leading-none tabular-nums',
         signal.kind === 'offline'
-          ? 'italic text-muted-foreground/70'
+          ? 'italic text-worktree-sidebar-foreground/70'
           : timeTone === 'unread'
             ? 'font-medium text-foreground'
-            : timeTone === 'working'
-              ? 'text-muted-foreground'
-              : 'text-muted-foreground/70'
+            : 'text-worktree-sidebar-foreground/70'
       )}
     >
       {signal.kind === 'offline'

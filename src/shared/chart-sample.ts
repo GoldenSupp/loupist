@@ -1,3 +1,4 @@
+import type { ChartState, ChartView } from './chart'
 import type { ChartBar } from './rpc-contract/chart-params'
 export type SamplePriceBar = {
   date: string
@@ -12,7 +13,7 @@ export type SamplePriceBar = {
 export const SAMPLE_SERIES_META = {
   symbol: 'LUMA',
   name: 'Luma Photonics Corp.',
-  market: 'XNAS',
+  market: 'Sample',
   currency: 'USD',
   revision: 'v2026.10.29-sample',
   sourceLabel: 'Sample CSV · Read-only',
@@ -86,6 +87,10 @@ export function sampleDays(): ChartBar[] {
 
 export const replayId = 'LUMA-replay'
 export const replaySource = 'LUMA · Minute replay'
+export function isChartReplay(state: ChartView) {
+  return state.objectRef.id === replayId && state.source === replaySource
+}
+
 export function sampleMinutes(): ChartBar[] {
   return SAMPLE_LUMA_BARS.flatMap((day, d) => {
     let open = day.open
@@ -122,4 +127,42 @@ export function sampleMinutes(): ChartBar[] {
       return bar
     })
   })
+}
+
+export const sampleSource = 'LUMA · Synthetic USD'
+export const legacySampleSource = 'LUMA · Synthetic XNAS / USD'
+export function initialChart(id: string): ChartState {
+  if (id === replayId) {
+    return {
+      ...initialChart('LUMA'),
+      objectRef: { kind: 'chart', id },
+      source: replaySource,
+      tf: '1m',
+      resolution: '1m',
+      bars: sampleMinutes().slice(390 * 7 - 120, 390 * 7),
+      events: []
+    }
+  }
+  const sample = id === 'LUMA'
+  return {
+    sample,
+    objectRef: { kind: 'chart', id },
+    cursor: 0,
+    revision: 0,
+    tf: '1D',
+    resolution: '1D',
+    source: sample ? sampleSource : 'No data',
+    bars: sample ? sampleDays() : [],
+    drawings: [],
+    studies: sample ? ['MA', 'VOL', 'MACD'] : ['VOL'],
+    events: sample
+      ? [
+          {
+            eventDate: SAMPLE_SERIES_META.eventDate,
+            publishedAt: SAMPLE_SERIES_META.publishedAt,
+            text: 'Q3 investor briefing'
+          }
+        ]
+      : []
+  }
 }

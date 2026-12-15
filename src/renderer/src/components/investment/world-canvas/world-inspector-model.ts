@@ -160,7 +160,7 @@ export function buildWorldInspectorModel(args: {
           })
         : t(
             'investment.worldCanvas.entityMetaSummary',
-            '{{degree}} connections · {{evidence}} facts',
+            'Connections {{degree}} · Facts {{evidence}}',
             { degree: node.degree, evidence: node.evidenceCount }
           )
     return {

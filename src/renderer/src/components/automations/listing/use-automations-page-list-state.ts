@@ -91,9 +91,7 @@ export function useAutomationsPageListState({
       return rows
     }
     const host = automationListBotHost(scoped.host, hostCatalog.desktopAliasEnvironmentId)
-    return rows.filter(
-      (row) => rowOnBotHost(row, host) && inWorkspace(row.automation, scoped.workspace, scoped.host)
-    )
+    return rows.filter((row) => rowOnBotHost(row, host) && inWorkspace(row.automation, scoped))
   }, [rows, scoped, hostCatalog.desktopAliasEnvironmentId])
   const capturedAutomationOwners = hostCatalog.rows.capturedOwners
   const botHostId = listFilter.bot?.hostId ?? null

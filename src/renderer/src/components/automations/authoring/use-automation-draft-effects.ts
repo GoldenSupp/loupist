@@ -5,7 +5,6 @@ import { hasModernAutomationLaunchSetup } from '../../../../../shared/automation
 import type { AutomationsPageDestinationState } from './use-automations-page-destination-state'
 import type { AutomationsPageDestinationFormState } from './use-automations-page-destination-form'
 import type { AutomationsPageLocalState } from '../use-automations-page-local-state'
-import type { AutomationsPageRefresh } from '../use-automations-page-refresh'
 import type { AutomationsPageSetupState } from './use-automations-page-setup-state'
 
 /** Synchronizes draft defaults, setup policy, and templates. */
@@ -13,14 +12,12 @@ export function useAutomationDraftEffects({
   local,
   setup,
   destination,
-  destinationForm,
-  pageRefresh
+  destinationForm
 }: {
   local: AutomationsPageLocalState
   setup: AutomationsPageSetupState
   destination: AutomationsPageDestinationState
   destinationForm: AutomationsPageDestinationFormState
-  pageRefresh: AutomationsPageRefresh
 }) {
   const {
     draft,
@@ -39,23 +36,7 @@ export function useAutomationDraftEffects({
   } = setup
   const { createDestinationHostId } = destination
   const { dialogWorktrees } = destinationForm
-  const { getDefaultTarget } = pageRefresh
 
-  const runsAsBot = draft.bot !== null
-  useEffect(() => {
-    // A bot target has no project; the bot brings its own folder.
-    if (!draft.projectId && !runsAsBot && editingAutomationId === null) {
-      const target = getDefaultTarget()
-      if (!target.projectId) {
-        return
-      }
-      setDraft((current) => ({
-        ...current,
-        projectId: target.projectId,
-        workspaceId: target.workspaceId
-      }))
-    }
-  }, [draft.projectId, editingAutomationId, getDefaultTarget, runsAsBot, setDraft])
   useEffect(() => {
     if (
       !draft.projectId ||

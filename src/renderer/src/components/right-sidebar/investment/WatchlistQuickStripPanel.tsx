@@ -1,12 +1,11 @@
 import { Columns2, LineChart } from 'lucide-react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
-import { cn } from '@/lib/class-names'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useInvestment, useInvestmentContext } from '@/components/investment/investment-context'
 import { useProjectWatch } from '@/components/investment/use-project-watch'
 import { resolveWatchDisplay } from '@/components/investment/watch-display'
-import { formatWatchQuote, watchDeltaToneClass } from '@/components/investment/watch-quote-format'
+import { WatchQuoteValue } from '@/components/investment/WatchQuoteValue'
 
 export function WatchlistQuickStripPanel(): React.JSX.Element {
   const t = useTranslate()
@@ -38,18 +37,25 @@ function WatchlistStripBody({
       : undefined
   const entries = watch && typeof watch === 'object' ? watch.entries : model.assets
   const items = entries.map((entry) => {
-    const display = resolveWatchDisplay(entry.asset, locale)
+    const display = resolveWatchDisplay(entry.asset, locale, entry.id)
+    const quote = watchQuotesById?.get(entry.id)
     return {
       id: entry.id,
       title: display.primaryName,
       chartSymbol: display.chartSymbol,
-      secondary: [display.ticker, display.exchange].filter(Boolean).join(' · '),
-      quote: formatWatchQuote(watchQuotesById?.get(entry.id), locale)
+      secondary: [
+        display.ticker,
+        display.exchange,
+        display.currency !== quote?.currency && display.currency
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      quote
     }
   })
 
   return (
-    <div className="scrollbar-sleek flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3 text-xs">
+    <div className="@container scrollbar-sleek flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3 text-xs">
       <div className="flex items-center justify-between border-b border-border pb-2">
         <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
           {t('investment.watch', 'Watchlist')}
@@ -86,7 +92,7 @@ function WatchlistStripBody({
                   type="button"
                   size="toolbar"
                   variant="ghost-inset"
-                  className="min-w-0 flex-1 justify-between"
+                  className="h-auto min-w-0 flex-1 flex-col items-stretch justify-between gap-0.5 py-1.5 @sm:flex-row @sm:items-center"
                   onClick={() =>
                     model.openObject(
                       { kind: 'chart', objectId: item.chartSymbol, label: item.title },
@@ -101,29 +107,12 @@ function WatchlistStripBody({
                       {item.title}
                     </span>
                     {item.secondary ? (
-                      <span className="max-w-20 shrink-0 truncate font-mono text-2xs text-muted-foreground">
+                      <span className="max-w-2/3 shrink-0 truncate @sm:max-w-1/2 font-mono text-2xs text-muted-foreground">
                         {item.secondary}
                       </span>
                     ) : null}
                   </span>
-                  {item.quote ? (
-                    <span
-                      data-watch-strip-quote="true"
-                      className="flex shrink-0 items-baseline justify-end gap-1.5 font-mono text-2xs tabular-nums"
-                    >
-                      <span className="text-right text-foreground">{item.quote.priceText}</span>
-                      {item.quote.deltaText ? (
-                        <span
-                          className={cn(
-                            'min-w-13 text-right',
-                            watchDeltaToneClass(item.quote.direction)
-                          )}
-                        >
-                          {item.quote.deltaText}
-                        </span>
-                      ) : null}
-                    </span>
-                  ) : null}
+                  {item.quote && <WatchQuoteValue quote={item.quote} compact />}
                 </Button>
                 <span className="inline-flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
                   <Tooltip>

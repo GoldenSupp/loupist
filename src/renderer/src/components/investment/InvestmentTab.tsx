@@ -21,7 +21,7 @@ export function InvestmentTab({ item, actions, ...props }: Props) {
     (!item.customLabel &&
       localizedWorkspaceObjectKindLabel(parsed?.ref.kind, t, parsed?.ref.objectId)) ||
     item.label
-  const title = displayRevision ? `${baseLabel} · ${displayRevision}` : baseLabel
+  const title = displayRevision ? `${baseLabel} · ${displayRevision.slice(0, 8)}` : baseLabel
   return (
     <SortableTab
       {...props}

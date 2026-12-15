@@ -1,10 +1,11 @@
 import type { CommandHandler } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
 import type { RuntimeClient } from '../runtime/client'
-import { RuntimeClientError } from '../runtime/connection/types'
+import { RuntimeClientError, type RuntimeCallOptions } from '../runtime/connection/types'
 import { getOptionalWorktreeSelector } from '../workspace-selection/workspace-selector'
 import type { TuiAgent } from '../../shared/agent-launch/catalog/tui-agent'
 import { TUI_AGENT_DISPLAY_NAMES } from '../../shared/agent-launch/catalog/tui-agent-display-names'
+import type { AgentSessionAgentAvailability } from '../../shared/agent-session/agent-discovery/agent-session-agent-availability'
 import type { AgentLaunchSettings } from '../../shared/agent-launch/choices/agent-launch-settings'
 import type { RuntimeWorktreeRecord } from '../../shared/worktree/catalog/runtime-worktree-contracts'
 import { parseExecutionHostId } from '../../shared/execution-host/execution-host'
@@ -38,11 +39,56 @@ export const INSTALLED_AGENT_HANDLERS: Record<string, CommandHandler> = {
   }
 }
 
-export function readInstalledAgents(client: RuntimeClient, worktree?: RuntimeWorktreeRecord) {
-  return client.call<{ agents: TuiAgent[]; settings: AgentLaunchSettings | null }>(
+export function readInstalledAgents(
+  client: RuntimeClient,
+  worktree?: RuntimeWorktreeRecord,
+  options?: RuntimeCallOptions
+) {
+  return client.call<{
+    agents: TuiAgent[]
+    programs?: AgentSessionAgentAvailability[]
+    settings: AgentLaunchSettings | null
+  }>(
     'preflight.installedAgents',
-    worktree ? { worktreeId: worktree.id, worktreeHostId: worktree.hostId } : {}
+    worktree ? { worktreeId: worktree.id, worktreeHostId: worktree.hostId } : {},
+    options
   )
+}
+
+// Only report the host's current observation. It says nothing about earlier launch effects.
+export async function missingLaunchProgram(
+  client: RuntimeClient,
+  selector: string,
+  agent: TuiAgent,
+  runtimeId?: string | null
+): Promise<string | undefined> {
+  try {
+    const worktree = await client.call<{ worktree: RuntimeWorktreeRecord }>(
+      'worktree.show',
+      {
+        worktree: selector,
+        matchFolderWorkspaces: true
+      },
+      { timeoutMs: 2000, preflightRuntimeId: runtimeId ?? undefined }
+    )
+    if (runtimeId && worktree._meta.runtimeId !== runtimeId) {
+      return
+    }
+    const host = await readInstalledAgents(client, worktree.result.worktree, {
+      timeoutMs: 3000,
+      preflightRuntimeId: worktree._meta.runtimeId
+    })
+    if (host._meta.runtimeId !== worktree._meta.runtimeId) {
+      return
+    }
+    const program = host.result.programs?.find((candidate) => candidate.agent === agent)
+    if (program ? program.chatProgram === 'missing' : !host.result.agents.includes(agent)) {
+      return `Loupist cannot currently find the ${agent} CLI for this workspace. Check its installation and PATH on the execution host.`
+    }
+  } catch {
+    // A failed diagnostic must never mask the launch recovery instructions.
+  }
+  return undefined
 }
 
 async function readInstalledAgentsWithFallback(
@@ -58,7 +104,7 @@ async function readInstalledAgentsWithFallback(
     if (worktree && parseExecutionHostId(worktree.hostId)?.kind !== 'local') {
       throw new RuntimeClientError(
         'incompatible_runtime',
-        'Update Orca on the connected host and the workspace host to list installed agents for a workspace.'
+        'Update Loupist on the connected host and the workspace host to list installed agents for a workspace.'
       )
     }
     const [response, settings] = await Promise.all([

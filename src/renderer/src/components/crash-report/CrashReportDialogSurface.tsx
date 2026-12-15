@@ -1,3 +1,4 @@
+import product from '../../../../shared/app-lifecycle/identity/loupist-product.json'
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -92,7 +93,7 @@ export function CrashReportDialogSurface({
   }, [mountedRef])
 
   useEffect(() => {
-    if (!open) {
+    if (!open || !product.hostedServicesEnabled) {
       clearViewer()
       return
     }
@@ -131,6 +132,9 @@ export function CrashReportDialogSurface({
   }
 
   const handleSubmit = async (): Promise<void> => {
+    if (!product.hostedServicesEnabled) {
+      return
+    }
     setSubmitting(true)
     try {
       const result = await window.api.crashReports.submit({
@@ -210,15 +214,21 @@ export function CrashReportDialogSurface({
                   'auto.components.crash.report.CrashReportDialog.765591798d',
                   'Checking for crash reports...'
                 )
-              : t(
-                  'auto.components.crash.report.CrashReportDialog.ead6fc0510',
-                  'No automatic crash report was captured. You can still send details and include recent diagnostic logs when available.'
-                )}
+              : !product.hostedServicesEnabled
+                ? t(
+                    'crashReport.local.empty',
+                    'No crash report was captured. You can still copy your notes and app details.'
+                  )
+                : t(
+                    'auto.components.crash.report.CrashReportDialog.ead6fc0510',
+                    'No automatic crash report was captured. You can still send details and include recent diagnostic logs when available.'
+                  )}
           </p>
         )}
         <div className="grid gap-1">
           <textarea
             value={notes}
+            disabled={loading}
             onChange={(event) => setNotes(event.target.value)}
             rows={3}
             // Keep the UI and formatter on the same input budget.
@@ -238,23 +248,25 @@ export function CrashReportDialogSurface({
             </div>
           ) : null}
         </div>
-        <div className="flex items-start gap-2">
-          <Checkbox
-            id="crash-report-attach-diagnostics"
-            checked={includeDiagnosticLogs}
-            onCheckedChange={(checked) => setIncludeDiagnosticLogs(checked === true)}
-            disabled={submitting}
-            className="mt-0.5"
-          />
-          <Label htmlFor="crash-report-attach-diagnostics" variant="dialog">
-            {isFreezeReport
-              ? t(
-                  'crashReport.freeze.includeRedacted',
-                  'Include the saved freeze report and recent logs (redacted)'
-                )
-              : t('crashReport.includeRecentLogsRedacted', 'Include recent logs (redacted)')}
-          </Label>
-        </div>
+        {product.hostedServicesEnabled && (
+          <div className="flex items-start gap-2">
+            <Checkbox
+              id="crash-report-attach-diagnostics"
+              checked={includeDiagnosticLogs}
+              onCheckedChange={(checked) => setIncludeDiagnosticLogs(checked === true)}
+              disabled={submitting}
+              className="mt-0.5"
+            />
+            <Label htmlFor="crash-report-attach-diagnostics" variant="dialog">
+              {isFreezeReport
+                ? t(
+                    'crashReport.freeze.includeRedacted',
+                    'Include the saved freeze report and recent logs (redacted)'
+                  )
+                : t('crashReport.includeRecentLogsRedacted', 'Include recent logs (redacted)')}
+            </Label>
+          </div>
+        )}
         {report ? (
           <DialogDisclosure label={t('crashReport.details', 'Details')} variant="code">
             <div className="text-foreground">{formatSummary(report, t)}</div>
@@ -265,7 +277,7 @@ export function CrashReportDialogSurface({
                   : report.createdAt
               ).toLocaleString(intlLocale)}{' '}
               · {report.platform} {report.arch} ·{' '}
-              {t('auto.components.crash.report.CrashReportDialog.835037edc9', 'Orca')}{' '}
+              {t('auto.components.crash.report.CrashReportDialog.835037edc9', 'Loupist')}{' '}
               {report.appVersion}
             </div>
             <pre className="mt-1.5 whitespace-pre-wrap [overflow-wrap:anywhere]">
@@ -274,26 +286,40 @@ export function CrashReportDialogSurface({
           </DialogDisclosure>
         ) : null}
 
-        <DialogFooter
-          start={
+        {product.hostedServicesEnabled ? (
+          <DialogFooter
+            start={
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => void copyCrashReportDetails()}
+                disabled={loading}
+              >
+                {t('crashReport.copyDetails', 'Copy details')}
+              </Button>
+            }
+          >
+            <DialogCancel>{t('crashReport.dontSend', 'Don’t send')}</DialogCancel>
+            <Button type="button" size="sm" onClick={handleSubmit} disabled={loading || submitting}>
+              {submitting
+                ? t('crashReport.sending', 'Sending…')
+                : t('crashReport.sendReport', 'Send report')}
+            </Button>
+          </DialogFooter>
+        ) : (
+          <DialogFooter>
+            <DialogCancel>{t('crashReport.local.close', 'Close')}</DialogCancel>
             <Button
               type="button"
-              variant="ghost"
               size="sm"
               onClick={() => void copyCrashReportDetails()}
               disabled={loading}
             >
-              {t('crashReport.copyDetails', 'Copy details')}
+              {t('crashReport.local.copy', 'Copy report')}
             </Button>
-          }
-        >
-          <DialogCancel>{t('crashReport.dontSend', 'Don’t send')}</DialogCancel>
-          <Button type="button" size="sm" onClick={handleSubmit} disabled={loading || submitting}>
-            {submitting
-              ? t('crashReport.sending', 'Sending…')
-              : t('crashReport.sendReport', 'Send report')}
-          </Button>
-        </DialogFooter>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   )

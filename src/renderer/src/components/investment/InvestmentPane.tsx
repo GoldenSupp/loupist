@@ -45,7 +45,12 @@ export default function InvestmentPane({
     )
   }
   return (
-    <Surface key={workspaceKey(scope)} scope={scope} objectRef={parsed.ref} isFocused={isFocused} />
+    <Surface
+      key={JSON.stringify([workspaceKey(scope), entityId])}
+      scope={scope}
+      objectRef={parsed.ref}
+      isFocused={isFocused}
+    />
   )
 }
 
@@ -64,6 +69,7 @@ function Surface({
   const wasReviewing = useRef(false)
   const { workspace, actions, current } = model
   const labels = viewLabels(t)
+  const selection = objectRef.viewId === 'selection' ? objectRef.objectId : undefined
   const view: InvestmentView =
     objectRef.kind === 'watchlist'
       ? 'watch'
@@ -72,7 +78,7 @@ function Surface({
         : objectRef.kind
   const title =
     objectRef.kind === 'chart'
-      ? isEmptyChartObjectId(objectRef.objectId)
+      ? isEmptyChartObjectId(objectRef.objectId) || objectRef.objectId.startsWith('watch:')
         ? t('investment.tree.charts', 'Charts')
         : t('investment.chart.paneTitle', '{{symbol}} · Chart', { symbol: objectRef.objectId })
       : objectRef.kind === 'knowledge'
@@ -169,15 +175,15 @@ function Surface({
         ) : objectRef.kind === 'setup' ? (
           <InvestmentSetup model={model} />
         ) : objectRef.kind === 'watchlist' ? (
-          <Watchlist model={model} />
+          <Watchlist model={model} initialEntryId={selection} />
         ) : objectRef.kind === 'portfolio' ? (
-          <PortfolioSurface key={workspaceKey(model.scope)} model={model} />
+          <PortfolioSurface model={model} initialBookId={selection} />
         ) : (
           <KnowledgeHub
-            key={
-              objectRef.kind === 'lens' || objectRef.kind === 'custom' ? objectRef.kind : 'world'
-            }
             model={model}
+            initialIdeaId={objectRef.kind === 'lens' ? selection : undefined}
+            initialEntityId={objectRef.viewId === 'entity' ? objectRef.objectId : undefined}
+            initialGraph={objectRef.viewId === 'graph' || objectRef.viewId === 'entity'}
             initialTab={
               objectRef.kind === 'lens' || objectRef.kind === 'custom' ? objectRef.kind : 'world'
             }

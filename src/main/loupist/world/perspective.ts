@@ -1,8 +1,12 @@
 import { parseComparison, reviewedQuantity } from '../../../shared/lens-perspective'
 import { key, requireThat } from '../contract'
 import type { LensDefinition, Ref, Reviewed } from '../graph/publication'
+import { KnowledgeFailure } from '../knowledge-boundary'
 import type { LensInput } from '../lens/lens'
 import type { RecordHead, Visible } from './history'
+
+// A published graph fact can cite at most 16 sources, including its own reading.
+const MAX_LENS_SOURCES = 16
 
 export const decimalOrigin = {
   origin: 'user-entered',
@@ -22,9 +26,11 @@ export function checkParents(
 ) {
   const replaced = previous ? records.get(previous)?.root : undefined
   const checked = new Set<string>()
-  function check(id: string) {
+  const pending = [...ids]
+  while (pending.length) {
+    const id = pending.pop()!
     if (checked.has(id)) {
-      return
+      continue
     }
     const row = records.get(id)
     requireThat(
@@ -36,9 +42,11 @@ export function checkParents(
       'stale'
     )
     checked.add(id)
-    row.revision.lens.requires.forEach(check)
+    if (!historical && checked.size >= MAX_LENS_SOURCES) {
+      throw new KnowledgeFailure('unsupported')
+    }
+    pending.push(...row.revision.lens.requires)
   }
-  ids.forEach(check)
 }
 
 export function lensPublication(
@@ -56,7 +64,13 @@ export function lensPublication(
   // An earlier exact parent must still exist. Never follow a correction without new approval.
   for (const [root, { seq, row }] of [...visible].sort((a, b) => a[1].seq - b[1].seq)) {
     const lens = row?.revision.lens
-    const blocked = !row || !lens || !eligible(row) || lens.requires.some((id) => !parents.has(id))
+    const inherited = new Set(lens?.requires.flatMap((id) => parents.get(id)?.citations ?? []))
+    const blocked =
+      !row ||
+      !lens ||
+      !eligible(row) ||
+      lens.requires.some((id) => !parents.has(id)) ||
+      inherited.size >= MAX_LENS_SOURCES
     const ref = (part: string) => ({
       id: key('lens.record', root, part),
       revision: String(blocked ? generation : seq)
@@ -79,17 +93,12 @@ export function lensPublication(
     const support = parseComparison(lens.support)
     const counter = lens.counter && parseComparison(lens.counter)
     requireThat(support && (!lens.counter || counter), 'invalid')
-    const citations = new Set([citation])
     const requires = lens.requires.map((parent) => {
       const ancestor = parents.get(parent)
       requireThat(ancestor, 'stale')
-      for (const ref of ancestor.citations) {
-        citations.add(ref)
-      }
       return ancestor.id
     })
-    const sources = [...citations]
-    requireThat(sources.length <= 16, 'unsupported')
+    const sources = [citation, ...inherited]
     if (when === 'supported') {
       parents.set(revision.revisionId, { id, citations: sources })
     }

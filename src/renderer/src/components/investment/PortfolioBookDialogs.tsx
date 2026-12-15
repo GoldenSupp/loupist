@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
+import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import type { BookInfo } from '../../../../shared/loupist/portfolio'
 import { Button } from '../ui/button'
 import {
@@ -10,43 +11,95 @@ import {
   DialogHeader,
   DialogTitle
 } from '../ui/dialog'
+import { DialogCancel, DialogError } from '../ui/dialog-parts'
 import { Input } from '../ui/input'
+import { isValidPortfolioBookId, slugifyPortfolioBookId } from './portfolio-review'
+
+function validName(name: string) {
+  const trimmed = name.trim()
+  return (
+    trimmed.length > 0 &&
+    trimmed.length <= 512 &&
+    trimmed.isWellFormed() &&
+    !/[\p{Cc}\p{Cf}]/u.test(trimmed)
+  )
+}
+
+function PortfolioName({ name, onChange }: { name: string; onChange: (name: string) => void }) {
+  const t = useTranslate()
+  const errorId = useId()
+  const invalid = name.trim().length > 0 && !validName(name)
+  return (
+    <label className="grid gap-1.5 text-xs text-foreground">
+      <span>{t('investment.portfolioView.nameLabel', 'Portfolio name')}</span>
+      <Input
+        autoFocus
+        value={name}
+        aria-invalid={invalid}
+        aria-describedby={invalid ? errorId : undefined}
+        placeholder={t('investment.portfolioView.namePlaceholder', 'e.g. Core Equity')}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {invalid && (
+        <span id={errorId} role="alert" className="text-destructive">
+          {t(
+            'investment.portfolioView.invalidName',
+            'Use up to 512 characters without control or formatting characters.'
+          )}
+        </span>
+      )}
+    </label>
+  )
+}
+
+function SaveError() {
+  const t = useTranslate()
+  return (
+    <DialogError>
+      {t(
+        'investment.portfolioView.saveFailed',
+        'Could not save this change. Close the dialog and check the latest portfolio before trying again.'
+      )}
+    </DialogError>
+  )
+}
 
 export function CreatePortfolioDialog({
-  open,
   busy,
-  onOpenChange,
+  existingIds,
+  onClose,
   onSubmit
 }: {
-  open: boolean
   busy: boolean
-  onOpenChange: (open: boolean) => void
-  onSubmit: (input: { name: string; mode: 'live' | 'paper'; bookId?: string }) => Promise<boolean>
+  existingIds: readonly string[]
+  onClose: () => void
+  onSubmit: (input: { name: string; mode: 'live' | 'paper'; bookId: string }) => Promise<boolean>
 }): React.JSX.Element {
   const t = useTranslate()
   const [name, setName] = useState('')
   const [mode, setMode] = useState<'live' | 'paper'>('live')
   const [showCustomId, setShowCustomId] = useState(false)
   const [bookId, setBookId] = useState('')
-
-  const handleClose = (nextOpen: boolean) => {
-    if (!nextOpen) {
-      setName('')
-      setMode('live')
-      setShowCustomId(false)
-      setBookId('')
-    }
-    onOpenChange(nextOpen)
-  }
-
+  const [failed, setFailed] = useState(false)
+  const [fallback] = useState(() => `book-${createNonSecureContextUuid().slice(0, 8)}`)
+  const idHint = useId()
+  const suggestedId = slugifyPortfolioBookId(name, existingIds, fallback)
+  const resolvedId = bookId || suggestedId
+  const idError = !isValidPortfolioBookId(resolvedId)
+    ? t(
+        'investment.portfolioView.invalidId',
+        'Use 1–128 letters (A–Z, a–z), digits or underscores. Periods, colons and hyphens can follow the first character.'
+      )
+    : existingIds.includes(resolvedId)
+      ? t('investment.portfolioView.idTaken', 'This ID is already in use. Choose another.')
+      : null
+  const canCreate = validName(name) && !idError && !busy
   return (
-    <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent size="form">
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent size="form" busy={busy} scrollable>
         <DialogHeader>
-          <DialogTitle size="compact">
-            {t('investment.portfolioView.createTitle', 'Create portfolio')}
-          </DialogTitle>
-          <DialogDescription size="compact">
+          <DialogTitle>{t('investment.portfolioView.createTitle', 'Create portfolio')}</DialogTitle>
+          <DialogDescription>
             {t(
               'investment.portfolioView.createDesc',
               'Choose a display name and whether this book tracks live holdings or paper trades.'
@@ -57,33 +110,17 @@ export function CreatePortfolioDialog({
           className="space-y-3"
           onSubmit={(event) => {
             event.preventDefault()
-            if (!name.trim() || busy) {
-              return
+            if (canCreate) {
+              setFailed(false)
+              void onSubmit({ name: name.trim(), mode, bookId: resolvedId }).then((created) => {
+                if (!created) {
+                  setFailed(true)
+                }
+              })
             }
-            void onSubmit({
-              name: name.trim(),
-              mode,
-              ...(bookId.trim() ? { bookId: bookId.trim() } : {})
-            }).then((created) => {
-              if (!created) {
-                return
-              }
-              setName('')
-              setBookId('')
-              setShowCustomId(false)
-            })
           }}
         >
-          <label className="grid gap-1.5 text-xs text-foreground">
-            <span>{t('investment.portfolioView.nameLabel', 'Portfolio name')}</span>
-            <Input
-              autoFocus
-              value={name}
-              placeholder={t('investment.portfolioView.namePlaceholder', 'e.g. Core Equity')}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </label>
-
+          <PortfolioName name={name} onChange={setName} />
           <div className="space-y-1.5 text-xs">
             <span className="text-foreground">
               {t('investment.portfolioView.modeLabel', 'Mode')}
@@ -113,38 +150,57 @@ export function CreatePortfolioDialog({
           </div>
 
           {showCustomId ? (
-            <label className="grid gap-1.5 text-xs text-muted-foreground">
+            <label className="grid gap-1.5 text-xs text-foreground">
               <span>{t('investment.portfolioView.bookIdLabel', 'Book identifier (optional)')}</span>
               <Input
+                autoFocus
+                variant="code"
                 value={bookId}
-                placeholder={t('investment.portfolioView.bookIdPlaceholder', 'core-equity')}
+                placeholder={suggestedId}
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                aria-invalid={!!idError}
+                aria-describedby={idError || !bookId ? idHint : undefined}
                 onChange={(event) => setBookId(event.target.value)}
               />
+              {idError ? (
+                <span id={idHint} role="alert" className="text-destructive">
+                  {idError}
+                </span>
+              ) : !bookId ? (
+                <span id={idHint} className="text-2xs text-muted-foreground wrap-anywhere">
+                  {t('investment.portfolioView.defaultId', 'Leave blank to use {{id}}.', {
+                    id: suggestedId
+                  })}
+                </span>
+              ) : null}
             </label>
           ) : (
-            <button
-              type="button"
-              onClick={() => setShowCustomId(true)}
-              className="text-2xs text-muted-foreground hover:text-foreground"
-            >
-              {t('investment.portfolioView.customIdToggle', 'Set custom identifier')}
-            </button>
+            <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
+              {name.trim() && (
+                <span className="min-w-0 text-muted-foreground wrap-anywhere">
+                  {t('investment.portfolioView.portfolioId', 'Portfolio ID')}{' '}
+                  <span className="font-mono">{suggestedId}</span>
+                </span>
+              )}
+              <Button
+                type="button"
+                variant="link-quiet"
+                size="inlineText"
+                onClick={() => setShowCustomId(true)}
+              >
+                {t('investment.portfolioView.customIdToggle', 'Set custom identifier')}
+              </Button>
+            </div>
           )}
-
+          {failed && <SaveError />}
           <DialogFooter>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              disabled={busy}
-              onClick={() => handleClose(false)}
-            >
-              {t('investment.cancel', 'Cancel')}
-            </Button>
+            <DialogCancel variant="ghost">{t('investment.cancel', 'Cancel')}</DialogCancel>
             <Button
               type="submit"
               size="sm"
-              disabled={!name.trim() || busy}
+              disabled={!canCreate}
               data-portfolio-create-submit="true"
             >
               {t('investment.portfolioView.createConfirm', 'Create')}
@@ -156,51 +212,97 @@ export function CreatePortfolioDialog({
   )
 }
 
+type EditDialogProps = { book: BookInfo; busy: boolean; onClose: () => void }
+
 export function RenamePortfolioDialog({
   book,
   busy,
   onClose,
   onSubmit
-}: {
-  book: BookInfo | null
-  busy: boolean
-  onClose: () => void
-  onSubmit: (book: BookInfo, name: string) => Promise<void>
+}: EditDialogProps & {
+  onSubmit: (book: BookInfo, name: string) => Promise<boolean>
 }): React.JSX.Element {
   const t = useTranslate()
-  const [name, setName] = useState(book?.name ?? '')
-
+  const [name, setName] = useState(book.name)
+  const [failed, setFailed] = useState(false)
+  const canSave = validName(name) && name.trim() !== book.name && !busy
   return (
-    <Dialog open={!!book} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent size="form">
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent size="form" busy={busy} scrollable>
         <DialogHeader>
-          <DialogTitle size="compact">
-            {t('investment.portfolioView.renameTitle', 'Rename portfolio')}
-          </DialogTitle>
+          <DialogTitle>{t('investment.portfolioView.renameTitle', 'Rename portfolio')}</DialogTitle>
+          <DialogDescription size="compact" className="wrap-anywhere">
+            {t('investment.portfolioView.portfolioId', 'Portfolio ID')}{' '}
+            <span className="font-mono">{book.book}</span>
+          </DialogDescription>
         </DialogHeader>
         <form
           className="space-y-3"
           onSubmit={(event) => {
             event.preventDefault()
-            if (!book || !name.trim() || busy) {
-              return
+            if (canSave) {
+              setFailed(false)
+              void onSubmit(book, name.trim()).then((saved) =>
+                saved ? onClose() : setFailed(true)
+              )
             }
-            void onSubmit(book, name.trim())
           }}
         >
-          <label className="grid gap-1.5 text-xs text-foreground">
-            <span>{t('investment.portfolioView.nameLabel', 'Portfolio name')}</span>
-            <Input autoFocus value={name} onChange={(event) => setName(event.target.value)} />
-          </label>
+          <PortfolioName name={name} onChange={setName} />
+          {failed && <SaveError />}
           <DialogFooter>
-            <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onClose}>
-              {t('investment.cancel', 'Cancel')}
-            </Button>
-            <Button type="submit" size="sm" disabled={!name.trim() || busy}>
+            <DialogCancel variant="ghost">{t('investment.cancel', 'Cancel')}</DialogCancel>
+            <Button type="submit" size="sm" disabled={!canSave}>
               {t('common.save', 'Save')}
             </Button>
           </DialogFooter>
         </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export function DeletePortfolioDialog({
+  book,
+  busy,
+  onClose,
+  onDelete
+}: EditDialogProps & {
+  onDelete: (book: BookInfo) => Promise<boolean>
+}): React.JSX.Element {
+  const t = useTranslate()
+  const [failed, setFailed] = useState(false)
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent size="confirm" surface="security" busy={busy} initialFocus="cancel" scrollable>
+        <DialogHeader>
+          <DialogTitle className="wrap-anywhere">
+            {t('investment.portfolioView.deleteTitle', 'Delete {{name}}?', { name: book.name })}
+          </DialogTitle>
+          <DialogDescription className="wrap-anywhere">
+            {t(
+              'investment.portfolioView.deleteDescription',
+              'This removes portfolio {{id}} and its holdings from all workspaces in this profile. Its history is kept.',
+              { id: book.book }
+            )}
+          </DialogDescription>
+        </DialogHeader>
+        {failed && <SaveError />}
+        <DialogFooter>
+          <DialogCancel variant="ghost">{t('investment.cancel', 'Cancel')}</DialogCancel>
+          <Button
+            type="button"
+            size="sm"
+            variant="destructive"
+            disabled={busy}
+            onClick={() => {
+              setFailed(false)
+              void onDelete(book).then((deleted) => (deleted ? onClose() : setFailed(true)))
+            }}
+          >
+            {t('investment.portfolioView.deleteAction', 'Delete')}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

@@ -150,6 +150,7 @@ export function lensDesk(
         }
       }
       const active: LensFinding[] = []
+      const unavailable = new Set<string>()
       let fresh = false
       const { body, version } = await storage.read(record, current)
       check()
@@ -171,12 +172,21 @@ export function lensDesk(
         let sequence = seq
         let finding: LensFinding | undefined
         if ('entity' in watch) {
-          const { hits, generation } = await read(watch.entity)
-          const matched = hits.filter(
-            (h) => h.fromId === watch.entity && dimensions(h) === watch.dimension
-          )
-          finding = observationIdea(id, label, watch.counter, matched)
-          sequence = generation
+          try {
+            const { hits, generation } = await read(watch.entity)
+            const matched = hits.filter(
+              (h) => h.fromId === watch.entity && dimensions(h) === watch.dimension
+            )
+            if (matched.length) {
+              finding = observationIdea(id, label, watch.counter, matched)
+              sequence = generation
+            }
+          } catch (error) {
+            // Withdrawing the last observation can also remove the entity.
+            if (!(error instanceof Error && error.message === 'missing')) {
+              throw error
+            }
+          }
         } else {
           const idea = findings.find((f) => f.id === watch.computation)
           if (idea) {
@@ -185,6 +195,7 @@ export function lensDesk(
         }
         check()
         if (!finding) {
+          unavailable.add(id)
           continue
         }
         active.push(finding)
@@ -243,7 +254,11 @@ export function lensDesk(
         unread || drafts.length || hidden ? { alertsVersion, briefsVersion } : undefined
       return {
         findings,
-        watches: [...watches.values()].map(({ id, label }) => ({ id, label })),
+        watches: [...watches.values()].map(({ id, label }) => ({
+          id,
+          label,
+          ...(unavailable.has(id) ? { unavailable: true } : {})
+        })),
         alerts,
         drafts,
         delivery,

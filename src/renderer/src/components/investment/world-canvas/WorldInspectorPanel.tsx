@@ -20,6 +20,7 @@ import { WorldAskAgentBox } from './WorldAskAgentBox'
 import {
   WorldInspectorIdle,
   WorldInspectorUndoBanner,
+  type WorldEvidenceDisplay,
   WorldInspectorWitness
 } from './WorldInspectorWitness'
 
@@ -33,7 +34,9 @@ export function WorldInspectorPanel({
   model,
   page,
   viewModel,
+  display,
   detailLoading,
+  loadMoreDetails,
   onClearSelection,
   onDrillDownCommunity,
   onSelectContested,
@@ -43,7 +46,9 @@ export function WorldInspectorPanel({
   model: InvestmentModel
   page: WorldPage
   viewModel: WorldInspectorModel | null
+  display: WorldEvidenceDisplay
   detailLoading: boolean
+  loadMoreDetails?: () => void
   onClearSelection: () => void
   onDrillDownCommunity: (communityId: string, label: string) => void
   onSelectContested: () => void
@@ -76,7 +81,9 @@ export function WorldInspectorPanel({
       key={viewModel.id}
       model={model}
       viewModel={viewModel}
+      display={display}
       detailLoading={detailLoading}
+      loadMoreDetails={loadMoreDetails}
       lastDeleted={factActions.lastDeleted}
       deletingId={factActions.deletingId}
       restoring={factActions.restoring}
@@ -95,7 +102,9 @@ export function WorldInspectorPanel({
 function InspectorDetail({
   model,
   viewModel,
+  display,
   detailLoading,
+  loadMoreDetails,
   lastDeleted,
   deletingId,
   restoring,
@@ -108,7 +117,9 @@ function InspectorDetail({
 }: {
   model: InvestmentModel
   viewModel: WorldInspectorModel
+  display: WorldEvidenceDisplay
   detailLoading: boolean
+  loadMoreDetails?: () => void
   lastDeleted: LastDeletedWorldFact | null
   deletingId: string | null
   restoring: boolean
@@ -121,6 +132,9 @@ function InspectorDetail({
 }): React.JSX.Element {
   const t = useTranslate()
   const [askOpen, setAskOpen] = useState(false)
+  const [expanded, setExpanded] = useState(false)
+  const visibleEvidence = expanded ? viewModel.evidenceHits : viewModel.evidenceHits.slice(0, 20)
+  const remaining = viewModel.evidenceHits.length - visibleEvidence.length
 
   const communityId = viewModel.communityId
   const chartSymbol = viewModel.chartSymbol
@@ -306,6 +320,7 @@ function InspectorDetail({
               <div className="space-y-1.5">
                 {group.witnesses.map((witness) => (
                   <WorldInspectorWitness
+                    display={display}
                     key={witness.revisionId}
                     hit={witness}
                     contested
@@ -318,6 +333,7 @@ function InspectorDetail({
           ))}
           {viewModel.contestedStatements.map((hit) => (
             <WorldInspectorWitness
+              display={display}
               key={hit.revisionId}
               hit={hit}
               contested
@@ -356,8 +372,9 @@ function InspectorDetail({
           </p>
         ) : (
           <div className="space-y-1.5">
-            {viewModel.evidenceHits.slice(0, 20).map((hit) => (
+            {visibleEvidence.map((hit) => (
               <WorldInspectorWitness
+                display={display}
                 key={hit.revisionId}
                 hit={hit}
                 onDelete={onDeleteFact}
@@ -365,6 +382,19 @@ function InspectorDetail({
               />
             ))}
           </div>
+        )}
+        {remaining > 0 ? (
+          <Button type="button" size="xs" variant="outline" onClick={() => setExpanded(true)}>
+            {t('investment.worldCanvas.showRemaining', 'Show remaining ({{count}})', {
+              count: remaining
+            })}
+          </Button>
+        ) : (
+          loadMoreDetails && (
+            <Button type="button" size="xs" variant="outline" onClick={loadMoreDetails}>
+              {t('investment.worldCanvas.loadMore', 'Load next page')}
+            </Button>
+          )
         )}
       </section>
     </aside>

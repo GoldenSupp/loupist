@@ -153,6 +153,7 @@ export function AutomationsPageListPanel({
             !!groups?.length && (
               <LocalPrograms
                 scope={list.scope}
+                link={local.linkedPrograms}
                 groups={groups}
                 hasAgentAutomations={hasFilteredListItems}
                 agent={store.defaultAgent}

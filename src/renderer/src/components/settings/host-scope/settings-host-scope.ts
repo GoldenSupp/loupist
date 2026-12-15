@@ -33,3 +33,8 @@ export function resolveSettingsHostScope(args: {
     available: !args.catalogHydrated || args.savedEnvironmentIds.includes(environmentId)
   }
 }
+
+// Isolated desktops omit the cleanup runner. A paired runtime owns its own rules.
+export function workspaceCleanupSettingsAvailable(target: RuntimeClientTarget): boolean {
+  return target.kind === 'environment'
+}

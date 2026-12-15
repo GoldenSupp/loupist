@@ -4,12 +4,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover'
-
-const CONTROL_CHAR_RE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u
-
-export function isValidWatchField(value: string): boolean {
-  return value.length <= 256 && value.isWellFormed() && !CONTROL_CHAR_RE.test(value)
-}
+import { isValidWatchField } from '../../../../shared/watch-listing'
 
 export function WatchlistCustomFormPopover({
   disabled,
@@ -73,7 +68,7 @@ export function WatchlistCustomFormPopover({
               autoComplete="off"
               maxLength={256}
               required
-              placeholder={t('investment.watchCustomNamePlaceholder', 'e.g. LEENO Industrial')}
+              placeholder={t('investment.watchCustomNamePlaceholder', 'e.g. XYZ')}
               value={name}
               onChange={(event) => setName(event.target.value)}
             />
@@ -84,7 +79,7 @@ export function WatchlistCustomFormPopover({
               <Input
                 autoComplete="off"
                 maxLength={256}
-                placeholder={t('investment.watchCustomExchangePlaceholder', 'e.g. KOSDAQ')}
+                placeholder={t('investment.watchCustomExchangePlaceholder', 'Market code')}
                 value={market}
                 onChange={(event) => setMarket(event.target.value)}
               />

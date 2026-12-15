@@ -1,3 +1,4 @@
+import { isValidWatchField } from '../../../../shared/watch-listing'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import type {
   AssetFields,
@@ -197,6 +198,9 @@ export function openWatchSession(
       async search(query) {
         // Bound the worker queue while the user is still typing.
         const sequence = ++latest
+        if (!isValidWatchField(query)) {
+          return []
+        }
         if (pending) {
           await pending
         }

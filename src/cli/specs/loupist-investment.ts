@@ -28,6 +28,7 @@ function investment(
   const values = [
     ...(positional ? [positional] : []),
     ...(workspace ? ['workspace'] : []),
+    ...(path === 'watchlist add' ? ['market', 'currency'] : []),
     ...(write ? ['expected-revision'] : [])
   ]
   return {
@@ -38,6 +39,7 @@ function investment(
       path,
       positional && `<${positional}>`,
       workspace && '[--workspace <id>]',
+      path === 'watchlist add' && '[--market <venue>] [--currency <unit>]',
       write && '[--expected-revision <number>]',
       '[--json]'
     ]
@@ -46,6 +48,12 @@ function investment(
     positionalArgs: positional ? [positional] : [],
     allowedFlags: [...CLI_GLOBAL_FLAGS, ...values],
     valueFlags: values,
+    notes: workspace
+      ? [
+          'Read the latest revision before each write. Use the returned row link in chat and chartId with chart --object. For duplicate symbols include --market and --currency.',
+          'See loupist skills get loupist-assets.'
+        ]
+      : [],
     destructive: write
   }
 }
@@ -69,11 +77,35 @@ function chart(action: string, extra: string[]): CommandSpec {
     path: ['chart', action],
     summary:
       action === 'stream'
-        ? 'Push NDJSON tick or bar frames from stdin.'
+        ? 'Push NDJSON tick or bar frames from stdin and verify feed.seq after each line.'
         : action === 'load'
-          ? 'Load JSON bars from stdin.'
-          : `Chart ${action} in this workspace.`,
-    usage: `loupist chart ${action} [--workspace <id>] [--object <symbol>] ${extra.map((f) => `[--${f} <value>]`).join(' ')} [--json]`,
+          ? 'Replace chart history with ascending JSON bars from stdin. Supply UTC milliseconds and at least a close.'
+          : action === 'read-selection'
+            ? 'Inspect the chart, feed, latest selection and links. Pass a selection UUID for immutable replay.'
+            : `Chart ${action} in this workspace.`,
+    usage: [
+      'loupist chart',
+      action,
+      action !== 'list' && '--object <id>',
+      ...(action === 'indicator'
+        ? ['(--add <study> | --remove <study>)']
+        : extra.map((f) =>
+            ['stream-id', 'points', 'kind'].includes(f) || action === 'timeframe'
+              ? `--${f} <value>`
+              : `[--${f} <value>]`
+          )),
+      '[--workspace <id>] [--json]'
+    ]
+      .filter(Boolean)
+      .join(' '),
+    notes: [
+      ...(action === 'stream'
+        ? [
+            'Start at 1. On a gap, resume the same feed at error.data.expectedSequence. Read chart read-selection if a receipt is lost.'
+          ]
+        : []),
+      'See loupist skills get loupist-chart for data formats, examples and in-chat links.'
+    ],
     allowedFlags: [...CLI_GLOBAL_FLAGS, ...values],
     valueFlags: values,
     destructive: !['open', 'list', 'read-selection'].includes(action)
@@ -83,7 +115,10 @@ export const LOUPIST_COMMAND_SPECS = [
   ...workspaceCommands,
   ...Object.entries(chartFlags).map(([name, flags]) => chart(name, flags)),
   investment('asset search', 'Search the cached OpenFIGI asset catalog.', 'query'),
-  investment('watchlist list', 'Read this workspace’s saved list and revision.'),
+  investment(
+    'watchlist list',
+    'Read the saved list, its revision and each listing’s chartId. Use that exact ID with chart --object.'
+  ),
   investment('watchlist add', 'Add a listing FIGI or a manual name.', 'name', true),
   investment('watchlist remove', 'Remove one entry by row ID.', 'id', true),
   spec(

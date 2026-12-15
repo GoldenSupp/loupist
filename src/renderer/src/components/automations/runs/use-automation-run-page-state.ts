@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { inWorkspace } from '../workspace-automation-scope'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import { workspaceCatalogConfirmsAbsence } from '@/store/workspaces/catalog/workspace-catalog-absence'
@@ -54,6 +55,8 @@ export function useAutomationRunPageState({
   >
 }) {
   const t = useTranslate()
+  const workspaceOnly = useAppStore((s) => s.automationsWorkspaceOnly)
+  const activeScope = list.scope
   const {
     pendingAutomationRunNavigation,
     setPendingAutomationRunNavigation,
@@ -153,7 +156,10 @@ export function useAutomationRunPageState({
     if (selectedExternalKey !== null) {
       selectExternalKey(null)
     }
-    if (!pendingAutomation) {
+    if (
+      !pendingAutomation ||
+      (workspaceOnly && (!activeScope || !inWorkspace(pendingAutomation, activeScope)))
+    ) {
       setSelectedId(pending.automationId)
       setSelectedAutomationRunPageId(null)
       setPendingAutomationRunNavigation(null)
@@ -226,6 +232,8 @@ export function useAutomationRunPageState({
     })
     setPageView('run')
   }, [
+    activeScope,
+    workspaceOnly,
     automations,
     automationHostTargetKey,
     isLoading,

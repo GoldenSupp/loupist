@@ -29,7 +29,7 @@ export function formatUiAutomationScheduleDescriptor(
       { minute: String(descriptor.minute).padStart(2, '0') }
     )
   }
-  const time = formatAutomationScheduleTime(descriptor.hour, descriptor.minute)
+  const time = formatAutomationScheduleTime(descriptor.hour, descriptor.minute, intlLocale)
   if (descriptor.kind === 'daily') {
     return t(
       'auto.components.automations.automation.schedule.label.280ccd2701',

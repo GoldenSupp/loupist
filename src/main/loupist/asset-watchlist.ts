@@ -1,3 +1,4 @@
+import { isValidWatchField } from '../../shared/watch-listing'
 import { profileFolder } from './profile-folders'
 import { profileStorage } from './storage/client'
 import { constants } from 'node:fs'
@@ -13,12 +14,7 @@ import {
 import { withFileTransactionLock } from '../filesystem/file-transaction-lock'
 
 const maxBytes = 1024 * 1024
-export const assetText = lazyZodSchema(() =>
-  z
-    .string()
-    .max(256)
-    .refine((value) => value.isWellFormed() && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value))
-)
+export const assetText = lazyZodSchema(() => z.string().refine(isValidWatchField))
 export const assetFields = lazyZodSchema(() =>
   z.strictObject({
     name: assetText.refine((value) => !!value.trim()),

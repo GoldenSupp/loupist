@@ -1,26 +1,15 @@
-import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { useTranslate } from '@/i18n/use-translate'
 import { lazy, Suspense, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { Bookmark, ChartNoAxesCombined, FileSpreadsheet, RotateCcw, Table2 } from 'lucide-react'
-import { feedStatus, supports } from '../../../../shared/chart'
-import { intervals, studies } from '../../../../shared/rpc-contract/chart-params'
+import { FileSpreadsheet } from 'lucide-react'
+import { chartCoverage, feedStatus } from '../../../../shared/chart'
+import { isChartReplay } from '../../../../shared/chart-sample'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { ChartTools } from './ChartTools'
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger
-} from '../ui/dropdown-menu'
+import { ChartToolbar } from './ChartToolbar'
+import { ChartTitle } from './ChartTitle'
+import { useChartImport } from './ChartImport'
 import type { InvestmentModel } from './investment-context'
-import {
-  CHART_PRESETS_KEY,
-  DEFAULT_CHART_PRESET_PREFS,
-  useInvestmentViewPrefs
-} from './investment-view-prefs'
-import { parseLocalPriceSeries } from './local-price-series-parser'
 import { useChart } from './use-chart'
 import { ChartTable, Legend } from './ChartPrices'
 import { ChartEmptyState } from './ChartEmptyState'
@@ -28,7 +17,6 @@ import { chartStatusLabel, ChartStatusFooter } from './ChartStatusFooter'
 import { ChartReplay } from './ChartReplay'
 import { ChartCitation } from './ChartCitation'
 import type { Tool } from './ChartCanvas'
-import { lookupChartCatalogMeta } from './watch-display'
 import { isEmptyChartObjectId } from './workspace-object-ref'
 
 const Canvas = lazy(() => import('./ChartCanvas'))
@@ -44,20 +32,12 @@ export function ChartSurface({
   openCsvOnMount?: boolean
 }) {
   const t = useTranslate()
-  const locale = useIntlLocale()
-  const [presetPrefs, setPresetPrefs] = useInvestmentViewPrefs(
-    CHART_PRESETS_KEY,
-    DEFAULT_CHART_PRESET_PREFS
-  )
   const { workspace, host, kind } = model.scope
   const api = host === 'local' && kind === 'project' ? window.api?.assets : undefined
   const pinned = openCsvOnMount ? undefined : revision
-  const { state, error, setError, now, selector, fail, run } = useChart(
-    api,
-    workspace,
-    symbol,
-    pinned
-  )
+  const { state, error, setError, now, selector, run } = useChart(api, workspace, symbol, pinned)
+  const { load, confirmation } = useChartImport(model, api, selector, setError)
+  const [preferLine, setPreferLine] = useState(false)
   const [tool, setTool] = useState<Tool>('pan')
   const [agents, setAgents] = useState(true)
   const [table, setTable] = useState(false)
@@ -67,7 +47,9 @@ export function ChartSurface({
   const [cursor, setCursor] = useState<number>()
   const anchor = useRef<number | undefined>(undefined)
   const input = useRef<HTMLInputElement>(null)
-  const catalogMeta = useMemo(() => lookupChartCatalogMeta(symbol, locale), [locale, symbol])
+  const snapshot = state?.selection?.id === dismissed ? undefined : state?.selection
+  const data = pinned && snapshot ? snapshot : state
+  const coverage = useMemo(() => chartCoverage(data?.bars ?? []), [data?.bars])
   if (!api) {
     return (
       <p className="p-4">
@@ -75,48 +57,38 @@ export function ChartSurface({
       </p>
     )
   }
-  async function load(file: File) {
-    if (file.size > 2 * 1024 * 1024) {
-      setError(t('investment.chart.large', 'File exceeds 2 MiB.'))
-      return
-    }
-    const result = parseLocalPriceSeries(file.name, await file.text())
-    if (!result.ok) {
-      setError(result.error)
-      return
-    }
-    const objectId = `${result.symbol}-CSV`
-    await api?.chart({
-      selector,
-      objectId,
-      command: {
-        action: 'load',
-        tf: '1D',
-        source: `Local CSV · ${result.symbol}`,
-        bars: result.bars
-      }
-    })
-    model.openObject({ kind: 'chart', objectId })
-  }
   if (isEmptyChartObjectId(symbol)) {
     return (
-      <ChartEmptyState
-        model={model}
-        openCsvOnMount={openCsvOnMount}
-        error={error}
-        onSelectFile={(file) => void load(file).catch(fail)}
-      />
+      <>
+        <ChartEmptyState
+          model={model}
+          openCsvOnMount={openCsvOnMount}
+          error={error}
+          onSelectFile={(file) => void load(file)}
+        />
+        {confirmation}
+      </>
     )
   }
-  if (!state) {
-    return <p className="p-4">{error || t('investment.chart.loading', 'Loading chart…')}</p>
+  if (!state || !data) {
+    return (
+      <div className="space-y-2 p-4">
+        <p>{error || t('investment.chart.loading', 'Loading chart…')}</p>
+        {pinned && error && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => model.openObject({ kind: 'chart', objectId: symbol })}
+          >
+            {t('investment.chart.openLatest', 'Open latest chart')}
+          </Button>
+        )}
+      </div>
+    )
   }
-  const snapshot = state.selection?.id === dismissed ? undefined : state.selection
-  const data = pinned && snapshot ? snapshot : state
-  const { tf, bars, drawings } = data
+  const { tf, bars, drawings, revision: dataRevision } = data
   const selected = snapshot?.tf === tf ? snapshot : undefined
-  const availableVolume = bars.every((b) => b.volume != null)
-  const closeOnly = bars.some((b) => b.open == null)
+  const line = preferLine || !coverage.candles
   function select(index: number, extend: boolean) {
     if (!bars.length || pinned) {
       return
@@ -132,12 +104,17 @@ export function ChartSurface({
       action: 'select',
       from: bars[Math.min(i, start)].timestamp,
       to: bars[Math.max(i, start)].timestamp,
-      revision: data.revision,
+      revision: dataRevision,
       tf
     })
   }
   function key(e: KeyboardEvent) {
-    if (e.target instanceof HTMLInputElement || e.nativeEvent.isComposing) {
+    if (
+      !(e.target instanceof Node) ||
+      !e.currentTarget.contains(e.target) ||
+      e.target instanceof HTMLInputElement ||
+      e.nativeEvent.isComposing
+    ) {
       return
     }
     if (e.key === 'Escape') {
@@ -150,23 +127,14 @@ export function ChartSurface({
       select((cursor ?? bars.length - 1) + (e.key === 'ArrowLeft' ? -1 : 1), e.shiftKey)
     }
   }
-  const rawStatus = pinned ? 'Snapshot' : state.sample ? 'Sample' : feedStatus(state.feed, now)
+  const rawStatus = pinned
+    ? 'Snapshot'
+    : isChartReplay(data)
+      ? 'Simulation'
+      : state.sample
+        ? 'Sample'
+        : feedStatus(state.feed, now)
   const statusLabel = chartStatusLabel(t, rawStatus)
-  const trimmedSource =
-    !catalogMeta && data.source.startsWith(`${symbol} · `)
-      ? data.source.slice(symbol.length + 3)
-      : data.source
-  const sourceLabel = [catalogMeta?.companyName, catalogMeta?.exchange, trimmedSource]
-    .filter(Boolean)
-    .join(' · ')
-  const applyPreset = (saved: readonly string[]): void => {
-    for (const study of studies) {
-      const want = saved.includes(study) && (study !== 'VOL' || availableVolume)
-      if (data.studies.includes(study) !== want) {
-        run({ action: 'indicator', study, enabled: want })
-      }
-    }
-  }
   return (
     <div
       className="flex min-h-0 flex-1 flex-col outline-none focus-visible:ring-1 focus-visible:ring-ring"
@@ -174,20 +142,17 @@ export function ChartSurface({
       aria-label={t('investment.chart.keys', 'Chart. Shift and arrow keys select bars.')}
       onKeyDown={key}
       onPointerDownCapture={(e) => {
-        if (!(e.target instanceof HTMLInputElement)) {
+        if (
+          e.target instanceof Element &&
+          e.currentTarget.contains(e.target) &&
+          !e.target.closest('input, button')
+        ) {
           e.currentTarget.focus({ preventScroll: true })
         }
       }}
     >
       <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
-        <strong className="max-w-48 truncate font-mono text-sm">
-          {catalogMeta?.companyName && catalogMeta.companyName !== symbol
-            ? `${catalogMeta.companyName} · ${symbol}`
-            : symbol}
-        </strong>
-        <span className="hidden max-w-56 truncate text-xs text-muted-foreground @xl:block">
-          {sourceLabel}
-        </span>
+        <ChartTitle model={model} data={data} />
         <span
           className={`rounded-full border px-2 py-0.5 text-2xs ${
             rawStatus === 'Live'
@@ -197,9 +162,11 @@ export function ChartSurface({
                 : 'text-muted-foreground'
           }`}
         >
-          {statusLabel}
+          {pinned && isChartReplay(data)
+            ? `${chartStatusLabel(t, 'Simulation')} · ${statusLabel}`
+            : statusLabel}
         </span>
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex max-w-full flex-wrap items-center gap-1">
           {!pinned && (
             <>
               <ChartReplay model={model} state={state} run={run} />
@@ -212,7 +179,7 @@ export function ChartSurface({
                   const f = e.target.files?.[0]
                   e.target.value = ''
                   if (f) {
-                    void load(f).catch(fail)
+                    void load(f)
                   }
                 }}
               />
@@ -226,108 +193,60 @@ export function ChartSurface({
               </Button>
             </>
           )}
-          <Button
-            size="toolbar"
-            aria-pressed={table}
-            variant={table ? 'secondary' : 'ghost'}
-            onClick={() => setTable(!table)}
-          >
-            <Table2 />
-            {tf === '1D'
-              ? t('investment.chart.daily', 'Daily prices')
-              : t('investment.chart.prices', 'Prices')}
-          </Button>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-1 border-b px-2 py-1">
-        {intervals.map((value) => (
-          <Button
-            size="toolbar"
-            key={value}
-            variant={tf === value ? 'secondary' : 'ghost'}
-            disabled={!!pinned || (!state.sample && !supports(data.resolution, value))}
-            aria-pressed={tf === value}
-            onClick={() => {
-              setCursor(undefined)
-              anchor.current = undefined
-              setHover(-1)
-              run({ action: 'timeframe', tf: value })
-            }}
-          >
-            {value}
-          </Button>
-        ))}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button size="toolbar" variant="ghost" disabled={!!pinned || closeOnly}>
-              <ChartNoAxesCombined />
-              {t('investment.chart.indicators', 'Indicators')}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent>
-            {studies.map((study) => (
-              <DropdownMenuCheckboxItem
-                key={study}
-                checked={data.studies.includes(study)}
-                disabled={study === 'VOL' && !availableVolume}
-                onCheckedChange={(enabled) => run({ action: 'indicator', study, enabled })}
-              >
-                {study}
-              </DropdownMenuCheckboxItem>
-            ))}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => setPresetPrefs({ savedStudies: [...data.studies] })}>
-              <Bookmark className="size-3.5" />
-              {t('investment.chart.savePreset', 'Save current as preset')}
-            </DropdownMenuItem>
-            {presetPrefs.savedStudies ? (
-              <>
-                <DropdownMenuItem onSelect={() => applyPreset(presetPrefs.savedStudies ?? [])}>
-                  <ChartNoAxesCombined className="size-3.5" />
-                  {t('investment.chart.applyPreset', 'Apply preset ({{count}})', {
-                    count: presetPrefs.savedStudies.length
-                  })}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setPresetPrefs({ savedStudies: null })}>
-                  <RotateCcw className="size-3.5" />
-                  {t('investment.chart.clearPreset', 'Clear saved preset')}
-                </DropdownMenuItem>
-              </>
-            ) : null}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <Button
-          size="toolbar"
-          variant={agents ? 'secondary' : 'ghost'}
-          aria-pressed={agents}
-          onClick={() => setAgents(!agents)}
-        >
-          {t('investment.chart.agents', 'Agents')} ·{' '}
-          {drawings.filter((d) => d.author === 'agent').length}
-        </Button>
-        {tool === 'text' && (
-          <Input
-            className="h-7 w-40"
-            aria-label={t('investment.chart.callout', 'Callout text')}
-            placeholder={t('investment.chart.callout', 'Callout text')}
-            value={note}
-            maxLength={120}
-            onChange={(e) => setNote(e.target.value)}
-          />
-        )}
-      </div>
+      {confirmation}
+      <ChartToolbar
+        data={data}
+        coverage={coverage}
+        pinned={!!pinned}
+        line={line}
+        table={table}
+        agents={agents}
+        setAgents={setAgents}
+        setView={(view) => {
+          setTool('pan')
+          setHover(-1)
+          if (view === 'prices') {
+            setTable(!table)
+          } else {
+            setTable(false)
+            setPreferLine(view === 'line')
+          }
+        }}
+        setTimeframe={(value) => {
+          setCursor(undefined)
+          anchor.current = undefined
+          setHover(-1)
+          run({ action: 'timeframe', tf: value })
+        }}
+        run={run}
+      />
+      {tool === 'text' && (
+        <Input
+          className="mx-2 mt-1 h-7 w-40"
+          aria-label={t('investment.chart.callout', 'Callout text')}
+          placeholder={t('investment.chart.callout', 'Callout text')}
+          value={note}
+          maxLength={120}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      )}
       {error && (
         <p role="alert" className="px-3 text-xs text-destructive">
           {error}
         </p>
       )}
       <Legend data={data} index={hover} />
-      {closeOnly && (
+      {!!bars.length && !table && !coverage.candles && (
         <p className="px-3 py-1 text-xs text-muted-foreground">
-          {t('investment.chart.closeOnly', 'Close only · Import complete OHLC rows for candles.')}
+          {t(
+            'investment.chart.lineHint',
+            'Showing closing prices. Candles need open, high and low for every bar.'
+          )}
         </p>
       )}
-      {!availableVolume && !closeOnly && (
+      {!!bars.length && !table && !coverage.volume && coverage.candles && (
         <p className="px-3 text-xs text-muted-foreground">
           {t(
             'investment.chart.volumeUnavailable',
@@ -339,19 +258,18 @@ export function ChartSurface({
         <p className="flex-1 p-4 text-xs text-muted-foreground">
           {t('investment.chart.empty', 'Import a CSV price file to view bars.')}
         </p>
-      ) : table || closeOnly ? (
-        <ChartTable data={data} choose={select} />
+      ) : table ? (
+        <ChartTable data={data} choose={pinned ? undefined : select} />
       ) : (
-        <div className="flex min-h-0 flex-1">
+        <div className="flex min-h-72 min-w-0 flex-1">
           {!pinned && <ChartTools tool={tool} setTool={setTool} run={run} />}
           <Suspense
-            fallback={
-              <div className="p-3">{t('investment.chart.candles', 'Loading candles…')}</div>
-            }
+            fallback={<div className="p-3">{t('investment.chart.loading', 'Loading chart…')}</div>}
           >
             <Canvas
-              key={tf}
+              key={`${tf}:${line}`}
               data={data}
+              line={line}
               tool={tool}
               note={note}
               agents={agents}
@@ -373,7 +291,7 @@ export function ChartSurface({
         events={data.events}
         drawings={drawings}
         agents={agents}
-        revision={data.revision}
+        revision={dataRevision}
       />
       {snapshot && (
         <ChartCitation

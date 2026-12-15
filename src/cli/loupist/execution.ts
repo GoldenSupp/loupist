@@ -118,7 +118,13 @@ function investment(action: InvestmentRequest['action']): CommandHandler {
                       : typeof revision === 'string' && /^(0|[1-9][0-9]*)$/.test(revision)
                         ? Number(revision)
                         : null,
-                  ...(action === 'add' ? { name: flags.get('name') } : { id: flags.get('id') })
+                  ...(action === 'add'
+                    ? {
+                        name: flags.get('name'),
+                        market: flags.get('market'),
+                        currency: flags.get('currency')
+                      }
+                    : { id: flags.get('id') })
                 })
           }
     )

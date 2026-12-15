@@ -1,17 +1,16 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { ConfirmationDialogContext } from '@/components/dismiss/confirmation/confirmation-dialog-context'
 import type { Translate } from '@/i18n/use-translate'
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
+import { restricted } from '../../../../../shared/loupist/world-disclosure'
 import type { WorldHit } from '../../../../../shared/loupist/world-query'
 import type { WorldFact, WorldRevision } from '../../../../../shared/world-editor'
 
 export type LastDeletedWorldFact = {
   revisionId: string
   summary: string
-  restore: {
-    view: 'world' | 'lens'
-    payload: WorldFact
-  } | null
+  restore: WorldFact
 }
 
 function hasStringProp<K extends string>(obj: object, key: K): obj is object & Record<K, string> {
@@ -37,19 +36,14 @@ function isWorldRevisionRecord(value: unknown): value is WorldRevision {
   )
 }
 
-function toRestoreSpec(rev: WorldRevision): LastDeletedWorldFact['restore'] {
-  return {
-    view: rev.lens ? 'lens' : 'world',
-    payload: {
-      title: rev.title,
-      source: rev.source,
-      start: rev.start,
-      end: rev.end,
-      from: rev.from,
-      relation: rev.relation,
-      to: rev.to,
-      ...(rev.lens ? { lens: rev.lens } : {})
-    }
+function requireCommit(result: unknown) {
+  if (
+    !result ||
+    typeof result !== 'object' ||
+    !('status' in result) ||
+    result.status !== 'committed'
+  ) {
+    throw new Error('unconfirmed')
   }
 }
 
@@ -64,6 +58,9 @@ export function useWorldFactActions({
   onRefresh: () => void
   t: Translate
 }) {
+  const confirm = useContext(ConfirmationDialogContext)
+  const pending = useRef<AbortController | null>(null)
+  useEffect(() => () => pending.current?.abort(), [workspace, host])
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [restoring, setRestoring] = useState(false)
   const [lastDeleted, setLastDeleted] = useState<LastDeletedWorldFact | null>(null)
@@ -87,13 +84,14 @@ export function useWorldFactActions({
       restoredIdsRef.current.add(item.revisionId)
       setRestoring(true)
       try {
-        await api.knowledge({
+        const result = await api.knowledge({
           selector: `id:${workspace}`,
-          action: item.restore.view,
+          action: 'world',
           verb: 'propose',
-          input: JSON.stringify({ ...item.restore.payload, previousRevisionId: item.revisionId }),
+          input: JSON.stringify({ ...item.restore, previousRevisionId: item.revisionId }),
           requestId: createNonSecureContextUuid()
         })
+        requireCommit(result)
         setLastDeleted((current) => (current?.revisionId === item.revisionId ? null : current))
         onRefresh()
         toast.success(t('investment.worldCanvas.factRestored', 'Fact restored to World.'))
@@ -112,14 +110,17 @@ export function useWorldFactActions({
   const deleteFact = useCallback(
     async (hit: WorldHit) => {
       const api = window.api?.loupist
-      if (host !== 'local' || !api || deletingId) {
+      if (host !== 'local' || !api || pending.current) {
         return
       }
       const selector = `id:${workspace}`
+      const controller = new AbortController()
+      pending.current = controller
       setDeletingId(hit.revisionId)
       try {
-        let restore: LastDeletedWorldFact['restore'] = null
-        if (!hit.observation) {
+        const summary = [hit.from, hit.relation, hit.to].filter(Boolean).join(' · ') || hit.title
+        let restore: WorldFact | undefined
+        if (!hit.observation && !hit.citation.cell && !restricted(hit.originTaintJson)) {
           try {
             const shown = await api.knowledge({
               selector,
@@ -128,34 +129,55 @@ export function useWorldFactActions({
               ref: hit.revisionId,
               requestId: createNonSecureContextUuid()
             })
-            if (isWorldRevisionRecord(shown)) {
-              restore = toRestoreSpec(shown)
+            if (
+              isWorldRevisionRecord(shown) &&
+              shown.revisionId === hit.revisionId &&
+              shown.current &&
+              shown.available &&
+              !shown.proposal &&
+              !shown.lens
+            ) {
+              const { title, source, start, end, from, relation, to } = shown
+              restore = { title, source, start, end, from, relation, to }
             }
           } catch {
-            restore = null
+            // A missing restoration copy requires the same consent as an imported observation.
           }
         }
-        await api.knowledge({
+        if (!restore) {
+          const accepted = await confirm?.({
+            title: t('investment.worldCanvas.confirmRemoval', 'Remove this fact from World?'),
+            description: t(
+              'investment.worldCanvas.removalWarning',
+              'This fact will disappear from World and any Lens comparisons that use it. You cannot undo this removal.'
+            ),
+            details: summary,
+            confirmLabel: t('investment.worldCanvas.deleteFact', 'Remove fact'),
+            confirmVariant: 'destructive',
+            ignoresOpeningGesture: 'buttons',
+            signal: controller.signal
+          })
+          if (!accepted) {
+            return
+          }
+        }
+        if (controller.signal.aborted) {
+          return
+        }
+        const result = await api.knowledge({
           selector,
           action: 'world',
           verb: 'withdraw',
           ref: hit.revisionId,
           requestId: createNonSecureContextUuid()
         })
-        const summary =
-          hit.from && hit.relation && hit.to
-            ? `${hit.from} · ${hit.relation} · ${hit.to}`
-            : hit.title
-        const saved: LastDeletedWorldFact = {
-          revisionId: hit.revisionId,
-          summary,
-          restore
-        }
+        requireCommit(result)
+        const saved = restore ? { revisionId: hit.revisionId, summary, restore } : null
         setLastDeleted(saved)
         onRefresh()
         toast.success(
           t('investment.worldCanvas.factDeleted', 'Removed fact from World.'),
-          restore
+          saved
             ? {
                 action: {
                   label: t('common.undo', 'Undo'),
@@ -168,10 +190,12 @@ export function useWorldFactActions({
         toast.error(
           t('investment.worldCanvas.factDeleteFailed', 'Could not remove fact from World.')
         )
+      } finally {
+        pending.current = null
+        setDeletingId(null)
       }
-      setDeletingId((current) => (current === hit.revisionId ? null : current))
     },
-    [deletingId, host, onRefresh, t, undoLastDelete, workspace]
+    [confirm, host, onRefresh, t, undoLastDelete, workspace]
   )
 
   return {

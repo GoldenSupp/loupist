@@ -8,8 +8,7 @@ export type WorldExplorerState = {
   searchText: string
   searchMode: WorldSearchMode
   pathsOpen: boolean
-  pathFrom: string
-  pathTo: string
+  activePath: { from: string; to: string } | null
   community: { communityId: string; label: string } | null
   focusEntity: { id: string; label: string } | null
   timeSlice: WorldTimeSlice
@@ -22,8 +21,7 @@ export const INITIAL_WORLD_EXPLORER_STATE: WorldExplorerState = {
   searchText: '',
   searchMode: 'ppr',
   pathsOpen: false,
-  pathFrom: '',
-  pathTo: '',
+  activePath: null,
   community: null,
   focusEntity: null,
   timeSlice: 'latest',
@@ -56,7 +54,9 @@ export function worldExplorerReducer(
       return {
         ...state,
         searchText: action.text,
+        selection: null,
         pathsOpen: false,
+        activePath: null,
         focusEntity: null
       }
     case 'setSearchMode':
@@ -66,15 +66,16 @@ export function worldExplorerReducer(
       return {
         ...state,
         pathsOpen: open,
-        ...(open ? {} : { pathFrom: '', pathTo: '' })
+        activePath: null,
+        selection: state.activePath ? null : state.selection
       }
     }
     case 'runPathQuery':
       return {
         ...state,
         pathsOpen: true,
-        pathFrom: action.from,
-        pathTo: action.to,
+        activePath: { from: action.from, to: action.to },
+        searchText: '',
         community: null,
         focusEntity: null,
         selection: null
@@ -85,6 +86,7 @@ export function worldExplorerReducer(
         community: { communityId: action.communityId, label: action.label },
         focusEntity: null,
         pathsOpen: false,
+        activePath: null,
         selection: null
       }
     case 'exitCommunity':
@@ -98,11 +100,14 @@ export function worldExplorerReducer(
       return {
         ...state,
         focusEntity: { id: action.id, label: action.label },
+        community: null,
+        searchText: '',
         pathsOpen: false,
+        activePath: null,
         selection: { kind: 'node', id: action.id }
       }
     case 'clearFocusEntity':
-      return { ...state, focusEntity: null }
+      return { ...state, focusEntity: null, selection: null }
     case 'setTimeSlice':
       return {
         ...state,
@@ -187,10 +192,12 @@ export function buildWorldQueryRequest(
     ...(generation !== undefined ? { generation } : {})
   }
 
-  const from = sanitizeRpcText(state.pathFrom)
-  const to = sanitizeRpcText(state.pathTo)
-  if (state.pathsOpen && from && to) {
-    return { ...base, mode: 'paths', from, to, hops: 4 }
+  if (state.activePath) {
+    const from = sanitizeRpcText(state.activePath.from)
+    const to = sanitizeRpcText(state.activePath.to)
+    if (from && to) {
+      return { ...base, mode: 'paths', from, to, hops: 4 }
+    }
   }
 
   const query = sanitizeRpcText(state.searchText)
@@ -228,7 +235,7 @@ export function buildWorldQueryRequest(
 export function hasActiveWorldFilters(state: WorldExplorerState): boolean {
   return Boolean(
     state.searchText.trim() ||
-    (state.pathsOpen && state.pathFrom.trim() && state.pathTo.trim()) ||
+    state.activePath ||
     state.community ||
     state.focusEntity ||
     state.timeSlice !== 'latest' ||

@@ -1,162 +1,63 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback } from 'react'
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
-import type {
-  BookInfo,
-  PortfolioCommit,
-  PortfolioSummary,
-  Proposal
-} from '../../../../shared/loupist/portfolio'
-import {
-  formatPortfolioTotals,
-  isValidPortfolioBookId,
-  slugifyPortfolioBookId
-} from './portfolio-review'
+import type { BookInfo, PortfolioCommit } from '../../../../shared/loupist/portfolio'
 import { useWorkspaceData } from './WorkspaceData'
 
-export { formatPortfolioTotals, slugifyPortfolioBookId }
-
-export type BookHistoryPageState = {
-  entries: PortfolioCommit[]
-  hasMore: boolean
-  loading: boolean
-}
+export const HISTORY_PAGE_SIZE = 50
 
 export function usePortfolioDesk(workspace: string, enabled: boolean) {
   const t = useTranslate()
   const data = useWorkspaceData(enabled ? workspace : '', 'portfolio')
-  const { api, selector, books, run } = data
-  const [summary, setSummary] = useState<PortfolioSummary[]>([])
-  const [historyByBook, setHistoryByBook] = useState<Record<string, BookHistoryPageState>>({})
-  const historyEpochRef = useRef(0)
-  const cursor = books?.cursor
-
-  useEffect(() => {
-    historyEpochRef.current += 1
-    if (!api || !workspace || !enabled) {
-      setSummary([])
-      setHistoryByBook({})
-      return
-    }
-    let cancelled = false
-    void api
-      .portfolio({
-        action: 'summary',
-        selector,
-        requestId: createNonSecureContextUuid()
-      })
-      .then((result) => {
-        if (!cancelled) {
-          setSummary(result.summary)
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setSummary([])
-        }
-      })
-    setHistoryByBook({})
-    return () => {
-      cancelled = true
-    }
-  }, [api, cursor, enabled, selector, workspace])
+  const { api, selector, run } = data
 
   const loadHistory = useCallback(
-    async (bookId: string, beforeRevision?: number) => {
-      if (!api || !workspace) {
-        return
+    async (bookId: string, beforeRevision?: number): Promise<PortfolioCommit[]> => {
+      if (!api || !enabled) {
+        throw new Error('portfolio_unavailable')
       }
-      const epoch = historyEpochRef.current
-      setHistoryByBook((prev) => ({
-        ...prev,
-        [bookId]: {
-          entries: beforeRevision ? (prev[bookId]?.entries ?? []) : [],
-          hasMore: prev[bookId]?.hasMore ?? false,
-          loading: true
-        }
-      }))
-      try {
-        const result = await api.portfolio({
-          action: 'history',
-          selector,
-          book: bookId,
-          limit: 50,
-          ...(beforeRevision !== undefined ? { beforeRevision } : {}),
-          requestId: createNonSecureContextUuid()
-        })
-        if (historyEpochRef.current !== epoch) {
-          return
-        }
-        setHistoryByBook((prev) => {
-          const prior = beforeRevision ? (prev[bookId]?.entries ?? []) : []
-          const seen = new Set(prior.map((item) => item.revision))
-          const merged = [...prior, ...result.history.filter((item) => !seen.has(item.revision))]
-          return {
-            ...prev,
-            [bookId]: {
-              entries: merged,
-              hasMore: result.history.length >= 50,
-              loading: false
-            }
-          }
-        })
-      } catch {
-        if (historyEpochRef.current !== epoch) {
-          return
-        }
-        setHistoryByBook((prev) => ({
-          ...prev,
-          [bookId]: {
-            entries: prev[bookId]?.entries ?? [],
-            hasMore: false,
-            loading: false
-          }
-        }))
-        toast.error(t('investment.portfolioView.historyLoadFailed', 'Could not load history.'))
-      }
+      const result = await api.portfolio({
+        action: 'history',
+        selector,
+        book: bookId,
+        limit: HISTORY_PAGE_SIZE,
+        ...(beforeRevision !== undefined ? { beforeRevision } : {}),
+        requestId: createNonSecureContextUuid()
+      })
+      return result.history
     },
-    [api, selector, t, workspace]
+    [api, enabled, selector]
   )
 
   const createBook = async (input: {
     name: string
     mode: 'live' | 'paper'
-    bookId?: string
-  }): Promise<string | null> => {
+    bookId: string
+  }): Promise<boolean> => {
     if (!api) {
-      return null
+      return false
     }
-    const existing = [
-      ...(books?.books.map((b) => b.book) ?? []),
-      ...(books?.deletedBooks.map((b) => b.book) ?? [])
-    ]
-    const requestedId = input.bookId?.trim() ?? ''
-    const resolvedBookId =
-      requestedId && isValidPortfolioBookId(requestedId) && !existing.includes(requestedId)
-        ? requestedId
-        : slugifyPortfolioBookId(input.name, existing)
     let created = false
     await run(async () => {
-      await api.portfolio({
+      const receipt = await api.portfolio({
         action: 'create',
         selector,
-        book: resolvedBookId,
-        name: input.name.trim(),
+        book: input.bookId,
+        name: input.name,
         mode: input.mode,
         requestId: createNonSecureContextUuid()
       })
-      created = true
+      created = receipt.status === 'committed'
     })
     if (created) {
       toast.success(
         t('investment.portfolioView.createdToast', 'Created portfolio {{name}}.', {
-          name: input.name.trim()
+          name: input.name
         })
       )
-      return resolvedBookId
     }
-    return null
+    return created
   }
 
   const renameBook = async (book: BookInfo, name: string): Promise<boolean> => {
@@ -165,7 +66,7 @@ export function usePortfolioDesk(workspace: string, enabled: boolean) {
     }
     let renamed = false
     await run(async () => {
-      await api.portfolio({
+      const receipt = await api.portfolio({
         action: 'rename',
         selector,
         book: book.book,
@@ -173,7 +74,7 @@ export function usePortfolioDesk(workspace: string, enabled: boolean) {
         ...(book.revision > 0 ? { expectedRevision: book.revision } : {}),
         requestId: createNonSecureContextUuid()
       })
-      renamed = true
+      renamed = receipt.status === 'committed'
     })
     if (renamed) {
       toast.success(t('investment.portfolioView.renamedToast', 'Portfolio renamed.'))
@@ -181,99 +82,28 @@ export function usePortfolioDesk(workspace: string, enabled: boolean) {
     return renamed
   }
 
-  const undoBook = async (book: BookInfo): Promise<boolean> => {
+  const deleteBook = async (book: BookInfo): Promise<boolean> => {
     if (!api) {
       return false
     }
-    let reverted = false
-    await run(async () => {
-      await api.portfolio({
-        action: 'undo',
-        selector,
-        book: book.book,
-        ...(book.revision > 0 ? { expectedRevision: book.revision } : {}),
-        requestId: createNonSecureContextUuid()
-      })
-      reverted = true
-    })
-    if (reverted) {
-      toast.success(t('investment.portfolioView.undoneToast', 'Reverted last portfolio change.'))
-    }
-    return reverted
-  }
-
-  const deleteBook = async (book: BookInfo): Promise<void> => {
-    if (!api) {
-      return
-    }
-    let deletedRevision = book.revision + 1
     let deleted = false
     await run(async () => {
       const receipt = await api.portfolio({
         action: 'delete',
         selector,
         book: book.book,
-        ...(book.revision > 0 ? { expectedRevision: book.revision } : {}),
+        expectedRevision: book.revision,
         requestId: createNonSecureContextUuid()
       })
-      if ('revision' in receipt && typeof receipt.revision === 'number') {
-        deletedRevision = receipt.revision
-      }
-      deleted = true
+      deleted = receipt.status === 'committed'
     })
-    if (!deleted) {
-      return
+    if (deleted) {
+      toast.success(
+        t('investment.portfolioView.deletedToast', 'Deleted {{name}}.', { name: book.name })
+      )
     }
-    toast.success(
-      t('investment.portfolioView.deletedToast', 'Deleted {{name}}.', { name: book.name }),
-      {
-        action: {
-          label: t('common.undo', 'Undo'),
-          onClick: () => void undoBook({ ...book, revision: deletedRevision })
-        }
-      }
-    )
+    return deleted
   }
 
-  const applyProposal = async (proposal: Proposal): Promise<void> => {
-    if (!api) {
-      return
-    }
-    await run(async () =>
-      api.portfolio({
-        action: 'apply',
-        selector,
-        proposalId: proposal.id,
-        expectedRevision: proposal.frame.baseRevision,
-        requestId: createNonSecureContextUuid()
-      })
-    )
-  }
-
-  const discardProposal = async (proposalId: string): Promise<void> => {
-    if (!api) {
-      return
-    }
-    await run(async () =>
-      api.portfolio({
-        action: 'discard',
-        selector,
-        proposalId,
-        requestId: createNonSecureContextUuid()
-      })
-    )
-  }
-
-  return {
-    data,
-    summary,
-    historyByBook,
-    loadHistory,
-    createBook,
-    renameBook,
-    deleteBook,
-    undoBook,
-    applyProposal,
-    discardProposal
-  }
+  return { data, loadHistory, createBook, renameBook, deleteBook }
 }

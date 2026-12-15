@@ -1,3 +1,4 @@
+import { productCopy } from '../../shared/i18n/product-copy'
 import type { CommandSpec } from './command-spec'
 import { effectiveAllowedFlags } from '../arguments/args'
 import { withInvokedCliCommand } from '../orchestration/recovery/runtime-compatibility'
@@ -25,6 +26,10 @@ export type AgentContextSchema = {
   commands: AgentContextCommand[]
 }
 
+function commandText(text: string) {
+  return productCopy(withInvokedCliCommand(text))
+}
+
 export function buildAgentContext(specs: CommandSpec[]): AgentContextSchema {
   const commands = specs
     // Hidden commands dispatch but stay off discovery surfaces.
@@ -34,15 +39,15 @@ export function buildAgentContext(specs: CommandSpec[]): AgentContextSchema {
       path: spec.path,
       aliases: spec.aliases ?? [],
       argumentMode: spec.argumentMode ?? 'parsed',
-      summary: withInvokedCliCommand(spec.summary),
-      usage: withInvokedCliCommand(spec.usage),
+      summary: commandText(spec.summary),
+      usage: commandText(spec.usage),
       // Include globals and conditional flags so discovery matches validation.
       flags: effectiveAllowedFlags(spec),
       positionalArgs: spec.positionalArgs ?? [],
       ...(spec.variadicPositional ? { variadicPositional: true } : {}),
       ...(spec.repeatableFlags ? { repeatableFlags: spec.repeatableFlags } : {}),
-      examples: (spec.examples ?? []).map(withInvokedCliCommand),
-      notes: (spec.notes ?? []).map(withInvokedCliCommand)
+      examples: (spec.examples ?? []).map(commandText),
+      notes: (spec.notes ?? []).map(commandText)
     }))
     .sort((a, b) => a.command.localeCompare(b.command))
   return {

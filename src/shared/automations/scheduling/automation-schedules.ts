@@ -36,20 +36,23 @@ const EN_DAY_NAMES = [
   'Saturday'
 ] as const
 
-/** Clock-time portion of a schedule label; numeric shape follows the OS region by convention. */
-export function formatAutomationScheduleTime(hour: number, minute: number): string {
-  return formatTime(hour, minute)
-}
-
 let timeFormat: Intl.DateTimeFormat | null = null
+let timeLocale: string | undefined
 
 // Why: a UTC instant has no DST gap, so a time skipped today (2:30 on spring-forward day) keeps its saved label.
-function formatTime(hour: number, minute: number): string {
-  timeFormat ??= new Intl.DateTimeFormat(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZone: 'UTC'
-  })
+export function formatAutomationScheduleTime(
+  hour: number,
+  minute: number,
+  locale = 'en-US'
+): string {
+  if (!timeFormat || locale !== timeLocale) {
+    timeFormat = new Intl.DateTimeFormat(locale, {
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZone: 'UTC'
+    })
+    timeLocale = locale
+  }
   return timeFormat.format(Date.UTC(2000, 0, 1, hour, minute))
 }
 
@@ -85,7 +88,7 @@ function formatParsedRruleSchedule(
   if (schedule.preset === 'hourly') {
     return `Hourly at :${String(schedule.minute).padStart(2, '0')}`
   }
-  const time = formatTime(schedule.hour, schedule.minute)
+  const time = formatAutomationScheduleTime(schedule.hour, schedule.minute)
   if (schedule.preset === 'daily') {
     return `Daily at ${time}`
   }
@@ -118,11 +121,16 @@ function classifyParsedCronSchedule(rule: ParsedCron): AutomationCronScheduleCla
     }
   }
   if (minute !== null && hour !== null && unrestrictedMonth && everyDay) {
-    return { kind: 'daily', hour, minute, label: `Daily at ${formatTime(hour, minute)}` }
+    return {
+      kind: 'daily',
+      hour,
+      minute,
+      label: `Daily at ${formatAutomationScheduleTime(hour, minute)}`
+    }
   }
   // Weekday/weekly names only read true under AND; under OR the day-of-month half fires too.
   if (minute !== null && hour !== null && unrestrictedCalendar && !matchesEitherDayField) {
-    const time = formatTime(hour, minute)
+    const time = formatAutomationScheduleTime(hour, minute)
     if (setContainsExactly(rule.daysOfWeek, [1, 2, 3, 4, 5])) {
       return { kind: 'weekdays', hour, minute, label: `Weekdays at ${time}` }
     }

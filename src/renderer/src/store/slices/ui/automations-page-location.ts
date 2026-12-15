@@ -6,7 +6,7 @@ export type AutomationRunPageOrigin = 'runs' | 'automation' | 'automationRuns'
 
 /** One Automations sub-page, as recorded in app back/forward history. */
 export type AutomationsPageLocation =
-  | { page: 'list' }
+  | { page: 'list'; programs?: { workspace: string; id?: string } }
   | { page: 'runs' }
   | { page: 'detail'; automationId: string; hostId?: ExecutionHostId }
   | { page: 'automationRuns'; automationId: string; hostId?: ExecutionHostId }

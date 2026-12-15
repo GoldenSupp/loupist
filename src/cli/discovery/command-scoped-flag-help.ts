@@ -1,4 +1,4 @@
-import { PROGRAM_FLAG_HELP, PORTFOLIO_FLAG_HELP } from './loupist-flag-help'
+import { loupistFlagHelp } from './loupist-flag-help'
 import { COMPUTER_WAIT_DEFAULT_TIMEOUT_MS } from '../../shared/computer/computer-wait-timeout'
 
 // File focus differs from terminal create's shared --focus help.
@@ -55,7 +55,7 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
       '--retry-request <id>   Replay the send with this request ID; never sends twice'
   },
   'agent wait': {
-    'request-id': '--request-id <id>      The request ID `orca agent send` printed',
+    'request-id': '--request-id <id>      The request ID `loupist agent send` printed',
     timeout: '--timeout <seconds>    How long to wait (default 60, at most 600)'
   },
   'emulator gesture': {
@@ -285,11 +285,5 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
 }
 
 export function formatCommandScopedFlagHelp(command: string, flag: string): string | undefined {
-  if (/^automations? program /.test(command)) {
-    return PROGRAM_FLAG_HELP[flag]
-  }
-  if (command.startsWith('portfolio ')) {
-    return PORTFOLIO_FLAG_HELP[flag]
-  }
-  return COMMAND_SCOPED_FLAG_HELP[command]?.[flag]
+  return loupistFlagHelp(command, flag) ?? COMMAND_SCOPED_FLAG_HELP[command]?.[flag]
 }

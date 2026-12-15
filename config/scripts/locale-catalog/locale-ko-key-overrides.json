@@ -1665,7 +1665,7 @@
     "ko": "터미널과 개발 도구가 로컬 네트워크의 서비스에 연결할 수 있도록 허용합니다. macOS는 이 권한의 현재 상태를 Orca에 보고하지 않습니다."
   },
   "auto.components.settings.ExperimentalPane.agentHibernation.idleMinutesDescription": {
-    "ko": "완료된 백그라운드 에이전트를 Orca가 절전 모드로 전환하기 전에 기다릴 유휴 시간(분)입니다."
+    "ko": "완료된 백그라운드 에이전트를 Loupist가 절전 모드로 전환하기 전에 기다릴 유휴 시간(분)입니다."
   },
   "auto.components.settings.ExperimentalPane.agentHibernation.idleMinutesLabel": {
     "ko": "절전까지"
@@ -4032,7 +4032,7 @@
     "ko": "각 단계가 직전 단계에 의존할 때 하위 에이전트를 순서대로 사용합니다."
   },
   "auto.hooks.useSettingsNavigationMetadata.cd50cec5d7": {
-    "ko": "Orca를 통해 여러 코딩 에이전트를 조율합니다."
+    "ko": "Loupist를 통해 여러 코딩 에이전트를 조율합니다."
   },
   "auto.components.settings.OrchestrationPane.52e0634e2c": {
     "ko": "핸드오프, 워크트리 핸드오버, 순차 또는 병렬 하위 에이전트 작업에 오케스트레이션을 사용하도록 조율 에이전트에게 요청하세요."
@@ -4575,7 +4575,7 @@
     "ko": "Z.AI 브라우저 로그인"
   },
   "auto.components.settings.ExperimentalPane.agentHibernation.copy": {
-    "ko": "설정된 유휴 시간이 지난 백그라운드 에이전트 터미널을 중지하고, 다시 열 때 지원되는 세션을 재개합니다. 에이전트 절전은 Orca에서 시작한 에이전트의 시작 옵션을 보존합니다. 수동으로 시작한 에이전트는 현재 Orca 기본값으로 재개될 수 있습니다. 안전 모델을 조정하는 동안 제공되는 실험적 기능입니다."
+    "ko": "설정된 유휴 시간이 지난 백그라운드 에이전트 터미널을 중지하고, 다시 열 때 지원되는 세션을 재개합니다. 에이전트 절전은 Loupist에서 시작한 에이전트의 시작 옵션을 보존합니다. 수동으로 시작한 에이전트는 현재 Loupist 기본값으로 재개될 수 있습니다. 안전 모델을 조정하는 동안 제공되는 실험적 기능입니다."
   },
   "auto.components.settings.ExperimentalPane.agentHibernation.description": {
     "ko": "설정된 유휴 시간이 지난 백그라운드 에이전트 터미널을 중지하고, 다시 열 때 지원되는 세션을 재개합니다."
@@ -4584,7 +4584,7 @@
     "ko": "에이전트"
   },
   "auto.components.settings.experimental.search.agentHibernation.description": {
-    "ko": "설정된 유휴 시간이 지난 백그라운드 에이전트 터미널을 중지하고, 다시 열 때 지원되는 세션을 재개합니다. 에이전트 절전은 Orca에서 시작한 에이전트의 시작 옵션을 보존합니다. 수동으로 시작한 에이전트는 현재 Orca 기본값으로 재개될 수 있습니다."
+    "ko": "설정된 유휴 시간이 지난 백그라운드 에이전트 터미널을 중지하고, 다시 열 때 지원되는 세션을 재개합니다. 에이전트 절전은 Loupist에서 시작한 에이전트의 시작 옵션을 보존합니다. 수동으로 시작한 에이전트는 현재 Loupist 기본값으로 재개될 수 있습니다."
   },
   "auto.components.settings.experimental.search.newWorktreeCardStyle.worktree": {
     "ko": "워크트리"
@@ -5172,7 +5172,7 @@
     "ko": "권한"
   },
   "auto.components.settings.Settings.6855b0f77d": {
-    "ko": "Orca를 병렬 에이전트 작업에 유용하게 만드는 핵심 워크플로를 완료합니다."
+    "ko": "Loupist를 병렬 에이전트 작업에 유용하게 만드는 핵심 워크플로를 완료합니다."
   },
   "sessionHistory.settings.open": {
     "ko": "열기"
@@ -5526,7 +5526,7 @@
     "ko": "Loupist"
   },
   "investment.data.failed": {
-    "ko": "작업공간 데이터를 불러오지 못했습니다. 새로고침 후 다시 시도하세요."
+    "ko": "워크스페이스 데이터를 불러오지 못했습니다. 새로고침 후 다시 시도하세요."
   },
   "investment.portfolioEmptyHint": {
     "ko": "새 포트폴리오를 만들거나 대화로 보유 자산을 기록하거나 읽기 전용 CSV·MCP 소스를 연결하세요."
@@ -5547,7 +5547,7 @@
     "ko": "World로 이동"
   },
   "investment.tree.resize": {
-    "ko": "작업공간 목록 높이 조절"
+    "ko": "워크스페이스 목록 높이 조절"
   },
   "investment.worldCanvas.emptySummary": {
     "ko": "채팅에서 에이전트와 리서치하거나 파일·노트를 건네면 기업·공급망·수치가 World 그래프에 자동 축적되고 Lens에서 비교됩니다."
@@ -5630,9 +5630,6 @@
   "investment.portfolioView.history.delete": {
     "ko": "삭제"
   },
-  "investment.portfolioView.history.undo": {
-    "ko": "되돌리기"
-  },
   "investment.portfolioView.history.snapshot": {
     "ko": "전체 스냅샷"
   },
@@ -5643,7 +5640,7 @@
     "ko": "가져오기"
   },
   "investment.portfolioView.historyLoading": {
-    "ko": "커밋 이력을 불러오는 중…"
+    "ko": "변경 이력을 불러오는 중…"
   },
   "investment.portfolioView.historyEmpty": {
     "ko": "아직 기록된 변경 이력이 없습니다."
@@ -5664,7 +5661,7 @@
     "ko": "종목 {{count}}개"
   },
   "investment.portfolioView.historyLoadFailed": {
-    "ko": "커밋 이력을 불러오지 못했습니다."
+    "ko": "변경 이력을 불러오지 못했습니다."
   },
   "investment.portfolioView.createdToast": {
     "ko": "포트폴리오 {{name}}을(를) 만들었습니다."
@@ -5672,14 +5669,8 @@
   "investment.portfolioView.renamedToast": {
     "ko": "포트폴리오 이름을 변경했습니다."
   },
-  "investment.portfolioView.undoneToast": {
-    "ko": "이전 포트폴리오 상태로 되돌렸습니다."
-  },
   "investment.portfolioView.deletedToast": {
     "ko": "{{name}} 포트폴리오를 삭제했습니다."
-  },
-  "investment.portfolioView.bookIdPlaceholder": {
-    "ko": "core-equity"
   },
   "investment.portfolioView.history.revertedFrom": {
     "ko": "← r{{revision}}"
@@ -5688,7 +5679,7 @@
     "ko": "검색 조건과 일치하는 로컬 프로그램이 없습니다."
   },
   "investment.programs.empty": {
-    "ko": "이 작업공간에 아직 등록된 로컬 프로그램이 없습니다."
+    "ko": "이 워크스페이스에 아직 등록된 로컬 프로그램이 없습니다."
   },
   "investment.automations.scopeLabel": {
     "ko": "자동화 범위"
@@ -5718,7 +5709,7 @@
     "ko": "평일 관심 자산 브리핑"
   },
   "investment.automations.templates.watchlistBrief.prompt": {
-    "ko": "이 작업공간의 관심 자산을 점검해 주세요. 주요 시세 변동, 최근 뉴스, 다가오는 이벤트나 주요 일정을 출처와 함께 요약하고, 매매 권고 없이 후속 확인이 필요한 항목을 표시해 주세요."
+    "ko": "이 워크스페이스의 관심 자산을 점검해 주세요. 주요 시세 변동, 최근 뉴스, 다가오는 이벤트나 주요 일정을 출처와 함께 요약하고, 매매 권고 없이 후속 확인이 필요한 항목을 표시해 주세요."
   },
   "investment.automations.templates.filingsMonitor.category": {
     "ko": "공시 · 실적"
@@ -5733,7 +5724,7 @@
     "ko": "일간 실적 · 공시 모니터"
   },
   "investment.automations.templates.filingsMonitor.prompt": {
-    "ko": "이 작업공간에서 추적 중인 기업의 신규 공시, 실적 발표, 가이던스 변경 여부를 확인해 주세요. 주요 발표 수치와 일정을 원문 출처와 함께 추출하고, 검토가 필요한 확인 사항을 정리해 주세요."
+    "ko": "이 워크스페이스에서 추적 중인 기업의 신규 공시, 실적 발표, 가이던스 변경 여부를 확인해 주세요. 주요 발표 수치와 일정을 원문 출처와 함께 추출하고, 검토가 필요한 확인 사항을 정리해 주세요."
   },
   "investment.automations.templates.worldUpdate.category": {
     "ko": "World · Lens"
@@ -5763,6 +5754,651 @@
     "ko": "주간 포트폴리오 점검"
   },
   "investment.automations.templates.portfolioCheck.prompt": {
-    "ko": "이 작업공간에 기록된 포트폴리오를 검토해 주세요. 현재 보유 종목, 두드러진 비중 또는 평가액 변화, 현금 잔고, 검토 대기 중인 업데이트를 요약하되 매매를 권유하지 말고 사실만 보고해 주세요."
+    "ko": "이 워크스페이스에 기록된 포트폴리오를 검토해 주세요. 현재 보유 종목, 두드러진 비중 또는 평가액 변화, 현금 잔고, 검토 대기 중인 업데이트를 요약하되 매매를 권유하지 말고 사실만 보고해 주세요."
+  },
+  "investment.programs.failed": {
+    "ko": "작업을 완료하지 못했습니다. 프로그램과 워크스페이스를 확인해 주세요."
+  },
+  "investment.programs.cwd": {
+    "ko": "워크스페이스 내 실행 폴더"
+  },
+  "investment.programs.here": {
+    "ko": "이 워크스페이스"
+  },
+  "investment.tree.workspacePrefix": {
+    "ko": "워크스페이스"
+  },
+  "investment.chart.openFailed": {
+    "ko": "리서치 워크스페이스를 열 수 없습니다. 다시 시도해 주세요."
+  },
+  "investment.chart.chat": {
+    "ko": "이 구간을 첨부할 워크스페이스 대화를 여세요"
+  },
+  "investment.chart.local": {
+    "ko": "로컬 프로젝트 또는 폴더 워크스페이스에서만 차트를 사용할 수 있습니다."
+  },
+  "investment.projectScope": {
+    "ko": "이 호스트의 {{name}} 프로젝트 전체 워크스페이스에 적용"
+  },
+  "investment.unavailable": {
+    "ko": "현재 워크스페이스에서 이 보기를 열 수 없습니다."
+  },
+  "investment.inThisWorkspace": {
+    "ko": "현재 워크스페이스"
+  },
+  "investment.cmdJ.openChartDesc": {
+    "ko": "현재 워크스페이스에서 가격 차트를 엽니다."
+  },
+  "investment.cmdJ.openPortfolioDesc": {
+    "ko": "현재 워크스페이스의 포트폴리오를 엽니다."
+  },
+  "investment.cmdJ.openWatchlistDesc": {
+    "ko": "현재 워크스페이스의 관심 자산을 엽니다."
+  },
+  "investment.worldCanvas.localOnly": {
+    "ko": "World와 Lens를 사용하려면 로컬 워크스페이스를 여세요."
+  },
+  "settings.mcpServers.review.folder": {
+    "ko": "이 폴더 워크스페이스"
+  },
+  "auto.components.sidebar.DeleteWorktreeDialog.removeWithChildrenMixed_one": {
+    "ko": "이 워크스페이스와 하위 {{count}}개를 Loupist에서 제거합니다. Git 워크트리와 병합된 브랜치는 디스크에서 삭제되며 폴더 워크스페이스는 디스크에 유지됩니다."
+  },
+  "auto.components.sidebar.DeleteWorktreeDialog.removeWithChildrenMixed_other": {
+    "ko": "이 워크스페이스와 하위 {{count}}개를 Loupist에서 제거합니다. Git 워크트리와 병합된 브랜치는 디스크에서 삭제되며 폴더 워크스페이스는 디스크에 유지됩니다."
+  },
+  "auto.components.sidebar.DeleteWorktreeDialog.removeWithChildrenGit_one": {
+    "ko": "이 워크스페이스와 하위 {{count}}개를 디스크에서 삭제합니다. 병합된 브랜치도 함께 삭제됩니다."
+  },
+  "auto.components.sidebar.DeleteWorktreeDialog.removeWithChildrenGit_other": {
+    "ko": "이 워크스페이스와 하위 {{count}}개를 디스크에서 삭제합니다. 병합된 브랜치도 함께 삭제됩니다."
+  },
+  "auto.components.sidebar.DeleteWorktreeDialog.deleteSingleWorktreeAndBranch": {
+    "ko": "이 워크스페이스를 디스크에서 삭제합니다. 병합된 브랜치도 함께 삭제됩니다."
+  },
+  "worktree.delete.reason.submodulesNoForce": {
+    "ko": "이 워크스페이스에는 서브모듈이 있습니다."
+  },
+  "onboarding.welcome.startBlank": {
+    "ko": "빈 워크스페이스로 시작"
+  },
+  "wslDriveRuntimeAsk.global.movedWorkspace": {
+    "ko": "{{from}}에 있는 {{name}} 워크스페이스의 에이전트는 {{to}} 설정으로 시작됩니다. 터미널은 계속 {{from}}에서 시작됩니다."
+  },
+  "wslDriveRuntimeAsk.project.review": {
+    "ko": "{{name}}의 새 터미널과 에이전트는 Windows에서 시작됩니다. 탭과 워크스페이스는 그대로지만 WSL에서 시작한 채팅은 Windows에서 재개할 수 없습니다."
+  },
+  "wslDriveRuntimeAsk.project.otherDistro": {
+    "ko": "{{name}}의 워크스페이스 하나가 {{otherDistro}} 안에 있습니다. 무엇을 선택하든 그 터미널은 계속 {{otherDistro}}에서 시작됩니다."
+  },
+  "wslDriveRuntimeAsk.project.repairOneWay": {
+    "ko": "복구는 되돌릴 수 없습니다. 이후 해당 워크스페이스는 Git for Windows에서만 작동합니다."
+  },
+  "wslMove.offline.folderWhy": {
+    "ko": "Loupist는 더 이상 Windows에서 WSL 폴더를 열지 않습니다. 계속 사용하려면 이 폴더 워크스페이스를 {{distro}} 호스트로 옮기거나 Loupist에서 제거하세요. 파일은 그대로 남아 있습니다."
+  },
+  "rightSidebar.noSelection": {
+    "ko": "현재 워크스페이스"
+  },
+  "rightSidebar.workspaceLocal": {
+    "ko": "워크스페이스"
+  },
+  "rightSidebar.workspacePortfolio": {
+    "ko": "워크스페이스 포트폴리오"
+  },
+  "investment.portfolioView.changeFailed": {
+    "ko": "변경 사항을 저장하지 못했습니다. 최신 포트폴리오를 확인한 후 다시 시도하세요."
+  },
+  "investment.portfolioView.defaultId": {
+    "ko": "비워 두면 ID는 {{id}}로 지정됩니다."
+  },
+  "investment.portfolioView.deleteTitle": {
+    "ko": "{{name}} 포트폴리오를 삭제할까요?"
+  },
+  "investment.portfolioView.deleteDescription": {
+    "ko": "이 프로필의 모든 워크스페이스에서 포트폴리오 {{id}} 및 보유 내역을 삭제합니다. 변경 이력은 유지됩니다."
+  },
+  "investment.portfolioView.history.restored": {
+    "ko": "복원"
+  },
+  "investment.portfolioView.idTaken": {
+    "ko": "이미 사용 중인 ID입니다. 다른 ID를 입력하세요."
+  },
+  "investment.portfolioView.invalidId": {
+    "ko": "영문자, 숫자 또는 밑줄(_)로 시작하세요. 두 번째 글자부터는 마침표(.), 콜론(:), 하이픈(-)도 쓸 수 있습니다. 최대 128자까지 입력할 수 있습니다."
+  },
+  "investment.portfolioView.invalidName": {
+    "ko": "제어 문자와 서식 문자를 제외하고 512자 이내로 입력하세요."
+  },
+  "investment.portfolioView.missingBook": {
+    "ko": "이 워크스페이스에서 포트폴리오를 열 수 없습니다. (ID {{id}})"
+  },
+  "investment.portfolioView.notReported": {
+    "ko": "제공된 값 없음"
+  },
+  "investment.portfolioView.partialCoverage": {
+    "ko": "보유 종목 {{total}}개 중 {{covered}}개 반영"
+  },
+  "investment.portfolioView.portfolioId": {
+    "ko": "포트폴리오 ID"
+  },
+  "investment.portfolioView.position": {
+    "ko": "보유 종목"
+  },
+  "investment.portfolioView.price": {
+    "ko": "가격"
+  },
+  "investment.portfolioView.quantity": {
+    "ko": "수량"
+  },
+  "investment.portfolioView.recordInBook": {
+    "ko": "포트폴리오 ID {{id}}에 기록해 주세요."
+  },
+  "investment.portfolioView.renderError": {
+    "ko": "포트폴리오를 표시할 수 없습니다."
+  },
+  "investment.portfolioView.saveFailed": {
+    "ko": "변경 사항을 저장하지 못했습니다. 창을 닫고 최신 포트폴리오를 확인한 후 다시 시도하세요."
+  },
+  "investment.portfolioView.singlePosition": {
+    "ko": "종목 1개"
+  },
+  "investment.portfolioView.staleTotals": {
+    "ko": "합계에 최신 상태가 아닌 보유 내역이 포함되어 있습니다. 표시된 포트폴리오의 전체 보유 내역을 다시 가져오세요."
+  },
+  "investment.portfolioView.valuation": {
+    "ko": "평가금액"
+  },
+  "investment.chart.added": {
+    "ko": "추가됨"
+  },
+  "investment.chart.bars": {
+    "ko": "봉 {{total}}개"
+  },
+  "investment.chart.candleView": {
+    "ko": "캔들"
+  },
+  "investment.chart.citationVersion": {
+    "ko": "차트 인용 {{citation}} · 데이터 v{{version}} · {{bars}}"
+  },
+  "investment.chart.compareOne": {
+    "ko": "최신 데이터와 비교 · 변경 1건"
+  },
+  "investment.chart.copyFailed": {
+    "ko": "차트 ID를 복사할 수 없습니다."
+  },
+  "investment.chart.copyId": {
+    "ko": "차트 ID 복사"
+  },
+  "investment.chart.eventDates": {
+    "ko": "{{text}} · 발생일 {{event}} · 공개일 {{published}}"
+  },
+  "investment.chart.idCopied": {
+    "ko": "차트 ID를 복사했습니다."
+  },
+  "investment.chart.importChanged": {
+    "ko": "차트가 변경되었습니다. 파일을 다시 열어 확인하세요."
+  },
+  "investment.chart.importConflict": {
+    "ko": "‘{{name}}’ 차트가 이미 있습니다"
+  },
+  "investment.chart.importFailed": {
+    "ko": "차트를 불러올 수 없습니다. 파일을 확인한 뒤 다시 시도하세요."
+  },
+  "investment.chart.invalidPriceRow": {
+    "ko": "{{row}}행을 확인하세요. 날짜는 YYYY-MM-DD 형식으로 오름차순이어야 합니다. 종가를 입력하고 고가와 저가가 올바른지 확인하세요."
+  },
+  "investment.chart.keepBoth": {
+    "ko": "둘 다 유지"
+  },
+  "investment.chart.limit": {
+    "ko": "그리기 개수가 한도에 도달했습니다. 하나를 지운 뒤 다시 시도하세요."
+  },
+  "investment.chart.lineHint": {
+    "ko": "종가를 선으로 표시합니다. 캔들로 보려면 모든 봉에 시가, 고가, 저가가 필요합니다."
+  },
+  "investment.chart.lineView": {
+    "ko": "선"
+  },
+  "investment.chart.note": {
+    "ko": "메모"
+  },
+  "investment.chart.oneBar": {
+    "ko": "봉 1개"
+  },
+  "investment.chart.openLatest": {
+    "ko": "최신 차트 열기"
+  },
+  "investment.chart.readFailed": {
+    "ko": "차트를 열 수 없습니다. 워크스페이스와 차트 이름을 확인하세요."
+  },
+  "investment.chart.replace": {
+    "ko": "차트 교체"
+  },
+  "investment.chart.replaceWarning": {
+    "ko": "차트를 교체하면 그리기와 현재 선택 구간이 지워집니다. 저장한 인용은 그대로 남습니다."
+  },
+  "investment.chart.restart": {
+    "ko": "처음부터 재생"
+  },
+  "investment.chart.selectAgain": {
+    "ko": "차트가 변경되었습니다. 구간을 다시 선택하세요."
+  },
+  "investment.chart.simulatedDays": {
+    "ko": "예시 데이터 · USD"
+  },
+  "investment.chart.simulatedMinutes": {
+    "ko": "가상 분봉 데이터"
+  },
+  "investment.chart.snapshotUnavailable": {
+    "ko": "이 차트 인용을 불러올 수 없습니다. 최신 차트를 열어 보세요."
+  },
+  "investment.chart.status.simulation": {
+    "ko": "모의 재생"
+  },
+  "investment.chart.unknown": {
+    "ko": "알 수 없음"
+  },
+  "investment.chart.updateFailed": {
+    "ko": "차트를 업데이트할 수 없습니다. 다시 시도하세요."
+  },
+  "investment.worldCanvas.confirmRemoval": {
+    "ko": "World에서 이 사실을 삭제할까요?"
+  },
+  "investment.worldCanvas.removalWarning": {
+    "ko": "World와 이 사실을 사용하는 Lens 비교에서 해당 내용이 사라집니다. 삭제한 후에는 되돌릴 수 없습니다."
+  },
+  "investment.worldCanvas.noDirectedPath": {
+    "ko": "{{from}}에서 {{to}}까지 연결을 4개 이하로 거쳐 갈 수 있는 경로가 없습니다."
+  },
+  "investment.worldCanvas.showRemaining": {
+    "ko": "나머지 {{count}}개 보기"
+  },
+  "investment.lens.unavailableIdea": {
+    "ko": "이 워크스페이스에서는 링크된 아이디어를 열 수 없습니다."
+  },
+  "investment.lens.watchUnavailable": {
+    "ko": "출처를 찾을 수 없어 알림을 일시 중지했습니다."
+  },
+  "accounts.managedData.description": {
+    "ko": "Loupist가 실행 중인 호스트의 터미널에서 아래 명령으로 계정을 추가하세요. 선택한 계정은 이 호스트에서 새로 실행하는 에이전트에 적용됩니다. 직접 SSH로 연결하거나 Windows의 WSL에서 실행하는 경우에는 해당 환경의 인증 정보를 사용합니다."
+  },
+  "auto.components.settings.AccountsPane.e05d0ff737": {
+    "ko": "{{value0}}에 로그인된 Claude 계정을 사용합니다."
+  },
+  "auto.components.settings.AccountsPane.fd62f37c24": {
+    "ko": "{{value0}}에서 Codex에 다시 로그인해야 합니다."
+  },
+  "auto.components.settings.AccountsPane.fcc4093fc1": {
+    "ko": "{{value0}}에 로그인된 Codex 계정을 사용합니다."
+  },
+  "accounts.selection.codexSystemDefaultIncludingWsl": {
+    "ko": "WSL을 포함해 {{value0}}에 로그인된 Codex 계정을 사용합니다."
+  },
+  "auto.components.settings.TaskSourceLinearSetup.skillDescription": {
+    "ko": "에이전트가 /{{skill}} 명령으로 티켓을 읽고, 진행 상황을 공유하고, 상태를 변경하고, 풀 리퀘스트나 병합 요청을 첨부할 수 있습니다."
+  },
+  "bots.connectors.addAppsNote": {
+    "ko": "이 호스트에서 {{name}} 봇이 사용할 앱을 선택하세요."
+  },
+  "bots.google.hostUnavailable": {
+    "ko": "이 컴퓨터에서는 Google을 사용할 수 없습니다."
+  },
+  "settings.browser.examples.notifications": {
+    "ko": "Loupist CLI로 https://github.com/notifications 페이지를 열고 읽지 않은 첫 번째 풀 리퀘스트를 선택해 줘."
+  },
+  "settings.browser.examples.board": {
+    "ko": "Loupist CLI로 열려 있는 Linear 보드를 캡처하고 진행이 막힌 작업을 알려 줘."
+  },
+  "settings.browser.examples.checkout": {
+    "ko": "Loupist CLI로 스테이징 앱을 열고 지금 로그인된 계정으로 결제 절차가 정상적으로 작동하는지 확인해 줘."
+  },
+  "settings.browser.examples.copied": {
+    "ko": "프롬프트를 복사했습니다."
+  },
+  "crashReport.local.empty": {
+    "ko": "저장된 오류 보고서가 없습니다. 메모와 앱 정보는 복사할 수 있습니다."
+  },
+  "crashReport.local.close": {
+    "ko": "닫기"
+  },
+  "crashReport.local.copy": {
+    "ko": "보고서 복사"
+  },
+  "crashReport.local.freeze": {
+    "ko": "응답 중단 보고서"
+  },
+  "crashReport.local.crash": {
+    "ko": "오류 보고서"
+  },
+  "crashReport.local.description": {
+    "ko": "진단 정보와 메모를 복사할 수 있습니다. 서버로 전송되는 정보는 없습니다."
+  },
+  "investment.watchInvalidQuery": {
+    "ko": "제어 문자와 보이지 않는 서식 문자를 제외하고 256자 이내로 입력하세요."
+  },
+  "investment.watchMissing": {
+    "ko": "관심 자산에서 삭제된 항목입니다."
+  },
+  "investment.automations.folderRuns": {
+    "ko": "실행할 때마다 이 폴더의 같은 파일을 수정할 수 있습니다."
+  },
+  "investment.automations.folder": {
+    "ko": "폴더"
+  },
+  "investment.tour.parallelTasks": {
+    "ko": "변경 사항을 분리하려면 별도의 Git 워크트리를 사용하세요. 같은 폴더에서 실행하는 작업은 같은 파일을 수정할 수 있습니다."
+  },
+  "investment.programs.confirmCommand": {
+    "ko": "외부 구성 요소가 바뀌어도 이 프로그램을 실행하도록 허용할까요?"
+  },
+  "investment.programs.cancelRun": {
+    "ko": "취소"
+  },
+  "investment.programs.allowRun": {
+    "ko": "승인"
+  },
+  "investment.programs.commandRisk": {
+    "ko": "Loupist는 예약 실행 전에 확인된 로컬 파일을 검사합니다. PATH에서 찾은 명령, 패키지 스크립트, 종속 항목은 추가 승인 없이 변경될 수 있습니다. 프로그램을 중지하면 승인이 해제됩니다."
+  },
+  "investment.programs.cancelled": {
+    "ko": "승인을 취소했습니다. 새로 실행한 프로그램은 없습니다."
+  },
+  "investment.programs.focusRequired": {
+    "ko": "Loupist 창으로 돌아와 다시 시도하세요."
+  },
+  "investment.programs.changed": {
+    "ko": "프로그램이 변경되었습니다. 세부 정보를 확인하고 다시 시도하세요."
+  },
+  "investment.programs.missing": {
+    "ko": "이 워크스페이스에 더 이상 등록되어 있지 않은 프로그램입니다."
+  },
+  "profileState.localStartupFailure.newerSchema": {
+    "ko": "이 프로필을 열려면 더 최신 버전의 Loupist가 필요합니다."
+  },
+  "profileState.localStartupFailure.ambiguousAuthority": {
+    "ko": "저장된 프로필 사본의 내용이 서로 다릅니다."
+  },
+  "profileState.localStartupFailure.recoveryRequired": {
+    "ko": "Loupist에서 이 프로필을 안전하게 읽을 수 없습니다."
+  },
+  "profileState.localStartupFailure.revisionConflict": {
+    "ko": "Loupist에서 프로필을 여는 동안 프로필이 변경되었습니다."
+  },
+  "profileState.localStartupFailure.writerUnavailable": {
+    "ko": "Loupist에서 프로필 저장을 시작할 수 없습니다."
+  },
+  "profileState.localStartupFailure.publicationUnavailable": {
+    "ko": "Loupist에서 현재 폴더에 이 프로필을 안전하게 저장할 수 없습니다."
+  },
+  "profileState.localStartupFailure.walShmUnsupported": {
+    "ko": "이 폴더는 프로필 데이터베이스에 필요한 파일을 지원하지 않습니다."
+  },
+  "profileState.localStartupFailure.title": {
+    "ko": "Loupist를 시작할 수 없습니다"
+  },
+  "profileState.localStartupFailure.busy": {
+    "ko": "다른 프로세스에서 이 Loupist 프로필을 사용 중입니다."
+  },
+  "profileState.localStartupFailure.generic": {
+    "ko": "Loupist 시작을 완료하지 못했습니다."
+  },
+  "profileState.localStartupFailure.retryBackground": {
+    "ko": "호환되는 빌드에서 백그라운드 QA 모드로만 다시 시도하세요."
+  },
+  "profileState.localStartupFailure.reopenFinder": {
+    "ko": "이 프로필을 저장한 버전이나 호환되는 최신 버전의 Loupist를 Finder에서 다시 여세요."
+  },
+  "profileState.localStartupFailure.quitOther": {
+    "ko": "먼저 다른 프로세스를 완전히 종료하세요."
+  },
+  "profileState.localStartupFailure.quitAll": {
+    "ko": "다른 Loupist가 열려 있으면 Command-Q를 눌러 완전히 종료하세요. 이 프로필을 사용하는 모든 프로세스가 중지될 때까지 기다리세요."
+  },
+  "profileState.localStartupFailure.locate": {
+    "ko": "Finder에서 이동 > 폴더로 이동을 선택하고 아래 경로를 입력하세요."
+  },
+  "profileState.localStartupFailure.preserve": {
+    "ko": "복구하기 전에 숨김 파일을 포함한 폴더 전체를 복사하세요. 원본은 그대로 두고 Finder용 사본과 QA용 사본을 따로 보관하세요."
+  },
+  "bots.apps.unknownEventRelay": {
+    "ko": "이 호스트에서 아직 이벤트 릴레이 상태를 알려 오지 않았습니다. 수신 웹훅과 Slack, Discord, GitHub, Linear 이벤트를 설정할 수 없습니다."
+  },
+  "bots.apps.noEventRelay": {
+    "ko": "이 호스트에는 수신 웹훅과 Slack, Discord, GitHub, Linear 이벤트를 전달하는 릴레이가 없습니다. 직접 사용할 수 있는 도구는 봇의 에이전트와 호스트에 따라 다릅니다."
+  },
+  "bots.apps.setupUnavailable": {
+    "ko": "이 호스트에서 설정할 수 없음"
+  },
+  "bots.apps.hostRelayUnavailable": {
+    "ko": "이 호스트에서 이벤트 릴레이를 사용할 수 없음"
+  },
+  "bots.apps.hostRelayUnknown": {
+    "ko": "이 호스트의 이벤트 릴레이 상태를 알 수 없음"
+  },
+  "plugins.searchOrPaste": {
+    "ko": "검색하거나 공개 플러그인 링크 또는 ID 붙여넣기"
+  },
+  "plugins.pasteLoading": {
+    "ko": "플러그인을 모두 불러온 후 다시 붙여넣으세요."
+  },
+  "plugins.pasteUnavailable": {
+    "ko": "공개 플러그인을 하나로 특정할 수 없습니다. 링크를 확인하고 카탈로그를 새로 고치세요."
+  },
+  "installedBundleReplaced.detailWithVersions": {
+    "ko": "{{installedVersion}} 버전이 설치되었지만 이 창에서는 아직 {{runningVersion}} 버전이 실행 중입니다. Loupist를 다시 시작할 때까지 일부 패널과 파일이 열리지 않을 수 있습니다."
+  },
+  "installedBundleReplaced.detail": {
+    "ko": "설치된 파일이 이 창에서 실행 중인 빌드와 다릅니다. Loupist를 다시 시작할 때까지 일부 패널과 파일이 열리지 않을 수 있습니다."
+  },
+  "installedBundleReplaced.restart": {
+    "ko": "Loupist 다시 시작"
+  },
+  "installedBundleReplaced.later": {
+    "ko": "나중에"
+  },
+  "installedBundleReplaced.title": {
+    "ko": "Loupist 업데이트 완료"
+  },
+  "installedBundleReplaced.message": {
+    "ko": "실행 중에 이 컴퓨터의 Loupist가 업데이트되었습니다."
+  },
+  "landing.openFolder": {
+    "ko": "폴더 열기"
+  },
+  "bots.google.updateToAdd": {
+    "ko": "다른 Google 계정을 추가하려면 {{host}}의 Loupist를 업데이트하세요."
+  },
+  "auto.components.crash.report.CrashReportDialog.835037edc9": {
+    "ko": "Loupist"
+  },
+  "crashReport.freeze.summary": {
+    "ko": "Loupist가 응답하지 않음"
+  },
+  "auto.components.crash.report.CrashReportDialogSurface.uiErrorTitle": {
+    "ko": "Loupist에서 복구 가능한 UI 오류가 발생했습니다"
+  },
+  "auto.components.crash.report.CrashReportDialogSurface.closedTitle": {
+    "ko": "Loupist가 예기치 않게 종료되었습니다"
+  },
+  "crashReport.freeze.notes": {
+    "ko": "선택 사항: Loupist가 멈추기 전에 무엇을 하고 있었나요?"
+  },
+  "auto.components.settings.AccountsPane.72b36ea174": {
+    "ko": "선택 사항. Loupist는 일반적인 Claude 로그인을 사용할 수 있습니다. 채팅 세션을 이동하지 않고 빠르게 전환하려는 경우에만 계정을 추가하세요."
+  },
+  "accounts.claude.systemDefaultIsSaved": {
+    "ko": "시스템 기본값은 {{value0}}(으)로 로그인되어 있으며, 이는 저장된 계정이기도 합니다. 이전 Loupist 버전에서 해당 로그인을 여기에 복사했을 수 있습니다. 본인의 로그인이 아니라면 시스템 기본값을 선택하고 claude /login을 실행하세요."
+  },
+  "auto.components.settings.AccountsPane.3fe7862418": {
+    "ko": "{{value0}}에 대한 관리된 Claude 계정이 없습니다. Loupist는 여기에 추가할 때까지 해당 환경의 시스템 기본 Claude 로그인을 사용합니다."
+  },
+  "accounts.managedData.upgrade": {
+    "ko": "계정이 나타나지 않으면 Loupist 호스트를 업데이트하거나 다시 시작하세요."
+  },
+  "auto.hooks.useSettingsNavigationMetadata.linearDescription": {
+    "ko": "Loupist에서 Linear가 작동하는 방식, 설정 체크리스트, 에이전트 스킬, 프롬프트 예시입니다."
+  },
+  "auto.hooks.useSettingsNavigationMetadata.5f32ac08f3": {
+    "ko": "핵심 Loupist 워크플로에 대한 온보딩 체크리스트를 완료하세요."
+  },
+  "auto.hooks.useSettingsNavigationMetadata.0505d0df29": {
+    "ko": "Loupist 시작하기"
+  },
+  "components.settings.workspaceCleanup.description": {
+    "ko": "다 쓴 워크스페이스를 제거합니다. 제거하기 전에 Loupist가 저장하지 않은 작업이 있는지 다시 확인합니다."
+  },
+  "auto.components.settings.orcaAccount.title": {
+    "ko": "Loupist 계정"
+  },
+  "components.settings.orcaAccount.server.sectionDescription": {
+    "ko": "{{host}}이(가) 봇의 Slack, GitHub, Linear, 웹훅에 사용하는 Loupist 계정입니다."
+  },
+  "auto.components.settings.TaskSourceLinearSetup.connectDescription": {
+    "ko": "Loupist가 이슈를 탐색하고 이슈 컨텍스트로 워크스페이스를 열 수 있도록 개인 API 키를 추가하세요."
+  },
+  "settings.mcpServers.checkAll": {
+    "ko": "활성 서버를 시작하고 연결 확인"
+  },
+  "settings.mcpServers.checkFailed": {
+    "ko": "연결을 확인하지 못했습니다."
+  },
+  "settings.mcpServers.noIssues": {
+    "ko": "보고된 연결 문제가 없습니다."
+  },
+  "settings.bots.pageTitle": {
+    "ko": "봇 > {{name}}"
+  },
+  "settings.bots.title": {
+    "ko": "봇"
+  },
+  "settings.bots.teamDisabled": {
+    "ko": "팀에서 봇을 꺼 두었습니다."
+  },
+  "settings.sharedLinks.bots": {
+    "ko": "봇"
+  },
+  "sidebar.revealCurrent.botsOff": {
+    "ko": "봇 기능이 꺼져 있어 이 봇은 표시되지 않습니다."
+  },
+  "sidebar.revealCurrent.botHidden": {
+    "ko": "일시 중지된 봇은 현재 봇 옵션에 따라 숨겨집니다."
+  },
+  "sidebar.revealCurrent.renameBotPage": {
+    "ko": "봇이나 그룹의 페이지는 워크트리가 아닙니다. 해당 행의 메뉴에서 이름 바꾸기를 선택하세요."
+  },
+  "featureTips.botsTeammate.product": {
+    "ko": "Loupist 봇"
+  },
+  "bots.linear.errors.alreadyLinked": {
+    "ko": "이 Loupist 계정은 해당 워크스페이스의 다른 Linear 사용자와 연결되어 있습니다. 먼저 설정 › 봇 › Linear에서 연결을 해제하세요."
+  },
+  "bots.github.account.descriptionPlural": {
+    "ko": "봇은 이 GitHub 계정들로 작성한 댓글을 내 댓글로 인식합니다."
+  },
+  "bots.github.account.descriptionOnHostPlural": {
+    "ko": "{{host}}의 봇은 이 GitHub 계정으로 작업하며, 이 계정들이 봇을 소유합니다."
+  },
+  "bots.github.errors.alreadyLinked": {
+    "ko": "이 Loupist 계정은 다른 GitHub 사용자와 연결되어 있습니다. 먼저 설정 › 봇 › GitHub에서 연결을 해제하세요."
+  },
+  "bots.palette.description": {
+    "ko": "봇, 채팅, 터미널, 워크스페이스, 작업, 설정 및 동작 검색"
+  },
+  "bots.palette.scopedPlaceholder": {
+    "ko": "봇 검색…"
+  },
+  "bots.palette.scopedLabel": {
+    "ko": "봇 검색"
+  },
+  "bots.palette.scopeHint": {
+    "ko": "@를 입력하면 봇만 표시됩니다"
+  },
+  "bots.palette.chip": {
+    "ko": "봇"
+  },
+  "bots.palette.chipLabel": {
+    "ko": "봇 모두 표시"
+  },
+  "bots.palette.noMatch": {
+    "ko": "“{{text}}”와(과) 일치하는 봇이 없습니다."
+  },
+  "bots.palette.noBotsYet": {
+    "ko": "아직 봇이 없습니다."
+  },
+  "bots.palette.filtersPaused": {
+    "ko": "필터는 워크스페이스에만 적용됩니다."
+  },
+  "bots.palette.footerBots": {
+    "ko": "봇"
+  },
+  "bots.palette.scopedStatus_other": {
+    "ko": "봇만 표시 중. 결과 {{count}}개를 찾았습니다."
+  },
+  "bots.palette.sidebarSearchLabel": {
+    "ko": "봇, 워크스페이스 및 브라우저 탭 검색"
+  },
+  "bots.palette.section": {
+    "ko": "봇"
+  },
+  "bots.section.title": {
+    "ko": "봇"
+  },
+  "bots.section.expand": {
+    "ko": "봇 목록 펼치기"
+  },
+  "bots.section.collapse": {
+    "ko": "봇 목록 접기"
+  },
+  "bots.errors.folderNotOwned": {
+    "ko": "이 봇의 폴더를 확인하지 못했습니다."
+  },
+  "bots.webhooks.fallbackNamed": {
+    "ko": "“{{automation}}” 웹훅이 작동 중입니다. 컴퓨터의 Loupist에서 URL을 복사하세요: 설정 › 봇 › {{bot}} › 웹훅. 일시 중지하거나 삭제하려면 여기서 {{bot}}에게 요청하세요."
+  },
+  "bots.groups.pickLocalBot": {
+    "ko": "이 컴퓨터의 봇을 선택하세요."
+  },
+  "bots.settingsView.computerOnHostFoot": {
+    "ko": "커넥터, 도구, 파일은 {{host}}에 있습니다. {{host}}의 모든 봇 설정은 설정 › 봇에 있습니다."
+  },
+  "bots.google.disconnect.removeOneNote": {
+    "ko": "이 컴퓨터의 봇은 더 이상 이 계정을 사용하지 않습니다."
+  },
+  "investment.watchCustomExchangePlaceholder": {
+    "ko": "시장 코드"
+  },
+  "investment.watchCustomNamePlaceholder": {
+    "ko": "예: XYZ"
+  },
+  "automations.botTarget.letBotReact": {
+    "ko": "{{name}} 봇의 후속 작업 허용"
+  },
+  "automations.botTarget.letBotReactHelp": {
+    "ko": "결과가 나올 때마다 {{name}} 봇이 내용을 확인하고 후속 작업을 시작합니다."
+  },
+  "automations.botTarget.agentSameAsBot": {
+    "ko": "{{name}}의 기본 에이전트"
+  },
+  "investment.data.restoreChartTitle": {
+    "ko": "이 경로의 차트를 복원할까요?"
+  },
+  "investment.data.restoreChartDetail": {
+    "ko": "이전에 이 경로를 사용한 워크스페이스의 차트일 수 있습니다. Loupist가 차트와 인용을 현재 워크스페이스로 옮깁니다. 같은 이름의 차트가 있으면 건너뜁니다. 차트 접근 권한이 있는 로컬 에이전트는 복원한 데이터를 읽을 수 있습니다."
+  },
+  "investment.data.restoreChartAction": {
+    "ko": "차트 복원"
+  },
+  "investment.data.restoreHistoryTitle": {
+    "ko": "{{project}} 프로젝트의 기록을 복원할까요?"
+  },
+  "investment.data.restoreHistoryAction": {
+    "ko": "기록 복원"
+  },
+  "investment.data.restoreHistorySummary": {
+    "ko": "{{view}} · 변경 기록 {{seq}}건 · 설정 버전 {{settings}} · 권한 버전 {{access}}"
+  },
+  "investment.data.restoreHistoryDetail": {
+    "ko": "Loupist가 현재 권한으로 저장된 출처를 다시 확인합니다. 이 프로젝트에서 접근 권한이 있는 다른 워크스페이스에서도 기록과 초안을 볼 수 있습니다. 권한이 있는 CLI와 채팅 세션에서도 게시된 기록을 읽을 수 있습니다."
   }
 }

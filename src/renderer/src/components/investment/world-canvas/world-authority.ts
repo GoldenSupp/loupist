@@ -223,8 +223,8 @@ export function resolveChartSymbolForNode(
           item.figi.toUpperCase() === assetId.toUpperCase() ||
           item.ticker.toUpperCase() === assetId.toUpperCase()
       )
-      if (fromCatalog?.ticker) {
-        return fromCatalog.ticker
+      if (fromCatalog && fromCatalog.figi.toUpperCase() === assetId.toUpperCase()) {
+        return fromCatalog.figi
       }
       const clean = cleanSymbolCandidate(assetId)
       if (clean) {
@@ -233,8 +233,9 @@ export function resolveChartSymbolForNode(
     }
   }
   const lowerLabel = node.label.trim().toLowerCase()
+  const symbols = new Set<string>()
   for (const entry of watchedAssets) {
-    const display = resolveWatchDisplay(entry.asset, locale)
+    const display = resolveWatchDisplay(entry.asset, locale, entry.id)
     const names = [
       entry.asset.name,
       display.primaryName,
@@ -243,17 +244,20 @@ export function resolveChartSymbolForNode(
       entry.asset.candidate?.ticker
     ]
     if (names.some((candidate) => candidate && candidate.trim().toLowerCase() === lowerLabel)) {
-      return display.chartSymbol || null
+      symbols.add(display.chartSymbol)
     }
   }
-  const catalogMatch = searchAssetCatalog(node.label, 3).find(
+  if (symbols.size > 0) {
+    return symbols.size === 1 ? [...symbols][0] : null
+  }
+  const catalogMatches = searchAssetCatalog(node.label, 3).filter(
     (item) =>
       item.ticker.toLowerCase() === lowerLabel ||
       item.name.toLowerCase() === lowerLabel ||
       item.figi.toLowerCase() === lowerLabel
   )
-  if (catalogMatch?.ticker) {
-    return catalogMatch.ticker
+  if (catalogMatches.length) {
+    return catalogMatches.length === 1 ? catalogMatches[0].figi : null
   }
   return cleanSymbolCandidate(node.label)
 }

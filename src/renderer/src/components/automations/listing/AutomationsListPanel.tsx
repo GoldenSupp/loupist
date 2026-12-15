@@ -331,7 +331,7 @@ export function AutomationsListPanel(props: AutomationsListPanelProps): React.JS
           {showTemplateWorkspace ? (
             <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-(--rail-page-gutter) py-6">
               {props.scopeControl}
-              {props.programs && emptyState.kind === 'all-hosts-empty' ? null : (
+              {emptyState.kind === 'all-hosts-empty' ? null : (
                 <AutomationListEmptyView
                   {...emptyStateInput}
                   className="py-4"

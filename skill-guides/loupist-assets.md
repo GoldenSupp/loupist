@@ -1,19 +1,37 @@
 ---
 name: loupist-assets
-description: Search cached asset references and edit a workspace Watchlist.
+description: Add distinct listings to Watchlist, connect live prices and open the matching native Chart.
 ---
 
-# Loupist assets
+# Loupist Watchlist
 
-The bundled catalog is empty. Add a manual label or select a privately cached listing by its exact FIGI in the desktop Watchlist. Saved entries remain visible when their original evidence is missing. Only use an entry’s optional `quote` for live prices. It comes from the current workspace chart stream or a live portfolio stream. Missing prices and changes are unknown.
+Use the local owner’s project or folder workspace. Run `loupist watchlist list --json` there, or add `--workspace <id>` to each watchlist and chart call. Read `result.revision` and `result.entries` first. Each write takes the latest list revision and returns the updated list. On a conflict or lost reply, read again and reconcile the saved row IDs and qualifiers before retrying. Duplicate rows are allowed.
 
-Holdings are separate. Read `loupist skills get loupist-portfolio` for direct updates and undo.
+## Separate listings with the same symbol
 
-Read `loupist watchlist list --json` from the workspace directory or pass `--workspace <id>` to each Watchlist command. Use the returned revision for exactly one write.
+If you know the FIGI, run `loupist asset search "$figi" --json` to check the private cache. The bundled catalog is empty and a ticker alone does not search the private cache. Add the exact FIGI alone for a cached match. For manual entries, include the venue and currency from the feed. Explicit qualifiers create a separate manual listing even if its name looks like a FIGI.
 
 ```sh
-loupist watchlist add "Example holding" --expected-revision 0 --json
-loupist watchlist remove <row-id> --expected-revision 1 --json
+loupist watchlist list --json
+loupist watchlist add XYZ --market LOCAL --currency KRW --expected-revision "$revision" --json
+loupist watchlist add XYZ --market GLOBAL --currency USD --expected-revision "$next_revision" --json
+loupist watchlist list --json
 ```
 
-The numbers illustrate an empty list and one successful add. Use actual revisions and row IDs. On conflict or a lost response, read again and reconcile by objectRef, revision and requestId. Duplicate rows are valid. Never retry a write blindly. Only the local desktop owner can edit this list.
+Match `asset.name`, `asset.market` and `asset.currency`, then keep that row’s `id` and `chartId`. If two rows still match, resolve the ambiguity with the user. Use `chartId` exactly as returned, including any `watch:` prefix. When several rows share a symbol, a stream to the bare ticker can update the chart but leaves an unqualified watch without a quote. Use separate qualified rows for both listings before connecting.
+
+## Connect an existing feed
+
+Read `loupist skills get loupist-chart` for frame formats. Check the target chart’s feed and resolution before writing. A fresh chart defaults to daily buckets. The following example pipes one synthetic trade to the USD row only.
+
+```sh
+loupist chart read-selection --object "$usd_chart_id" --json
+echo '{"type":"tick","atMs":1792416600200,"price":107.2,"size":10}' | loupist chart stream --object "$usd_chart_id" --stream-id xyz-usd --seq 1 --json
+loupist watchlist list --json
+```
+
+Resume an existing stream with the same `streamId` at `feed.seq + 1`. Send a reconnect frame on disconnect, then replay missing batches in order. The producer handles reconnection and backfill. Register a persistent bridge as a stopped program with `loupist-automation`. A live portfolio stream can also supply a position’s `quote` with `assetId` set to that row’s exact `chartId` and matching market and currency.
+
+Verify the intended row’s `quote.price`, `source`, `observedMs` and currency, and check the other listing stayed independent. Missing quotes and changes are unknown. Live display expires after 30 seconds without new input. Receipt time does not establish the age of a trade. A missing or changed cached reference needs review before reuse.
+
+Use the returned `link` and `chartLink` as Markdown destinations in chat. To remove a row on request use `loupist watchlist remove "$row_id" --expected-revision "$revision" --json`. Removing a watch does not change holdings.

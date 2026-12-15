@@ -3,7 +3,13 @@ import type { InvestmentModel } from './investment-context'
 import { useProjectWatch } from './use-project-watch'
 import { WatchEditor } from './WatchEditor'
 
-export function Watchlist({ model }: { model: InvestmentModel }): React.JSX.Element {
+export function Watchlist({
+  model,
+  initialEntryId
+}: {
+  model: InvestmentModel
+  initialEntryId?: string
+}): React.JSX.Element {
   const t = useTranslate()
   const project = useProjectWatch(model.scope)
   const saved = project && typeof project === 'object' ? project : undefined
@@ -19,7 +25,12 @@ export function Watchlist({ model }: { model: InvestmentModel }): React.JSX.Elem
           {t('investment.unavailable', 'This view is unavailable in the current workspace.')}
         </p>
       ) : (
-        <WatchEditor key={saved ? 'saved' : 'temporary'} model={model} saved={saved} />
+        <WatchEditor
+          key={saved ? 'saved' : 'temporary'}
+          model={model}
+          saved={saved}
+          initialEntryId={initialEntryId}
+        />
       )}
     </div>
   )

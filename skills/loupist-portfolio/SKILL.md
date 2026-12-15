@@ -1,6 +1,6 @@
 ---
 name: loupist-portfolio
-description: Manage profile portfolios, stream positions and quotes, inspect history and undo changes.
+description: Manage live and paper books, wire multi-account exchange and broker sync, and verify positions and valuations.
 ---
 
 Run loupist from the session PATH.

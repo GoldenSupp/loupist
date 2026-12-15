@@ -1,43 +1,88 @@
 ---
 name: loupist-portfolio
-description: Manage profile portfolios, stream positions and quotes, inspect history and undo changes.
+description: Manage live and paper books, wire multi-account exchange and broker sync, and verify positions and valuations.
 ---
 
-# Loupist portfolio
+# Loupist Portfolio
 
-Portfolios are shared by all local workspaces in this Loupist profile. Use `--workspace <id>` outside the workspace. Changes affect local records only. There is no order or broker access.
+A book holds local records shared across this profile’s workspaces. Loupist does not connect to accounts or place orders itself. Use the local owner’s project or folder workspace. Add `--workspace <id>` outside it. Keep read-only keys local and out of chat.
 
-1. Read `loupist portfolio list --json`. Select the intended stable book ID, mode and current revision. Use `loupist portfolio summary --book <id> --json` for totals grouped by unit and currency.
-2. Create with `loupist portfolio create --book <id> --name "Display name" --mode paper` or `--mode live`. Rename with `loupist portfolio rename --book <id> --name "New name" --expected-revision <n>`. Renaming preserves the ID. Use `loupist portfolio delete --book <id> --expected-revision <n>` only when requested.
-3. For verified changes, pipe one UTF-8 JSON frame to `loupist portfolio ingest --stdin --request-id <id> --json`. This commits immediately. A first snapshot for an unknown book creates a live book at base revision zero. Only use complete snapshots when omitted rows should be removed.
-4. Inspect `loupist portfolio history --book <id> --json`, paging with `--before-revision <n>`. Undo the latest change (including deletion) with `loupist portfolio undo --book <id> --expected-revision <n>`. Deleted books and their revisions appear in `deletedBooks`. After undo, resnapshot if stale.
-5. If a draft was requested, use `portfolio propose --stdin`, `portfolio list --pending`, then `portfolio apply <proposal-id> --expected-revision <n>` or `portfolio discard <proposal-id>`. For a lost reply use `portfolio list --request-id <id>` from the same workspace. Never reuse a request ID with changed data.
+## Connect multiple accounts
 
-Synthetic example
+When asked to sync accounts, build one local bridge in the workspace with a read-only adapter per account. Use the user’s available APIs, SDKs or local data sources. Identify the actual accounts, position keys and units before writing. If a connection is unavailable, report which account is pending. Never substitute examples for account data.
 
-```json
-{
-  "schema": "portfolio.v1",
-  "book": "demo",
-  "stream": "demo-1",
-  "seq": 1,
-  "baseRevision": 0,
-  "observedUs": 1700000000000000,
-  "kind": "snapshot",
-  "complete": true,
-  "holdings": [
-    {
-      "positionId": "p1",
-      "name": "Example",
-      "unit": "shares",
-      "quantity": { "value": "2.50", "scale": 2 }
-    }
-  ]
-}
+Read `loupist portfolio list --json` first. Match `result.books` by `book` and `mode`, check `deletedBooks` for prior IDs, and create only missing books. Give each account its own stable ID, including multiple accounts with the same provider.
+
+```sh
+loupist portfolio create --book exchange-a --name "Digital assets" --mode live --json
+loupist portfolio create --book broker-b --name "Equities" --mode live --json
+loupist portfolio list --book exchange-a --json
+loupist portfolio list --book broker-b --json
 ```
 
-Each holding requires `positionId`, `name`, `unit` and `quantity`. Optional fields are `assetId`, `market`, `currency`, `isCash`, `costBasis`, `valuation` `unrealizedPnl` and `quote`. Currency codes include USD, KRW, USDT, USDC and BTC. For cash include `"isCash":true,"currency":"USD","unit":"USD"` with the cash amount in quantity. A per-share purchase cost can be represented as `"costBasis":{"amount":{"value":"135","scale":0},"unit":"USD/share","currency":"USD","observedUs":1700000000000000}`. Valuation and unrealized P&L use the same shape. Use actual Unix microsecond times no later than the frame observation. Omit unknown values. Never treat cost as current market value.
+For each live book, keep a separate stream ID, sequence and revision. Start from `result.books[0].revision` after verifying the book. A newly created book normally starts at revision 1. A complete snapshot for an unknown ID at revision 0 creates a live book, so check the target every time. For paper records choose `--mode paper` explicitly.
 
-Pipe NDJSON from any local producer to `loupist portfolio stream --stdin --json`. User-started programs can invoke `LOUPIST_CLI_COMMAND` with `--workspace` and `LOUPIST_WORKSPACE_ID`. Keep the pipe open and read each receipt before continuing. Stop on errors or a resnapshot request. After a snapshot, send `"kind":"delta"` with whole-position `upserts` and explicit `removed` IDs. Increase the sequence by one and use the last committed revision as `baseRevision`. Keep each frame within 1 MiB and 1,024 changes.
+1. Obtain the complete holdings and cash for one account, including every page, and reconcile any buffered updates at the provider’s snapshot boundary. Do not publish partial reads or convert timeouts or missing access into an empty account. A complete snapshot removes omitted positions.
+2. Pipe one `portfolio.v1` JSON object per line to `loupist portfolio stream --stdin --json`. Use a dedicated pipe per account. Read one receipt before sending the next line. Only `result.status == "committed"` advances that account’s sequence and `baseRevision`. Use `result.revision` for the next write.
+3. Apply ordered provider events or poll and reconcile. A delta replaces whole positions in `upserts` and names explicit exits in `removed`. Keep position IDs stable. A quantity change alone needs the rest of the row too.
+4. On a gap, lost reply, stale revision, closed pipe or `resnapshot_required`, stop that pipe and reread the book. Check for concurrent edits. Reconcile with a complete fresh account read, use its current book revision, a new stream ID and sequence 1. Leave the other account running. Never reuse a sequence with changed data.
 
-To publish a live unit price for Watchlist, supply a matching asset identifier, symbol or name and a provider quote such as `"quote":{"price":103.5,"changePercent":1.2,"observedUs":1700000000000000}` on a live book stream. Omit unknown fields. Never infer a unit price from position valuation or cost, or a percent change from P&L.
+## Wire format
+
+These two synthetic lines assume a newly created book. Replace the times and revisions. Use Unix microseconds for `observedUs`. Supply decimals as strings with matching fractional scale. Each frame allows at most 1 MiB and 1,024 changes, with at most 1,024 open positions per book.
+
+```jsonl
+{"schema":"portfolio.v1","book":"broker-b","stream":"broker-b-1","seq":1,"baseRevision":1,"observedUs":1700000000000000,"kind":"snapshot","complete":true,"holdings":[{"positionId":"p1","name":"Example","unit":"shares","quantity":{"value":"2.50","scale":2},"currency":"USD"}]}
+{"schema":"portfolio.v1","book":"broker-b","stream":"broker-b-1","seq":2,"baseRevision":2,"observedUs":1700000001000000,"kind":"delta","upserts":[{"positionId":"p1","name":"Example","unit":"shares","quantity":{"value":"3","scale":0},"currency":"USD","valuation":{"amount":{"value":"306","scale":0},"unit":"USD","currency":"USD","observedUs":1700000001000000}}],"removed":[]}
+```
+
+Use `positionId`, `name`, `unit` and `quantity` for every position. For cash include `"isCash":true,"currency":"USD","unit":"USD"` and put the amount in quantity. `costBasis` and `unrealizedPnl` use the valuation shape with their actual units. Omit unknown values. Never convert cost or P&L into a price.
+
+To publish a live unit price to Watchlist, include `assetId` equal to the exact listing’s `chartId`, matching `market` and `currency`, and for example `"quote":{"price":102,"changePercent":1.2,"observedUs":1700000001000000}`. Use source observation times no later than the frame. Only live streams supply these quotes.
+
+## Run locally
+
+The managed program receives the CLI path and workspace ID. Use literal arguments. Load local configuration explicitly because arbitrary shell variables are not inherited. A minimal Python writer for one book follows. Run each writer independently, with its own failure handler following step 4.
+
+```python
+import json, os, subprocess
+
+def publish(book, stream, revision, updates):
+    command = [os.environ["LOUPIST_CLI_COMMAND"], "portfolio", "stream",
+               "--workspace", os.environ["LOUPIST_WORKSPACE_ID"], "--stdin", "--json"]
+    with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          text=True, encoding="utf-8") as pipe:
+        for seq, update in enumerate(updates, 1):
+            if seq == 1 and (update["kind"] != "snapshot" or update.get("complete") is not True):
+                raise ValueError("A complete account snapshot is required")
+            frame = dict(update, schema="portfolio.v1", book=book, stream=stream,
+                         seq=seq, baseRevision=revision)
+            pipe.stdin.write(json.dumps(frame, allow_nan=False) + "\n")
+            pipe.stdin.flush()
+            reply = json.loads(pipe.stdout.readline())
+            receipt = reply.get("result") or {}
+            if not reply.get("ok") or receipt.get("status") != "committed" or receipt.get("objectRef") != book:
+                raise RuntimeError("Reconcile this account before resuming")
+            revision = receipt["revision"]
+        pipe.stdin.close()
+        if pipe.wait() != 0:
+            raise RuntimeError("Check the last receipt")
+    return revision
+```
+
+Read `loupist skills get loupist-automation`. Check the existing program list to avoid duplicate collectors. Register the bridge once as a stopped draft. Ask the user to review and start it in Automations → My programs & bots. It runs locally while Loupist is open.
+
+```sh
+loupist automations program register --name "Account sync" --command python3 --args '["sync.py"]' --kind daemon --mode live --json
+loupist automations program list --json
+loupist portfolio summary --book exchange-a --json
+loupist portfolio summary --book broker-b --json
+```
+
+After Start, check the program status and logs, then verify each book’s positions against its account, revisions, sequences, timestamps, stale status and valuation coverage. Keep totals separate by unit and currency. In chat link `[Digital assets](loupist:portfolio/exchange-a)` and `[Equities](loupist:portfolio/broker-b)` using the real IDs. Distinguish a stopped draft from a verified live sync.
+
+## Single changes and recovery
+
+- For an authorized immediate change pipe one frame to `loupist portfolio ingest --stdin --request-id <id> --json`. After a lost reply check `loupist portfolio list --request-id <id> --json` in the same workspace. Never reuse an ID with different data.
+- For review first, use `portfolio propose --stdin`, `portfolio list --pending`, then `portfolio apply <proposal-id> --expected-revision <n>` or `portfolio discard <proposal-id>`.
+- Inspect `loupist portfolio history --book <id> --json`, paging with `--before-revision <n>`. For an explicit rename use `portfolio rename --book <id> --name "New name" --expected-revision <n>`. Delete or recover the latest change only on request using `portfolio delete` or `portfolio undo` with `--book <id> --expected-revision <n>`. Check stale status and resnapshot when needed.

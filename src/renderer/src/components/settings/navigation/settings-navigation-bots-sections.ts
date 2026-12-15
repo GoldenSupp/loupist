@@ -14,7 +14,8 @@ import { getWorkspaceCleanupSettingsSearchParts } from '../workspace-cleanup/wor
 
 /** The Bots page, under Set Up. */
 export function buildBotsPageSettingsSections({
-  isWebClient
+  isWebClient,
+  workspaceCleanupAvailable
 }: SettingsNavigationBuildOptions): SettingsNavSection[] {
   // Shown with bots off too: it holds the switch that turns them back on.
   if (isWebClient) {
@@ -34,7 +35,9 @@ export function buildBotsPageSettingsSections({
           title: translate('settings.bots.title', 'Bots'),
           keywords: [translate('settings.bots.connectors', 'Connectors')]
         },
-        getWorkspaceCleanupSettingsSearchParts().botWorkspaces
+        ...(workspaceCleanupAvailable
+          ? [getWorkspaceCleanupSettingsSearchParts().botWorkspaces]
+          : [])
       ],
       group: 'setup'
     }

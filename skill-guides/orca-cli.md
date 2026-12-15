@@ -9,18 +9,41 @@ Use `loupist skills get loupist-assets` for offline search and Watchlist edits. 
 
 Prefer `--json` for agent-driven calls, but run `skills get` without it so the guide stays Markdown. If the CLI is missing, say so explicitly instead of inspecting source files first.
 
-Run `loupist portfolio list --json` or `loupist world status --json` after the owner grants access in the workspace. Local hooks prefer `loupist.yaml` and read `orca.yaml` for compatibility.
+Run `loupist portfolio list --json` or `loupist world status --json` when Knowledge is enabled and workspace access is granted. Local hooks prefer `loupist.yaml` and read `orca.yaml` for compatibility.
+
+## Link workspace records in replies
+
+Use ordinary Markdown links in native Loupist chat. Prefer the CLI’s `result.link`, `selectionLink` or Watchlist entry’s `link` and `chartLink`. For example, `[Daily closes](loupist:chart/Asset%20%2F%20A)` opens chart ID `Asset / A` and `[My book](loupist:portfolio/live)` opens book ID `live`. Use actual IDs in the following destinations.
+
+| Destination | Where to get the target |
+| --- | --- |
+| `loupist:chart/<id>` | `loupist chart list --json`, encode each ID as one URL component. Use `chart read-selection --object <id> --json` and its `selectionLink` for an immutable range. |
+| `loupist:watchlist/<uuid>` | `loupist watchlist list --json` → `result.entries[].id`. |
+| `loupist:world/graph` and `loupist:world/<entity-id>` | With Knowledge on, `loupist world graph --json` → visible entity node `id` or hit `fromId` or `toId`. Never substitute a citation ID. |
+| `loupist:lens/<idea-id>` | With Knowledge on, use the saved Lens idea’s own `revisionId` or the computation ID from `loupist lens evaluate --json`. |
+| `loupist:portfolio/<book-id>` | `loupist portfolio list --json` → `result.books[].book`. |
+| `loupist:automations/<id>` | `loupist automations list --json` → matching `result.automations[].id` in this workspace or bot. |
+| `loupist:mcp/<uuid>` | `loupist mcp list --json` → `result.servers[].id`. Use `[MCP servers](loupist:mcp)` to open the host’s settings list. |
+| `loupist:programs/<uuid>` | In a local project or folder, `loupist automations program list --json` → `result[].id`. |
+
+Clicks open the object in this chat’s workspace and host. They never start a program, run a job, execute a command or grant access. Use `[Knowledge](loupist:knowledge)` or omit the object ID to open a view when the target is unknown. Do not invent IDs or reveal restricted references.
 
 ## Workspace MCP servers
 
-In a local workspace chat, check `loupist mcp list --json` first. To request a server, use one of these forms in the intended workspace.
+Run these in the target local project or folder. Check the current list, executable and server arguments first. Request each addition separately and verify the receipt and list before reporting success.
 
 ```sh
-loupist mcp add <name> --url <url>
-loupist mcp add <name> --command <executable> [--arg <value>]...
+loupist mcp list --json
+loupist mcp add local-notes --command node --arg /project/server.mjs --arg=--stdio --json
+loupist mcp add remote-notes --url https://example.com/mcp --json
+loupist mcp list --json
 ```
 
-Pass each argument separately. Use `--arg=--flag` for a server flag. Keep secrets out of commands and URLs. The server applies to the local project across all its worktrees or to the current folder workspace. The user must approve the exact request in the focused Loupist desktop window. Never use Computer Use to open or click Loupist's MCP settings or approve a request. Bots use `loupist bot tools` for their own servers.
+`mcp add` takes its workspace from the current directory. It has no `--workspace` flag. Each `--arg` is one literal argument. Use `--arg=--flag` for an option. Supply a plain HTTP(S) URL without credentials, query or fragment. Keep credentials in local settings.
+
+Only the user can approve the exact request in the focused Loupist window. Never use Computer Use for Loupist’s MCP settings or approval dialog. Approval covers all worktrees of the local project or just this folder workspace. If dismissed or unavailable, leave it there, check the list and explain what remains unconfigured. Distinguish a missing executable from a connection failure. A saved entry alone does not establish a successful tool call. If the server exposes an authorized read-only status or listing tool, use that to verify the connection. Otherwise report only the configuration state.
+
+In a bot, use `loupist bot tools --json` and `loupist bot tools add --help`. For example, `loupist bot tools add "node /project/server.mjs --stdio" --name local-notes --json` or `loupist bot tools add https://example.com/mcp --name remote-notes --json` adds a tool to that bot. Verify its status and use `loupist bot tools connect <name>` only when sign-in is needed.
 
 ## Full Handoffs
 

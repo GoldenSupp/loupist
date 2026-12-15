@@ -1,3 +1,4 @@
+import { isListingId, watchChartId } from '../../shared/watch-listing'
 import type { ChartState } from '../../shared/chart'
 import { replaySource } from '../../shared/chart-sample'
 import type { WatchEntry, WatchQuote } from '../../shared/desktop-assets'
@@ -8,12 +9,68 @@ type Point = {
   quote: WatchQuote
   expires: number
   market?: string
-  symbols: string[]
-  scope?: string
+  listing: string
+  explicit: boolean
 }
 
 function symbol(value: string) {
   return value.trim().toUpperCase()
+}
+
+function venue({ asset }: WatchEntry) {
+  return symbol(asset.market || asset.candidate?.exchCode || '')
+}
+
+function uniqueListing(entries: WatchEntry[], point: Point) {
+  const matches = entries.filter((entry) => {
+    const market = venue(entry)
+    const currency = symbol(entry.asset.currency)
+    if (entries.length > 1 && !market && !currency) {
+      return false
+    }
+    return (!market || market === point.market) && (!currency || currency === point.quote.currency)
+  })
+  return matches.length === 1 ? matches[0] : undefined
+}
+
+function resolvePrice(entry: WatchEntry, points: Point[], exact: boolean): WatchQuote | undefined {
+  const market = venue(entry)
+  const currency = symbol(entry.asset.currency)
+  const venues = new Set<string | undefined>()
+  const currencies = new Set<string | undefined>()
+  let latest: WatchQuote | undefined
+  let conflict = false
+  for (const point of points) {
+    const { quote } = point
+    if (
+      (market && point.market && market !== point.market) ||
+      (currency && quote.currency && currency !== quote.currency)
+    ) {
+      continue
+    }
+    if (!exact || point.market) {
+      venues.add(point.market)
+    }
+    if (!exact || quote.currency) {
+      currencies.add(quote.currency)
+    }
+    if (!latest || quote.observedMs > latest.observedMs) {
+      latest = quote
+      conflict = false
+    } else if (quote.observedMs === latest.observedMs) {
+      if (quote.price !== latest.price) {
+        conflict = true
+      } else if (quote.source === 'chart') {
+        latest = quote
+      } else if (latest.source === 'portfolio' && latest.changePercent !== quote.changePercent) {
+        latest = { ...latest, changePercent: undefined }
+      }
+    }
+  }
+  if (!latest || conflict || venues.size > 1 || currencies.size > 1) {
+    return
+  }
+  return currency && !latest.currency ? { ...latest, currency } : latest
 }
 
 export class LiveQuotes {
@@ -70,8 +127,8 @@ export class LiveQuotes {
       return
     }
     this.charts.set(id, {
-      scope,
-      symbols: [symbol(state.objectRef.id)],
+      listing: state.objectRef.id,
+      explicit: true,
       quote: { ...feed.quote, source: 'chart' },
       expires: feed.received + 30000
     })
@@ -103,7 +160,8 @@ export class LiveQuotes {
       rows.delete(row.positionId)
       if (row.quote && !row.isCash) {
         rows.set(row.positionId, {
-          symbols: [row.assetId ?? '', row.name, row.positionId].filter(Boolean).map(symbol),
+          listing: row.assetId || row.name,
+          explicit: !!row.assetId,
           market: row.market ? symbol(row.market) : undefined,
           expires,
           quote: {
@@ -122,43 +180,55 @@ export class LiveQuotes {
 
   snapshot(scope: string, entries: WatchEntry[]) {
     const now = Date.now()
-    const bySymbol = new Map<string, Point[]>()
-    const index = (point: Point) => {
-      if (point.expires <= now || (point.scope && point.scope !== scope)) {
-        return
-      }
-      for (const name of point.symbols) {
-        const points = bySymbol.get(name) ?? []
-        points.push(point)
-        bySymbol.set(name, points)
+    const byName = Map.groupBy(entries, ({ asset }) =>
+      symbol(asset.candidate?.ticker || asset.name)
+    )
+    const byId = Map.groupBy(entries, watchChartId)
+    const exact = new Map<WatchEntry, Point[]>()
+    const fallback = new Map<WatchEntry, Point[]>()
+    const add = (group: Map<WatchEntry, Point[]>, entry: WatchEntry, point: Point) => {
+      const values = group.get(entry) ?? []
+      values.push(point)
+      group.set(entry, values)
+    }
+    for (const [id, rows] of byId) {
+      const point = this.charts.get(JSON.stringify([scope, id]))
+      if (point && point.expires > now && (isListingId(id) || byName.get(id)?.length === 1)) {
+        rows.forEach((entry) => add(exact, entry, point))
       }
     }
-    this.charts.forEach(index)
-    this.books.forEach((rows) => rows.forEach(index))
+    for (const rows of this.books.values()) {
+      for (const point of rows.values()) {
+        if (point.expires <= now) {
+          continue
+        }
+        const name = symbol(point.listing)
+        const identified = isListingId(name)
+        const candidates = byName.get(name) ?? []
+        const direct =
+          point.explicit && (identified || candidates.length === 1)
+            ? byId.get(point.listing)
+            : undefined
+        if (direct) {
+          direct.forEach((entry) => add(exact, entry, point))
+        } else if (!identified) {
+          const row = uniqueListing(candidates, point)
+          if (row) {
+            add(fallback, row, point)
+          }
+        }
+      }
+    }
     const quotes: Record<string, WatchQuote> = {}
-    for (const { id, asset, status } of entries) {
-      if (status === 'missing' || status === 'changed') {
+    for (const entry of entries) {
+      if (entry.status === 'missing' || entry.status === 'changed') {
         continue
       }
-      const candidate = asset.candidate
-      const market = symbol(asset.market || candidate?.exchCode || '')
-      const currency = symbol(asset.currency)
-      for (const name of candidate ? [candidate.figi, candidate.ticker] : [asset.name]) {
-        for (const point of bySymbol.get(symbol(name)) ?? []) {
-          if (market && point.market && market !== point.market) {
-            continue
-          }
-          const { quote } = point
-          if (currency && quote.currency && currency !== quote.currency) {
-            continue
-          }
-          if (!quotes[id] || quote.observedMs >= quotes[id].observedMs) {
-            quotes[id] = quote
-          }
-        }
-        if (quotes[id]) {
-          break
-        }
+      // Select by identity before comparing timestamps, including across live books.
+      const points = exact.get(entry) ?? fallback.get(entry)
+      const quote = points && resolvePrice(entry, points, exact.has(entry))
+      if (quote) {
+        quotes[entry.id] = quote
       }
     }
     return { version: this.version, quotes }

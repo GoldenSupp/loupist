@@ -1,3 +1,4 @@
+import { workspaceCleanupSettingsAvailable } from '@/components/settings/host-scope/settings-host-scope'
 import { useEffect } from 'react'
 import { useAppStore } from '@/store/index'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
@@ -90,7 +91,9 @@ async function nextNotice(
       return { id: 'hidden-browser-tabs', count, hours }
     }
   }
+  const target = runtimeTargetForOwnerEnvironment(null)
   if (
+    !workspaceCleanupSettingsAvailable(target) ||
     !isOrcaChatHistoryNoticeEligible(useAppStore.getState().settings) ||
     now - tracking.chatHistoryCheckedAt < CHAT_HISTORY_RECHECK_MS ||
     !mayShow('orca-chat-history', now)
@@ -98,7 +101,6 @@ async function nextNotice(
     return null
   }
   tracking.chatHistoryCheckedAt = now
-  const target = runtimeTargetForOwnerEnvironment(null)
   const usage = await withTimeout(
     callRuntimeRpc<OrcaChatHistoryDiskUsage>(
       target,

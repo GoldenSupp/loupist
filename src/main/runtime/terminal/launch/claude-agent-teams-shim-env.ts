@@ -15,6 +15,7 @@ import {
 } from '../../../../shared/app-lifecycle/app-environment'
 import { getOrcaCliCommandNameForPlatform } from '../../../../shared/cli/orca-cli-command-name'
 import product from '../../../../shared/app-lifecycle/identity/loupist-product.json'
+import { DEV_COMMAND_NAME } from '../../../cli/installation/cli-install-constants'
 import { getBundledLauncherPath } from '../../../cli/packaged-assets/bundled-cli-launcher-path'
 import { resolvePathEnvKey } from '../../../pty/environment/windows-path-segment-merge'
 
@@ -97,11 +98,14 @@ export function resolveClaudeAgentTeamsShimBin(
   if (bundled && isExecutableFile(bundled)) {
     return bundled
   }
-  if (override) {
-    return override
+  // Never send a team token to a different profile when our pinned CLI is unavailable.
+  const pinned = env.LOUPIST_CLI_COMMAND
+  if (pinned) {
+    return isAbsolute(pinned) && isExecutableFile(pinned) ? pinned : null
   }
+  const devCommand = process.platform === 'win32' ? `${DEV_COMMAND_NAME}.cmd` : DEV_COMMAND_NAME
   return (
-    findExecutableOnPath(process.platform === 'win32' ? 'orca-dev.cmd' : 'orca-dev', pathValue) ??
+    findExecutableOnPath(devCommand, pathValue) ??
     findExecutableOnPath(getOrcaCliCommandNameForPlatform(process.platform), pathValue)
   )
 }
@@ -140,7 +144,7 @@ function isExecutableFile(candidate: string): boolean {
   }
 }
 
-// Require an absolute CLI: cmd.exe and POSIX dot/empty PATH entries can execute a cwd-planted orca with the team token.
+// Require an absolute CLI: cmd.exe and POSIX dot/empty PATH entries can execute a cwd-planted launcher with the team token.
 function unixShimScript(): string {
   return [
     '#!/usr/bin/env sh',
@@ -149,7 +153,7 @@ function unixShimScript(): string {
     'case $orca_bin in',
     '  /*|[A-Za-z]:[\\\\/]*) ;;',
     '  *)',
-    '    echo "orca agent-teams tmux shim: ORCA_AGENT_TEAMS_SHIM_BIN must be an absolute path" >&2',
+    '    echo "loupist agent-teams tmux shim: ORCA_AGENT_TEAMS_SHIM_BIN must be an absolute path" >&2',
     '    exit 127',
     '    ;;',
     'esac',
@@ -172,7 +176,7 @@ export function windowsClaudeAgentTeamsShimScript(): string {
     '"%ORCA_SHIM_BIN%" agent-teams-tmux %*',
     'exit /b %ERRORLEVEL%',
     ':unqualified',
-    'echo orca agent-teams tmux shim: ORCA_AGENT_TEAMS_SHIM_BIN must be an absolute path 1>&2',
+    'echo loupist agent-teams tmux shim: ORCA_AGENT_TEAMS_SHIM_BIN must be an absolute path 1>&2',
     'exit /b 127',
     ''
   ].join('\r\n')

@@ -130,6 +130,35 @@ fn collapse_precedes_paging_and_dense_drilldown_is_bounded() {
 }
 
 #[test]
+fn focused_pages_keep_the_origin_and_every_directed_edge_across_the_node_limit() {
+    let e = entry((1..=160).map(|i| (i as i64, assertion(i, 0, i))).collect());
+    let origin = read(&e, json!({"mode":"neighborhood"}))["hits"][0]["fromId"].clone();
+    let mut request = json!({"mode":"neighborhood","from":origin,"limit":150});
+    let first = read(&e, request.clone());
+    assert_eq!(first["nodes"].as_array().unwrap().len(), 150);
+    assert_eq!(first["nodes"][0]["id"], origin);
+    assert_eq!(first["edges"].as_array().unwrap().len(), 149);
+    assert_eq!(first["cursor"], 149);
+    request["cursor"] = first["cursor"].clone();
+    request["generation"] = first["generation"].clone();
+    let next = read(&e, request);
+    assert_eq!(next["nodes"][0]["id"], origin);
+    assert_eq!(next["edges"].as_array().unwrap().len(), 11);
+    assert!(next["cursor"].is_null());
+    let path = read(&e, json!({"mode":"paths","from":origin,"to":"Issuer160"}));
+    assert_eq!(path["edges"][0]["from"], origin);
+    assert_eq!(path["nodes"][1]["label"], "Issuer160");
+
+    let compare = read(
+        &e,
+        json!({"mode":"compare","from":origin,"to":"Issuer160","limit":150}),
+    );
+    assert_eq!(compare["nodes"].as_array().unwrap().len(), 150);
+    assert_eq!(compare["edges"].as_array().unwrap().len(), 148);
+    assert_eq!(compare["cursor"], 148);
+}
+
+#[test]
 fn directed_evidence_and_two_hop_recall() {
     let e = entry(BTreeMap::from([
         (1, assertion(1, 1, 2)),

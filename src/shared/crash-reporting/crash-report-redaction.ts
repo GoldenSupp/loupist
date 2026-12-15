@@ -33,6 +33,8 @@ const SECRET_ASSIGNMENT_PATTERN = new RegExp(
 
 // Quoted paths retain spaces; unquoted paths stop at whitespace to preserve prose.
 const PATH_PATTERNS = [
+  /\bfile:\/[^\r\n]+?(?=:\d+:\d+\)?(?:\s|$)|[\r\n]|$)/gi,
+  /::(?:[\\/]|[A-Za-z]:[\\/]|\[redacted-path\])[^\r\n]*/g,
   /(["'`])\/[A-Za-z0-9._-]+\/(?:(?!\1)[^<>\n\r])+\1/g,
   /(["'`])[A-Za-z]:\\(?:(?!\1)[^<>\n\r])+\1/gi,
   /(["'`])\\\\[^\\\s"'`<>\n\r)]+\\(?:(?!\1)[^<>\n\r])+\1/gi,
@@ -90,7 +92,7 @@ export function sanitizeCrashReportDetails(
   for (const [key, value] of Object.entries(details)) {
     if (typeof value === 'string') {
       const normalizedKey = key.replace(/([a-z0-9])([A-Z])/g, '$1_$2')
-      if (/(?:^|_)path$/i.test(normalizedKey)) {
+      if (/(?:^|_)(?:path|worktree_id|workspace_id)$/i.test(normalizedKey)) {
         sanitized[key] = '[redacted-path]'
       } else {
         const maxLength =

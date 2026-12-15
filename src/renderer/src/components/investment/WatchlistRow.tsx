@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { LineChart, X } from 'lucide-react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -8,12 +9,13 @@ import { buildCatalogQuoteText, WatchCitationPopover } from './CatalogReference'
 import type { InvestmentModel } from './investment-context'
 import type { WatchlistViewPrefs } from './investment-view-prefs'
 import { resolveWatchDisplay } from './watch-display'
-import { formatWatchQuote, watchDeltaToneClass } from './watch-quote-format'
+import { WatchQuoteValue } from './WatchQuoteValue'
 
 export type WatchListItem = Omit<WatchEntry, 'status'> & { status?: WatchEntry['status'] }
 
 export function WatchlistRow({
   entry,
+  selected,
   model,
   destination,
   keepFocus,
@@ -23,6 +25,7 @@ export function WatchlistRow({
   onRemove
 }: {
   entry: WatchListItem
+  selected: boolean
   model: InvestmentModel
   destination: InvestmentModel
   keepFocus: boolean
@@ -33,12 +36,18 @@ export function WatchlistRow({
 }): React.JSX.Element {
   const t = useTranslate()
   const locale = useIntlLocale()
-  const display = resolveWatchDisplay(entry.asset, locale)
+  const row = useRef<HTMLLIElement>(null)
+  useEffect(() => {
+    if (selected) {
+      row.current?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [selected])
+  const display = resolveWatchDisplay(entry.asset, locale, entry.id)
 
   const metaParts = [
     prefs.showTicker ? display.ticker : '',
     prefs.showExchange ? display.exchange : '',
-    prefs.showCurrency ? display.currency : ''
+    prefs.showCurrency && entry.quote?.currency !== display.currency ? display.currency : ''
   ].filter(Boolean)
 
   const quoteText = entry.asset.candidate
@@ -66,12 +75,13 @@ export function WatchlistRow({
         : t('investment.referenceMissing', 'Offline')
       : null
 
-  const formattedQuote = formatWatchQuote(entry.quote, locale)
-
   return (
     <li
+      ref={row}
+      aria-current={selected || undefined}
       className={cn(
-        'group flex items-center justify-between gap-3 px-3 transition-colors hover:bg-accent/50',
+        selected && 'bg-accent',
+        'group flex flex-col gap-1.5 px-3 @lg:flex-row @lg:items-center @lg:justify-between @lg:gap-3 transition-colors hover:bg-accent/50',
         prefs.density === 'compact' ? 'py-1.5' : 'py-2.5'
       )}
     >
@@ -81,12 +91,12 @@ export function WatchlistRow({
         className="flex min-w-0 flex-1 items-center gap-2.5 text-left outline-none focus-visible:ring-1 focus-visible:ring-ring"
       >
         <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="truncate text-sm font-medium text-foreground">
               {display.primaryName}
             </span>
             {metaParts.length > 0 ? (
-              <span className="shrink-0 font-mono text-2xs text-muted-foreground">
+              <span className="max-w-full truncate font-mono text-2xs text-muted-foreground">
                 {metaParts.join(' · ')}
               </span>
             ) : null}
@@ -105,21 +115,9 @@ export function WatchlistRow({
         </div>
       </button>
 
-      <div className="flex shrink-0 items-center gap-2">
-        {formattedQuote ? (
-          <span
-            data-watch-quote="true"
-            className="flex shrink-0 items-baseline gap-1.5 font-mono text-xs tabular-nums"
-          >
-            <span className="font-medium text-foreground">{formattedQuote.priceText}</span>
-            {formattedQuote.deltaText ? (
-              <span className={watchDeltaToneClass(formattedQuote.direction)}>
-                {formattedQuote.deltaText}
-              </span>
-            ) : null}
-          </span>
-        ) : null}
-        <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 @lg:justify-end">
+        {entry.quote && <WatchQuoteValue quote={entry.quote} />}
+        <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 @max-lg:ml-auto @max-lg:opacity-100">
           <Tooltip>
             <TooltipTrigger asChild>
               <Button

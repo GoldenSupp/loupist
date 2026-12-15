@@ -2,7 +2,7 @@ import { ImeInput } from '@/lib/text-input/ime/ime-text-field'
 import React from 'react'
 import { Clock } from 'lucide-react'
 import { cn } from '@/lib/class-names'
-import { useTranslate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 
 const TIME_SHELL_CLASS =
   'flex h-9 w-full items-center gap-2 rounded-md border border-input bg-input/30 px-3 shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-input/30'
@@ -180,7 +180,12 @@ export function AutomationTimeField({
   className?: string
 }): React.JSX.Element {
   const t = useTranslate()
+  const locale = useIntlLocale()
   const clock = getAutomationClockParts(time)
+  const period =
+    new Intl.DateTimeFormat(locale, { hour: 'numeric', hour12: true, timeZone: 'UTC' })
+      .formatToParts(Date.UTC(2000, 0, 1, parseAutomationTime(time).hour))
+      .find((part) => part.type === 'dayPeriod')?.value ?? clock.period
   // Read current clock parts in digit commits; sync after render to keep rendering pure.
   const clockRef = React.useRef(clock)
   React.useEffect(() => {
@@ -224,12 +229,12 @@ export function AutomationTimeField({
               aria-label={`${t(
                 'auto.components.automations.AutomationTimeField.39ec1383f6',
                 'AM or PM'
-              )}: ${clock.period}`}
+              )}: ${period}`}
               aria-pressed={clock.period === 'PM'}
               onClick={() => patchTime({ period: clock.period === 'AM' ? 'PM' : 'AM' })}
               className="ml-auto h-7 shrink-0 rounded-sm px-2 text-sm font-medium text-muted-foreground outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:bg-accent/60 focus-visible:text-foreground"
             >
-              {clock.period}
+              {period}
             </button>
           </>
         ) : (

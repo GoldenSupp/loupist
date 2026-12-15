@@ -1,3 +1,5 @@
+import { chartLink } from '../../shared/loupist/object-link'
+import { watchChartId } from '../../shared/watch-listing'
 import { randomUUID } from 'node:crypto'
 import type { InvestmentRequest } from '../../shared/rpc-contract/investment-params'
 import type { createAssetProfile } from './asset-session'
@@ -31,7 +33,12 @@ export async function runWatchCommand(session: Session, command: InvestmentReque
   }
   const expectedRevision = command.action === 'list' ? undefined : command.expectedRevision
   let token: string | undefined
-  if (command.action === 'add' && /^[A-Z0-9]{12}$/.test(command.name)) {
+  if (
+    command.action === 'add' &&
+    !command.market &&
+    !command.currency &&
+    /^[A-Z0-9]{12}$/.test(command.name)
+  ) {
     const reply = await session.request({ action: 'search', grantId, query: command.name })
     requireThat(reply?.action === 'matches', 'Asset catalog unavailable')
     token = reply.matches.find(({ candidate }) => candidate.figi === command.name)?.token
@@ -43,7 +50,11 @@ export async function runWatchCommand(session: Session, command: InvestmentReque
         ? { action: 'remove', id: command.id, expectedRevision }
         : {
             action: 'save',
-            entry: { name: command.name, market: '', currency: '' },
+            entry: {
+              name: command.name,
+              market: command.market ?? '',
+              currency: command.currency ?? ''
+            },
             token,
             expectedRevision
           }
@@ -54,5 +65,19 @@ export async function runWatchCommand(session: Session, command: InvestmentReque
   )
   requireThat(result?.action === 'list', 'Watchlist unavailable or entry missing')
   const { cursor, objectRef, revision, entries } = result
-  return { cursor, objectRef, revision, requestId: result.requestId, entries }
+  return {
+    cursor,
+    objectRef,
+    revision,
+    requestId: result.requestId,
+    entries: entries.map((entry) => {
+      const chartId = watchChartId(entry)
+      return {
+        ...entry,
+        chartId,
+        link: `loupist:watchlist/${entry.id}`,
+        chartLink: chartLink(chartId)
+      }
+    })
+  }
 }

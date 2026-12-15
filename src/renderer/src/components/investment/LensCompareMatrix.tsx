@@ -16,11 +16,15 @@ import { Badge } from '../ui/badge'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import type { LensComparisonSeed } from './world-canvas/WorldInspectorPanel'
-import { WorldInspectorWitness } from './world-canvas/WorldInspectorWitness'
+import {
+  WorldInspectorWitness,
+  type WorldEvidenceDisplay
+} from './world-canvas/WorldInspectorWitness'
 import { formatObservationAmount, formatObservationPeriod } from './world-canvas/world-authority'
 
 type Props = {
   workspace: string
+  display: WorldEvidenceDisplay
   seed: LensComparisonSeed | null
   onClose: () => void
   onOpenWorld?: () => void
@@ -41,7 +45,15 @@ function metricName(metric: string, locale: string) {
   return metricNames.get(code)?.[Math.max(0, languages.indexOf(language))] ?? metric
 }
 
-export function LensCompareMatrix({ workspace, seed, onClose, onOpenWorld, submit, busy }: Props) {
+export function LensCompareMatrix({
+  workspace,
+  display,
+  seed,
+  onClose,
+  onOpenWorld,
+  submit,
+  busy
+}: Props) {
   const t = useTranslate()
   const locale = useIntlLocale()
   const api = window.api?.loupist
@@ -342,9 +354,10 @@ export function LensCompareMatrix({ workspace, seed, onClose, onOpenWorld, submi
           <div className="grid gap-2 @xl:grid-cols-2">
             {witnesses.map((hit) => (
               <div className="min-w-0 space-y-1" key={hit.revisionId}>
-                <WorldInspectorWitness hit={hit} contested={hit.contested} />
+                <WorldInspectorWitness display={display} hit={hit} contested={hit.contested} />
                 <p className="select-text font-mono text-2xs break-all text-muted-foreground">
-                  {hit.citation.cell?.label} · {hit.revisionId}
+                  {hit.citation.cell?.label}
+                  {display.showRevisions && ` · ${hit.revisionId}`}
                 </p>
               </div>
             ))}

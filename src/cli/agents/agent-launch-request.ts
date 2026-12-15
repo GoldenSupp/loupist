@@ -34,6 +34,7 @@ import { RuntimeClientError } from '../runtime/connection/types'
 import type { RuntimeClient } from '../runtime/client'
 import type { RuntimeRpcSuccess } from '../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import { withCliAgentLaunchRecovery } from './agent-launch-recovery'
+import { missingLaunchProgram } from './installed-agents'
 
 type Flags = Map<string, string | boolean>
 
@@ -109,7 +110,7 @@ export function hasLaunchModelFlags(flags: Flags): boolean {
 
 // An older host strips `surface` and follows its own setting, so an explicit pick never reaches it.
 export const SURFACE_UNSUPPORTED_MESSAGE =
-  'This Orca host cannot start an agent as a chat or a terminal on request. Update Orca on the execution host, or omit --surface.'
+  'This Loupist host cannot start an agent as a chat or a terminal on request. Update Loupist on the execution host, or omit --surface.'
 
 export async function getAgentLaunchCapabilities(
   client: RuntimeClient
@@ -136,7 +137,7 @@ export async function callAgentLaunch(
   if (launch.prompt && !capabilities.includes(AGENT_LAUNCH_PROMPT_CARRY_RUNTIME_CAPABILITY)) {
     throw new RuntimeClientError(
       'incompatible_runtime',
-      'This Orca host cannot safely carry launch prompts. Update Orca on the execution host.'
+      'This Loupist host cannot safely carry launch prompts. Update Loupist on the execution host.'
     )
   }
   if (launch.surface && !capabilities.includes(AGENT_LAUNCH_SURFACE_RUNTIME_CAPABILITY)) {
@@ -149,7 +150,7 @@ export async function callAgentLaunch(
   ) {
     throw new RuntimeClientError(
       'incompatible_runtime',
-      'This Orca host cannot start Pi on a chosen model. Update Orca on the execution host, or omit --model.'
+      'This Loupist host cannot start Pi on a chosen model. Update Loupist on the execution host, or omit --model.'
     )
   }
   if (
@@ -159,13 +160,13 @@ export async function callAgentLaunch(
   ) {
     throw new RuntimeClientError(
       'incompatible_runtime',
-      'This Orca host cannot start DeepSeek Harness on a chosen model. Update Orca on the execution host, or omit --model.'
+      'This Loupist host cannot start DeepSeek Harness on a chosen model. Update Loupist on the execution host, or omit --model.'
     )
   }
   if (!capabilities.includes(AGENT_LAUNCH_LOCAL_PRESENTATION_RUNTIME_CAPABILITY)) {
     throw new RuntimeClientError(
       'incompatible_runtime',
-      'This Orca host cannot honor CLI launch focus or background behavior. Update Orca on the execution host.'
+      'This Loupist host cannot honor CLI launch focus or background behavior. Update Loupist on the execution host.'
     )
   }
   const operationId = replaySupported
@@ -177,9 +178,19 @@ export async function callAgentLaunch(
     ...(operationId ? { operationId } : {}),
     launchSource: 'cli'
   }
+  const target = request.target
   const result = await withCliAgentLaunchRecovery(
     client.call<AgentLaunchResult>(operationId ? 'agent.launchReplay' : 'agent.launch', params),
-    { operationId, replayed: launch.operationId !== undefined, rawArgs, params }
+    {
+      operationId,
+      replayed: launch.operationId !== undefined,
+      rawArgs,
+      params,
+      checkProgram:
+        target.kind === 'existing' && launch.surface === 'chat'
+          ? (runtimeId) => missingLaunchProgram(client, target.worktree, launch.agent, runtimeId)
+          : undefined
+    }
   )
   return { ...result, result: { ...result.result, ...(operationId ? { operationId } : {}) } }
 }

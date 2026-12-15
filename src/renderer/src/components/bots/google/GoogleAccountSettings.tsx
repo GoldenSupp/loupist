@@ -5,7 +5,10 @@ import { Button } from '@/components/ui/button'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
-import type { GoogleStatusView } from '../../../../../shared/google/google-connect-types'
+import {
+  GOOGLE_UNAVAILABLE,
+  type GoogleStatusView
+} from '../../../../../shared/google/google-connect-types'
 import type { GoogleServiceChoice } from '../../../../../shared/google/google-scopes'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { googleSignInChoices } from './google-account-readiness'
@@ -207,9 +210,13 @@ function AccountList({
       </div>
       {canAdd ? null : (
         <p className="text-xs text-muted-foreground">
-          {t('bots.google.updateToAdd', 'Update Orca on {{host}} to add another Google account.', {
-            host
-          })}
+          {t(
+            'bots.google.updateToAdd',
+            'Update Loupist on {{host}} to add another Google account.',
+            {
+              host
+            }
+          )}
         </p>
       )}
       <p className="text-xs text-muted-foreground">
@@ -273,7 +280,11 @@ export function GoogleAccountSettings({
   } else if (view.status === 'failed') {
     body = (
       <div className="flex items-center gap-3">
-        <p className="min-w-0 flex-1 text-sm text-muted-foreground">{view.error}</p>
+        <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+          {view.error.startsWith(GOOGLE_UNAVAILABLE)
+            ? t('bots.google.hostUnavailable', 'Google is unavailable on this computer.')
+            : view.error}
+        </p>
         <Button size="sm" variant="outline" onClick={() => void refreshGoogle(target)}>
           {t('bots.google.retry', 'Try again')}
         </Button>

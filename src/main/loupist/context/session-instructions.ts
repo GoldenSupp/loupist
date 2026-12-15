@@ -4,20 +4,29 @@ const recordKnowledge =
   'Read `loupist skills get loupist-research` before saving verified findings. Use `loupist world propose --stdin` for a sourced link between two distinct named entities. Keep figures, dates and units out of graph labels. Use `loupist knowledge ingest --stdin` for original structured data. Use Lens only for user-defined conditions. After a confirmed save, tell the user in one line what you saved and where.'
 
 function cliInstructions(knowledgeEnabled: boolean, bot: boolean): string[] {
-  const guides = [
-    ...(bot ? [] : ['loupist-cli']),
-    'loupist-chart',
-    'loupist-portfolio',
-    'loupist-assets',
-    ...(knowledgeEnabled ? ['loupist-research'] : []),
-    'loupist-automation'
+  const links = [
+    'chart/<encoded-id>[/<selection-uuid>]',
+    'watchlist/<row-uuid>',
+    'portfolio/<book-id>',
+    ...(knowledgeEnabled ? ['world/graph', 'world/<entity-id>', 'lens/<idea-id>'] : []),
+    'automations/<id>',
+    'mcp/<server-uuid>',
+    ...(bot ? [] : ['programs/<uuid>'])
   ]
-  const knowledge = knowledgeEnabled ? ' World and Lens,' : ''
   return [
-    `Use \`loupist\` (\`--json\` supported) for workspace charts, watchlists, portfolios,${knowledge} and local automations.`,
-    'Prefer the native interactive Chart (`loupist chart`) for symbol prices, candlesticks and indicators. Reserve Inline visuals HTML for multi-asset comparison dashboards, custom reports and diagrams.',
+    'Use the local `loupist` CLI in this workspace with `--json`. Read the relevant guide first via `loupist skills get <name>`.',
+    'Prefer native Charts (`loupist-chart`) for prices, indicators and saved ranges. Keep inline HTML for custom reports. Bind live quotes to the exact Watchlist row’s chartId (`loupist-assets`).',
+    ...(bot
+      ? [
+          'For bot schedules read `loupist-automation`. Manage this bot’s MCP servers via `loupist bot tools`. Respect project-only access limits.'
+        ]
+      : [
+          'For live account sync read `loupist-portfolio` and `loupist-automation`. Use one live book per account and a local bridge in My programs & bots. The user starts it. Use scheduled agents for recurring briefs.',
+          'Use `loupist-execution` when a program needs an existing chat. For MCP or object links see `loupist-cli`.'
+        ]),
     ...(knowledgeEnabled ? [recordKnowledge] : []),
-    `Load guides on demand with \`loupist skills get <name>\` (${guides.map((name) => `\`${name}\``).join(', ')}).`
+    'Link verified results in replies as Markdown, e.g. [Watchlist](loupist:watchlist). Use returned link, selectionLink or chartLink values when available.',
+    `Use the loupist: prefix with ${links.join(', ')}. Omit an unknown ID to link the view. Links navigate inside this workspace and never run commands.`
   ]
 }
 
@@ -31,9 +40,9 @@ export function loupistWorkspaceInstructions(options: {
     '',
     'You are running inside Loupist, a local-first investment research workspace.',
     ...cliInstructions(knowledgeEnabled, false),
-    "Use `loupist mcp list` and `loupist mcp add --help` for local workspace MCP servers. Only the user can approve additions in Loupist. Never use Computer Use for Loupist's MCP settings or approval dialog.",
+    "Check `loupist mcp list --json` and `loupist mcp add --help` in the target workspace. Only the user can approve each addition. Never use Computer Use for Loupist's MCP settings or approval dialog.",
     knowledgeEnabled && hasKnowledgeContent
-      ? 'Check existing workspace Knowledge with `loupist world` and `loupist lens` before starting research.'
+      ? 'Check existing Knowledge with `loupist world graph --json` and `loupist lens list --json` before research.'
       : 'Read workspace data via CLI when needed. Never assume portfolio or market values.'
   ].join('\n')
 }

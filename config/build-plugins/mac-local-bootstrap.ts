@@ -38,6 +38,7 @@ async function prepareDesktop(): Promise<void> {
     }
   }
   if (background) {
+    app.commandLine.appendSwitch('password-store', 'basic')
     Object.assign(process.env, {
       PATH: '/usr/bin:/bin',
       HOME: paths.home,

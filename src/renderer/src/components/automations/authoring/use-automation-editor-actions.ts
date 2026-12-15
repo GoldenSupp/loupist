@@ -57,9 +57,10 @@ export function useAutomationEditorActions({
     const baseDraft: AutomationDraft = {
       name: '',
       prompt: '',
-      agentId: defaultAgent,
+      agentId: target.bot?.agent ?? defaultAgent,
       extraAgentArgs: '',
-      bot: null,
+      bot: target.bot ? { botId: target.bot.id, runsIn: 'new', resultsTo: 'chat' } : null,
+      botHostId: target.bot?.hostId,
       projectId: target.projectId,
       workspaceMode: 'existing',
       workspaceId: target.workspaceId,
@@ -84,7 +85,7 @@ export function useAutomationEditorActions({
           preset: template.preset,
           time: template.time ?? baseDraft.time,
           dayOfWeek: template.dayOfWeek ?? baseDraft.dayOfWeek,
-          agentId: template.agentId ?? baseDraft.agentId,
+          agentId: target.bot?.agent ?? template.agentId ?? baseDraft.agentId,
           missedRunGraceMinutes: template.missedRunGraceMinutes ?? baseDraft.missedRunGraceMinutes
         }
       : baseDraft

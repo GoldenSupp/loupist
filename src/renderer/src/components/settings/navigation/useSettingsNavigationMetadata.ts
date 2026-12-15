@@ -56,6 +56,7 @@ import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/h
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import type { SettingsNavSection } from '@/components/settings/navigation/settings-navigation-types'
 import type { Repo } from '../../../../../shared/repository/repo-types'
+import { workspaceCleanupSettingsAvailable } from '../host-scope/settings-host-scope'
 import type { SettingsNavigationBuildOptions } from './settings-navigation-build-options'
 
 export function buildSettingsNavigationMetadata(
@@ -65,6 +66,7 @@ export function buildSettingsNavigationMetadata(
     isLocalWindowsHost = isWindows,
     isWindowsTerminalHost = isWindows,
     isWebClient,
+    workspaceCleanupAvailable = false,
     botsEnabled = true,
     hostQueuesMessages = false,
     typedChatPermissions = false,
@@ -110,6 +112,7 @@ export function buildSettingsNavigationMetadata(
     isLocalWindowsHost,
     isWindowsTerminalHost,
     isWebClient,
+    workspaceCleanupAvailable,
     botsEnabled,
     hostQueuesMessages,
     typedChatPermissions,
@@ -198,6 +201,7 @@ export function useSettingsNavigationMetadata(
   )
   // Why: navigation is shared with the palette, which has no host picker.
   const runtimeTarget = defaultScopeHost(settings)
+  const workspaceCleanupAvailable = workspaceCleanupSettingsAvailable(pickedHost ?? runtimeTarget)
   const mcpServersAvailable = useMcpServersAvailable(
     isWebClient ? { kind: 'local' } : runtimeTarget,
     isWebClient ? undefined : pickedHost
@@ -221,6 +225,7 @@ export function useSettingsNavigationMetadata(
               isLocalWindowsHost,
               isWindowsTerminalHost,
               isWebClient,
+              workspaceCleanupAvailable,
               botsEnabled,
               hostQueuesMessages,
               typedChatPermissions,
@@ -256,6 +261,7 @@ export function useSettingsNavigationMetadata(
       isLocalWindowsHost,
       isWindowsTerminalHost,
       isWebClient,
+      workspaceCleanupAvailable,
       botsEnabled,
       hostQueuesMessages,
       typedChatPermissions,

@@ -1,3 +1,7 @@
+import {
+  workspaceCleanupSettingsAvailable,
+  LOCAL_SETTINGS_HOST_SCOPE
+} from '@/components/settings/host-scope/settings-host-scope'
 import { toast } from 'sonner'
 import { Lightbulb } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
@@ -77,12 +81,17 @@ function copyFor(notice: PerfNotice): Copy {
           'Your disk has {{size}} left. Delete workspaces you no longer need to free up space.',
           { size: formatBytes(notice.freeBytes) }
         ),
-        action: {
-          label: hasEnabledGeneralWorkspaceCleanupRule(rules)
-            ? translate('perfNotices.disk.reviewAutoCleanup', 'Review auto-cleanup')
-            : translate('perfNotices.disk.turnOnAutoCleanup', 'Turn on auto-cleanup'),
-          onClick: () => useAppStore.getState().openModal('workspace-cleanup-setup')
-        }
+        action: !workspaceCleanupSettingsAvailable(LOCAL_SETTINGS_HOST_SCOPE.target)
+          ? {
+              label: translate('components.workspace.cleanup.review.title', 'Review workspaces'),
+              onClick: () => useAppStore.getState().openModal('workspace-cleanup')
+            }
+          : {
+              label: hasEnabledGeneralWorkspaceCleanupRule(rules)
+                ? translate('perfNotices.disk.reviewAutoCleanup', 'Review auto-cleanup')
+                : translate('perfNotices.disk.turnOnAutoCleanup', 'Turn on auto-cleanup'),
+              onClick: () => useAppStore.getState().openModal('workspace-cleanup-setup')
+            }
       }
     }
     case 'orca-chat-history':

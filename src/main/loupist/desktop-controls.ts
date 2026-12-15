@@ -1,3 +1,5 @@
+import { translateMain } from '../i18n/main-i18n'
+import type { HistorySummary } from './world/publisher'
 import { isOrcaSessionId } from '../../shared/agent-session/identity/orca-session-address'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { dialog } from 'electron'
@@ -81,16 +83,39 @@ export function needsFocus(req: PortfolioRequest | KnowledgeRequest) {
   return !['list', 'history', 'summary'].includes(req.action)
 }
 
-export async function confirmTransition(project: string, detail: string) {
+export async function confirmTransition(project: string, detail: HistorySummary[]) {
   const result = await dialog.showMessageBox(focused(), {
     type: 'warning',
-    message: `Restore project history for ${JSON.stringify(project)}?`,
-    buttons: ['Cancel', 'Restore history'],
+    message: translateMain(
+      'investment.data.restoreHistoryTitle',
+      'Restore project history for {{project}}?',
+      {
+        project: JSON.stringify(project)
+      }
+    ),
+    buttons: [
+      translateMain('common.cancel', 'Cancel'),
+      translateMain('investment.data.restoreHistoryAction', 'Restore history')
+    ],
     cancelId: 0,
     defaultId: 0,
     detail: [
-      detail,
-      'Recheck the saved sources under the current permissions. Eligible sibling workspaces can see the history and drafts. Published records may also be read by authorized CLI and chat sessions.'
+      ...detail.map(({ view, seq, configRevision, scopeEpoch }) =>
+        translateMain(
+          'investment.data.restoreHistorySummary',
+          '{{view}} · Changes saved {{seq}} · Settings version {{settings}} · Access version {{access}}',
+          {
+            view: view === 'world' ? 'World' : 'Lens',
+            seq,
+            settings: configRevision,
+            access: scopeEpoch
+          }
+        )
+      ),
+      translateMain(
+        'investment.data.restoreHistoryDetail',
+        'Loupist will recheck saved sources under current permissions. Other eligible workspaces in this project can see the history and drafts. Authorized CLI and chat sessions can also read published records.'
+      )
     ].join('\n')
   })
   return result.response === 1

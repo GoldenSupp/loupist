@@ -1,8 +1,9 @@
-export const PROGRAM_FLAG_HELP: Record<string, string> = {
+const PROGRAM_FLAG_HELP: Record<string, string> = {
   workspace:
     '--workspace <id>       Workspace ID from worktree current (defaults to this workspace)',
   id: '--id <id>              Program ID from program list',
   name: '--name <name>          Display name in Automations',
+  'expected-revision': '--expected-revision <uuid> Current revision from program show',
   command: '--command <executable> Local executable, such as python3 or node',
   args: '--args <json>          JSON array of literal string arguments',
   kind: '--kind <kind>          daemon or scheduled',
@@ -11,7 +12,7 @@ export const PROGRAM_FLAG_HELP: Record<string, string> = {
   schedule: '--schedule <schedule>  Local cron expression or interval such as 10s, 5m or 1h'
 }
 
-export const PORTFOLIO_FLAG_HELP: Record<string, string> = {
+const PORTFOLIO_FLAG_HELP: Record<string, string> = {
   workspace: PROGRAM_FLAG_HELP.workspace,
   book: '--book <id>            Stable portfolio ID in this local profile',
   name: '--name <name>          Portfolio display name',
@@ -20,5 +21,71 @@ export const PORTFOLIO_FLAG_HELP: Record<string, string> = {
   'expected-revision': '--expected-revision <n> Require this current portfolio revision',
   'before-revision': '--before-revision <n>  Return earlier changes, newest first',
   stdin: '--stdin                Read UTF-8 JSON frames from standard input',
+  limit: '--limit <n>            Number of history entries, up to 100',
+  'proposal-id': '--proposal-id <uuid>   Pending draft ID, also accepted positionally',
   pending: '--pending              Include workspace drafts'
+}
+
+const CHART_HELP: Record<string, string> = {
+  workspace: PROGRAM_FLAG_HELP.workspace,
+  object:
+    '--object <id>           Exact chart ID, including the chartId returned by watchlist list',
+  revision: '--revision <uuid>       Selection ID from read-selection, or latest for current data',
+  session: '--session <id>          Request a reveal beside this workspace chat',
+  tf: '--tf <interval>           1m, 5m, 15m, 1H, 4H, 1D, 1W or 1M',
+  source: '--source <label>       Identify the origin of these prices',
+  'stream-id': '--stream-id <id>       Stable feed ID for this chart',
+  seq: '--seq <n>               First batch number, starting at 1 or the last feed.seq plus 1',
+  add: '--add <study>           MA, EMA, BOLL, VOL, MACD, RSI or KDJ',
+  remove: '--remove <study>        Remove one study',
+  text: '--text <label>         Overlay or event label',
+  kind: '--kind <shape>         Draw level, ray, trend or text. Mark buy, sell, earnings or news',
+  points:
+    '--points <json>        Array of {timestamp,value} anchors in UTC ms, two for zone or trend',
+  'event-date': '--event-date <date>    Event date as YYYY-MM-DD',
+  'published-at': '--published-at <date>  Publication date, paired with --event-date'
+}
+
+const WATCH_HELP: Record<string, string> = {
+  workspace: PROGRAM_FLAG_HELP.workspace,
+  name: '--name <text>          Exact cached FIGI or manual label, also accepted positionally',
+  id: '--id <uuid>            Row ID from watchlist list, also accepted positionally',
+  market: '--market <venue>       Venue for a distinct manual listing',
+  currency: '--currency <code>      Quote currency for a distinct manual listing',
+  'expected-revision': '--expected-revision <n> Current list revision from watchlist list'
+}
+
+const KNOWLEDGE_HELP: Record<string, string> = {
+  workspace: PROGRAM_FLAG_HELP.workspace,
+  agent: '--agent <id>           Processing agent returned by world models',
+  model: '--model <option>       Model option for that processing agent',
+  effort: '--effort <level>       Reasoning effort supported by this processing model',
+  from: '--from <entity>        Origin entity ID or unambiguous label',
+  to: '--to <entity>          Destination entity ID or unambiguous label',
+  hops: '--hops <n>             Maximum traversal depth',
+  generation: '--generation <n>       Graph generation paired with the returned cursor',
+  community: '--community <id>       Expand the selected group from the graph overview',
+  cursor: '--cursor <n>           Resume a page using its matching --generation',
+  query: '--query <text>         Search for entities or evidence',
+  mode: '--mode <mode>          neighborhood, ppr, paths or compare',
+  stdin: '--stdin                Read the evidence or proposal from standard input'
+}
+
+export function loupistFlagHelp(command: string, flag: string): string | undefined {
+  if (/^automations? program /.test(command)) {
+    return PROGRAM_FLAG_HELP[flag]
+  }
+  if (command.startsWith('portfolio ')) {
+    return PORTFOLIO_FLAG_HELP[flag]
+  }
+  if (command.startsWith('chart ')) {
+    return CHART_HELP[flag]
+  }
+  if (command.startsWith('watchlist ')) {
+    return WATCH_HELP[flag]
+  }
+  if (/^(knowledge|world|lens) /.test(command)) {
+    return KNOWLEDGE_HELP[flag]
+  }
+  return undefined
 }

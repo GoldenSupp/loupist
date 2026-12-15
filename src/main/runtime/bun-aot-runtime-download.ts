@@ -1,4 +1,8 @@
-import product from '../../shared/app-lifecycle/identity/loupist-product.json'
+import {
+  supportedBunAotTarget,
+  type SupportedBunAotPlatform,
+  type SupportedBunAotArch
+} from '../../shared/runtime/bun-aot-runtime-contract'
 import { createHash } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
 import { chmod, mkdir, rename, rm } from 'node:fs/promises'
@@ -45,23 +49,11 @@ export function sanitizeBunAotTelemetryErrorCode(error: unknown): string {
   return 'unknown'
 }
 
-export type SupportedBunAotPlatform = 'darwin' | 'linux' | 'win32'
-export type SupportedBunAotArch = 'arm64' | 'x64'
-
 export function resolveBunAotTarget(
   platform: NodeJS.Platform = process.platform,
   arch: string = process.arch
 ): { platform: SupportedBunAotPlatform; arch: SupportedBunAotArch } | null {
-  if (!product.updatesEnabled) {
-    return null
-  }
-  if (platform !== 'darwin' && platform !== 'linux' && platform !== 'win32') {
-    return null
-  }
-  if (arch !== 'arm64' && arch !== 'x64') {
-    return null
-  }
-  return { platform, arch }
+  return supportedBunAotTarget(platform, arch)
 }
 
 export function bunAotRuntimeInstallPath(

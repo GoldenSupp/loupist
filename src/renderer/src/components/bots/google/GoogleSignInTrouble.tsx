@@ -1,6 +1,7 @@
 import React from 'react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
+import { productCopy } from '../../../../../shared/i18n/product-copy'
 import { GOOGLE_SIGN_IN_EXPIRED } from '../../../../../shared/google/google-connect-types'
 
 /** Google's Access blocked page never returns to Orca, so the way out is offered up front. */
@@ -26,14 +27,13 @@ export function GoogleSignInFailed({
   onNewApp?: () => void
   className?: string
 }): React.JSX.Element {
+  const expired = productCopy(error) === GOOGLE_SIGN_IN_EXPIRED
   return (
     <div className={className}>
       <p role="alert" className="text-sm text-destructive">
-        {error}
+        {expired ? GOOGLE_SIGN_IN_EXPIRED : error}
       </p>
-      {onNewApp && error === GOOGLE_SIGN_IN_EXPIRED ? (
-        <GoogleAccessBlockedLine onNewApp={onNewApp} />
-      ) : null}
+      {onNewApp && expired ? <GoogleAccessBlockedLine onNewApp={onNewApp} /> : null}
     </div>
   )
 }

@@ -8,6 +8,7 @@ use std::{
 };
 
 const COLLAPSE: usize = 120;
+const MAX_NODES: usize = 150;
 const MAX: usize = 350;
 
 pub(super) struct Group {
@@ -99,6 +100,24 @@ pub(super) struct Canvas {
 }
 
 impl WorldCsr {
+    pub fn page_limit(&self, q: &Request, result: &Selection, offset: usize) -> usize {
+        let limit = q.limit.unwrap_or(120);
+        if q.from.is_none() {
+            return limit;
+        }
+        // Keep the origin and both endpoints on each page. Resume at the first omitted fact.
+        let mut nodes: HashSet<_> = result.focus.iter().copied().collect();
+        for (count, &(i, _)) in result.rows.iter().skip(offset).take(limit).enumerate() {
+            let row = &self.assertions[i];
+            nodes.insert(row.from);
+            nodes.extend(row.to);
+            if nodes.len() > MAX_NODES {
+                return count;
+            }
+        }
+        limit
+    }
+
     fn summary(&self, indices: &[usize], mut data: Value) -> Value {
         let mut ranks = BTreeSet::new();
         let mut origins = BTreeSet::new();
@@ -128,7 +147,8 @@ impl WorldCsr {
         offset: usize,
         limit: usize,
     ) -> Result<Canvas> {
-        let collapsed = self.entities.len() >= COLLAPSE && q.community_id.is_none();
+        let collapsed =
+            self.entities.len() >= COLLAPSE && q.community_id.is_none() && q.from.is_none();
         let community = q
             .community_id
             .as_deref()
@@ -138,10 +158,7 @@ impl WorldCsr {
         let mut nodes = vec![];
         let mut edges = vec![];
         let mut truncated = false;
-        let evidence_page = matches!(
-            q.mode,
-            Mode::Search | Mode::Paths | Mode::Compare | Mode::Ppr
-        );
+        let evidence_page = q.mode != Mode::Neighborhood || q.from.is_some();
         let rows = if evidence_page {
             &result.rows[offset.min(result.rows.len())..(offset + limit).min(result.rows.len())]
         } else {
@@ -179,8 +196,8 @@ impl WorldCsr {
         }
         let total = if evidence_page { 0 } else { ids.len() };
         let visible: Vec<_> = if evidence_page {
-            truncated = ids.len() > 150;
-            ids.into_iter().take(150).collect()
+            truncated = ids.len() > MAX_NODES;
+            ids.into_iter().take(MAX_NODES).collect()
         } else {
             ids.into_iter().skip(offset).take(limit).collect()
         };

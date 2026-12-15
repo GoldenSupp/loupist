@@ -1,6 +1,6 @@
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import type { Position } from '../../../../shared/rpc-contract/loupist-params'
-import { proposalDiff } from './portfolio-review'
+import { portfolioUnit, proposalDiff } from './portfolio-review'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '../ui/button'
 import { SecuritySurface } from '../ui/security-surface'
@@ -27,9 +27,8 @@ function Positions({ rows }: { rows: Position[] }) {
                 .join(' · ')}
             </span>
           </span>
-          <span className="font-mono tabular-nums">
-            {row.quantity.value} {row.unit}
-            {row.currency && row.currency !== row.unit.toUpperCase() && ` ${row.currency}`}
+          <span className="min-w-0 font-mono tabular-nums wrap-anywhere">
+            {row.quantity.value} {portfolioUnit(row)}
           </span>
         </div>
       ))}
@@ -39,11 +38,19 @@ function Positions({ rows }: { rows: Position[] }) {
 export function WorkspaceBooks({ data }: { data: ReturnType<typeof useWorkspaceData> }) {
   const t = useTranslate()
   const { books, selector, busy, api, run } = data
+  if (!data.error && !books?.superseded?.length && !books?.pending.length) {
+    return null
+  }
   return (
     <div className="space-y-3 text-xs">
       {data.error && (
         <p role="alert">
-          {t('investment.data.failed', 'Workspace data unavailable. Refresh and try again.')}
+          {books
+            ? t(
+                'investment.portfolioView.changeFailed',
+                'Could not save the change. Check the latest portfolio and try again.'
+              )
+            : t('investment.data.failed', 'Workspace data unavailable. Refresh and try again.')}
         </p>
       )}
       {books?.superseded?.map((p) => (
@@ -106,7 +113,7 @@ export function WorkspaceBooks({ data }: { data: ReturnType<typeof useWorkspaceD
             )}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <Positions rows={p.after} />
-              <div className="flex shrink-0 items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <Button
                   size="xs"
                   disabled={busy}

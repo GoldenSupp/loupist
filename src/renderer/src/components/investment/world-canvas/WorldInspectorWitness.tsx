@@ -53,12 +53,16 @@ export function WorldInspectorUndoBanner({
   )
 }
 
+export type WorldEvidenceDisplay = { showDates: boolean; showRevisions: boolean }
+
 export function WorldInspectorWitness({
+  display,
   hit,
   contested = false,
   onDelete,
   deleting = false
 }: {
+  display: WorldEvidenceDisplay
   hit: WorldHit
   contested?: boolean
   onDelete?: (hit: WorldHit) => void
@@ -127,7 +131,7 @@ export function WorldInspectorWitness({
           ) : null}
         </div>
         <div className="flex items-center gap-1">
-          {formattedDate ? (
+          {display.showDates && formattedDate ? (
             <span className="font-mono text-2xs text-muted-foreground tabular-nums">
               {formattedDate}
             </span>
@@ -156,7 +160,7 @@ export function WorldInspectorWitness({
           ) : null}
         </div>
       ) : (
-        <p className="font-medium text-foreground">
+        <p className="font-medium text-foreground break-words">
           {hit.from} · <span className="text-muted-foreground">{hit.relation}</span> · {hit.to}
         </p>
       )}
@@ -180,9 +184,11 @@ export function WorldInspectorWitness({
             })}
           </span>
         )}
-        <span className="ml-auto font-mono" title={hit.citation.revisionId}>
-          {revisionShort}
-        </span>
+        {display.showRevisions && (
+          <span className="ml-auto font-mono" title={hit.citation.revisionId}>
+            {revisionShort}
+          </span>
+        )}
       </div>
     </article>
   )

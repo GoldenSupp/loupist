@@ -335,7 +335,7 @@ export function SidebarBotsSection({
                 <button
                   type="button"
                   onClick={openNewBot}
-                  className="mx-2 flex items-center gap-1.5 rounded-md px-2 py-1 text-left text-xs text-worktree-sidebar-foreground/55 transition-colors hover:bg-worktree-sidebar-accent/60 hover:text-worktree-sidebar-foreground"
+                  className="mx-2 flex items-center gap-1.5 rounded-md px-2 py-1 text-left text-xs text-worktree-sidebar-foreground/70 transition-colors hover:bg-worktree-sidebar-accent/60 hover:text-worktree-sidebar-foreground"
                 >
                   <Plus className="size-3.5 shrink-0" />
                   <span className="truncate">{t('bots.section.newBot', 'New bot')}</span>

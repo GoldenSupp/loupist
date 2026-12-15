@@ -358,7 +358,12 @@ export function AppWorkspaceShell(props: {
               'Retry the sidebar or switch tabs to reload this surface.'
             )}
           >
-            <RightSidebar />
+            <RightSidebar
+              leftWidth={
+                layout.appRailWidth +
+                (layout.showSidebar && layout.sidebarOpen ? layout.sidebarWidth : 0)
+              }
+            />
           </RecoverableRenderErrorBoundary>
         ) : null}
         {/* Why: outside the content column so the parked launcher stays above the right sidebar too. */}

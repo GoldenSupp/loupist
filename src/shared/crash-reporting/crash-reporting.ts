@@ -6,7 +6,11 @@ import { appendMinidumpSignatureLines } from './crash-report-signature-lines'
 import { formatCrashReportExitCode } from './crash-report-exit-code'
 import { appendBoundaryAttributionLines } from './crash-report-attribution-lines'
 import type { CrashReportAttribution } from './react-update-depth-attribution'
-import { sanitizeCrashReportString } from './crash-report-redaction'
+import {
+  sanitizeCrashReportBreadcrumbs,
+  sanitizeCrashReportDetails,
+  sanitizeCrashReportString
+} from './crash-report-redaction'
 import { sliceAtCodeUnitLimit } from '../text/surrogate-safe-text-slice'
 
 export type CrashReportStatus = 'pending' | 'sent' | 'dismissed'
@@ -206,11 +210,14 @@ export function formatCrashReportText(
   ]
 
   appendUserNotesLines(lines, notes)
-  appendMinidumpSignatureLines(lines, report.details)
-  appendBoundaryAttributionLines(lines, report.details)
+  // Reports saved by earlier versions may still contain partial paths.
+  const safeDetails = sanitizeCrashReportDetails(report.details)
+  const breadcrumbs = sanitizeCrashReportBreadcrumbs(report.breadcrumbs)
+  appendMinidumpSignatureLines(lines, safeDetails)
+  appendBoundaryAttributionLines(lines, safeDetails)
   appendDiagnosticBundleLines(lines, diagnosticBundle, sanitizeCrashReportString)
 
-  const details = Object.entries(report.details)
+  const details = Object.entries(safeDetails)
   if (details.length > 0) {
     lines.push('', 'Details:')
     for (const [key, value] of details) {
@@ -218,9 +225,9 @@ export function formatCrashReportText(
     }
   }
 
-  if (report.breadcrumbs && report.breadcrumbs.length > 0) {
+  if (breadcrumbs) {
     lines.push('', 'Recent activity:')
-    for (const breadcrumb of report.breadcrumbs) {
+    for (const breadcrumb of breadcrumbs) {
       const data = breadcrumb.data ? Object.entries(breadcrumb.data) : []
       const suffix =
         data.length > 0

@@ -6,6 +6,7 @@ import {
 } from '../../shared/rpc-contract/program-params'
 import type { mainProcessState } from '../startup/main-process-state'
 import type { RpcContext } from '../runtime/rpc/core'
+import { translateMain } from '../i18n/main-i18n'
 import { requireThat } from './contract'
 import { focused, notify } from './desktop-controls'
 import { desktopKnowledgeSignal } from './lifetime'
@@ -27,8 +28,14 @@ export function desktopPrograms(
       async (p) => {
         const result = await dialog.showMessageBox(focused(), {
           type: 'warning',
-          message: 'Allow a mutable command?',
-          buttons: ['Cancel', 'Allow mutable command'],
+          message: translateMain(
+            'investment.programs.confirmCommand',
+            'Allow this program to run even if its dependencies change?'
+          ),
+          buttons: [
+            translateMain('investment.programs.cancelRun', 'Cancel'),
+            translateMain('investment.programs.allowRun', 'Approve')
+          ],
           cancelId: 0,
           defaultId: 0,
           detail: [
@@ -36,7 +43,10 @@ export function desktopPrograms(
             p.cwd,
             p.schedule,
             p.file,
-            'Loupist checks recognized local files before scheduled runs. PATH lookup, package scripts, modules and dependencies may execute different code without another prompt. This approval covers subsequent runs while armed.'
+            translateMain(
+              'investment.programs.commandRisk',
+              'Loupist checks known local files before scheduled runs. Commands found on PATH, package scripts and dependencies can change without another prompt. Approval continues until you stop the program.'
+            )
           ]
             .filter(Boolean)
             .join('\n')

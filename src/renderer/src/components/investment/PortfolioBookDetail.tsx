@@ -1,127 +1,162 @@
-import { useEffect, useState } from 'react'
-import { History, Pencil, Trash2, Undo2 } from 'lucide-react'
+import { useState } from 'react'
+import { History, Pencil, Trash2 } from 'lucide-react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import type { Book, BookInfo } from '../../../../shared/loupist/portfolio'
+import type { Book, BookInfo, PortfolioCommit } from '../../../../shared/loupist/portfolio'
 import type { Position } from '../../../../shared/rpc-contract/loupist-params'
 import { Badge } from '../ui/badge'
 import { Button } from '../ui/button'
-import { exactTotal } from './portfolio-review'
+import { formatPortfolioAmount, portfolioUnit } from './portfolio-review'
+import { DeletePortfolioDialog, RenamePortfolioDialog } from './PortfolioBookDialogs'
 import { PortfolioHistoryList } from './PortfolioHistoryList'
-import type { BookHistoryPageState } from './use-portfolio-desk'
 import { formatWatchQuote, watchDeltaToneClass } from './watch-quote-format'
 
-function PositionRow({ row, locale }: { row: Position; locale: string }): React.JSX.Element {
-  const t = useTranslate()
-  const quote = formatWatchQuote(
-    row.quote
-      ? {
-          price: row.quote.price,
-          changePercent: row.quote.changePercent,
-          currency: row.currency ?? undefined
-        }
-      : undefined,
-    locale
-  )
-  const valuationText = row.valuation
-    ? `${exactTotal([row.valuation.amount.value], locale)} ${row.valuation.currency || row.valuation.unit}`.trim()
-    : null
-  const pnlRaw = row.unrealizedPnl?.amount.value ?? ''
-  const pnlNegative = pnlRaw.startsWith('-')
-  const pnlZero = /^0(?:\.0+)?$/.test(pnlRaw)
-  const pnlText = row.unrealizedPnl
-    ? `${!pnlNegative && !pnlZero ? '+' : ''}${exactTotal([pnlRaw], locale)} ${row.unrealizedPnl.currency || row.unrealizedPnl.unit}`.trim()
-    : null
-  const metaText = [
-    row.market,
-    row.positionId.toLowerCase() !== row.name.toLowerCase() &&
-      !(row.isCash && row.positionId.toUpperCase() === row.currency) &&
-      row.positionId
-  ]
-    .filter(Boolean)
-    .join(' · ')
-
+function PositionValue({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 py-2 text-xs">
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="font-medium text-foreground break-all">{row.name}</span>
-          {row.isCash ? (
-            <Badge variant="outline">{t('investment.portfolioView.cashBadge', 'Cash')}</Badge>
-          ) : null}
-          {metaText ? (
-            <span className="font-mono text-2xs text-muted-foreground">{metaText}</span>
-          ) : null}
-        </div>
-      </div>
+    <td className="flex min-w-0 items-baseline justify-between gap-2 py-0.5 text-right @2xl:table-cell @2xl:py-2 @2xl:pl-3">
+      <span className="text-left text-2xs text-muted-foreground @2xl:hidden">{label}</span>
+      <span className="min-w-0 font-mono tabular-nums wrap-anywhere">{children ?? '—'}</span>
+    </td>
+  )
+}
 
-      <div className="flex flex-wrap items-baseline justify-end gap-4 font-mono tabular-nums">
-        <span className="text-foreground">
-          {row.quantity.value} {row.unit}
-          {row.currency && row.currency !== row.unit.toUpperCase() ? ` ${row.currency}` : ''}
-        </span>
-        {quote ? (
-          <span className="text-foreground">
-            {quote.priceText}
-            {quote.deltaText ? (
-              <span className={cn('ml-1.5', watchDeltaToneClass(quote.direction))}>
-                {quote.deltaText}
-              </span>
-            ) : null}
-          </span>
-        ) : null}
-        {valuationText ? (
-          <span className="font-medium text-foreground">{valuationText}</span>
-        ) : null}
-        {pnlText ? (
-          <span
-            className={cn(
-              pnlZero
-                ? 'text-muted-foreground'
-                : pnlNegative
-                  ? 'text-destructive'
-                  : 'text-status-success'
-            )}
-          >
-            {pnlText}
-          </span>
-        ) : null}
-      </div>
-    </div>
+function Positions({ positions }: { positions: Position[] }) {
+  const t = useTranslate()
+  const locale = useIntlLocale()
+  const labels = {
+    quantity: t('investment.portfolioView.quantity', 'Quantity'),
+    price: positions.some((row) => row.quote) && t('investment.portfolioView.price', 'Price'),
+    valuation:
+      positions.some((row) => row.valuation) &&
+      t('investment.portfolioView.valuation', 'Valuation'),
+    pnl:
+      positions.some((row) => row.unrealizedPnl) &&
+      t('investment.portfolioView.kpi.unrealizedPnl', 'Unrealized P&L')
+  }
+  return (
+    <table className="block w-full table-fixed text-left @2xl:table">
+      <thead className="hidden text-right text-2xs text-muted-foreground @2xl:table-header-group">
+        <tr>
+          <th scope="col" className="pb-1 text-left font-normal">
+            {t('investment.portfolioView.position', 'Position')}
+          </th>
+          {Object.entries(labels).map(
+            ([key, label]) =>
+              label && (
+                <th key={key} scope="col" className="pb-1 pl-3 font-normal">
+                  {label}
+                </th>
+              )
+          )}
+        </tr>
+      </thead>
+      <tbody className="block divide-y divide-border @2xl:table-row-group">
+        {positions.map((row) => {
+          const quote = formatWatchQuote(
+            row.quote
+              ? {
+                  price: row.quote.price,
+                  changePercent: row.quote.changePercent,
+                  currency: row.currency ?? undefined
+                }
+              : undefined,
+            locale
+          )
+
+          const pnl = row.unrealizedPnl
+          const pnlValue = pnl?.amount.value
+          const pnlTone =
+            !pnlValue || /^-?0+(?:\.0+)?$/.test(pnlValue)
+              ? 'text-muted-foreground'
+              : pnlValue.startsWith('-')
+                ? 'text-destructive'
+                : 'text-status-success'
+          const metaText = [
+            row.market,
+            row.positionId.toLowerCase() !== row.name.toLowerCase() &&
+              !(row.isCash && row.positionId.toUpperCase() === row.currency) &&
+              row.positionId
+          ]
+            .filter(Boolean)
+            .join(' · ')
+
+          return (
+            <tr key={row.positionId} className="block py-2 @2xl:table-row @2xl:py-0">
+              <th
+                scope="row"
+                className="block pb-1 text-left font-medium wrap-anywhere @2xl:table-cell @2xl:py-2"
+              >
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span>{row.name}</span>
+                  {row.isCash && (
+                    <Badge variant="outline">
+                      {t('investment.portfolioView.cashBadge', 'Cash')}
+                    </Badge>
+                  )}
+                  {metaText && (
+                    <span className="font-mono text-2xs font-normal text-muted-foreground">
+                      {metaText}
+                    </span>
+                  )}
+                </div>
+              </th>
+              <PositionValue label={labels.quantity}>
+                {row.quantity.value} {portfolioUnit(row)}
+              </PositionValue>
+              {labels.price && (
+                <PositionValue label={labels.price}>
+                  {quote && (
+                    <>
+                      {quote.priceText}
+                      {quote.deltaText && (
+                        <span className={cn('ml-1.5', watchDeltaToneClass(quote.direction))}>
+                          {quote.deltaText}
+                        </span>
+                      )}
+                    </>
+                  )}
+                </PositionValue>
+              )}
+              {labels.valuation && (
+                <PositionValue label={labels.valuation}>
+                  {row.valuation && formatPortfolioAmount(row.valuation, locale)}
+                </PositionValue>
+              )}
+              {labels.pnl && (
+                <PositionValue label={labels.pnl}>
+                  {pnl && <span className={pnlTone}>{formatPortfolioAmount(pnl, locale)}</span>}
+                </PositionValue>
+              )}
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
   )
 }
 
 export function PortfolioBookDetail({
   book,
   busy,
-  historyState,
   onRename,
-  onUndo,
   onDelete,
-  onLoadHistory,
+  loadHistory,
   onOpenRecord,
   onOpenConnect
 }: {
   book: Book
   busy: boolean
-  historyState: BookHistoryPageState | undefined
-  onRename: (book: BookInfo) => void
-  onUndo: (book: BookInfo) => void
-  onDelete: (book: BookInfo) => void
-  onLoadHistory: (bookId: string, beforeRevision?: number) => void
+  onRename: (book: BookInfo, name: string) => Promise<boolean>
+  onDelete: (book: BookInfo) => Promise<boolean>
+  loadHistory: (bookId: string, beforeRevision?: number) => Promise<PortfolioCommit[]>
   onOpenRecord: () => void
   onOpenConnect: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const locale = useIntlLocale()
   const [historyOpen, setHistoryOpen] = useState(false)
-  const canUndo = (book.undoRevision ?? book.revision) > 0
-
-  useEffect(() => {
-    if (historyOpen && !historyState) {
-      onLoadHistory(book.book)
-    }
-  }, [book.book, historyOpen, historyState, onLoadHistory])
+  const [editing, setEditing] = useState<{ action: 'rename' | 'delete'; book: BookInfo } | null>(
+    null
+  )
 
   return (
     <section
@@ -149,24 +184,11 @@ export function PortfolioBookDetail({
             variant="ghost"
             disabled={busy}
             data-portfolio-rename={book.book}
-            onClick={() => onRename(book)}
+            onClick={() => setEditing({ action: 'rename', book })}
           >
             <Pencil className="size-3" />
             {t('investment.portfolioView.renameAction', 'Rename')}
           </Button>
-          {canUndo ? (
-            <Button
-              type="button"
-              size="xs"
-              variant="ghost"
-              disabled={busy}
-              data-portfolio-undo={book.book}
-              onClick={() => onUndo(book)}
-            >
-              <Undo2 className="size-3" />
-              {t('common.undo', 'Undo')}
-            </Button>
-          ) : null}
           <Button
             type="button"
             size="xs"
@@ -183,10 +205,10 @@ export function PortfolioBookDetail({
           <Button
             type="button"
             size="xs"
-            variant="ghost"
+            variant="ghost-muted-destructive"
             disabled={busy}
             data-portfolio-delete={book.book}
-            onClick={() => onDelete(book)}
+            onClick={() => setEditing({ action: 'delete', book })}
           >
             <Trash2 className="size-3" />
             {t('investment.portfolioView.deleteAction', 'Delete')}
@@ -199,34 +221,58 @@ export function PortfolioBookDetail({
           <span>
             {t('investment.portfolioView.emptyBookHint', 'No positions in this portfolio yet.')}
           </span>
-          <div className="flex items-center gap-1.5">
-            <Button type="button" size="xs" variant="outline" onClick={onOpenRecord}>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              className="h-auto min-h-6 max-w-full whitespace-normal"
+              onClick={onOpenRecord}
+            >
               {t('investment.record', 'Describe holdings in chat')}
             </Button>
-            <Button type="button" size="xs" variant="ghost" onClick={onOpenConnect}>
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost"
+              className="h-auto min-h-6 max-w-full whitespace-normal"
+              onClick={onOpenConnect}
+            >
               {t('investment.connect', 'Connect MCP / CSV / Script')}
             </Button>
           </div>
         </div>
       ) : (
-        <div className="divide-y divide-border">
-          {book.positions.map((row) => (
-            <PositionRow key={row.positionId} row={row} locale={locale} />
-          ))}
-        </div>
+        <Positions positions={book.positions} />
       )}
 
-      {historyOpen ? (
-        <PortfolioHistoryList
-          state={historyState}
-          onLoadMore={(beforeRevision) => onLoadHistory(book.book, beforeRevision)}
-        />
-      ) : null}
-
+      {historyOpen && (
+        <PortfolioHistoryList key={book.revision} bookId={book.book} loadHistory={loadHistory} />
+      )}
       <details className="text-2xs text-muted-foreground">
         <summary className="cursor-pointer">{t('investment.ledger.source', 'Source')}</summary>
-        <p className="mt-1 font-mono break-all">{book.stream}</p>
+        <p className="mt-1 wrap-anywhere">
+          {t('investment.portfolioView.portfolioId', 'Portfolio ID')}{' '}
+          <span className="font-mono">{book.book}</span>
+        </p>
+        {book.stream && <p className="mt-1 font-mono wrap-anywhere">{book.stream}</p>}
       </details>
+      {editing?.action === 'rename' && (
+        <RenamePortfolioDialog
+          book={editing.book}
+          busy={busy}
+          onClose={() => setEditing(null)}
+          onSubmit={onRename}
+        />
+      )}
+      {editing?.action === 'delete' && (
+        <DeletePortfolioDialog
+          book={editing.book}
+          busy={busy}
+          onClose={() => setEditing(null)}
+          onDelete={onDelete}
+        />
+      )}
     </section>
   )
 }

@@ -55,7 +55,7 @@ export function renderCodexSystemDefaultButton(
                 )
               : t(
                   'auto.components.settings.AccountsPane.fd62f37c24',
-                  'Codex reported this {{value0}} login is out of date.',
+                  'The Codex login on {{value0}} is out of date.',
                   { value0: accountRuntimeSentenceLabel }
                 )
             : getCodexSystemDefaultSubtitle(

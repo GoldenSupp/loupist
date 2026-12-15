@@ -10,6 +10,8 @@ import {
   toRuntimeExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
 import {
+  automationCreateHostFor,
+  resolveAutomationCreateDestination,
   automationCreateHostOffered,
   automationCreateHostStableKey
 } from './automation-create-destination'
@@ -41,7 +43,7 @@ import {
   resolveWorktreeExecutionHost
 } from '../../../../../shared/execution-host/worktree-execution-host-resolution'
 import { automationWorktreesForRepo } from '../listing/automation-list-row-identity'
-import { getDefaultWorktree } from './automation-draft-model'
+import { readBots, readBotsEnabled } from '@/lib/bot-catalog'
 import type { AutomationsPageListState } from '../listing/use-automations-page-list-state'
 import type { AutomationsPageLocalState } from '../use-automations-page-local-state'
 import type { AutomationsPageStoreState } from '../use-automations-page-store-state'
@@ -67,7 +69,7 @@ export function useAutomationsPageDestinationState({
     fetchRuntimeEnvironmentRepos
   } = store
   const { createOpen, editingAutomationId, editingRowKey, setOwnerAction } = local
-  const { hostCatalog, capturedAutomationOwners } = list
+  const { hostCatalog, capturedAutomationOwners, scoped } = list
 
   const automationHostTarget = useMemo(
     () => getAutomationHostTargetFromKey(local.automationHostTargetKey),
@@ -105,7 +107,9 @@ export function useAutomationsPageDestinationState({
         }
       : null
   }, [activeWorktreeId, repos, worktreesByRepo])
-  const activeWorkspaceHostStableKey = automationCreateHostStableKey(activeWorkspaceOwner?.hostId)
+  const activeWorkspaceHostStableKey = automationCreateHostStableKey(
+    scoped?.host ?? activeWorkspaceOwner?.hostId
+  )
   const createDestination = useAutomationCreateDestination({
     open: createOpen && editingAutomationId === null,
     catalog: hostCatalog.catalog,
@@ -235,16 +239,40 @@ export function useAutomationsPageDestinationState({
             project.id === activeRepo.id && getRepoExecutionHostId(project) === activeHostId
         )
       : null
-    const fallbackRepo = eligibleActiveRepo ?? editorProjects[0] ?? null
-    const fallbackWorktrees = fallbackRepo
-      ? automationWorktreesForRepo(worktreesByRepo[fallbackRepo.id] ?? [], fallbackRepo, repos)
-      : []
-    const targetWorktree = getDefaultWorktree(fallbackWorktrees)
+    const bot =
+      scoped?.kind === 'bot' &&
+      readBotsEnabled() &&
+      resolveAutomationCreateDestination(
+        automationCreateHostFor(hostCatalog.entries, activeWorkspaceHostStableKey)
+      ).status === 'ready'
+        ? readBots().find(
+            (row) => row.id === scoped.owner && row.hostId === scoped.host && !row.shareViewer
+          )
+        : undefined
+    const workspace = scoped?.workspace ?? activeWorktreeId
+    const matched =
+      eligibleActiveRepo && (!scoped || (scoped.kind === 'project' && scoped.host === activeHostId))
+        ? automationWorktreesForRepo(
+            worktreesByRepo[eligibleActiveRepo.id] ?? [],
+            eligibleActiveRepo,
+            repos
+          ).find((worktree) => worktree.id === workspace)
+        : null
     return {
-      projectId: fallbackRepo?.id ?? targetWorktree?.repoId ?? '',
-      workspaceId: targetWorktree?.id ?? ''
+      projectId: matched?.repoId ?? '',
+      workspaceId: matched?.id ?? '',
+      bot
     }
-  }, [activeWorkspaceOwner, editorProjects, repos, worktreesByRepo])
+  }, [
+    activeWorkspaceOwner,
+    activeWorkspaceHostStableKey,
+    activeWorktreeId,
+    editorProjects,
+    hostCatalog.entries,
+    repos,
+    scoped,
+    worktreesByRepo
+  ])
 
   return {
     automationHostTarget,

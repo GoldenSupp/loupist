@@ -113,10 +113,17 @@ export async function authorized(context: WorldContext, input: AuthorCommand, si
   return answer
 }
 
+export type HistorySummary = Pick<
+  NonNullable<AuthorResult['transition']>,
+  'seq' | 'configRevision' | 'scopeEpoch'
+> & {
+  view: WorldContext['scope']['view']
+}
+
 export async function initializeWorld(
   context: WorldContext,
   assertFocused: () => void,
-  confirm?: (detail: string) => Promise<boolean>
+  confirm?: (detail: HistorySummary[]) => Promise<boolean>
 ) {
   const checked = {
     ...context,
@@ -153,12 +160,12 @@ export async function initializeWorld(
       }
     }
     requireThat(pending.length, 'conflict')
-    const detail = pending
-      .map(
-        ({ target, transition: t }) =>
-          `${target.scope.view} · ${t.seq} revisions · configuration ${t.configRevision} · access epoch ${t.scopeEpoch}`
-      )
-      .join('\n')
+    const detail = pending.map(({ target, transition: { seq, configRevision, scopeEpoch } }) => ({
+      view: target.scope.view,
+      seq,
+      configRevision,
+      scopeEpoch
+    }))
     if (!(await confirm(detail))) {
       return
     }

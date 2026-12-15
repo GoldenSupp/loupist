@@ -64,6 +64,7 @@ export function useAutomationsPageLocalState(store: AutomationsPageStoreState) {
   // Set once the first listing settles, success or failure, so only that load shows the skeleton.
   const [hasCompletedInitialLoad, setHasCompletedInitialLoad] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
+  const [linkedPrograms, setLinkedPrograms] = useState<{ workspace: string; id?: string }>()
   const [listSearchQuery, setListSearchQuery] = useState('')
   // Why: a bot's "All N automations" opens the list already narrowed, with no unfiltered frame.
   const [listFilter, setListFilter] = useState<AutomationListFilter>(() =>
@@ -192,6 +193,8 @@ export function useAutomationsPageLocalState(store: AutomationsPageStoreState) {
     setHasCompletedInitialLoad,
     isSaving,
     setIsSaving,
+    linkedPrograms,
+    setLinkedPrograms,
     listSearchQuery,
     setListSearchQuery,
     listFilter,

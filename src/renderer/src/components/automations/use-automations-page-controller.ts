@@ -64,8 +64,7 @@ export function useAutomationsPageController() {
     local,
     setup,
     destination,
-    destinationForm,
-    pageRefresh
+    destinationForm
   })
   const editorActions = useAutomationEditorActions({
     store,
@@ -99,6 +98,7 @@ export function useAutomationsPageController() {
     setRunPageOrigin,
     setRunNotFound,
     selectExternalKey,
+    setLinkedPrograms,
     setListSearchQuery
   } = local
   const { selectAutomationRow } = list
@@ -115,6 +115,7 @@ export function useAutomationsPageController() {
           setRunPageOrigin,
           setRunNotFound,
           selectExternalKey,
+          setLinkedPrograms,
           setListSearchQuery
         },
         selectAutomationRow,
@@ -125,6 +126,7 @@ export function useAutomationsPageController() {
       selectHost,
       selectAutomationRow,
       selectExternalKey,
+      setLinkedPrograms,
       setListSearchQuery,
       setActivePaneTab,
       setIsDetailOpen,

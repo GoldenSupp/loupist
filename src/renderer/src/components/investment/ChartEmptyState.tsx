@@ -23,7 +23,7 @@ export function ChartEmptyState({
   const fileInputRef = useRef<HTMLInputElement>(null)
   const entries = watch && typeof watch === 'object' ? watch.entries : model.assets
   const watchedCharts = entries
-    .map((entry) => resolveWatchDisplay(entry.asset, locale))
+    .map((entry) => resolveWatchDisplay(entry.asset, locale, entry.id))
     .filter((display): display is typeof display & { chartSymbol: string } =>
       Boolean(display.chartSymbol)
     )
@@ -101,18 +101,21 @@ export function ChartEmptyState({
               key={display.chartSymbol}
               type="button"
               size="xs"
+              className="max-w-full"
               variant="secondary"
               onClick={() =>
                 model.openObject({
                   kind: 'chart',
                   objectId: display.chartSymbol,
-                  label: display.chartSymbol
+                  label: display.primaryName
                 })
               }
             >
-              {display.ticker && display.primaryName !== display.ticker
-                ? `${display.primaryName} · ${display.ticker}`
-                : display.primaryName}
+              <span className="truncate">
+                {[display.primaryName, display.ticker, display.exchange, display.currency]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
             </Button>
           ))}
         </div>

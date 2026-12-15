@@ -307,6 +307,25 @@
           "errorUnavailable": "Screenshot markup is not available on this page."
         }
       },
+      "contextual": {
+        "tours": {
+          "contextual": {
+            "tour": {
+              "step": {
+                "copy": {
+                  "agent": {
+                    "sessions": {
+                      "parallel": {
+                        "body": "Each worktree gets its own branch, so parallel work stays separate."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "dashboard": {
         "DashboardAgentChildDisclosure": {
           "hideChildAgents_one": "Hide {{count}} child agent",
@@ -3693,6 +3712,21 @@
       "label": "{{distro}} on {{machine}}"
     }
   },
+  "investment": {
+    "chart": {
+      "badRow": "Invalid row {{row}}. Use ascending YYYY-MM-DD dates and close or complete OHLC values.",
+      "candles": "Loading candles…",
+      "complete": "Complete",
+      "version": "{{total}} bars · v{{version}}"
+    },
+    "data": {
+      "deletedBook": "Deleted portfolio · {{name}}"
+    },
+    "portfolioView": {
+      "historyLoading": "Loading commit history…",
+      "loadEarlierHistory": "Load earlier commits"
+    }
+  },
   "jira": {
     "workspace": {
       "linkedCount_one": "{{count}} workspace linked to {{key}}",
@@ -3977,6 +4011,9 @@
         "copied_other": "Copied {{count}} servers from {{host}}"
       },
       "found": {
+        "copied": "Copied {{name}} to Orca",
+        "moveAll": "Move all to Orca",
+        "moved": "Moved {{name}} to Orca",
         "movedMany_one": "Moved {{count}} server to Orca",
         "movedMany_other": "Moved {{count}} servers to Orca",
         "summary": "Found {{count}} servers in {{agents}}",
@@ -3984,9 +4021,12 @@
         "summary_other": "Found {{count}} servers in {{agents}}"
       },
       "move": {
+        "allLine": "Orca moves servers one at a time, stopping if one fails. For each server it reaches, it uses a new or existing entry on this host’s MCP server list and tries to remove eligible copies from the settings for {{agents}}. Before removing entries from a settings file, Orca backs up that file.",
         "allTitle": "Move {{count}} servers to Orca?",
         "allTitle_one": "Move {{count}} server to Orca?",
-        "allTitle_other": "Move {{count}} servers to Orca?"
+        "allTitle_other": "Move {{count}} servers to Orca?",
+        "line": "Orca uses a new or existing entry on this host’s MCP server list. It tries to remove eligible copies from the settings for {{agents}}. Before removing entries from a settings file, Orca backs up that file.",
+        "title": "Move {{name}} to Orca?"
       },
       "signedInToast": "Signed in to {{name}}",
       "toast": {

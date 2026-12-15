@@ -7,7 +7,10 @@ import { useTeamSharingOffered } from '@/runtime/hosts/shared-bot-hosts/shared-b
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 import { useAppStateValue } from '@/store/retained-views/app-state-view'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
-import type { SettingsHostScope } from '../host-scope/settings-host-scope'
+import {
+  workspaceCleanupSettingsAvailable,
+  type SettingsHostScope
+} from '../host-scope/settings-host-scope'
 import { matchesSettingsSearch } from '../search/settings-search'
 import { SettingsGroupHeader } from '../section-layout/SettingsGroup'
 import { WorkspaceCleanupSettingsPane } from '../workspace-cleanup/WorkspaceCleanupSettingsPane'
@@ -36,9 +39,9 @@ export function BotsSettingsPane({
   const enabled = !blocked && settings.botsEnabled !== false
   const sharingOffered = useTeamSharingOffered()
   const query = useAppStateValue((state) => state.settingsSearchQuery)
-  const showCleanup = matchesSettingsSearch(query, [
-    getWorkspaceCleanupSettingsSearchParts().botWorkspaces
-  ])
+  const showCleanup =
+    workspaceCleanupSettingsAvailable(cleanupHostScope.target) &&
+    matchesSettingsSearch(query, [getWorkspaceCleanupSettingsSearchParts().botWorkspaces])
   const enableRow = (
     <SettingsSwitchRow
       label={t('settings.bots.enable', 'Enable bots')}

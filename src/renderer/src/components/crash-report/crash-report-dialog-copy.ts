@@ -1,3 +1,4 @@
+import product from '../../../../shared/app-lifecycle/identity/loupist-product.json'
 import {
   isReactErrorBoundaryReport,
   type CrashReportRecord
@@ -7,7 +8,7 @@ import type { Translate } from '@/i18n/use-translate'
 
 export function formatSummary(report: CrashReportRecord, t: Translate = translate): string {
   if (report.reason === 'main-thread-hang') {
-    return t('crashReport.freeze.summary', 'Orca stopped responding')
+    return t('crashReport.freeze.summary', 'Loupist stopped responding')
   }
   if (isReactErrorBoundaryReport(report)) {
     const surface = typeof report.details.surface === 'string' ? report.details.surface : null
@@ -25,6 +26,11 @@ export function formatSummary(report: CrashReportRecord, t: Translate = translat
 }
 
 export function getDialogTitle(report: CrashReportRecord | null, t: Translate = translate): string {
+  if (!product.hostedServicesEnabled && (!report || report.reason === 'main-thread-hang')) {
+    return report
+      ? t('crashReport.local.freeze', 'Freeze report')
+      : t('crashReport.local.crash', 'Crash report')
+  }
   if (report?.reason === 'main-thread-hang') {
     return t('crashReport.freeze.title', 'Report a freeze')
   }
@@ -34,11 +40,11 @@ export function getDialogTitle(report: CrashReportRecord | null, t: Translate = 
   return report && isReactErrorBoundaryReport(report)
     ? t(
         'auto.components.crash.report.CrashReportDialogSurface.uiErrorTitle',
-        'Orca hit a recoverable UI error'
+        'Loupist hit a recoverable UI error'
       )
     : t(
         'auto.components.crash.report.CrashReportDialogSurface.closedTitle',
-        'Orca closed unexpectedly'
+        'Loupist closed unexpectedly'
       )
 }
 
@@ -46,6 +52,12 @@ export function getDialogDescription(
   report: CrashReportRecord | null,
   t: Translate = translate
 ): string {
+  if (!product.hostedServicesEnabled) {
+    return t(
+      'crashReport.local.description',
+      'You can copy the diagnostic details and your notes. Nothing is sent to a server.'
+    )
+  }
   if (report?.reason === 'main-thread-hang') {
     return t(
       'crashReport.freeze.description',
@@ -74,7 +86,7 @@ export function getNotesPlaceholder(
   t: Translate = translate
 ): string {
   if (report?.reason === 'main-thread-hang') {
-    return t('crashReport.freeze.notes', 'Optional: what were you doing before Orca froze?')
+    return t('crashReport.freeze.notes', 'Optional: what were you doing before Loupist froze?')
   }
   if (!report) {
     return t(

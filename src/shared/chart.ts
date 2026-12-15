@@ -78,6 +78,28 @@ export function supports(resolution: Timeframe, tf: Timeframe) {
     intervals.indexOf(tf) >= intervals.indexOf(resolution) && !(resolution === '1W' && tf === '1M')
   )
 }
+
+export type ChartCoverage = { candles: boolean; volume: boolean }
+export function chartCoverage(bars: ChartBar[]): ChartCoverage {
+  return {
+    candles:
+      bars.length > 0 && bars.every((b) => b.open != null && b.high != null && b.low != null),
+    volume: bars.length > 0 && bars.every((b) => b.volume != null)
+  }
+}
+
+export function supportsStudy(study: Study, coverage: ChartCoverage) {
+  return (study !== 'VOL' || coverage.volume) && (study !== 'KDJ' || coverage.candles)
+}
+
+export function priceChangePercent(close: number, previous?: number | null) {
+  if (!previous) {
+    return undefined
+  }
+  const change = ((close - previous) / Math.abs(previous)) * 100
+  return Number.isFinite(change) ? change : undefined
+}
+
 export function aggregate(bars: ChartBar[], tf: Timeframe): ChartBar[] {
   const result: ChartBar[] = []
   for (const row of bars) {
@@ -87,19 +109,35 @@ export function aggregate(bars: ChartBar[], tf: Timeframe): ChartBar[] {
       result.push({ ...row, timestamp })
       continue
     }
-    if (last.open === undefined || row.open === undefined) {
-      delete last.open
+    if (last.high == null || row.high == null) {
       delete last.high
+    } else {
+      last.high = Math.max(last.high, row.high)
+    }
+    if (last.low == null || row.low == null) {
       delete last.low
     } else {
-      last.high = Math.max(last.high!, row.high!)
-      last.low = Math.min(last.low!, row.low!)
+      last.low = Math.min(last.low, row.low)
     }
     last.close = row.close
     last.volume = last.volume == null || row.volume == null ? null : last.volume + row.volume
   }
   return result
 }
+
+export function scopeChartCitation(snapshot: CitationSnapshot): CitationSnapshot {
+  const { tf, bars, drawings, events } = snapshot
+  const dayOrPeriod = tf === '1W' || tf === '1M' ? tf : '1D'
+  const selected = new Set(bars.map((bar) => bucket(bar.timestamp, dayOrPeriod)))
+  const inSelection = (event: ChartEvent) =>
+    selected.has(bucket(Date.parse(event.eventDate), dayOrPeriod))
+  return {
+    ...snapshot,
+    events: events.filter(inSelection),
+    drawings: drawings.filter((d) => !d.event || inSelection(d.event))
+  }
+}
+
 export function compareLatest(snapshot: CitationSnapshot, latest: ChartView) {
   const byTime = new Map(
     latest.bars
@@ -108,7 +146,7 @@ export function compareLatest(snapshot: CitationSnapshot, latest: ChartView) {
   )
   const changes: {
     timestamp: number
-    field: string
+    field: 'open' | 'high' | 'low' | 'close' | 'volume' | 'added'
     before?: number | null
     after?: number | null
   }[] = []

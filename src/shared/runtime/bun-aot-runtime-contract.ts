@@ -1,3 +1,24 @@
+import product from '../app-lifecycle/identity/loupist-product.json'
+
+export type SupportedBunAotPlatform = 'darwin' | 'linux' | 'win32'
+export type SupportedBunAotArch = 'arm64' | 'x64'
+
+export function supportedBunAotTarget(
+  platform: NodeJS.Platform,
+  arch: string
+): { platform: SupportedBunAotPlatform; arch: SupportedBunAotArch } | null {
+  if (!product.updatesEnabled) {
+    return null
+  }
+  if (platform !== 'darwin' && platform !== 'linux' && platform !== 'win32') {
+    return null
+  }
+  if (arch !== 'arm64' && arch !== 'x64') {
+    return null
+  }
+  return { platform, arch }
+}
+
 export type BunAotRuntimeInstallState =
   | 'not-installed'
   | 'downloading'

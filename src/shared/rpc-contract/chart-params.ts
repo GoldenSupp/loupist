@@ -19,21 +19,17 @@ export const ChartBarSchema = lazyZodSchema(() =>
   z
     .strictObject({
       timestamp: z.int().nonnegative().max(8640000000000000),
-      open: z.number().optional(),
-      high: z.number().optional(),
-      low: z.number().optional(),
+      open: z.number().nullable().optional(),
+      high: z.number().nullable().optional(),
+      low: z.number().nullable().optional(),
       close: z.number(),
       volume: z.number().nonnegative().nullable().optional()
     })
     .refine(
       ({ open, high, low, close }) =>
-        (open === undefined && high === undefined && low === undefined) ||
-        (open !== undefined &&
-          high !== undefined &&
-          low !== undefined &&
-          low <= Math.min(open, close) &&
-          high >= Math.max(open, close)),
-      'Provide all OHLC fields within low and high, or close only'
+        (low == null || low <= Math.min(open ?? close, close)) &&
+        (high == null || high >= Math.max(open ?? close, close)),
+      'Open and close must fall within the supplied low and high'
     )
 )
 
@@ -98,12 +94,13 @@ export const ChartParams = lazyZodSchema(() => {
           (d) => d.points.length === (d.kind === 'zone' || d.kind === 'trend' ? 2 : 1),
           'Incorrect anchor count'
         ),
-      z.strictObject({ action: z.enum(['undo', 'clear']) }),
+      z.strictObject({ action: z.enum(['undo', 'clear', 'restart-replay']) }),
       z.strictObject({
         action: z.literal('load'),
         tf: interval,
         bars: z.array(ChartBarSchema).min(1).max(maxBars),
-        source: label,
+        source: z.string().trim().min(1).max(512),
+        expectedCursor: z.int().nonnegative().optional(),
         events: z.array(event).max(128).optional()
       }),
       z.strictObject({

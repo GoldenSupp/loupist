@@ -384,9 +384,11 @@ impl Entry {
             )?,
             None => vec![],
         };
-        let result = graph.select(q, &matches)?;
+        let mut result = graph.select(q, &matches)?;
         let offset = q.cursor.unwrap_or(0);
-        let limit = q.limit.unwrap_or(120);
+        let limit = graph.page_limit(q, &result, offset);
+        result.shared.truncate(limit);
+        result.relations.truncate(limit);
         let hits: Vec<_> = result
             .rows
             .iter()

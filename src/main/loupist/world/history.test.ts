@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import type { WorldEdit } from '../../../shared/world-editor'
 import { decode, encode, evidence, replay } from './history'
+import type { Reviewed } from '../graph/publication'
 import { fixture } from '../lens/fixture.test-support'
 import type { AuthorTurn } from './operation'
 import { editSchema } from './validation'
@@ -78,6 +79,59 @@ test('equal excerpts at different offsets cannot exchange their author evidence'
   expect(() => save({ ...original, start: 1 })).toThrow()
 })
 
+function lensTurn(): AuthorTurn {
+  const identity = fixture().input.head.scope
+  return {
+    profileId: 'profile',
+    directory: '',
+    identity,
+    revoked: new Int32Array(1),
+    allowed: () => true,
+    native: {
+      author: () => {
+        throw new Error('unexpected native call')
+      }
+    },
+    value: {
+      purpose: 'graph',
+      scope: {
+        host: 'local',
+        kind: 'project',
+        viewer: identity.principal.viewerId,
+        owner: identity.principal.projectId,
+        workspace: identity.principal.workspaceId,
+        sessionId: identity.sessionId,
+        view: 'lens'
+      }
+    }
+  }
+}
+
+test('a seventeenth source is rejected on write and isolated on replay of old journals', () => {
+  const history = replay(destination, author, [], 'lens')
+  let requires: string[] = []
+  for (let seq = 1; seq <= 18; seq++) {
+    const row = save({
+      ...original,
+      requestId: `025c1ed7-14c3-4aa9-91eb-${String(seq).padStart(12, '0')}`,
+      source: '12 USD',
+      start: 0,
+      end: 2,
+      lens: { measurement: 'Sales', unit: 'USD', support: '>10', requires, when: 'supported' }
+    })
+    if (seq <= 16) {
+      history.check(row.edit)
+    } else {
+      expect(() => history.check(row.edit)).toThrow('unsupported')
+    }
+    history.apply(row, seq)
+    requires = [row.pin.object.revision]
+  }
+  const publication: Reviewed | undefined = history.publication(lensTurn(), config).publication
+  expect(publication?.lens?.input.computations).toHaveLength(16)
+  expect(publication?.citations.filter((row) => !row.value)).toHaveLength(2)
+})
+
 test('a decimal perspective can depend only on unchanged, included Lens revisions', () => {
   const lens = {
     measurement: 'Rate Q4',
@@ -107,31 +161,7 @@ test('a decimal perspective can depend only on unchanged, included Lens revision
   ).toThrow('stale')
   const bytes = encode(destination, config, [parent, child, replace], [])
   const changed = replay(destination, author, decode(bytes, destination, config).changes, 'lens')
-  const identity = fixture().input.head.scope
-  const turn: AuthorTurn = {
-    profileId: 'profile',
-    directory: '',
-    identity,
-    revoked: new Int32Array(1),
-    allowed: () => true,
-    native: {
-      author: () => {
-        throw new Error('unexpected native call')
-      }
-    },
-    value: {
-      purpose: 'graph',
-      scope: {
-        host: 'local',
-        kind: 'project',
-        viewer: identity.principal.viewerId,
-        owner: identity.principal.projectId,
-        workspace: identity.principal.workspaceId,
-        sessionId: identity.sessionId,
-        view: 'lens'
-      }
-    }
-  }
+  const turn = lensTurn()
   expect(originalCut.publication(turn, config).publication).toMatchObject({
     lens: { input: { head: { seq: 2 } } }
   })

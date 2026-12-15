@@ -1,5 +1,5 @@
 import { useTranslate } from '@/i18n/use-translate'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Quote, X } from 'lucide-react'
 import { compareLatest, type ChartState, type CitationSnapshot } from '../../../../shared/chart'
 import { Button } from '../ui/button'
@@ -12,14 +12,8 @@ import {
 } from '../ui/dropdown-menu'
 import { addQuoteToWorkspaceChat } from '../native-chat/selection-quotes/native-chat-workspace-selection'
 import type { InvestmentModel } from './investment-context'
+import { chartBarCount, chartFieldLabels, chartSource, chartTime } from './chart-labels'
 
-export function time(ms: number) {
-  return new Date(ms)
-    .toISOString()
-    .slice(0, 16)
-    .replace('T', ' ')
-    .replace(/ 00:00$/, '')
-}
 export function ChartCitation({
   model,
   snapshot,
@@ -43,24 +37,45 @@ export function ChartCitation({
     bars,
     from,
     to,
-    source,
     events
   } = snapshot
-  const changes = state.tf === tf ? compareLatest(snapshot, state) : []
-  const range = `${id} · ${tf} · ${time(from)}${to === from ? '' : ` – ${time(to)}`}`
+  const changes = useMemo(
+    () => (state.tf === tf ? compareLatest(snapshot, state) : []),
+    [state, snapshot, tf]
+  )
+  const range = `${id} · ${tf} · ${chartTime(from)}${to === from ? '' : ` – ${chartTime(to)}`}`
+  const source = chartSource(t, snapshot)
+  const labels = chartFieldLabels(t)
+  const count = chartBarCount(t, bars.length)
   const details = [
     source,
-    ...[...events, ...snapshot.drawings.flatMap((d) => (d.event ? [d.event] : []))].map(
-      (e) => `${e.text} · Event ${e.eventDate} · Published ${e.publishedAt ?? 'unknown'}`
+    ...[...events, ...snapshot.drawings.flatMap((d) => (d.event ? [d.event] : []))].map((e) =>
+      t('investment.chart.eventDates', '{{text}} · Event {{event}} · Published {{published}}', {
+        text: e.text,
+        event: e.eventDate,
+        published: e.publishedAt ?? t('investment.chart.unknown', 'unknown')
+      })
     )
-  ].join(' · ')
+  ]
+    .filter(Boolean)
+    .join(' · ')
   const quote = [
     range,
     details,
-    `Chart revision ${snapshot.id} · data v${snapshot.revision} · ${t('investment.chart.bars', '{{total}} bars', { total: bars.length })}`,
-    `Close ${bars[0].close} → ${bars.at(-1)!.close}`,
+    t(
+      'investment.chart.citationVersion',
+      'Chart revision {{citation}} · data v{{version}} · {{bars}}',
+      {
+        citation: snapshot.id,
+        version: snapshot.revision,
+        bars: count
+      }
+    ),
+    `${labels.close} ${bars[0].close}${bars.length > 1 ? ` → ${bars.at(-1)!.close}` : ''}`,
     draft
-  ].join('\n')
+  ]
+    .filter(Boolean)
+    .join('\n')
   const append = (sessionId: string) => {
     if (
       !model.canUseSession(sessionId) ||
@@ -81,14 +96,16 @@ export function ChartCitation({
       {changes.length > 0 && (
         <div className="max-h-20 overflow-auto scrollbar-sleek">
           <Button size="toolbar" variant="outline" onClick={() => setCompare(!compare)}>
-            {t('investment.chart.compareLatest', 'Compare latest · {{total}} changes', {
-              total: changes.length
-            })}
+            {changes.length === 1
+              ? t('investment.chart.compareOne', 'Compare latest · 1 change')
+              : t('investment.chart.compareLatest', 'Compare latest · {{total}} changes', {
+                  total: changes.length
+                })}
           </Button>
           {compare &&
             changes.map((c) => (
               <div className="font-mono" key={c.timestamp + c.field}>
-                {time(c.timestamp)} · {c.field} {c.before ?? '—'} → {c.after ?? '—'}
+                {chartTime(c.timestamp)} · {labels[c.field]} {c.before ?? '—'} → {c.after ?? '—'}
               </div>
             ))}
         </div>
@@ -97,7 +114,7 @@ export function ChartCitation({
         <Button
           variant="secondary"
           size="pill"
-          className="min-w-0 max-w-full"
+          className="min-w-0 max-w-full shrink"
           title={snapshot.id}
           onClick={() =>
             model.openObject(
@@ -108,8 +125,7 @@ export function ChartCitation({
         >
           <Quote />
           <span className="truncate">
-            {range} · {t('investment.chart.bars', '{{total}} bars', { total: bars.length })} ·{' '}
-            {snapshot.id.slice(0, 8)}
+            {range} · {count} · {snapshot.id.slice(0, 8)}
           </span>
         </Button>
         <span

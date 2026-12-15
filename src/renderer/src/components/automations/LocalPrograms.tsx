@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Folder, Plus, Terminal } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -12,21 +12,19 @@ import type { Context } from '../investment/investment-context'
 
 type Props = {
   scope: Context | null
+  link?: { workspace: string; id?: string }
   groups: ProgramGroup[]
   agent: TuiAgent
   query: string
   hasAgentAutomations: boolean
 }
 
-export function LocalPrograms({ scope, groups, agent, query, hasAgentAutomations }: Props) {
+export function LocalPrograms({ scope, link, groups, agent, query, hasAgentAutomations }: Props) {
   const t = useTranslate()
   const [addingWorkspace, setAddingWorkspace] = useState<{
     workspace: string
     name: string
   } | null>(null)
-  if (!groups.length) {
-    return null
-  }
 
   const normalizedQuery = query.trim().toLowerCase()
   const activeWorkspaceKey = scope?.host === 'local' ? scope.workspace : undefined
@@ -39,6 +37,17 @@ export function LocalPrograms({ scope, groups, agent, query, hasAgentAutomations
       activeGroup.workspace)
     : undefined
   const settled = groups.every((group) => group.items !== undefined || group.failed)
+  const section = useRef<HTMLElement>(null)
+  const linked = link && !normalizedQuery && activeWorkspaceKey === link.workspace && settled
+  const selected = linked && activeGroup?.items?.find((item) => item.id === link.id)
+  useEffect(() => {
+    if (linked && !selected) {
+      section.current?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [linked, selected])
+  if (!groups.length) {
+    return null
+  }
   const filteredGroups = groups.map((group) => {
     const items = group.items?.filter((p) =>
       [p.name, p.command, ...p.args].join(' ').toLowerCase().includes(normalizedQuery)
@@ -62,6 +71,7 @@ export function LocalPrograms({ scope, groups, agent, query, hasAgentAutomations
     <>
       <SecuritySurface>
         <section
+          ref={section}
           data-local-programs=""
           className="overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-xs"
         >
@@ -108,6 +118,14 @@ export function LocalPrograms({ scope, groups, agent, query, hasAgentAutomations
             ) : null}
           </div>
 
+          {linked && link.id && !selected && !activeGroup?.failed ? (
+            <p role="status" className="px-4 py-2 text-xs text-muted-foreground">
+              {t(
+                'investment.programs.missing',
+                'This program is no longer registered in this workspace.'
+              )}
+            </p>
+          ) : null}
           {showEmptyRow ? (
             <div className="flex flex-wrap items-center gap-2 px-4 py-3.5 text-xs text-muted-foreground">
               {activeWorkspaceName ? (
@@ -151,6 +169,7 @@ export function LocalPrograms({ scope, groups, agent, query, hasAgentAutomations
                       <LocalProgramRow
                         key={p.revision}
                         p={p}
+                        selected={isActiveScoped && selected === p}
                         workspace={group.workspace}
                         agent={agent}
                       />

@@ -1,9 +1,12 @@
 import type { Book, PortfolioTotal, Proposal } from '../../../../shared/loupist/portfolio'
-import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 
 const BOOK_ID_RE = /^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}$/
 
-export function slugifyPortfolioBookId(name: string, existingIds: readonly string[]): string {
+export function slugifyPortfolioBookId(
+  name: string,
+  existingIds: readonly string[],
+  fallback: string
+): string {
   const taken = new Set(existingIds)
   let base = name
     .trim()
@@ -12,7 +15,7 @@ export function slugifyPortfolioBookId(name: string, existingIds: readonly strin
     .replace(/^-+|-+$/g, '')
     .slice(0, 96)
   if (!BOOK_ID_RE.test(base)) {
-    base = `book-${createNonSecureContextUuid().slice(0, 8)}`
+    base = fallback
   }
   if (!taken.has(base)) {
     return base
@@ -24,26 +27,37 @@ export function slugifyPortfolioBookId(name: string, existingIds: readonly strin
   return `${base}-${suffix}`
 }
 
+type Amount = Pick<PortfolioTotal, 'currency' | 'unit' | 'amount'>
+
+export function portfolioUnit({ currency, unit }: Pick<Amount, 'currency' | 'unit'>): string {
+  return currency && currency !== unit ? `${unit} (${currency})` : unit
+}
+
+export function formatPortfolioAmount(row: Amount, locale: string): string {
+  return `${exactTotal([row.amount.value], locale)} ${portfolioUnit(row)}`
+}
+
 export function formatPortfolioTotals(
-  rows: readonly PortfolioTotal[],
+  rows: readonly (Amount | null | undefined)[],
   locale: string
-): string | null {
-  if (!rows.length) {
-    return null
-  }
-  const byGroup = new Map<string, string[]>()
+) {
+  const groups = new Map<string, { label: string; values: string[] }>()
+  let covered = 0
   for (const row of rows) {
-    const key = row.currency || row.unit
-    const bucket = byGroup.get(key)
-    if (bucket) {
-      bucket.push(row.amount.value)
-    } else {
-      byGroup.set(key, [row.amount.value])
+    if (!row) {
+      continue
     }
+    const key = JSON.stringify([row.currency, row.unit])
+    const group = groups.get(key) ?? { label: portfolioUnit(row), values: [] }
+    group.values.push(row.amount.value)
+    groups.set(key, group)
+    covered++
   }
-  return [...byGroup.entries()]
-    .map(([unitLabel, values]) => `${exactTotal(values, locale)} ${unitLabel}`.trim())
-    .join(' · ')
+  const totals = Array.from(groups, ([id, { label, values }]) => ({
+    id,
+    text: `${exactTotal(values, locale)} ${label}`
+  }))
+  return { totals, covered, count: rows.length }
 }
 
 export function isValidPortfolioBookId(value: string): boolean {

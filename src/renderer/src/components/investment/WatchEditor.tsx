@@ -16,7 +16,15 @@ import { WatchlistRow, type WatchListItem } from './WatchlistRow'
 
 type Saved = Extract<WatchState, { session: WatchSession }>
 
-export function WatchEditor({ model, saved }: { model: InvestmentModel; saved?: Saved }) {
+export function WatchEditor({
+  model,
+  saved,
+  initialEntryId
+}: {
+  model: InvestmentModel
+  saved?: Saved
+  initialEntryId?: string
+}) {
   const t = useTranslate()
   const locale = useIntlLocale()
   const { actions } = model
@@ -177,6 +185,11 @@ export function WatchEditor({ model, saved }: { model: InvestmentModel; saved?: 
         </p>
       ) : null}
 
+      {initialEntryId && !assets.some((item) => item.id === initialEntryId) ? (
+        <p role="status" className="text-xs text-muted-foreground">
+          {t('investment.watchMissing', 'This item is no longer on the watchlist.')}
+        </p>
+      ) : null}
       {sortedAssets.length === 0 ? (
         <p className="rounded-lg border border-border bg-card p-5 text-center text-xs text-muted-foreground">
           {t('investment.emptyWatch', 'Add a ticker or company name as a manual label.')}
@@ -197,6 +210,7 @@ export function WatchEditor({ model, saved }: { model: InvestmentModel; saved?: 
               <WatchlistRow
                 key={entry.id}
                 entry={entry}
+                selected={entry.id === initialEntryId}
                 model={model}
                 destination={destination}
                 keepFocus={!!session}
