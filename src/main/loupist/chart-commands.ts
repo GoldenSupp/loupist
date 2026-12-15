@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import {
   aggregate,
   bucket,
@@ -17,11 +16,13 @@ import {
 } from '../../shared/chart-sample'
 import type { ChartCommand, Timeframe } from '../../shared/rpc-contract/chart-params'
 import { captureRange } from './chart-observations'
-import { editStudies, type Actor } from './chart-layout'
+import { editDrawings, visibleChart, type StoredChart } from './chart-drawings'
+import { editStudies, paneLayout, type Actor } from './chart-layout'
 import { applyFrames } from './chart-feed'
 import { requireThat } from './contract'
 
-export function view(state: ChartState, tf: Timeframe): ChartState {
+export function view(stored: StoredChart, tf: Timeframe, author?: Actor): ChartState {
+  const state = visibleChart(stored, author)
   if (tf === state.resolution) {
     return { ...state, tf }
   }
@@ -34,11 +35,11 @@ export function view(state: ChartState, tf: Timeframe): ChartState {
 }
 
 export function update(
-  state: ChartState,
+  state: StoredChart,
   c: ChartCommand,
   author: Actor,
   templates: ChartTemplate[]
-): ChartState {
+): StoredChart {
   switch (c.action) {
     case 'load': {
       requireThat(
@@ -60,7 +61,7 @@ export function update(
       return {
         ...state,
         ...(author === 'user' && c.expectedCursor !== undefined
-          ? { selection: undefined, drawings: [] }
+          ? { selection: undefined, drawings: [], drawingHistory: undefined }
           : {}),
         sample: false,
         bars: c.bars,
@@ -103,6 +104,9 @@ export function update(
         'Unsupported timeframe'
       )
       return { ...state, tf: c.tf }
+    case 'layout':
+      requireThat(author === 'user', 'denied')
+      return { ...state, layout: paneLayout(c.layout, state.studies) }
     case 'indicator':
     case 'study-add':
     case 'study-update':
@@ -117,18 +121,13 @@ export function update(
         c.action === 'study-move' ? view(state, state.tf) : state
       )
     case 'draw':
-      requireThat(state.drawings.length < 256, 'Drawing limit reached')
-      return { ...state, drawings: [...state.drawings, { ...c, id: randomUUID(), author }] }
+    case 'draw-update':
+    case 'draw-delete':
+    case 'draw-dismiss':
     case 'undo':
-    case 'clear': {
-      const last = state.drawings.findLast((d) => d.author === author)
-      return {
-        ...state,
-        drawings: state.drawings.filter(
-          (d) => d.author !== author || (c.action === 'undo' && d !== last)
-        )
-      }
-    }
+    case 'redo':
+    case 'clear':
+      return editDrawings(state, c, author)
     case 'study-catalog':
     case 'study-list':
     case 'study-values':

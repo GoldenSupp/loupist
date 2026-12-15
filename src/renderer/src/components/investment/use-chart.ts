@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, useRef, useEffectEvent } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
-import { applyChartTail, type BoundChart } from '../../../../shared/chart'
+import { applyChartTail, type BoundChart, type ChartState } from '../../../../shared/chart'
 import type { DesktopAssets } from '../../../../shared/desktop-assets'
 import type { ChartCommand } from '../../../../shared/rpc-contract/chart-params'
 import { isEmptyChartObjectId } from './workspace-object-ref'
@@ -212,7 +212,7 @@ export function useChart(
 
   const run = (
     command: ChartCommand,
-    onSuccess?: () => void,
+    onSuccess?: (state?: ChartState) => void,
     onFailure?: (message: string) => void
   ) => {
     if (!api || pinned || isEmptyChartObjectId(symbol)) {
@@ -227,7 +227,7 @@ export function useChart(
           if (result.state) {
             accept({ ...result.state, scopeKey: result.scopeKey })
           }
-          onSuccess?.()
+          onSuccess?.(result.state)
         }
       })
       .catch((e: unknown) => {

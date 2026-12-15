@@ -5,30 +5,49 @@ import type {
   StudyInstance,
   StudyPlotStyle
 } from '../../../../shared/chart-compute/model'
-import type { ChartBar, Drawing } from '../../../../shared/rpc-contract/chart-params'
+import type { Translate } from '@/i18n/use-translate'
+import type {
+  ChartBar,
+  ChartCommand,
+  ChartLayout,
+  Drawing
+} from '../../../../shared/rpc-contract/chart-params'
 
 export type ViewportRow = PlotRow | undefined
 export type StudyValues = Record<string, ViewportRow[]>
 export type PaneBounds = { left: number; top: number; width: number; height: number }
 export type Anchor = Drawing['points'][number]
 export type BarChange = 'same' | 'reset' | number
+export type Magnet = 'normal' | 'weak_magnet' | 'strong_magnet'
+export type Tool = 'pan' | 'select' | Drawing['kind']
+export type ChartGestures = {
+  select: (id?: string) => void
+  hoverAgent: (id?: string) => void
+  commit: (command: ChartCommand, rollback?: () => void) => void
+  reset: () => void
+  resize: (panes: NonNullable<ChartLayout['panes']>, rollback: () => void) => void
+}
 export type ChartMarks = {
   data: ChartView
   agents: boolean
-  draft?: Drawing
+  tool: Tool
+  magnet: Magnet
+  note: string
+  t: Translate
+  pinned: boolean
   range?: [number, number]
 }
 export type ChartViewportAdapter = {
   update: (
     view: ChartView,
     change: BarChange,
-    line: boolean,
+    layout: ChartLayout,
     studies: StudyInstance[],
-    maximized?: string
+    display: ChartBar[]
   ) => void
   setValues: (values: StudyValues, pending?: boolean) => void
   paint: (marks: ChartMarks) => void
-  point: (x: number, y: number, range: boolean) => Anchor | undefined
+  timestamp: (x: number, y: number) => number | undefined
   destroy: () => void
 }
 

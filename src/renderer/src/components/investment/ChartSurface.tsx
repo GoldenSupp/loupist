@@ -1,5 +1,6 @@
+import { useChartSelection } from './use-chart-selection'
 import { useTranslate } from '@/i18n/use-translate'
-import { lazy, Suspense, useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react'
 import { useLatestHandler } from '@/lib/use-latest-handler'
 import { chartCoverage } from '../../../../shared/chart'
 import { supportsStudy, type StudyInstance } from '../../../../shared/chart-compute'
@@ -19,7 +20,8 @@ import { ChartTable, Legend } from './ChartPrices'
 import { ChartEmptyState } from './ChartEmptyState'
 import { ChartStatusFooter } from './ChartStatusFooter'
 import { ChartCitation } from './ChartCitation'
-import type { Tool } from './ChartCanvas'
+import { Badge } from '../ui/badge'
+import { useChartInteractions } from './use-chart-interactions'
 import { isEmptyChartObjectId } from './workspace-object-ref'
 
 const Canvas = lazy(() => import('./ChartCanvas'))
@@ -42,20 +44,13 @@ export function ChartSurface({
   const pinned = openCsvOnMount ? undefined : revision
   const { state, error, setError, now, selector, run } = useChart(api, workspace, symbol, pinned)
   const { load, confirmation } = useChartImport(model, api, selector, setError)
-  const [preferLine, setPreferLine] = useState(false)
-  const [tool, setTool] = useState<Tool>('pan')
-  const [agents, setAgents] = useState(true)
   const [table, setTable] = useState(false)
   const [dataWindow, setDataWindow] = useState(false)
   const [picker, setPicker] = useState(false)
   const [editing, setEditing] = useState<{ study: StudyInstance; layoutRevision: number }>()
   const [preview, setPreview] = useState<StudyInstance>()
   const [panes, setPanes] = useState<Record<string, PaneBounds>>({})
-  const [zoom, setZoom] = useState<string>()
-  const [note, setNote] = useState('')
   const [dismissed, setDismissed] = useState('')
-  const [cursor, setCursor] = useState<number>()
-  const anchor = useRef<number | undefined>(undefined)
   const snapshot = state?.selection?.id === dismissed ? undefined : state?.selection
   const view = pinned && snapshot ? snapshot : state
   const data = useMemo(() => {
@@ -70,6 +65,23 @@ export function ChartSurface({
     [data?.bars, data?.coverage]
   )
   const coverage = useMemo(() => ({ candles, volume }), [candles, volume])
+  const tools = useChartInteractions(data, candles, !!pinned, run, setError)
+  const {
+    layout,
+    changeLayout,
+    scaleFallback,
+    tool,
+    setTool,
+    magnet,
+    setMagnet,
+    note,
+    setNote,
+    agents,
+    setAgents,
+    drawing,
+    hovered,
+    gestures
+  } = tools
   const send = useLatestHandler(run)
   const inspect = useCallback(() => setDataWindow(true), [])
   const edit = useLatestHandler((study: StudyInstance) => {
@@ -78,38 +90,16 @@ export function ChartSurface({
       setEditing({ study, layoutRevision: data.layoutRevision })
     }
   })
-  const select = useLatestHandler((index: number, extend: boolean) => {
-    if (!data?.bars.length) {
-      return
-    }
-    const { bars, tf, revision, layoutRevision } = data
-    const i = Math.min(Math.max(0, index), bars.length - 1)
-    if (!extend || anchor.current == null) {
-      anchor.current = extend ? (cursor ?? bars.length - 1) : i
-    }
-    const start = Math.min(anchor.current, bars.length - 1)
-    setCursor(i)
-    readout.hover(i)
-    if (pinned) {
-      return
-    }
-    run({
-      action: 'select',
-      from: bars[Math.min(i, start)].timestamp,
-      to: bars[Math.max(i, start)].timestamp,
-      revision,
-      layoutRevision,
-      tf
-    })
-  })
-  const cite = useLatestHandler((timestamp: number) => {
-    const index = data?.bars.findIndex((bar) => bar.timestamp === timestamp) ?? -1
-    if (index === -1) {
-      setError(t('investment.chart.selectAgain', 'The chart changed. Select the bars again.'))
-      return
-    }
-    select(index, false)
-  })
+  const { select, cite, key, clearCursor } = useChartSelection(
+    data,
+    !!pinned,
+    table,
+    readout,
+    run,
+    setError,
+    tools,
+    () => setPicker(true)
+  )
   if (!api) {
     return (
       <p className="p-4">
@@ -148,53 +138,32 @@ export function ChartSurface({
   }
   const { tf, bars, drawings, revision: dataRevision } = data
   const layoutRevision = data.layoutRevision
+  const zoom = layout.maximized
   const maximized =
     zoom &&
-    data.studies.some(
-      (s) =>
-        s.paneId === zoom && studyVisible(s, tf) && supportsStudy(s, coverage) && hasVisiblePlots(s)
-    )
+    (zoom === 'candle_pane' ||
+      (zoom !== layout.leftAxis &&
+        data.studies.some(
+          (s) =>
+            s.paneId === zoom &&
+            studyVisible(s, tf) &&
+            supportsStudy(s, coverage) &&
+            hasVisiblePlots(s)
+        )))
       ? zoom
       : undefined
   const selected = snapshot?.tf === tf ? snapshot : undefined
-  const line = preferLine || !coverage.candles
-  function key(e: KeyboardEvent) {
-    if (
-      !(e.target instanceof Node) ||
-      !e.currentTarget.contains(e.target) ||
-      e.target instanceof HTMLInputElement ||
-      e.target instanceof HTMLTextAreaElement ||
-      (e.target instanceof HTMLElement && e.target.isContentEditable) ||
-      e.ctrlKey ||
-      e.metaKey ||
-      e.altKey ||
-      e.defaultPrevented ||
-      e.nativeEvent.isComposing
-    ) {
-      return
-    }
-    if (e.key === '/' && !table && !pinned && bars.length) {
-      e.preventDefault()
-      e.stopPropagation()
-      setPicker(true)
-      return
-    }
-    if (e.key === 'Escape') {
-      setTool('pan')
-      return
-    }
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      e.preventDefault()
-      e.stopPropagation()
-      select((cursor ?? bars.length - 1) + (e.key === 'ArrowLeft' ? -1 : 1), e.shiftKey)
-    }
-  }
   return (
     <div
       className="flex min-h-0 flex-1 flex-col outline-none focus-visible:ring-1 focus-visible:ring-ring"
       tabIndex={0}
       aria-label={t('investment.chart.keys', 'Chart. Shift and arrow keys select bars.')}
       onKeyDown={key}
+      onKeyDownCapture={(e) => {
+        if (e.key === 'Backspace' || e.key === 'Delete') {
+          key(e)
+        }
+      }}
       onPointerDownCapture={(e) => {
         if (
           e.target instanceof Element &&
@@ -220,7 +189,9 @@ export function ChartSurface({
         data={data}
         coverage={coverage}
         pinned={!!pinned}
-        line={line}
+        series={layout.series}
+        scale={layout.scale}
+        setScale={(scale) => changeLayout({ scale })}
         table={table}
         agents={agents}
         setAgents={setAgents}
@@ -237,12 +208,12 @@ export function ChartSurface({
             setTable(!table)
           } else {
             setTable(false)
-            setPreferLine(view === 'line')
+            changeLayout({ series: view })
           }
         }}
         setTimeframe={(value) => {
-          setCursor(undefined)
-          anchor.current = undefined
+          setTool('pan')
+          clearCursor()
           readout.hover(-1)
           run({ action: 'timeframe', tf: value })
         }}
@@ -287,7 +258,22 @@ export function ChartSurface({
           {error}
         </p>
       )}
-      <Legend data={data} readout={readout} />
+      <div className="flex flex-wrap items-center">
+        {!table && layout.series === 'heikin' && (
+          <Badge variant="compactOutline" className="ml-3">
+            {t('investment.chart.synthetic', 'Heikin Ashi · Synthetic candles, raw OHLC')}
+          </Badge>
+        )}
+        <Legend data={data} readout={readout} />
+      </div>
+      {scaleFallback && !table && (
+        <p className="px-3 text-xs text-muted-foreground">
+          {t(
+            'investment.chart.linearFallback',
+            'Using a linear scale because the series includes zero or negative prices.'
+          )}
+        </p>
+      )}
       {!!bars.length && !table && !coverage.candles && (
         <p className="px-3 py-1 text-xs text-muted-foreground">
           {t(
@@ -313,7 +299,19 @@ export function ChartSurface({
       ) : (
         <div className="flex min-h-72 min-w-0 flex-1 flex-col has-[aside]:min-h-112 @3xl:flex-row @3xl:has-[aside]:min-h-72">
           <div className="flex min-h-56 min-w-0 flex-1">
-            {!pinned && <ChartTools tool={tool} setTool={setTool} run={send} />}
+            {!pinned && (
+              <ChartTools
+                tool={tool}
+                setTool={setTool}
+                run={send}
+                magnet={magnet}
+                setMagnet={setMagnet}
+                layoutRevision={layoutRevision}
+                canUndo={state.canUndo}
+                canRedo={state.canRedo}
+                canClear={data.drawings.some((d) => d.author === 'user')}
+              />
+            )}
             <Suspense
               fallback={
                 <div className="p-3">{t('investment.chart.loading', 'Loading chart…')}</div>
@@ -323,10 +321,13 @@ export function ChartSurface({
                 data={data}
                 coverage={coverage}
                 pinned={!!pinned}
-                maximized={maximized}
+                layout={layout}
+                gestures={gestures}
+                drawing={drawing}
+                hovered={hovered}
+                magnet={magnet}
                 onPanes={setPanes}
                 onValues={readout.receive}
-                line={line}
                 tool={tool}
                 note={note}
                 agents={agents}
@@ -335,11 +336,6 @@ export function ChartSurface({
                   if (i >= 0 || !dataWindow) {
                     readout.hover(i)
                   }
-                }}
-                run={run}
-                reset={() => {
-                  setTool('pan')
-                  setNote('')
                 }}
               >
                 <ChartStudyLegends
@@ -352,7 +348,8 @@ export function ChartSurface({
                   store={readout.store}
                   maximized={maximized}
                   pinned={!!pinned}
-                  maximize={setZoom}
+                  layout={layout}
+                  changeLayout={changeLayout}
                   onError={setError}
                   run={send}
                   edit={edit}

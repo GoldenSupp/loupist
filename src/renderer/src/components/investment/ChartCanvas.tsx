@@ -10,47 +10,53 @@ import {
 import { useTranslate } from '@/i18n/use-translate'
 import type { ChartCoverage, ChartView } from '../../../../shared/chart'
 import { supportsStudy } from '../../../../shared/chart-compute'
-import type { ChartCommand, Drawing } from '../../../../shared/rpc-contract/chart-params'
+import type { ChartBar, ChartLayout, Drawing } from '../../../../shared/rpc-contract/chart-params'
+import { ChartDrawingToolbar, AgentDetails } from './ChartDrawingToolbar'
+import { ChartSeriesClient } from './chart-series-client'
+import { chartMinHeight } from './chart-panes'
 import { mountChart } from './chart-engine'
 import { studyVisible, hasVisiblePlots } from './chart-studies'
 import { ChartStudyClient } from './chart-study-client'
 import {
   barChange,
-  type Anchor,
+  type Tool,
+  type Magnet,
+  type ChartGestures,
   type ChartViewportAdapter,
   type PaneBounds,
   type StudyValues
 } from './chart-viewport'
 
-export type Tool = 'pan' | 'select' | 'level' | 'ray' | 'zone' | 'trend' | 'text'
 export default function ChartCanvas({
   data,
-  line,
+  layout,
+  magnet,
+  drawing,
+  gestures,
+  hovered,
   tool,
   note,
   agents,
   range,
   hover,
-  run,
-  reset,
   pinned,
-  maximized,
   onPanes,
   onValues,
   coverage,
   children
 }: {
   data: ChartView
-  line: boolean
+  layout: ChartLayout
+  magnet: Magnet
+  drawing?: Drawing
+  hovered?: Drawing
+  gestures: ChartGestures
   tool: Tool
   note: string
   agents: boolean
   range?: [number, number]
   hover: (i: number) => void
-  run: (c: ChartCommand) => void
-  reset: () => void
   pinned: boolean
-  maximized?: string
   onPanes: (panes: Record<string, PaneBounds>) => void
   onValues: (values: StudyValues) => void
   coverage: ChartCoverage
@@ -61,9 +67,16 @@ export default function ChartCanvas({
   const mounted = useRef<{
     viewport: ChartViewportAdapter
     client: ChartStudyClient
+    series: ChartSeriesClient
     previous?: ChartView
   } | null>(null)
-  const [preview, setPreview] = useState<[Anchor, Anchor]>()
+  const [selection, setSelection] = useState<{
+    start: number
+    end: number
+    revision: number
+    layoutRevision: number
+  }>()
+  const [seriesFailed, setSeriesFailed] = useState(false)
   const [failed, setFailed] = useState(false)
   const { tf, studies } = data
   const available = useMemo(
@@ -77,7 +90,11 @@ export default function ChartCanvas({
       ),
     [available, tf, pinned, data.studyValues]
   )
-  const count = visible.filter((s) => s.paneId !== 'candle_pane').length
+  const select = useEffectEvent(gestures.select)
+  const hoverAgent = useEffectEvent(gestures.hoverAgent)
+  const commit = useEffectEvent(gestures.commit)
+  const reset = useEffectEvent(gestures.reset)
+  const resize = useEffectEvent(gestures.resize)
   const reportHover = useEffectEvent(hover)
   const reportPanes = useEffectEvent(onPanes)
   const reportValues = useEffectEvent(onValues)
@@ -86,7 +103,14 @@ export default function ChartCanvas({
     const viewport = mountChart(
       root.current!,
       (index) => reportHover(index),
-      (panes) => reportPanes(panes)
+      (panes) => reportPanes(panes),
+      {
+        select: (id) => select(id),
+        hoverAgent: (id) => hoverAgent(id),
+        commit: (command, rollback) => commit(command, rollback),
+        reset: () => reset(),
+        resize: (panes, rollback) => resize(panes, rollback)
+      }
     )
     const client = new ChartStudyClient(
       (rows, pending) => {
@@ -95,107 +119,146 @@ export default function ChartCanvas({
       },
       () => setFailed(true)
     )
-    mounted.current = { viewport, client }
+    const series = new ChartSeriesClient(() => setSeriesFailed(true))
+    mounted.current = { viewport, client, series }
     return () => {
       client.stop()
+      series.stop()
       viewport.destroy()
       mounted.current = null
     }
   }, [])
+  const preview =
+    tool === 'select' && data.layoutRevision === selection?.layoutRevision ? selection : undefined
+  const paint = useEffectEvent((frame: ChartView) => {
+    mounted.current?.viewport.paint({
+      data: frame,
+      agents,
+      tool,
+      note,
+      magnet,
+      pinned,
+      t,
+      range: preview ? [preview.start, preview.end] : range
+    })
+  })
+  useLayoutEffect(() => {
+    const frame = mounted.current?.previous
+    if (frame) {
+      paint(frame)
+    }
+  }, [agents, preview, tool, range, magnet, note, pinned, t])
+
   useLayoutEffect(() => {
     const current = mounted.current!
-    const change = barChange(current.previous, data)
-    current.viewport.update(data, change, line, visible, maximized)
-    current.client.update(data, change, available, pinned)
-    current.previous = data
-  }, [data, line, available, visible, maximized, pinned])
-  useLayoutEffect(() => {
-    const draft: Drawing | undefined =
-      preview && (tool === 'trend' || tool === 'zone')
-        ? { id: 'draft', kind: tool, author: 'user', points: preview, action: 'draw' }
-        : undefined
-    mounted.current?.viewport.paint({
-      data,
-      agents,
-      draft,
-      range: preview && tool === 'select' ? [preview[0].timestamp, preview[1].timestamp] : range
-    })
-  }, [data, agents, preview, tool, range])
+    const show = (bars: ChartBar[]) => {
+      const change = barChange(current.previous, data)
+      current.viewport.update(data, change, layout, visible, bars)
+      current.client.update(data, change, available, pinned)
+      current.previous = data
+      paint(data)
+    }
+    if (layout.series === 'heikin') {
+      current.series.update(data, (bars) => {
+        setSeriesFailed(false)
+        show(bars)
+      })
+    } else {
+      current.series.stop()
+      show(data.bars)
+    }
+  }, [data, layout, available, visible, pinned])
 
   function point(event: PointerEvent<HTMLDivElement>) {
     const rect = event.currentTarget.getBoundingClientRect()
-    return mounted.current?.viewport.point(
-      event.clientX - rect.left,
-      event.clientY - rect.top,
-      tool === 'select'
-    )
+    return mounted.current?.viewport.timestamp(event.clientX - rect.left, event.clientY - rect.top)
   }
 
   function finish(event: PointerEvent<HTMLDivElement>) {
     const end = point(event)
-    setPreview(undefined)
-    if (!end || !preview || tool === 'pan') {
+    setSelection(undefined)
+    if (end === undefined || !preview) {
       return
     }
-    const start = preview[0]
-    if (tool === 'select') {
-      run({
-        action: 'select',
-        tf,
-        revision: data.revision,
-        layoutRevision: data.layoutRevision,
-        from: Math.min(start.timestamp, end.timestamp),
-        to: Math.max(start.timestamp, end.timestamp)
-      })
-    } else {
-      run({
-        action: 'draw',
-        kind: tool,
-        points: tool === 'zone' || tool === 'trend' ? [start, end] : [start],
-        text: tool === 'text' ? note.trim() || t('investment.chart.note', 'Note') : undefined
-      })
-    }
-    reset()
+    gestures.commit({
+      action: 'select',
+      tf,
+      revision: preview.revision,
+      layoutRevision: preview.layoutRevision,
+      from: Math.min(preview.start, end),
+      to: Math.max(preview.start, end)
+    })
+    gestures.reset()
   }
+
   return (
     <div
       className="min-h-0 min-w-0 flex-1 overflow-y-auto scrollbar-sleek"
       onMouseLeave={() => hover(-1)}
     >
-      <div
-        className="relative h-full"
-        style={{ minHeight: maximized ? undefined : 180 + count * 102 }}
-      >
+      <div className="relative h-full" style={{ minHeight: chartMinHeight(visible, layout) }}>
         <div
           className="absolute inset-0"
           data-chart-canvas=""
-          data-chart-style={line ? 'line' : 'candles'}
+          data-chart-style={layout.series}
+          data-chart-scale={layout.scale}
           ref={root}
         />
-        {tool !== 'pan' && (
+        {tool === 'select' && (
           <div
             className="absolute inset-0 z-10 touch-none cursor-crosshair"
             onPointerDown={(event) => {
               const p = point(event)
-              if (!p || event.button !== 0) {
+              const frame = mounted.current?.previous
+              if (!frame || p === undefined || event.button !== 0 || !event.isPrimary) {
                 return
               }
               event.currentTarget.setPointerCapture(event.pointerId)
-              setPreview([p, p])
+              setSelection({
+                start: p,
+                end: p,
+                revision: frame.revision,
+                layoutRevision: frame.layoutRevision
+              })
             }}
             onPointerMove={(event) => {
               if (preview) {
                 const p = point(event)
-                if (p) {
-                  setPreview([preview[0], p])
+                if (p !== undefined) {
+                  setSelection({ ...preview, end: p })
                 }
               }
             }}
             onPointerUp={finish}
-            onPointerCancel={() => setPreview(undefined)}
+            onLostPointerCapture={() => setSelection(undefined)}
           />
         )}
         {children}
+        {hovered && (
+          <div className="pointer-events-none absolute top-2 right-16 z-30 rounded-md border bg-popover p-2 text-popover-foreground shadow-floating">
+            <AgentDetails drawing={hovered} />
+          </div>
+        )}
+        {drawing && !pinned && (
+          <ChartDrawingToolbar
+            key={drawing.id}
+            drawing={drawing}
+            run={gestures.commit}
+            layoutRevision={data.layoutRevision}
+            close={() => gestures.select()}
+          />
+        )}
+        {seriesFailed && layout.series === 'heikin' && (
+          <p
+            role="alert"
+            className="absolute inset-0 z-30 bg-background p-3 text-xs text-destructive"
+          >
+            {t(
+              'investment.chart.seriesFailed',
+              'Heikin Ashi is unavailable. Choose another chart type.'
+            )}
+          </p>
+        )}
         {failed && !pinned && (
           <p
             role="alert"

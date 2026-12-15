@@ -53,3 +53,22 @@ export function pricePrecision(bars: ChartBar[], start = 0, minimum = 2) {
   }
   return precision
 }
+
+export function drawingLabels(t: Translate) {
+  return {
+    trend: t('investment.chart.trend', 'Trendline'),
+    level: t('investment.chart.level', 'Horizontal level'),
+    ray: t('investment.chart.slopedRay', 'Ray'),
+    extended: t('investment.chart.extended', 'Extended line'),
+    vertical: t('investment.chart.vertical', 'Vertical line'),
+    channel: t('investment.chart.channel', 'Parallel channel'),
+    fib: t('investment.chart.fib', 'Fibonacci retracement'),
+    ruler: t('investment.chart.ruler', 'Price and bar range'),
+    zone: t('investment.chart.zone', 'Price zone'),
+    text: t('investment.chart.text', 'Text callout'),
+    buy: t('investment.chart.buyMarker', 'Buy'),
+    sell: t('investment.chart.sellMarker', 'Sell'),
+    earnings: t('investment.chart.earningsMarker', 'Earnings'),
+    news: t('investment.chart.newsMarker', 'News')
+  }
+}

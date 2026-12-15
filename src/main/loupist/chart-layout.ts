@@ -17,7 +17,11 @@ import {
   studySpec,
   type StudyInstance
 } from '../../shared/chart-compute'
-import type { ChartCommand } from '../../shared/rpc-contract/chart-params'
+import {
+  ChartLayoutSchema,
+  type ChartCommand,
+  type ChartLayout
+} from '../../shared/rpc-contract/chart-params'
 import { requireThat } from './contract'
 
 export type Actor = 'agent' | 'user'
@@ -35,10 +39,51 @@ type Edit = Extract<
 >
 type Templates = { templates: ChartTemplate[]; templateVersion: number }
 
+// Study order is authoritative. Template copies allocate new pane IDs at the same indices.
+function remapLayout(layout: ChartLayout, studies: StudyInstance[], source = studies): ChartLayout {
+  const ids = new Map([['candle_pane', 'candle_pane']])
+  for (const [i, study] of studies.entries()) {
+    ids.set(source[i].paneId, study.paneId)
+  }
+  const placements = new Map(layout.panes?.map((pane) => [pane.id, pane]))
+  const panes =
+    layout.panes &&
+    [...ids].flatMap(([from, id]) => {
+      const placement = placements.get(from)
+      return placement ? [{ ...placement, id }] : []
+    })
+  return {
+    ...layout,
+    panes,
+    maximized: layout.maximized && ids.get(layout.maximized),
+    leftAxis: layout.leftAxis && ids.get(layout.leftAxis)
+  }
+}
+
+export function paneLayout(input: ChartLayout, studies: StudyInstance[]): ChartLayout {
+  const layout = ChartLayoutSchema.parse(input)
+  const mapped = remapLayout(layout, studies)
+  requireThat(
+    mapped.panes?.length === layout.panes?.length &&
+      mapped.maximized === layout.maximized &&
+      mapped.leftAxis === layout.leftAxis &&
+      mapped.leftAxis !== 'candle_pane' &&
+      (!mapped.leftAxis || mapped.leftAxis !== mapped.maximized),
+    'Invalid pane'
+  )
+  return mapped
+}
+
 export function normalizeLayout<T extends ChartView>(view: T): T {
   const layoutRevision = view.layoutRevision ?? 0
   requireThat(Number.isSafeInteger(layoutRevision) && layoutRevision >= 0, 'Invalid chart layout')
-  return { ...view, layoutRevision, studies: normalizeStudies(view.studies) }
+  const studies = normalizeStudies(view.studies)
+  return {
+    ...view,
+    layoutRevision,
+    studies,
+    layout: view.layout && paneLayout(view.layout, studies)
+  }
 }
 
 export function checkLayout(state: ChartState, command: ChartCommand) {
@@ -124,6 +169,7 @@ export function editStudies(
           const coverage = chartCoverage(display.bars)
           const hasPane = (s: StudyInstance) =>
             s.paneId !== 'candle_pane' &&
+            s.paneId !== state.layout?.leftAxis &&
             studyVisible(s, display.tf) &&
             supportsStudy(s, coverage) &&
             hasVisiblePlots(s)
@@ -147,25 +193,33 @@ export function editStudies(
       )
       const template = saved.find((t) => t.name === c.name)
       requireThat(template, 'Unknown template')
-      return {
-        ...state,
-        studies: template.studies.map((s) => {
-          const { params, styles, timeframes, visible, label } = s
-          const owner = author === 'user' && s.author === 'agent' ? 'agent' : author
-          const study = createStudy(s.origin.type, randomUUID(), owner, {
-            params,
-            styles,
-            timeframes,
-            visible,
-            label
-          })
-          return { ...study, adoptedByUser: author === 'user' }
+      const applied = template.studies.map((s) => {
+        const { params, styles, timeframes, visible, label } = s
+        const owner = author === 'user' && s.author === 'agent' ? 'agent' : author
+        const study = createStudy(s.origin.type, randomUUID(), owner, {
+          params,
+          styles,
+          timeframes,
+          visible,
+          label
         })
+        return { ...study, adoptedByUser: author === 'user' }
+      })
+      if (author === 'user' && template.layout) {
+        const layout = remapLayout(template.layout, applied, template.studies)
+        return { ...state, studies: applied, layout }
       }
+      // Study-only replacements retain user placements, matching repeated studies in order.
+      const source = applied.map((s) => {
+        const index = studies.findIndex((old) => old.origin.type === s.origin.type)
+        return index === -1 ? s : studies.splice(index, 1)[0]
+      })
+      const layout = state.layout && remapLayout(state.layout, applied, source)
+      return { ...state, studies: applied, layout }
     }
   }
   requireThat(studies.length <= 24, 'Study limit reached')
-  return { ...state, studies }
+  return { ...state, studies, layout: state.layout && remapLayout(state.layout, studies) }
 }
 
 const family = 'chart_templates' satisfies Family
@@ -179,12 +233,13 @@ export function readTemplates(db: Database, scope: string): Templates {
   requireThat(row.body instanceof Uint8Array, 'Invalid chart layout')
   const data: ChartTemplate[] = JSON.parse(Buffer.from(row.body).toString())
   requireThat(Array.isArray(data) && data.length <= 32, 'Invalid chart layout')
-  const templates = data.map(({ name, author, studies }) => {
+  const templates = data.map(({ name, author, studies, layout }) => {
     requireThat(
       typeof name === 'string' && name.length <= 64 && (author === 'agent' || author === 'user'),
       'Invalid chart layout'
     )
-    return { name, author, studies: normalizeStudies(studies) }
+    const normalized = normalizeStudies(studies)
+    return { name, author, studies: normalized, layout: layout && paneLayout(layout, normalized) }
   })
   return { templates, templateVersion: Number(row.version) }
 }
@@ -206,7 +261,8 @@ export function writeTemplates(
     templates.push({
       name: c.name,
       author,
-      studies: c.legacyStudies ? normalizeStudies(c.legacyStudies) : state.studies
+      studies: c.legacyStudies ? normalizeStudies(c.legacyStudies) : state.studies,
+      layout: c.legacyStudies ? undefined : (state.layout ?? {})
     })
   } else {
     requireThat(index !== -1, 'Unknown template')

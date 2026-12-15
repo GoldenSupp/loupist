@@ -1,20 +1,19 @@
 import { z } from 'zod'
-import { builtinStudies, plotStyles, studyColors } from '../chart-compute/model'
+import { builtinStudies, plotStyles } from '../chart-compute/model'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import {
+  ChartLayoutSchema,
+  chartColor,
+  drawingFields,
+  shapes,
+  validDrawingSteps
+} from './chart-view-params'
 
 export const intervals = ['1m', '5m', '15m', '1H', '4H', '1D', '1W', '1M'] as const
 export const studies = ['MA', 'EMA', 'BOLL', 'VOL', 'MACD', 'RSI', 'KDJ'] as const
-export const shapes = [
-  'level',
-  'ray',
-  'trend',
-  'zone',
-  'text',
-  'buy',
-  'sell',
-  'earnings',
-  'news'
-] as const
+export { ChartLayoutSchema, shapes, validDrawingSteps }
+export { drawingSteps } from './chart-view-params'
+
 export const maxBars = 10000
 export const ChartBarSchema = lazyZodSchema(() =>
   z
@@ -41,10 +40,9 @@ export const StudyPatchSchema = lazyZodSchema(() => {
     .min(1)
     .max(64)
     .regex(/^[^\p{Cc}]+$/u)
-  const color = z.union([z.enum(studyColors), z.string().regex(/^#[a-f0-9]{6}$/i)])
   const style = z.strictObject({
-    color: color.optional(),
-    downColor: color.optional(),
+    color: chartColor.optional(),
+    downColor: chartColor.optional(),
     lineWidth: z.int().min(1).max(4).optional(),
     lineStyle: z.enum(['solid', 'dashed', 'dotted']).optional(),
     plotStyle: z.enum(plotStyles).optional(),
@@ -67,7 +65,7 @@ export const StudyPatchSchema = lazyZodSchema(() => {
 export const ChartParams = lazyZodSchema(() => {
   const stamp = z.int().nonnegative().max(8640000000000000)
   const label = z.string().trim().min(1).max(120)
-  const point = z.strictObject({ timestamp: stamp, value: z.number() })
+  const { points, ...appearance } = drawingFields(stamp)
   const interval = z.enum(intervals)
   const layoutRevision = z.int().nonnegative()
   const name = z
@@ -118,6 +116,7 @@ export const ChartParams = lazyZodSchema(() => {
         tf: interval
       }),
       z.strictObject({ action: z.literal('timeframe'), tf: interval }),
+      z.strictObject({ action: z.literal('layout'), layout: ChartLayoutSchema, layoutRevision }),
       z.strictObject({ action: z.literal('study-catalog') }),
       z.strictObject({ action: z.literal('study-list'), revision: z.uuid().optional() }),
       z.strictObject({
@@ -171,15 +170,33 @@ export const ChartParams = lazyZodSchema(() => {
         .strictObject({
           action: z.literal('draw'),
           kind: z.enum(shapes),
-          points: z.array(point).min(1).max(2),
+          points,
           text: label.optional(),
-          event: event.optional()
+          event: event.optional(),
+          ...appearance,
+          layoutRevision: layoutRevision.optional()
         })
-        .refine(
-          (d) => d.points.length === (d.kind === 'zone' || d.kind === 'trend' ? 2 : 1),
-          'Incorrect anchor count'
-        ),
-      z.strictObject({ action: z.enum(['undo', 'clear', 'restart-replay']) }),
+        .refine((d) => validDrawingSteps(d.kind, d.points.length), 'Incorrect anchor count')
+        .refine((d) => !d.levels || d.kind === 'fib', 'Only Fibonacci drawings have levels'),
+      z.strictObject({
+        action: z.literal('draw-update'),
+        id: label,
+        patch: z
+          .strictObject({
+            points: points.optional(),
+            text: z.string().trim().max(120).optional(),
+            ...appearance
+          })
+          .refine((entry) => Object.values(entry).some((v) => v !== undefined), 'Empty edit'),
+        layoutRevision
+      }),
+      z.strictObject({ action: z.literal('draw-delete'), id: label, layoutRevision }),
+      z.strictObject({ action: z.literal('draw-dismiss'), id: label, layoutRevision }),
+      z.strictObject({
+        action: z.enum(['undo', 'redo', 'clear']),
+        layoutRevision: layoutRevision.optional()
+      }),
+      z.strictObject({ action: z.literal('restart-replay') }),
       z.strictObject({
         action: z.literal('load'),
         tf: interval,
@@ -199,10 +216,12 @@ export const ChartParams = lazyZodSchema(() => {
 })
 export type ChartRequest = z.infer<typeof ChartParams>
 export type ChartCommand = ChartRequest['command']
+export type ChartLayout = z.infer<typeof ChartLayoutSchema>
+export type DrawingPatch = Extract<ChartCommand, { action: 'draw-update' }>['patch']
 export type ChartBar = z.infer<typeof ChartBarSchema>
 export type Timeframe = (typeof intervals)[number]
 export type Study = (typeof studies)[number]
-export type Drawing = Extract<ChartCommand, { action: 'draw' }> & {
+export type Drawing = Omit<Extract<ChartCommand, { action: 'draw' }>, 'layoutRevision'> & {
   author: 'agent' | 'user'
   id: string
 }

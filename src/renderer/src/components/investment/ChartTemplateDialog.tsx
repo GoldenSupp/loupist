@@ -102,13 +102,18 @@ export function ChartTemplateDialog({
                       'Move the old preset into this workspace as a named template.'
                     )
                   : t(
-                      'investment.study.saveHint',
-                      'Save these indicators, their order and settings for charts in this workspace.'
+                      'investment.chart.saveLayoutHint',
+                      'Save the indicators, pane layout, chart type and price scale for charts in this workspace.'
                     )
-                : t(
-                    'investment.study.applyHint',
-                    'Replace the current indicators with this set. Prices, drawings and citations stay unchanged.'
-                  )}
+                : edit.item.layout
+                  ? t(
+                      'investment.chart.applyLayoutHint',
+                      'Replace the indicators, pane layout, chart type and price scale. Prices, drawings and citations stay unchanged.'
+                    )
+                  : t(
+                      'investment.study.applyHint',
+                      'Replace the current indicators with this set. Prices, drawings and citations stay unchanged.'
+                    )}
           </DialogDescription>
         </DialogHeader>
         <form

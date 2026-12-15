@@ -1,12 +1,13 @@
 import { init, dispose, type KLineData, type PeriodType } from 'klinecharts'
-import type { ChartBar, Timeframe } from '../../../../shared/rpc-contract/chart-params'
+import type { ChartBar, ChartLayout, Timeframe } from '../../../../shared/rpc-contract/chart-params'
 import type { StudyInstance } from '../../../../shared/chart-compute/model'
 import { studyLead } from '../../../../shared/chart-compute/ta-kernel'
 import { pricePrecision } from './chart-labels'
 import { chartMarks } from './chart-marks'
 import { studyPlots } from './chart-study-plots'
 import { style } from './chart-theme'
-import type { ChartViewportAdapter, PaneBounds } from './chart-viewport'
+import { chartPanes } from './chart-panes'
+import type { ChartGestures, ChartViewportAdapter, PaneBounds } from './chart-viewport'
 
 const periods: Record<Timeframe, PeriodType> = {
   '1m': 'minute',
@@ -32,12 +33,11 @@ function candle(bar: ChartBar): KLineData {
   }
 }
 
-const pricePane = 'candle_pane'
-
 export function mountChart(
   node: HTMLElement,
   hover: (index: number) => void,
-  onPanes: (panes: Record<string, PaneBounds>) => void
+  onPanes: (panes: Record<string, PaneBounds>) => void,
+  gestures: ChartGestures
 ): ChartViewportAdapter {
   const chart = init(node, {
     timezone: 'UTC',
@@ -49,14 +49,14 @@ export function mountChart(
     throw new Error('Chart unavailable')
   }
   const plots = studyPlots(chart, node)
-  const marks = chartMarks(chart, node)
+  const panes = chartPanes(chart, node, onPanes, gestures.resize)
+  const marks = chartMarks(chart, node, gestures, panes.axisId)
   let tf: Timeframe | undefined
   let line: boolean | undefined
   let projection = 0
   let bars: ChartBar[] = []
   let studies: StudyInstance[] = []
-  let panes = [pricePane]
-  let maximized: string | undefined
+  let layout: ChartLayout = {}
   let fittedSpace = chart.getBarSpace().bar
   let push: ((bar: KLineData) => void) | undefined
   chart.setDataLoader({
@@ -82,40 +82,6 @@ export function mountChart(
     chart.setOffsetRightDistance(Math.max(line ? 16 : 52, projection ? space : 0))
   }
 
-  let frame = 0
-  let paneKey = ''
-  const measure = () => {
-    if (frame) {
-      return
-    }
-    frame = requestAnimationFrame(() => {
-      frame = 0
-      const bounds: Record<string, PaneBounds> = {}
-      for (const id of panes) {
-        const size = chart.getSize(id, 'main')
-        if (!size?.height || !size.width) {
-          continue
-        }
-        const { left, top, width, height } = size
-        bounds[id] = { left, top, width, height }
-      }
-      const key = JSON.stringify(bounds)
-      if (key !== paneKey) {
-        paneKey = key
-        onPanes(bounds)
-      }
-    })
-  }
-  const heights = new Map<string, number>()
-  chart.subscribeAction('onPaneDrag', () => {
-    for (const id of panes.slice(1)) {
-      const size = chart.getSize(id)
-      if (size?.height) {
-        heights.set(id, size.height)
-      }
-    }
-    measure()
-  })
   let crosshairX: number | undefined
   const clearCrosshair = () => {
     crosshairX = undefined
@@ -142,47 +108,48 @@ export function mountChart(
       if (atTail) {
         fitTail()
       }
-      measure()
+      panes.measure()
     }
   })
   resize.observe(node)
-  const axis = new ResizeObserver(measure)
-  const pane = chart.getDom(pricePane, 'main')
-  if (pane) {
-    axis.observe(pane)
-  }
-
   const theme = new MutationObserver(() => {
-    style(chart, node, !!line)
+    style(chart, node, layout.series ?? 'candles')
     marks.refreshTheme()
-    plots.update(studies, true)
+    plots.update(studies, true, layout.leftAxis)
   })
   theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style'] })
 
   return {
-    update(data, change, nextLine, nextStudies, full) {
+    update(data, change, nextLayout, nextStudies, display) {
+      const series = nextLayout.series ?? 'candles'
+      const nextLine = series === 'area'
+      const switching = layout.series !== series
+      if (switching && (layout.series === 'heikin' || series === 'heikin')) {
+        change = 'reset'
+      }
+      layout = nextLayout
       const old = chart.getVisibleRange()
       const atTail = old.to >= bars.length
       const right = !atTail ? bars[old.to - 1]?.timestamp : undefined
       const format = line !== nextLine
       const timeframe = tf !== data.tf
-      const countChanged = bars.length !== data.bars.length
-      bars = data.bars
+      const countChanged = bars.length !== display.length
+      bars = display
       if (timeframe || format) {
         clearCrosshair()
       }
-      if (format) {
+      if (format || switching) {
         line = nextLine
         chart.setLayoutOptions({ barSpaceLimit: { max: line ? 1024 : 50 } })
-        style(chart, node, line)
+        style(chart, node, series)
       }
       const symbol = chart.getSymbol()
       const precision =
         typeof change === 'number'
-          ? pricePrecision(bars, change, symbol?.pricePrecision)
+          ? pricePrecision(data.bars, change, symbol?.pricePrecision)
           : change === 'same' && symbol
             ? symbol.pricePrecision
-            : pricePrecision(bars)
+            : pricePrecision(data.bars)
       const symbolChanged =
         symbol?.ticker !== data.objectRef.id || symbol.pricePrecision !== precision
       if (symbolChanged) {
@@ -215,87 +182,41 @@ export function mountChart(
       }
 
       studies = nextStudies
-      plots.update(studies, symbolChanged)
-      const nextPanes = [
-        pricePane,
-        ...studies.filter((s) => s.paneId !== pricePane).map((s) => s.paneId)
-      ]
-      const nextMax = full && nextPanes.includes(full) ? full : undefined
-      if (
-        nextMax !== maximized ||
-        panes.length !== nextPanes.length ||
-        panes.some((id, i) => nextPanes[i] !== id)
-      ) {
-        for (const id of heights.keys()) {
-          if (!data.studies.some((s) => s.paneId === id)) {
-            heights.delete(id)
-          }
-        }
-        for (const [order, id] of nextPanes.entries()) {
-          const options = chart.getPaneOptions(id)
-          if (!options || Array.isArray(options)) {
-            continue
-          }
-          const state = id === nextMax ? 'maximize' : 'normal'
-          if (options.state !== state || options.order !== order) {
-            chart.setPaneOptions({
-              id,
-              order,
-              state,
-              ...(!panes.includes(id) && heights.has(id) ? { height: heights.get(id) } : {})
-            })
-          }
-        }
-        maximized = nextMax
-        panes = nextPanes
-        measure()
-      }
+      plots.update(studies, symbolChanged, layout.leftAxis, data.bars)
+      panes.update(studies, layout)
     },
     setValues: plots.setValues,
     paint: marks.paint,
-    point(x, y, range) {
-      const id = range
-        ? panes.find((id) => {
-            const size = chart.getSize(id, 'main')
-            return size && y >= size.top && y < size.top + size.height
-          })
-        : pricePane
-      if (!id) {
-        return
+    timestamp(x, y) {
+      for (const paneId of panes.ids()) {
+        const pane = chart.getSize(paneId, 'main')
+        if (
+          !pane ||
+          x < pane.left ||
+          x >= pane.left + pane.width ||
+          y < pane.top ||
+          y >= pane.top + pane.height
+        ) {
+          continue
+        }
+        const points = chart.convertFromPixel([{ x: x - pane.left }], {
+          paneId,
+          yAxisId: panes.axisId(paneId),
+          absolute: true
+        })
+        const index = (Array.isArray(points) ? points[0] : points)?.dataIndex
+        if (index != null) {
+          return bars[Math.max(0, Math.min(bars.length - 1, index))]?.timestamp
+        }
       }
-      const pane = chart.getSize(id, 'main')
-      if (
-        !pane ||
-        x < pane.left ||
-        x >= pane.left + pane.width ||
-        y < pane.top ||
-        y >= pane.top + pane.height
-      ) {
-        return
-      }
-      const points = chart.convertFromPixel([{ x: x - pane.left, y }], {
-        paneId: id,
-        absolute: true
-      })
-      const p = Array.isArray(points) ? points[0] : points
-      if (p?.dataIndex === undefined || p.value === undefined || !Number.isFinite(p.value)) {
-        return
-      }
-      const bar = bars[Math.max(0, Math.min(bars.length - 1, p.dataIndex))]
-      if (!bar) {
-        return
-      }
-      return {
-        timestamp: bar.timestamp,
-        value: Number(p.value.toFixed(Math.max(6, chart.getSymbol()?.pricePrecision ?? 0)))
-      }
+      return undefined
     },
     destroy() {
       theme.disconnect()
       resize.disconnect()
-      axis.disconnect()
+      panes.destroy()
+      marks.destroy()
       node.removeEventListener('mouseleave', clearCrosshair)
-      cancelAnimationFrame(frame)
       dispose(chart)
     }
   }

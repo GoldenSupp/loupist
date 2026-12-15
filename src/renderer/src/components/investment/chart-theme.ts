@@ -1,3 +1,4 @@
+import type { SeriesMode } from './chart-series'
 import type { Chart } from 'klinecharts'
 export function colors(node: HTMLElement) {
   const css = getComputedStyle(node)
@@ -13,7 +14,15 @@ export function colors(node: HTMLElement) {
     amber: token('status-warning')
   }
 }
-export function style(chart: Chart, node: HTMLElement, line: boolean) {
+export function style(chart: Chart, node: HTMLElement, series: SeriesMode) {
+  const line = series === 'area'
+  const type = {
+    candles: 'candle_solid',
+    hollow: 'candle_up_stroke',
+    ohlc: 'ohlc',
+    area: 'area',
+    heikin: 'candle_solid'
+  } as const
   const { up, down, ink, muted, grid, bg, blue } = colors(node)
   const direction = { upColor: up, downColor: down, noChangeColor: muted }
   const axis = {
@@ -26,18 +35,6 @@ export function style(chart: Chart, node: HTMLElement, line: boolean) {
     line: { color: muted },
     text: { ...priceLabel, backgroundColor: ink, borderColor: ink }
   }
-  chart.overrideYAxis({
-    paneId: 'candle_pane',
-    createTicks: ({ defaultTicks }) => {
-      // The chart rounds axis labels to the symbol precision, even between adjacent prices.
-      const repeated = defaultTicks.some(
-        (tick, i) => i > 0 && tick.text === defaultTicks[i - 1].text
-      )
-      return repeated
-        ? defaultTicks.map((tick) => ({ ...tick, text: String(tick.value) }))
-        : defaultTicks
-    }
-  })
   chart.overrideXAxis({
     createTicks: ({ defaultTicks, bounding }) =>
       defaultTicks.filter(({ coord, text }) => {
@@ -55,7 +52,7 @@ export function style(chart: Chart, node: HTMLElement, line: boolean) {
     separator: { color: grid, activeBackgroundColor: grid },
     crosshair: { horizontal: cross, vertical: cross },
     candle: {
-      type: line ? 'area' : 'candle_solid',
+      type: type[series],
       area: {
         value: 'close',
         smooth: false,

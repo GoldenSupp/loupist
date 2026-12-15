@@ -4,6 +4,7 @@ import {
   intervals,
   type ChartBar,
   type ChartEvent,
+  type ChartLayout,
   type Drawing,
   type Timeframe
 } from './rpc-contract/chart-params'
@@ -28,6 +29,7 @@ export type ChartView = {
   bars: ChartBar[]
   previousClose?: number
   layoutRevision: number
+  layout?: ChartLayout
   studies: StudyInstance[]
   studyValues?: Record<string, PlotRow[]>
   coverage?: ChartCoverage
@@ -41,8 +43,15 @@ export type CitationSnapshot = ChartView & {
   to: number
   historyStart?: number
 }
-export type ChartTemplate = { name: string; author: 'user' | 'agent'; studies: StudyInstance[] }
+export type ChartTemplate = {
+  name: string
+  author: 'user' | 'agent'
+  studies: StudyInstance[]
+  layout?: ChartLayout
+}
 export type ChartState = ChartView & {
+  canUndo?: boolean
+  canRedo?: boolean
   feed?: Feed
   selection?: CitationSnapshot
   templates?: ChartTemplate[]

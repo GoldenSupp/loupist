@@ -1,6 +1,7 @@
-import { memo, useMemo, useRef, useState } from 'react'
-import { useStore } from 'zustand'
+import { memo, useRef, useState } from 'react'
 import {
+  ChevronsDownUp,
+  ChevronsUpDown,
   ChevronDown,
   ChevronUp,
   CopyPlus,
@@ -15,7 +16,7 @@ import {
   SlidersHorizontal,
   X
 } from 'lucide-react'
-import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { useTranslate } from '@/i18n/use-translate'
 import type { ChartCoverage, ChartView } from '../../../../shared/chart'
 import {
   activePlots,
@@ -23,7 +24,7 @@ import {
   visibleValuePlots,
   type StudyInstance
 } from '../../../../shared/chart-compute'
-import type { ChartCommand } from '../../../../shared/rpc-contract/chart-params'
+import type { ChartCommand, ChartLayout } from '../../../../shared/rpc-contract/chart-params'
 import { Button } from '../ui/button'
 import {
   DropdownMenu,
@@ -32,7 +33,8 @@ import {
   DropdownMenuTrigger
 } from '../ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip'
-import { AgentBadge, StudyAction } from './ChartStudyActions'
+import { AgentBadge, PaneActions, StudyAction } from './ChartStudyActions'
+import { PlotValues } from './ChartPlotValues'
 import {
   defaultSettings,
   studySettings,
@@ -42,39 +44,7 @@ import {
   type ChartReadout,
   type RunChart
 } from './chart-studies'
-import { plotColor, studyColor, type PaneBounds } from './chart-viewport'
-
-function PlotValues({ study, store }: { study: StudyInstance; store: ChartReadout['store'] }) {
-  const locale = useIntlLocale()
-  const format = useMemo(
-    () => new Intl.NumberFormat(locale, { maximumSignificantDigits: 6 }),
-    [locale]
-  )
-  const { index, rows, bars } = useStore(store)
-  const at = bars?.[index] ? index : (bars?.length ?? 0) - 1
-  const row = rows[study.id]?.[at]
-  if (!row) {
-    return <span className="text-muted-foreground">…</span>
-  }
-  return (
-    <span className="flex min-w-0 gap-2 overflow-hidden font-mono tabular-nums">
-      {visibleValuePlots(study).map((plot) => {
-        const style = plotStyle(study, plot)
-        const value = row[plot.key]
-        const color = plotColor(plot, style, row, bars?.[at])
-        return (
-          <span
-            key={plot.key}
-            className="shrink-0"
-            style={{ color: `color-mix(in srgb, ${color} 76%, var(--foreground))` }}
-          >
-            {value == null ? '—' : format.format(value)}
-          </span>
-        )
-      })}
-    </span>
-  )
-}
+import { studyColor, type PaneBounds } from './chart-viewport'
 
 export const ChartStudyLegends = memo(function ChartStudyLegends({
   tf,
@@ -86,7 +56,8 @@ export const ChartStudyLegends = memo(function ChartStudyLegends({
   store,
   maximized,
   pinned,
-  maximize,
+  layout,
+  changeLayout,
   run,
   onError,
   edit,
@@ -99,7 +70,8 @@ export const ChartStudyLegends = memo(function ChartStudyLegends({
   store: ChartReadout['store']
   maximized?: string
   pinned: boolean
-  maximize: (paneId?: string) => void
+  layout: ChartLayout
+  changeLayout: (patch: ChartLayout) => void
   run: RunChart
   onError: (message: string) => void
   edit: (study: StudyInstance) => void
@@ -110,7 +82,10 @@ export const ChartStudyLegends = memo(function ChartStudyLegends({
   const [busy, setBusy] = useState(false)
   const menuBar = useRef<number | undefined>(undefined)
   const subPanes = studies.filter((s) => s.paneId !== 'candle_pane' && !!panes[s.paneId])
-  const overlay = studies.filter((s) => s.paneId === 'candle_pane' || !panes[s.paneId])
+  const overlay = studies.filter(
+    (s) =>
+      s.paneId === 'candle_pane' || s.paneId === layout.leftAxis || (!maximized && !panes[s.paneId])
+  )
   const more = t('investment.study.more', 'More actions')
   function apply(command: ChartCommand) {
     if (busy) {
@@ -129,6 +104,7 @@ export const ChartStudyLegends = memo(function ChartStudyLegends({
   function row(study: StudyInstance) {
     const { id, origin } = study
     const name = studySummary(study)
+    const left = study.paneId === layout.leftAxis
     const primary = activePlots(study).find((p) => p.kind === 'plot')
     const [first] = visibleValuePlots(study)
     const shown = studyVisible(study, tf) && !!first
@@ -160,6 +136,11 @@ export const ChartStudyLegends = memo(function ChartStudyLegends({
         >
           {name}
         </span>
+        {(left || (study.paneId === 'candle_pane' && study.params.source === 'volume')) && (
+          <span className="text-muted-foreground">
+            {t('investment.chart.leftAxis', 'Left axis')}
+          </span>
+        )}
         {study.author === 'agent' && <AgentBadge />}
         {status ? (
           <span className="truncate text-muted-foreground">{status}</span>
@@ -244,6 +225,14 @@ export const ChartStudyLegends = memo(function ChartStudyLegends({
                   <CopyPlus />
                   {t('investment.study.duplicate', 'Duplicate')}
                 </DropdownMenuItem>
+                {study.paneId !== 'candle_pane' && (
+                  <PaneActions
+                    id={study.paneId}
+                    layout={layout}
+                    changeLayout={changeLayout}
+                    canResize={!maximized && !!panes[study.paneId]}
+                  />
+                )}
                 <DropdownMenuItem onSelect={inspect}>
                   <PanelRight />
                   {t('investment.study.data', 'Data window')}
@@ -301,6 +290,14 @@ export const ChartStudyLegends = memo(function ChartStudyLegends({
         const move = (direction: 'up' | 'down') =>
           apply({ action: 'study-move', id: study.id, direction, layoutRevision })
         const large = maximized === paneId
+        const entry = layout.panes?.find((p) => p.id === paneId)
+        const collapse = () =>
+          changeLayout({
+            panes: [
+              ...(layout.panes ?? []).filter((p) => p.id !== paneId),
+              { ...entry, id: paneId, collapsed: !entry?.collapsed }
+            ]
+          })
         return (
           <div
             key={paneId}
@@ -311,9 +308,9 @@ export const ChartStudyLegends = memo(function ChartStudyLegends({
             <div className="pointer-events-auto max-h-full min-w-0 overflow-x-hidden overflow-y-auto scrollbar-sleek">
               {price ? overlay.map(row) : row(study)}
             </div>
-            {!price && (
+            {(!price || large || subPanes.length > 0) && (
               <div className="pointer-events-auto flex shrink-0 items-center rounded-md bg-background/80">
-                {!pinned && !large && (
+                {!price && !pinned && !large && (
                   <>
                     <StudyAction
                       label={t('investment.study.up', 'Move pane up')}
@@ -331,17 +328,33 @@ export const ChartStudyLegends = memo(function ChartStudyLegends({
                     </StudyAction>
                   </>
                 )}
+                {!price && !large && (
+                  <StudyAction
+                    label={
+                      entry?.collapsed
+                        ? t('investment.chart.expand', 'Expand pane')
+                        : t('investment.chart.collapse', 'Collapse pane')
+                    }
+                    onClick={collapse}
+                  >
+                    {entry?.collapsed ? (
+                      <ChevronsUpDown className="size-3.5" />
+                    ) : (
+                      <ChevronsDownUp className="size-3.5" />
+                    )}
+                  </StudyAction>
+                )}
                 <StudyAction
                   label={
                     large
                       ? t('investment.study.restore', 'Restore panes')
                       : t('investment.study.maximize', 'Maximize pane')
                   }
-                  onClick={() => maximize(large ? undefined : paneId)}
+                  onClick={() => changeLayout({ maximized: large ? undefined : paneId })}
                 >
                   {large ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
                 </StudyAction>
-                {!pinned && (
+                {!price && !pinned && (
                   <StudyAction
                     label={t('investment.study.closePane', 'Close pane')}
                     disabled={busy}

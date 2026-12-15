@@ -1,6 +1,7 @@
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import type { ChartView } from '../../../../shared/chart'
-import type { Tool } from './ChartCanvas'
+import type { Tool } from './chart-viewport'
+import { drawingSteps } from '../../../../shared/rpc-contract/chart-params'
 import { chartBarCount } from './chart-labels'
 
 export function chartStatusLabel(t: Translate, rawStatus: string): string {
@@ -49,12 +50,19 @@ export function ChartStatusFooter({
         {tool !== 'pan'
           ? tool === 'select'
             ? t('investment.chart.selectHint', 'Drag across bars or use Shift + arrows')
-            : tool === 'trend' || tool === 'zone'
-              ? t('investment.chart.twoPrices', 'Drag between two prices')
-              : t('investment.chart.place', 'Click to place')
+            : drawingSteps(tool) === 3
+              ? t('investment.chart.threeSteps', 'Click two prices, then place the parallel line')
+              : drawingSteps(tool) === 2
+                ? t('investment.chart.twoSteps', 'Click two points on the price chart')
+                : t('investment.chart.priceStep', 'Click the price chart to place')
           : snapshot
             ? `${chartBarCount(t, barsCount)} · ${t('investment.version', 'v{{number}}', { number: revision })}`
-            : [...events, ...drawings.flatMap((d) => (agents && d.event ? [d.event] : []))]
+            : [
+                ...events,
+                ...drawings.flatMap((d) =>
+                  (agents || d.author === 'user') && d.event ? [d.event] : []
+                )
+              ]
                 .map((e) => (e.eventDate ? `${e.text} (${e.eventDate})` : e.text))
                 .join(' · ') || chartBarCount(t, barsCount)}
       </span>

@@ -1,9 +1,22 @@
 import { registerIndicator, type Chart } from 'klinecharts'
 import { activePlots, plotStyle, type StudyInstance } from '../../../../shared/chart-compute'
+import type { ChartBar } from '../../../../shared/rpc-contract/chart-params'
+import { pricePane } from './chart-panes'
 import { drawStudy, type Layer, type Trace } from './chart-plot-drawing'
 import type { StudyValues, ViewportRow } from './chart-viewport'
 
 const name = 'loupist_study'
+const volumeAxis = 'loupist_volume'
+
+function leftScale(study: StudyInstance, leftAxis?: string) {
+  if (study.paneId === pricePane) {
+    return study.params.source === 'volume' ? volumeAxis : undefined
+  }
+  if (study.paneId !== leftAxis) {
+    return
+  }
+  return study.origin.type === 'VOL' ? volumeAxis : 'loupist_left'
+}
 
 registerIndicator<ViewportRow, number, () => Layer>({
   name,
@@ -15,7 +28,12 @@ registerIndicator<ViewportRow, number, () => Layer>({
   draw: drawStudy
 })
 
-function createLayer(node: HTMLElement, study: StudyInstance, rows: Layer['rows']): Layer {
+function createLayer(
+  node: HTMLElement,
+  study: StudyInstance,
+  rows: Layer['rows'],
+  bar: Layer['bar']
+): Layer {
   const css = getComputedStyle(node)
   const resolve = (token: string) =>
     token.startsWith('#') ? token : css.getPropertyValue(`--${token}`).trim()
@@ -36,17 +54,27 @@ function createLayer(node: HTMLElement, study: StudyInstance, rows: Layer['rows'
       down: resolve(style.downColor ?? style.color)
     })
   }
-  return { rows, traces, levels }
+  return { rows, bar, traces, levels }
 }
 
 export function studyPlots(chart: Chart, node: HTMLElement) {
-  const attached = new Map<string, { paneId: string; key: string }>()
+  const attached = new Map<
+    string,
+    { paneId: string; yAxisId?: string; key: string; bounds: number[] }
+  >()
   let values: StudyValues = {}
+  let rawBars: ChartBar[] = []
   let version = 0
 
-  function install(study: StudyInstance, existing: boolean) {
-    const { id, paneId } = study
-    const layer = createLayer(node, study, () => values[id] ?? [])
+  function install(study: StudyInstance, existing: boolean, yAxisId?: string) {
+    const { id } = study
+    const paneId = yAxisId ? pricePane : study.paneId
+    const layer = createLayer(
+      node,
+      study,
+      () => values[id] ?? [],
+      (i) => rawBars[i]
+    )
     const keys = new Set<string>()
     const bounds: number[] = []
     for (const { plot, style } of layer.traces) {
@@ -65,28 +93,50 @@ export function studyPlots(chart: Chart, node: HTMLElement) {
         bounds.push(0)
       }
     }
-    const volume = study.origin.type === 'VOL' || study.origin.type === 'OBV'
+    const volume =
+      yAxisId === volumeAxis || study.origin.type === 'VOL' || study.origin.type === 'OBV'
     const options = {
       id,
       paneId,
+      yAxisId,
+      zLevel: yAxisId ? -1 : 0,
       name,
       extendData: () => layer,
       figures: Array.from(keys, (key) => ({ key })),
       precision:
-        paneId === 'candle_pane' ? (chart.getSymbol()?.pricePrecision ?? 2) : volume ? 0 : 2,
+        paneId === pricePane && !yAxisId
+          ? (chart.getSymbol()?.pricePrecision ?? 2)
+          : volume
+            ? 0
+            : 2,
       shouldFormatBigNumber: volume
     }
     if (existing) {
       chart.overrideIndicator(options)
     } else {
+      if (yAxisId) {
+        chart.createYAxis({
+          paneId,
+          id: yAxisId,
+          position: 'left',
+          ...(yAxisId === volumeAxis ? { gap: { top: 0.9, bottom: 0.04 } } : {})
+        })
+      }
       chart.createIndicator(options, true)
     }
-    if (paneId !== 'candle_pane') {
+    if (paneId !== pricePane || yAxisId) {
       chart.overrideYAxis({
         paneId,
+        id: yAxisId,
         createRange: ({ defaultRange }) => {
-          const from = Math.min(defaultRange.from, ...bounds)
-          const to = Math.max(defaultRange.to, ...bounds)
+          const levels =
+            yAxisId === volumeAxis
+              ? Array.from(attached.values()).flatMap((s) =>
+                  s.yAxisId === volumeAxis ? s.bounds : []
+                )
+              : bounds
+          const from = Math.min(defaultRange.from, ...levels)
+          const to = Math.max(defaultRange.to, ...levels)
           const range = to - from
           return {
             from,
@@ -102,11 +152,20 @@ export function studyPlots(chart: Chart, node: HTMLElement) {
         }
       })
     }
+    return bounds
   }
   return {
-    update(studies: StudyInstance[], force = false) {
+    update(studies: StudyInstance[], force = false, leftAxis?: string, bars = rawBars) {
+      rawBars = bars
       for (const [id, current] of attached) {
-        if (!studies.some((s) => s.id === id && s.paneId === current.paneId)) {
+        if (
+          !studies.some(
+            (s) =>
+              s.id === id &&
+              s.paneId === current.paneId &&
+              leftScale(s, leftAxis) === current.yAxisId
+          )
+        ) {
           chart.removeIndicator({ id })
           attached.delete(id)
         }
@@ -118,8 +177,9 @@ export function studyPlots(chart: Chart, node: HTMLElement) {
         if (!force && current?.key === key) {
           continue
         }
-        install(study, !!current)
-        attached.set(id, { paneId, key })
+        const yAxisId = leftScale(study, leftAxis)
+        const bounds = install(study, !!current, yAxisId)
+        attached.set(id, { paneId, yAxisId, key, bounds })
       }
     },
     setValues(rows: StudyValues, pending = false) {

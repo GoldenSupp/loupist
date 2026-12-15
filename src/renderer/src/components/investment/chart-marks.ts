@@ -1,92 +1,12 @@
-import { registerOverlay, type Chart, type OverlayFigure } from 'klinecharts'
+import type { Chart } from 'klinecharts'
 import type { ChartBar, Drawing } from '../../../../shared/rpc-contract/chart-params'
 import { bucket } from '../../../../shared/chart'
 import { colors } from './chart-theme'
-import type { Anchor, ChartMarks } from './chart-viewport'
-
-type Layer = {
-  kind: Drawing['kind'] | 'range' | 'event'
-  text: string
-  color: string
-  bg: string
-  agent: boolean
-}
-registerOverlay<Layer>({
-  name: 'loupistMark',
-  totalStep: 2,
-  createPointFigures: ({ coordinates, overlay, bounding }) => {
-    const [a, b] = coordinates
-    const { kind, text, color, bg, agent } = overlay.extendData
-    const figures: OverlayFigure[] = []
-    if (!a) {
-      return figures
-    }
-    const style = agent ? 'dashed' : 'solid'
-    if ((kind === 'zone' || kind === 'range') && b) {
-      const range = kind === 'range'
-      figures.push({
-        type: 'rect',
-        attrs: {
-          x: Math.min(a.x, b.x) - 2,
-          y: range ? 0 : Math.min(a.y, b.y),
-          width: Math.abs(b.x - a.x) + 4,
-          height: range ? bounding.height : Math.abs(b.y - a.y)
-        },
-        styles: {
-          style: 'stroke_fill',
-          borderStyle: style,
-          borderColor: color,
-          borderSize: range ? 0 : 1,
-          color: `color-mix(in srgb, ${color} 12%, transparent)`
-        }
-      })
-    } else if (kind === 'level' || kind === 'ray' || (kind === 'trend' && b)) {
-      figures.push({
-        type: 'line',
-        attrs: {
-          coordinates:
-            kind === 'trend'
-              ? [a, b]
-              : [
-                  { x: kind === 'level' ? 0 : a.x, y: a.y },
-                  { x: bounding.width, y: a.y }
-                ]
-        },
-        styles: { style, color, size: 1.5, dashedValue: [5, 4] }
-      })
-    }
-    if (
-      text &&
-      (kind === 'level' || (a.x >= 0 && a.x <= bounding.width)) &&
-      (kind === 'event' || (a.y >= 0 && a.y <= bounding.height))
-    ) {
-      const x = kind === 'level' ? 8 : a.x
-      const y =
-        kind === 'event'
-          ? bounding.height - 26
-          : Math.min(bounding.height - 24, Math.max(2, a.y - 24))
-      figures.push({
-        type: 'text',
-        attrs: { x, y, text, align: x > bounding.width * 0.7 ? 'right' : 'left' },
-        styles: {
-          color,
-          backgroundColor: bg,
-          style: 'stroke_fill',
-          borderColor: color,
-          borderSize: 1,
-          borderRadius: 4,
-          size: 11,
-          family: 'Geist',
-          paddingLeft: 5,
-          paddingRight: 5,
-          paddingTop: 3,
-          paddingBottom: 3
-        }
-      })
-    }
-    return figures
-  }
-})
+import { defaultLevels, markName, type Layer } from './chart-drawing-figures'
+import { drawingLabels } from './chart-labels'
+import type { Anchor, ChartGestures, ChartMarks } from './chart-viewport'
+import { pricePane } from './chart-panes'
+import { drawingGestures } from './chart-drawing-gestures'
 
 function atOrAfter(bars: ChartBar[], timestamp: number) {
   let lo = 0
@@ -102,94 +22,132 @@ function atOrAfter(bars: ChartBar[], timestamp: number) {
   return bars[lo]
 }
 
-export function chartMarks(chart: Chart, node: HTMLElement) {
-  let previous: ChartMarks | undefined
+export function chartMarks(
+  chart: Chart,
+  node: HTMLElement,
+  gestures: ChartGestures,
+  axisId: (id: string) => string | undefined
+) {
+  let current: ChartMarks | undefined
   let active = new Map<string, string>()
   let palette = colors(node)
-  let precision = chart.getSymbol()?.pricePrecision
-
-  function paint(marks: ChartMarks) {
-    const { data, agents, range, draft } = marks
-    const { events, drawings, bars, tf } = data
-    const old = previous?.data
-    const decimals = chart.getSymbol()?.pricePrecision ?? 2
-    if (
-      previous &&
-      old &&
-      old.tf === tf &&
-      old.drawings === drawings &&
-      old.events === events &&
-      old.bars[0]?.timestamp === bars[0]?.timestamp &&
-      old.bars.at(-1)?.timestamp === bars.at(-1)?.timestamp &&
-      precision === decimals &&
-      previous.agents === agents &&
-      previous.draft === draft &&
-      previous.range?.[0] === range?.[0] &&
-      previous.range?.[1] === range?.[1]
-    ) {
-      return
+  let decimals = 2
+  const drawing = drawingGestures(chart, node, gestures, axisId, layer, (id) => {
+    if (current && active.has(id)) {
+      active.set(id, '')
+      reconcile(current)
     }
-    precision = decimals
-    previous = marks
-    const { blue, amber, ink, bg, up, down } = palette
+  })
+
+  function layer(marks: ChartMarks, kind: Layer['kind'], d?: Drawing): Layer {
+    const { t } = marks
+    const agent = d?.author === 'agent'
+    let color = kind === 'buy' ? palette.up : kind === 'sell' ? palette.down : palette.blue
+    if (d?.color) {
+      color = d.color.startsWith('#')
+        ? d.color
+        : getComputedStyle(node).getPropertyValue(`--${d.color}`).trim()
+    }
+    let text = d?.text ?? ''
+    if (kind === 'event') {
+      text = 'E'
+      color = palette.ink
+    } else if (kind !== 'range') {
+      const labels = drawingLabels(t)
+      if (['buy', 'sell', 'news', 'earnings'].includes(kind)) {
+        const prefix = kind === 'buy' ? '▲ ' : kind === 'sell' ? '▼ ' : ''
+        text = prefix + (text || labels[kind])
+      }
+      if (kind === 'text') {
+        text ||= (!d && marks.note.trim()) || t('investment.chart.note', 'Note')
+      }
+      if (agent) {
+        text = `${t('investment.study.agent', 'Agent')} · ${text || labels[kind]}`
+      }
+    }
+    return {
+      kind,
+      text,
+      color: agent ? palette.amber : color,
+      bg: palette.bg,
+      ink: palette.ink,
+      dashed: agent || !!d?.dashed,
+      width: d?.width ?? 1,
+      levels: d?.levels ?? defaultLevels,
+      decimals,
+      t
+    }
+  }
+
+  function reconcile(marks: ChartMarks) {
+    const {
+      data: { events, drawings, bars, tf },
+      agents,
+      range,
+      pinned
+    } = marks
     const next = new Map<string, string>()
-    function add(
-      id: string,
-      kind: Layer['kind'],
-      points: Anchor[],
-      text: string,
-      color: string,
-      agent = false
-    ) {
-      const extendData = { text, kind, color, bg, agent }
-      const key = JSON.stringify([points, extendData])
+    function add(id: string, kind: Layer['kind'], points: Anchor[], d?: Drawing) {
+      const extendData = layer(marks, kind, d)
+      const lock = pinned || !d || !!d.locked || d.author === 'agent'
+      const key = JSON.stringify([points, extendData, lock])
       next.set(id, key)
       if (active.get(id) === key) {
         return
       }
-      const overlay = { id, name: 'loupistMark', lock: true, points, extendData }
+      const overlay = {
+        id,
+        paneId: pricePane,
+        name: markName(points.length),
+        lock,
+        points,
+        // KLineChart merges arrays by index. A getter replaces the whole set of levels.
+        extendData: () => extendData,
+        needDefaultPointFigure: !lock,
+        styles: {
+          point: {
+            color: palette.bg,
+            borderColor: extendData.color,
+            activeColor: extendData.color,
+            activeBorderColor: palette.bg
+          }
+        }
+      }
       if (active.has(id)) {
         chart.overrideOverlay(overlay)
       } else {
-        chart.createOverlay(overlay)
+        chart.createOverlay({
+          ...overlay,
+          groupId: d ? 'drawings' : 'annotations',
+          mode: drawing.mode(),
+          onRightClick: ({ preventDefault }) => preventDefault?.(),
+          ...(d && !pinned ? drawing.interactions(d) : {})
+        })
       }
     }
     if (range) {
       add(
         'range',
         'range',
-        range.map((timestamp) => ({ timestamp, value: 0 })),
-        '',
-        blue
+        range.map((timestamp) => ({ timestamp, value: 0 }))
       )
     }
     for (const [i, event] of events.entries()) {
       const day = Date.parse(event.eventDate)
       const bar = atOrAfter(bars, bucket(day, tf))
       if (bar && bar.timestamp < day + 86400000) {
-        add(`event-${i}`, 'event', [{ timestamp: bar.timestamp, value: 0 }], 'E', ink)
+        add(`event-${i}`, 'event', [{ timestamp: bar.timestamp, value: 0 }])
       }
     }
-    for (const d of draft ? [...drawings, draft] : drawings) {
-      const agent = d.author === 'agent'
-      if (agent && !agents) {
+    for (const d of drawings) {
+      if (d.author === 'agent' && !agents) {
         continue
       }
-      const color = d.kind === 'buy' ? up : d.kind === 'sell' ? down : agent ? amber : blue
-      const points = d.points.map((p) => ({ ...p, timestamp: bucket(p.timestamp, tf) }))
-      const title =
-        d.text ??
-        (['level', 'ray'].includes(d.kind)
-          ? d.points[0].value.toFixed(decimals)
-          : d.kind.toUpperCase())
-      const prefix = d.kind === 'buy' ? '▲ ' : d.kind === 'sell' ? '▼ ' : ''
       add(
         `drawing-${d.id}`,
         d.kind,
-        points,
-        agent ? `Agent · ${prefix}${title}` : d.kind === 'trend' || d.kind === 'zone' ? '' : title,
-        color,
-        agent
+        d.points.map((p) => ({ ...p, timestamp: bucket(p.timestamp, tf) })),
+        d
       )
     }
     for (const id of active.keys()) {
@@ -199,15 +157,39 @@ export function chartMarks(chart: Chart, node: HTMLElement) {
     }
     active = next
   }
+
   return {
-    paint,
+    paint(marks: ChartMarks) {
+      const prev = current
+      current = marks
+      drawing.paint(marks)
+      const precision = chart.getSymbol()?.pricePrecision ?? 2
+      const { data } = marks
+      if (
+        prev &&
+        prev.t === marks.t &&
+        prev.data.tf === data.tf &&
+        prev.data.drawings === data.drawings &&
+        prev.data.events === data.events &&
+        prev.data.bars[0]?.timestamp === data.bars[0]?.timestamp &&
+        prev.data.bars.at(-1)?.timestamp === data.bars.at(-1)?.timestamp &&
+        decimals === precision &&
+        prev.agents === marks.agents &&
+        prev.pinned === marks.pinned &&
+        prev.range?.[0] === marks.range?.[0] &&
+        prev.range?.[1] === marks.range?.[1]
+      ) {
+        return
+      }
+      decimals = precision
+      reconcile(marks)
+    },
     refreshTheme() {
       palette = colors(node)
-      if (previous) {
-        const marks = previous
-        previous = undefined
-        paint(marks)
+      if (current) {
+        reconcile(current)
       }
-    }
+    },
+    destroy: drawing.destroy
   }
 }

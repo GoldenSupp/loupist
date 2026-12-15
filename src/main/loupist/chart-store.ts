@@ -3,7 +3,6 @@ import { chartAndRecordTables } from './storage/table-schema'
 import {
   chartCoverage,
   scopeChartCitation,
-  type ChartState,
   type CitationSnapshot,
   type ChartResult
 } from '../../shared/chart'
@@ -26,10 +25,11 @@ import { studyNames } from './chart-receipt'
 import { chartTail } from './chart-feed'
 import { requireThat } from './contract'
 import { update, view } from './chart-commands'
+import type { StoredChart } from './chart-drawings'
 
 export class ChartStore {
   private db: Database
-  private hot?: { scope: string; state: ChartState; version: unknown }
+  private hot?: { scope: string; state: StoredChart; version: unknown }
   constructor(path: string | Database) {
     this.db = typeof path === 'string' ? new Database(path) : path
     if (typeof path !== 'string') {
@@ -112,7 +112,7 @@ export class ChartStore {
       }
       if (!state) {
         const row = this.db.prepare('SELECT data FROM charts WHERE scope=? AND id=?').get(scope, id)
-        const raw: ChartState & { selectionId?: string } = row
+        const raw: StoredChart & { selectionId?: string } = row
           ? JSON.parse(String(row.data))
           : initialChart(id)
         const { selectionId, ...stored } = normalizeLayout(raw)
@@ -130,8 +130,8 @@ export class ChartStore {
         }
         const tail = this.db.prepare('SELECT data FROM tails WHERE scope=? AND id=?').get(scope, id)
         if (tail) {
-          const patch: Pick<ChartState, 'revision' | 'cursor' | 'feed'> & {
-            last: ChartState['bars'][number]
+          const patch: Pick<StoredChart, 'revision' | 'cursor' | 'feed'> & {
+            last: StoredChart['bars'][number]
           } = JSON.parse(String(tail.data))
           stored.bars[stored.bars.length - 1] = patch.last
           stored.revision = patch.revision
@@ -155,7 +155,7 @@ export class ChartStore {
           state: pinned,
           ...(c.action === 'study-values' ? { page: studyPage(pinned, c) } : {}),
           ...(c.action === 'read-selection' || c.action === 'open'
-            ? { current: view(state, selection.tf) }
+            ? { current: view(state, selection.tf, author) }
             : {})
         }
       }
@@ -164,7 +164,7 @@ export class ChartStore {
         c.action === 'study-values' ||
         c.action === 'read-selection'
       ) {
-        const display = view(state, state.tf)
+        const display = view(state, state.tf, author)
         if (c.action === 'read-selection') {
           return { objects: [], state: { ...display, ...readTemplates(this.db, scope) } }
         }
@@ -183,7 +183,7 @@ export class ChartStore {
         saved = writeTemplates(this.db, scope, state, author, c, saved)
         check?.()
         this.db.exec('COMMIT')
-        return { objects: [], state: { ...view(state, state.tf), ...saved } }
+        return { objects: [], state: { ...view(state, state.tf, author), ...saved } }
       }
       const changed = update(state, c, author, saved?.templates ?? [])
       const next = changed === state && isNew ? { ...state } : changed
@@ -224,7 +224,7 @@ export class ChartStore {
       }
       this.db.exec('COMMIT')
       this.hot = { scope, state: next, version }
-      const result = view(next, next.tf)
+      const result = view(next, next.tf, author)
       if (c.action === 'stream') {
         const {
           objectRef,

@@ -7021,5 +7021,173 @@
   },
   "investment.study.hex": {
     "ko": "16진수 색상 코드 (#RRGGBB)"
+  },
+  "investment.chart.seriesFailed": {
+    "ko": "하이킨 아시를 표시할 수 없습니다. 다른 차트 유형을 선택하세요."
+  },
+  "investment.chart.editFib": {
+    "ko": "라벨 및 되돌림 수준 편집"
+  },
+  "investment.chart.editLabel": {
+    "ko": "라벨 편집"
+  },
+  "investment.chart.drawingLabel": {
+    "ko": "라벨"
+  },
+  "investment.chart.ratios": {
+    "ko": "되돌림 비율 (쉼표로 구분)"
+  },
+  "investment.chart.ratioError": {
+    "ko": "−10부터 10 사이의 서로 다른 숫자를 1~24개 입력하세요."
+  },
+  "investment.chart.saveLabel": {
+    "ko": "저장"
+  },
+  "investment.chart.publishedAt": {
+    "ko": "게시일 {{date}}"
+  },
+  "investment.chart.dashed": {
+    "ko": "점선"
+  },
+  "investment.chart.solid": {
+    "ko": "실선"
+  },
+  "investment.chart.selectedDrawing": {
+    "ko": "선택한 그리기 개체"
+  },
+  "investment.chart.copyDrawing": {
+    "ko": "내 그리기로 복사"
+  },
+  "investment.chart.dismissDrawing": {
+    "ko": "숨기기"
+  },
+  "investment.chart.drawingColor": {
+    "ko": "그리기 색상"
+  },
+  "investment.chart.lineWidth": {
+    "ko": "선 두께"
+  },
+  "investment.chart.unlock": {
+    "ko": "그리기 잠금 해제"
+  },
+  "investment.chart.lock": {
+    "ko": "그리기 잠금"
+  },
+  "investment.chart.deleteDrawing": {
+    "ko": "그리기 삭제"
+  },
+  "investment.chart.deselect": {
+    "ko": "선택 해제"
+  },
+  "investment.chart.threeSteps": {
+    "ko": "가격 두 곳을 클릭한 다음 평행선을 놓을 위치를 클릭하세요"
+  },
+  "investment.chart.twoSteps": {
+    "ko": "가격 차트에서 두 지점을 클릭하세요"
+  },
+  "investment.chart.priceStep": {
+    "ko": "가격 차트에서 놓을 위치를 클릭하세요"
+  },
+  "investment.chart.leftAxis": {
+    "ko": "왼쪽 축"
+  },
+  "investment.chart.separate": {
+    "ko": "별도 패널로 이동"
+  },
+  "investment.chart.useLeft": {
+    "ko": "가격 차트의 왼쪽 축에 표시"
+  },
+  "investment.chart.expand": {
+    "ko": "패널 펼치기"
+  },
+  "investment.chart.collapse": {
+    "ko": "패널 접기"
+  },
+  "investment.chart.synthetic": {
+    "ko": "하이킨 아시 · 합성 캔들, 시가·고가·저가·종가는 원본 값"
+  },
+  "investment.chart.linearFallback": {
+    "ko": "가격이 0 이하인 구간이 있어 선형 눈금으로 표시합니다."
+  },
+  "investment.chart.hollow": {
+    "ko": "속 빈 캔들"
+  },
+  "investment.chart.ohlc": {
+    "ko": "OHLC 막대"
+  },
+  "investment.chart.area": {
+    "ko": "선 / 영역"
+  },
+  "investment.chart.heikin": {
+    "ko": "하이킨 아시"
+  },
+  "investment.chart.linear": {
+    "ko": "선형"
+  },
+  "investment.chart.log": {
+    "ko": "로그"
+  },
+  "investment.chart.magnetOff": {
+    "ko": "끄기"
+  },
+  "investment.chart.weak": {
+    "ko": "약하게"
+  },
+  "investment.chart.strong": {
+    "ko": "강하게"
+  },
+  "investment.chart.magnet": {
+    "ko": "시가·고가·저가·종가에 맞추기"
+  },
+  "investment.chart.markers": {
+    "ko": "리서치 마커"
+  },
+  "investment.chart.redo": {
+    "ko": "그리기 다시 실행"
+  },
+  "investment.chart.tempWeak": {
+    "ko": "누르는 동안 약하게 맞추기"
+  },
+  "investment.chart.slopedRay": {
+    "ko": "반직선"
+  },
+  "investment.chart.extended": {
+    "ko": "연장선"
+  },
+  "investment.chart.vertical": {
+    "ko": "수직선"
+  },
+  "investment.chart.channel": {
+    "ko": "평행 채널"
+  },
+  "investment.chart.fib": {
+    "ko": "피보나치 되돌림"
+  },
+  "investment.chart.ruler": {
+    "ko": "가격 및 봉 범위"
+  },
+  "investment.chart.buyMarker": {
+    "ko": "매수"
+  },
+  "investment.chart.sellMarker": {
+    "ko": "매도"
+  },
+  "investment.chart.earningsMarker": {
+    "ko": "실적"
+  },
+  "investment.chart.newsMarker": {
+    "ko": "뉴스"
+  },
+  "investment.chart.saveLayoutHint": {
+    "ko": "이 작업 공간의 차트에서 쓸 수 있도록 지표, 패널 배치, 차트 유형과 가격 눈금을 저장합니다."
+  },
+  "investment.chart.applyLayoutHint": {
+    "ko": "지표, 패널 배치, 차트 유형과 가격 눈금을 바꿉니다. 가격, 그리기와 인용은 그대로 유지됩니다."
+  },
+  "investment.chart.increaseHeight": {
+    "ko": "패널 높이 늘리기"
+  },
+  "investment.chart.decreaseHeight": {
+    "ko": "패널 높이 줄이기"
   }
 }

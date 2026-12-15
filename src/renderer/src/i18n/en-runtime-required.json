@@ -3694,6 +3694,12 @@
     }
   },
   "investment": {
+    "chart": {
+      "lineView": "Line",
+      "place": "Click to place",
+      "ray": "Horizontal ray",
+      "twoPrices": "Drag between two prices"
+    },
     "study": {
       "fields": {
         "ADXsmoothing": "ADX smoothing",
@@ -3807,7 +3813,8 @@
         "VWAP": "Volume Weighted Average Price",
         "WILLR": "Williams %R",
         "WMA": "Weighted Moving Average"
-      }
+      },
+      "saveHint": "Save these indicators, their order and settings for charts in this workspace."
     }
   },
   "jira": {

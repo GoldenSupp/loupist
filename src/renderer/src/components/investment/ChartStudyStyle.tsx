@@ -19,7 +19,7 @@ import { Slider } from '../ui/slider'
 import { fieldLabel } from './chart-studies'
 import { studyColor } from './chart-viewport'
 
-function PlotColor({
+export function PlotColor({
   label,
   value,
   onChange

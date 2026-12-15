@@ -1,5 +1,6 @@
 import type { IndicatorDrawParams } from 'klinecharts'
 import type { PlotDef, plotStyle } from '../../../../shared/chart-compute'
+import type { ChartBar } from '../../../../shared/rpc-contract/chart-params'
 import { plotDown, type ViewportRow } from './chart-viewport'
 
 export type Trace = {
@@ -10,6 +11,7 @@ export type Trace = {
 }
 export type Layer = {
   rows: () => ViewportRow[]
+  bar: (i: number) => ChartBar | undefined
   levels: Map<string, number>
   traces: Trace[]
 }
@@ -85,7 +87,10 @@ function trace(
   start: number,
   end: number
 ) {
-  const { lineWidth: width, lineStyle, plotStyle: kind, opacity } = style
+  const { lineWidth: width, lineStyle, plotStyle: kind } = style
+  const overPrice =
+    indicator.paneId === 'candle_pane' && (kind === 'columns' || kind === 'histogram')
+  const opacity = style.opacity * (overPrice ? 0.35 : 1)
   ctx.globalAlpha = opacity
   ctx.strokeStyle = color
   ctx.fillStyle = color
@@ -102,7 +107,7 @@ function trace(
     return
   }
 
-  const bars = chart.getDataList()
+  const { bar } = indicator.extendData()
   const rows = indicator.result
   const base = yAxis.convertToPixel(0)
   const column = kind === 'columns' ? chart.getBarSpace().gapBar : width
@@ -117,7 +122,7 @@ function trace(
     const x = xAxis.convertToPixel(i)
     const y = yAxis.convertToPixel(value)
     if (kind === 'columns' || kind === 'histogram') {
-      ctx.fillStyle = plotDown(plot, row, bars[i]) ? down : color
+      ctx.fillStyle = plotDown(plot, row, bar(i)) ? down : color
       if (plot.coloring === 'macd') {
         const before = rows[i - 1]?.[plot.key]
         const fading = before !== undefined && (value >= 0 ? before > value : before < value)
