@@ -32,6 +32,11 @@ export type ChartViewportAdapter = {
   destroy: () => void
 }
 
+export function studyKey({ origin, params, styles }: StudyInstance, includeStyles = false) {
+  const formula = origin.kind === 'script' ? origin.versionHash : origin
+  return JSON.stringify([formula, params, includeStyles ? styles : null])
+}
+
 export function barChange(previous: ChartView | undefined, next: ChartView): BarChange {
   if (
     !previous ||
@@ -71,8 +76,20 @@ export function plotDown(plot: PlotDef, row: PlotRow, bar?: ChartBar) {
   )
 }
 
-export function plotColor(plot: PlotDef, style: StudyPlotStyle, row: PlotRow, bar?: ChartBar) {
-  return studyColor(
-    (plotDown(plot, row, bar) && style.downColor) || style.color || plot.style.color
+export function packedColor(value: number | undefined) {
+  return value === undefined ? undefined : `#${(value >>> 0).toString(16).padStart(8, '0')}`
+}
+
+export function plotColor(
+  plot: PlotDef,
+  style: StudyPlotStyle,
+  row: PlotRow,
+  bar?: ChartBar,
+  override?: string
+) {
+  const tint = override ? undefined : packedColor(row[`${plot.key}$color`])
+  return (
+    tint ??
+    studyColor((plotDown(plot, row, bar) && style.downColor) || style.color || plot.style.color)
   )
 }

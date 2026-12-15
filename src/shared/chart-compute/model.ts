@@ -1,3 +1,4 @@
+import type { ScriptOrigin } from '../chart-script/contracts'
 import type { Timeframe } from '../rpc-contract/chart-params'
 
 export const builtinStudies = [
@@ -30,7 +31,7 @@ export const builtinStudies = [
   'BBW'
 ] as const
 export type BuiltinStudyType = (typeof builtinStudies)[number]
-export type StudyOrigin = { kind: 'builtin'; type: BuiltinStudyType; version: 1 }
+export type StudyOrigin = ScriptOrigin | { kind: 'builtin'; type: BuiltinStudyType; version: 1 }
 export type StudyValue = string | number | boolean
 
 export const studyColors = [
@@ -76,12 +77,16 @@ export type StudyInstance = {
   adoptedByUser: boolean
 }
 export type StudyPatch = Partial<
-  Pick<StudyInstance, 'params' | 'styles' | 'label' | 'visible' | 'timeframes'>
+  Pick<StudyInstance, 'params' | 'styles' | 'label' | 'visible' | 'timeframes'> & {
+    replaceStyles: boolean
+  }
 >
 export type InputDef = {
   key: string
   label: string
-  type: 'int' | 'float' | 'bool' | 'string' | 'source'
+  type: 'int' | 'float' | 'bool' | 'string' | 'source' | 'color'
+  group?: string
+  tooltip?: string
   default: StudyValue
   min?: number
   max?: number
@@ -91,7 +96,18 @@ export type InputDef = {
 export type PlotDef = {
   key: string
   label: string
-  kind: 'plot' | 'hline' | 'fill'
+  kind: 'plot' | 'hline' | 'fill' | 'shape' | 'char' | 'background' | 'bar' | 'signal'
+  shape?:
+    | 'circle'
+    | 'cross'
+    | 'triangleup'
+    | 'triangledown'
+    | 'square'
+    | 'arrowup'
+    | 'arrowdown'
+    | 'diamond'
+  location?: 'abovebar' | 'belowbar' | 'top' | 'bottom' | 'absolute'
+  char?: string
   style: StudyPlotStyle & { color: string }
   level?: number
   from?: string

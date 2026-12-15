@@ -150,7 +150,7 @@ export function ChartStudyStyle({
     <div className="divide-y">
       {activePlots(study).map((plot) => {
         const style = plotStyle(study, plot)
-        const label = fieldLabel(t, plot.label)
+        const label = study.origin.kind === 'script' ? plot.label : fieldLabel(t, plot.label)
         const change = (patch: StudyPlotStyle) => update(plot.key, patch)
         const isLine =
           plot.kind === 'hline' ||
@@ -195,7 +195,7 @@ export function ChartStudyStyle({
                   onChange={(lineStyle) => change({ lineStyle })}
                 />
               )}
-              {plot.kind !== 'fill' && style.plotStyle !== 'columns' && (
+              {(plot.kind === 'plot' || plot.kind === 'hline') && style.plotStyle !== 'columns' && (
                 <StyleChoice
                   label={t('investment.study.width', '{{plot}} width', { plot: label })}
                   options={['1 px', '2 px', '3 px', '4 px']}

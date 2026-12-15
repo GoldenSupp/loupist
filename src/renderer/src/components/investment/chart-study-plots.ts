@@ -1,7 +1,8 @@
 import { registerIndicator, type Chart } from 'klinecharts'
 import { activePlots, plotStyle, type StudyInstance } from '../../../../shared/chart-compute'
 import { drawStudy, type Layer, type Trace } from './chart-plot-drawing'
-import type { StudyValues, ViewportRow } from './chart-viewport'
+import { traceColor } from './chart-script-visuals'
+import { studyKey, type StudyValues, type ViewportRow } from './chart-viewport'
 
 const name = 'loupist_study'
 
@@ -32,15 +33,25 @@ function createLayer(node: HTMLElement, study: StudyInstance, rows: Layer['rows'
     traces.push({
       plot,
       style,
+      colorKey:
+        study.origin.kind === 'script' && !study.styles[plot.key]?.color
+          ? `${plot.key}$color`
+          : undefined,
       color: resolve(style.color),
       down: resolve(style.downColor ?? style.color)
     })
   }
-  return { rows, traces, levels }
+  return {
+    rows,
+    traces,
+    levels,
+    behindCandles: study.origin.kind === 'script' && study.paneId === 'candle_pane'
+  }
 }
 
 export function studyPlots(chart: Chart, node: HTMLElement) {
-  const attached = new Map<string, { paneId: string; key: string }>()
+  const attached = new Map<string, { paneId: string; key: string; bars: Trace[] }>()
+  const barTints: { id: string; trace: Trace }[] = []
   let values: StudyValues = {}
   let version = 0
 
@@ -50,6 +61,14 @@ export function studyPlots(chart: Chart, node: HTMLElement) {
     const keys = new Set<string>()
     const bounds: number[] = []
     for (const { plot, style } of layer.traces) {
+      if (
+        plot.kind !== 'fill' &&
+        plot.kind !== 'hline' &&
+        plot.kind !== 'plot' &&
+        plot.location !== 'absolute'
+      ) {
+        continue
+      }
       for (const key of plot.kind === 'fill' ? [plot.from, plot.to] : [plot.key]) {
         if (!key) {
           continue
@@ -66,6 +85,7 @@ export function studyPlots(chart: Chart, node: HTMLElement) {
       }
     }
     const volume = study.origin.type === 'VOL' || study.origin.type === 'OBV'
+    const precision = study.origin.kind === 'script' ? study.origin.manifest.precision : undefined
     const options = {
       id,
       paneId,
@@ -73,7 +93,9 @@ export function studyPlots(chart: Chart, node: HTMLElement) {
       extendData: () => layer,
       figures: Array.from(keys, (key) => ({ key })),
       precision:
-        paneId === 'candle_pane' ? (chart.getSymbol()?.pricePrecision ?? 2) : volume ? 0 : 2,
+        paneId === 'candle_pane'
+          ? (chart.getSymbol()?.pricePrecision ?? 2)
+          : (precision ?? (volume ? 0 : 2)),
       shouldFormatBigNumber: volume
     }
     if (existing) {
@@ -102,8 +124,22 @@ export function studyPlots(chart: Chart, node: HTMLElement) {
         }
       })
     }
+    return layer.traces.filter(({ plot }) => plot.kind === 'bar')
   }
   return {
+    barColor(index: number) {
+      for (let i = barTints.length - 1; i >= 0; i--) {
+        const { id, trace } = barTints[i]
+        const row = values[id]?.[index]
+        if (row?.[trace.plot.key] === undefined) {
+          continue
+        }
+        const color = traceColor(trace, row)
+        const alpha = trace.style.opacity
+        return alpha === 1 ? color : `color-mix(in srgb, ${color} ${alpha * 100}%, transparent)`
+      }
+      return undefined
+    },
     update(studies: StudyInstance[], force = false) {
       for (const [id, current] of attached) {
         if (!studies.some((s) => s.id === id && s.paneId === current.paneId)) {
@@ -111,15 +147,18 @@ export function studyPlots(chart: Chart, node: HTMLElement) {
           attached.delete(id)
         }
       }
+      barTints.length = 0
       for (const study of studies) {
-        const { id, paneId, origin, styles, params } = study
-        const key = JSON.stringify([origin, styles, params])
-        const current = attached.get(id)
-        if (!force && current?.key === key) {
-          continue
+        const { id, paneId } = study
+        const key = studyKey(study, true)
+        let current = attached.get(id)
+        if (force || current?.key !== key) {
+          current = { paneId, key, bars: install(study, !!current) }
+          attached.set(id, current)
         }
-        install(study, !!current)
-        attached.set(id, { paneId, key })
+        for (const trace of current.bars) {
+          barTints.push({ id, trace })
+        }
       }
     },
     setValues(rows: StudyValues, pending = false) {

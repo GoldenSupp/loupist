@@ -1,8 +1,7 @@
 import { useTranslate } from '@/i18n/use-translate'
-import { lazy, Suspense, useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { lazy, Suspense, useCallback, useRef, useState, type KeyboardEvent } from 'react'
 import { useLatestHandler } from '@/lib/use-latest-handler'
-import { chartCoverage } from '../../../../shared/chart'
-import { supportsStudy, type StudyInstance } from '../../../../shared/chart-compute'
+import { supportsStudy } from '../../../../shared/chart-compute'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { ChartTools } from './ChartTools'
@@ -14,6 +13,7 @@ import type { PaneBounds } from './chart-viewport'
 import { ChartHeader } from './ChartTitle'
 import { useChartImport } from './ChartImport'
 import type { InvestmentModel } from './investment-context'
+import { useStudyPanels } from './use-study-panels'
 import { useChart } from './use-chart'
 import { ChartTable, Legend } from './ChartPrices'
 import { ChartEmptyState } from './ChartEmptyState'
@@ -23,8 +23,6 @@ import type { Tool } from './ChartCanvas'
 import { isEmptyChartObjectId } from './workspace-object-ref'
 
 const Canvas = lazy(() => import('./ChartCanvas'))
-const StudyPicker = lazy(() => import('./ChartStudyPicker'))
-const StudySettings = lazy(() => import('./ChartStudySettings'))
 export function ChartSurface({
   model,
   symbol,
@@ -47,9 +45,6 @@ export function ChartSurface({
   const [agents, setAgents] = useState(true)
   const [table, setTable] = useState(false)
   const [dataWindow, setDataWindow] = useState(false)
-  const [picker, setPicker] = useState(false)
-  const [editing, setEditing] = useState<{ study: StudyInstance; layoutRevision: number }>()
-  const [preview, setPreview] = useState<StudyInstance>()
   const [panes, setPanes] = useState<Record<string, PaneBounds>>({})
   const [zoom, setZoom] = useState<string>()
   const [note, setNote] = useState('')
@@ -58,26 +53,17 @@ export function ChartSurface({
   const anchor = useRef<number | undefined>(undefined)
   const snapshot = state?.selection?.id === dismissed ? undefined : state?.selection
   const view = pinned && snapshot ? snapshot : state
-  const data = useMemo(() => {
-    if (!view || !preview || editing?.layoutRevision !== view.layoutRevision) {
-      return view
-    }
-    return { ...view, studies: view.studies.map((s) => (s.id === preview.id ? preview : s)) }
-  }, [editing, view, preview])
+  const { data, openPicker, edit, editScript, dialogs, editor, coverage } = useStudyPanels({
+    model,
+    symbol,
+    pinned,
+    view,
+    state,
+    run
+  })
   const readout = useChartReadout(data)
-  const { candles, volume } = useMemo(
-    () => data?.coverage ?? chartCoverage(data?.bars ?? []),
-    [data?.bars, data?.coverage]
-  )
-  const coverage = useMemo(() => ({ candles, volume }), [candles, volume])
   const send = useLatestHandler(run)
   const inspect = useCallback(() => setDataWindow(true), [])
-  const edit = useLatestHandler((study: StudyInstance) => {
-    if (data) {
-      setPicker(false)
-      setEditing({ study, layoutRevision: data.layoutRevision })
-    }
-  })
   const select = useLatestHandler((index: number, extend: boolean) => {
     if (!data?.bars.length) {
       return
@@ -162,6 +148,7 @@ export function ChartSurface({
     if (
       !(e.target instanceof Node) ||
       !e.currentTarget.contains(e.target) ||
+      (e.target instanceof Element && !!e.target.closest('[data-chart-script-editor]')) ||
       e.target instanceof HTMLInputElement ||
       e.target instanceof HTMLTextAreaElement ||
       (e.target instanceof HTMLElement && e.target.isContentEditable) ||
@@ -176,7 +163,7 @@ export function ChartSurface({
     if (e.key === '/' && !table && !pinned && bars.length) {
       e.preventDefault()
       e.stopPropagation()
-      setPicker(true)
+      openPicker()
       return
     }
     if (e.key === 'Escape') {
@@ -199,7 +186,7 @@ export function ChartSurface({
         if (
           e.target instanceof Element &&
           e.currentTarget.contains(e.target) &&
-          !e.target.closest('input, button')
+          !e.target.closest('input, button, [data-chart-script-editor]')
         ) {
           e.currentTarget.focus({ preventScroll: true })
         }
@@ -225,7 +212,7 @@ export function ChartSurface({
         agents={agents}
         setAgents={setAgents}
         dataWindow={dataWindow && !table}
-        openPicker={() => setPicker(true)}
+        openPicker={openPicker}
         toggleData={() => {
           readout.hover(-1)
           setDataWindow(!dataWindow)
@@ -247,31 +234,7 @@ export function ChartSurface({
           run({ action: 'timeframe', tf: value })
         }}
       />
-      <Suspense fallback={null}>
-        {picker && !pinned && (
-          <StudyPicker
-            state={state}
-            coverage={coverage}
-            run={run}
-            edit={edit}
-            close={() => setPicker(false)}
-            initialTab="all"
-          />
-        )}
-        {editing && !pinned && (
-          <StudySettings
-            {...editing}
-            coverage={coverage}
-            stale={editing.layoutRevision !== layoutRevision}
-            run={run}
-            preview={setPreview}
-            close={() => {
-              setEditing(undefined)
-              setPreview(undefined)
-            }}
-          />
-        )}
-      </Suspense>
+      {dialogs}
       {tool === 'text' && (
         <Input
           className="mx-2 mt-1 h-7 w-40"
@@ -356,6 +319,7 @@ export function ChartSurface({
                   onError={setError}
                   run={send}
                   edit={edit}
+                  editScript={editScript}
                   inspect={inspect}
                   cite={cite}
                 />
@@ -386,6 +350,7 @@ export function ChartSurface({
         agents={agents}
         revision={dataRevision}
       />
+      {editor}
       {snapshot && (
         <ChartCitation
           key={snapshot.id}

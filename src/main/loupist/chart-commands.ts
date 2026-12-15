@@ -1,3 +1,4 @@
+import type { ScriptCommand } from './chart-script'
 import { randomUUID } from 'node:crypto'
 import {
   aggregate,
@@ -35,7 +36,7 @@ export function view(state: ChartState, tf: Timeframe): ChartState {
 
 export function update(
   state: ChartState,
-  c: ChartCommand,
+  c: Exclude<ChartCommand, ScriptCommand>,
   author: Actor,
   templates: ChartTemplate[]
 ): ChartState {
@@ -114,7 +115,7 @@ export function update(
         c,
         author,
         templates,
-        c.action === 'study-move' ? view(state, state.tf) : state
+        c.action === 'study-move' || c.action === 'study-update' ? view(state, state.tf) : state
       )
     case 'draw':
       requireThat(state.drawings.length < 256, 'Drawing limit reached')

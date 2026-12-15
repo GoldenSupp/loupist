@@ -1,27 +1,31 @@
 import type { IndicatorDrawParams } from 'klinecharts'
 import type { PlotDef, plotStyle } from '../../../../shared/chart-compute'
+import { background, markers, traceColor } from './chart-script-visuals'
 import { plotDown, type ViewportRow } from './chart-viewport'
 
 export type Trace = {
   plot: PlotDef
   style: ReturnType<typeof plotStyle>
   color: string
+  colorKey?: string
   down: string
 }
 export type Layer = {
   rows: () => ViewportRow[]
   levels: Map<string, number>
+  behindCandles: boolean
   traces: Trace[]
 }
-type Draw = IndicatorDrawParams<ViewportRow, number, () => Layer>
+export type Draw = IndicatorDrawParams<ViewportRow, number, () => Layer>
 
 function band(
   { ctx, xAxis, yAxis, bounding, indicator }: Draw,
-  { plot, color, down, style }: Trace,
+  item: Trace,
   levels: Layer['levels'],
   start: number,
   end: number
 ) {
+  const { plot, color, down, style } = item
   if (!plot.from || !plot.to) {
     return
   }
@@ -30,25 +34,37 @@ function band(
   const y = (v: number) => yAxis.convertToPixel(v)
   ctx.globalAlpha = style.opacity
   ctx.fillStyle = color
-  if (first !== undefined && second !== undefined) {
+  const dynamic = item.colorKey && indicator.result[0]?.[item.colorKey] !== undefined
+  if (first !== undefined && second !== undefined && !dynamic) {
     ctx.fillRect(0, y(first), bounding.width, y(second) - y(first))
     return
   }
-  const rise = new Path2D()
+  let tint = color
+  let rise = new Path2D()
   const fall = new Path2D()
   let prev: { x: number; a: number; b: number } | undefined
   for (let i = start; i < end; i++) {
     const row = indicator.result[i]
     const from = first ?? row?.[plot.from]
     const to = second ?? row?.[plot.to]
-    if (from === undefined || to === undefined) {
+    if (from === undefined || to === undefined || (dynamic && !row)) {
       prev = undefined
       continue
     }
     const x = xAxis.convertToPixel(i)
     const a = y(from)
     const b = y(to)
-    if (prev) {
+    const next = traceColor(item, row)
+    if (next !== tint) {
+      shade(rise, tint)
+      rise = new Path2D()
+      tint = next
+    }
+    if (end - start === 1) {
+      const left = xAxis.convertToPixel(i - 0.5)
+      ctx.fillStyle = plot.coloring === 'cloud' && a > b ? down : tint
+      ctx.fillRect(left, a, xAxis.convertToPixel(i + 0.5) - left, b - a)
+    } else if (prev) {
       const delta = prev.a - prev.b
       const change = a - b
       let path = plot.coloring === 'cloud' && (delta || change) > 0 ? fall : rise
@@ -73,7 +89,7 @@ function band(
     ctx.fillStyle = tint
     ctx.fill(path)
   }
-  shade(rise, color)
+  shade(rise, tint)
   if (plot.coloring === 'cloud') {
     shade(fall, down)
   }
@@ -81,10 +97,11 @@ function band(
 
 function trace(
   { ctx, chart, xAxis, yAxis, bounding, indicator }: Draw,
-  { plot, color, down, style }: Trace,
+  item: Trace,
   start: number,
   end: number
 ) {
+  const { plot, color, down, style } = item
   const { lineWidth: width, lineStyle, plotStyle: kind, opacity } = style
   ctx.globalAlpha = opacity
   ctx.strokeStyle = color
@@ -107,6 +124,15 @@ function trace(
   const base = yAxis.convertToPixel(0)
   const column = kind === 'columns' ? chart.getBarSpace().gapBar : width
   let previousY: number | undefined
+  let previousX = 0
+  let tint = color
+  const flush = () => {
+    if (kind === 'circles') {
+      ctx.fill()
+    } else if (kind !== 'columns' && kind !== 'histogram') {
+      ctx.stroke()
+    }
+  }
   for (let i = start; i < end; i++) {
     const row = rows[i]
     const value = row?.[plot.key]
@@ -116,15 +142,28 @@ function trace(
     }
     const x = xAxis.convertToPixel(i)
     const y = yAxis.convertToPixel(value)
+    const next = traceColor(item, row)
     if (kind === 'columns' || kind === 'histogram') {
-      ctx.fillStyle = plotDown(plot, row, bars[i]) ? down : color
+      ctx.fillStyle = plotDown(plot, row, bars[i]) ? down : next
       if (plot.coloring === 'macd') {
         const before = rows[i - 1]?.[plot.key]
         const fading = before !== undefined && (value >= 0 ? before > value : before < value)
         ctx.globalAlpha = opacity * (fading ? 0.45 : 1)
       }
       ctx.fillRect(Math.round(x - column / 2), y, column, base - y)
-    } else if (kind === 'circles') {
+      continue
+    }
+    if (next !== tint) {
+      flush()
+      ctx.beginPath()
+      tint = next
+      ctx.fillStyle = tint
+      ctx.strokeStyle = tint
+      if (previousY !== undefined) {
+        ctx.moveTo(previousX, previousY)
+      }
+    }
+    if (kind === 'circles') {
       ctx.moveTo(x + width, y)
       ctx.arc(x, y, width, 0, 2 * Math.PI)
     } else if (kind === 'cross') {
@@ -145,26 +184,30 @@ function trace(
         }
         ctx.lineTo(x, y)
       }
+      previousX = x
       previousY = y
     }
   }
-  if (kind === 'circles') {
-    ctx.fill()
-  } else if (kind !== 'columns' && kind !== 'histogram') {
-    ctx.stroke()
-  }
+  flush()
 }
 
 export function drawStudy(props: Draw) {
   const { chart, indicator } = props
-  const { traces, levels } = indicator.extendData()
+  if (!indicator.result.length) {
+    return true
+  }
+  const { traces, levels, behindCandles } = indicator.extendData()
   const range = chart.getVisibleRange()
   const start = Math.max(0, range.realFrom - 1)
   const end = Math.min(indicator.result.length, range.realTo + 1)
+  if (behindCandles) {
+    props.ctx.save()
+    props.ctx.globalCompositeOperation = 'destination-over'
+  }
   for (const item of traces) {
     if (item.plot.kind === 'fill') {
       band(props, item, levels, start, end)
-    } else if (item.style.plotStyle === 'area') {
+    } else if (item.plot.kind === 'plot' && item.style.plotStyle === 'area') {
       band(
         props,
         {
@@ -178,9 +221,19 @@ export function drawStudy(props: Draw) {
       )
     }
   }
+  if (behindCandles) {
+    props.ctx.restore()
+  }
   for (const item of traces) {
-    if (item.plot.kind !== 'fill') {
+    if (item.plot.kind === 'background') {
+      background(props, item, start, end)
+    } else if (item.plot.kind === 'plot' || item.plot.kind === 'hline') {
       trace(props, item, start, end)
+    }
+  }
+  for (const item of traces) {
+    if (item.plot.kind === 'shape' || item.plot.kind === 'char') {
+      markers(props, item, start, end)
     }
   }
   return true

@@ -18,6 +18,7 @@ import {
   type StudyInstance
 } from '../../shared/chart-compute'
 import type { ChartCommand } from '../../shared/rpc-contract/chart-params'
+import { checkedScriptRows } from './chart-script-run'
 import { requireThat } from './contract'
 
 export type Actor = 'agent' | 'user'
@@ -50,7 +51,10 @@ export function checkLayout(state: ChartState, command: ChartCommand) {
 function canEdit(study: StudyInstance, author: Actor) {
   return author === 'user' || (study.author !== 'user' && !study.adoptedByUser)
 }
-function editable(study: StudyInstance | undefined, author: Actor): asserts study is StudyInstance {
+export function editable(
+  study: StudyInstance | undefined,
+  author: Actor
+): asserts study is StudyInstance {
   requireThat(study, 'Unknown study')
   requireThat(canEdit(study, author), 'User study is protected')
 }
@@ -116,6 +120,12 @@ export function editStudies(
         studies.splice(i, 1)
       } else {
         const edited = c.action === 'study-update' ? patchStudy(current, c.patch) : { ...current }
+        if (
+          edited.origin.kind === 'script' &&
+          Object.keys(edited.params).some((key) => edited.params[key] !== current.params[key])
+        ) {
+          checkedScriptRows(edited, display.bars)
+        }
         if (author === 'user') {
           edited.adoptedByUser = true
         }
@@ -152,13 +162,18 @@ export function editStudies(
         studies: template.studies.map((s) => {
           const { params, styles, timeframes, visible, label } = s
           const owner = author === 'user' && s.author === 'agent' ? 'agent' : author
-          const study = createStudy(s.origin.type, randomUUID(), owner, {
-            params,
-            styles,
-            timeframes,
-            visible,
-            label
-          })
+          const study = createStudy(
+            s.origin.kind === 'script' ? s.origin : s.origin.type,
+            randomUUID(),
+            owner,
+            {
+              params,
+              styles,
+              timeframes,
+              visible,
+              label
+            }
+          )
           return { ...study, adoptedByUser: author === 'user' }
         })
       }

@@ -19,11 +19,12 @@ const periods: Record<Timeframe, PeriodType> = {
   '1M': 'month'
 }
 
-function candle(bar: ChartBar): KLineData {
+function candle(bar: ChartBar, studyIndex: number): KLineData {
   const { timestamp, open, high, low, close, volume } = bar
   // KLineChart requires OHLC even for a close-only area. Never persist these display fallbacks.
   return {
     timestamp,
+    studyIndex,
     open: open ?? close,
     high: high ?? close,
     low: low ?? close,
@@ -153,7 +154,7 @@ export function mountChart(
   }
 
   const theme = new MutationObserver(() => {
-    style(chart, node, !!line)
+    style(chart, node, !!line, plots.barColor)
     marks.refreshTheme()
     plots.update(studies, true)
   })
@@ -174,7 +175,7 @@ export function mountChart(
       if (format) {
         line = nextLine
         chart.setLayoutOptions({ barSpaceLimit: { max: line ? 1024 : 50 } })
-        style(chart, node, line)
+        style(chart, node, line, plots.barColor)
       }
       const symbol = chart.getSymbol()
       const precision =
@@ -194,7 +195,7 @@ export function mountChart(
       } else if (!symbolChanged && change !== 'same') {
         if (typeof change === 'number' && push) {
           for (let i = change; i < bars.length; i++) {
-            push(candle(bars[i]))
+            push(candle(bars[i], i))
           }
         } else {
           chart.resetData()

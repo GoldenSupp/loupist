@@ -1,9 +1,10 @@
-import { memo, useMemo, useRef, useState } from 'react'
-import { useStore } from 'zustand'
+import { memo, useRef, useState } from 'react'
+import { ChartStudyValues } from './ChartStudyValues'
 import {
   ChevronDown,
   ChevronUp,
   CopyPlus,
+  Code2,
   Ellipsis,
   Eye,
   EyeOff,
@@ -15,7 +16,7 @@ import {
   SlidersHorizontal,
   X
 } from 'lucide-react'
-import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { useTranslate } from '@/i18n/use-translate'
 import type { ChartCoverage, ChartView } from '../../../../shared/chart'
 import {
   activePlots,
@@ -23,6 +24,7 @@ import {
   visibleValuePlots,
   type StudyInstance
 } from '../../../../shared/chart-compute'
+import type { ChartScriptTarget } from './chart-script-editor'
 import type { ChartCommand } from '../../../../shared/rpc-contract/chart-params'
 import { Button } from '../ui/button'
 import {
@@ -42,39 +44,7 @@ import {
   type ChartReadout,
   type RunChart
 } from './chart-studies'
-import { plotColor, studyColor, type PaneBounds } from './chart-viewport'
-
-function PlotValues({ study, store }: { study: StudyInstance; store: ChartReadout['store'] }) {
-  const locale = useIntlLocale()
-  const format = useMemo(
-    () => new Intl.NumberFormat(locale, { maximumSignificantDigits: 6 }),
-    [locale]
-  )
-  const { index, rows, bars } = useStore(store)
-  const at = bars?.[index] ? index : (bars?.length ?? 0) - 1
-  const row = rows[study.id]?.[at]
-  if (!row) {
-    return <span className="text-muted-foreground">…</span>
-  }
-  return (
-    <span className="flex min-w-0 gap-2 overflow-hidden font-mono tabular-nums">
-      {visibleValuePlots(study).map((plot) => {
-        const style = plotStyle(study, plot)
-        const value = row[plot.key]
-        const color = plotColor(plot, style, row, bars?.[at])
-        return (
-          <span
-            key={plot.key}
-            className="shrink-0"
-            style={{ color: `color-mix(in srgb, ${color} 76%, var(--foreground))` }}
-          >
-            {value == null ? '—' : format.format(value)}
-          </span>
-        )
-      })}
-    </span>
-  )
-}
+import { studyColor, type PaneBounds } from './chart-viewport'
 
 export const ChartStudyLegends = memo(function ChartStudyLegends({
   tf,
@@ -90,6 +60,7 @@ export const ChartStudyLegends = memo(function ChartStudyLegends({
   run,
   onError,
   edit,
+  editScript,
   inspect,
   cite
 }: Pick<ChartView, 'tf' | 'studies' | 'layoutRevision'> & {
@@ -103,6 +74,7 @@ export const ChartStudyLegends = memo(function ChartStudyLegends({
   run: RunChart
   onError: (message: string) => void
   edit: (study: StudyInstance) => void
+  editScript: (target: ChartScriptTarget) => void
   inspect: () => void
   cite: (timestamp: number) => void
 }) {
@@ -129,7 +101,9 @@ export const ChartStudyLegends = memo(function ChartStudyLegends({
   function row(study: StudyInstance) {
     const { id, origin } = study
     const name = studySummary(study)
-    const primary = activePlots(study).find((p) => p.kind === 'plot')
+    const primary =
+      activePlots(study).find((p) => p.kind === 'plot') ??
+      (origin.kind === 'script' ? origin.manifest.plots.find((p) => p.kind !== 'fill') : undefined)
     const [first] = visibleValuePlots(study)
     const shown = studyVisible(study, tf) && !!first
     const status =
@@ -164,7 +138,7 @@ export const ChartStudyLegends = memo(function ChartStudyLegends({
         {status ? (
           <span className="truncate text-muted-foreground">{status}</span>
         ) : shown && first ? (
-          <PlotValues study={study} store={store} />
+          <ChartStudyValues study={study} store={store} />
         ) : (
           <EyeOff className="size-3 shrink-0 text-muted-foreground" />
         )}
@@ -204,6 +178,23 @@ export const ChartStudyLegends = memo(function ChartStudyLegends({
             <StudyAction label={settings} disabled={busy} onClick={() => edit(study)}>
               <SlidersHorizontal className="size-3.5" />
             </StudyAction>
+            {origin.kind === 'script' && origin.source && (
+              <StudyAction
+                label={t('investment.script.edit', 'Edit {{name}} code', { name })}
+                disabled={busy}
+                onClick={() =>
+                  editScript({
+                    slug: origin.slug,
+                    versionHash: origin.versionHash,
+                    source: origin.source,
+                    id,
+                    diagnostic: store.getState().errors[id]
+                  })
+                }
+              >
+                <Code2 className="size-3.5" />
+              </StudyAction>
+            )}
             <DropdownMenu
               onOpenChange={(open) => {
                 if (open) {
@@ -233,12 +224,23 @@ export const ChartStudyLegends = memo(function ChartStudyLegends({
                 <DropdownMenuItem
                   disabled={studies.length >= 24}
                   onSelect={() =>
-                    apply({
-                      action: 'study-add',
-                      type: origin.type,
-                      patch: studySettings(study),
-                      layoutRevision
-                    })
+                    apply(
+                      origin.kind === 'script'
+                        ? {
+                            action: 'script-attach',
+                            slug: origin.slug,
+                            copyId: id,
+                            expectedHash: origin.versionHash,
+                            layoutRevision,
+                            patch: studySettings(study)
+                          }
+                        : {
+                            action: 'study-add',
+                            type: origin.type,
+                            patch: studySettings(study),
+                            layoutRevision
+                          }
+                    )
                   }
                 >
                   <CopyPlus />

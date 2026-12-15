@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { builtinStudies, plotStyles, studyColors } from '../chart-compute/model'
+import { builtinStudies } from '../chart-compute/model'
+import { chartField, chartStyle, scriptCommands } from '../chart-script/schema'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 
 export const intervals = ['1m', '5m', '15m', '1H', '4H', '1D', '1W', '1M'] as const
@@ -41,24 +42,11 @@ export const StudyPatchSchema = lazyZodSchema(() => {
     .min(1)
     .max(64)
     .regex(/^[^\p{Cc}]+$/u)
-  const color = z.union([z.enum(studyColors), z.string().regex(/^#[a-f0-9]{6}$/i)])
-  const style = z.strictObject({
-    color: color.optional(),
-    downColor: color.optional(),
-    lineWidth: z.int().min(1).max(4).optional(),
-    lineStyle: z.enum(['solid', 'dashed', 'dotted']).optional(),
-    plotStyle: z.enum(plotStyles).optional(),
-    opacity: z.number().min(0).max(1).optional(),
-    visible: z.boolean().optional()
-  })
-  const field = z
-    .string()
-    .regex(/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/)
-    .refine((key) => !Object.hasOwn(Object.prototype, key))
   return z.strictObject({
     label: z.union([name, z.literal('')]).optional(),
-    params: z.record(field, z.union([z.string().max(64), z.number(), z.boolean()])).optional(),
-    styles: z.record(field, style).optional(),
+    params: z.record(chartField, z.union([z.string().max(64), z.number(), z.boolean()])).optional(),
+    styles: z.record(chartField, chartStyle).optional(),
+    replaceStyles: z.boolean().optional(),
     visible: z.boolean().optional(),
     timeframes: z.array(z.enum(intervals)).max(intervals.length).optional()
   })
@@ -102,6 +90,7 @@ export const ChartParams = lazyZodSchema(() => {
     objectId: label,
     expectedScope: z.string().min(1).max(128).optional(),
     command: z.discriminatedUnion('action', [
+      ...scriptCommands(ChartBarSchema, patch),
       z.strictObject({
         action: z.literal('open'),
         revision: z.uuid().optional(),

@@ -1,3 +1,4 @@
+import { omitScriptSource } from './chart-script-store'
 import { chartLink } from '../../shared/loupist/object-link'
 import {
   chartCoverage,
@@ -36,6 +37,9 @@ export function chartReply(
 }
 
 function legacyName(study: StudyInstance) {
+  if (study.origin.kind === 'script') {
+    return study.origin.slug
+  }
   const { type } = study.origin
   return type === 'MA_RIBBON' ? 'MA' : type === 'BB' ? 'BOLL' : type
 }
@@ -70,14 +74,29 @@ function evidence(selection?: CitationSnapshot) {
 }
 
 export function chartReceipt(
-  { objects, state, templates, templateVersion, stream, page, comparison }: ChartResult,
+  { objects, state, templates, templateVersion, stream, page, comparison, script }: ChartResult,
   command: ChartCommand
 ) {
+  if (script) {
+    const { script: record, study, ...details } = script
+    const { source, ...metadata } = record ?? {}
+    return {
+      ...details,
+      ...(record
+        ? { script: command.action === 'script-get' ? { ...metadata, source } : metadata }
+        : {}),
+      ...(study ? { study: omitScriptSource(study) } : {}),
+      ...(state ? { link: chartLink(state.objectRef.id) } : {})
+    }
+  }
   if (command.action === 'study-catalog') {
     return { catalog }
   }
   if (templates) {
-    return { templates, templateVersion }
+    return {
+      templates: templates.map((t) => ({ ...t, studies: t.studies.map(omitScriptSource) })),
+      templateVersion
+    }
   }
   if (comparison) {
     return { comparison }
@@ -98,6 +117,7 @@ export function chartReceipt(
   const view = cited && state.selection ? state.selection : state
   const { objectRef, cursor, revision, layoutRevision, source, tf, resolution, studies, bars } =
     view
+  const instances = studies.map(omitScriptSource)
   const coverage = view.coverage ?? chartCoverage(bars)
   return {
     objectRef,
@@ -110,14 +130,20 @@ export function chartReceipt(
     tf,
     resolution,
     ...studyNames(view, coverage),
-    instances: studies,
-    ...(command.action === 'study-add' ? { study: studies.at(-1) } : {}),
+    instances,
+    ...(command.action === 'study-add' ? { study: instances.at(-1) } : {}),
     ...(command.action === 'study-update'
-      ? { study: studies.find((s) => s.id === command.id) }
+      ? { study: instances.find((s) => s.id === command.id) }
       : {}),
-    ...page,
+    ...(page ? { ...page, study: omitScriptSource(page.study) } : {}),
     ...(command.action.startsWith('template-')
-      ? { templateVersion: state.templateVersion, templates: state.templates }
+      ? {
+          templateVersion: state.templateVersion,
+          templates: state.templates?.map((t) => ({
+            ...t,
+            studies: t.studies.map(omitScriptSource)
+          }))
+        }
       : {}),
     sample: view.sample || isChartReplay(view),
     coverage,

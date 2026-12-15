@@ -4,7 +4,7 @@ import { useTranslate, type Translate } from '@/i18n/use-translate'
 import type { ChartCoverage } from '../../../../shared/chart'
 import {
   patchStudy,
-  studySpec,
+  instanceSpec,
   type InputDef,
   type StudyInstance,
   type StudyValue
@@ -50,9 +50,13 @@ function invalidNumber(def: InputDef, value: StudyValue) {
 
 function invalidSettings(t: Translate, study: StudyInstance) {
   const { params, origin } = study
-  const field = studySpec(origin.type).inputs.find((def) => invalidNumber(def, params[def.key]))
+  const field = instanceSpec(study).inputs.find((def) => invalidNumber(def, params[def.key]))
   if (field) {
-    const options = { label: fieldLabel(t, field.label), min: field.min, max: field.max }
+    const options = {
+      label: origin.kind === 'script' ? field.label : fieldLabel(t, field.label),
+      min: field.min,
+      max: field.max
+    }
     return field.type === 'int'
       ? t(
           'investment.study.integerRange',
@@ -72,10 +76,12 @@ function invalidSettings(t: Translate, study: StudyInstance) {
 
 function StudyInput({
   def,
+  script,
   value,
   change
 }: {
   def: InputDef
+  script: boolean
   value: StudyValue
   change: (next: StudyValue) => void
 }) {
@@ -83,11 +89,30 @@ function StudyInput({
   const id = useId()
   return (
     <div className="flex items-center justify-between gap-3">
-      <Label htmlFor={id} variant="dialog-field">
-        {fieldLabel(t, def.label)}
-      </Label>
+      <div className="min-w-0 space-y-0.5 wrap-anywhere">
+        <Label htmlFor={id} variant="dialog-field">
+          {script ? def.label : fieldLabel(t, def.label)}
+        </Label>
+        {def.tooltip && <p className="text-xs text-muted-foreground">{def.tooltip}</p>}
+      </div>
       {def.type === 'bool' ? (
         <Switch id={id} checked={value === true} onCheckedChange={change} />
+      ) : def.type === 'color' ? (
+        <Input
+          id={id}
+          className="h-8 w-16 shrink-0 p-1"
+          type="color"
+          value={String(value)}
+          onChange={(e) => change(e.currentTarget.value)}
+        />
+      ) : def.type === 'string' && !def.options ? (
+        <Input
+          id={id}
+          className="h-8 w-36 shrink-0"
+          maxLength={64}
+          value={String(value)}
+          onChange={(e) => change(e.currentTarget.value)}
+        />
       ) : def.options ? (
         <Select value={String(value)} onValueChange={change}>
           <SelectTrigger id={id} size="sm" className="w-36">
@@ -96,7 +121,7 @@ function StudyInput({
           <SelectContent>
             {def.options.map((option) => (
               <SelectItem key={option} value={option}>
-                {fieldLabel(t, option)}
+                {script && def.type !== 'source' ? option : fieldLabel(t, option)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -196,7 +221,7 @@ export default function ChartStudySettings({
   const [invalid, setInvalid] = useState(false)
   const [error, setError] = useState('')
   const timer = useRef<number | undefined>(undefined)
-  const spec = studySpec(study.origin.type)
+  const spec = instanceSpec(study)
   const unavailable = studyUnavailable(t, draft, coverage)
   useEffect(() => () => window.clearTimeout(timer.current), [])
   function change(next: StudyInstance, debounce = false) {
@@ -291,15 +316,20 @@ export default function ChartStudySettings({
             <div className="max-h-[50dvh] min-h-48 overflow-y-auto p-1 scrollbar-sleek">
               <TabsContent value="inputs">
                 <div data-study-inputs="" className="space-y-3 py-2">
-                  {spec.inputs.map((def) => (
-                    <StudyInput
-                      key={def.key}
-                      def={def}
-                      value={draft.params[def.key]}
-                      change={(next) =>
-                        change({ ...draft, params: { ...draft.params, [def.key]: next } }, true)
-                      }
-                    />
+                  {spec.inputs.map((def, i) => (
+                    <div key={def.key} className="space-y-2">
+                      {def.group && def.group !== spec.inputs[i - 1]?.group && (
+                        <h4 className="text-xs font-medium wrap-anywhere">{def.group}</h4>
+                      )}
+                      <StudyInput
+                        script={spec.type === 'SCRIPT'}
+                        def={def}
+                        value={draft.params[def.key]}
+                        change={(next) =>
+                          change({ ...draft, params: { ...draft.params, [def.key]: next } }, true)
+                        }
+                      />
+                    </div>
                   ))}
                   <div className="flex items-center justify-between gap-3 border-t pt-3">
                     <Label htmlFor={labelId}>{t('investment.study.label', 'Display name')}</Label>
@@ -308,7 +338,7 @@ export default function ChartStudySettings({
                       density="compact"
                       className="h-8 w-36"
                       value={draft.label ?? ''}
-                      placeholder={spec.type}
+                      placeholder={spec.type === 'SCRIPT' ? spec.name : spec.type}
                       maxLength={64}
                       onChange={(e) => change({ ...draft, label: e.target.value }, true)}
                     />

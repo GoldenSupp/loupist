@@ -7,6 +7,7 @@ import {
 } from '../arguments/flags'
 import { resolveCurrentWorktreeSelector } from '../workspace-selection/workspace-selector'
 import { once } from 'node:events'
+import { scriptInput, checkScriptResult } from './chart-script'
 import { readStdin } from './input'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { chartFlags, studyCommands } from '../specs/loupist-investment'
@@ -33,7 +34,19 @@ function handler(action: string): CommandHandler {
       : await resolveCurrentWorktreeSelector(cwd, client)
     const objectId =
       flag('object') ??
-      (['list', 'study catalog', 'template list'].includes(action) ? 'list' : undefined)
+      ([
+        'list',
+        'study catalog',
+        'template list',
+        'script put',
+        'script list',
+        'script get',
+        'script delete',
+        'script check',
+        'script test'
+      ].includes(action)
+        ? 'list'
+        : undefined)
     if (!objectId) {
       invalid('Specify --object <id> from chart list or the exact chartId from watchlist list.')
     }
@@ -43,6 +56,9 @@ function handler(action: string): CommandHandler {
         invalid(parsed.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join(', '))
       }
       const result = await client.call('investment.chart', parsed.data)
+      if (action.startsWith('script ')) {
+        checkScriptResult(result.result)
+      }
       if (parsed.data.command.action === 'stream') {
         const { seq } = parsed.data.command
         const receipt = result.result
@@ -85,6 +101,9 @@ function handler(action: string): CommandHandler {
           invalid('Chart setting is too large')
         }
         return decode(value)
+      }
+      if (action.startsWith('script ')) {
+        return send(await scriptInput(action, cwd, flag, field))
       }
       const edit = {
         action: action.replace(' ', '-'),

@@ -30,6 +30,13 @@ port?.on('message', (request: Request) => {
         error instanceof Error &&
         (error.message.startsWith('Invalid study: ') ||
           [
+            'Script changed',
+            'Script preview changed',
+            'Unknown script',
+            'Invalid script version',
+            'Script limit reached',
+            'Script chart limit reached',
+            'User script is protected',
             'Chart layout changed',
             'Templates changed',
             'Template already exists',
