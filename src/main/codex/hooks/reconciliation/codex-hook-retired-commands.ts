@@ -20,7 +20,8 @@ function isAgentHooksScript(scriptPath: string, fileName: string): boolean {
   const pathApi = scriptPath.includes('\\') ? win32 : posix
   return (
     pathApi.basename(scriptPath).toLowerCase() === fileName &&
-    pathApi.basename(pathApi.dirname(scriptPath)) === 'agent-hooks'
+    pathApi.basename(pathApi.dirname(scriptPath)) === 'agent-hooks' &&
+    pathApi.basename(pathApi.dirname(pathApi.dirname(scriptPath))) === '.loupist-desktop'
   )
 }
 

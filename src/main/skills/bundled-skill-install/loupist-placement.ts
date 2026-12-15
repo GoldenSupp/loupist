@@ -8,7 +8,7 @@ import type {
   BundledSkillObserved
 } from '../../../shared/skills/bundled/bundled-skill-plan'
 import type { BundledSkillPlanInput } from './bundled-skill-plan'
-import { bundledSkillPathKey } from './bundled-skill-targets'
+import { bundledSkillPathKey, linkPointsAt } from './bundled-skill-targets'
 
 type Input = Pick<BundledSkillPlanInput, 'stateDirectory' | 'filesystem' | 'destination'>
 
@@ -77,7 +77,14 @@ export async function recordInstalledOp(run: SkillRun, op: BundledSkillOp) {
   if (
     op.content === 'files'
       ? folderClass === 'current'
-      : observed.kind === 'link' && observed.target === op.linkTarget
+      : observed.kind === 'link' &&
+        op.linkTarget &&
+        (await linkPointsAt(
+          run.input.filesystem,
+          op.path,
+          { target: observed.target, linked: await run.input.filesystem.realpath(op.path) },
+          (await run.input.filesystem.realpath(op.linkTarget)) ?? op.linkTarget
+        ))
   ) {
     await recordPlacement(run.input, op.path, observed)
   }

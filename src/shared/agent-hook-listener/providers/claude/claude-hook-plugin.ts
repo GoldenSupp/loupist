@@ -3,9 +3,7 @@ export const CLAUDE_HOOK_PLUGIN_DIR_ENV = 'ORCA_CLAUDE_HOOK_PLUGIN_DIR'
 
 export const CLAUDE_HOOK_PLUGIN_NAME = 'orca-status-hooks'
 
-// Base64 of the fixed `$ProgressPreference='SilentlyContinue'; ` lead every Orca -EncodedCommand hook starts with.
-const ORCA_ENCODED_HOOK_LEAD =
-  'JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQA9ACcAUwBpAGwAZQBuAHQAbAB5AEMAbwBuAHQAaQBuAHUAZQAnADsA'
-
-/** Matches any Orca-managed hook command in a settings file: script paths with either separator (JSON-escaped), the native .exe, encoded PowerShell. */
-export const CLAUDE_MANAGED_HOOK_COMMAND_PATTERN = String.raw`\.loupist-desktop.{1,2}agent-hooks|orca-agent-hook\.exe|-EncodedCommand ${ORCA_ENCODED_HOOK_LEAD}`
+// Whole base64 triples inside UTF-16LE ".loupist-desktop" at each possible alignment.
+const encodedDirectory =
+  'LgBsAG8AdQBwAGkAcwB0AC0AZABlAHMAawB0AG8A|AGwAbwB1AHAAaQBzAHQALQBkAGUAcwBrAHQAbwBw|bABvAHUAcABpAHMAdAAtAGQAZQBzAGsAdABvAHAA'
+export const CLAUDE_MANAGED_HOOK_COMMAND_PATTERN = String.raw`\.loupist-desktop(/|\\\\)agent-hooks|-EncodedCommand [A-Za-z0-9+/]*(${encodedDirectory})`

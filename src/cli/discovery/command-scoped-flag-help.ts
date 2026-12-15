@@ -13,7 +13,7 @@ const AGENT_ID_FLAG_HELP =
   "--id <id>              The agent's orca_session_id: ID; also accepted positionally"
 
 const SKILLS_FORCE_FLAG_HELP =
-  '--force                Replace skipped copies where possible, moving each to ~/.agents/.orca-skill-backups first.'
+  '--force                Replace skipped copies where possible, moving each to ~/.agents/.loupist-skill-backups first.'
 
 const PROGRAM_FLAG_HELP: Record<string, string> = {
   workspace:

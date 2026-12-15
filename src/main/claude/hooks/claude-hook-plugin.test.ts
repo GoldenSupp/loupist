@@ -19,6 +19,14 @@ describe('CLAUDE_MANAGED_HOOK_COMMAND_PATTERN', () => {
 
     expect(encoded).toMatch(/^\S+powershell\.exe -NoProfile -EncodedCommand \S+$/)
     expect(detects(encoded)).toBe(true)
+    const orca = encoded.replace(/\S+$/, (payload) =>
+      Buffer.from(
+        Buffer.from(payload, 'base64').toString('utf16le').replace('.loupist-desktop', '.orca'),
+        'utf16le'
+      ).toString('base64')
+    )
+    expect(detects(orca)).toBe(false)
+    expect(detects(nativeExe.replace('.loupist-desktop', '.orca'))).toBe(false)
     expect(detects(getRemoteManagedEventCommand('Stop', posix))).toBe(true)
     expect(detects(getRemoteManagedEventCommand('PostCompact', posix))).toBe(true)
     expect(

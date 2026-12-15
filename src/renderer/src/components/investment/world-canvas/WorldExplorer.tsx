@@ -159,7 +159,7 @@ export function WorldExplorer({
     )
   }
 
-  if (!queries.apiAvailable || queries.failure || queries.errorMessage) {
+  if (!queries.apiAvailable || queries.failure) {
     return (
       <section className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-lg border border-border bg-card p-6 text-center">
         <WorldSetup

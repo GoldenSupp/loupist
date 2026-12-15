@@ -7,7 +7,7 @@ const SKILL_UPDATE_NOTE =
   'A copy with extra files or other differences may be skipped.'
 const SKILL_REPLACE_NOTE =
   'Use --force to replace skipped copies where possible. ' +
-  'Orca moves each copy it replaces, including any extra files, to ~/.agents/.orca-skill-backups first, ' +
+  'Loupist moves each copy it replaces, including any extra files, to ~/.agents/.loupist-skill-backups first, ' +
   'and prints where each one went.'
 
 export const SKILL_COMMAND_SPECS: CommandSpec[] = [

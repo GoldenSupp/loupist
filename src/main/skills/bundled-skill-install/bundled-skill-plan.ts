@@ -113,13 +113,10 @@ async function planTarget(
   let folderClass = linksShared
     ? 'other'
     : await bundledSkillFreshnessClass(filesystem, classified, linked, context)
-  if (folderClass === 'released' && !(await ownsPlacement(context.input, path, observed))) {
-    folderClass = 'other'
-  }
-  // Cloud receipts identify a different package; a current replaced copy must settle as keep.
+  const stale = (kind: string) => kind === 'released' || kind === 'edited'
   if (
-    (classified.folderClass === 'released' || classified.folderClass === 'edited') &&
-    (await hasCloudReceipt(stateDirectory, stateKeys))
+    (stale(folderClass) && !(await ownsPlacement(context.input, path, observed))) ||
+    (stale(classified.folderClass) && (await hasCloudReceipt(stateDirectory, stateKeys)))
   ) {
     folderClass = 'other'
   } else if (

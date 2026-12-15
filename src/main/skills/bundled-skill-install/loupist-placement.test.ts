@@ -1,4 +1,4 @@
-import { rename } from 'node:fs/promises'
+import { realpath, rename } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, expect, test } from 'vitest'
 import { isBundledSkillAutoUpdateOp } from '../../../shared/skills/bundled/bundled-skill-summary'
@@ -62,4 +62,34 @@ test('a replacement with identical released bytes does not inherit the old place
   await writeCopy(home.shared, OLD_TEXT)
   const result = await autoUpdateInstalledBundledSkills({ ...serviceInput(home), names: [NAME] })
   expect(result.skills.flatMap((skill) => skill.ops)).toEqual([])
+})
+
+test('a native agent link follows a global rename and retires its old slot', async () => {
+  const home = await makeSkillHome()
+  const initial = serviceInput(home, { agents: ['claude'] })
+  await installBundledSkills(initial, (await previewBundledSkillInstall(initial)).planDigest)
+  expect(await realpath(home.claude)).toBe(home.shared)
+  const next = {
+    ...initial,
+    installedOnly: true,
+    sources: [
+      {
+        ...NEW_SOURCE,
+        name: 'renamed',
+        aliases: [NAME],
+        text: NEW_SOURCE.text.replace(NAME, 'renamed')
+      }
+    ]
+  }
+  await installBundledSkills(next, (await previewBundledSkillInstall(next)).planDigest)
+  expect(await realpath(join(home.home, '.claude', 'skills', 'renamed'))).toBe(
+    join(home.home, '.agents', 'skills', 'renamed')
+  )
+  await expect(realpath(home.claude)).rejects.toMatchObject({ code: 'ENOENT' })
+})
+test('unowned edited copies do not trigger global freshness nudges', async () => {
+  const home = await makeSkillHome()
+  await writeCopy(home.shared, OLD_TEXT, { extra: 'edit' })
+  const plan = await previewBundledSkillInstall(serviceInput(home, { installedOnly: true }))
+  expect(plan.skills.flatMap((s) => s.ops)).toEqual([])
 })

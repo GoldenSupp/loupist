@@ -54,6 +54,9 @@ export function getJcodeRemoteManagedCommand(scriptPath: string): string {
 // Normalize Windows separators before matching the managed script.
 export function isJcodeManagedCommand(command: string | null | undefined): boolean {
   return (
-    typeof command === 'string' && command.replaceAll('\\', '/').includes('agent-hooks/jcode-hook')
+    typeof command === 'string' &&
+    /\/\.loupist-desktop\/agent-hooks\/jcode-hook\.(?:cmd|sh)['"]?$/.test(
+      command.replace(/\\+/g, '/')
+    )
   )
 }

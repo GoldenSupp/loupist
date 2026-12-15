@@ -117,12 +117,14 @@ export function useWorldExplorerQueries(args: {
     (message: string) => {
       const code = message.split(/:\s*/).at(-1)
       const failure =
-        code === 'setup-required' ||
-        code === 'missing-binary' ||
-        code === 'disabled' ||
-        code === 'unavailable'
-          ? code
-          : undefined
+        code === 'denied'
+          ? 'unavailable'
+          : code === 'setup-required' ||
+              code === 'missing-binary' ||
+              code === 'disabled' ||
+              code === 'unavailable'
+            ? code
+            : undefined
       setResult({ key, page: null, failure })
       setDetailResult(null)
     },

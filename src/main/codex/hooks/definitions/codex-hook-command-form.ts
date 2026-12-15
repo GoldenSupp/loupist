@@ -7,7 +7,9 @@ const STATUS_MESSAGE_FORM = 2
 
 /** Unmarked commands (Windows, SSH, WSL) cannot tell older builds the entry changed, so they stay unnamed. */
 export function codexHookCommandCarriesStatusMessage(command: string): boolean {
-  const marker = FORM_MARKER.exec(command)
+  const marker = command.includes('/.loupist-desktop/agent-hooks/')
+    ? FORM_MARKER.exec(command)
+    : null
   return marker !== null && Number(marker[1]) >= STATUS_MESSAGE_FORM
 }
 
@@ -80,6 +82,8 @@ export function readCodexHookCommandForm(command: string, currentCommand: string
   if (command === currentCommand) {
     return CODEX_HOOK_COMMAND_FORM
   }
-  const marker = FORM_MARKER.exec(command)
+  const marker = command.includes('/.loupist-desktop/agent-hooks/')
+    ? FORM_MARKER.exec(command)
+    : null
   return marker ? Number(marker[1]) : 0
 }

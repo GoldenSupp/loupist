@@ -101,7 +101,7 @@ it('removes the cut on revocation, including while reauthorization is pending or
   expect(result.current.displayPage).toBeNull()
   await act(async () => requests[1].reject(new Error('denied')))
   expect(result.current.rawPage).toBeNull()
-  expect(result.current.errorMessage).toBeTruthy()
+  expect(result.current.failure).toBe('unavailable')
 })
 
 it('rejects late cursors across scope changes, refreshes and generation mismatches', async () => {

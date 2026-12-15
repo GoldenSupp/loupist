@@ -1,5 +1,5 @@
-export const AMP_PLUGIN_FILE = 'orca-agent-status.ts'
-export const AMP_PLUGIN_MARKER = 'Managed by Orca. Do not edit; changes may be overwritten.'
+export const AMP_PLUGIN_FILE = 'loupist-agent-status.ts'
+export const AMP_PLUGIN_MARKER = 'Managed by Loupist. Do not edit; changes may be overwritten.'
 
 export function getAmpPluginSource(): string {
   return [

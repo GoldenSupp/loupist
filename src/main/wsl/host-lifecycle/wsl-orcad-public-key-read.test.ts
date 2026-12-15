@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { renameSync, symlinkSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -33,6 +33,13 @@ describe.skipIf(process.platform === 'win32')('reading an orcad key file in the 
   const run = (command: string, env: NodeJS.ProcessEnv = {}): string =>
     execFileSync('sh', ['-c', command], { encoding: 'utf8', env: { ...process.env, ...env } })
 
+  it('skips linked Loupist directories in the root scan', () => {
+    const dir = home(LAYOUTS['single-line'])
+    const folder = join(dir, '.loupist-desktop')
+    renameSync(folder, join(dir, 'elsewhere'))
+    symlinkSync('elsewhere', folder)
+    expect(run(wslAccountKeysCommand(`echo alice:x:1000:1000::${dir}:/bin/sh`))).toBe('')
+  })
   for (const [layout, contents] of Object.entries(LAYOUTS)) {
     it(`prints only the public key from a ${layout} file`, () => {
       const dir = home(contents)

@@ -66,10 +66,11 @@ export async function planFormerSkillPlacements(
       owned = await releasedTarget(join(root.path, source.name))
     }
     const cloud = await hasCloudReceipt(stateDirectory, keys)
-    if (cloud || !(await ownsPlacement(input, path, observed))) {
+    const ours = !cloud && (await ownsPlacement(input, path, observed))
+    if (!ours) {
       owned = false
     }
-    installed ||= owned || (!cloud && classified.folderClass === 'edited')
+    installed ||= owned || (ours && classified.folderClass === 'edited')
     const reason = (await hasPendingCloudTransaction(stateDirectory, keys))
       ? 'busy'
       : owned && !(await filesystem.canWrite(root.realPath))
@@ -77,7 +78,7 @@ export async function planFormerSkillPlacements(
         : null
     if (!owned || reason) {
       if (
-        !cloud &&
+        ours &&
         classified.folderClass === 'edited' &&
         observed.kind === 'folder' &&
         observed.entries.length > 1 &&
@@ -97,7 +98,7 @@ export async function planFormerSkillPlacements(
           reason ??
           (observed.kind === 'unreadable'
             ? 'unreadable'
-            : classified.folderClass !== 'edited'
+            : !ours || classified.folderClass !== 'edited'
               ? 'other'
               : // A build from before the rename recorded these bytes under the former name.
                 !cloud &&

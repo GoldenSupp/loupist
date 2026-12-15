@@ -14,7 +14,7 @@ const COMMAND =
   "if [ -x '/home/u/.loupist-desktop/agent-hooks/kimi-hook.sh' ]; then /bin/sh '/home/u/.loupist-desktop/agent-hooks/kimi-hook.sh'; fi"
 const isManaged = (command: string | undefined): boolean =>
   typeof command === 'string' && command.includes('agent-hooks/kimi-hook.sh')
-const START_MARKER = '# >>> orca-managed-kimi-hooks (managed by Orca; do not edit) >>>'
+const START_MARKER = '# >>> loupist-managed-kimi-hooks (managed by Loupist; do not edit) >>>'
 
 function install(
   configText: string,
@@ -30,7 +30,7 @@ function install(
 
 /** Drops only the `# <<< ... <<<` line, the hand-edit that orphans the block. */
 function deleteEndMarker(text: string): string {
-  return text.replace(/\r?\n# <<< orca-managed-kimi-hooks <<<(?=\r?\n|$)/, '')
+  return text.replace(/\r?\n# <<< loupist-managed-kimi-hooks <<<(?=\r?\n|$)/, '')
 }
 
 // #18861: an orphaned start marker used to make every following byte "managed".
