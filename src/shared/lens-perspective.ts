@@ -52,6 +52,10 @@ const enclosures = new Map([
   ['《', '》']
 ])
 
+function percentSign(value: string) {
+  return value.length === 1 && value.normalize('NFKC') === '%'
+}
+
 function enclosedPercent(before: string, after: string, inTable: boolean) {
   const opening = before.at(-1)?.normalize('NFKC') ?? ''
   const closing = enclosures.get(opening)
@@ -70,7 +74,7 @@ export function completeDecimal(source: string, start: number, end: number) {
   const right = source.slice(end).split('|', 1)[0]
   const before = left.trimEnd()
   const after = right.trimStart()
-  const percent = after.startsWith('%')
+  const percent = percentSign(after.charAt(0))
   // A separator may be a Unicode symbol, punctuation, or a run of spaces and marks.
   const continuation = /[\p{P}\p{S}\p{M}\s]*$/u.exec(before)?.[0] ?? ''
   const preceding = before.slice(0, before.length - continuation.length)
@@ -158,14 +162,17 @@ export function reviewedQuantity(source: string, start: number, end: number, uni
     .split('|', 1)[0]
     .replace(/^[\p{Zs}\t]+/u, '')
   const rest = suffix.slice(unit.length)
+  const percent = percentSign(unit)
   // The declared unit must be a whole literal next to the quantity, never inferred from a title.
+  const matches = percent
+    ? percentSign(suffix.charAt(0))
+    : /^[\p{L}\p{Sc}°%‰‱℃℉][\p{L}\p{M}\p{Sc}°%‰‱²³]*(?:[ /·][\p{L}\p{Sc}°%‰‱][\p{L}\p{M}²³]*)*$/u.test(
+        unit
+      ) && suffix.startsWith(unit)
   return (
-    /^[\p{L}\p{Sc}°%‰‱℃℉][\p{L}\p{M}\p{Sc}°%‰‱²³]*(?:[ /·][\p{L}\p{Sc}°%‰‱][\p{L}\p{M}²³]*)*$/u.test(
-      unit
-    ) &&
-    suffix.startsWith(unit) &&
+    matches &&
     !/^[\p{Zs}\t]*(?:[/⁄／·×^]|per\b)/iu.test(rest) &&
     !/^[\p{P}\p{S}\p{M}\p{Zs}\t]*\p{N}/u.test(rest) &&
-    (unit === '%' ? percentBoundary(rest) : /^(?:$|\s|[.,;:!?。，、](?:\s|$))/u.test(rest))
+    (percent ? percentBoundary(rest) : /^(?:$|\s|[.,;:!?。，、](?:\s|$))/u.test(rest))
   )
 }

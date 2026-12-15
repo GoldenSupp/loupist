@@ -8,7 +8,8 @@ const portfolioHelp: Record<string, string> = {
   delete: 'Remove a portfolio from the active list. Undo restores its positions.',
   undo: 'Revert the latest change to this portfolio and retain the commit history.',
   history: 'List changes for --book <id>, newest first.',
-  summary: 'Show position counts and reported valuations and P&L by unit and currency.',
+  summary:
+    'Show position counts, reported valuations and P&L by unit and currency. Cash needs a valuation to count toward totals.',
   propose: 'Save a workspace draft for later application.',
   apply: 'Commit a pending draft at its expected revision.',
   discard: 'Discard a pending draft.',
@@ -106,7 +107,8 @@ function command(
       ? [
           ...(input
             ? [
-                'Use portfolio.v1 JSON with the current book revision as baseRevision and Unix microseconds for observedUs. A complete snapshot removes omitted positions.'
+                'Use portfolio.v1 JSON with the current book revision as baseRevision and Unix microseconds for observedUs. A complete snapshot removes omitted positions.',
+                'Totals include only reported valuations. For cash in its own currency, supply the balance as both quantity and valuation amount.'
               ]
             : []),
           ...(verb === 'stream'

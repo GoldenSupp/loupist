@@ -11,7 +11,11 @@ A book holds local records shared across this profile’s workspaces. Loupist do
 
 For public closes, match the listing, currency, session date and price basis. Find existing series with `loupist watchlist list --json` and `loupist chart list --json`. For a matching chart, check `result.source` and `result.last` with `loupist chart read-selection --object "$chart_id" --json`. Verify the last completed bar against the dated row in that source. Cite the source and date and use the observation time for each valuation.
 
+For assets traded around the clock, match the chart’s venue and daily cutoff when available. A composite price can differ from a single venue’s close. Identify which one you used.
+
 Intraday quotes and extended-hours trades cannot establish a regular-session close. Matching a price alone cannot identify a bar’s session. If sources disagree, check the venue’s closing record or a documented difference in basis. If the conflict remains, save the quantity, omit the disputed valuation and explain the discrepancy. Preserve existing marks until a correction is verified.
+
+Only reported valuations enter portfolio totals. For cash held in its own currency, include the cash balance as both the quantity and the valuation amount. Check `loupist portfolio summary --book <id> --json` against the positions by currency and identify any missing marks.
 
 ## Connect multiple accounts
 

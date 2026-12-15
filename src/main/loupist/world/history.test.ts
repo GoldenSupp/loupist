@@ -197,8 +197,10 @@ test('a decimal reading cannot borrow a sign, digits or unit from outside its de
   expect(make('Updated. 3 kg yesterday', '3', 'kg')).toBe(true)
   expect(make('온도 = -0.030 °C.', '-0.030', '°C')).toBe(true)
   expect(make('| Revenue | +11.8% |', '+11.8', '%')).toBe(true)
+  expect(make('| 営業利益率 | 10.0％ |', '10.0', '％')).toBe(true)
   for (const source of [
     'Margin (14.25%) rose.',
+    '（14.25％）',
     'It rose to 14.25%, per the filing.',
     'Margin was 14.25%. P/E rose.',
     '|14.25%|Margin|',
@@ -244,6 +246,7 @@ test('a decimal reading cannot borrow a sign, digits or unit from outside its de
   }
   for (const [source, selected, unit] of [
     ['| Revenue | +11.8% |', '11.8', '%'],
+    ['14.25％ｐ', '14.25', '%'],
     ['−(14.25%)', '14.25', '%'],
     ['| Loss | (14.25%) |', '14.25', '%'],
     ['ratio/(14.25%)', '14.25', '%'],
