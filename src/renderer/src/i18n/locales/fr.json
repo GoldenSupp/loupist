@@ -2350,21 +2350,21 @@
       },
       "found": {
         "onlyIn": "{{agents}} · {{projects}} uniquement",
-        "move": "Déplacer vers Orca",
+        "move": "Déplacer vers Loupist",
         "actions": "Actions pour {{name}}",
-        "copy": "Copier vers Orca",
+        "copy": "Copier vers Loupist",
         "open": "Ouvrir",
-        "copied": "{{name}} copié vers Orca",
+        "copied": "{{name}} copié vers Loupist",
         "title": "Dans vos agents",
         "summary": "{{count}} serveurs trouvés dans {{agents}}",
-        "moveAll": "Tout déplacer vers Orca",
-        "moved": "{{name}} déplacé vers Orca",
-        "movedMany_one": "{{count}} serveur déplacé vers Orca",
-        "movedMany_other": "{{count}} serveurs déplacés vers Orca",
+        "moveAll": "Tout déplacer vers Loupist",
+        "moved": "{{name}} déplacé vers Loupist",
+        "movedMany_one": "{{count}} serveur déplacé vers Loupist",
+        "movedMany_other": "{{count}} serveurs déplacés vers Loupist",
         "movedPartial": "{{moved}} serveurs sur {{total}} déplacés avant une erreur : {{reason}}",
         "summary_one": "{{count}} serveur trouvé dans {{agents}}",
         "summary_other": "{{count}} serveurs trouvés dans {{agents}}",
-        "movedMany_many": "{{count}} serveurs déplacés vers Orca",
+        "movedMany_many": "{{count}} serveurs déplacés vers Loupist",
         "summary_many": "{{count}} serveurs trouvés dans {{agents}}"
       },
       "signedInToast": "Connecté à {{name}}",
@@ -2390,14 +2390,14 @@
         "linear": "Lire et mettre à jour les issues et les projets"
       },
       "move": {
-        "title": "Déplacer {{name}} vers Orca ?",
-        "allTitle": "Déplacer {{count}} serveurs vers Orca ?",
-        "line": "Orca utilise une entrée nouvelle ou existante de la liste des serveurs MCP de cet hôte. Il tente de retirer les copies éligibles des paramètres de {{agents}}. Avant de retirer des entrées d’un fichier de paramètres, Orca sauvegarde ce fichier.",
-        "allLine": "Orca déplace les serveurs un par un et s’arrête en cas d’échec. Pour chaque serveur traité, Orca utilise une entrée nouvelle ou existante de la liste des serveurs MCP de cet hôte et tente de retirer les copies éligibles des paramètres de {{agents}}. Avant de retirer des entrées d’un fichier de paramètres, Orca sauvegarde ce fichier.",
+        "title": "Déplacer {{name}} vers Loupist ?",
+        "allTitle": "Déplacer {{count}} serveurs vers Loupist ?",
+        "line": "Loupist utilise une entrée nouvelle ou existante de la liste des serveurs MCP de cet hôte. Il tente de retirer les copies éligibles des paramètres de {{agents}}. Avant de retirer des entrées d’un fichier de paramètres, Loupist sauvegarde ce fichier.",
+        "allLine": "Loupist déplace les serveurs un par un et s’arrête en cas d’échec. Pour chaque serveur traité, Loupist utilise une entrée nouvelle ou existante de la liste des serveurs MCP de cet hôte et tente de retirer les copies éligibles des paramètres de {{agents}}. Avant de retirer des entrées d’un fichier de paramètres, Loupist sauvegarde ce fichier.",
         "confirm": "Déplacer",
-        "allTitle_one": "Déplacer {{count}} serveur vers Orca ?",
-        "allTitle_other": "Déplacer {{count}} serveurs vers Orca ?",
-        "allTitle_many": "Déplacer {{count}} serveurs vers Orca ?"
+        "allTitle_one": "Déplacer {{count}} serveur vers Loupist ?",
+        "allTitle_other": "Déplacer {{count}} serveurs vers Loupist ?",
+        "allTitle_many": "Déplacer {{count}} serveurs vers Loupist ?"
       },
       "yours": "Les vôtres",
       "fromPlugins": "Issus des plugins",
@@ -20243,8 +20243,7 @@
                         "action": "Scinder le terminal"
                       },
                       "parallel": {
-                        "title": "Lancez une autre tâche en parallèle",
-                        "body": "Chaque worktree a sa propre branche, ce qui garde le travail en parallèle séparé."
+                        "title": "Lancez une autre tâche en parallèle"
                       }
                     }
                   },

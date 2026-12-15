@@ -1731,21 +1731,21 @@
       },
       "found": {
         "onlyIn": "{{agents}} · Solo en {{projects}}",
-        "move": "Mover a Orca",
+        "move": "Mover a Loupist",
         "actions": "Acciones de {{name}}",
-        "copy": "Copiar a Orca",
+        "copy": "Copiar a Loupist",
         "open": "Abrir",
-        "copied": "{{name}} copiado a Orca",
+        "copied": "{{name}} copiado a Loupist",
         "title": "En tus agentes",
         "summary": "Servidores encontrados en {{agents}}: {{count}}",
-        "moveAll": "Mover todos a Orca",
-        "moved": "{{name}} movido a Orca",
-        "movedMany_one": "{{count}} servidor movido a Orca",
-        "movedMany_other": "{{count}} servidores movidos a Orca",
+        "moveAll": "Mover todos a Loupist",
+        "moved": "{{name}} movido a Loupist",
+        "movedMany_one": "{{count}} servidor movido a Loupist",
+        "movedMany_other": "{{count}} servidores movidos a Loupist",
         "movedPartial": "Se movieron {{moved}} de {{total}} servidores antes de un error: {{reason}}",
         "summary_one": "Se encontró {{count}} servidor en {{agents}}",
         "summary_other": "Se encontraron {{count}} servidores en {{agents}}",
-        "movedMany_many": "{{count}} servidores movidos a Orca",
+        "movedMany_many": "{{count}} servidores movidos a Loupist",
         "summary_many": "Se encontraron {{count}} servidores en {{agents}}"
       },
       "signedInToast": "Sesión iniciada en {{name}}",
@@ -1771,14 +1771,14 @@
         "linear": "Leer y actualizar issues y proyectos"
       },
       "move": {
-        "title": "¿Mover {{name}} a Orca?",
-        "allTitle": "¿Mover {{count}} servidores a Orca?",
-        "line": "Orca usa una entrada nueva o existente en la lista de servidores MCP de este host. Intenta quitar las copias aptas de los ajustes de {{agents}}. Antes de quitar entradas de un archivo de ajustes, Orca crea una copia de seguridad de ese archivo.",
-        "allLine": "Orca mueve los servidores de uno en uno y se detiene si alguno falla. Para cada servidor que procesa, usa una entrada nueva o existente en la lista de servidores MCP de este host e intenta quitar las copias aptas de los ajustes de {{agents}}. Antes de quitar entradas de un archivo de ajustes, Orca crea una copia de seguridad de ese archivo.",
+        "title": "¿Mover {{name}} a Loupist?",
+        "allTitle": "¿Mover {{count}} servidores a Loupist?",
+        "line": "Loupist usa una entrada nueva o existente en la lista de servidores MCP de este host. Intenta quitar las copias aptas de los ajustes de {{agents}}. Antes de quitar entradas de un archivo de ajustes, Loupist crea una copia de seguridad de ese archivo.",
+        "allLine": "Loupist mueve los servidores de uno en uno y se detiene si alguno falla. Para cada servidor que procesa, usa una entrada nueva o existente en la lista de servidores MCP de este host e intenta quitar las copias aptas de los ajustes de {{agents}}. Antes de quitar entradas de un archivo de ajustes, Loupist crea una copia de seguridad de ese archivo.",
         "confirm": "Mover",
-        "allTitle_one": "¿Mover {{count}} servidor a Orca?",
-        "allTitle_other": "¿Mover {{count}} servidores a Orca?",
-        "allTitle_many": "¿Mover {{count}} servidores a Orca?"
+        "allTitle_one": "¿Mover {{count}} servidor a Loupist?",
+        "allTitle_other": "¿Mover {{count}} servidores a Loupist?",
+        "allTitle_many": "¿Mover {{count}} servidores a Loupist?"
       },
       "yours": "Tuyos",
       "fromPlugins": "De plugins",
@@ -19624,8 +19624,7 @@
                         "action": "Dividir terminal"
                       },
                       "parallel": {
-                        "title": "Empieza otra tarea en paralelo",
-                        "body": "Cada worktree tiene su propia rama, así que el trabajo en paralelo se mantiene separado."
+                        "title": "Empieza otra tarea en paralelo"
                       }
                     }
                   },

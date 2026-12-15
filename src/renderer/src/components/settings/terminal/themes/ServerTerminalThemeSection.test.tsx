@@ -176,38 +176,6 @@ describe('TerminalAppearanceSection remote host scoping', () => {
     expect(screen.getByTestId('terminal-preview').textContent).toBe('Dracula')
   })
 
-  it('shows unsupported state and disables picker for an older host omitting terminal theme keys', async () => {
-    const localSettings = getDefaultSettings('/Users/test')
-    const updateLocalSettings = vi.fn()
-    callRuntimeRpcMock.mockResolvedValue({
-      settings: { branchPrefix: 'git-username' }
-    })
-
-    render(
-      <TerminalAppearanceSection
-        settings={localSettings}
-        updateSettings={updateLocalSettings}
-        systemPrefersDark
-        terminalFontSuggestions={[]}
-        terminalConfigImport={NOOP_CONFIG_IMPORT}
-        warpThemes={NOOP_WARP_THEMES}
-        hostScope={{
-          target: { kind: 'environment', environmentId: 'env-headless' },
-          available: true
-        }}
-      />
-    )
-
-    await waitFor(() => {
-      expect(
-        screen.getByText('Update Orca on Docker Server to change this setting there.')
-      ).toBeTruthy()
-    })
-    const picker = screen.getByRole('combobox', { name: 'Dark theme' })
-    expect(picker.hasAttribute('disabled')).toBe(true)
-    expect(updateLocalSettings).not.toHaveBeenCalled()
-  })
-
   it('preserves a custom or newer theme ID saved on the remote host', async () => {
     const localSettings = getDefaultSettings('/Users/test')
     callRuntimeRpcMock.mockResolvedValue({

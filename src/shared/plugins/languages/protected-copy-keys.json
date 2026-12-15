@@ -1853,6 +1853,7 @@
     "investment.lens.quota",
     "investment.lens.reported",
     "investment.lens.requires",
+    "investment.lens.saveFailed",
     "investment.lens.savedUpdates",
     "investment.lens.sleep",
     "investment.lens.sleepHint",

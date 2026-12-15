@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatCatalogCompanyName, formatExchangeCode, resolveWatchDisplay } from './watch-display'
+import { formatCatalogCompanyName, resolveWatchDisplay } from './watch-display'
 
 describe('watch display formatting', () => {
   it('omits empty market and currency on custom unlisted entries without placeholders', () => {
@@ -20,7 +20,6 @@ describe('watch display formatting', () => {
     expect(formatCatalogCompanyName('TAIWAN SEMICONDUCTOR-SP ADR')).toBe(
       'Taiwan Semiconductor (ADR)'
     )
-    expect(formatExchangeCode('KS')).toBe('KRX')
 
     const nvda = {
       figi: 'BBG999999904',

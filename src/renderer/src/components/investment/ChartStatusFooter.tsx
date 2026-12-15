@@ -53,7 +53,7 @@ export function ChartStatusFooter({
               ? t('investment.chart.twoPrices', 'Drag between two prices')
               : t('investment.chart.place', 'Click to place')
           : snapshot
-            ? `${chartBarCount(t, barsCount)} · v${revision}`
+            ? `${chartBarCount(t, barsCount)} · ${t('investment.version', 'v{{number}}', { number: revision })}`
             : [...events, ...drawings.flatMap((d) => (agents && d.event ? [d.event] : []))]
                 .map((e) => (e.eventDate ? `${e.text} (${e.eventDate})` : e.text))
                 .join(' · ') || chartBarCount(t, barsCount)}

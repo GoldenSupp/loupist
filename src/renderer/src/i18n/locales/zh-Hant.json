@@ -2510,19 +2510,19 @@
       },
       "found": {
         "onlyIn": "{{agents}} · 僅限 {{projects}}",
-        "move": "移至 Orca",
+        "move": "移至 Loupist",
         "actions": "{{name}} 的操作",
-        "copy": "複製到 Orca",
+        "copy": "複製到 Loupist",
         "open": "開啟",
-        "copied": "已將 {{name}} 複製到 Orca",
+        "copied": "已將 {{name}} 複製到 Loupist",
         "title": "在你的代理程式中",
         "summary": "在 {{agents}} 中找到 {{count}} 個伺服器",
-        "moveAll": "全部移至 Orca",
-        "moved": "已將 {{name}} 移至 Orca",
-        "movedMany_other": "已將 {{count}} 個伺服器移至 Orca",
+        "moveAll": "全部移至 Loupist",
+        "moved": "已將 {{name}} 移至 Loupist",
+        "movedMany_other": "已將 {{count}} 個伺服器移至 Loupist",
         "movedPartial": "發生錯誤前已移動 {{moved}}/{{total}} 個伺服器：{{reason}}",
         "summary_other": "在 {{agents}} 中找到 {{count}} 個伺服器",
-        "movedMany_one": "已將 {{count}} 個伺服器移至 Orca",
+        "movedMany_one": "已將 {{count}} 個伺服器移至 Loupist",
         "summary_one": "在 {{agents}} 中找到 {{count}} 個伺服器"
       },
       "signedInToast": "已登入 {{name}}",
@@ -2548,13 +2548,13 @@
         "linear": "讀取和更新議題與專案"
       },
       "move": {
-        "title": "要將 {{name}} 移至 Orca 嗎？",
-        "allTitle": "要將 {{count}} 個伺服器移至 Orca 嗎？",
-        "line": "Orca 會使用此主機 MCP 伺服器清單上的新項目或現有項目。它會嘗試從 {{agents}} 的設定中移除符合條件的副本。從設定檔移除項目之前，Orca 會先備份該檔案。",
-        "allLine": "Orca 會逐一移動伺服器，若有任何一個失敗就會停止。對於處理到的每個伺服器，Orca 會使用此主機 MCP 伺服器清單上的新項目或現有項目，並嘗試從 {{agents}} 的設定中移除符合條件的副本。從設定檔移除項目之前，Orca 會先備份該檔案。",
+        "title": "要將 {{name}} 移至 Loupist 嗎？",
+        "allTitle": "要將 {{count}} 個伺服器移至 Loupist 嗎？",
+        "line": "Loupist 會使用此主機 MCP 伺服器清單上的新項目或現有項目。它會嘗試從 {{agents}} 的設定中移除符合條件的副本。從設定檔移除項目之前，Loupist 會先備份該檔案。",
+        "allLine": "Loupist 會逐一移動伺服器，若有任何一個失敗就會停止。對於處理到的每個伺服器，Loupist 會使用此主機 MCP 伺服器清單上的新項目或現有項目，並嘗試從 {{agents}} 的設定中移除符合條件的副本。從設定檔移除項目之前，Loupist 會先備份該檔案。",
         "confirm": "移動",
-        "allTitle_other": "要將 {{count}} 個伺服器移至 Orca 嗎？",
-        "allTitle_one": "要將 {{count}} 個伺服器移至 Orca 嗎？"
+        "allTitle_other": "要將 {{count}} 個伺服器移至 Loupist 嗎？",
+        "allTitle_one": "要將 {{count}} 個伺服器移至 Loupist 嗎？"
       },
       "yours": "你的伺服器",
       "fromPlugins": "來自外掛",
@@ -20330,8 +20330,7 @@
                         "action": "分割終端機"
                       },
                       "parallel": {
-                        "title": "同時開始另一項任務",
-                        "body": "每個工作樹都有專屬分支，讓同時進行的工作各自獨立。"
+                        "title": "同時開始另一項任務"
                       }
                     }
                   },

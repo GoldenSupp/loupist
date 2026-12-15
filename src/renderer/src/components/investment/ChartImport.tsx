@@ -66,10 +66,9 @@ export function useChartImport(
       } else {
         failed()
       }
-    } finally {
-      setBusy(false)
-      setConflict(undefined)
     }
+    setBusy(false)
+    setConflict(undefined)
   }
 
   async function load(file: File) {

@@ -1689,17 +1689,17 @@
       },
       "found": {
         "onlyIn": "{{agents}} · {{projects}} のみ",
-        "move": "Orca に移動",
+        "move": "Loupist に移動",
         "actions": "{{name}} の操作",
-        "copy": "Orca にコピー",
+        "copy": "Loupist にコピー",
         "open": "オープン",
-        "copied": "{{name}} を Orca にコピーしました",
+        "copied": "{{name}} を Loupist にコピーしました",
         "title": "Agent 内のサーバー",
         "summary": "{{agents}} で {{count}} 個のサーバーが見つかりました",
-        "moveAll": "すべて Orca に移動",
-        "moved": "{{name}} を Orca に移動しました",
-        "movedMany_one": "{{count}} 個のサーバーを Orca に移動しました",
-        "movedMany_other": "{{count}} 個のサーバーを Orca に移動しました",
+        "moveAll": "すべて Loupist に移動",
+        "moved": "{{name}} を Loupist に移動しました",
+        "movedMany_one": "{{count}} 個のサーバーを Loupist に移動しました",
+        "movedMany_other": "{{count}} 個のサーバーを Loupist に移動しました",
         "movedPartial": "エラーが発生する前に {{total}} 個中 {{moved}} 個のサーバーを移動しました：{{reason}}",
         "summary_one": "{{agents}} で {{count}} 個のサーバーが見つかりました",
         "summary_other": "{{agents}} で {{count}} 個のサーバーが見つかりました"
@@ -1727,13 +1727,13 @@
         "linear": "Issue とプロジェクトの閲覧・更新"
       },
       "move": {
-        "title": "{{name}} を Orca に移動しますか？",
-        "allTitle": "{{count}} 個のサーバーを Orca に移動しますか？",
+        "title": "{{name}} を Loupist に移動しますか？",
+        "allTitle": "{{count}} 個のサーバーを Loupist に移動しますか？",
         "line": "このホストの MCP サーバー一覧の新規または既存のエントリを使用し、{{agents}} の設定から対象のコピーを削除します。設定ファイルからエントリを削除する前に、そのファイルをバックアップします。",
         "allLine": "サーバーを 1 つずつ移動し、失敗した時点で停止します。処理した各サーバーについて、このホストの MCP サーバー一覧の新規または既存のエントリを使用し、{{agents}} の設定から対象のコピーを削除します。設定ファイルからエントリを削除する前に、そのファイルをバックアップします。",
         "confirm": "移動",
-        "allTitle_one": "{{count}} 個のサーバーを Orca に移動しますか？",
-        "allTitle_other": "{{count}} 個のサーバーを Orca に移動しますか？"
+        "allTitle_one": "{{count}} 個のサーバーを Loupist に移動しますか？",
+        "allTitle_other": "{{count}} 個のサーバーを Loupist に移動しますか？"
       },
       "yours": "自分のサーバー",
       "fromPlugins": "プラグインから",
@@ -19334,8 +19334,7 @@
                         "action": "ターミナルを分割"
                       },
                       "parallel": {
-                        "title": "別のタスクを並行して始める",
-                        "body": "ワークツリーごとに専用のブランチがあるため、並行して進める作業が混ざりません。"
+                        "title": "別のタスクを並行して始める"
                       }
                     }
                   },

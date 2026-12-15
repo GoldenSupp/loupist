@@ -1,6 +1,6 @@
 import { strictLocalProfile } from '../../../startup/desktop-runtime-policy'
 import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { accessSync, constants, existsSync } from 'node:fs'
+import { accessSync, constants } from 'node:fs'
 import { homedir } from 'node:os'
 import { delimiter, dirname, isAbsolute, join } from 'node:path'
 import {
@@ -89,14 +89,13 @@ export function resolveClaudeAgentTeamsShimBin(
   }
   // Headless hosts lack resourcesPath; prefer their launcher before PATH can select AppImage’s GUI binary.
   const hostLauncher = hasAppEnvironment() ? getAppEnvironment().getCliLauncherPath?.() : null
-  if (hostLauncher && isAbsolute(hostLauncher) && isExecutableFile(hostLauncher)) {
-    return hostLauncher
-  }
   const bundled = process.resourcesPath
     ? getBundledLauncherPath(process.platform, process.resourcesPath)
     : null
-  if (bundled && isExecutableFile(bundled)) {
-    return bundled
+  for (const launcher of [hostLauncher, bundled]) {
+    if (launcher && isAbsolute(launcher) && isExecutableFile(launcher)) {
+      return launcher
+    }
   }
   // Never send a team token to a different profile when our pinned CLI is unavailable.
   const pinned = env.LOUPIST_CLI_COMMAND
@@ -134,9 +133,6 @@ function findExecutableOnPath(command: string, pathValue: string | undefined): s
 
 function isExecutableFile(candidate: string): boolean {
   try {
-    if (!existsSync(candidate)) {
-      return false
-    }
     accessSync(candidate, process.platform === 'win32' ? constants.F_OK : constants.X_OK)
     return true
   } catch {

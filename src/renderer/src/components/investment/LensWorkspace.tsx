@@ -1,5 +1,5 @@
 // @protected-copy scope=file
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import type { LensDesk, LensFinding, LensRequest } from '../../../../shared/loupist/lens'
 import type { WorldPage } from '../../../../shared/loupist/world-query'
@@ -12,6 +12,7 @@ import type { WorldEvidenceDisplay } from './world-canvas/WorldInspectorWitness'
 import type { WorldSelection } from './world-canvas/world-explorer-state'
 import { WorldCanvas } from './world-canvas/WorldCanvas'
 import { LensCompareMatrix } from './LensCompareMatrix'
+import { useLensDesk } from './use-lens-desk'
 
 function status(finding: LensFinding, t: Translate) {
   return {
@@ -312,70 +313,16 @@ export function LensWorkspace({
   onOpenWorld?: () => void
 }) {
   const t = useTranslate()
-  const api = window.api?.loupist
-  const [desk, setDesk] = useState<LensDesk>()
-  const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
-  const generation = useRef(0)
-  const selector = `id:${workspace}`
-  useEffect(() => {
-    if (!api?.lensDesk) {
-      return
-    }
-    const invalidate = () => {
-      generation.current++
-    }
-    const load = () => {
-      const ticket = ++generation.current
-      void api
-        .lensDesk?.({ selector, action: 'read' })
-        .then((result) => {
-          if (ticket === generation.current) {
-            setDesk(result)
-            setFailed(false)
-          }
-        })
-        .catch(() => {
-          if (ticket === generation.current) {
-            setDesk(undefined)
-            setFailed(true)
-          }
-        })
-    }
-    const off = api.subscribe((n) => {
-      if (n.workspace === workspace && n.domain === 'knowledge' && !n.chatKnowledge) {
-        if (n.revoked) {
-          setDesk(undefined)
-        }
-        load()
-      }
-    })
-    load()
-    return () => {
-      invalidate()
-      off()
-    }
-  }, [api, selector, workspace])
-  function submit(request: LensRequest) {
-    if (!api?.lensDesk || busy) {
-      return
-    }
-    const ticket = ++generation.current
-    setBusy(true)
-    void api
-      .lensDesk({ ...request, selector })
-      .then((result) => {
-        if (ticket === generation.current) {
-          setDesk(result)
-          setFailed(false)
-        }
-      })
-      .catch(() => setFailed(true))
-      .finally(() => setBusy(false))
-  }
-  const panel = desk && { desk, submit, busy, display }
-  const graph = panel && (initialIdeaId || panel.desk.findings.length > 0) && (
-    <DependencyGraph key={initialIdeaId ?? workspace} {...panel} initialIdeaId={initialIdeaId} />
+  const { desk, submit, busy, readFailed, saveFailed } = useLensDesk(workspace)
+  const graph = desk && (initialIdeaId || desk.findings.length > 0) && (
+    <DependencyGraph
+      key={initialIdeaId ?? workspace}
+      desk={desk}
+      submit={submit}
+      busy={busy}
+      display={display}
+      initialIdeaId={initialIdeaId}
+    />
   )
   return (
     <div className="min-w-0 space-y-3">
@@ -390,7 +337,15 @@ export function LensWorkspace({
         submit={desk ? submit : undefined}
         busy={busy}
       />
-      {(failed || desk?.refreshFailed) && (
+      {saveFailed && (
+        <p role="alert" className="text-xs text-muted-foreground">
+          {t(
+            'investment.lens.saveFailed',
+            'Could not save this Lens change. Check local Knowledge access and try again.'
+          )}
+        </p>
+      )}
+      {readFailed && (
         <p role="alert" className="text-xs text-muted-foreground">
           {t(
             'investment.lens.failed',
@@ -398,7 +353,7 @@ export function LensWorkspace({
           )}
         </p>
       )}
-      {panel && <WatchPanel {...panel} />}
+      {desk && <WatchPanel desk={desk} submit={submit} busy={busy} display={display} />}
       {!initialIdeaId && graph}
     </div>
   )

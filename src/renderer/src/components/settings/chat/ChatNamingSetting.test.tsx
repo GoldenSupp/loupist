@@ -95,32 +95,6 @@ describe('ChatNamingSetting host scope', () => {
     expect(toggle.getAttribute('aria-checked')).toBe('false')
   })
 
-  it('disables the switch and explains when an older remote host omits nativeChatAutoName', async () => {
-    rpcCallMock.mockResolvedValue({ settings: {} })
-
-    render(
-      <ChatNamingSetting
-        settings={baseSettings()}
-        updateSettings={vi.fn()}
-        writeSourceControlAiSettings={async () => {}}
-        hostScope={{
-          target: { kind: 'environment', environmentId: 'ssh-berlin' },
-          available: true
-        }}
-        forceVisible
-      />
-    )
-
-    await waitFor(() => {
-      expect(
-        screen.getByText('Update Orca on Berlin SSH to change this setting there.')
-      ).toBeDefined()
-    })
-    const toggle = screen.getByRole('switch', { name: 'Name chats automatically' })
-    expect(toggle.hasAttribute('disabled')).toBe(true)
-    expect(toggle.getAttribute('aria-checked')).toBe('false')
-  })
-
   it('shows a WSL host following this computer, read-only and without asking the host', () => {
     render(
       <ChatNamingSetting

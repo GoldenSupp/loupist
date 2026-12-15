@@ -166,11 +166,9 @@
       "callout": "Callout text",
       "volumeUnavailable": "Volume unavailable for some bars. VOL is hidden.",
       "empty": "Import a CSV price file to view bars.",
-      "candles": "Loading candles…",
       "selectHint": "Drag across bars or use Shift + arrows",
       "twoPrices": "Drag between two prices",
       "place": "Click to place",
-      "version": "{{total}} bars · v{{version}}",
       "bars": "{{total}} bars",
       "credit": "KLineChart",
       "pan": "Pan and zoom",
@@ -185,7 +183,6 @@
       "replay": "Replay",
       "pause": "Pause",
       "play": "Play bars",
-      "complete": "Complete",
       "compareLatest": "Compare latest · {{total}} changes",
       "dismiss": "Dismiss citation",
       "question": "Chart question",
@@ -195,7 +192,6 @@
       "copy": "Copy citation and question",
       "unavailable": "The chat is no longer available.",
       "expected": "Expected 1–10,000 daily rows with date and close.",
-      "badRow": "Invalid row {{row}}. Use ascending YYYY-MM-DD dates and close or complete OHLC values.",
       "badFile": "Invalid daily CSV or JSON.",
       "applyPreset": "Apply preset ({{count}})",
       "clearPreset": "Clear saved preset",
@@ -378,9 +374,9 @@
         "revertedFrom": "← r{{revision}}",
         "restored": "Restored"
       },
-      "historyLoading": "Loading commit history…",
+      "historyLoading": "Loading history…",
       "historyEmpty": "No recorded changes yet.",
-      "loadEarlierHistory": "Load earlier commits",
+      "loadEarlierHistory": "Load earlier changes",
       "positionCount": "{{count}} positions",
       "historyLoadFailed": "Could not load history.",
       "createdToast": "Created portfolio {{name}}.",
@@ -457,13 +453,13 @@
       "emptyWorldGuidance": "Research companies with an agent in chat to compare them here.",
       "openWorld": "Open World",
       "unavailableIdea": "The linked idea is unavailable in this workspace.",
-      "watchUnavailable": "Source unavailable. Alerts are paused."
+      "watchUnavailable": "Source unavailable. Alerts are paused.",
+      "saveFailed": "Could not save this Lens change. Check local Knowledge access and try again."
     },
     "watchCustomCurrencyPlaceholder": "e.g. KRW",
     "watchCustomExchangePlaceholder": "Market code",
     "data": {
       "restoreCharts": "Review charts from this path",
-      "deletedBook": "Deleted portfolio · {{name}}",
       "resetClock": "Approval resets the book event time. History is retained.",
       "superseded": "Superseded by revision {{revision}}. Submit a new proposal against the latest book.",
       "review": "Pending review",
@@ -3346,17 +3342,17 @@
       },
       "found": {
         "onlyIn": "{{agents}} · {{projects}} only",
-        "move": "Move to Orca",
+        "move": "Move to Loupist",
         "actions": "{{name}} actions",
-        "copy": "Copy to Orca",
+        "copy": "Copy to Loupist",
         "open": "Open",
-        "copied": "Copied {{name}} to Orca",
+        "copied": "Copied {{name}} to Loupist",
         "title": "In your agents",
         "summary": "Found {{count}} servers in {{agents}}",
-        "moveAll": "Move all to Orca",
-        "moved": "Moved {{name}} to Orca",
-        "movedMany_one": "Moved {{count}} server to Orca",
-        "movedMany_other": "Moved {{count}} servers to Orca",
+        "moveAll": "Move all to Loupist",
+        "moved": "Moved {{name}} to Loupist",
+        "movedMany_one": "Moved {{count}} server to Loupist",
+        "movedMany_other": "Moved {{count}} servers to Loupist",
         "movedPartial": "Moved {{moved}} of {{total}} servers before an error: {{reason}}",
         "summary_one": "Found {{count}} server in {{agents}}",
         "summary_other": "Found {{count}} servers in {{agents}}"
@@ -3384,13 +3380,13 @@
         "linear": "Read and update issues and projects"
       },
       "move": {
-        "title": "Move {{name}} to Orca?",
-        "allTitle": "Move {{count}} servers to Orca?",
-        "line": "Orca uses a new or existing entry on this host’s MCP server list. It tries to remove eligible copies from the settings for {{agents}}. Before removing entries from a settings file, Orca backs up that file.",
-        "allLine": "Orca moves servers one at a time, stopping if one fails. For each server it reaches, it uses a new or existing entry on this host’s MCP server list and tries to remove eligible copies from the settings for {{agents}}. Before removing entries from a settings file, Orca backs up that file.",
+        "title": "Move {{name}} to Loupist?",
+        "allTitle": "Move {{count}} servers to Loupist?",
+        "line": "Loupist uses a new or existing entry on this host’s MCP server list. It tries to remove eligible copies from the settings for {{agents}}. Before removing entries from a settings file, Loupist backs up that file.",
+        "allLine": "Loupist moves servers one at a time, stopping if one fails. For each server it reaches, it uses a new or existing entry on this host’s MCP server list and tries to remove eligible copies from the settings for {{agents}}. Before removing entries from a settings file, Loupist backs up that file.",
         "confirm": "Move",
-        "allTitle_one": "Move {{count}} server to Orca?",
-        "allTitle_other": "Move {{count}} servers to Orca?"
+        "allTitle_one": "Move {{count}} server to Loupist?",
+        "allTitle_other": "Move {{count}} servers to Loupist?"
       },
       "yours": "Yours",
       "fromPlugins": "From plugins",
@@ -21005,8 +21001,7 @@
                         "action": "Split terminal"
                       },
                       "parallel": {
-                        "title": "Start another task in parallel",
-                        "body": "Each worktree gets its own branch, so parallel work stays separate."
+                        "title": "Start another task in parallel"
                       }
                     }
                   },

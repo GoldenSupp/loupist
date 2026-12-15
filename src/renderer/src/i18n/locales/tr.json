@@ -2670,17 +2670,17 @@
       },
       "found": {
         "onlyIn": "{{agents}} · yalnızca {{projects}}",
-        "move": "Orca'ya taşı",
+        "move": "Loupist'e taşı",
         "actions": "{{name}} işlemleri",
-        "copy": "Orca'ya kopyala",
+        "copy": "Loupist'e kopyala",
         "open": "Aç",
-        "copied": "{{name}} Orca'ya kopyalandı",
+        "copied": "{{name}} Loupist'e kopyalandı",
         "title": "Ajanlarınızda",
         "summary": "{{agents}} içinde {{count}} sunucu bulundu",
-        "moveAll": "Tümünü Orca'ya taşı",
-        "moved": "{{name}} Orca'ya taşındı",
-        "movedMany_one": "{{count}} sunucu Orca'ya taşındı",
-        "movedMany_other": "{{count}} sunucu Orca'ya taşındı",
+        "moveAll": "Tümünü Loupist'e taşı",
+        "moved": "{{name}} Loupist'e taşındı",
+        "movedMany_one": "{{count}} sunucu Loupist'e taşındı",
+        "movedMany_other": "{{count}} sunucu Loupist'e taşındı",
         "movedPartial": "Hata oluşmadan önce {{total}} sunucudan {{moved}} tanesi taşındı: {{reason}}",
         "summary_one": "{{agents}} içinde {{count}} sunucu bulundu",
         "summary_other": "{{agents}} içinde {{count}} sunucu bulundu"
@@ -2708,13 +2708,13 @@
         "linear": "Sorunları ve projeleri okur ve günceller"
       },
       "move": {
-        "title": "{{name}} Orca'ya taşınsın mı?",
-        "allTitle": "{{count}} sunucu Orca'ya taşınsın mı?",
-        "line": "Orca, bu ana makinenin MCP sunucu listesinde yeni veya mevcut bir girdi kullanır. Uygun kopyaları {{agents}} ayarlarından kaldırmaya çalışır. Orca, bir ayar dosyasından girdi kaldırmadan önce o dosyayı yedekler.",
-        "allLine": "Orca sunucuları tek tek taşır ve biri tamamlanamazsa durur. Sırası gelen her sunucu için bu ana makinenin MCP sunucu listesinde yeni veya mevcut bir girdi kullanır ve uygun kopyaları {{agents}} ayarlarından kaldırmaya çalışır. Orca, bir ayar dosyasından girdi kaldırmadan önce o dosyayı yedekler.",
+        "title": "{{name}} Loupist'e taşınsın mı?",
+        "allTitle": "{{count}} sunucu Loupist'e taşınsın mı?",
+        "line": "Loupist, bu ana makinenin MCP sunucu listesinde yeni veya mevcut bir girdi kullanır. Uygun kopyaları {{agents}} ayarlarından kaldırmaya çalışır. Loupist, bir ayar dosyasından girdi kaldırmadan önce o dosyayı yedekler.",
+        "allLine": "Loupist sunucuları tek tek taşır ve biri tamamlanamazsa durur. Sırası gelen her sunucu için bu ana makinenin MCP sunucu listesinde yeni veya mevcut bir girdi kullanır ve uygun kopyaları {{agents}} ayarlarından kaldırmaya çalışır. Loupist, bir ayar dosyasından girdi kaldırmadan önce o dosyayı yedekler.",
         "confirm": "Taşı",
-        "allTitle_one": "{{count}} sunucu Orca'ya taşınsın mı?",
-        "allTitle_other": "{{count}} sunucu Orca'ya taşınsın mı?"
+        "allTitle_one": "{{count}} sunucu Loupist'e taşınsın mı?",
+        "allTitle_other": "{{count}} sunucu Loupist'e taşınsın mı?"
       },
       "yours": "Sizinkiler",
       "fromPlugins": "Eklentilerden",
@@ -20330,8 +20330,7 @@
                         "action": "Terminali böl"
                       },
                       "parallel": {
-                        "title": "Paralel olarak başka bir görev başlatın",
-                        "body": "Her worktree'nin kendi branch'i vardır, böylece paralel işler birbirinden ayrı kalır."
+                        "title": "Paralel olarak başka bir görev başlatın"
                       }
                     }
                   },

@@ -87,10 +87,8 @@
       "agents": "에이전트",
       "applyPreset": "프리셋 적용 ({{count}})",
       "badFile": "올바른 일별 CSV 또는 JSON 파일이 아닙니다.",
-      "badRow": "{{row}}행 형식이 올바르지 않습니다. 오름차순 YYYY-MM-DD 날짜와 종가 또는 OHLC 값을 입력하세요.",
       "bars": "봉 {{total}}개",
       "callout": "메모 내용",
-      "candles": "캔들 불러오는 중…",
       "chat": "이 구간을 첨부할 워크스페이스 대화를 여세요",
       "clear": "내 그리기 지우기",
       "clearPreset": "저장된 프리셋 삭제",
@@ -100,7 +98,6 @@
       "colOpen": "시가",
       "colVolume": "거래량",
       "compareLatest": "최신 비교 · {{total}}건 변경",
-      "complete": "완료",
       "copy": "인용 및 질문 복사",
       "credit": "KLineChart",
       "dismiss": "인용 닫기",
@@ -142,7 +139,6 @@
       "unavailable": "이 대화를 더 이상 사용할 수 없습니다.",
       "undo": "그리기 취소",
       "utc": "UTC",
-      "version": "{{total}}개 봉 · v{{version}}",
       "volumeUnavailable": "일부 구간의 거래량 정보가 없어 VOL을 숨겼습니다.",
       "zone": "가격 영역",
       "added": "추가됨",
@@ -424,7 +420,8 @@
       "emptyWorldGuidance": "채팅에서 에이전트와 기업을 리서치하면 여기에서 비교할 수 있습니다.",
       "openWorld": "World로 이동",
       "unavailableIdea": "이 워크스페이스에서는 링크된 아이디어를 열 수 없습니다.",
-      "watchUnavailable": "출처를 찾을 수 없어 알림을 일시 중지했습니다."
+      "watchUnavailable": "출처를 찾을 수 없어 알림을 일시 중지했습니다.",
+      "saveFailed": "렌즈 변경 사항을 저장하지 못했습니다. 로컬 지식 접근 권한을 확인하고 다시 시도하세요."
     },
     "palette": {
       "chartSubtitle": "차트 · 일별 시세",
@@ -465,7 +462,6 @@
     "watchCustomExchangePlaceholder": "시장 코드",
     "data": {
       "restoreCharts": "이 경로의 이전 차트 검토",
-      "deletedBook": "삭제된 포트폴리오 · {{name}}",
       "resetClock": "승인하면 장부의 관측 시각을 재설정합니다. 이력은 유지됩니다.",
       "superseded": "버전 {{revision}} 반영으로 만료되었습니다. 최신 장부를 기준으로 다시 제안하세요.",
       "review": "검토 대기 중",
@@ -2344,17 +2340,17 @@
       },
       "found": {
         "onlyIn": "{{agents}} · {{projects}}에서만",
-        "move": "Orca로 이동",
+        "move": "Loupist로 이동",
         "actions": "{{name}} 작업",
-        "copy": "Orca로 복사",
+        "copy": "Loupist로 복사",
         "open": "열기",
-        "copied": "{{name}}을(를) Orca로 복사했습니다",
+        "copied": "{{name}}을(를) Loupist로 복사했습니다",
         "title": "내 에이전트에 있는 서버",
         "summary": "{{agents}}에서 서버 {{count}}개를 찾았습니다",
-        "moveAll": "모두 Orca로 이동",
-        "moved": "{{name}}을(를) Orca로 이동했습니다",
-        "movedMany_one": "서버 {{count}}개를 Orca로 이동했습니다",
-        "movedMany_other": "서버 {{count}}개를 Orca로 이동했습니다",
+        "moveAll": "모두 Loupist로 이동",
+        "moved": "{{name}}을(를) Loupist로 이동했습니다",
+        "movedMany_one": "서버 {{count}}개를 Loupist로 이동했습니다",
+        "movedMany_other": "서버 {{count}}개를 Loupist로 이동했습니다",
         "movedPartial": "오류가 발생하기 전에 서버 {{total}}개 중 {{moved}}개를 이동했습니다: {{reason}}",
         "summary_one": "{{agents}}에서 서버 {{count}}개를 찾았습니다",
         "summary_other": "{{agents}}에서 서버 {{count}}개를 찾았습니다"
@@ -2382,13 +2378,13 @@
         "linear": "이슈와 프로젝트 읽기 및 업데이트"
       },
       "move": {
-        "title": "{{name}}을(를) Orca로 이동하시겠습니까?",
-        "allTitle": "서버 {{count}}개를 Orca로 이동하시겠습니까?",
-        "line": "Orca는 이 호스트의 MCP 서버 목록에서 새 항목 또는 기존 항목을 사용합니다. {{agents}} 설정에서 제거 가능한 사본을 제거하려고 시도합니다. 설정 파일에서 항목을 제거하기 전에 Orca가 해당 파일을 백업합니다.",
-        "allLine": "Orca는 서버를 하나씩 이동하며, 하나라도 실패하면 중지합니다. 처리하는 각 서버마다 이 호스트의 MCP 서버 목록에서 새 항목 또는 기존 항목을 사용하고, {{agents}} 설정에서 제거 가능한 사본을 제거하려고 시도합니다. 설정 파일에서 항목을 제거하기 전에 Orca가 해당 파일을 백업합니다.",
+        "title": "{{name}}을(를) Loupist로 이동하시겠습니까?",
+        "allTitle": "서버 {{count}}개를 Loupist로 이동하시겠습니까?",
+        "line": "Loupist는 이 호스트의 MCP 서버 목록에서 새 항목 또는 기존 항목을 사용합니다. {{agents}} 설정에서 제거 가능한 사본을 제거하려고 시도합니다. 설정 파일에서 항목을 제거하기 전에 Loupist가 해당 파일을 백업합니다.",
+        "allLine": "Loupist는 서버를 하나씩 이동하며, 하나라도 실패하면 중지합니다. 처리하는 각 서버마다 이 호스트의 MCP 서버 목록에서 새 항목 또는 기존 항목을 사용하고, {{agents}} 설정에서 제거 가능한 사본을 제거하려고 시도합니다. 설정 파일에서 항목을 제거하기 전에 Loupist가 해당 파일을 백업합니다.",
         "confirm": "이동",
-        "allTitle_one": "서버 {{count}}개를 Orca로 이동할까요?",
-        "allTitle_other": "서버 {{count}}개를 Orca로 이동할까요?"
+        "allTitle_one": "서버 {{count}}개를 Loupist로 이동할까요?",
+        "allTitle_other": "서버 {{count}}개를 Loupist로 이동할까요?"
       },
       "yours": "내 서버",
       "fromPlugins": "플러그인 제공",
@@ -19992,8 +19988,7 @@
                         "action": "터미널 분할"
                       },
                       "parallel": {
-                        "title": "다른 작업을 병렬로 시작하기",
-                        "body": "워크트리마다 자체 브랜치를 가지므로 병렬로 진행하는 작업이 서로 섞이지 않습니다."
+                        "title": "다른 작업을 병렬로 시작하기"
                       }
                     }
                   },

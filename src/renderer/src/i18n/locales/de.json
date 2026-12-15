@@ -2670,17 +2670,17 @@
       },
       "found": {
         "onlyIn": "{{agents}} · nur {{projects}}",
-        "move": "Zu Orca verschieben",
+        "move": "Zu Loupist verschieben",
         "actions": "Aktionen für {{name}}",
-        "copy": "In Orca kopieren",
+        "copy": "In Loupist kopieren",
         "open": "Öffnen",
-        "copied": "{{name}} in Orca kopiert",
+        "copied": "{{name}} in Loupist kopiert",
         "title": "In deinen Agenten",
         "summary": "{{count}} Server in {{agents}} gefunden",
-        "moveAll": "Alle zu Orca verschieben",
-        "moved": "{{name}} zu Orca verschoben",
-        "movedMany_one": "{{count}} Server zu Orca verschoben",
-        "movedMany_other": "{{count}} Server zu Orca verschoben",
+        "moveAll": "Alle zu Loupist verschieben",
+        "moved": "{{name}} zu Loupist verschoben",
+        "movedMany_one": "{{count}} Server zu Loupist verschoben",
+        "movedMany_other": "{{count}} Server zu Loupist verschoben",
         "movedPartial": "{{moved}} von {{total}} Servern verschoben, bevor ein Fehler auftrat: {{reason}}",
         "summary_one": "{{count}} Server in {{agents}} gefunden",
         "summary_other": "{{count}} Server in {{agents}} gefunden"
@@ -2708,13 +2708,13 @@
         "linear": "Issues und Projekte lesen und aktualisieren"
       },
       "move": {
-        "title": "{{name}} zu Orca verschieben?",
-        "allTitle": "{{count}} Server zu Orca verschieben?",
-        "line": "Orca verwendet einen neuen oder vorhandenen Eintrag in der MCP-Serverliste dieses Hosts. Orca versucht, infrage kommende Kopien aus den Einstellungen für {{agents}} zu entfernen. Bevor Einträge aus einer Einstellungsdatei entfernt werden, sichert Orca diese Datei.",
-        "allLine": "Orca entfernt sie aus den Einstellungen von {{agents}} und behält eine Sicherung.",
+        "title": "{{name}} zu Loupist verschieben?",
+        "allTitle": "{{count}} Server zu Loupist verschieben?",
+        "line": "Loupist verwendet einen neuen oder vorhandenen Eintrag in der MCP-Serverliste dieses Hosts. Loupist versucht, infrage kommende Kopien aus den Einstellungen für {{agents}} zu entfernen. Bevor Einträge aus einer Einstellungsdatei entfernt werden, sichert Loupist diese Datei.",
+        "allLine": "Loupist entfernt sie aus den Einstellungen von {{agents}} und behält eine Sicherung.",
         "confirm": "Verschieben",
-        "allTitle_one": "{{count}} Server zu Orca verschieben?",
-        "allTitle_other": "{{count}} Server zu Orca verschieben?"
+        "allTitle_one": "{{count}} Server zu Loupist verschieben?",
+        "allTitle_other": "{{count}} Server zu Loupist verschieben?"
       },
       "yours": "Deine",
       "fromPlugins": "Aus Plugins",
@@ -20327,8 +20327,7 @@
                         "action": "Terminal teilen"
                       },
                       "parallel": {
-                        "title": "Eine weitere Aufgabe parallel starten",
-                        "body": "Jeder Worktree erhält einen eigenen Branch, damit parallele Arbeiten getrennt bleiben."
+                        "title": "Eine weitere Aufgabe parallel starten"
                       }
                     }
                   },

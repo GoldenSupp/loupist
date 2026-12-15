@@ -1681,19 +1681,19 @@
       },
       "found": {
         "onlyIn": "{{agents}} · 仅限 {{projects}}",
-        "move": "移至 Orca",
+        "move": "移至 Loupist",
         "actions": "{{name}} 操作",
-        "copy": "复制到 Orca",
+        "copy": "复制到 Loupist",
         "open": "打开",
-        "copied": "已将 {{name}} 复制到 Orca",
+        "copied": "已将 {{name}} 复制到 Loupist",
         "title": "来自你的智能体",
         "summary": "在 {{agents}} 中找到 {{count}} 个服务器",
-        "moveAll": "全部移至 Orca",
-        "moved": "已将 {{name}} 移至 Orca",
-        "movedMany_other": "已将 {{count}} 个服务器移至 Orca",
+        "moveAll": "全部移至 Loupist",
+        "moved": "已将 {{name}} 移至 Loupist",
+        "movedMany_other": "已将 {{count}} 个服务器移至 Loupist",
         "movedPartial": "出错前已移动 {{moved}}/{{total}} 个服务器：{{reason}}",
         "summary_other": "在 {{agents}} 中找到 {{count}} 个服务器",
-        "movedMany_one": "已将 {{count}} 个服务器移至 Orca",
+        "movedMany_one": "已将 {{count}} 个服务器移至 Loupist",
         "summary_one": "在 {{agents}} 中找到 {{count}} 个服务器"
       },
       "signedInToast": "已登录 {{name}}",
@@ -1719,13 +1719,13 @@
         "linear": "读取和更新议题与项目"
       },
       "move": {
-        "title": "将 {{name}} 移至 Orca？",
-        "allTitle": "将 {{count}} 个服务器移至 Orca？",
-        "line": "Orca 会使用此主机 MCP 服务器列表中的新条目或现有条目，并尝试从 {{agents}} 的设置中移除符合条件的副本。从设置文件中移除条目前，Orca 会先备份该文件。",
-        "allLine": "Orca 会逐个移动服务器，遇到失败即停止。每处理一个服务器，Orca 都会使用此主机 MCP 服务器列表中的新条目或现有条目，并尝试从 {{agents}} 的设置中移除符合条件的副本。从设置文件中移除条目前，Orca 会先备份该文件。",
+        "title": "将 {{name}} 移至 Loupist？",
+        "allTitle": "将 {{count}} 个服务器移至 Loupist？",
+        "line": "Loupist 会使用此主机 MCP 服务器列表中的新条目或现有条目，并尝试从 {{agents}} 的设置中移除符合条件的副本。从设置文件中移除条目前，Loupist 会先备份该文件。",
+        "allLine": "Loupist 会逐个移动服务器，遇到失败即停止。每处理一个服务器，Loupist 都会使用此主机 MCP 服务器列表中的新条目或现有条目，并尝试从 {{agents}} 的设置中移除符合条件的副本。从设置文件中移除条目前，Loupist 会先备份该文件。",
         "confirm": "移动",
-        "allTitle_other": "将 {{count}} 个服务器移至 Orca？",
-        "allTitle_one": "将 {{count}} 个服务器移至 Orca？"
+        "allTitle_other": "将 {{count}} 个服务器移至 Loupist？",
+        "allTitle_one": "将 {{count}} 个服务器移至 Loupist？"
       },
       "yours": "你的服务器",
       "fromPlugins": "来自插件",
@@ -19334,8 +19334,7 @@
                         "action": "拆分终端"
                       },
                       "parallel": {
-                        "title": "并行开始另一个任务",
-                        "body": "每个工作树都有自己的分支，因此并行进行的工作互不干扰"
+                        "title": "并行开始另一个任务"
                       }
                     }
                   },

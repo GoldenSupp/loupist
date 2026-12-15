@@ -83,7 +83,9 @@ export function openChatObject(url: string, source: Source): boolean {
         viewId: link.id ? 'entity' : link.graph ? 'graph' : undefined
       }
       break
-    default:
+    case 'lens':
+    case 'portfolio':
+    case 'watchlist':
       ref = {
         kind: link.kind,
         objectId: link.id ?? link.kind,

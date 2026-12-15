@@ -29,7 +29,7 @@ export type NativeChatLinkActions = {
   closeLinkActions: (dismissed?: LinkActionRequest) => void
 }
 
-/** Match terminal destination popovers: files open in Orca/default app, HTTP(S) links in a browser. */
+/** Match terminal destination popovers: files open in Loupist/default app, HTTP(S) links in a browser. */
 export function useNativeChatLinkActions(
   context: NativeChatFileLinkContext | null,
   rootRef: RefObject<HTMLElement | null>,
@@ -61,6 +61,17 @@ export function useNativeChatLinkActions(
   }
 }
 
+async function followLoupistLink(href: string, context: NativeChatFileLinkContext) {
+  const opened = await import('@/components/investment/open-chat-object')
+    .then(({ openChatObject }) => openChatObject(href.slice(1), context))
+    .catch(() => false)
+  if (!opened) {
+    toast.error(
+      translate('investment.unavailable', 'This view is unavailable in the current workspace.')
+    )
+  }
+}
+
 /** One transcript's link clicks; `request` shows the shared destination popover. A group room
  *  has one popover and a link context per member, so it calls this once per member. */
 export function useNativeChatLinkClick(
@@ -77,20 +88,7 @@ export function useNativeChatLinkClick(
       if (href?.startsWith(LOUPIST_CHAT_HREF_PREFIX)) {
         event.preventDefault()
         event.stopPropagation()
-        const unavailable = () =>
-          toast.error(
-            translate(
-              'investment.unavailable',
-              'This view is unavailable in the current workspace.'
-            )
-          )
-        void import('@/components/investment/open-chat-object')
-          .then(({ openChatObject }) => {
-            if (!openChatObject(href.slice(1), context)) {
-              unavailable()
-            }
-          })
-          .catch(unavailable)
+        void followLoupistLink(href, context)
         return
       }
       const route = routeNativeChatHref(href)

@@ -1,8 +1,12 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { ConfirmationDialogContext } from '@/components/dismiss/confirmation/confirmation-dialog-context'
+import {
+  ConfirmationDialogContext,
+  type ConfirmationDialogContextValue
+} from '@/components/dismiss/confirmation/confirmation-dialog-context'
 import type { Translate } from '@/i18n/use-translate'
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
+import type { WorkspaceApi } from '../../../../../shared/loupist/bridge'
 import { restricted } from '../../../../../shared/loupist/world-disclosure'
 import type { WorldHit } from '../../../../../shared/loupist/world-query'
 import type { WorldFact, WorldRevision } from '../../../../../shared/world-editor'
@@ -45,6 +49,71 @@ function requireCommit(result: unknown) {
   ) {
     throw new Error('unconfirmed')
   }
+}
+
+async function withdrawFact(
+  api: WorkspaceApi,
+  selector: string,
+  hit: WorldHit,
+  confirm: ConfirmationDialogContextValue | null,
+  signal: AbortSignal,
+  t: Translate
+): Promise<{ undo: LastDeletedWorldFact | null } | undefined> {
+  const summary = [hit.from, hit.relation, hit.to].filter(Boolean).join(' · ') || hit.title
+  let restore: WorldFact | undefined
+  if (!hit.observation && !hit.citation.cell && !restricted(hit.originTaintJson)) {
+    try {
+      const shown = await api.knowledge({
+        selector,
+        action: 'world',
+        verb: 'show',
+        ref: hit.revisionId,
+        requestId: createNonSecureContextUuid()
+      })
+      if (
+        isWorldRevisionRecord(shown) &&
+        shown.revisionId === hit.revisionId &&
+        shown.current &&
+        shown.available &&
+        !shown.proposal &&
+        !shown.lens
+      ) {
+        const { title, source, start, end, from, relation, to } = shown
+        restore = { title, source, start, end, from, relation, to }
+      }
+    } catch {
+      // A missing restoration copy requires the same consent as an imported observation.
+    }
+  }
+  if (!restore && !signal.aborted) {
+    const accepted = await confirm?.({
+      title: t('investment.worldCanvas.confirmRemoval', 'Remove this fact from World?'),
+      description: t(
+        'investment.worldCanvas.removalWarning',
+        'This fact will disappear from World and any Lens comparisons that use it. You cannot undo this removal.'
+      ),
+      details: summary,
+      confirmLabel: t('investment.worldCanvas.deleteFact', 'Remove fact'),
+      confirmVariant: 'destructive',
+      ignoresOpeningGesture: 'buttons',
+      signal: signal
+    })
+    if (!accepted) {
+      return
+    }
+  }
+  if (signal.aborted) {
+    return
+  }
+  const result = await api.knowledge({
+    selector,
+    action: 'world',
+    verb: 'withdraw',
+    ref: hit.revisionId,
+    requestId: createNonSecureContextUuid()
+  })
+  requireCommit(result)
+  return { undo: restore ? { revisionId: hit.revisionId, summary, restore } : null }
 }
 
 export function useWorldFactActions({
@@ -117,83 +186,37 @@ export function useWorldFactActions({
       const controller = new AbortController()
       pending.current = controller
       setDeletingId(hit.revisionId)
-      try {
-        const summary = [hit.from, hit.relation, hit.to].filter(Boolean).join(' · ') || hit.title
-        let restore: WorldFact | undefined
-        if (!hit.observation && !hit.citation.cell && !restricted(hit.originTaintJson)) {
-          try {
-            const shown = await api.knowledge({
-              selector,
-              action: 'world',
-              verb: 'show',
-              ref: hit.revisionId,
-              requestId: createNonSecureContextUuid()
-            })
-            if (
-              isWorldRevisionRecord(shown) &&
-              shown.revisionId === hit.revisionId &&
-              shown.current &&
-              shown.available &&
-              !shown.proposal &&
-              !shown.lens
-            ) {
-              const { title, source, start, end, from, relation, to } = shown
-              restore = { title, source, start, end, from, relation, to }
-            }
-          } catch {
-            // A missing restoration copy requires the same consent as an imported observation.
-          }
-        }
-        if (!restore) {
-          const accepted = await confirm?.({
-            title: t('investment.worldCanvas.confirmRemoval', 'Remove this fact from World?'),
-            description: t(
-              'investment.worldCanvas.removalWarning',
-              'This fact will disappear from World and any Lens comparisons that use it. You cannot undo this removal.'
-            ),
-            details: summary,
-            confirmLabel: t('investment.worldCanvas.deleteFact', 'Remove fact'),
-            confirmVariant: 'destructive',
-            ignoresOpeningGesture: 'buttons',
-            signal: controller.signal
-          })
-          if (!accepted) {
+      await withdrawFact(api, selector, hit, confirm, controller.signal, t)
+        .then((result) => {
+          if (!result || controller.signal.aborted) {
             return
           }
-        }
-        if (controller.signal.aborted) {
-          return
-        }
-        const result = await api.knowledge({
-          selector,
-          action: 'world',
-          verb: 'withdraw',
-          ref: hit.revisionId,
-          requestId: createNonSecureContextUuid()
-        })
-        requireCommit(result)
-        const saved = restore ? { revisionId: hit.revisionId, summary, restore } : null
-        setLastDeleted(saved)
-        onRefresh()
-        toast.success(
-          t('investment.worldCanvas.factDeleted', 'Removed fact from World.'),
-          saved
-            ? {
-                action: {
-                  label: t('common.undo', 'Undo'),
-                  onClick: () => void undoLastDelete(saved)
+          const saved = result.undo
+          setLastDeleted(saved)
+          onRefresh()
+          toast.success(
+            t('investment.worldCanvas.factDeleted', 'Removed fact from World.'),
+            saved
+              ? {
+                  action: {
+                    label: t('common.undo', 'Undo'),
+                    onClick: () => void undoLastDelete(saved)
+                  }
                 }
-              }
-            : undefined
-        )
-      } catch {
-        toast.error(
-          t('investment.worldCanvas.factDeleteFailed', 'Could not remove fact from World.')
-        )
-      } finally {
-        pending.current = null
-        setDeletingId(null)
-      }
+              : undefined
+          )
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) {
+            toast.error(
+              t('investment.worldCanvas.factDeleteFailed', 'Could not remove fact from World.')
+            )
+          }
+        })
+        .finally(() => {
+          pending.current = null
+          setDeletingId(null)
+        })
     },
     [confirm, host, onRefresh, t, undoLastDelete, workspace]
   )

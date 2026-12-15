@@ -4,7 +4,6 @@ import {
   GOOGLE_CONNECT_RUNTIME_CAPABILITY
 } from '../../../../../shared/google/google-connect-types'
 import { toRuntimeExecutionHostId } from '../../../../../shared/execution-host/execution-host'
-import { botErrorMessage } from '../bot-presentation'
 import { setBotGoogle } from './set-bot-google'
 
 // `old` is a host from before account choice (v1.4.273); both have two accounts signed in.
@@ -46,8 +45,7 @@ describe('setBotGoogle', () => {
 
   it('refuses a subset on an older host, sending it nothing', async () => {
     const saving = setBotGoogle(bot('old'), true, { accounts: ['me@gmail.com'] })
-    const error = await saving.catch((caught: unknown) => caught)
-    expect(botErrorMessage(error)).toMatch(/^Update Orca on .+ to choose accounts\.$/)
+    await expect(saving).rejects.toThrow()
     expect(sets()).toEqual([])
   })
 

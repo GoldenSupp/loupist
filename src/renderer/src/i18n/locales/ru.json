@@ -2853,22 +2853,22 @@
       },
       "found": {
         "onlyIn": "Только {{agents}} · {{projects}}",
-        "move": "Перенести в Orca",
+        "move": "Перенести в Loupist",
         "actions": "Действия для {{name}}",
-        "copy": "Скопировать в Orca",
+        "copy": "Скопировать в Loupist",
         "open": "Открыть",
-        "copied": "{{name}} скопирован в Orca",
+        "copied": "{{name}} скопирован в Loupist",
         "title": "В ваших агентах",
         "summary": "Найдено серверов в {{agents}}: {{count}}",
-        "moveAll": "Перенести все в Orca",
-        "moved": "Сервер {{name}} перенесён в Orca",
-        "movedMany_one": "В Orca перенесён {{count}} сервер",
-        "movedMany_other": "В Orca перенесено {{count}} сервера",
+        "moveAll": "Перенести все в Loupist",
+        "moved": "Сервер {{name}} перенесён в Loupist",
+        "movedMany_one": "В Loupist перенесён {{count}} сервер",
+        "movedMany_other": "В Loupist перенесено {{count}} сервера",
         "movedPartial": "До ошибки перенесено {{moved}} из {{total}} серверов. Причина: {{reason}}",
         "summary_one": "У агентов {{agents}} найден {{count}} сервер",
         "summary_other": "У агентов {{agents}} найдено {{count}} сервера",
-        "movedMany_few": "В Orca перенесено {{count}} сервера",
-        "movedMany_many": "В Orca перенесено {{count}} серверов",
+        "movedMany_few": "В Loupist перенесено {{count}} сервера",
+        "movedMany_many": "В Loupist перенесено {{count}} серверов",
         "summary_few": "У агентов {{agents}} найдено {{count}} сервера",
         "summary_many": "У агентов {{agents}} найдено {{count}} серверов"
       },
@@ -2895,15 +2895,15 @@
         "linear": "Чтение и изменение задач и проектов"
       },
       "move": {
-        "title": "Перенести {{name}} в Orca?",
-        "allTitle": "Перенести серверы в Orca ({{count}})?",
-        "line": "Orca удалит его из настроек {{agents}} и сохранит резервную копию.",
-        "allLine": "Orca удалит их из настроек {{agents}} и сохранит резервную копию.",
+        "title": "Перенести {{name}} в Loupist?",
+        "allTitle": "Перенести серверы в Loupist ({{count}})?",
+        "line": "Loupist удалит его из настроек {{agents}} и сохранит резервную копию.",
+        "allLine": "Loupist удалит их из настроек {{agents}} и сохранит резервную копию.",
         "confirm": "Перенести",
-        "allTitle_one": "Перенести {{count}} сервер в Orca?",
-        "allTitle_other": "Перенести {{count}} сервера в Orca?",
-        "allTitle_few": "Перенести {{count}} сервера в Orca?",
-        "allTitle_many": "Перенести {{count}} серверов в Orca?"
+        "allTitle_one": "Перенести {{count}} сервер в Loupist?",
+        "allTitle_other": "Перенести {{count}} сервера в Loupist?",
+        "allTitle_few": "Перенести {{count}} сервера в Loupist?",
+        "allTitle_many": "Перенести {{count}} серверов в Loupist?"
       },
       "yours": "Ваши",
       "fromPlugins": "Из плагинов",
@@ -20960,8 +20960,7 @@
                         "action": "Разделить терминал"
                       },
                       "parallel": {
-                        "title": "Запустите ещё одну задачу параллельно",
-                        "body": "У каждого рабочего дерева своя ветка, поэтому параллельные задачи не мешают друг другу."
+                        "title": "Запустите ещё одну задачу параллельно"
                       }
                     }
                   },

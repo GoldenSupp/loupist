@@ -90,9 +90,9 @@ function WatchlistStripBody({
               <li key={item.id} className="group flex items-center gap-1 rounded-md">
                 <Button
                   type="button"
-                  size="toolbar"
+                  size="menu"
                   variant="ghost-inset"
-                  className="h-auto min-w-0 flex-1 flex-col items-stretch justify-between gap-0.5 py-1.5 @sm:flex-row @sm:items-center"
+                  className="h-auto min-w-0 flex-1"
                   onClick={() =>
                     model.openObject(
                       { kind: 'chart', objectId: item.chartSymbol, label: item.title },
@@ -101,18 +101,20 @@ function WatchlistStripBody({
                     )
                   }
                 >
-                  <span className="flex min-w-0 flex-1 items-center gap-1.5 pr-2 text-left">
-                    <LineChart className="size-3.5 shrink-0 text-muted-foreground" />
-                    <span className="min-w-0 truncate font-medium text-foreground">
-                      {item.title}
-                    </span>
-                    {item.secondary ? (
-                      <span className="max-w-2/3 shrink-0 truncate @sm:max-w-1/2 font-mono text-2xs text-muted-foreground">
-                        {item.secondary}
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5 @sm:flex-row @sm:items-center">
+                    <span className="flex min-w-0 flex-1 items-center gap-1.5 pr-2 text-left">
+                      <LineChart className="size-3.5 shrink-0 text-muted-foreground" />
+                      <span className="min-w-0 truncate font-medium text-foreground">
+                        {item.title}
                       </span>
-                    ) : null}
+                      {item.secondary ? (
+                        <span className="max-w-2/3 shrink-0 truncate @sm:max-w-1/2 font-mono text-2xs text-muted-foreground">
+                          {item.secondary}
+                        </span>
+                      ) : null}
+                    </span>
+                    {item.quote && <WatchQuoteValue quote={item.quote} compact />}
                   </span>
-                  {item.quote && <WatchQuoteValue quote={item.quote} compact />}
                 </Button>
                 <span className="inline-flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
                   <Tooltip>
