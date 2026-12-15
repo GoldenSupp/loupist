@@ -1,5 +1,6 @@
 import { useTranslate } from '@/i18n/use-translate'
-import { lazy, Suspense, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { lazy, Suspense, useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useLatestHandler } from '@/lib/use-latest-handler'
 import { chartCoverage } from '../../../../shared/chart'
 import { supportsStudy, type StudyInstance } from '../../../../shared/chart-compute'
 import { Button } from '../ui/button'
@@ -64,10 +65,27 @@ export function ChartSurface({
     return { ...view, studies: view.studies.map((s) => (s.id === preview.id ? preview : s)) }
   }, [editing, view, preview])
   const readout = useChartReadout(data)
-  const coverage = useMemo(
+  const { candles, volume } = useMemo(
     () => data?.coverage ?? chartCoverage(data?.bars ?? []),
     [data?.bars, data?.coverage]
   )
+  const coverage = useMemo(() => ({ candles, volume }), [candles, volume])
+  const send = useLatestHandler(run)
+  const inspect = useCallback(() => setDataWindow(true), [])
+  const edit = useLatestHandler((study: StudyInstance) => {
+    if (data) {
+      setPicker(false)
+      setEditing({ study, layoutRevision: data.layoutRevision })
+    }
+  })
+  const cite = useLatestHandler((timestamp: number) => {
+    const index = data?.bars.findIndex((bar) => bar.timestamp === timestamp) ?? -1
+    if (index === -1) {
+      setError(t('investment.chart.selectAgain', 'The chart changed. Select the bars again.'))
+      return
+    }
+    select(index, false)
+  })
   if (!api) {
     return (
       <p className="p-4">
@@ -114,18 +132,6 @@ export function ChartSurface({
     )
       ? zoom
       : undefined
-  const edit = (study: StudyInstance) => {
-    setPicker(false)
-    setEditing({ study, layoutRevision })
-  }
-  const cite = (timestamp: number) => {
-    const index = bars.findIndex((bar) => bar.timestamp === timestamp)
-    if (index === -1) {
-      setError(t('investment.chart.selectAgain', 'The chart changed. Select the bars again.'))
-      return
-    }
-    select(index, false)
-  }
   const selected = snapshot?.tf === tf ? snapshot : undefined
   const line = preferLine || !coverage.candles
   function select(index: number, extend: boolean) {
@@ -306,7 +312,7 @@ export function ChartSurface({
       ) : (
         <div className="flex min-h-72 min-w-0 flex-1 flex-col has-[aside]:min-h-112 @3xl:flex-row @3xl:has-[aside]:min-h-72">
           <div className="flex min-h-56 min-w-0 flex-1">
-            {!pinned && <ChartTools tool={tool} setTool={setTool} run={run} />}
+            {!pinned && <ChartTools tool={tool} setTool={setTool} run={send} />}
             <Suspense
               fallback={
                 <div className="p-3">{t('investment.chart.loading', 'Loading chart…')}</div>
@@ -336,17 +342,20 @@ export function ChartSurface({
                 }}
               >
                 <ChartStudyLegends
-                  data={data}
+                  tf={tf}
+                  studies={data.studies}
+                  layoutRevision={layoutRevision}
+                  captured={!!data.studyValues}
                   coverage={coverage}
                   panes={panes}
-                  readout={readout}
+                  store={readout.store}
                   maximized={maximized}
                   pinned={!!pinned}
                   maximize={setZoom}
                   onError={setError}
-                  run={run}
+                  run={send}
                   edit={edit}
-                  inspect={() => setDataWindow(true)}
+                  inspect={inspect}
                   cite={cite}
                 />
               </Canvas>
@@ -381,6 +390,7 @@ export function ChartSurface({
           key={snapshot.id}
           model={model}
           snapshot={snapshot}
+          scopeKey={state.scopeKey}
           pinned={!!pinned}
           hide={() => setDismissed(snapshot.id)}
         />

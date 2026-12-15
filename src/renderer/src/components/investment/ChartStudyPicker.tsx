@@ -135,14 +135,7 @@ export default function ChartStudyPicker({
     const favorite = favorites.includes(type)
     const unavailable = studyUnavailable(t, createStudy(type, 'preview', 'user'), coverage)
     return (
-      <CommandItem
-        key={type}
-        value={type}
-        selection="palette"
-        keywords={[name, spec.name, ...(spec.aliases ?? [])]}
-        disabled={!!unavailable || busy || limit}
-        onSelect={() => add(spec)}
-      >
+      <div key={type} className="hidden items-center has-[[cmdk-item]]:flex">
         <StudyAction
           label={
             favorite
@@ -150,7 +143,7 @@ export default function ChartStudyPicker({
               : t('investment.study.star', 'Add {{name}} to favorites', { name })
           }
           pressed={favorite}
-          disabled={busy || !!unavailable || limit}
+          disabled={busy}
           onClick={() => {
             savePrefs({
               favorites: favorite ? favorites.filter((s) => s !== type) : [...favorites, type]
@@ -160,18 +153,27 @@ export default function ChartStudyPicker({
         >
           <Star className={favorite ? 'size-3.5 fill-current text-foreground' : 'size-3.5'} />
         </StudyAction>
-        <span className="min-w-0 flex-1 truncate">{name}</span>
-        <span className="font-mono text-2xs text-muted-foreground">
-          {type.replaceAll('_', ' ')}
-        </span>
-        <span className="max-w-48 truncate text-right text-xs text-muted-foreground sm:min-w-20">
-          {unavailable ??
-            (spec.overlay
-              ? t('investment.study.overlay', 'Overlay')
-              : t('investment.study.newPane', 'New pane'))}
-        </span>
-        {!unavailable && <Plus className="size-3.5" />}
-      </CommandItem>
+        <CommandItem
+          className="min-w-0 flex-1"
+          value={type}
+          selection="palette"
+          keywords={[name, spec.name, ...(spec.aliases ?? [])]}
+          disabled={!!unavailable || busy || limit}
+          onSelect={() => add(spec)}
+        >
+          <span className="min-w-0 flex-1 truncate">{name}</span>
+          <span className="font-mono text-2xs text-muted-foreground">
+            {type.replaceAll('_', ' ')}
+          </span>
+          <span className="max-w-48 truncate text-right text-xs text-muted-foreground sm:min-w-20">
+            {unavailable ??
+              (spec.overlay
+                ? t('investment.study.overlay', 'Overlay')
+                : t('investment.study.newPane', 'New pane'))}
+          </span>
+          {!unavailable && !limit && <Plus className="size-3.5" />}
+        </CommandItem>
+      </div>
     )
   }
   function attachedItem(study: StudyInstance) {

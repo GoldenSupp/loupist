@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { memo, useMemo, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 import {
   ChevronDown,
@@ -44,22 +44,14 @@ import {
 } from './chart-studies'
 import { plotColor, studyColor, type PaneBounds } from './chart-viewport'
 
-function PlotValues({
-  study,
-  data,
-  readout
-}: {
-  study: StudyInstance
-  data: ChartView
-  readout: ChartReadout
-}) {
+function PlotValues({ study, store }: { study: StudyInstance; store: ChartReadout['store'] }) {
   const locale = useIntlLocale()
   const format = useMemo(
     () => new Intl.NumberFormat(locale, { maximumSignificantDigits: 6 }),
     [locale]
   )
-  const { index, rows } = useStore(readout.store)
-  const at = data.bars[index] ? index : data.bars.length - 1
+  const { index, rows, bars } = useStore(store)
+  const at = bars?.[index] ? index : (bars?.length ?? 0) - 1
   const row = rows[study.id]?.[at]
   if (!row) {
     return <span className="text-muted-foreground">…</span>
@@ -69,7 +61,7 @@ function PlotValues({
       {visibleValuePlots(study).map((plot) => {
         const style = plotStyle(study, plot)
         const value = row[plot.key]
-        const color = plotColor(plot, style, row, data.bars[at])
+        const color = plotColor(plot, style, row, bars?.[at])
         return (
           <span
             key={plot.key}
@@ -84,11 +76,14 @@ function PlotValues({
   )
 }
 
-export function ChartStudyLegends({
-  data,
+export const ChartStudyLegends = memo(function ChartStudyLegends({
+  tf,
+  studies,
+  layoutRevision,
+  captured,
   coverage,
   panes,
-  readout,
+  store,
   maximized,
   pinned,
   maximize,
@@ -97,11 +92,11 @@ export function ChartStudyLegends({
   edit,
   inspect,
   cite
-}: {
-  data: ChartView
+}: Pick<ChartView, 'tf' | 'studies' | 'layoutRevision'> & {
+  captured: boolean
   coverage: ChartCoverage
   panes: Record<string, PaneBounds>
-  readout: ChartReadout
+  store: ChartReadout['store']
   maximized?: string
   pinned: boolean
   maximize: (paneId?: string) => void
@@ -114,7 +109,6 @@ export function ChartStudyLegends({
   const t = useTranslate()
   const [busy, setBusy] = useState(false)
   const menuBar = useRef<number | undefined>(undefined)
-  const { layoutRevision, studies } = data
   const subPanes = studies.filter((s) => s.paneId !== 'candle_pane' && !!panes[s.paneId])
   const overlay = studies.filter((s) => s.paneId === 'candle_pane' || !panes[s.paneId])
   const more = t('investment.study.more', 'More actions')
@@ -137,9 +131,9 @@ export function ChartStudyLegends({
     const name = studySummary(study)
     const primary = activePlots(study).find((p) => p.kind === 'plot')
     const [first] = visibleValuePlots(study)
-    const shown = studyVisible(study, data.tf) && !!first
+    const shown = studyVisible(study, tf) && !!first
     const status =
-      pinned && !data.studyValues
+      pinned && !captured
         ? t('investment.study.notCaptured', 'Values not captured')
         : studyUnavailable(t, study, coverage)
     const settings = t('investment.study.settings', '{{name}} settings', { name })
@@ -170,7 +164,7 @@ export function ChartStudyLegends({
         {status ? (
           <span className="truncate text-muted-foreground">{status}</span>
         ) : shown && first ? (
-          <PlotValues study={study} data={data} readout={readout} />
+          <PlotValues study={study} store={store} />
         ) : (
           <EyeOff className="size-3 shrink-0 text-muted-foreground" />
         )}
@@ -198,8 +192,8 @@ export function ChartStudyLegends({
                               }
                             : undefined,
                         timeframes:
-                          study.timeframes?.length && !study.timeframes.includes(data.tf)
-                            ? [...study.timeframes, data.tf]
+                          study.timeframes?.length && !study.timeframes.includes(tf)
+                            ? [...study.timeframes, tf]
                             : study.timeframes
                       }
                 })
@@ -213,8 +207,8 @@ export function ChartStudyLegends({
             <DropdownMenu
               onOpenChange={(open) => {
                 if (open) {
-                  menuBar.current =
-                    readout.store.getState().timestamp ?? data.bars.at(-1)?.timestamp
+                  const { timestamp, bars } = store.getState()
+                  menuBar.current = timestamp ?? bars?.at(-1)?.timestamp
                 }
               }}
             >
@@ -363,4 +357,4 @@ export function ChartStudyLegends({
       })}
     </div>
   )
-}
+})

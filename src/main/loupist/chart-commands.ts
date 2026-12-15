@@ -116,9 +116,6 @@ export function update(
         templates,
         c.action === 'study-move' ? view(state, state.tf) : state
       )
-    case 'template-save':
-    case 'template-delete':
-      return { ...state }
     case 'draw':
       requireThat(state.drawings.length < 256, 'Drawing limit reached')
       return { ...state, drawings: [...state.drawings, { ...c, id: randomUUID(), author }] }
@@ -135,6 +132,8 @@ export function update(
     case 'study-catalog':
     case 'study-list':
     case 'study-values':
+    case 'template-save':
+    case 'template-delete':
     case 'template-list':
     case 'compare':
     case 'list':

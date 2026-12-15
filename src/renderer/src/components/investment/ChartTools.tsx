@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   ArrowRight,
@@ -15,7 +16,7 @@ import type { Tool } from './ChartCanvas'
 import type { ChartCommand } from '../../../../shared/rpc-contract/chart-params'
 import { Button } from '../ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip'
-export function ChartTools({
+export const ChartTools = memo(function ChartTools({
   tool,
   setTool,
   run
@@ -63,4 +64,4 @@ export function ChartTools({
       ))}
     </div>
   )
-}
+})

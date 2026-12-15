@@ -16,7 +16,12 @@ import type { useChart } from './use-chart'
 
 export type RunChart = ReturnType<typeof useChart>['run']
 
-type Readout = { index: number; timestamp?: number; rows: Record<string, PlotRow[]> }
+type Readout = {
+  bars?: ChartView['bars']
+  index: number
+  timestamp?: number
+  rows: Record<string, PlotRow[]>
+}
 
 // Crosshair updates only notify the value labels, not the chart or its toolbar.
 export function useChartReadout(data?: ChartView) {
@@ -25,6 +30,7 @@ export function useChartReadout(data?: ChartView) {
   useLayoutEffect(() => {
     const { index, timestamp } = store.getState()
     if (timestamp === undefined || bars?.[index]?.timestamp === timestamp) {
+      store.setState({ bars })
       return
     }
     // A rolling feed can drop the first bar while the data window holds its last hover.
@@ -32,7 +38,7 @@ export function useChartReadout(data?: ChartView) {
       bars?.[index - 1]?.timestamp === timestamp
         ? index - 1
         : (bars?.findIndex((bar) => bar.timestamp === timestamp) ?? -1)
-    store.setState({ index: next, timestamp: bars?.[next]?.timestamp })
+    store.setState({ bars, index: next, timestamp: bars?.[next]?.timestamp })
   }, [bars, store])
   return {
     store,

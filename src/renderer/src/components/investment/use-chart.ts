@@ -107,9 +107,9 @@ export function useChart(
         void refresh()
         return
       }
-      if (n.templateVersion && n.templateVersion > (prev?.templateVersion ?? 0)) {
-        templates = n.templateVersion
-        if (n.objectRef.id !== symbol) {
+      if (n.templateVersion !== undefined) {
+        if (n.templateVersion > Math.max(templates, prev.templateVersion ?? 0)) {
+          templates = n.templateVersion
           void api
             .chart({
               selector,
@@ -131,8 +131,8 @@ export function useChart(
                 void refresh()
               }
             })
-          return
         }
+        return
       }
       if (n.objectRef.id !== symbol || n.cursor <= observed || n.cursor <= prev.cursor) {
         return

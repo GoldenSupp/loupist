@@ -101,7 +101,7 @@ it('keeps templates and layout writes atomic and protects adopted studies throug
     }
     expect(() => run(save, 'agent', deny)).toThrow('denied')
     expect(run({ action: 'read-selection' }).templates).toEqual([])
-    run(save)
+    expect(run(save).cursor).toBe(first.cursor)
     expect(
       store.run('b', { ...target, command: { action: 'template-list' } }, 'user').templates
     ).toEqual([])
@@ -141,6 +141,18 @@ it('keeps templates and layout writes atomic and protects adopted studies throug
     expect(() =>
       run({ action: 'study-remove', layoutRevision: 4, id: applied.studies[1].id })
     ).toThrow('protected')
+    store.run(
+      'a',
+      {
+        ...target,
+        objectId: 'unopened',
+        command: { action: 'template-delete', name: 'Daily', layoutRevision: 0, templateVersion: 1 }
+      },
+      'agent'
+    )
+    expect(store.run('a', { ...target, command: { action: 'list' } }, 'user').objects).toEqual([
+      'sample'
+    ])
   } finally {
     store.close()
   }

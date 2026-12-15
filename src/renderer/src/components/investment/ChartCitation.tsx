@@ -2,9 +2,9 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useState } from 'react'
 import { Quote, X } from 'lucide-react'
 import type { ChartComparison, CitationSnapshot } from '../../../../shared/chart'
-import { visibleValuePlots } from '../../../../shared/chart-compute'
+import { studySpec, visibleValuePlots } from '../../../../shared/chart-compute'
 import { chartLink } from '../../../../shared/loupist/object-link'
-import { studySummary, studyVisible } from './chart-studies'
+import { fieldLabel, studySummary, studyVisible } from './chart-studies'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import {
@@ -20,11 +20,13 @@ import { chartBarCount, chartFieldLabels, chartSource, chartTime } from './chart
 export function ChartCitation({
   model,
   snapshot,
+  scopeKey,
   hide,
   pinned
 }: {
   model: InvestmentModel
   snapshot: CitationSnapshot
+  scopeKey: string
   hide: () => void
   pinned: boolean
 }) {
@@ -43,9 +45,16 @@ export function ChartCitation({
     to,
     events
   } = snapshot
-  const studyLabel = (key: string) => {
+  const studyLabel = (key: string, plot?: string) => {
     const study = snapshot.studies.find((s) => s.id === key)
-    return study ? studySummary(study) : key
+    if (!study) {
+      return key
+    }
+    const field = plot && studySpec(study.origin.type).plots.find((p) => p.key === plot)
+    const title = studySummary(study)
+    return field && field.label !== study.origin.type
+      ? `${title} · ${fieldLabel(t, field.label)}`
+      : title
   }
   async function compare() {
     if (comparison) {
@@ -59,6 +68,7 @@ export function ChartCitation({
       const result = await window.api.assets?.chart({
         selector: `id:${model.scope.workspace}`,
         objectId: id,
+        expectedScope: scopeKey,
         command: { action: 'compare', revision: snapshot.id }
       })
       setComparison(result?.comparison)
@@ -93,7 +103,11 @@ export function ChartCitation({
       const last = snapshot.studyValues?.[study.id]?.at(-1)
       const plots = visibleValuePlots(study)
         .filter(({ key }) => last?.[key] !== undefined)
-        .map(({ key }) => `${key} ${last?.[key]}`)
+        .map(({ key, label }) =>
+          label === study.origin.type
+            ? String(last?.[key])
+            : `${fieldLabel(t, label)} ${last?.[key]}`
+        )
       return plots.length ? [`${studySummary(study)} · ${plots.join(' · ')}`] : []
     })
   const quote = [
@@ -174,7 +188,7 @@ export function ChartCitation({
               {t(
                 'investment.chart.compareEdits',
                 'Changed or removed since selection · {{names}}',
-                { names: comparison.edits.map(studyLabel).join(', ') }
+                { names: comparison.edits.map((key) => studyLabel(key)).join(', ') }
               )}
             </p>
           )}
@@ -185,7 +199,7 @@ export function ChartCitation({
           ))}
           {comparison.plots.map((c) => (
             <div className="font-mono" key={c.timestamp + c.id + c.plot}>
-              {chartTime(c.timestamp)} · {studyLabel(c.id)} · {c.plot} {c.before ?? '—'} →{' '}
+              {chartTime(c.timestamp)} · {studyLabel(c.id, c.plot)} {c.before ?? '—'} →{' '}
               {c.after ?? '—'}
             </div>
           ))}

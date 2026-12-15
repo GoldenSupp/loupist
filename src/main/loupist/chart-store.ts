@@ -181,15 +181,15 @@ export class ChartStore {
       }
       if (saved && (c.action === 'template-save' || c.action === 'template-delete')) {
         saved = writeTemplates(this.db, scope, state, author, c, saved)
+        check?.()
+        this.db.exec('COMMIT')
+        return { objects: [], state: { ...view(state, state.tf), ...saved } }
       }
       const changed = update(state, c, author, saved?.templates ?? [])
       const next = changed === state && isNew ? { ...state } : changed
       if (next !== state) {
         next.cursor = state.cursor + 1
-        if (
-          changed !== state &&
-          !['select', 'stream', 'template-save', 'template-delete'].includes(c.action)
-        ) {
+        if (changed !== state && c.action !== 'select' && c.action !== 'stream') {
           next.layoutRevision++
         }
         if (c.action === 'select' && next.selection) {
