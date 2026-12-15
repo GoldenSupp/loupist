@@ -214,8 +214,8 @@ const featureWallResources = {
   from: 'resources/onboarding/feature-wall',
   to: 'onboarding/feature-wall'
 }
-// Freshness checks need immutable build identity, not skill bytes or runtime network access.
-const skillFreshnessResources = {
+// Include the freshness manifests and both session-bundles plugins outside app.asar.
+const skillResources = {
   from: 'resources/skills',
   to: 'skills'
 }
@@ -283,7 +283,7 @@ const commonExtraResources = [
   ...bundledRipgrepExtraResources,
   bundledPluginResources,
   pluginAuthorTypingsResources,
-  skillFreshnessResources,
+  skillResources,
   ...agentBrowserSkillResources,
   nativeChatVisualsResource,
   emojiShortcodeDatasetResource
@@ -754,6 +754,9 @@ module.exports = {
       )
     }
     // Validate real electron-builder output so broken extraResources mappings fail before shipping.
+    const { finalizePackagedSessionBundles } =
+      await import('./scripts/skills/bundle-generation/generate-bundled-skill-guides.mjs')
+    await finalizePackagedSessionBundles(resourcesDir)
     verifyPackagedPluginResources(resourcesDir)
     verifyPackagedPluginTypings(resourcesDir)
     assertPackagedWebClient(resourcesDir)

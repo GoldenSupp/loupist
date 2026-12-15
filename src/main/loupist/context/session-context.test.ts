@@ -1,17 +1,18 @@
-import { existsSync } from 'node:fs'
 import {
+  cp,
   mkdir,
   mkdtemp,
   readFile,
+  readdir,
   realpath,
   rm,
   symlink,
-  unlink,
   writeFile
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import type { AgentJournalMessageItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentType } from '../../../shared/agent-status/contracts/agent-status-types'
 import {
@@ -21,25 +22,20 @@ import {
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import { NO_LINKED_SKILLS } from '../../native-chat/native-chat-skill-roots'
 import type { StructuredAgentSessionRuntimeDeps } from '../../runtime/agent-session/installation/structured-agent-session-runtime-contract'
-import {
-  LOUPIST_BASE_SKILL_NAMES,
-  LOUPIST_KNOWLEDGE_SKILL_NAMES,
-  prepareBundledLoupistSkills
-} from './bundled-skills-delivery'
-import {
-  ensureVerifiedBundleBase,
-  ensureVerifiedRoot,
-  verifyImmutableBundleReadOnly
-} from './safe-bundle-fs'
-import {
-  cleanupStageDirSafely,
-  createExclusiveStageDir,
-  createStageDir,
-  publishStagedBundle,
-  writeStageFile
-} from './safe-bundle-stage'
+import { prepareBundledLoupistSkills } from './bundled-skills-delivery'
 import { withLoupistSessionContext } from './session-context'
 import { loupistBotInstructions, loupistWorkspaceInstructions } from './session-instructions'
+
+const BUNDLES = join(__dirname, '../../../../resources/skills/session-bundles')
+const BASE = [
+  'loupist-cli',
+  'loupist-chart',
+  'loupist-portfolio',
+  'loupist-assets',
+  'loupist-automation',
+  'loupist-execution'
+]
+const FULL = [...BASE, 'loupist-research', 'loupist-obsidian']
 
 const USER_MESSAGE: AgentJournalMessageItem = {
   kind: 'message',
@@ -96,6 +92,7 @@ function makeRecord(overrides: {
 
 const tempRoots: string[] = []
 afterEach(async () => {
+  vi.restoreAllMocks()
   vi.unstubAllEnvs()
   await Promise.all(tempRoots.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
 })
@@ -140,15 +137,44 @@ function createBaseWiring(opts: {
 }
 
 describe('Loupist session context & bundled skill delivery', () => {
-  it('delivers workspace instructions & all 8 bundled skills without writing to user global skill dirs', async () => {
-    const fakeHome = await makeTempDir('loupist-home-')
-    const stateDir = await makeTempDir('loupist-state-')
-    vi.stubEnv('HOME', fakeHome)
+  it.each([
+    { variant: 'base', names: BASE, knowledgeEnabled: false },
+    { variant: 'full', names: FULL, knowledgeEnabled: true }
+  ])(
+    'resolves the static $variant plugin without changing profile or global skills',
+    async ({ variant, names, knowledgeEnabled }) => {
+      const home = await makeTempDir('loupist-home-')
+      const profile = join(home, 'profile')
+      vi.stubEnv('HOME', home)
+      vi.stubEnv('USERPROFILE', home)
+      vi.spyOn(getAppEnvironment(), 'getPath').mockImplementation((name) =>
+        name === 'home' ? home : profile
+      )
+      const dirs = [join(profile, 'loupist-bundled-skills'), join(home, '.agents', 'skills')]
+      for (const dir of dirs) {
+        await mkdir(dir, { recursive: true })
+        await writeFile(join(dir, 'keep'), 'untouched')
+      }
+      const before = (await readdir(home, { recursive: true })).sort()
 
+      const bundle = await prepareBundledLoupistSkills({ knowledgeEnabled })
+      const pluginDir = join(BUNDLES, variant)
+      expect(bundle?.pluginDir).toBe(pluginDir)
+      expect(bundle?.skillFolders).toEqual(names.map((name) => join(pluginDir, 'skills', name)))
+      expect(bundle?.linked.projects[0]?.skills.map((skill) => skill.name)).toEqual(names)
+      for (const root of [join(pluginDir, 'skills'), join(pluginDir, '.claude', 'skills')]) {
+        expect((await readdir(root)).sort()).toEqual([...names].sort())
+      }
+      expect((await readdir(home, { recursive: true })).sort()).toEqual(before)
+      for (const dir of dirs) {
+        expect(await readFile(join(dir, 'keep'), 'utf8')).toBe('untouched')
+      }
+    }
+  )
+
+  it('delivers workspace instructions and the full plugin when Knowledge is on', async () => {
     const wired = withLoupistSessionContext(createBaseWiring({}), {
-      readPolicy: async () => ({ enabled: true, hasContent: true }),
-      prepareSkills: ({ knowledgeEnabled }) =>
-        prepareBundledLoupistSkills({ knowledgeEnabled, stateDirectory: stateDir })
+      readPolicy: async () => ({ enabled: true, hasContent: true })
     })
 
     const record = makeRecord({})
@@ -163,31 +189,13 @@ describe('Loupist session context & bundled skill delivery', () => {
 
     const ownSkills = await wired.resolveSessionOwnSkills!(record)
     const linked = await wired.resolveSessionLinkedSkills!(record)
-    const pluginDir = linked.root?.pluginDir
-    expect(pluginDir).toMatch(/\/loupist-bundled-skills\/full-[0-9a-f]{16}$/)
-
-    const expectedAll = [...LOUPIST_BASE_SKILL_NAMES, ...LOUPIST_KNOWLEDGE_SKILL_NAMES]
-    expect(ownSkills).toHaveLength(expectedAll.length)
-    for (const name of expectedAll) {
-      expect(ownSkills.some((folder) => folder.endsWith(`/skills/${name}`))).toBe(true)
-      expect(existsSync(join(pluginDir!, '.claude', 'skills', name, 'SKILL.md'))).toBe(true)
-    }
-    const pluginRaw = await readFile(join(pluginDir!, '.claude-plugin', 'plugin.json'), 'utf8')
-    expect(JSON.parse(pluginRaw).name).toBe('loupist-workspace-skills')
-
-    expect(linked.root?.skillsRoot).toBe(join(pluginDir!, 'skills'))
-    expect(linked.projects[0]?.skills.map((s) => s.name)).toEqual(expectedAll)
-
-    const prepared = await wired.prepareSessionLinkedSkills!(record)
-    expect(prepared.projects[0]?.skills.map((s) => s.name)).toEqual(expectedAll)
-
-    expect(existsSync(join(fakeHome, '.agents', 'skills'))).toBe(false)
-    expect(existsSync(join(fakeHome, '.claude', 'skills'))).toBe(false)
-    expect(existsSync(join(fakeHome, '.codex', 'skills'))).toBe(false)
+    const pluginDir = join(BUNDLES, 'full')
+    expect(linked.root).toEqual({ pluginDir, skillsRoot: join(pluginDir, 'skills') })
+    expect(ownSkills).toEqual(FULL.map((name) => join(pluginDir, 'skills', name)))
+    expect(await wired.prepareSessionLinkedSkills!(record)).toEqual(linked)
   })
 
   it('stays quiet when Knowledge has no records/sources, and gates Knowledge prompts/skills when OFF', async () => {
-    const stateDir = await makeTempDir('loupist-state-')
     const emptyPrompt = loupistWorkspaceInstructions({
       knowledgeEnabled: true,
       hasKnowledgeContent: false
@@ -196,9 +204,7 @@ describe('Loupist session context & bundled skill delivery', () => {
     expect(emptyPrompt).toContain('loupist-research')
 
     const wiredOff = withLoupistSessionContext(createBaseWiring({}), {
-      readPolicy: async () => ({ enabled: false, hasContent: true }),
-      prepareSkills: ({ knowledgeEnabled }) =>
-        prepareBundledLoupistSkills({ knowledgeEnabled, stateDirectory: stateDir })
+      readPolicy: async () => ({ enabled: false, hasContent: true })
     })
     const record = makeRecord({})
     const instructionsOff = await wiredOff.resolveSessionInstructions!(
@@ -214,12 +220,9 @@ describe('Loupist session context & bundled skill delivery', () => {
     expect(instructionsOff).not.toContain('loupist-obsidian')
 
     const ownOff = await wiredOff.resolveSessionOwnSkills!(record)
-    expect(ownOff).toHaveLength(LOUPIST_BASE_SKILL_NAMES.length)
-    for (const knowledgeSkill of LOUPIST_KNOWLEDGE_SKILL_NAMES) {
-      expect(ownOff.some((p) => p.endsWith(`/skills/${knowledgeSkill}`))).toBe(false)
-    }
+    expect(ownOff).toEqual(BASE.map((name) => join(BUNDLES, 'base', 'skills', name)))
     const linkedOff = await wiredOff.resolveSessionLinkedSkills!(record)
-    expect(linkedOff.projects[0]?.skills.map((s) => s.name)).toEqual([...LOUPIST_BASE_SKILL_NAMES])
+    expect(linkedOff.projects[0]?.skills.map((s) => s.name)).toEqual(BASE)
   })
 
   it('appends shorter pointer for bot chats while preserving bot preamble and bot linkedSkills', async () => {
@@ -251,7 +254,6 @@ describe('Loupist session context & bundled skill delivery', () => {
   })
 
   it('strictly excludes readOnly (look-around) and toolFree (reply-only) sessions', async () => {
-    const stateDir = await makeTempDir('loupist-state-')
     for (const readOnlyMode of ['look-around', 'reply-only'] as const) {
       const wired = withLoupistSessionContext(
         createBaseWiring({
@@ -261,9 +263,7 @@ describe('Loupist session context & bundled skill delivery', () => {
           readOnlyMode
         }),
         {
-          readPolicy: async () => ({ enabled: true, hasContent: true }),
-          prepareSkills: ({ knowledgeEnabled }) =>
-            prepareBundledLoupistSkills({ knowledgeEnabled, stateDirectory: stateDir })
+          readPolicy: async () => ({ enabled: true, hasContent: true })
         }
       )
       const record = makeRecord({ sessionId: `ro-${readOnlyMode}` })
@@ -308,126 +308,45 @@ describe('Loupist session context & bundled skill delivery', () => {
     expect(await wired.turnContext!.plan('sess-toggle', USER_MESSAGE)).toBeNull()
   })
 
-  it('fails best-effort when bundled skills root cannot be written without throwing', async () => {
-    const fileAsRoot = join(await makeTempDir('loupist-bad-'), 'not-a-dir')
-    await writeFile(fileAsRoot, 'blocked', 'utf8')
-    const warn = vi.fn()
-    const result = await prepareBundledLoupistSkills({
-      knowledgeEnabled: true,
-      stateDirectory: fileAsRoot,
-      logger: { warn }
-    })
-    expect(result).toBeNull()
-    expect(warn).toHaveBeenCalledTimes(1)
+  it('fails closed for missing and linked packaged bundles without creating or repairing them', async () => {
+    const resources = await makeTempDir('loupist-resources-')
+    const app = getAppEnvironment()
+    vi.spyOn(app, 'isPackaged').mockReturnValue(true)
+    vi.spyOn(app, 'getAppPath').mockReturnValue(join(resources, 'app.asar'))
+    const prepare = () => prepareBundledLoupistSkills({ knowledgeEnabled: false })
+    await expect(prepare()).resolves.toBeNull()
+    expect(await readdir(resources)).toEqual([])
+
+    const bundles = join(resources, 'skills', 'session-bundles')
+    const outside = await makeTempDir('loupist-outside-')
+    await cp(join(BUNDLES, 'base'), join(outside, 'base'), { recursive: true })
+    const before = (await readdir(outside, { recursive: true })).sort()
+    await mkdir(join(resources, 'skills'))
+    await symlink(outside, bundles, 'junction')
+    await expect(prepare()).resolves.toBeNull()
+    await rm(bundles)
+    await mkdir(bundles)
+    await symlink(join(outside, 'base'), join(bundles, 'base'), 'junction')
+    await expect(prepare()).resolves.toBeNull()
+    expect(await readdir(bundles)).toEqual(['base'])
+    expect(await realpath(join(bundles, 'base'))).toBe(join(outside, 'base'))
+    expect((await readdir(outside, { recursive: true })).sort()).toEqual(before)
   })
 
-  it('refuses symlinked/tampered immutable bundles and leaves pre-existing symlinked folders untouched', async () => {
-    const stateDir = await makeTempDir('loupist-symlink-state-')
-    const outsideDir = await makeTempDir('loupist-outside-')
-    const sentinelDir = join(outsideDir, 'stale')
-    const sentinelFile = join(sentinelDir, 'keep.txt')
-    await mkdir(sentinelDir, { recursive: true })
-    await writeFile(sentinelFile, 'do-not-delete', 'utf8')
-
-    // Pre-plant symlink at legacy loupist-bundled-skills/full/skills -> outsideDir.
-    const legacyFullDir = join(stateDir, 'loupist-bundled-skills', 'full')
-    await mkdir(legacyFullDir, { recursive: true })
-    await symlink(outsideDir, join(legacyFullDir, 'skills'))
-    const warn = vi.fn()
-
-    // Staging uses an exclusive mkdtemp dir and never touches/prunes legacy dirs or outsideDir.
-    const clean = await prepareBundledLoupistSkills({
-      knowledgeEnabled: true,
-      stateDirectory: stateDir,
-      logger: { warn }
-    })
-    expect(clean).not.toBeNull()
-    expect(await readFile(sentinelFile, 'utf8')).toBe('do-not-delete')
-    expect(existsSync(join(outsideDir, 'loupist-cli'))).toBe(false)
-
-    // Swapping SKILL.md inside the content-addressed immutable dir fails closed with zero writes/deletes.
-    const skillMd = join(clean!.pluginDir, 'skills', 'loupist-cli', 'SKILL.md')
-    await unlink(skillMd)
-    await symlink(sentinelFile, skillMd)
-    await expect(
-      prepareBundledLoupistSkills({
-        knowledgeEnabled: true,
-        stateDirectory: stateDir,
-        logger: { warn }
-      })
-    ).resolves.toBeNull()
-    expect(await readFile(sentinelFile, 'utf8')).toBe('do-not-delete')
-  })
-
-  it('aborts stage writes/publish cleanly when any parent directory is swapped to a symlink', async () => {
-    const stateDir = await makeTempDir('loupist-parent-swap-')
-    const outsideDir = await makeTempDir('loupist-parent-outside-')
-    const sentinelDir = join(outsideDir, 'stale')
-    const sentinelFile = join(sentinelDir, 'keep.txt')
-    await mkdir(sentinelDir, { recursive: true })
-    await writeFile(sentinelFile, 'intact', 'utf8')
-
-    const rootReal = await ensureVerifiedRoot(stateDir)
-    const bundleBase = await ensureVerifiedBundleBase(rootReal, 'loupist-bundled-skills')
-
-    // Swap `.claude-plugin` inside stage to a symlink before writeStageFile -> throws & zero external files.
-    const stage1 = await createExclusiveStageDir(rootReal, bundleBase)
-    const stage1PluginDir = await createStageDir(stage1, ['.claude-plugin'])
-    await rm(stage1PluginDir, { recursive: true, force: true })
-    await symlink(outsideDir, stage1PluginDir)
-    await expect(
-      writeStageFile(stage1, ['.claude-plugin'], 'plugin.json', '{"name":"loupist"}')
-    ).rejects.toThrow(/linked_bundle_dir/)
-    expect(existsSync(join(outsideDir, 'plugin.json'))).toBe(false)
-
-    // Swap `skills` inside stage to a symlink before createStageDir -> throws & zero external dirs.
-    const stage2 = await createExclusiveStageDir(rootReal, bundleBase)
-    const stage2Skills = await createStageDir(stage2, ['skills'])
-    await rm(stage2Skills, { recursive: true, force: true })
-    await symlink(outsideDir, stage2Skills)
-    await expect(createStageDir(stage2, ['skills', 'loupist-cli'])).rejects.toThrow(
-      /linked_bundle_dir/
-    )
-    expect(existsSync(join(outsideDir, 'loupist-cli'))).toBe(false)
-
-    // Build a valid stage, swap `loupist-bundled-skills` base to a symlink before publish -> fails closed.
-    const root2 = await ensureVerifiedRoot(await makeTempDir('loupist-base-swap-'))
-    const base2 = await ensureVerifiedBundleBase(root2, 'loupist-bundled-skills')
-    const stage3 = await createExclusiveStageDir(root2, base2)
-    await createStageDir(stage3, ['.claude-plugin'])
-    await writeStageFile(stage3, ['.claude-plugin'], 'plugin.json', '{"name":"x"}')
-    const expectedDirs = [['.claude-plugin']]
-    const expectedFiles = [{ segments: ['.claude-plugin', 'plugin.json'], content: '{"name":"x"}' }]
-    expect(
-      await verifyImmutableBundleReadOnly(
-        root2,
-        'loupist-bundled-skills',
-        'full-test0001',
-        expectedDirs,
-        expectedFiles
-      )
-    ).toBe('missing')
-    await rm(base2.path, { recursive: true, force: true })
-    await symlink(outsideDir, base2.path)
-    await expect(
-      publishStagedBundle({
-        stage: stage3,
-        targetDirName: 'full-test0002',
-        expectedDirs,
-        expectedFiles
-      })
-    ).rejects.toThrow(/linked_bundle_dir/)
-    expect(existsSync(join(outsideDir, 'full-test0002'))).toBe(false)
-    expect(await readFile(sentinelFile, 'utf8')).toBe('intact')
-
-    // cleanupStageDirSafely cleans up an intact stage cleanly without recursive rm.
-    const root3 = await ensureVerifiedRoot(await makeTempDir('loupist-clean-stage-'))
-    const base3 = await ensureVerifiedBundleBase(root3, 'loupist-bundled-skills')
-    const stage4 = await createExclusiveStageDir(root3, base3)
-    await createStageDir(stage4, ['.claude-plugin'])
-    await writeStageFile(stage4, ['.claude-plugin'], 'plugin.json', '{"name":"x"}')
-    await cleanupStageDirSafely(stage4, [['.claude-plugin']], [['.claude-plugin', 'plugin.json']])
-    expect(existsSync(stage4.path)).toBe(false)
+  it('rejects unexpected Knowledge skills in a previously valid packaged base plugin', async () => {
+    const resources = await makeTempDir('loupist-resources-')
+    const app = getAppEnvironment()
+    vi.spyOn(app, 'isPackaged').mockReturnValue(true)
+    vi.spyOn(app, 'getAppPath').mockReturnValue(resources)
+    const base = join(resources, 'skills', 'session-bundles', 'base')
+    await cp(join(BUNDLES, 'base'), base, { recursive: true })
+    const prepare = () => prepareBundledLoupistSkills({ knowledgeEnabled: false })
+    expect((await prepare())?.pluginDir).toBe(base)
+    const extra = join(base, '.claude', 'skills', 'loupist-research')
+    await mkdir(extra)
+    await writeFile(join(extra, 'SKILL.md'), 'unexpected')
+    await expect(prepare()).resolves.toBeNull()
+    expect(await readFile(join(extra, 'SKILL.md'), 'utf8')).toBe('unexpected')
   })
 
   it('resets tracking on workspace change and guards late receipts across generations', async () => {

@@ -1,9 +1,12 @@
-import { constants } from 'node:fs'
-import { access, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import { chmod, lstat, mkdir, readFile, readdir, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { parse } from 'yaml'
 import skillRenames from '../../../../src/shared/skills/bundled/bundled-skill-renames.json' with { type: 'json' }
+import {
+  SESSION_SKILLS,
+  sessionSkillFiles
+} from '../../../../src/shared/skills/bundled/loupist-session-skills.ts'
 import {
   SHARED_STUB_SOURCE,
   parseSharedStubBlocks,
@@ -292,7 +295,7 @@ function toPosixRelativePath(repoRoot, filePath, pathModule = path) {
   return pathModule.relative(repoRoot, filePath).split(pathModule.sep).join('/')
 }
 
-async function buildArtifacts(repoRoot = REPO_ROOT) {
+async function buildArtifacts(repoRoot = REPO_ROOT, resources = path.join(repoRoot, 'resources')) {
   const guideRoot = path.join(repoRoot, 'skill-guides')
   const sourceFiles = (await readdir(guideRoot, { withFileTypes: true }))
     .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
@@ -311,7 +314,7 @@ async function buildArtifacts(repoRoot = REPO_ROOT) {
   const stubTopics = new Set(STUB_TOPICS)
   const sharedBlocks = stubTopics.size > 0 ? await readSharedStubBlocks(repoRoot) : new Map()
   const guides = []
-  const projections = []
+  const projections = new Map()
   for (const name of expectedNames) {
     const sourcePath = path.join(guideRoot, `${name}.md`)
     // Normalize Git’s native EOLs so embedded guides/projections retain platform-neutral identity.
@@ -340,10 +343,7 @@ async function buildArtifacts(repoRoot = REPO_ROOT) {
           { sharedBlocks }
         )
       : markdown
-    projections.push({
-      path: path.join(repoRoot, 'skills', topic, 'SKILL.md'),
-      content: guideCopy(content)
-    })
+    projections.set(topic, guideCopy(content))
   }
   assertAliasContract(guides)
 
@@ -352,7 +352,16 @@ async function buildArtifacts(repoRoot = REPO_ROOT) {
       path: path.join(repoRoot, 'src', 'cli', 'skills', 'bundled-skill-guides.ts'),
       content: serializeEmbeddedModule(guides)
     },
-    ...projections
+    ...Array.from(projections, ([topic, content]) => ({
+      path: path.join(repoRoot, 'skills', topic, 'SKILL.md'),
+      content
+    })),
+    ...Object.keys(SESSION_SKILLS).flatMap((variant) =>
+      Array.from(sessionSkillFiles(variant, projections), ([file, content]) => ({
+        path: path.join(resources, 'skills', 'session-bundles', variant, file),
+        content
+      }))
+    )
   ]
 }
 
@@ -363,11 +372,26 @@ async function writeArtifacts(artifacts) {
   }
 }
 
-async function verifyArtifacts(artifacts, repoRoot = REPO_ROOT) {
+async function verifyArtifacts(
+  artifacts,
+  repoRoot = REPO_ROOT,
+  resources = path.join(repoRoot, 'resources')
+) {
   const stale = []
+  const bundleDir = path.join(resources, 'skills', 'session-bundles')
+  const expected = new Set(artifacts.map((artifact) => artifact.path))
+  // An obsolete or linked skill in base could bypass the Knowledge switch.
+  if (!(await lstat(bundleDir)).isDirectory()) {
+    throw new Error(`Expected session bundle directory: ${bundleDir}`)
+  }
+  for (const entry of await readdir(bundleDir, { recursive: true, withFileTypes: true })) {
+    const file = path.join(entry.parentPath, entry.name)
+    if (!entry.isDirectory() && (!entry.isFile() || !expected.has(file))) {
+      throw new Error(`Unexpected session bundle entry: ${file}`)
+    }
+  }
   for (const artifact of artifacts) {
     try {
-      await access(artifact.path, constants.R_OK)
       if ((await readFile(artifact.path, 'utf8')) !== artifact.content) {
         stale.push(artifact.path)
       }
@@ -383,6 +407,23 @@ async function verifyArtifacts(artifacts, repoRoot = REPO_ROOT) {
           '\n'
         )}\nRun node config/scripts/skills/bundle-generation/generate-bundled-skill-guides.mjs --write.`
     )
+  }
+}
+
+export async function finalizePackagedSessionBundles(resources) {
+  const prefix = path.join(resources, 'skills', 'session-bundles') + path.sep
+  const files = (await buildArtifacts(REPO_ROOT, resources)).filter((file) =>
+    file.path.startsWith(prefix)
+  )
+  await verifyArtifacts(files, REPO_ROOT, resources)
+  for (const file of files) {
+    // Never chmod the checkout through a packager hard link.
+    if ((await lstat(file.path)).nlink > 1) {
+      await unlink(file.path)
+      await writeFile(file.path, file.content, { flag: 'wx', mode: 0o444 })
+    } else {
+      await chmod(file.path, 0o444)
+    }
   }
 }
 

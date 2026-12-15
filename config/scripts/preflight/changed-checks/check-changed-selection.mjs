@@ -139,6 +139,10 @@ export const VERIFY_CHECKS = [
     args: ['config/scripts/skills/bundle-generation/generate-bundled-skill-guides.mjs', '--check'],
     inputs: [
       'skills/',
+      'skill-guides/',
+      'skill-stubs/',
+      'resources/skills/session-bundles/',
+      'src/shared/skills/bundled/loupist-session-skills.ts',
       'config/scripts/skill-stub-composition',
       'config/scripts/skills/bundle-generation/skill-stub-composition'
     ]

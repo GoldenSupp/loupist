@@ -20,6 +20,7 @@ import { flipFuses, FuseVersion, FuseV1Options, getCurrentFuseWire } from '@elec
 import runtime from '../../../packaged-runtime-node-modules.cjs'
 import { buildCli } from '../../cli-build/build-cli.mjs'
 import skills from '../../runtime-verification/skills-cli/verify-skills-cli-runtime.cjs'
+import { finalizePackagedSessionBundles } from '../../skills/bundle-generation/generate-bundled-skill-guides.mjs'
 import { verifyPreloadOutput } from '../../desktop-build/output-contracts/preload-output-contract.mjs'
 import { verifyProductionTestSeamsInTarget } from '../../desktop-build/output-contracts/verify-production-test-seams.mjs'
 import uuid from './macos-executable-uuid.cjs'
@@ -274,6 +275,7 @@ async function packageLocal(output, digest) {
     rmSync(join(contents, 'Frameworks/Squirrel.framework/Versions/A/Resources/ShipIt'))
     const knowledge = copyKnowledge(root, resources, digest)
     copyLocalResources(root, resources)
+    await finalizePackagedSessionBundles(resources)
     const cli = mkdtempSync(join(local, 'cli-'))
     let hash
     try {

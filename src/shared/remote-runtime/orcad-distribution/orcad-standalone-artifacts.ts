@@ -1,5 +1,7 @@
+import { SESSION_SKILL_ARTIFACTS } from '../../skills/bundled/loupist-session-skills.ts'
+
 /** Standalone Bun slot manifest helpers (zero Node.js, node-pty, or @parcel/watcher).
- * Keep erasable-only TypeScript with zero relative imports so Node build scripts can load via type stripping. */
+ * Keep erasable-only TypeScript and explicit extensions for Node's type stripping. */
 
 /** Native executable binaries across POSIX and Windows (`.exe`) for format/arch verification. */
 export function isOrcadNativeBinaryArtifact(filename: string): boolean {
@@ -57,6 +59,7 @@ const STANDALONE_COMMON_FILES: readonly string[] = [
   'ripgrep/licenses/UNLICENSE',
   'native-chat-visuals/.claude-plugin/plugin.json',
   'native-chat-visuals/skills/orca-chat-visuals/SKILL.md',
+  ...SESSION_SKILL_ARTIFACTS,
   'out/mobile-web/manifest.json'
 ]
 
