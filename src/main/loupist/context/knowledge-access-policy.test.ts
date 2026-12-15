@@ -2,6 +2,21 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+
+const registeredIpcHandlers = vi.hoisted(() => new Map<string, (...args: unknown[]) => unknown>())
+
+vi.mock('electron', () => ({
+  ipcMain: {
+    handle: (channel: string, listener: (...args: unknown[]) => unknown) => {
+      registeredIpcHandlers.set(channel, listener)
+    },
+    removeHandler: (channel: string) => {
+      registeredIpcHandlers.delete(channel)
+    }
+  },
+  dialog: {}
+}))
+
 import { OrchestrationRequestEvidence } from '../../../cli/orchestration/identity/orchestration-compatibility-envelope'
 import {
   AGENT_SESSION_RECORD_SCHEMA_VERSION,
@@ -18,15 +33,17 @@ import { revokeSessionCallerToken } from '../../runtime/agent-session/environmen
 import { publishHostDescriptor } from '../../runtime/hosts/platform-probe/host-descriptor'
 import { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { OrchestrationDb } from '../../runtime/orchestration/db/orchestration-db'
+import { runWithActiveRpcCaller } from '../../runtime/rpc/callers/active-call'
 import {
   needsOrchestrationCallerResolution,
   resolveOrchestrationSessionCaller
 } from '../../runtime/rpc/orchestration/callers/orchestration-session-caller'
+import { bindChatKnowledge, type ChatKnowledgeRoom } from '../desktop-chat-knowledge'
 import { knowledgeHub } from '../knowledge/hub'
 import { mount } from '../knowledge/markdown'
 import { connect } from '../storage/database'
 import type { StorageClient } from '../storage/client'
-import { workspaceAccess } from '../workspace-access'
+import { type Access, workspaceAccess } from '../workspace-access'
 import { createChatKnowledgeStore } from './chat-knowledge-settings'
 import {
   CHAT_KNOWLEDGE_DISABLED_ERROR,
@@ -465,9 +482,10 @@ describe('2-tier chat Knowledge persistence and RPC enforcement', () => {
         ).rejects.toThrow(/launch credential could not be verified/i)
       }
 
-      // Orphan launch credential or structured marker missing session ID also rejects before grants.
+      // Orphan launch credential, spawn token, or structured marker missing session ID rejects before grants.
       for (const missingIdEnv of [
         { ORCA_STRUCTURED_SESSION: '1' },
+        { ORCA_AGENT_SESSION_SPAWN_TOKEN: SPAWN_OFF },
         { ORCA_AGENT_SESSION_CALLER_TOKEN: sealedOff.env.ORCA_AGENT_SESSION_CALLER_TOKEN }
       ]) {
         const brokenEnvelope = new OrchestrationRequestEvidence(missingIdEnv).envelopeFor(
@@ -520,10 +538,116 @@ describe('2-tier chat Knowledge persistence and RPC enforcement', () => {
         'denied'
       )
 
-      // Restore launch 1 temporarily and revoke credential -> immediate denial even without store rotation.
+      // Restore launch 1 temporarily and verify room initialization when rooms map starts empty, then revoke.
       liveOnRecord = makeLiveRecord(SESSION_ON, SPAWN_TOKEN, 1)
       const accessBeforeRevoke = await workspaceAccess(fakeState, 'id:ws-1', () => true, fakeCtx)
       expect(accessBeforeRevoke.sessionAuthenticated()).toBe(true)
+
+      const roomDbDir = await realpath(await mkdtemp(join(tmpdir(), 'loupist-room-init-')))
+      tempDirs.push(roomDbDir)
+      const roomDb = await connect(roomDbDir)
+      const roomStorage = sqliteStorageAdapter(roomDb)
+      const rooms = new Map<string, ChatKnowledgeRoom>()
+      const createdAccesses: Access[] = []
+      const roomLifetime = new AbortController()
+      const chatKnowledge = bindChatKnowledge({
+        state: fakeState,
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test passes minimal SQLite storage adapter implementing read/write.
+        storage: roomStorage as unknown as StorageClient,
+        current: () => true,
+        signal: () => roomLifetime.signal,
+        rooms,
+        trusted: () => true,
+        createRoom: (roomAccess) => {
+          createdAccesses.push(roomAccess)
+          return {
+            current: roomAccess.current,
+            hasGrant: () => false,
+            close: () => {},
+            dispatch: async (_req, callerAccess, _ctx, sessionReadOnly) => ({
+              sources: ['ok-source'],
+              sessionReadOnly,
+              callerSession: callerAccess.session,
+              roomSession: roomAccess.session
+            })
+          }
+        }
+      })
+      try {
+        // First valid ON chat read initializes room from empty state without tripping RPC session claim check.
+        const firstRead = await runWithActiveRpcCaller(
+          { kind: 'local-cli' },
+          () => chatKnowledge.dispatchRpc(READ_REQUESTS[0]!, fakeCtx),
+          SESSION_ON
+        )
+        expect(firstRead).toEqual({
+          sources: ['ok-source'],
+          sessionReadOnly: true,
+          callerSession: SESSION_ON,
+          roomSession: undefined
+        })
+        expect(rooms.size).toBe(1)
+        expect(createdAccesses[0]?.session).toBeUndefined()
+
+        // Spoofed/missing-caller call from empty rooms stays denied without creating a room.
+        rooms.clear()
+        const rawUnauthedCtx = { runtime, caller: { kind: 'local-cli' } }
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test omits orchestrationCaller to verify denial on active RPC claim.
+        const unauthedCtx = rawUnauthedCtx as unknown as NonNullable<
+          Parameters<typeof workspaceAccess>[3]
+        >
+        await expect(
+          runWithActiveRpcCaller(
+            { kind: 'local-cli' },
+            () => chatKnowledge.dispatchRpc(READ_REQUESTS[0]!, unauthedCtx),
+            SESSION_ON
+          )
+        ).rejects.toThrow('denied')
+        expect(rooms.size).toBe(0)
+
+        // OFF chat toggled via loupist:chatKnowledge from empty rooms throws disabled error without creating a room.
+        const offEnvelope = new OrchestrationRequestEvidence(sealedOff.env).envelopeFor(
+          'investment.knowledge',
+          { remote: false, mutation: false, requestId: undefined }
+        )
+        const resolvedOff = await resolveOrchestrationSessionCaller(
+          runtime,
+          { id: 'req-off', authToken: 'local', method: 'investment.knowledge', ...offEnvelope },
+          undefined,
+          undefined
+        )
+        const toggleHandler = registeredIpcHandlers.get('loupist:chatKnowledge')
+        expect(toggleHandler).toBeDefined()
+        await toggleHandler!(
+          {},
+          {
+            selector: 'id:ws-1',
+            action: 'setSessionOverride',
+            sessionId: SESSION_OFF,
+            enabled: false
+          }
+        )
+        const rawOffCtx = {
+          runtime,
+          caller: { kind: 'local-cli' },
+          orchestrationCaller: resolvedOff.caller
+        }
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test passes resolved OFF session caller to dispatchRpc.
+        const offCtx = rawOffCtx as unknown as NonNullable<Parameters<typeof workspaceAccess>[3]>
+        await expect(
+          runWithActiveRpcCaller(
+            { kind: 'local-cli' },
+            () => chatKnowledge.dispatchRpc(READ_REQUESTS[0]!, offCtx),
+            SESSION_OFF
+          )
+        ).rejects.toThrow(CHAT_KNOWLEDGE_DISABLED_ERROR)
+        expect(rooms.size).toBe(0)
+      } finally {
+        chatKnowledge.dispose()
+        roomLifetime.abort()
+        roomDb.close()
+      }
+
       revokeSessionCallerToken(SESSION_ON, SPAWN_TOKEN)
       expect(accessBeforeRevoke.current()).toBe(false)
       expect(accessBeforeRevoke.sessionAuthenticated()).toBe(false)

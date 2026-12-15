@@ -14,7 +14,12 @@ import {
 import { decideKnowledgeRpcAccess } from './context/knowledge-access-policy'
 import { chatKnowledgeControl, notify } from './desktop-controls'
 import type { StorageClient } from './storage/client'
-import { desktopReader, workspaceAccess, type Access } from './workspace-access'
+import {
+  desktopReader,
+  workspaceAccess,
+  workspaceRoomAccess,
+  type Access
+} from './workspace-access'
 
 export type ChatKnowledgeRoom = {
   current: () => boolean
@@ -117,7 +122,7 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
     hasKnowledgeContent: async (workspaceId) => {
       try {
         const liveSignal = signal()
-        const a = await workspaceAccess(state, `id:${workspaceId}`, () => checkAccess())
+        const a = await workspaceRoomAccess(state, `id:${workspaceId}`, () => checkAccess())
         return await hasKnowledgeSources(a, liveSignal)
       } catch {
         return false
@@ -185,7 +190,8 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
       throw new Error(decision.error)
     }
     if (!target) {
-      const roomAccess = await workspaceAccess(state, req.selector, () => checkAccess())
+      const roomAccess = await workspaceRoomAccess(state, req.selector, () => checkAccess())
+      requireThat(roomAccess.scope === a.scope, 'denied')
       target = rooms.get(roomAccess.scope)
       if (target && !target.current()) {
         target.close()

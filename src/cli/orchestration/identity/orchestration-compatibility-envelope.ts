@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { hasStructuredSessionMarker } from '../../../shared/agent-launch/environment/structured-session-marker'
 import {
   ORCA_AGENT_SESSION_CALLER_TOKEN_ENV,
+  ORCA_AGENT_SESSION_SPAWN_TOKEN_ENV,
   readInjectedAgentSessionCallerToken,
   readInjectedAgentSessionId
 } from '../../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
@@ -76,10 +77,15 @@ function readRawOrSentinelCallerToken(
   return raw ? OVERSIZED_CALLER_TOKEN_SENTINEL : undefined
 }
 
+function hasSpawnTokenSignal(env: Readonly<Record<string, string | undefined>>): boolean {
+  return (env[ORCA_AGENT_SESSION_SPAWN_TOKEN_ENV] ?? '').trim().length > 0
+}
+
 /** True when any chat caller env var or marker is present (including partial/malformed sets). */
 export function hasAnyChatCallerSignal(env: Readonly<Record<string, string | undefined>>): boolean {
   return Boolean(
     hasStructuredSessionMarker(env) ||
+    hasSpawnTokenSignal(env) ||
     readInjectedAgentSessionId(env) ||
     readRawOrSentinelCallerToken(env)
   )
@@ -112,7 +118,7 @@ export class OrchestrationRequestEvidence {
     this.chatCaller = createChatCallerEvidence(env)
     const rawAgentSessionId = readInjectedAgentSessionId(env)
     const rawCallerToken = readRawOrSentinelCallerToken(env)
-    const structuredSession = hasStructuredSessionMarker(env)
+    const structuredSession = hasStructuredSessionMarker(env) || hasSpawnTokenSignal(env)
     const host = this.orchestration.orchestrationCompatibilityEvidence?.host
     this.investmentSessionEvidence =
       rawAgentSessionId || rawCallerToken || structuredSession

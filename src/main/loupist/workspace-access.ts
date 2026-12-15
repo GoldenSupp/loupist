@@ -15,11 +15,11 @@ import { hasActiveSessionCallerCredential } from '../runtime/agent-session/envir
 import { agentSessionOwnerObservationIsLive } from '../../shared/agent-session/lifecycle/leases/agent-session-lease-adjudication'
 
 export type Access = Awaited<ReturnType<typeof workspaceAccess>>
-export async function workspaceAccess(
+
+async function resolveWorkspaceBinding(
   state: typeof mainProcessState,
   selector: string,
-  attached: () => boolean,
-  ctx?: RpcContext
+  attached: () => boolean
 ) {
   const { store, activeOrcaProfile: active } = state
   const { runtime } = state.core
@@ -34,11 +34,58 @@ export async function workspaceAccess(
   requireThat(installation, 'denied')
   const project = watchlistScope(installation, profile, 'project', owner)
   const scope = key('workspace', project, workspace, instance, binding.directory)
+  return {
+    runtime,
+    binding,
+    directory,
+    profile,
+    scope,
+    project,
+    projectName: 'displayName' in owner ? owner.displayName : binding.directory,
+    projectId: owner.id.startsWith('[') ? key('workspace.project', project) : owner.id,
+    owner,
+    workspace,
+    instance,
+    installation,
+    cwd: binding.directory
+  }
+}
+
+/** Internal desktop/room ownership handle without RPC session attribution or caller validation. */
+export async function workspaceRoomAccess(
+  state: typeof mainProcessState,
+  selector: string,
+  attached: () => boolean
+): Promise<Access> {
+  const {
+    runtime: _runtime,
+    binding,
+    ...base
+  } = await resolveWorkspaceBinding(state, selector, attached)
+  const current = () => Boolean(attached() && binding.current())
+  requireThat(current(), 'denied')
+  return {
+    ...base,
+    current,
+    sessionAuthenticated: () => false,
+    session: undefined
+  }
+}
+
+export async function workspaceAccess(
+  state: typeof mainProcessState,
+  selector: string,
+  attached: () => boolean,
+  ctx?: RpcContext
+) {
+  const { runtime, binding, ...base } = await resolveWorkspaceBinding(state, selector, attached)
+  const { workspace } = base
   const caller = ctx?.orchestrationCaller
   const hasSessionClaim = Boolean(
-    getActiveRpcAgentSessionId() ||
-    ctx?.orchestrationCompatibilityEvidence?.structuredSession ||
-    ctx?.orchestrationCompatibilityEvidence?.sessionCallerToken
+    ctx &&
+    (getActiveRpcAgentSessionId() ||
+      ctx.orchestrationCompatibilityEvidence?.structuredSession ||
+      ctx.orchestrationCompatibilityEvidence?.sessionCallerToken)
   )
   requireThat(
     !ctx ||
@@ -88,17 +135,7 @@ export async function workspaceAccess(
   requireThat(current(), 'denied')
   const sessionAuthenticated = () => Boolean(session && current() && verifiedLaunch)
   return {
-    directory,
-    profile,
-    scope,
-    project,
-    projectName: 'displayName' in owner ? owner.displayName : binding.directory,
-    projectId: owner.id.startsWith('[') ? key('workspace.project', project) : owner.id,
-    owner,
-    workspace,
-    instance,
-    installation,
-    cwd: binding.directory,
+    ...base,
     current,
     sessionAuthenticated,
     session

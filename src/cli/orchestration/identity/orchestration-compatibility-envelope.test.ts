@@ -81,6 +81,18 @@ describe('the session a connector call names', () => {
       }).orchestrationCompatibilityEvidence
     ).toEqual({ sessionCallerToken: 'orphan-secret' })
 
+    // Orphan spawn token without full identity signals structuredSession without forwarding the spawn token.
+    const spawnOnly = new OrchestrationRequestEvidence({
+      ORCA_AGENT_SESSION_SPAWN_TOKEN: 'spawn-off-only'
+    })
+    const spawnEnvelope = spawnOnly.envelopeFor('investment.knowledge', {
+      remote: false,
+      mutation: false,
+      requestId: undefined
+    })
+    expect(spawnEnvelope.orchestrationCompatibilityEvidence).toEqual({ structuredSession: true })
+    expect(JSON.stringify(spawnEnvelope)).not.toContain('spawn-off-only')
+
     // Host-stamped (WSL) env must preserve agentSessionId, token and host so the main process refuses host boundary rather than downgrading.
     const wslChat = new OrchestrationRequestEvidence({
       ORCA_AGENT_SESSION_ID: CHAT,
@@ -117,6 +129,12 @@ describe('the session a connector call names', () => {
     const call = vi.spyOn(client, 'call')
     for (const badEnv of [
       { ORCA_STRUCTURED_SESSION: '1', ORCA_AGENT_SESSION_ID: '' },
+      {
+        ORCA_AGENT_SESSION_SPAWN_TOKEN: 'spawn-off-only',
+        ORCA_AGENT_SESSION_ID: '',
+        ORCA_AGENT_SESSION_CALLER_TOKEN: '',
+        ORCA_STRUCTURED_SESSION: ''
+      },
       {
         ORCA_AGENT_SESSION_CALLER_TOKEN: 'orphan-token',
         ORCA_AGENT_SESSION_ID: '',
