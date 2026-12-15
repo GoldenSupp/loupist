@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { hasStructuredSessionMarker } from '../../../shared/agent-launch/environment/structured-session-marker'
 import {
+  ORCA_AGENT_SESSION_CALLER_TOKEN_ENV,
   readInjectedAgentSessionCallerToken,
   readInjectedAgentSessionId
 } from '../../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
@@ -62,13 +63,43 @@ function namesChatCaller(method: string): boolean {
   return SESSION_EVIDENCE_METHODS.has(method) || method.startsWith('browser.')
 }
 
+const OVERSIZED_CALLER_TOKEN_SENTINEL = '__oversized_session_caller_token__'
+
+function readRawOrSentinelCallerToken(
+  env: Readonly<Record<string, string | undefined>>
+): string | undefined {
+  const valid = readInjectedAgentSessionCallerToken(env)
+  if (valid) {
+    return valid
+  }
+  const raw = env[ORCA_AGENT_SESSION_CALLER_TOKEN_ENV]?.trim()
+  return raw ? OVERSIZED_CALLER_TOKEN_SENTINEL : undefined
+}
+
+/** True when any chat caller env var or marker is present (including partial/malformed sets). */
+export function hasAnyChatCallerSignal(env: Readonly<Record<string, string | undefined>>): boolean {
+  return Boolean(
+    hasStructuredSessionMarker(env) ||
+    readInjectedAgentSessionId(env) ||
+    readRawOrSentinelCallerToken(env)
+  )
+}
+
+/** True only when same-host chat identity carries both a session ID and valid launch credential. */
+export function hasCompleteSameHostChatCallerEnv(
+  env: Readonly<Record<string, string | undefined>>
+): boolean {
+  const evidence = createChatCallerEvidence(env)
+  return Boolean(evidence?.agentSessionId && evidence.sessionCallerToken)
+}
+
 /** The caller evidence one request carries, read from this process's environment once. */
 export class OrchestrationRequestEvidence {
   private readonly orchestration: RuntimeOrchestrationEnvelope
   // A chat's session id means nothing on another server, so reads there go like a shell's.
   private readonly remoteRead: RuntimeOrchestrationEnvelope
   private readonly chatCaller: RuntimeOrchestrationEnvelope['orchestrationCompatibilityEvidence']
-  private readonly structuredSession: boolean
+  private readonly investmentSessionEvidence: RuntimeOrchestrationEnvelope['orchestrationCompatibilityEvidence']
 
   constructor(env: NodeJS.ProcessEnv) {
     this.orchestration = createOrchestrationCompatibilityEnvelope(env)
@@ -79,7 +110,19 @@ export class OrchestrationRequestEvidence {
       orchestrationCompatibilityEvidence: Object.keys(shell).length > 0 ? shell : undefined
     }
     this.chatCaller = createChatCallerEvidence(env)
-    this.structuredSession = hasStructuredSessionMarker(env)
+    const rawAgentSessionId = readInjectedAgentSessionId(env)
+    const rawCallerToken = readRawOrSentinelCallerToken(env)
+    const structuredSession = hasStructuredSessionMarker(env)
+    const host = this.orchestration.orchestrationCompatibilityEvidence?.host
+    this.investmentSessionEvidence =
+      rawAgentSessionId || rawCallerToken || structuredSession
+        ? {
+            ...(rawAgentSessionId ? { agentSessionId: rawAgentSessionId } : {}),
+            ...(rawCallerToken ? { sessionCallerToken: rawCallerToken } : {}),
+            ...(structuredSession ? { structuredSession: true as const } : {}),
+            ...(host ? { host } : {})
+          }
+        : undefined
   }
 
   envelopeFor(
@@ -90,24 +133,9 @@ export class OrchestrationRequestEvidence {
       if (request.remote) {
         return {}
       }
-      if (this.chatCaller) {
-        return {
-          orchestrationCompatibilityEvidence: {
-            ...this.chatCaller,
-            ...(this.structuredSession ? { structuredSession: true as const } : {})
-          }
-        }
-      }
-      if (this.structuredSession) {
-        const host = this.orchestration.orchestrationCompatibilityEvidence?.host
-        return {
-          orchestrationCompatibilityEvidence: {
-            structuredSession: true as const,
-            ...(host ? { host } : {})
-          }
-        }
-      }
-      return {}
+      return this.investmentSessionEvidence
+        ? { orchestrationCompatibilityEvidence: this.investmentSessionEvidence }
+        : {}
     }
     if (method.startsWith('orchestration.')) {
       const base = request.remote && !request.mutation ? this.remoteRead : this.orchestration

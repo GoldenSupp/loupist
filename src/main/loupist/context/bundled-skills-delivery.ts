@@ -12,12 +12,12 @@ import {
   type BundledSkillSource
 } from '../../skills/bundled-skill-install/bundled-skill-sources'
 import {
-  assertNoLinkedEntries,
-  ensureVerifiedDir,
+  assertNoLinkedEntriesAnchored,
+  ensureAnchoredDir,
   ensureVerifiedRoot,
-  pruneUnexpectedFolders,
-  readVerifiedFile,
-  writeVerifiedFile
+  pruneAnchoredFolders,
+  readAnchoredFile,
+  writeAnchoredFile
 } from './safe-bundle-fs'
 
 export const LOUPIST_BASE_SKILL_NAMES = [
@@ -82,18 +82,29 @@ async function materializeSkillsRoot(
   variant: string,
   entries: readonly BundledSkillSource[],
   digest: string
-): Promise<void> {
+): Promise<string> {
   const rootReal = await ensureVerifiedRoot(stateDir)
-  const bundleBaseReal = await ensureVerifiedDir(rootReal, 'loupist-bundled-skills')
-  const pluginReal = await ensureVerifiedDir(bundleBaseReal, variant)
-  await assertNoLinkedEntries(pluginReal)
+  const pluginAnchor = await ensureAnchoredDir(rootReal, ['loupist-bundled-skills', variant])
+  await assertNoLinkedEntriesAnchored(pluginAnchor)
 
-  const claudePluginReal = await ensureVerifiedDir(pluginReal, '.claude-plugin')
-  const skillsRootReal = await ensureVerifiedDir(pluginReal, 'skills')
-  const claudeReal = await ensureVerifiedDir(pluginReal, '.claude')
-  const claudeSkillsReal = await ensureVerifiedDir(claudeReal, 'skills')
+  const claudePluginAnchor = await ensureAnchoredDir(rootReal, [
+    'loupist-bundled-skills',
+    variant,
+    '.claude-plugin'
+  ])
+  const skillsRootAnchor = await ensureAnchoredDir(rootReal, [
+    'loupist-bundled-skills',
+    variant,
+    'skills'
+  ])
+  const claudeSkillsAnchor = await ensureAnchoredDir(rootReal, [
+    'loupist-bundled-skills',
+    variant,
+    '.claude',
+    'skills'
+  ])
 
-  const rawManifest = await readVerifiedFile(pluginReal, '.manifest.json')
+  const rawManifest = await readAnchoredFile(pluginAnchor, '.manifest.json')
   const currentDigest = (() => {
     if (!rawManifest) {
       return null
@@ -111,23 +122,35 @@ async function materializeSkillsRoot(
     }
   })()
   if (currentDigest === digest) {
-    const pluginText = await readVerifiedFile(claudePluginReal, 'plugin.json')
+    const pluginText = await readAnchoredFile(claudePluginAnchor, 'plugin.json')
     if (pluginText === PLUGIN_MANIFEST) {
-      return
+      return pluginAnchor.path
     }
   }
 
   const expectedNames = new Set(entries.map((entry) => entry.name))
-  await writeVerifiedFile(claudePluginReal, 'plugin.json', PLUGIN_MANIFEST)
-  await pruneUnexpectedFolders(skillsRootReal, expectedNames)
-  await pruneUnexpectedFolders(claudeSkillsReal, expectedNames)
+  await writeAnchoredFile(claudePluginAnchor, 'plugin.json', PLUGIN_MANIFEST)
+  await pruneAnchoredFolders(skillsRootAnchor, expectedNames)
+  await pruneAnchoredFolders(claudeSkillsAnchor, expectedNames)
   for (const entry of entries) {
-    const skillDirReal = await ensureVerifiedDir(skillsRootReal, entry.name)
-    await writeVerifiedFile(skillDirReal, 'SKILL.md', entry.text)
-    const claudeSkillDirReal = await ensureVerifiedDir(claudeSkillsReal, entry.name)
-    await writeVerifiedFile(claudeSkillDirReal, 'SKILL.md', entry.text)
+    const skillDirAnchor = await ensureAnchoredDir(rootReal, [
+      'loupist-bundled-skills',
+      variant,
+      'skills',
+      entry.name
+    ])
+    await writeAnchoredFile(skillDirAnchor, 'SKILL.md', entry.text)
+    const claudeSkillDirAnchor = await ensureAnchoredDir(rootReal, [
+      'loupist-bundled-skills',
+      variant,
+      '.claude',
+      'skills',
+      entry.name
+    ])
+    await writeAnchoredFile(claudeSkillDirAnchor, 'SKILL.md', entry.text)
   }
-  await writeVerifiedFile(pluginReal, '.manifest.json', JSON.stringify({ digest }))
+  await writeAnchoredFile(pluginAnchor, '.manifest.json', JSON.stringify({ digest }))
+  return pluginAnchor.path
 }
 
 function buildLinkedProjectSkills(
@@ -169,16 +192,16 @@ export async function prepareBundledLoupistSkills(options: {
   if (entries.length === 0) {
     return null
   }
-  const pluginDir = join(stateDir, 'loupist-bundled-skills', variant)
+  const pluginDirKey = join(stateDir, 'loupist-bundled-skills', variant)
   const digest = bundleDigest(entries)
-  const key = `${pluginDir}:${digest}`
+  const key = `${pluginDirKey}:${digest}`
   const existing = inFlight.get(key)
   if (existing) {
     return existing
   }
   const run = async (): Promise<BundledLoupistSkillsBundle | null> => {
     try {
-      await materializeSkillsRoot(stateDir, variant, entries, digest)
+      const pluginDir = await materializeSkillsRoot(stateDir, variant, entries, digest)
       const skillsRoot = join(pluginDir, 'skills')
       const root: NativeChatSkillRoot = { skillsRoot, pluginDir }
       return {
@@ -199,7 +222,7 @@ export async function prepareBundledLoupistSkills(options: {
     } catch (error) {
       options.logger?.warn('loupist bundled skills could not be materialized', {
         scope: 'loupistBundledSkills',
-        pluginDir,
+        pluginDir: pluginDirKey,
         error
       })
       return null

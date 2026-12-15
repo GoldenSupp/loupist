@@ -69,6 +69,39 @@ describe('the session a connector call names', () => {
       }).orchestrationCompatibilityEvidence
     ).toEqual({ structuredSession: true })
 
+    // Orphan launch credential without session ID must not drop sessionCallerToken to `{}`.
+    const tokenOnly = new OrchestrationRequestEvidence({
+      ORCA_AGENT_SESSION_CALLER_TOKEN: 'orphan-secret'
+    })
+    expect(
+      tokenOnly.envelopeFor('investment.knowledge', {
+        remote: false,
+        mutation: false,
+        requestId: undefined
+      }).orchestrationCompatibilityEvidence
+    ).toEqual({ sessionCallerToken: 'orphan-secret' })
+
+    // Host-stamped (WSL) env must preserve agentSessionId, token and host so the main process refuses host boundary rather than downgrading.
+    const wslChat = new OrchestrationRequestEvidence({
+      ORCA_AGENT_SESSION_ID: CHAT,
+      ORCA_AGENT_SESSION_CALLER_TOKEN: 'caller-secret-123',
+      ORCA_ORCHESTRATION_COMPATIBILITY_HOST_KIND: 'wsl',
+      ORCA_ORCHESTRATION_COMPATIBILITY_HOST_ID: 'wsl-host',
+      ORCA_ORCHESTRATION_COMPATIBILITY_HOST_INCARNATION: 'wsl-inc',
+      ORCA_ORCHESTRATION_COMPATIBILITY_ATTACHMENT: 'wsl-att'
+    })
+    expect(
+      wslChat.envelopeFor('investment.knowledge', {
+        remote: false,
+        mutation: false,
+        requestId: undefined
+      }).orchestrationCompatibilityEvidence
+    ).toMatchObject({
+      agentSessionId: CHAT,
+      sessionCallerToken: 'caller-secret-123',
+      host: { kind: 'wsl', hostId: 'wsl-host', distro: 'wsl-inc' }
+    })
+
     // Ordinary external shell emits no session evidence.
     const external = new OrchestrationRequestEvidence({})
     expect(
@@ -79,19 +112,40 @@ describe('the session a connector call names', () => {
       })
     ).toEqual({})
 
-    // workspace CLI handler refuses a structured chat without session identity before calling runtime.
-    vi.stubEnv('ORCA_STRUCTURED_SESSION', '1')
-    vi.stubEnv('ORCA_AGENT_SESSION_ID', '')
+    // workspace CLI handler refuses ANY incomplete/inconsistent chat env before calling runtime.
     const client = new RuntimeClient('/tmp/unused', 5_000, null, null)
     const call = vi.spyOn(client, 'call')
-    await expect(
-      workspaceHandlers['world list']!({
-        client,
-        flags: new Map([['workspace', 'ws-1']]),
-        cwd: '/tmp',
-        json: true
-      })
-    ).rejects.toThrow(/could not be identified/i)
+    for (const badEnv of [
+      { ORCA_STRUCTURED_SESSION: '1', ORCA_AGENT_SESSION_ID: '' },
+      {
+        ORCA_AGENT_SESSION_CALLER_TOKEN: 'orphan-token',
+        ORCA_AGENT_SESSION_ID: '',
+        ORCA_STRUCTURED_SESSION: ''
+      },
+      {
+        ORCA_AGENT_SESSION_ID: CHAT,
+        ORCA_AGENT_SESSION_CALLER_TOKEN: '',
+        ORCA_STRUCTURED_SESSION: ''
+      },
+      {
+        ORCA_AGENT_SESSION_CALLER_TOKEN: 'x'.repeat(5_000),
+        ORCA_AGENT_SESSION_ID: CHAT,
+        ORCA_STRUCTURED_SESSION: ''
+      }
+    ]) {
+      vi.unstubAllEnvs()
+      for (const [k, v] of Object.entries(badEnv)) {
+        vi.stubEnv(k, v)
+      }
+      await expect(
+        workspaceHandlers['world list']!({
+          client,
+          flags: new Map([['workspace', 'ws-1']]),
+          cwd: '/tmp',
+          json: true
+        })
+      ).rejects.toThrow(/could not be identified/i)
+    }
     expect(call).not.toHaveBeenCalled()
   })
 })

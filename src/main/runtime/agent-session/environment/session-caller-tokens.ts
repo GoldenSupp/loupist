@@ -43,6 +43,11 @@ export function verifySessionCallerToken(input: {
   return expected.length === actual.length && timingSafeEqual(expected, actual)
 }
 
+export type VerifiedSessionLaunch = Readonly<{
+  spawnToken: string
+  fence: number
+}>
+
 export function hasSessionCallerEvidence(
   evidence: OrchestrationCompatibilityEvidence | undefined
 ): boolean {
@@ -53,18 +58,41 @@ export function hasSessionCallerEvidence(
   )
 }
 
+export function hasActiveSessionCallerCredential(sessionId: string, spawnToken: string): boolean {
+  return credentials.has(credentialKey(sessionId, spawnToken))
+}
+
+export function requiresVerifiedSessionCallerLaunch(
+  method: string,
+  evidence: OrchestrationCompatibilityEvidence | undefined
+): boolean {
+  return Boolean(evidence?.sessionCallerToken !== undefined || method.startsWith('investment.'))
+}
+
+export function verifyLiveSessionCallerLaunch(
+  sessionId: string,
+  record: AgentSessionRecord,
+  evidence: OrchestrationCompatibilityEvidence | undefined
+): VerifiedSessionLaunch | undefined {
+  if (!agentSessionOwnerObservationIsLive(record.lease)) {
+    return undefined
+  }
+  const spawnToken = record.lease.ownerProcess?.spawnToken
+  const verified = verifySessionCallerToken({
+    sessionId,
+    token:
+      typeof evidence?.sessionCallerToken === 'string' ? evidence.sessionCallerToken : undefined,
+    activeSpawnToken: spawnToken
+  })
+  return verified && spawnToken
+    ? Object.freeze({ spawnToken, fence: record.lease.runtimeFence })
+    : undefined
+}
+
 export function isLiveSessionCallerVerified(
   sessionId: string,
   record: AgentSessionRecord,
   evidence: OrchestrationCompatibilityEvidence | undefined
 ): boolean {
-  return (
-    agentSessionOwnerObservationIsLive(record.lease) &&
-    verifySessionCallerToken({
-      sessionId,
-      token:
-        typeof evidence?.sessionCallerToken === 'string' ? evidence.sessionCallerToken : undefined,
-      activeSpawnToken: record.lease.ownerProcess?.spawnToken
-    })
-  )
+  return verifyLiveSessionCallerLaunch(sessionId, record, evidence) !== undefined
 }

@@ -11,6 +11,7 @@ import type { RpcContext } from '../runtime/rpc/core'
 import { getActiveRpcAgentSessionId } from '../runtime/rpc/callers/active-call'
 import { isRecordedStructuredWorkerSession } from '../runtime/orchestration/terminal-authority/structured-sessions/structured-worker-authority'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { hasActiveSessionCallerCredential } from '../runtime/agent-session/environment/session-caller-tokens'
 import { agentSessionOwnerObservationIsLive } from '../../shared/agent-session/lifecycle/leases/agent-session-lease-adjudication'
 
 export type Access = Awaited<ReturnType<typeof workspaceAccess>>
@@ -50,10 +51,13 @@ export async function workspaceAccess(
   )
   requireThat(caller?.kind !== 'peer', 'denied')
   const session = caller?.sessionId
+  const verifiedLaunch = caller?.kind !== 'peer' ? caller?.verifiedLaunch : undefined
+  // Reject incomplete/unauthenticated chat claims before any workspace grant can apply.
+  requireThat(!hasSessionClaim || (session && verifiedLaunch), 'denied')
+  requireThat(!session || verifiedLaunch, 'denied')
   const record = session
     ? getStructuredAgentSessionHost()?.deps.store.getConversation(session)
     : undefined
-  const initialSpawnToken = record?.ownerObservation.ownerProcess?.spawnToken ?? null
   const current = () => {
     if (!attached() || !binding.current() || ctx?.signal?.aborted) {
       return false
@@ -66,9 +70,14 @@ export async function workspaceAccess(
     return !!(
       db &&
       record &&
+      verifiedLaunch &&
       row &&
       row.createdAt === record.createdAt &&
       row.currentFence === record.currentFence &&
+      row.currentFence === verifiedLaunch.fence &&
+      agentSessionOwnerObservationIsLive(row.ownerObservation) &&
+      row.ownerObservation.ownerProcess?.spawnToken === verifiedLaunch.spawnToken &&
+      hasActiveSessionCallerCredential(session, verifiedLaunch.spawnToken) &&
       caller?.workspaceId === workspace &&
       row.location.workspaceId === workspace &&
       runtime.chatTabPersonOf(session) === 'owner' &&
@@ -77,23 +86,7 @@ export async function workspaceAccess(
     )
   }
   requireThat(current(), 'denied')
-  const sessionAuthenticated = () => {
-    if (
-      !session ||
-      !current() ||
-      caller?.kind === 'peer' ||
-      caller?.launchCredentialVerified !== true ||
-      !initialSpawnToken
-    ) {
-      return false
-    }
-    const row = getStructuredAgentSessionHost()?.deps.store.getConversation(session)
-    return !!(
-      row &&
-      agentSessionOwnerObservationIsLive(row.ownerObservation) &&
-      row.ownerObservation.ownerProcess?.spawnToken === initialSpawnToken
-    )
-  }
+  const sessionAuthenticated = () => Boolean(session && current() && verifiedLaunch)
   return {
     directory,
     profile,

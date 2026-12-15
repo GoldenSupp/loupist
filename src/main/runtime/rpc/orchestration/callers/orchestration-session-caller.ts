@@ -7,7 +7,8 @@ import {
 } from '../../../../../shared/agent-session/lifecycle/leases/agent-session-lease-adjudication'
 import {
   hasSessionCallerEvidence,
-  isLiveSessionCallerVerified
+  requiresVerifiedSessionCallerLaunch,
+  verifyLiveSessionCallerLaunch
 } from '../../../agent-session/environment/session-caller-tokens'
 import type { AgentSessionRecord } from '../../../../../shared/agent-session/lifecycle/agent-session-record'
 import { ORCA_AGENT_SESSION_ID_ENV } from '../../../../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
@@ -143,13 +144,20 @@ export async function resolveOrchestrationSessionCaller(
     )
   }
   const { sessionId, record } = await readActingSessionRecord(runtime, claimed, request.method)
-  const launchCredentialVerified = isLiveSessionCallerVerified(sessionId, record, evidence)
+  const verifiedLaunch = verifyLiveSessionCallerLaunch(sessionId, record, evidence)
+  if (!verifiedLaunch && requiresVerifiedSessionCallerLaunch(request.method, evidence)) {
+    throw new OrchestrationError(
+      CODES.unknown,
+      'This chat session launch credential could not be verified on this host. No effects were applied.',
+      NO_EFFECTS
+    )
+  }
   const db = runtime.getOrchestrationDb()
   const caller: OrchestrationSessionCaller = Object.freeze({
     ...resolveOrcaSessionParty(sessionId, db),
     sessionId,
     workspaceId: record.location.workspaceId,
-    ...(launchCredentialVerified ? { launchCredentialVerified: true as const } : {})
+    ...(verifiedLaunch ? { verifiedLaunch } : {})
   })
   return {
     request: {

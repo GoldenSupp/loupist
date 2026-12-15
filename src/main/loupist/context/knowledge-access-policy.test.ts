@@ -7,12 +7,15 @@ import {
   AGENT_SESSION_RECORD_SCHEMA_VERSION,
   type AgentSessionRecord
 } from '../../../shared/agent-session/lifecycle/agent-session-record'
+import { hasAppEnvironment, setAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { agentSessionConversationView } from '../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
+import type { FolderWorkspace } from '../../../shared/folder-workspaces/folder-workspace-types'
 import { KnowledgeParams, type KnowledgeRequest } from '../../../shared/rpc-contract/loupist-params'
 import { setStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { sealStructuredSessionChild } from '../../runtime/agent-session/environment/structured-session-child-env'
 import { revokeSessionCallerToken } from '../../runtime/agent-session/environment/session-caller-tokens'
+import { publishHostDescriptor } from '../../runtime/hosts/platform-probe/host-descriptor'
 import { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { OrchestrationDb } from '../../runtime/orchestration/db/orchestration-db'
 import {
@@ -23,6 +26,7 @@ import { knowledgeHub } from '../knowledge/hub'
 import { mount } from '../knowledge/markdown'
 import { connect } from '../storage/database'
 import type { StorageClient } from '../storage/client'
+import { workspaceAccess } from '../workspace-access'
 import { createChatKnowledgeStore } from './chat-knowledge-settings'
 import {
   CHAT_KNOWLEDGE_DISABLED_ERROR,
@@ -89,29 +93,32 @@ describe('2-tier chat Knowledge persistence and RPC enforcement', () => {
     const dir = await realpath(await mkdtemp(join(tmpdir(), 'loupist-ck-')))
     tempDirs.push(dir)
     const db1 = await connect(dir)
+    const s1 = 'session-test-01'
+    const s2 = 'session-test-02'
+    const s3 = 'session-test-03'
     try {
       const store1 = createChatKnowledgeStore(sqliteStorageAdapter(db1))
-      expect(await store1.getState('ws-1', 's1')).toEqual({
+      expect(await store1.getState('ws-1', s1)).toEqual({
         workspaceDefault: true,
         sessionOverride: null,
         effective: true
       })
 
       // Session override OFF overrides workspace default ON, while sibling stays ON.
-      await store1.setSessionOverride('ws-1', 's1', false)
-      expect(await store1.isEnabled('ws-1', 's1')).toBe(false)
-      expect(await store1.isEnabled('ws-1', 's2')).toBe(true)
+      await store1.setSessionOverride('ws-1', s1, false)
+      expect(await store1.isEnabled('ws-1', s1)).toBe(false)
+      expect(await store1.isEnabled('ws-1', s2)).toBe(true)
 
       // Workspace default OFF makes un-overridden s2 false, while explicit override ON wins for s3.
-      await store1.setSessionOverride('ws-1', 's3', true)
-      await store1.setWorkspaceDefault('ws-1', false, 's3')
-      expect(await store1.isEnabled('ws-1', 's1')).toBe(false)
-      expect(await store1.isEnabled('ws-1', 's2')).toBe(false)
-      expect(await store1.isEnabled('ws-1', 's3')).toBe(true)
+      await store1.setSessionOverride('ws-1', s3, true)
+      await store1.setWorkspaceDefault('ws-1', false, s3)
+      expect(await store1.isEnabled('ws-1', s1)).toBe(false)
+      expect(await store1.isEnabled('ws-1', s2)).toBe(false)
+      expect(await store1.isEnabled('ws-1', s3)).toBe(true)
 
       // Clearing s3 override falls back to workspace default (false).
-      await store1.setSessionOverride('ws-1', 's3', null)
-      expect(await store1.isEnabled('ws-1', 's3')).toBe(false)
+      await store1.setSessionOverride('ws-1', s3, null)
+      expect(await store1.isEnabled('ws-1', s3)).toBe(false)
     } finally {
       db1.close()
     }
@@ -120,12 +127,12 @@ describe('2-tier chat Knowledge persistence and RPC enforcement', () => {
     const db2 = await connect(dir)
     try {
       const store2 = createChatKnowledgeStore(sqliteStorageAdapter(db2))
-      expect(await store2.getState('ws-1', 's1')).toEqual({
+      expect(await store2.getState('ws-1', s1)).toEqual({
         workspaceDefault: false,
         sessionOverride: false,
         effective: false
       })
-      expect(await store2.getState('ws-1', 's3')).toEqual({
+      expect(await store2.getState('ws-1', s3)).toEqual({
         workspaceDefault: false,
         sessionOverride: null,
         effective: false
@@ -164,17 +171,19 @@ describe('2-tier chat Knowledge persistence and RPC enforcement', () => {
         })
       ).toEqual({ allowed: true, mode: 'session-read-only' })
 
-      // Unauthenticated/sleeping/spoofed session without valid host launch credential cannot bypass grant.
-      expect(
-        decideKnowledgeRpcAccess({
-          isDesktop: false,
-          hasWorkspaceGrant: false,
-          sessionId: 'sess-sleeping',
-          sessionAuthenticated: false,
-          sessionKnowledgeEnabled: true,
-          request
-        })
-      ).toEqual({ allowed: false, error: 'approval_required' })
+      // Unauthenticated/sleeping/spoofed session without valid launch credential is rejected before grants.
+      for (const hasGrant of [false, true]) {
+        expect(
+          decideKnowledgeRpcAccess({
+            isDesktop: false,
+            hasWorkspaceGrant: hasGrant,
+            sessionId: 'sess-sleeping',
+            sessionAuthenticated: false,
+            sessionKnowledgeEnabled: true,
+            request
+          })
+        ).toEqual({ allowed: false, error: 'denied' })
+      }
 
       // External non-session CLI strictly requires workspace grant.
       expect(
@@ -238,12 +247,18 @@ describe('2-tier chat Knowledge persistence and RPC enforcement', () => {
     }
   })
 
-  it('binds grant-free access to host-issued launch credentials end-to-end and rejects spoofed/missing session claims', async () => {
+  it('binds grant-free access to host-issued launch credentials and fails closed on turnover or mismatch', async () => {
     const SESSION_ON = '11111111-1111-4111-8111-111111111111'
+    const SESSION_OFF = '22222222-2222-4222-8222-222222222222'
     const SPAWN_TOKEN = 'spawn-live-1'
-    const record: AgentSessionRecord = {
+    const SPAWN_OFF = 'spawn-off-1'
+    const makeLiveRecord = (
+      sessionId: string,
+      spawnToken: string,
+      runtimeFence: number
+    ): AgentSessionRecord => ({
       schemaVersion: AGENT_SESSION_RECORD_SCHEMA_VERSION,
-      sessionId: SESSION_ON,
+      sessionId,
       location: {
         executionHostId: LOCAL_EXECUTION_HOST_ID,
         wslDistro: null,
@@ -254,16 +269,16 @@ describe('2-tier chat Knowledge persistence and RPC enforcement', () => {
       providerHandleChain: [],
       accountHome: { variable: 'CLAUDE_CONFIG_DIR', path: '/tmp/home' },
       lease: {
-        sessionId: SESSION_ON,
+        sessionId,
         runtimeKind: 'native',
-        runtimeFence: 1,
+        runtimeFence,
         handoffStage: null,
         provenHandleLinkId: null,
         ownerProcess: {
           hostId: LOCAL_EXECUTION_HOST_ID,
           pid: 4242,
           processStartTimeMs: 1_000,
-          spawnToken: SPAWN_TOKEN
+          spawnToken
         },
         reservedSpawnToken: null,
         leaseDeadlineAt: 0,
@@ -276,24 +291,72 @@ describe('2-tier chat Knowledge persistence and RPC enforcement', () => {
       },
       createdAt: 1,
       updatedAt: 1
-    }
+    })
+    let liveOnRecord = makeLiveRecord(SESSION_ON, SPAWN_TOKEN, 1)
+    const offRecord = makeLiveRecord(SESSION_OFF, SPAWN_OFF, 1)
     const db = new OrchestrationDb(':memory:')
     const runtime = new OrcaRuntimeService()
     runtime.setOrchestrationDb(db)
     vi.spyOn(runtime, 'ensureStructuredAgentSessionHost').mockResolvedValue()
-    const view = agentSessionConversationView(record)
+    const folderWorkspace: FolderWorkspace = {
+      id: 'folder-1',
+      projectGroupId: 'group-1',
+      name: 'ws-folder',
+      folderPath: '/tmp/ws',
+      connectionId: null,
+      executionHostId: LOCAL_EXECUTION_HOST_ID,
+      linkedTask: null,
+      comment: '',
+      isArchived: false,
+      isUnread: false,
+      isPinned: false,
+      sortOrder: 0,
+      lastActivityAt: 1,
+      createdAt: 1,
+      updatedAt: 1
+    }
+    vi.spyOn(runtime, 'resolveTerminalWorkspaceLaunchScope').mockResolvedValue({
+      id: 'ws-1',
+      path: '/tmp/ws',
+      connectionId: null,
+      repo: null,
+      folderWorkspace
+    })
+    vi.spyOn(runtime, 'chatTabPersonOf').mockReturnValue('owner')
+    vi.spyOn(runtime, 'teammateChatTabSessionIds').mockReturnValue(new Set())
+    publishHostDescriptor(runtime.getRuntimeId(), { installationId: 'install-test-1' })
+    if (!hasAppEnvironment()) {
+      setAppEnvironment({
+        getPath: () => '/tmp/loupist-test-userdata',
+        getAppPath: () => '/tmp',
+        getVersion: () => '0.0.0',
+        isPackaged: () => false,
+        onWillQuit: () => {},
+        exit: () => {},
+        getAppMetrics: () => []
+      })
+    }
+    const getRecord = (id: string) =>
+      id === SESSION_ON ? liveOnRecord : id === SESSION_OFF ? offRecord : null
     setStructuredAgentSessionHost(
-      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test installs a partial session host exposing only store lookup methods used by resolveOrchestrationSessionCaller.
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test installs a partial session host exposing only store lookup methods used by resolveOrchestrationSessionCaller and workspaceAccess.
       {
         deps: {
           store: {
-            getConversation: (id: string) => (id === SESSION_ON ? view : null),
-            listConversations: () => [view],
+            getConversation: (id: string) => {
+              const rec = getRecord(id)
+              return rec ? agentSessionConversationView(rec) : null
+            },
+            listConversations: () => [
+              agentSessionConversationView(liveOnRecord),
+              agentSessionConversationView(offRecord)
+            ],
             requireWritableRecord: (id: string) => {
-              if (id !== SESSION_ON) {
+              const rec = getRecord(id)
+              if (!rec) {
                 throw new Error('missing')
               }
-              return record
+              return rec
             }
           }
         }
@@ -304,6 +367,12 @@ describe('2-tier chat Knowledge persistence and RPC enforcement', () => {
       const sealed = sealStructuredSessionChild({
         sessionId: SESSION_ON,
         spawnToken: SPAWN_TOKEN,
+        env: {},
+        inheritedEnvToDelete: []
+      })
+      const sealedOff = sealStructuredSessionChild({
+        sessionId: SESSION_OFF,
+        spawnToken: SPAWN_OFF,
         env: {},
         inheritedEnvToDelete: []
       })
@@ -332,20 +401,21 @@ describe('2-tier chat Knowledge persistence and RPC enforcement', () => {
       )
       expect(resolvedAuth.caller).toMatchObject({
         sessionId: SESSION_ON,
-        launchCredentialVerified: true
+        verifiedLaunch: { spawnToken: SPAWN_TOKEN, fence: 1 }
       })
       expect(resolvedAuth.request.orchestrationCompatibilityEvidence).toEqual({
         agentSessionId: SESSION_ON
       })
+      const authSessionId =
+        resolvedAuth.caller?.kind !== 'peer' ? resolvedAuth.caller?.sessionId : undefined
+      const hasVerifiedLaunch =
+        resolvedAuth.caller?.kind !== 'peer' && Boolean(resolvedAuth.caller?.verifiedLaunch)
       expect(
         decideKnowledgeRpcAccess({
           isDesktop: false,
           hasWorkspaceGrant: false,
-          sessionId:
-            resolvedAuth.caller?.kind !== 'peer' ? resolvedAuth.caller?.sessionId : undefined,
-          sessionAuthenticated:
-            resolvedAuth.caller?.kind !== 'peer' &&
-            resolvedAuth.caller?.launchCredentialVerified === true,
+          sessionId: authSessionId,
+          sessionAuthenticated: hasVerifiedLaunch,
           sessionKnowledgeEnabled: true,
           request: READ_REQUESTS[0]!
         })
@@ -354,22 +424,28 @@ describe('2-tier chat Knowledge persistence and RPC enforcement', () => {
         decideKnowledgeRpcAccess({
           isDesktop: false,
           hasWorkspaceGrant: true,
-          sessionId:
-            resolvedAuth.caller?.kind !== 'peer' ? resolvedAuth.caller?.sessionId : undefined,
-          sessionAuthenticated:
-            resolvedAuth.caller?.kind !== 'peer' &&
-            resolvedAuth.caller?.launchCredentialVerified === true,
+          sessionId: authSessionId,
+          sessionAuthenticated: hasVerifiedLaunch,
           sessionKnowledgeEnabled: false,
           request: READ_REQUESTS[0]!
         })
       ).toEqual({ allowed: false, error: CHAT_KNOWLEDGE_DISABLED_ERROR })
 
-      // Spoofed local CLI holding ONLY the public ORCA_AGENT_SESSION_ID (no token / wrong token).
+      // Incomplete or mismatched chat credentials reject BEFORE any workspace grant can apply.
       for (const fakeEnv of [
         { ORCA_AGENT_SESSION_ID: SESSION_ON, ORCA_STRUCTURED_SESSION: '1' },
         {
           ORCA_AGENT_SESSION_ID: SESSION_ON,
           ORCA_AGENT_SESSION_CALLER_TOKEN: 'wrong-token',
+          ORCA_STRUCTURED_SESSION: '1'
+        },
+        {
+          ORCA_AGENT_SESSION_ID: SESSION_ON,
+          ORCA_AGENT_SESSION_CALLER_TOKEN: sealedOff.env.ORCA_AGENT_SESSION_CALLER_TOKEN
+        },
+        {
+          ORCA_AGENT_SESSION_ID: SESSION_ON,
+          ORCA_AGENT_SESSION_CALLER_TOKEN: sealedOff.env.ORCA_AGENT_SESSION_CALLER_TOKEN,
           ORCA_STRUCTURED_SESSION: '1'
         }
       ]) {
@@ -377,51 +453,83 @@ describe('2-tier chat Knowledge persistence and RPC enforcement', () => {
           'investment.knowledge',
           { remote: false, mutation: false, requestId: undefined }
         )
-        const resolvedSpoof = await resolveOrchestrationSessionCaller(
-          runtime,
-          { id: 'req-spoof', authToken: 'local', method: 'investment.knowledge', ...spoofEnvelope },
-          undefined,
-          undefined
+        const spoofReq = {
+          id: 'req-spoof',
+          authToken: 'local',
+          method: 'investment.knowledge',
+          ...spoofEnvelope
+        }
+        expect(needsOrchestrationCallerResolution(spoofReq, undefined)).toBe(true)
+        await expect(
+          resolveOrchestrationSessionCaller(runtime, spoofReq, undefined, undefined)
+        ).rejects.toThrow(/launch credential could not be verified/i)
+      }
+
+      // Orphan launch credential or structured marker missing session ID also rejects before grants.
+      for (const missingIdEnv of [
+        { ORCA_STRUCTURED_SESSION: '1' },
+        { ORCA_AGENT_SESSION_CALLER_TOKEN: sealedOff.env.ORCA_AGENT_SESSION_CALLER_TOKEN }
+      ]) {
+        const brokenEnvelope = new OrchestrationRequestEvidence(missingIdEnv).envelopeFor(
+          'investment.knowledge',
+          { remote: false, mutation: false, requestId: undefined }
         )
-        expect(
-          resolvedSpoof.caller?.kind !== 'peer' && resolvedSpoof.caller?.launchCredentialVerified
-        ).toBeUndefined()
-        expect(
-          decideKnowledgeRpcAccess({
-            isDesktop: false,
-            hasWorkspaceGrant: false,
-            sessionId:
-              resolvedSpoof.caller?.kind !== 'peer' ? resolvedSpoof.caller?.sessionId : undefined,
-            sessionAuthenticated:
-              resolvedSpoof.caller?.kind !== 'peer' &&
-              resolvedSpoof.caller?.launchCredentialVerified === true,
-            sessionKnowledgeEnabled: true,
-            request: READ_REQUESTS[0]!
-          })
-        ).toEqual({ allowed: false, error: 'approval_required' })
+        const brokenReq = {
+          id: 'req-broken',
+          authToken: 'local',
+          method: 'investment.knowledge',
+          ...brokenEnvelope
+        }
+        expect(needsOrchestrationCallerResolution(brokenReq, undefined)).toBe(true)
+        await expect(
+          resolveOrchestrationSessionCaller(runtime, brokenReq, undefined, undefined)
+        ).rejects.toThrow(/could not be identified/i)
       }
 
-      // Structured session missing ORCA_AGENT_SESSION_ID cannot downgrade to an external granted caller.
-      const brokenEnvelope = new OrchestrationRequestEvidence({
-        ORCA_STRUCTURED_SESSION: '1'
-      }).envelopeFor('investment.knowledge', {
-        remote: false,
-        mutation: false,
-        requestId: undefined
-      })
-      const brokenReq = {
-        id: 'req-broken',
-        authToken: 'local',
-        method: 'investment.knowledge',
-        ...brokenEnvelope
+      // P1-2: workspaceAccess binds exact (spawnToken, fence) through dispatch and fails closed on turnover.
+      const rawState = {
+        activeOrcaProfile: {
+          profile: { id: 'prof-1', createdAt: 1 },
+          profileDirectory: '/tmp/loupist-prof'
+        },
+        core: { runtime },
+        store: {
+          getFolderWorkspace: (id: string) => (id === 'folder-1' ? folderWorkspace : undefined)
+        }
       }
-      expect(needsOrchestrationCallerResolution(brokenReq, undefined)).toBe(true)
-      await expect(
-        resolveOrchestrationSessionCaller(runtime, brokenReq, undefined, undefined)
-      ).rejects.toThrow(/could not be identified/i)
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test passes minimal mainProcessState subset needed by workspaceAccess and resolveWatchOwner.
+      const fakeState = rawState as unknown as Parameters<typeof workspaceAccess>[0]
+      const rawCtx = {
+        runtime,
+        caller: { kind: 'local-cli' },
+        orchestrationCaller: resolvedAuth.caller
+      }
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test constructs a minimal RpcContext holding the resolved session caller.
+      const fakeCtx = rawCtx as unknown as NonNullable<Parameters<typeof workspaceAccess>[3]>
 
+      const access = await workspaceAccess(fakeState, 'id:ws-1', () => true, fakeCtx)
+      expect(access.current()).toBe(true)
+      expect(access.sessionAuthenticated()).toBe(true)
+
+      // Launch turns over to a new spawn token & fence before/during dispatch -> existing handle fails closed.
+      liveOnRecord = makeLiveRecord(SESSION_ON, 'spawn-live-2', 2)
+      expect(access.current()).toBe(false)
+      expect(access.sessionAuthenticated()).toBe(false)
+      // Stale verified caller cannot re-enter workspaceAccess either.
+      await expect(workspaceAccess(fakeState, 'id:ws-1', () => true, fakeCtx)).rejects.toThrow(
+        'denied'
+      )
+
+      // Restore launch 1 temporarily and revoke credential -> immediate denial even without store rotation.
+      liveOnRecord = makeLiveRecord(SESSION_ON, SPAWN_TOKEN, 1)
+      const accessBeforeRevoke = await workspaceAccess(fakeState, 'id:ws-1', () => true, fakeCtx)
+      expect(accessBeforeRevoke.sessionAuthenticated()).toBe(true)
       revokeSessionCallerToken(SESSION_ON, SPAWN_TOKEN)
+      expect(accessBeforeRevoke.current()).toBe(false)
+      expect(accessBeforeRevoke.sessionAuthenticated()).toBe(false)
+      revokeSessionCallerToken(SESSION_OFF, SPAWN_OFF)
     } finally {
+      publishHostDescriptor(runtime.getRuntimeId(), null)
       db.close()
     }
   })
@@ -505,30 +613,63 @@ describe('2-tier chat Knowledge persistence and RPC enforcement', () => {
     }
   })
 
-  it('preserves explicit OFF overrides beyond 500 entries and fails closed on corrupt stored records', async () => {
+  it('preserves explicit OFF overrides beyond 500 entries and fails closed on corrupt/invalid-UTF-8 stored records', async () => {
     const dir = await realpath(await mkdtemp(join(tmpdir(), 'loupist-ck-off-')))
     tempDirs.push(dir)
     const db = await connect(dir)
     const storage = sqliteStorageAdapter(db)
+    const offOldest = 'session-off-oldest'
+    const anyChat = 'session-any-chat'
     try {
-      const retained = new Set<string>(['off-oldest'])
+      const retained = new Set<string>([offOldest])
       const store = createChatKnowledgeStore(storage, {
         isSessionRetained: (id) => retained.has(id)
       })
-      await store.setSessionOverride('ws-1', 'off-oldest', false)
+      await store.setSessionOverride('ws-1', offOldest, false)
       for (let i = 1; i <= 505; i++) {
-        const id = `on-${i}`
+        const id = `session-on-${i}`
         retained.add(id)
         await store.setSessionOverride('ws-1', id, true)
       }
       store.invalidate('ws-1')
       // Explicit OFF override survives even when workspace has > 500 retained sessions.
-      expect(await store.isEnabled('ws-1', 'off-oldest')).toBe(false)
+      expect(await store.isEnabled('ws-1', offOldest)).toBe(false)
 
-      // Corrupt or malformed stored payloads fail closed (OFF), unlike missing rows (default ON).
+      // P1-5: Invalid UTF-8 byte in a stored OFF session key fails closed rather than restoring ON default.
+      const offSessionKey = '11111111-1111-4111-8111-111111111111'
+      await store.setSessionOverride('ws-utf8', offSessionKey, false)
+      const currentRow = await storage.read(
+        { family: 'chat_knowledge', scope: 'ws-utf8' },
+        () => true
+      )
+      const goodBytes = Buffer.from(currentRow.body!)
+      const offset = goodBytes.indexOf('1111')
+      expect(offset).toBeGreaterThan(-1)
+      const badUtf8 = Buffer.from(goodBytes)
+      badUtf8[offset] = 0xff
+      await storage.write(
+        { family: 'chat_knowledge', scope: 'ws-utf8' },
+        currentRow.version,
+        badUtf8,
+        () => true
+      )
+      const utf8Reloaded = createChatKnowledgeStore(storage)
+      expect(await utf8Reloaded.getState('ws-utf8', offSessionKey)).toEqual({
+        workspaceDefault: false,
+        sessionOverride: null,
+        effective: false
+      })
+
+      // Invalid/malformed session keys and payloads also fail closed (OFF), and invalid writes reject.
+      await expect(store.setSessionOverride('ws-1', 'bad key', false)).rejects.toThrow(
+        'invalid_session_id'
+      )
       for (const badBody of [
         Buffer.from('{not-json', 'utf8'),
         Buffer.from('{"defaultEnabled":"yes"}', 'utf8'),
+        Buffer.from('{"defaultEnabled":true,"sessions":{"bad key":false}}', 'utf8'),
+        Buffer.from('{"defaultEnabled":true,"sessions":{"__proto__":false}}', 'utf8'),
+        Buffer.from('{"defaultEnabled":true,"sessions":{"s1":false}}', 'utf8'),
         Buffer.alloc(0)
       ]) {
         const { version } = await storage.read(
@@ -542,7 +683,7 @@ describe('2-tier chat Knowledge persistence and RPC enforcement', () => {
           () => true
         )
         const freshStore = createChatKnowledgeStore(storage)
-        expect(await freshStore.getState('ws-corrupt', 'any-chat')).toEqual({
+        expect(await freshStore.getState('ws-corrupt', anyChat)).toEqual({
           workspaceDefault: false,
           sessionOverride: null,
           effective: false

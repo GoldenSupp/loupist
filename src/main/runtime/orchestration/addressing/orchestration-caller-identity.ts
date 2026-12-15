@@ -23,8 +23,8 @@ export type OrchestrationSessionCaller = OrchestrationCallerIdentity &
     sessionId: OrcaSessionId
     /** Where the session runs, from its record; `worker-start --worktree current` places here. */
     workspaceId: string
-    /** True when the incoming request carried this host's per-launch credential for the live child. */
-    launchCredentialVerified?: true
+    /** Verified host launch `(spawnToken, fence)` when the request carried this live child's credential. */
+    verifiedLaunch?: Readonly<{ spawnToken: string; fence: number }>
   }>
 
 /** A paired Orca acting as the coordinator of its Run here, as its authenticated frame names it.

@@ -4,8 +4,10 @@ import { once } from 'node:events'
 import { boundedInput, rawInput } from '../../shared/loupist/input'
 import { PortfolioParams, KnowledgeParams } from '../../shared/rpc-contract/loupist-params'
 import { getOptionalStringFlag } from '../arguments/flags'
-import { hasStructuredSessionMarker } from '../../shared/agent-launch/environment/structured-session-marker'
-import { createChatCallerEvidence } from '../orchestration/identity/orchestration-compatibility-envelope'
+import {
+  hasAnyChatCallerSignal,
+  hasCompleteSameHostChatCallerEnv
+} from '../orchestration/identity/orchestration-compatibility-envelope'
 import { resolveCurrentWorktreeSelector } from '../workspace-selection/workspace-selector'
 import { workspaceCommands } from '../specs/loupist'
 import type { CommandHandler } from '../dispatch/dispatch'
@@ -22,8 +24,8 @@ function handler(path: string[]): CommandHandler {
     const [group, action, verb] =
       path[0] === 'world' || path[0] === 'lens' ? ['knowledge', ...path] : path
     if (
-      hasStructuredSessionMarker(process.env) &&
-      (client.isRemote || !createChatCallerEvidence(process.env))
+      hasAnyChatCallerSignal(process.env) &&
+      (client.isRemote || !hasCompleteSameHostChatCallerEnv(process.env))
     ) {
       throw new RuntimeClientError(
         'session_caller_missing',

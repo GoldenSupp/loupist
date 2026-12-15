@@ -139,9 +139,10 @@ export function createWorkspaceRoom(
       a.current() &&
       access.current() &&
       (!ctx ||
-        domain !== 'knowledge' ||
         !a.session ||
-        deps.isChatKnowledgeEnabled(a.workspace, a.session) !== false)
+        (a.sessionAuthenticated() &&
+          (domain !== 'knowledge' ||
+            deps.isChatKnowledgeEnabled(a.workspace, a.session) !== false)))
     requireThat(valid(), 'denied')
     if (!ctx && needsFocus(req)) {
       focused()
@@ -165,7 +166,7 @@ export function createWorkspaceRoom(
             valid,
             live,
             !ctx,
-            ctx && sessionReadOnly ? desktopReader(a, live) : undefined
+            ctx && sessionReadOnly ? desktopReader({ ...a, current: valid }, live) : undefined
           )
     requireThat(valid(), 'denied')
     return result

@@ -1,16 +1,28 @@
 import { z } from 'zod'
+import { isOrcaSessionId } from '../../../shared/agent-session/identity/orca-session-address'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import type { ChatKnowledgeState } from '../../../shared/loupist/bridge'
 import type { StorageClient } from '../storage/client'
 
 const MAX_SESSION_OVERRIDES = 500
 const MAX_WRITE_RETRIES = 3
+const FORBIDDEN_SESSION_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+const utf8Decoder = new TextDecoder('utf-8', { fatal: true })
+
+function isValidSessionOverrideKey(value: string): boolean {
+  return !FORBIDDEN_SESSION_KEYS.has(value) && isOrcaSessionId(value)
+}
 
 const ChatKnowledgeWorkspaceRecordSchema = lazyZodSchema(() =>
-  z.object({
-    defaultEnabled: z.boolean(),
-    sessions: z.record(z.string(), z.boolean())
-  })
+  z
+    .object({
+      defaultEnabled: z.boolean(),
+      sessions: z.record(
+        z.string().refine(isValidSessionOverrideKey, 'invalid_session_id'),
+        z.boolean()
+      )
+    })
+    .strict()
 )
 
 type ChatKnowledgeWorkspaceRecord = z.infer<typeof ChatKnowledgeWorkspaceRecordSchema>
@@ -62,11 +74,29 @@ function decodeRecord(body: Uint8Array | null): ChatKnowledgeWorkspaceRecord {
     return failClosedRecord()
   }
   try {
-    const parsed = ChatKnowledgeWorkspaceRecordSchema.safeParse(
-      JSON.parse(Buffer.from(body).toString('utf8'))
-    )
+    const raw: unknown = JSON.parse(utf8Decoder.decode(body))
+    if (
+      !raw ||
+      typeof raw !== 'object' ||
+      Array.isArray(raw) ||
+      !('sessions' in raw) ||
+      !raw.sessions ||
+      typeof raw.sessions !== 'object' ||
+      Array.isArray(raw.sessions)
+    ) {
+      return failClosedRecord()
+    }
+    for (const key of Object.getOwnPropertyNames(raw.sessions)) {
+      if (!isValidSessionOverrideKey(key)) {
+        return failClosedRecord()
+      }
+    }
+    const parsed = ChatKnowledgeWorkspaceRecordSchema.safeParse(raw)
     return parsed.success
-      ? { defaultEnabled: parsed.data.defaultEnabled, sessions: { ...parsed.data.sessions } }
+      ? {
+          defaultEnabled: parsed.data.defaultEnabled,
+          sessions: Object.fromEntries(Object.entries(parsed.data.sessions))
+        }
       : failClosedRecord()
   } catch {
     return failClosedRecord()
@@ -77,6 +107,13 @@ function projectState(
   record: ChatKnowledgeWorkspaceRecord,
   sessionId?: string
 ): Omit<ChatKnowledgeState, 'hasSources'> {
+  if (sessionId !== undefined && !isValidSessionOverrideKey(sessionId)) {
+    return {
+      workspaceDefault: record.defaultEnabled,
+      sessionOverride: null,
+      effective: false
+    }
+  }
   const sessionOverride =
     sessionId && Object.hasOwn(record.sessions, sessionId) ? record.sessions[sessionId] : null
   return {
@@ -214,6 +251,9 @@ export function createChatKnowledgeStore(
       enabled: boolean | null,
       current: () => boolean = () => true
     ): Promise<Omit<ChatKnowledgeState, 'hasSources'>> {
+      if (!isValidSessionOverrideKey(sessionId)) {
+        return Promise.reject(new Error('invalid_session_id'))
+      }
       return mutate(
         workspaceId,
         (record) => {

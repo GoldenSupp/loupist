@@ -45,10 +45,13 @@ export function decideKnowledgeRpcAccess(input: {
     return { allowed: true, mode: 'desktop' }
   }
   if (input.sessionId) {
+    if (!input.sessionAuthenticated) {
+      return { allowed: false, error: 'denied' }
+    }
     if (!input.sessionKnowledgeEnabled) {
       return { allowed: false, error: CHAT_KNOWLEDGE_DISABLED_ERROR }
     }
-    if (input.sessionAuthenticated && isReadOnlyKnowledgeRequest(input.request)) {
+    if (isReadOnlyKnowledgeRequest(input.request)) {
       return {
         allowed: true,
         mode: input.hasWorkspaceGrant ? 'granted' : 'session-read-only'

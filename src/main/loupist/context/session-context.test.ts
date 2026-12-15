@@ -1,5 +1,14 @@
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, rm, symlink, unlink, writeFile } from 'node:fs/promises'
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  symlink,
+  unlink,
+  writeFile
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -17,6 +26,12 @@ import {
   LOUPIST_KNOWLEDGE_SKILL_NAMES,
   prepareBundledLoupistSkills
 } from './bundled-skills-delivery'
+import {
+  ensureAnchoredDir,
+  ensureVerifiedRoot,
+  pruneAnchoredFolders,
+  writeAnchoredFile
+} from './safe-bundle-fs'
 import { withLoupistSessionContext } from './session-context'
 import { loupistBotInstructions, loupistWorkspaceInstructions } from './session-instructions'
 
@@ -80,7 +95,7 @@ afterEach(async () => {
 })
 
 async function makeTempDir(prefix: string): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), prefix))
+  const dir = await realpath(await mkdtemp(join(tmpdir(), prefix)))
   tempRoots.push(dir)
   return dir
 }
@@ -340,14 +355,64 @@ describe('Loupist session context & bundled skill delivery', () => {
     const skillMd = join(fullDir, 'skills', 'loupist-cli', 'SKILL.md')
     await unlink(skillMd)
     await symlink(sentinelFile, skillMd)
-    expect(
-      await prepareBundledLoupistSkills({
-        knowledgeEnabled: true,
-        stateDirectory: stateDir,
-        logger: { warn }
-      })
-    ).toBeNull()
+    await expect(
+      Promise.resolve(
+        prepareBundledLoupistSkills({
+          knowledgeEnabled: true,
+          stateDirectory: stateDir,
+          logger: { warn }
+        })
+      )
+    ).resolves.toBeNull()
     expect(await readFile(sentinelFile, 'utf8')).toBe('do-not-delete')
+  })
+
+  it('refuses writes and prunes when a verified parent directory is replaced with a symlink before leaf creation', async () => {
+    const stateDir = await makeTempDir('loupist-parent-swap-')
+    const outsideDir = await makeTempDir('loupist-parent-outside-')
+    const sentinelDir = join(outsideDir, 'unexpected-subdir')
+    const sentinelFile = join(sentinelDir, 'keep.txt')
+    await mkdir(sentinelDir, { recursive: true })
+    await writeFile(sentinelFile, 'intact', 'utf8')
+
+    const rootReal = await ensureVerifiedRoot(stateDir)
+    const claudePluginAnchor = await ensureAnchoredDir(rootReal, [
+      'loupist-bundled-skills',
+      'full',
+      '.claude-plugin'
+    ])
+    const skillsAnchor = await ensureAnchoredDir(rootReal, [
+      'loupist-bundled-skills',
+      'full',
+      'skills'
+    ])
+
+    // Swap verified parent `.claude-plugin` to a symlink before absent leaf `plugin.json` is written.
+    await rm(claudePluginAnchor.path, { recursive: true, force: true })
+    await symlink(outsideDir, claudePluginAnchor.path)
+    await expect(
+      writeAnchoredFile(claudePluginAnchor, 'plugin.json', '{"name":"loupist"}')
+    ).rejects.toThrow(/linked_bundle_dir/)
+    expect(existsSync(join(outsideDir, 'plugin.json'))).toBe(false)
+
+    // Swap `skills` directory to a symlink before pruneAnchoredFolders runs.
+    await rm(skillsAnchor.path, { recursive: true, force: true })
+    await symlink(outsideDir, skillsAnchor.path)
+    await expect(pruneAnchoredFolders(skillsAnchor, new Set())).rejects.toThrow(/linked_bundle_dir/)
+    expect(await readFile(sentinelFile, 'utf8')).toBe('intact')
+
+    // Swap top-level `loupist-bundled-skills` ancestor before another anchored write.
+    const nestedAnchor = await ensureAnchoredDir(
+      await ensureVerifiedRoot(await makeTempDir('loupist-anc-root-')),
+      ['loupist-bundled-skills', 'full', '.claude-plugin']
+    )
+    const baseBundleDir = join(nestedAnchor.rootReal, 'loupist-bundled-skills')
+    await rm(baseBundleDir, { recursive: true, force: true })
+    await symlink(outsideDir, baseBundleDir)
+    await expect(
+      writeAnchoredFile(nestedAnchor, 'plugin.json', '{"name":"escape"}')
+    ).rejects.toThrow(/linked_bundle_dir/)
+    expect(existsSync(join(outsideDir, 'plugin.json'))).toBe(false)
   })
 
   it('resets tracking on workspace change and guards late receipts across generations', async () => {
