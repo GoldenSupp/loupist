@@ -57,7 +57,14 @@ export function importQueue(
       requireThat(preview.batch.digest === digest, 'stale')
       const { chart, figures, identityReview } = preview.batch
       if (!chart && !figures.length) {
-        return { status: 'incomplete', digest, unresolved: identityReview.length }
+        return {
+          status: 'incomplete',
+          digest,
+          unresolved: identityReview.length,
+          message: identityReview.length
+            ? 'No rows saved. A subject could not be uniquely identified. Check issuer and listing identifiers. For issuer-less assets, request source data with an explicit instrument category.'
+            : 'No rows saved. Check the original headers, periods, metrics, values and units against loupist skills get loupist-research.'
+        }
       }
       if (chart) {
         const payload = ChartParams.parse({

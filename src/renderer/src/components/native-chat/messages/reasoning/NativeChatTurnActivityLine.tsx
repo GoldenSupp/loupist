@@ -42,6 +42,40 @@ function statusLabel(
   }
 }
 
+// Hosts also send free-form progress. Translate only their built-in activity labels.
+function activityLabel(text: string, t: Translate): string {
+  switch (text) {
+    case 'Drafting a response':
+      return t('components.native-chat.status.drafting', 'Drafting a response')
+    case 'Updating the plan':
+      return t('components.native-chat.tool.runLivePlanOne', 'Updating the plan')
+    case 'Thinking through the request':
+      return t('components.native-chat.status.considering', 'Thinking through the request')
+    case 'Running a command':
+      return t('components.native-chat.status.command', 'Running a command')
+    case 'Editing files':
+      return t('components.native-chat.status.editing', 'Editing files')
+    case 'Using an external tool':
+      return t('components.native-chat.status.externalTool', 'Using an external tool')
+    case 'Reviewing tool results':
+      return t('components.native-chat.status.results', 'Reviewing tool results')
+    case 'Coordinating with another agent':
+      return t('components.native-chat.status.coordinating', 'Coordinating with another agent')
+    case 'Searching the web':
+      return t('components.native-chat.tool.row.searchingWeb', 'Searching the web')
+    case 'Inspecting an image':
+      return t('components.native-chat.status.inspectingImage', 'Inspecting an image')
+    case 'Generating an image':
+      return t('components.native-chat.status.generatingImage', 'Generating an image')
+    case 'Reviewing changes':
+      return t('components.native-chat.status.reviewing', 'Reviewing changes')
+    case 'Processing workspace guidance':
+      return t('components.native-chat.status.guidance', 'Processing workspace guidance')
+    default:
+      return text
+  }
+}
+
 function retryStatusLabel(
   retry: AgentSessionTurnRetryActivity,
   remainingSeconds: number,
@@ -115,7 +149,7 @@ export function NativeChatTurnActivityLine({
     resolved.source === 'retry'
       ? retryStatusLabel(resolved.retry, remainingSeconds, t)
       : resolved.source === 'activity'
-        ? resolved.text
+        ? activityLabel(resolved.text, t)
         : resolved.source === 'waiting'
           ? resolved.delivering
             ? t('components.native-chat.status.sendingTo', 'Sending to {{agent}}…', {

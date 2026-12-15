@@ -76,6 +76,8 @@ export function reviewedQuantity(source: string, start: number, end: number, uni
     suffix.startsWith(unit) &&
     !/^[\p{Zs}\t]*(?:[/⁄／·×^]|per\b)/iu.test(rest) &&
     !/^[\p{P}\p{S}\p{M}\p{Zs}\t]*\p{N}/u.test(rest) &&
-    /^(?:$|\s|[.,;:!?。，、](?:\s|$))/u.test(rest)
+    (/^(?:$|\s|[.,;:!?。，、](?:\s|$))/u.test(rest) ||
+      (unit === '%' &&
+        /^(?:이다|다|입니다|였다|이었다|였습니다|이었습니다)(?:$|[.。](?:\s|$))/u.test(rest)))
   )
 }

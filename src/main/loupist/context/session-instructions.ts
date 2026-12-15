@@ -14,7 +14,7 @@ function cliInstructions(knowledgeEnabled: boolean, bot: boolean): string[] {
     ...(bot ? [] : ['programs/<uuid>'])
   ]
   return [
-    'Use the local `loupist` CLI in this workspace with `--json`. Read the relevant guide first via `loupist skills get <name>`.',
+    'Use the local `loupist` CLI in this workspace. Read the relevant guide first with `loupist skills get <name>` in plain text. Use `--json` for workspace commands.',
     'Prefer native Charts (`loupist-chart`) for prices, indicators and saved ranges. Keep inline HTML for custom reports. Bind live quotes to the exact Watchlist row’s chartId (`loupist-assets`).',
     ...(bot
       ? [
@@ -22,11 +22,11 @@ function cliInstructions(knowledgeEnabled: boolean, bot: boolean): string[] {
         ]
       : [
           'For live account sync read `loupist-portfolio` and `loupist-automation`. Use one live book per account and a local bridge in My programs & bots. The user starts it. Use scheduled agents for recurring briefs.',
-          'Use `loupist-execution` when a program needs an existing chat. For MCP or object links see `loupist-cli`.'
+          'Use `loupist-execution` when a program needs an existing chat. For workspace MCP servers see `loupist-cli`.'
         ]),
     ...(knowledgeEnabled ? [recordKnowledge] : []),
     'Link verified results in replies as Markdown, e.g. [Watchlist](loupist:watchlist). Use returned link, selectionLink or chartLink values when available.',
-    `Use the loupist: prefix with ${links.join(', ')}. Omit an unknown ID to link the view. Links navigate inside this workspace and never run commands.`
+    `Use loupist: (or loupist:// when requested) with ${links.join(', ')}. Keep encoded IDs unchanged. Omit an unknown ID to link the view. Links navigate inside this workspace and never run commands.`
   ]
 }
 
@@ -40,7 +40,7 @@ export function loupistWorkspaceInstructions(options: {
     '',
     'You are running inside Loupist, a local-first investment research workspace.',
     ...cliInstructions(knowledgeEnabled, false),
-    "Check `loupist mcp list --json` and `loupist mcp add --help` in the target workspace. Only the user can approve each addition. Never use Computer Use for Loupist's MCP settings or approval dialog.",
+    "For MCP setup only, check `loupist mcp list --json` and `loupist mcp add --help` in the target workspace. Only the user can approve each addition. Never use Computer Use for Loupist's MCP settings or approval dialog.",
     knowledgeEnabled && hasKnowledgeContent
       ? 'Check existing Knowledge with `loupist world graph --json` and `loupist lens list --json` before research.'
       : 'Read workspace data via CLI when needed. Never assume portfolio or market values.'

@@ -196,7 +196,9 @@ test('a decimal reading cannot borrow a sign, digits or unit from outside its de
   expect(make('앞 🪴\r\n-12.00 뒤 -12.00 kg', '-12.00', 'kg')).toBe(true)
   expect(make('Updated. 3 kg yesterday', '3', 'kg')).toBe(true)
   expect(make('온도 = -0.030 °C.', '-0.030', '°C')).toBe(true)
+  expect(make('NOVA의 2025년 영업이익률은 14.25%다.', '14.25', '%')).toBe(true)
   for (const [source, selected, unit] of [
+    ['변화는 14.25%포인트다.', '14.25', '%'],
     ['1\u202f200 kg', '200', 'kg'],
     ['1\u00a0200 kg', '200', 'kg'],
     ['1 200 kg', '1', 'kg'],

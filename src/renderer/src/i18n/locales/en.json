@@ -24149,7 +24149,18 @@
         "serverBusyRetryingIn": "Server busy · retrying in {{duration}}",
         "serverBusyRetryingAttempts": "Server busy · retrying ({{attempt}}/{{maxAttempts}})",
         "serverBusyRetrying": "Server busy · retrying",
-        "switchingAccounts": "{{agent}} hit its usage limit · switching accounts…"
+        "switchingAccounts": "{{agent}} hit its usage limit · switching accounts…",
+        "drafting": "Drafting a response",
+        "considering": "Thinking through the request",
+        "command": "Running a command",
+        "editing": "Editing files",
+        "externalTool": "Using an external tool",
+        "results": "Reviewing tool results",
+        "coordinating": "Coordinating with another agent",
+        "inspectingImage": "Inspecting an image",
+        "generatingImage": "Generating an image",
+        "reviewing": "Reviewing changes",
+        "guidance": "Processing workspace guidance"
       },
       "backgroundTasks": {
         "monitoring": "Monitoring background tasks",

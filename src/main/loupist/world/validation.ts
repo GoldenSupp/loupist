@@ -60,6 +60,7 @@ export const editSchema = lazyZodSchema(() =>
     (edit) =>
       edit.op !== 'save' ||
       !edit.lens ||
-      reviewedQuantity(edit.source, edit.start, edit.end, edit.lens.unit)
+      reviewedQuantity(edit.source, edit.start, edit.end, edit.lens.unit),
+    'Select the complete signed decimal using UTF-16 offsets (end exclusive). Keep the exact unit immediately after it in the original passage, outside the selection.'
   )
 )
