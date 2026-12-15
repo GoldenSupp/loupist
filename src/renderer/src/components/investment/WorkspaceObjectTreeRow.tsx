@@ -76,10 +76,10 @@ export function WorkspaceObjectTreeRow({
             className={cn(
               'shrink-0 font-mono text-2xs tabular-nums',
               row.delta.flat
-                ? 'text-muted-foreground'
+                ? 'text-worktree-sidebar-foreground/80'
                 : row.delta.positive
-                  ? 'text-status-success'
-                  : 'text-destructive'
+                  ? 'text-[color-mix(in_srgb,var(--status-success)_85%,var(--worktree-sidebar-foreground))]'
+                  : 'text-[color-mix(in_srgb,var(--destructive)_80%,var(--worktree-sidebar-foreground))]'
             )}
           >
             {row.delta.text}
