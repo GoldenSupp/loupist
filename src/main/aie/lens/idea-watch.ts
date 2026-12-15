@@ -54,7 +54,11 @@ export function evaluatedIdeas(input: LensInput, signal: AbortSignal): LensFindi
   return [...results.values()]
 }
 
-export type WatchCursor = { seq: number; digest: string }
+export type WatchCursor = { seq: number; digest: string; unread?: boolean }
+export function watchDigest(finding: LensFinding) {
+  return key('lens.watch.change', finding.id, finding.state, finding.revisions)
+}
+
 export function ideaWatchChange(
   previous: WatchCursor | undefined,
   seq: number,
@@ -63,9 +67,8 @@ export function ideaWatchChange(
   if (previous && seq <= previous.seq) {
     return
   }
-  const digest = key('lens.watch.change', finding.id, finding.state, finding.revisions)
-  return {
-    cursor: { seq, digest },
-    alert: previous?.digest !== digest && finding.state === 'contradicted'
-  }
+  const digest = watchDigest(finding)
+  const alert = previous?.digest !== digest && finding.state === 'contradicted'
+  const unread = previous?.digest === digest ? previous.unread : alert
+  return { cursor: { seq, digest, unread }, alert }
 }

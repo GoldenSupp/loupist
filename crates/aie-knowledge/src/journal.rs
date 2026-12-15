@@ -1,6 +1,9 @@
 use crate::world::retrieval::{Cache, Request};
 use crate::{belief::Trust, digest, json, scope::Session, Context, Error, Pin, Result, Store};
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{
+    params, OptionalExtension,
+    TransactionBehavior::{Deferred, Immediate},
+};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -33,16 +36,21 @@ pub enum Operation {
         source: String,
         digest: String,
     },
-    Reserve {
+    Commit {
         generation: i64,
-        request_id: String,
-        fingerprint: String,
-    },
-    Append {
-        generation: i64,
+        stamp: String,
         change: Value,
         fingerprint: String,
+        capture: Option<Capture>,
     },
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Capture {
+    pub object: crate::ObjectRef,
+    pub selection: crate::Selection,
+    pub restricted: bool,
 }
 
 #[derive(Deserialize, serde::Serialize)]
@@ -105,12 +113,39 @@ impl Store {
             return Err(Error::Invalid);
         }
         let mut cache = std::mem::take(&mut self.retrieval);
-        let result = self.author_transaction(ctx, Some(head), &live, |s, _| {
+        let mode = match operation {
+            Operation::Manifest {}
+            | Operation::Page { .. }
+            | Operation::Query { .. }
+            | Operation::Structured { approval: None, .. } => Deferred,
+            _ => Immediate,
+        };
+        let result = self.author_transaction(ctx, mode, Some(head), &live, |s, _| {
             transact(s, head, d, &view, operation, &live, &mut cache)
         });
         self.retrieval = cache;
         result
     }
+}
+
+// data_version fences other connections, total_changes fences writes through this handle.
+fn stamp(s: &Session<'_>) -> Result<String> {
+    let external: i64 =
+        s.db.query_row("PRAGMA main.data_version", [], |r| r.get(0))?;
+    Ok(format!("{external}.{}", s.db.total_changes()))
+}
+
+fn manifest(s: &Session<'_>, d: &str, generation: i64, seq: i64) -> Result<Value> {
+    let (hash, bytes, imported): (String, Vec<u8>, i64) = s.db.query_row(
+        "SELECT source_digest, source_body, imported_seq FROM journal_import
+         WHERE destination=? AND length(source_body)<=524288",
+        [d],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+    )?;
+    if !(0..=seq).contains(&imported) || digest(&bytes) != hash {
+        return Err(Error::Storage);
+    }
+    Ok(json!({"digest": hash, "generation": generation, "seq": seq, "stamp": stamp(s)?}))
 }
 
 fn transact(
@@ -192,15 +227,9 @@ fn transact(
     } else {
         return Err(Error::HeadConflict);
     };
+    let committing = matches!(operation, Operation::Commit { .. });
     match operation {
-        Operation::Manifest {} => {
-            let digest: String = db.query_row(
-                "SELECT source_digest FROM journal_import WHERE destination=?",
-                [d],
-                |r| r.get(0),
-            )?;
-            return Ok(json!(digest));
-        }
+        Operation::Manifest {} => return manifest(s, d, generation, seq),
         Operation::Query { request, desktop } if view == "world" => {
             return cache.query(s, d, (head, seq, generation), desktop, request, live);
         }
@@ -387,18 +416,47 @@ fn transact(
                 append(s, d, view, seq, &change, Some(&review))?;
             }
         }
-        Operation::Reserve {
+        Operation::Commit {
             generation: expected,
-            request_id,
+            stamp: checked,
+            mut change,
             fingerprint,
-        } if generation == expected => {
-            reserve(s, d, &request_id, &fingerprint)?;
-        }
-        Operation::Append {
-            generation: expected,
-            change,
-            fingerprint,
-        } if generation == expected => {
+            capture,
+        } if generation == expected && stamp(s)? == checked => {
+            let edit = &change["edit"];
+            let request = field(edit, "requestId")?;
+            if fingerprint.len() != 64 || change.get("pin").is_some() {
+                return Err(Error::Invalid);
+            }
+            if let Some(capture) = capture {
+                if edit["op"] != "save" {
+                    return Err(Error::Invalid);
+                }
+                // Pre-atomic receipts may already own evidence. Only the same intent can finish one.
+                let pending = db.query_row(
+                    "SELECT fingerprint,seq FROM world_receipt WHERE destination=? AND request=?",
+                    params![d,request], |r| Ok((r.get::<_,Option<String>>(0)?,r.get::<_,Option<i64>>(1)?))).optional()?;
+                match pending {
+                    Some((Some(hash), None)) if hash == fingerprint => (),
+                    Some(_) => return Err(Error::RequestConflict),
+                    None => reserve(s, d, request, &fingerprint)?,
+                }
+                let trust = if capture.restricted {
+                    Trust::restricted()
+                } else {
+                    Trust::paste()
+                };
+                let pin = s.retain_author(
+                    capture.object,
+                    field(edit, "source")?,
+                    capture.selection,
+                    &trust,
+                )?;
+                change["pin"] = json!(pin);
+                change["pin"]["grantEpoch"] = json!(pin.grant_epoch.to_string());
+            } else if edit["op"] != "remove" {
+                return Err(Error::Invalid);
+            }
             seq += 1;
             append(s, d, view, seq, &change, Some(&fingerprint))?;
         }
@@ -408,6 +466,9 @@ fn transact(
         "UPDATE world_head SET seq=?, generation=generation+1 WHERE destination=?",
         params![seq, d],
     )?;
+    if committing {
+        return manifest(s, d, generation + 1, seq);
+    }
     Ok(json!(generation + 1))
 }
 

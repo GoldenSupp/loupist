@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+// Upstream Orca only. Loupist validates its Store payload in package-windows-msix.mjs.
 // Cheap preflight validation executed BEFORE the first SignPath submission in sign-and-publish-windows.
 // Fails fast on missing payload files, malformed updater manifests, broken inner-signing manifests,
 // or missing repack/verification scripts so a broken run consumes zero SignPath quota.

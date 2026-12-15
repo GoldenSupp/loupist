@@ -49,10 +49,12 @@ export function createWorldProcessor(
   function present(
     bound: Bound,
     snapshot: ProcessingSnapshot,
-    capability: Capability
+    capability: Capability,
+    reviewing = false
   ): WorldProcessingState {
     bound.check()
-    const { preference, last } = snapshot
+    const { preference } = snapshot
+    const receipt = reviewing ? snapshot.selected : snapshot.last
     const { stamp, choices } = capability
     const state = {
       preference: preference?.route ?? null,
@@ -60,7 +62,7 @@ export function createWorldProcessor(
       revision: processingRevision(snapshot, stamp)
     }
     const running = active.get(bound.owner)
-    if (running && running.caller === bound.caller && !running.stop.signal.aborted) {
+    if (!reviewing && running && running.caller === bound.caller && !running.stop.signal.aborted) {
       return { ...state, status: 'running', requestId: running.requestId, runId: running.runId }
     }
     if (!preference) {
@@ -78,16 +80,33 @@ export function createWorldProcessor(
     if (reason) {
       return { ...state, status: 'unavailable', reason }
     }
-    if (last) {
-      return { ...state, status: last.status, runId: last.runId, requestId: last.requestId }
+    if (receipt) {
+      return {
+        ...state,
+        status: receipt.status,
+        runId: receipt.runId,
+        requestId: receipt.requestId
+      }
     }
     return { ...state, status: 'ready' }
   }
 
-  async function state(context: WorldContext) {
+  async function state(context: WorldContext, runId?: string) {
     const bound = bind(context)
-    const snapshot = await bound.access()
-    return present(bound, snapshot, await resolve(context))
+    const snapshot = await bound.access({ op: 'read', runId })
+    return present(bound, snapshot, await resolve(context), runId !== undefined)
+  }
+
+  async function reviews(context: WorldContext, runs: string[]) {
+    const bound = bind(context)
+    const capability = await resolve(context)
+    const states = new Map<string, WorldProcessingState>()
+    for (const runId of runs) {
+      const snapshot = await bound.access({ op: 'read', runId })
+      states.set(runId, present(bound, snapshot, capability, true))
+    }
+    capability.check?.()
+    return states
   }
 
   async function configure(
@@ -187,12 +206,12 @@ export function createWorldProcessor(
       }
       const current = async () => {
         check()
-        const latest = await bound.access()
+        const latest = await bound.access({ op: 'read', runId })
         const now = await resolve(context)
         check()
         requireThat(
           latest.revision === revision &&
-            latest.last?.runId === runId &&
+            latest.selected?.runId === runId &&
             now.stamp === stamp &&
             !now.reason &&
             now.choices.some((option) => same(option, preference?.route)),
@@ -238,7 +257,7 @@ export function createWorldProcessor(
           const done = await bound.access({ op: 'finish', revision, runId, status: 'no_evidence' })
           check()
           active.delete(owner)
-          return { state: present(bound, done, capability) }
+          return { state: present(bound, done, capability, true) }
         }
         resultHash = key('processing.proposal', triple)
         draft = deliver(JSON.stringify(triple), signal)
@@ -250,7 +269,7 @@ export function createWorldProcessor(
         const final = await bound.access({ op: 'finish', revision, runId, status })
         const refreshed = await resolve(context)
         active.delete(owner)
-        const state = present(bound, final, refreshed)
+        const state = present(bound, final, refreshed, true)
         if (!sent && !stop.signal.aborted && !refreshed.reason) {
           return { state: { ...state, status: 'unavailable', reason: 'host' } }
         }
@@ -266,7 +285,7 @@ export function createWorldProcessor(
       await current()
       check()
       active.delete(owner)
-      return { state: present(bound, completed, capability), draft }
+      return { state: present(bound, completed, capability, true), draft }
     } finally {
       settled.resolve()
       if (active.get(owner)?.runId === runId) {
@@ -274,5 +293,5 @@ export function createWorldProcessor(
       }
     }
   }
-  return { state, configure, cancel, run }
+  return { state, reviews, configure, cancel, run }
 }

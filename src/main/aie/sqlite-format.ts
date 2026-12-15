@@ -96,7 +96,8 @@ export function initializeFormat(db: Database, format: Format) {
   const { application, schema, verify } = format
   const pragma = (name: string) => db.pragma(name, { simple: true })
   db.exec('PRAGMA busy_timeout=5000; PRAGMA trusted_schema=OFF; PRAGMA synchronous=FULL')
-  db.exec('BEGIN IMMEDIATE')
+  // Only a new or legacy file needs a writer. Recheck the header under the lock.
+  db.exec(pragma('application_id') === application ? 'BEGIN' : 'BEGIN IMMEDIATE')
   try {
     const family = pragma('application_id')
     const version = pragma('user_version')

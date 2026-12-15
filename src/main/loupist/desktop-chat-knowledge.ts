@@ -44,13 +44,13 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
       return host ? host.deps.store.getConversation(sessionId) !== undefined : true
     }
   })
-  const sourcesCache = new Map<string, boolean>()
+  const worldSourcesCache = new Map<string, boolean>()
 
   const invalidateSources = (workspace?: string) => {
     if (workspace) {
-      sourcesCache.delete(workspace)
+      worldSourcesCache.delete(workspace)
     } else {
-      sourcesCache.clear()
+      worldSourcesCache.clear()
     }
   }
 
@@ -58,10 +58,6 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
     !signal().aborted && current() && (!event || trusted(event))
 
   async function hasKnowledgeSources(a: Access, liveSignal: AbortSignal): Promise<boolean> {
-    const cached = sourcesCache.get(a.workspace)
-    if (cached !== undefined) {
-      return cached
-    }
     let has = false
     try {
       const { body } = await storage.read(
@@ -79,13 +75,25 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
             ? parsed.mounts
             : []
         if (mounts.length > 0) {
-          has = true
+          const denials = await storage.read(
+            { family: 'source_revocations', scope: a.scope },
+            () => !liveSignal.aborted && a.current()
+          )
+          const revoked = new Set<string>(denials.body ? JSON.parse(denials.body.toString()) : [])
+          has = mounts.some((mount) => typeof mount?.id === 'string' && !revoked.has(mount.id))
         }
       }
     } catch {
       /* ignore missing/unreadable sources */
     }
-    if (!has && workspaceKnowledgeClient()) {
+    if (has) {
+      return true
+    }
+    const cached = worldSourcesCache.get(a.workspace)
+    if (cached !== undefined) {
+      return cached
+    }
+    if (workspaceKnowledgeClient()) {
       try {
         has = await desktopReader(a, liveSignal)('world', async (context) => {
           const { revisions } = await authorized(
@@ -99,7 +107,7 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
         has = false
       }
     }
-    sourcesCache.set(a.workspace, has)
+    worldSourcesCache.set(a.workspace, has)
     return has
   }
 
@@ -200,7 +208,7 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
     dispose: () => {
       uncommit()
       unregisterPort()
-      sourcesCache.clear()
+      worldSourcesCache.clear()
       store.invalidate()
       ipcMain.removeHandler('loupist:chatKnowledge')
     }

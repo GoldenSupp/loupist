@@ -19,7 +19,7 @@ if [[ $SESSION_CLI == /*/loupist || $SESSION_CLI == /*/loupist-dev ]] && [ "${OR
 	export ORCA_CLI_HANDOFF="$SESSION_CLI"
 	exec "$SESSION_CLI" "$@"
 fi
-unset ORCA_CLI_HANDOFF
+unset ORCA_CLI_HANDOFF ORCA_CLI_ELECTRON_EXECUTABLE LOUPIST_AIE_CLI_ELECTRON_EXECUTABLE
 
 function app_realpath() {
 	SOURCE=$1
@@ -95,7 +95,7 @@ function supports_packaged_node() {
 NODE_CONTENTS="$CONTENTS/Helpers/Orca Agents.app/Contents"
 NODE="$NODE_CONTENTS/MacOS/Orca Agents"
 if [ -x "$NODE" ] && supports_packaged_node; then
-	export ORCA_CLI_ELECTRON_EXECUTABLE="$ELECTRON"
+	export LOUPIST_AIE_CLI_ELECTRON_EXECUTABLE="$ELECTRON"
 	unset ELECTRON_RUN_AS_NODE
 	exec "$NODE" "$CLI" "$@"
 fi

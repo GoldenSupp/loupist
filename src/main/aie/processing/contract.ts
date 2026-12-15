@@ -28,13 +28,30 @@ export function processingRevision(snapshot: ProcessingSnapshot, stamp: string) 
   return key('processing.revision', snapshot.revision, stamp)
 }
 
+// A new desktop reader can recheck a result. Only the original grant can finish the run.
+export function processingSubject(actor: Identity) {
+  const { hostId, projectId, viewerId, workspaceId, callerKey } = actor.principal
+  return key(
+    'processing.subject',
+    actor.actor,
+    actor.ownerKind,
+    actor.sessionId,
+    actor.storeWorkspaceId,
+    hostId,
+    projectId,
+    viewerId,
+    workspaceId,
+    callerKey === key('desktop.reader', actor.sessionId, 'world', actor.epoch) ? null : callerKey
+  )
+}
+
 export function processingDigest(
   actor: Identity,
   request: WorldProcessingRequest,
   route: WorldProcessingRoute,
   runId: string
 ) {
-  return key('processing.request', actor, request, route, runId)
+  return key('processing.request', processingSubject(actor), request, route, runId)
 }
 
 export function processingPrompt(runId: string, selected: string) {

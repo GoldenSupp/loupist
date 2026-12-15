@@ -134,7 +134,7 @@
     "watchAppended": "Added to the chat draft without sending.",
     "referenceChanged": "Updated",
     "referenceMissing": "Offline",
-    "emptyWatch": "Search above to track equities, ETFs, or custom assets.",
+    "emptyWatch": "Add a ticker or company name as a manual label.",
     "unwatch": "Remove",
     "holdingDiscard": "Discard",
     "record": "Describe holdings in chat",
@@ -361,7 +361,7 @@
       "symbols": "symbols"
     },
     "addAction": "Add",
-    "addCustomInline": "Add \"{{name}}\" as custom asset",
+    "addCustomInline": "Add \"{{name}}\" as a manual label",
     "addShort": "Add",
     "citeInChat": "Cite in chat",
     "citeSelection": "Cite",
@@ -406,7 +406,7 @@
       "notion": "Notion MCP",
       "choose": "Choose folder"
     },
-    "searching": "Searching…",
+    "searching": "Checking local records…",
     "viewOptions": "View options",
     "watchAppendedShort": "Added to draft",
     "watchCustomAdd": "Custom",
@@ -430,7 +430,7 @@
       "sortSymbol": "Ticker",
       "ticker": "Ticker"
     },
-    "watchSearchPlaceholder": "Search or add symbol or company…",
+    "watchSearchPlaceholder": "Add a label or look up an exact FIGI locally…",
     "portfolioView": {
       "connectGuide": "Connect brokerage feeds via MCP or generate a read-only CSV import script in chat.",
       "kpi": {
@@ -485,7 +485,9 @@
       "unmet": "Unmet",
       "watch": "Watch idea",
       "watches": "Idea watches",
-      "emptyHint": "Define analytical checkpoints and quantitative watch criteria for this workspace."
+      "emptyHint": "Define analytical checkpoints and quantitative watch criteria for this workspace.",
+      "savedUpdates": "Some saved alerts or drafts are hidden. Watch the same idea or follow the same figure and condition again to view evidence that still matches.",
+      "dismissUpdates": "Dismiss all saved alerts and drafts"
     },
     "watchCustomCurrencyPlaceholder": "e.g. KRW",
     "watchCustomExchangePlaceholder": "e.g. KOSDAQ",
@@ -504,7 +506,8 @@
       "discard": "Discard",
       "revision": "Revision",
       "stale": "Snapshot required",
-      "failed": "Workspace data unavailable. Check access and refresh."
+      "failed": "Workspace data unavailable. Check access and refresh.",
+      "extractionStale": "This suggestion is out of date. Discard it and extract the passage again."
     },
     "access": {
       "deny": "Disable CLI access",
@@ -635,7 +638,9 @@
       "factsCountShort": "{{count}} facts",
       "authorityHeading": "Highest source authority",
       "askPromptFooter": "Review the citations above, highlight any unresolved discrepancies, and summarize key investment implications."
-    }
+    },
+    "watchLocalLookup": "Only an exact FIGI can match an asset saved on this device.",
+    "watchManualPlaceholder": "Add a ticker or name as a label…"
   },
   "queueBatch": {
     "changed": "The queue changed. Check the latest messages and try again.",

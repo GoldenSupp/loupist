@@ -29,6 +29,7 @@ export async function authorTurn(
     value,
     revoked,
     allowed: live,
+    session: owner,
     native: {
       author(command, word) {
         requireThat(
@@ -39,18 +40,7 @@ export async function authorTurn(
             live(),
           'denied'
         )
-        if (command.action === 'capture') {
-          requireThat(
-            value.purpose === 'editor' &&
-              edit?.op === 'save' &&
-              edit.reviewed === true &&
-              command.restricted === (value.restricted === true) &&
-              command.source === edit.source &&
-              command.selection.start === Buffer.byteLength(edit.source.slice(0, edit.start)) &&
-              command.selection.end === Buffer.byteLength(edit.source.slice(0, edit.end)),
-            'denied'
-          )
-        } else if (command.action === 'journal') {
+        if (command.action === 'journal') {
           const { operation, view } = command.request
           requireThat(
             view === value.scope.view &&
@@ -76,16 +66,22 @@ export async function authorTurn(
                     ? value.purpose === 'editor' &&
                       typeof value.transition === 'object' &&
                       value.transition.review === operation.review
-                    : operation.kind !== 'query' &&
+                    : operation.kind === 'commit' &&
                       value.purpose === 'editor' &&
                       edit &&
-                      (operation.kind === 'reserve'
-                        ? edit.op === 'save' && operation.requestId === edit.requestId
-                        : same(operation.change.edit, JSON.parse(JSON.stringify(edit)))))),
+                      same(operation.change.edit, JSON.parse(JSON.stringify(edit))) &&
+                      (edit.op === 'remove'
+                        ? !operation.capture
+                        : edit.reviewed === true &&
+                          operation.capture?.restricted === (value.restricted === true) &&
+                          operation.capture.selection.start ===
+                            Buffer.byteLength(edit.source.slice(0, edit.start)) &&
+                          operation.capture.selection.end ===
+                            Buffer.byteLength(edit.source.slice(0, edit.end))))),
             'denied'
           )
         } else {
-          requireThat(command.action === 'inspect' || command.action === 'verify', 'denied')
+          requireThat(command.action === 'inspect', 'denied')
         }
         const result = owner.author(command, word)
         requireThat(live(), 'denied')

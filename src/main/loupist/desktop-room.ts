@@ -257,7 +257,7 @@ export function createWorkspaceRoom(
                     }
                   ]
                 : []),
-              ...(await research.pending())
+              ...(await research.pending(editor))
             ]
           : []
     }

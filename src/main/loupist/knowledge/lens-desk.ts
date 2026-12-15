@@ -10,8 +10,13 @@ import {
 } from '../../../shared/loupist/lens'
 import type { WorldPage, WorldQuery } from '../../../shared/loupist/world-query'
 import { key, requireThat } from '../../aie/contract'
-import { ideaWatchChange, observationIdea, type WatchCursor } from '../../aie/lens/idea-watch'
-import { sleepBudget } from '../../aie/lens/sleep-budget'
+import {
+  ideaWatchChange,
+  observationIdea,
+  watchDigest,
+  type WatchCursor
+} from '../../aie/lens/idea-watch'
+import { sleepBudget, sleepBudgetRecord } from '../../aie/lens/sleep-budget'
 import type { StorageClient } from '../storage/client'
 
 export const deskRequest = lazyZodSchema(() => {
@@ -31,6 +36,14 @@ export const deskRequest = lazyZodSchema(() => {
         .refine((s) => !!parseComparison(s))
     }),
     z.strictObject({ selector, action: z.literal('stop'), id: hash }),
+    z.strictObject({
+      selector,
+      action: z.literal('dismiss'),
+      delivery: z.strictObject({
+        alertsVersion: z.int().nonnegative(),
+        briefsVersion: z.int().nonnegative()
+      })
+    }),
     z.strictObject({
       selector,
       action: z.literal('sleep'),
@@ -60,14 +73,12 @@ export function lensDesk(
   const record = { family: 'idea_watch', scope } as const
   let armed = false
   let epoch = 0
-  let alerts: LensFinding[] = []
-  let drafts: LensFinding[][] = []
+  let refreshFailed = false
   let queue = Promise.resolve()
   function revoke() {
     epoch++
     watches.clear()
-    alerts = []
-    drafts = []
+    refreshFailed = false
     armed = false
   }
   function run(command: LensRequest | { action: 'tick' | 'commit' }): Promise<LensDesk> {
@@ -78,8 +89,9 @@ export function lensDesk(
       }
       if (command.action === 'stop') {
         watches.delete(command.id)
-        alerts = alerts.filter((a) => a.id !== command.id)
-        drafts = drafts.filter((group) => !group.some((a) => a.id === command.id))
+        if (!watches.size) {
+          refreshFailed = false
+        }
       }
     }
     const turn = epoch
@@ -143,81 +155,105 @@ export function lensDesk(
         }
       }
       const active: LensFinding[] = []
-      const fresh: LensFinding[] = []
-      if (watches.size) {
-        const { body, version } = await storage.read(record, current)
-        const cursors: Record<string, WatchCursor> = body ? JSON.parse(body.toString()) : {}
-        let dirty = false
-        for (const watch of watches.values()) {
-          const { id, label } = watch
-          let sequence = seq
-          let finding: LensFinding | undefined
-          if ('entity' in watch) {
-            const { hits, generation } = await read(watch.entity)
-            const matched = hits.filter(
-              (h) => h.fromId === watch.entity && dimensions(h) === watch.dimension
-            )
-            finding = observationIdea(id, label, watch.counter, matched)
-            sequence = generation
-          } else {
-            const idea = findings.find((f) => f.id === watch.computation)
-            if (idea) {
-              finding = { ...idea, id }
-            }
-          }
-          check()
-          if (!finding) {
-            continue
-          }
-          active.push(finding)
-          const next = ideaWatchChange(cursors[id], sequence, finding)
-          if (next) {
-            dirty = true
-            cursors[id] = next.cursor
-            if (next.alert) {
-              fresh.push(finding)
-            }
-          }
+      let fresh = false
+      const { body, version } = await storage.read(record, current)
+      check()
+      const cursors: Record<string, WatchCursor> = body ? JSON.parse(body.toString()) : {}
+      let dirty = false
+      if (action === 'dismiss' || action === 'stop') {
+        if (action === 'dismiss') {
+          requireThat(version === command.delivery.alertsVersion, 'stale')
         }
-        if (dirty) {
-          await storage.write(record, version, Buffer.from(JSON.stringify(cursors)), current)
-          check()
+        for (const [id, cursor] of Object.entries(cursors)) {
+          if (cursor.unread && (action === 'dismiss' || command.id === id)) {
+            cursor.unread = false
+            dirty = true
+          }
         }
       }
-      const visible = (item: LensFinding) =>
-        active.some(
-          (f) => f.id === item.id && item.revisions.every((rev) => f.revisions.includes(rev))
+      for (const watch of watches.values()) {
+        const { id, label } = watch
+        let sequence = seq
+        let finding: LensFinding | undefined
+        if ('entity' in watch) {
+          const { hits, generation } = await read(watch.entity)
+          const matched = hits.filter(
+            (h) => h.fromId === watch.entity && dimensions(h) === watch.dimension
+          )
+          finding = observationIdea(id, label, watch.counter, matched)
+          sequence = generation
+        } else {
+          const idea = findings.find((f) => f.id === watch.computation)
+          if (idea) {
+            finding = { ...idea, id }
+          }
+        }
+        check()
+        if (!finding) {
+          continue
+        }
+        active.push(finding)
+        const next = ideaWatchChange(cursors[id], sequence, finding)
+        if (next) {
+          dirty = true
+          cursors[id] = next.cursor
+          if (next.alert) {
+            fresh = true
+          }
+        }
+      }
+      let alertsVersion = version
+      if (dirty) {
+        const guard =
+          action === 'dismiss'
+            ? { ...sleepBudgetRecord, version: command.delivery.briefsVersion }
+            : undefined
+        const saved = await storage.write(
+          record,
+          version,
+          Buffer.from(JSON.stringify(cursors)),
+          current,
+          { guard }
         )
-      alerts = [
-        ...fresh,
-        ...alerts.filter((item) => visible(item) && !fresh.some((f) => f.id === item.id))
-      ].slice(0, 32)
-      drafts = drafts.filter((d) => d.every(visible))
-      if (fresh.length) {
+        alertsVersion = saved.version
+        check()
+      }
+      const alerts = active.filter(
+        (f) => cursors[f.id]?.unread && cursors[f.id].digest === watchDigest(f)
+      )
+      const unread = Object.values(cursors).filter((cursor) => cursor.unread).length
+      if (fresh) {
         source.changed(true)
       }
-      const change =
-        action === 'sleep' && command.allocation !== undefined
-          ? { allocation: command.allocation }
-          : action === 'tick' && armed
-            ? { scope, findings: active }
-            : undefined
-      const { allocation, runs, draft } = await sleepBudget(storage, current, change)
+      const { allocation, runs, draft, drafts, hidden, briefsVersion } = await sleepBudget(
+        storage,
+        current,
+        {
+          scope,
+          findings: active,
+          run: action === 'tick' && armed,
+          allocation: action === 'sleep' ? command.allocation : undefined,
+          dismiss: action === 'dismiss' ? command.delivery.briefsVersion : undefined,
+          stop: action === 'stop' ? command.id : undefined
+        }
+      )
       check()
       if (action === 'sleep') {
         armed = command.armed && allocation >= 10 && watches.size > 0
       }
-      if (draft) {
-        drafts = [draft, ...drafts].slice(0, 4)
-      }
-      if (draft || (action !== 'read' && action !== 'tick' && !fresh.length)) {
+      if (draft || (action !== 'read' && action !== 'tick' && !fresh)) {
         source.changed(false)
       }
+      const delivery =
+        unread || drafts.length || hidden ? { alertsVersion, briefsVersion } : undefined
       return {
         findings,
         watches: [...watches.values()].map(({ id, label }) => ({ id, label })),
         alerts,
         drafts,
+        delivery,
+        hiddenUpdates: hidden || unread > alerts.length,
+        refreshFailed,
         armed,
         allocation,
         runs
@@ -229,21 +265,26 @@ export function lensDesk(
     )
     return work
   }
-  function refresh(action: 'tick' | 'commit') {
+  async function refresh(action: 'tick' | 'commit') {
     if (!source.current()) {
       revoke()
     }
-    if (watches.size) {
-      return run({ action }).then(
-        () => {},
-        () => {
-          if (!source.current()) {
-            revoke()
-          }
-        }
-      )
+    if (!watches.size) {
+      return
     }
-    return Promise.resolve()
+    const turn = epoch
+    let failed = false
+    try {
+      await run({ action })
+    } catch {
+      failed = true
+    }
+    if (!source.current()) {
+      revoke()
+    } else if (turn === epoch && failed !== refreshFailed) {
+      refreshFailed = failed
+      source.changed(false)
+    }
   }
   return { run, revoke, refresh }
 }

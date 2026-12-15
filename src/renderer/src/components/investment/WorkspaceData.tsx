@@ -195,7 +195,19 @@ export function AccessControls({
         .filter((item) => !!settings || item.id !== 'setup')
         .map((item) => (
           <div key={item.id} className="space-y-2 rounded-md border p-3">
-            {item.fact ? (
+            {item.blocked ? (
+              <p role="alert" className="text-destructive">
+                {item.blocked === 'stale'
+                  ? t(
+                      'investment.data.extractionStale',
+                      'This suggestion is out of date. Discard it and extract the passage again.'
+                    )
+                  : t(
+                      'investment.data.failed',
+                      'Workspace data unavailable. Check access and refresh.'
+                    )}
+              </p>
+            ) : item.fact ? (
               <div className="space-y-2 [overflow-wrap:anywhere]">
                 <div className="flex flex-wrap items-center gap-2 font-medium">
                   <span>{item.fact.from}</span>
@@ -232,7 +244,7 @@ export function AccessControls({
             )}
             <Button
               size="xs"
-              disabled={busy}
+              disabled={busy || !!item.blocked}
               onClick={() => {
                 if (
                   item.id === 'setup' &&

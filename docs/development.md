@@ -44,6 +44,7 @@ The [product configuration](../src/shared/app-lifecycle/identity/aie-product.jso
 
 - Local installs use pnpm's global virtual store shared by all worktrees. Do not keep a `node_modules` in your home directory: it hides missing-dependency bugs. Set `ORCA_PNPM_GLOBAL_VIRTUAL_STORE=0` in your shell to opt out.
 - Build desktop packages on the target architecture with Rust stable installed. Run `pnpm build:mac` for an ad-hoc DMG or `pnpm build:mac:release` for Developer ID signing and notarization. The release build uses team `FX2J28HNK6` by default and requires a Developer ID Application identity and either `APPLE_KEYCHAIN_PROFILE` or `APPLE_ID` and `APPLE_APP_SPECIFIC_PASSWORD`.
+- On a clean Windows x64 Store install, open a new PowerShell session outside the checkout. Run `Get-Command loupist.exe` to verify that the WindowsApps alias resolves, then `loupist.exe --version` to confirm the packaged CLI. The MSIX alias targets `resources\bin\loupist.exe`. If missing, check **Settings → Apps → Advanced app settings → App execution aliases**. The Start menu and `loupist://` protocol launch the desktop.
 - On Linux, `pnpm build`, `pnpm build:native`, and packaging need a running Docker daemon for the clipboard helper. See the [clipboard build guide](../native/wayland-clipboard/README.md#building-and-testing).
 
 ## Troubleshooting

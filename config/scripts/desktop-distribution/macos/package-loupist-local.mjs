@@ -285,12 +285,18 @@ async function packageLocal(output, digest) {
     skills.collectRuntimeClosure(join(resources, 'app.asar.unpacked/out'), resources)
     buildLocalHelpers(root, contents)
     await seal(app, pkg.version, hash, knowledge, digest)
+    if (!knowledge) {
+      console.warn(
+        'Native Knowledge omitted. World and Lens are unavailable in this build. Supply the knowledge SHA-256 to package:mac:local to include the add-on.'
+      )
+    }
     console.log(
       JSON.stringify({
         app,
         version: pkg.version,
         arch,
         asarHeaderSha256: hash,
+        nativeKnowledge: knowledge ? 'verified' : 'omitted',
         knowledgeSha256: digest ?? null
       })
     )

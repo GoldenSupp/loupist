@@ -10,6 +10,7 @@ import {
 } from '../../shared/bot-deep-link'
 import {
   botShareIdFromArguments,
+  formatShareLink,
   skillShareIdFromArguments
 } from '../../shared/skills/sharing/skill-share-link'
 import { formatConnectorLinkDeepLink, parseConnectorLinkDeepLink } from './connector-link-deep-link'
@@ -22,7 +23,7 @@ export type DeepLink =
   | { kind: 'connector-link'; link: ConnectorLinkDeepLink }
   | { kind: 'access-request'; link: BotAccessRequestDeepLink }
 
-function deepLinkOf(value: string): DeepLink | null {
+function deepLinkOf(value: string, sharesEnabled: boolean): DeepLink | null {
   const accessRequest = parseBotAccessRequestDeepLink(value)
   if (accessRequest) {
     return { kind: 'access-request', link: accessRequest }
@@ -34,6 +35,9 @@ function deepLinkOf(value: string): DeepLink | null {
   const connector = parseConnectorLinkDeepLink(value)
   if (connector) {
     return { kind: 'connector-link', link: connector }
+  }
+  if (!sharesEnabled) {
+    return null
   }
   const botShareId = botShareIdFromArguments([value])
   if (botShareId) {
@@ -53,19 +57,22 @@ export class DeepLinkState {
   private readonly pendingConnectorLinks = new Map<ConnectorLinkSource, ConnectorLinkDeepLink>()
   private pendingAccessRequest: BotAccessRequestDeepLink | null = null
 
-  constructor(now?: () => number) {
+  constructor(
+    now?: () => number,
+    private readonly sharesEnabled = true
+  ) {
     this.skillShares = new PendingDeepLinkState(([shareId]) => shareId ?? null, now)
     this.botShares = new PendingDeepLinkState(([shareId]) => shareId ?? null, now)
   }
 
   /** Whether macOS `open-url` should claim this URL. */
   accepts(url: string): boolean {
-    return deepLinkOf(url) !== null
+    return deepLinkOf(url, this.sharesEnabled) !== null
   }
 
   /** True when argv held a link; a handoff can carry one of each kind. */
   capture(argv: readonly string[], publish?: (link: DeepLink) => void): boolean {
-    const links = argv.flatMap((value) => deepLinkOf(value) ?? [])
+    const links = argv.flatMap((value) => deepLinkOf(value, this.sharesEnabled) ?? [])
     for (const link of links) {
       if (link.kind === 'skill-share') {
         this.skillShares.capture([link.shareId], () => publish?.(link))
@@ -133,11 +140,11 @@ export class DeepLinkState {
     const accessRequest = this.consumeAccessRequest()
     const botShareId = this.consumeBotShare()
     return [
-      ...(shareId ? [`orca://skills/share/${shareId}`] : []),
+      ...(shareId ? [formatShareLink('skills', shareId)] : []),
       ...(bot ? [formatBotDeepLink(bot)] : []),
       ...connectorLinks.map(formatConnectorLinkDeepLink),
       ...(accessRequest ? [formatBotAccessRequestDeepLink(accessRequest)] : []),
-      ...(botShareId ? [`orca://bots/share/${botShareId}`] : [])
+      ...(botShareId ? [formatShareLink('bots', botShareId)] : [])
     ]
   }
 }

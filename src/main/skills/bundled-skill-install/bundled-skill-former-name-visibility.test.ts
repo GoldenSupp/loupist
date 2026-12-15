@@ -17,7 +17,8 @@ import {
   NEW_TEXT,
   removeSkillHomes,
   serviceInput,
-  writeCopy
+  writeCopy,
+  writeInstalledCopy
 } from './testing/bundled-skill-home'
 
 afterEach(removeSkillHomes)
@@ -46,7 +47,7 @@ async function formerCopyBesideCleanKeep(text: string, installedOnly: boolean) {
   await mkdir(dirname(home.claude), { recursive: true })
   await linkDirectory(home.shared, home.claude)
   const former = join(dirname(home.claude), FORMER_NAME)
-  await writeCopy(former, text)
+  await writeInstalledCopy(former, text)
   await mkdir(join(former, 'agents'))
   await writeFile(join(former, SIDECAR), SIDECAR_TEXT)
   const input = { ...serviceInput(home, { installedOnly }), sources: [RENAMED] }

@@ -1,6 +1,7 @@
 import { app } from 'electron'
 import { dirname, resolve } from 'node:path'
 import { spawnProcess } from '@orca/process-host'
+import type { DeepLinkState } from '../../startup/deep-link-state'
 import { applyBackgroundActivationPolicy } from './foreground-activation-policy'
 
 /** macOS 27 LaunchServices routes opens to the first registered bundle instance, even an SSH-started sidecar. Hand them to a fresh desktop instance instead of revealing the sidecar profile. */
@@ -72,7 +73,7 @@ export function createDesktopHandoff(options: {
 
 /** Drains what the sidecar buffered from an open into the desktop app's launch arguments. */
 export function desktopHandoffArguments(pending: {
-  deepLinks: { drainArguments: () => string[] }
+  deepLinks: Pick<DeepLinkState, 'drainArguments'>
   pluginInstallLinks: { consume: () => string | null }
   osOpenedDocuments: { consume: () => string[] }
 }): string[] {

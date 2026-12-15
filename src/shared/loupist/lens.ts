@@ -1,10 +1,13 @@
 import type { WorldHit, WorldPage, WorldQuery } from './world-query'
 
+type Delivery = { alertsVersion: number; briefsVersion: number }
+
 export type LensRequest =
   | { action: 'read' }
   | { action: 'follow'; entity: string; revision: string; counter: string }
   | { action: 'watch'; computation: string }
   | { action: 'stop'; id: string }
+  | { action: 'dismiss'; delivery: Delivery }
   | { action: 'sleep'; armed: boolean; allocation?: number }
 
 export type LensFinding = {
@@ -21,6 +24,9 @@ export type LensDesk = {
   watches: { id: string; label: string }[]
   alerts: LensFinding[]
   drafts: LensFinding[][]
+  delivery?: Delivery
+  hiddenUpdates: boolean
+  refreshFailed: boolean
   armed: boolean
   runs: number
   allocation: number

@@ -460,42 +460,29 @@ fn hidden_hubs_revocation_and_recorded_cuts_are_isolated_on_a_warm_handle() {
             representation: "text".into(),
         };
         let source = "Café 증권";
-        let pin = store
-            .capture_author_source(
-                &ctx,
-                (1, 1),
-                object,
-                (source, restricted),
-                Selection {
-                    start: 0,
-                    end: source.len() as u32,
-                },
-                || true,
-            )
-            .unwrap();
-        let mut value = json!(pin);
-        value["grantEpoch"] = json!("1");
-        let change = json!({"pin":value,"recordedAt":format!("2026-01-{n:02}T00:00:00Z"),"author":"user","edit":{"op":"save","requestId":id,"reviewed":true,"available":true,"source":source,"title":"bank","from":from,"to":to,"relation":"funds","previousRevisionId":prev}});
-        let generation = i64::from(n) * 2;
+        let selection = Selection {
+            start: 0,
+            end: source.len() as u32,
+        };
+        let route = object.author_route(selection).unwrap();
+        let change = json!({"recordedAt":format!("2026-01-{n:02}T00:00:00Z"),"author":"user","edit":{"op":"save","requestId":id,"reviewed":true,"available":true,"source":source,"title":"bank","from":from,"to":to,"relation":"funds","previousRevisionId":prev}});
+        let manifest = run(store, Operation::Manifest {}).unwrap();
         run(
             store,
-            Operation::Reserve {
-                generation: generation - 1,
-                request_id: id.clone(),
-                fingerprint: id.clone(),
-            },
-        )
-        .unwrap();
-        run(
-            store,
-            Operation::Append {
-                generation,
+            Operation::Commit {
+                generation: i64::from(n),
+                stamp: manifest["stamp"].as_str().unwrap().into(),
                 change,
-                fingerprint: id,
+                fingerprint: id.clone(),
+                capture: Some(crate::journal::Capture {
+                    object,
+                    selection,
+                    restricted,
+                }),
             },
         )
         .unwrap();
-        pin
+        (route, id)
     };
     let query = |store: &mut Store, desktop, request| {
         run(
@@ -525,9 +512,7 @@ fn hidden_hubs_revocation_and_recorded_cuts_are_isolated_on_a_warm_handle() {
     );
     let past = json!({"mode":"search","query":"cafe","asOf":"2026-01-06T23:59:59Z"});
     assert_eq!(query(&mut store, false, past.clone())["hits"][0]["to"], "b");
-    store
-        .set_route_access(&ctx, &pin.route_id, &pin.object.source_id, false)
-        .unwrap();
+    store.set_route_access(&ctx, &pin.0, &pin.1, false).unwrap();
     assert_eq!(query(&mut store, false, search)["entityCount"], 0);
     let db = Connection::open(dir.path().join("author.db")).unwrap();
     db.execute("UPDATE route_access SET enabled=0", []).unwrap();
@@ -540,5 +525,84 @@ fn hidden_hubs_revocation_and_recorded_cuts_are_isolated_on_a_warm_handle() {
         )
         .unwrap(),
         0
+    );
+}
+
+#[test]
+fn atomic_commit_preserves_captured_intent_across_failed_retries() {
+    use crate::journal::{Capture, Journal, Operation};
+    use serde_json::json;
+    let (dir, mut store, ctx) = fixture();
+    let db = Connection::open(dir.path().join("author.db")).unwrap();
+    let destination = "d".repeat(64);
+    let request = |operation| Journal {
+        destination: destination.clone(),
+        view: "world".into(),
+        operation,
+    };
+    let run = |store: &mut Store, op| store.journal(&ctx, (1, 1), request(op), || true);
+    run(
+        &mut store,
+        Operation::Import {
+            source: String::new(),
+            digest: digest(b""),
+        },
+    )
+    .unwrap();
+    let commit = |store: &mut Store, fingerprint: &str| {
+        let head = run(store, Operation::Manifest {}).unwrap();
+        Operation::Commit {
+            generation: 1,
+            stamp: head["stamp"].as_str().unwrap().into(),
+            change: json!({"author":"user","edit":{"requestId":"retry","op":"save","reviewed":true,"source":TEXT,"from":"a","to":"b","relation":"c"}}),
+            fingerprint: fingerprint.repeat(64),
+            capture: Some(Capture {
+                object: object(),
+                selection: RANGE,
+                restricted: false,
+            }),
+        }
+    };
+    let interrupted = request(commit(&mut store, "a"));
+    let calls = Cell::new(0);
+    assert_eq!(
+        store.journal(&ctx, (1, 1), interrupted, || {
+            calls.set(calls.get() + 1);
+            calls.get() < 3
+        }),
+        Err(Error::Denied)
+    );
+    assert_eq!(counts(&dir), [0; 4]);
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM world_receipt", [], |r| r
+            .get::<_, i64>(0))
+            .unwrap(),
+        0
+    );
+
+    // Simulate an older client that captured a passage before it crashed.
+    db.execute(
+        "INSERT INTO world_receipt VALUES(?,'retry',?,NULL)",
+        params![destination, "a".repeat(64)],
+    )
+    .unwrap();
+    store
+        .capture_author(&ctx, (1, 1), object(), TEXT, RANGE, || true)
+        .unwrap();
+    db.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let wrong = commit(&mut store, "b");
+    db.execute_batch("ROLLBACK").unwrap();
+    assert_eq!(run(&mut store, wrong), Err(Error::RequestConflict));
+    let retry = commit(&mut store, "a");
+    assert_eq!(run(&mut store, retry).unwrap()["seq"], 1);
+    assert_eq!(counts(&dir), [1; 4]);
+    assert_eq!(
+        db.query_row(
+            "SELECT seq FROM world_receipt WHERE request='retry'",
+            [],
+            |r| r.get::<_, i64>(0)
+        )
+        .unwrap(),
+        1
     );
 }

@@ -129,8 +129,8 @@ async function verifyWorldQueries(invoke, author) {
       action: 'journal',
       request: { view: 'world', destination: 'd'.repeat(64), operation }
     })
-  assert.equal(journal({ kind: 'manifest' }), createHash('sha256').update('').digest('hex'))
-  let generation = 1
+  let { generation, stamp, digest } = journal({ kind: 'manifest' })
+  assert.equal(digest, createHash('sha256').update('').digest('hex'))
   for (const [from, to, source, restricted] of [
     ['서울전자', 'Taiwan', 'Café 臺灣', false],
     ['Taiwan', 'Factory', 'Supplier', false],
@@ -145,23 +145,15 @@ async function verifyWorldQueries(invoke, author) {
       revision: fingerprint,
       representation: 'text'
     }
-    const { pin } = invoke({
-      action: 'capture',
-      restricted,
-      object,
-      source,
-      selection: { start: 0, end },
-      routeId: `world.${fingerprint}.0.${end}`
-    })
-    generation = journal({ kind: 'reserve', generation, requestId, fingerprint })
-    generation = journal({
-      kind: 'append',
+    const committed = journal({
+      kind: 'commit',
       generation,
+      stamp,
       fingerprint,
+      capture: { restricted, object, selection: { start: 0, end } },
       change: {
         author,
         recordedAt: '2026-01-01T00:00:00Z',
-        pin,
         edit: {
           op: 'save',
           requestId,
@@ -177,6 +169,8 @@ async function verifyWorldQueries(invoke, author) {
         }
       }
     })
+    generation = committed.generation
+    stamp = committed.stamp
   }
   const page = (request, desktop = false) =>
     worldPage.parse(journal({ kind: 'query', desktop, request: { generation, ...request } }))

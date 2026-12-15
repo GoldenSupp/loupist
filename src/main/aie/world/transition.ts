@@ -1,12 +1,24 @@
+import { z } from 'zod'
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import type { AuthorCommand, AuthorResult, JournalOperation } from './operation'
 import { KnowledgeFailure } from '../knowledge-boundary'
 import { requireThat } from '../contract'
+
+export const completedImport = lazyZodSchema(() =>
+  z.strictObject({
+    digest: z.string().regex(/^[a-f0-9]{64}$/),
+    generation: z.int().positive(),
+    seq: z.int().nonnegative(),
+    stamp: z.string().regex(/^\d+\.\d+$/)
+  })
+)
+export type Manifest = z.infer<typeof completedImport>
 
 export function journalManifest(
   journal: (operation: JournalOperation) => unknown,
   value: Exclude<AuthorCommand, { purpose: 'processing' }>,
   config: { scopeEpoch: string; configRevision: string }
-): AuthorResult | string | null {
+): AuthorResult | Manifest | null {
   const manifest = journal({ kind: 'manifest' })
   const transition = value.purpose === 'editor' && value.transition
   if (transition && transition !== 'inspect') {
@@ -28,9 +40,8 @@ export function journalManifest(
           : undefined
     }
   }
-  if (manifest && typeof manifest === 'object') {
+  if (manifest && typeof manifest === 'object' && 'review' in manifest) {
     throw new KnowledgeFailure('setup-required')
   }
-  requireThat(manifest === null || typeof manifest === 'string', 'invalid')
-  return manifest
+  return manifest === null ? null : completedImport.parse(manifest)
 }

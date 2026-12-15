@@ -1,9 +1,12 @@
 import { disclose, discloseProjection, discloseWorldPage } from './disclosure'
-import { readDesktopModelsOrStatus, resolveProcessingChoice } from './builtin-processing'
-import { worldSummary } from './world-summary'
+import {
+  pendingDrafts,
+  type Draft,
+  readDesktopModelsOrStatus,
+  resolveProcessingChoice
+} from './builtin-processing'
 import { randomUUID } from 'node:crypto'
 import type { BrowserWindow } from 'electron'
-import type { KnowledgeRequest } from '../../../shared/rpc-contract/loupist-params'
 import { requireThat } from '../../aie/contract'
 import { evaluateLens } from '../../aie/lens/lens'
 import { authorized, editWorld, inspectWorld } from '../../aie/world/publisher'
@@ -19,15 +22,7 @@ import { source } from '../../aie/world/fields'
 import type { desktopReader } from '../workspace-access'
 import type { StorageClient } from '../storage/client'
 
-type Engine = Extract<KnowledgeRequest, { action: 'world' | 'lens' }>
-type Draft = {
-  desktop?: boolean
-  id: string
-  request: Engine
-  head: string
-  expires: number
-  trace?: Trace
-}
+type Engine = Draft['request']
 export function builtin(
   storage: StorageClient,
   scope: string,
@@ -47,16 +42,12 @@ export function builtin(
     await storage.write(record, version, Buffer.from(JSON.stringify(drafts)), current, { signal })
     notify()
   }
-  const pending = async () =>
-    (await load()).drafts.map(({ id, request: r }) => ({
-      id,
-      view: r.action,
-      fact:
-        r.action === 'world' && r.verb === 'propose' && r.input
-          ? worldSummary(r.input, id)
-          : undefined,
-      summary: [r.action, r.verb, r.agent, r.model, r.ref, r.input].filter(Boolean).join(' ')
-    }))
+  const pending = async (reader?: ReturnType<typeof desktopReader>) => {
+    const { drafts } = await load()
+    const result = await pendingDrafts(drafts, reader)
+    requireThat(current() && !signal.aborted, 'denied')
+    return result
+  }
   async function run(
     reader: ReturnType<typeof desktopReader>,
     request: Engine,
@@ -289,7 +280,10 @@ export function builtin(
         revisions,
         edit,
         trace ? { proposalId: id, trace } : undefined,
-        async (ctx, t) => checkCompletion(await worldProcessor.state(ctx), t),
+        async (ctx, t) => {
+          checkCompletion(await worldProcessor.state(ctx, t.runId), t)
+          requireThat(draft && draft.expires > Date.now(), 'stale')
+        },
         draft?.desktop !== true || trace?.route.isolation === 'read-only-sandbox'
       )
       requireThat(result, 'cancelled')

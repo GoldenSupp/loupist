@@ -4,7 +4,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { checkCachedElevateHelpers, summarizeCheck } from '../nsis/replace-cached-nsis-elevate.mjs'
-import { resolveArchLayouts, runWindowsSigningPreflight } from './preflight-windows-signing.mjs'
+import {
+  resolveArchLayouts,
+  runWindowsSigningPreflight
+} from './preflight-upstream-orca-signing.mjs'
 import { combineInnerSigningBatch } from './windows-inner-signing-batch.mjs'
 
 function seedValidWorkspace(
@@ -87,7 +90,7 @@ function seedValidWorkspace(
   return { cacheDir }
 }
 
-describe('preflight-windows-signing', () => {
+describe('preflight-upstream-orca-signing', () => {
   let rootDir
 
   afterEach(() => {

@@ -87,6 +87,109 @@ it('meters UTC days across profile restarts and excludes edited ideas and their 
   }
 })
 
+it('keeps a failed watch refresh visible until a background retry succeeds', async () => {
+  const directory = await mkdtemp(join(root, 'retry-'))
+  const { input, grant } = fixture()
+  const findings = evaluatedIdeas(input, grant.signal)
+  let unavailable = false
+  const desk = lensDesk(open(directory), scope, {
+    current: live,
+    ideas: async () => {
+      if (unavailable) {
+        throw new Error('unavailable')
+      }
+      return { seq: 1, findings }
+    },
+    query: async () => {
+      throw new Error('unexpected query')
+    },
+    changed: () => {}
+  })
+  try {
+    await desk.run({ action: 'watch', computation: findings[0].id })
+    unavailable = true
+    await desk.refresh('tick')
+    unavailable = false
+    expect((await desk.run({ action: 'read' })).refreshFailed).toBe(true)
+    await desk.refresh('tick')
+    expect((await desk.run({ action: 'read' })).refreshFailed).toBe(false)
+  } finally {
+    await retireStorage(directory)
+  }
+})
+
+it('recovers unread Lens references only for freshly authorized matching watches without charging again', async () => {
+  const directory = await mkdtemp(join(root, 'unread-'))
+  const { input, grant } = fixture()
+  input.readings[1].value = true
+  const findings = evaluatedIdeas(input, grant.signal)
+  const idea = findings.find((f) => f.state === 'contradicted')!
+  const watch = { action: 'watch' as const, computation: idea.id }
+  let allowed = true
+  const start = () =>
+    lensDesk(open(directory), scope, {
+      current: live,
+      ideas: async () => {
+        if (!allowed) {
+          throw new Error('denied')
+        }
+        return { seq: 1, findings }
+      },
+      query: async () => {
+        throw new Error('unexpected query')
+      },
+      changed: () => {}
+    })
+  try {
+    const first = start()
+    await first.run(watch)
+    await first.run({ action: 'sleep', armed: true, allocation: 40 })
+    await first.refresh('tick')
+    await retireStorage(directory)
+    const second = start()
+    expect(await second.run({ action: 'read' })).toMatchObject({
+      armed: false,
+      watches: [],
+      alerts: [],
+      drafts: [],
+      hiddenUpdates: true,
+      runs: 1
+    })
+    allowed = false
+    await expect(second.run(watch)).rejects.toThrow('denied')
+    allowed = true
+    const revisions = idea.revisions
+    idea.revisions = ['changed']
+    expect(await second.run(watch)).toMatchObject({ alerts: [], drafts: [], hiddenUpdates: true })
+    idea.revisions = revisions
+    const recovered = await second.run(watch)
+    expect(recovered).toMatchObject({
+      armed: false,
+      alerts: [{ revisions }],
+      drafts: [[{ revisions }]],
+      hiddenUpdates: false,
+      runs: 1
+    })
+    await sleepBudget(open(directory), live, { allocation: 50 })
+    await expect(second.run({ action: 'dismiss', delivery: recovered.delivery! })).rejects.toThrow(
+      'conflict'
+    )
+    const retry = await second.run({ action: 'read' })
+    expect(retry).toMatchObject({ alerts: [{ revisions }], drafts: [[{ revisions }]] })
+    await second.run({ action: 'dismiss', delivery: retry.delivery! })
+    await second.run({ action: 'sleep', armed: true })
+    await second.refresh('tick')
+    expect(await second.run({ action: 'read' })).toMatchObject({
+      alerts: [],
+      drafts: [],
+      hiddenUpdates: false,
+      runs: 1
+    })
+  } finally {
+    await retireStorage(directory)
+  }
+})
+
 const binary = process.env.LOUPIST_TEST_KNOWLEDGE_ADDON
 it.skipIf(!binary)(
   'follows an offline CSV through contested witnesses, Lens, a free alert and a cited draft',

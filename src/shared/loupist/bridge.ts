@@ -44,6 +44,7 @@ export type Control = {
 }
 export type ResearchDraft = {
   preset?: string
+  blocked?: 'stale' | 'unavailable'
   id: string
   summary: string
   fact?: {

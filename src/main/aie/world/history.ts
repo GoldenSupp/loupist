@@ -178,6 +178,16 @@ export function replay(
     return key('world.lineage', destination, edit.requestId)
   }
 
+  function checkTrace(trace: Trace, edit: Save) {
+    requireThat(
+      view === 'world' &&
+        trace.sourceRevision === sourceRevision(edit) &&
+        !proposals.has(trace.proposalId) &&
+        !runs.has(trace.runId),
+      'invalid'
+    )
+  }
+
   function apply(change: Change, seq: number) {
     const { edit, pin, recordedAt, trace } = change
     const root = check(edit, true)
@@ -193,13 +203,7 @@ export function replay(
       return
     }
     if (trace) {
-      requireThat(
-        view === 'world' &&
-          trace.sourceRevision === sourceRevision(edit) &&
-          !proposals.has(trace.proposalId) &&
-          !runs.has(trace.runId),
-        'invalid'
-      )
+      checkTrace(trace, edit)
       proposals.add(trace.proposalId)
       runs.add(trace.runId)
     }
@@ -305,5 +309,5 @@ export function replay(
       ? { publication: approval.parse(data), verified: { ...config, sequence } }
       : {}
   }
-  return { check, apply, receipts, records, publication }
+  return { check, checkTrace, apply, receipts, records, publication }
 }

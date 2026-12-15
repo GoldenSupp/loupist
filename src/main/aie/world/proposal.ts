@@ -101,7 +101,7 @@ export function verifyProposal(
   fact: Source,
   head: string
 ) {
-  const { preference, last } = snapshot
+  const { preference, selected } = snapshot
   const { requestId, revision, runId } = proposed
   const request = { requestId, revision, source: fact.source, start: fact.start, end: fact.end }
   requireThat(
@@ -114,11 +114,15 @@ export function verifyProposal(
       preference.route.option === proposed.route.option &&
       preference.route.model === proposed.route.model &&
       processingRevision(snapshot, preference.stamp) === revision &&
-      last?.status === 'completed' &&
-      last.requestId === requestId &&
-      last.runId === runId &&
-      last.digest === processingDigest(actor, request, proposed.route, runId) &&
-      last.proposal === key('processing.proposal', proposed.labels),
+      selected?.status === 'completed' &&
+      selected.revision === snapshot.revision &&
+      selected.requestId === requestId &&
+      selected.runId === runId &&
+      selected.digest ===
+        (selected.subject
+          ? processingDigest(actor, request, proposed.route, runId)
+          : key('processing.request', actor, request, proposed.route, runId)) &&
+      selected.proposal === key('processing.proposal', proposed.labels),
     'stale'
   )
 }

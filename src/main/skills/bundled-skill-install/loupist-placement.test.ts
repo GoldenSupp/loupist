@@ -15,6 +15,7 @@ import {
   removeSkillHomes,
   serviceInput,
   writeCopy,
+  EDITED_TEXT,
   OLD_TEXT,
   NEW_SOURCE,
   NAME
@@ -92,4 +93,36 @@ test('unowned edited copies do not trigger global freshness nudges', async () =>
   await writeCopy(home.shared, OLD_TEXT, { extra: 'edit' })
   const plan = await previewBundledSkillInstall(serviceInput(home, { installedOnly: true }))
   expect(plan.skills.flatMap((s) => s.ops)).toEqual([])
+})
+
+test('editing an installed folder keeps its nudge without granting automatic replacement', async () => {
+  const home = await makeSkillHome()
+  const input = serviceInput(home, { agents: [] })
+  const initial = { ...input, sources: [{ ...NEW_SOURCE, text: OLD_TEXT }] }
+  await installBundledSkills(initial, (await previewBundledSkillInstall(initial)).planDigest)
+  const preview = async () =>
+    (await previewBundledSkillInstall({ ...input, installedOnly: true })).skills.flatMap(
+      (s) => s.ops
+    )
+  await writeCopy(home.shared, EDITED_TEXT)
+  expect(await preview()).toMatchObject([{ kind: 'leave', reason: 'edited' }])
+  await writeCopy(home.shared, OLD_TEXT, { extra: 'agent metadata' })
+  expect(await preview()).toMatchObject([{ kind: 'leave', reason: 'edited' }])
+  await rename(home.shared, join(home.root, 'removed'))
+  await writeCopy(home.shared, EDITED_TEXT)
+  expect(await preview()).toEqual([])
+})
+
+test('a newer build without this profile’s receipt is protected from downgrade', async () => {
+  const home = await makeSkillHome()
+  const input = serviceInput(home, { agents: [] })
+  await installBundledSkills(input, (await previewBundledSkillInstall(input)).planDigest)
+  const earlier = await previewBundledSkillInstall({
+    ...input,
+    stateDirectory: join(home.root, 'other-profile'),
+    sources: [{ ...NEW_SOURCE, text: OLD_TEXT, releasedDigests: [] }]
+  })
+  expect(earlier.skills[0].ops).toMatchObject([
+    { kind: 'leave', reason: 'other-build', replaceable: false }
+  ])
 })

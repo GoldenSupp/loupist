@@ -42,8 +42,13 @@ export async function hashPath(hash: Hash, p: Definition, path: string) {
       if (!target) {
         continue
       }
-      const info = await stat(target, { bigint: true })
-      if (info.isFile()) {
+      const info = await stat(target, { bigint: true }).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT' || error.code === 'EACCES') {
+          return undefined
+        }
+        throw error
+      })
+      if (info?.isFile()) {
         hash.update(
           JSON.stringify([target, String(info.ino), String(info.size), String(info.ctimeNs)])
         )

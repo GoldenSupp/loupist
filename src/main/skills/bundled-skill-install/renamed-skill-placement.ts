@@ -1,4 +1,4 @@
-import { ownsPlacement } from './loupist-placement'
+import { ownsPlacedFolder, ownsPlacement } from './loupist-placement'
 import { join, resolve } from 'node:path'
 import type { BundledSkillOp } from '../../../shared/skills/bundled/bundled-skill-plan'
 import type { BundledSkillSource } from './bundled-skill-sources'
@@ -66,11 +66,19 @@ export async function planFormerSkillPlacements(
       owned = await releasedTarget(join(root.path, source.name))
     }
     const cloud = await hasCloudReceipt(stateDirectory, keys)
-    const ours = !cloud && (await ownsPlacement(input, path, observed))
-    if (!ours) {
-      owned = false
-    }
-    installed ||= owned || (ours && classified.folderClass === 'edited')
+    owned = owned && !cloud && (await ownsPlacement(input, path, observed))
+    const edited = !cloud && classified.folderClass === 'edited'
+    // A build from before the rename recorded these bytes under the former name.
+    const otherBuild =
+      edited &&
+      (await isOtherBuildCopy(
+        filesystem,
+        input.destination,
+        { name, releasedDigests: source.releasedDigests },
+        observed
+      ))
+    const ours = edited && !otherBuild && (await ownsPlacedFolder(input, path))
+    installed ||= owned || ours
     const reason = (await hasPendingCloudTransaction(stateDirectory, keys))
       ? 'busy'
       : owned && !(await filesystem.canWrite(root.realPath))
@@ -79,7 +87,6 @@ export async function planFormerSkillPlacements(
     if (!owned || reason) {
       if (
         ours &&
-        classified.folderClass === 'edited' &&
         observed.kind === 'folder' &&
         observed.entries.length > 1 &&
         observed.skillDigest !== null &&
@@ -98,18 +105,11 @@ export async function planFormerSkillPlacements(
           reason ??
           (observed.kind === 'unreadable'
             ? 'unreadable'
-            : !ours || classified.folderClass !== 'edited'
-              ? 'other'
-              : // A build from before the rename recorded these bytes under the former name.
-                !cloud &&
-                  (await isOtherBuildCopy(
-                    filesystem,
-                    input.destination,
-                    { name, releasedDigests: source.releasedDigests },
-                    observed
-                  ))
-                ? 'other-build'
-                : 'edited')
+            : otherBuild
+              ? 'other-build'
+              : ours
+                ? 'edited'
+                : 'other')
       })
       continue
     }

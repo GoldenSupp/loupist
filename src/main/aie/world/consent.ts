@@ -191,7 +191,7 @@ export async function confirmExtraction(
     type: 'question',
     message: ko ? '선택한 구절을 이 모델에 보낼까요?' : 'Send the selected passage to this model?',
     detail: [
-      `${owner} ${JSON.stringify(context.identity.principal.projectId)}`,
+      `${owner} ${JSON.stringify(context.projectName ?? context.identity.principal.projectId)}`,
       `${ko ? '프로필' : 'Profile'} ${JSON.stringify(context.profileId)} · ${ko ? '작업 공간' : 'Workspace'} ${JSON.stringify(context.scope.workspace)}`,
       `${agentLabel} · ${modelLabel} (${route.provider}) · ${isolationNote}`,
       `UTF-8 [${first}, ${first + Buffer.byteLength(passage)})`,

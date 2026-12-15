@@ -22,9 +22,9 @@ describe.skipIf(process.platform === 'win32')('packaged AppImage serve entrypoin
         mkdirSync(dir, { recursive: true })
       }
       mkdirSync(join(appOutDir, 'resources/bin'), { recursive: true })
-      cpSync('resources/linux/bin/orca-ide', join(appOutDir, 'resources/bin/orca-ide'))
+      cpSync('resources/linux/bin/orca-ide', join(appOutDir, 'resources/bin/loupist'))
       writeFileSync(
-        join(appOutDir, 'orca-ide'),
+        join(appOutDir, 'loupist'),
         `#!/usr/bin/env node
 console.log(JSON.stringify({args:process.argv.slice(2),node:process.env.ELECTRON_RUN_AS_NODE,
   options:process.env.NODE_OPTIONS,saved:process.env.ORCA_NODE_OPTIONS,appimage:process.env.APPIMAGE}));
@@ -42,8 +42,8 @@ process.exit(17);
       writeAppImageServeLauncher({
         appOutDir,
         packager: {
-          executableName: 'orca-ide',
-          appInfo: { productName: 'Orca', productFilename: 'Orca' },
+          executableName: 'loupist',
+          appInfo: { productName: 'Loupist', productFilename: 'Loupist' },
           config: { appImage: {} }
         }
       })
@@ -51,16 +51,16 @@ process.exit(17);
         appDir: appOutDir,
         stageDir,
         arch: Arch.x64,
-        output: join(root, 'orca.AppImage'),
+        output: join(root, 'loupist.AppImage'),
         options: {
-          executableName: 'orca-ide',
-          productName: 'Orca',
-          productFilename: 'Orca',
-          desktopEntry: '[Desktop Entry]\nType=Application\nName=Orca\nExec=AppRun\n',
+          executableName: 'loupist',
+          productName: 'Loupist',
+          productFilename: 'Loupist',
+          desktopEntry: '[Desktop Entry]\nType=Application\nName=Loupist\nExec=AppRun\n',
           icons: [{ file: icon, size: 128 }]
         }
       })
-      const appImage = '/opt/Orca with spaces.AppImage'
+      const appImage = '/opt/Loupist with spaces.AppImage'
       const foreignCli = join(root, 'foreign-cli')
       writeFileSync(foreignCli, '#!/bin/sh\necho hijacked >&2\nexit 99\n', { mode: 0o755 })
       const env = {

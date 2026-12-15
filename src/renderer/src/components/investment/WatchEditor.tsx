@@ -133,10 +133,6 @@ export function WatchEditor({ model, saved }: { model: InvestmentModel; saved?: 
     }
   }
 
-  const quickSuggestions = locale.startsWith('ko')
-    ? ['삼성전자', 'SK하이닉스', 'NVDA', 'AAPL']
-    : ['NVDA', 'AAPL', 'Samsung', 'TSM']
-
   return (
     <div className="space-y-4">
       <WatchlistControls
@@ -182,25 +178,18 @@ export function WatchEditor({ model, saved }: { model: InvestmentModel; saved?: 
       ) : null}
 
       {sortedAssets.length === 0 ? (
-        <div className="space-y-3 rounded-lg border border-border bg-card p-5 text-center">
-          <p className="text-xs text-muted-foreground">
-            {t('investment.emptyWatch', 'Search above to track equities, ETFs, or custom assets.')}
-          </p>
-          <div className="flex flex-wrap justify-center gap-1.5">
-            {quickSuggestions.map((symbol) => (
-              <Button
-                key={symbol}
-                type="button"
-                size="xs"
-                variant="outline"
-                disabled={busy || needsRead}
-                onClick={() => setQuery(symbol)}
-              >
-                {symbol}
-              </Button>
-            ))}
-          </div>
-        </div>
+        <p className="rounded-lg border border-border bg-card p-5 text-center text-xs text-muted-foreground">
+          {t('investment.emptyWatch', 'Add a ticker or company name as a manual label.')}
+          {session && (
+            <>
+              {' '}
+              {t(
+                'investment.watchLocalLookup',
+                'Only an exact FIGI can match an asset saved on this device.'
+              )}
+            </>
+          )}
+        </p>
       ) : (
         <div className="overflow-hidden rounded-lg border border-border bg-card">
           <ul className="divide-y divide-border">

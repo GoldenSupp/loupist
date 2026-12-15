@@ -1,9 +1,9 @@
 import { ledgerSchema, runBooks } from '../portfolio/ledger'
 import { createHash } from 'node:crypto'
-import { chmod, lstat, open, realpath } from 'node:fs/promises'
+import { open, realpath } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { hardenWindowsCredentialPath } from '../../../shared/secure-storage/windows-credential-file-io'
+import { secure, present } from './profile-files'
 import { isTransientSqliteContention } from '../../sqlite/sqlite-read-failure'
 import Database, { isSqliteAvailable } from '../../sqlite/sync-database'
 import {
@@ -28,38 +28,6 @@ const schema = {
   changes:
     'CREATE TABLE changes(cursor INTEGER PRIMARY KEY, family TEXT, scope TEXT, version INTEGER NOT NULL) STRICT',
   ...ledgerSchema
-}
-async function secure(path: string, kind: 'directory' | 'database' | 'sidecar') {
-  const directory = kind === 'directory'
-  const info = await lstat(path)
-  // macOS can return a just-unlinked WAL sidecar with no remaining directory entries.
-  if (kind === 'sidecar' && info.isFile() && info.nlink === 0) {
-    return
-  }
-  checkFormat(directory ? info.isDirectory() : info.isFile() && info.nlink === 1)
-  if (process.platform === 'win32') {
-    const hardened = await hardenWindowsCredentialPath(path, directory)
-    if (!hardened && kind === 'sidecar' && !(await present(path))) {
-      return
-    }
-    checkFormat(hardened)
-  } else {
-    checkFormat(info.uid === process.getuid?.())
-    if (info.mode & 0o077) {
-      await chmod(path, directory ? 0o700 : 0o600)
-    }
-  }
-}
-async function present(path: string) {
-  return lstat(path).then(
-    () => true,
-    (error: NodeJS.ErrnoException) => {
-      if (error.code !== 'ENOENT') {
-        throw error
-      }
-      return false
-    }
-  )
 }
 async function importCharts(db: Database, directory: string) {
   if (db.prepare("SELECT 1 FROM imports WHERE family='charts'").get()) {
@@ -169,8 +137,7 @@ export async function connect(directory: string, purpose: 'profile' | 'journal' 
     }
   }
   await sides()
-  const lease =
-    purpose === 'journal' && process.platform === 'win32' ? pinKnowledgeFile(path) : undefined
+  const lease = purpose === 'journal' ? pinKnowledgeFile(path) : undefined
   let db: Database | undefined
   try {
     db = new Database(path, { fileMustExist: true, timeout: 5000 })
@@ -178,7 +145,9 @@ export async function connect(directory: string, purpose: 'profile' | 'journal' 
     db.exec('PRAGMA foreign_keys=ON')
     await enableWal(db)
     await sides()
-    await importCharts(db, directory)
+    if (purpose === 'profile') {
+      await importCharts(db, directory)
+    }
     lease?.check()
     return new ProfileDatabase(db, lease)
   } catch (error) {
@@ -192,11 +161,13 @@ export async function connect(directory: string, purpose: 'profile' | 'journal' 
 }
 class ProfileDatabase {
   private charts: ChartStore
+  private schemaVersion: unknown
   constructor(
     private db: Database,
     private lease?: ReturnType<typeof pinKnowledgeFile>
   ) {
     this.charts = new ChartStore(db)
+    this.schemaVersion = db.pragma('schema_version', { simple: true })
   }
   close() {
     try {
@@ -205,15 +176,15 @@ class ProfileDatabase {
       this.lease?.close()
     }
   }
-  withJournalSnapshot<T>(scope: string, consume: (bytes: Buffer | null) => T): T {
-    checkFormat(process.platform !== 'win32' || this.lease)
-    this.lease?.check()
-    this.db.exec('BEGIN IMMEDIATE')
+  withJournalSnapshot<T>(scope: string, consume: (bytes: Buffer | null, version: number) => T): T {
+    checkFormat(this.lease)
+    this.lease.check()
+    this.db.exec('BEGIN')
     try {
       const row = this.run({ id: 0, op: 'read', family: 'journal', scope }).row
       checkFormat(row)
       this.lease?.check()
-      return consume(row.body ? Buffer.from(row.body) : null)
+      return consume(row.body ? Buffer.from(row.body) : null, row.version)
     } finally {
       this.db.exec('ROLLBACK')
     }
@@ -224,9 +195,21 @@ class ProfileDatabase {
         ?.version ?? 0
     )
   }
-  run(request: Exclude<Request, { op: 'close' }>, live?: () => void): Reply {
+  run(
+    request: Exclude<Request, { op: 'close' }>,
+    live?: () => void,
+    archive?: ReadonlyMap<string, Buffer>
+  ): Reply {
     const { id } = request
     const check = () => {
+      if (this.lease) {
+        this.lease.check()
+        checkFormat(
+          this.db.pragma('schema_version', { simple: true }) === this.schemaVersion &&
+            this.db.pragma('application_id', { simple: true }) === 0x4c505354 &&
+            this.db.pragma('user_version', { simple: true }) === 1
+        )
+      }
       live?.()
       if (request.cancelled && Atomics.load(request.cancelled, 0)) {
         throw new Error('denied')
@@ -276,6 +259,13 @@ class ProfileDatabase {
         throw new Error('conflict')
       }
       const version = expected + 1
+      if (archive?.size) {
+        checkFormat(family === 'journal')
+        const insert = db.prepare("INSERT OR REPLACE INTO records VALUES ('journal',?,1,?)")
+        for (const [key, bytes] of archive) {
+          insert.run(key, bytes)
+        }
+      }
       if (request.legacy) {
         db.prepare('INSERT INTO imports VALUES (?,?,?)').run(
           family,

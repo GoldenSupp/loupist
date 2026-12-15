@@ -1,6 +1,9 @@
 use super::{digest, Context, Error, ObjectRef, Pin, Result, Selection, Session, Store, MAX_PINS};
 use crate::{Actor, Document, Settings, State};
-use rusqlite::{params, TransactionBehavior::Immediate};
+use rusqlite::{
+    params,
+    TransactionBehavior::{self, Deferred, Immediate},
+};
 
 #[cfg(test)]
 mod tests;
@@ -30,7 +33,7 @@ impl ObjectRef {
 impl Store {
     /// Trusted local authoring only. The host revokes the lease before changing authority.
     pub fn author_head(&mut self, ctx: &Context, live: impl Fn() -> bool) -> Result<(i64, i64)> {
-        self.author_transaction(ctx, None, live, |_, head| Ok(head))
+        self.author_transaction(ctx, Deferred, None, live, |_, head| Ok(head))
     }
 
     pub fn verify_author_pins(
@@ -43,7 +46,7 @@ impl Store {
         if !(1..=MAX_PINS).contains(&pins.len()) {
             return Err(Error::Invalid);
         }
-        self.author_transaction(ctx, Some(expected), &live, |s, _| {
+        self.author_transaction(ctx, Deferred, Some(expected), &live, |s, _| {
             for pin in pins {
                 if !live() || pin.object.author_route(pin.selection)? != pin.route_id {
                     return Err(Error::Denied);
@@ -80,7 +83,7 @@ impl Store {
         } else {
             crate::belief::Trust::paste()
         };
-        self.author_transaction(ctx, Some(expected), live, |s, _| {
+        self.author_transaction(ctx, Immediate, Some(expected), live, |s, _| {
             s.retain_author(object, source, selection, &trust)
         })
     }
@@ -156,6 +159,7 @@ impl Store {
     pub(crate) fn author_transaction<T>(
         &mut self,
         ctx: &Context,
+        mode: TransactionBehavior,
         expected: Option<(i64, i64)>,
         live: impl Fn() -> bool,
         action: impl FnOnce(&Session<'_>, (i64, i64)) -> Result<T>,
@@ -163,8 +167,7 @@ impl Store {
         if ctx.actor != Actor::User || !live() {
             return Err(Error::Denied);
         }
-        // Take the writer reservation even for verification so a competing revoke cannot interleave.
-        self.transaction(ctx, Immediate, |s| {
+        self.transaction(ctx, mode, |s| {
             let config = s.current()?;
             if s.epoch <= 0
                 || config.revision <= 0
@@ -201,7 +204,10 @@ impl Session<'_> {
             params![self.scope, pin.route_id, pin.object.source_id],
             |row| row.get(0),
         )?;
-        if !original || pin.grant_epoch != 1 {
+        if !original
+            || pin.grant_epoch != 1
+            || pin.object.author_route(pin.selection)? != pin.route_id
+        {
             return Err(Error::Denied);
         }
         self.resolve(pin).map(|_| ())

@@ -12,7 +12,11 @@ An unrecognized version or layout returns `Error::Unsupported` on open or the ne
 
 ## Journal recovery
 
-Desktop setup backs up a pre-v5 database beside the original before native migration. World and Lens import independently on first use under a legacy snapshot lock. The exact source bytes and SHA-256 in `journal_import` commit with the head. Failed imports roll back together. Reopen to retry. Processing preferences stay in the profile store. A source digest mismatch after cutover stops access. Preserve both databases and their sidecars, then reconcile the divergent edits before restoring a snapshot. Restoring an old database alone discards newer revisions.
+Desktop setup backs up a pre-v5 database before migration. World and Lens migrate independently on first use. The native transaction commits the destination head, imported revisions, pending requests and a completion record in `journal_import` containing the source bytes, SHA-256 and imported sequence. Failed imports roll back together. Reopen to retry.
+
+After cutover, a consistent SQLite backup of `knowledge-v1.sqlite` contains the migrated journals without `changes.sqlite`. For a complete profile, stop all writers and back up the entire profile together, including SQLite sidecars, processing preferences, receipts and any journals awaiting migration. A divergent legacy source still blocks access. Preserve both snapshots and reconcile the edits before retiring the legacy file.
+
+A reviewed save now reserves, captures and appends in one transaction. Interrupted older reservations stay intact and cannot block unrelated saves. Retry the identical reviewed request to finish one. Never clear a reservation based on age, since the earlier capture may already own evidence.
 
 ## Host boundary
 

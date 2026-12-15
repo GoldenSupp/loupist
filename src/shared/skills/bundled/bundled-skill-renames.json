@@ -1,6 +1,5 @@
 {
   "loupist-execution": ["aie-execution"],
-  "loupist-setup": ["aie-setup"],
   "loupist-cli": ["orca-cli"],
   "loupist-computer-use": ["orca-computer-use", "computer-use"],
   "loupist-emulator-android": ["orca-emulator-android"],

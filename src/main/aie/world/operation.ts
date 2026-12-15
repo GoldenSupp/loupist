@@ -29,8 +29,18 @@ export type JournalOperation =
     }
   | { kind: 'page'; after: number; generation?: number }
   | { kind: 'import'; source: string; digest: string }
-  | { kind: 'reserve'; generation: number; requestId: string; fingerprint: string }
-  | { kind: 'append'; generation: number; change: Change; fingerprint: string }
+  | {
+      kind: 'commit'
+      generation: number
+      stamp: string
+      change: Omit<Change, 'pin'>
+      fingerprint: string
+      capture?: {
+        restricted: boolean
+        object: Citation['object']
+        selection: Citation['selection']
+      }
+    }
 
 type Header = { scopeEpoch: string; configRevision: string }
 type Citation = NonNullable<Reviewed['citations'][number]['value']>['pin']
@@ -41,15 +51,6 @@ export type AuthorNativeCommand = { op: 'author'; version: 1; identity: Identity
       action: 'journal'
       request: { destination: string; view: 'world' | 'lens'; operation: JournalOperation }
     })
-  | (Header & {
-      action: 'capture'
-      restricted: boolean
-      routeId: string
-      object: Citation['object']
-      source: string
-      selection: Citation['selection']
-    })
-  | (Header & { action: 'verify'; pins: PassagePin[] })
 )
 export type AuthorCommand = { scope: GraphDestination } & (
   | {
@@ -80,6 +81,7 @@ export type AuthorTurn = {
   directory: string
   profileId: string
   identity: Identity
+  session?: object
   native: { author(command: AuthorNativeCommand, revoked: Int32Array): unknown }
   value: AuthorCommand
   revoked: Int32Array

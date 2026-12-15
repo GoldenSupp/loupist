@@ -120,15 +120,18 @@ async function run() {
     const missing = join(directory, 'missing.node')
     const fallback = 'globalThis.fallbackRan=true; module.exports={knowledgeV1:()=>\'{"Ok":1}\'}'
     await writeFile(`${missing}.js`, fallback)
-    await assert.rejects(open({ addonPath: missing }), /unavailable/)
+    await assert.rejects(open({ addonPath: missing }), /missing-binary/)
     await mkdir(missing)
     await writeFile(join(missing, 'index.js'), fallback)
-    await assert.rejects(open({ addonPath: missing }), /unavailable/)
+    await assert.rejects(open({ addonPath: missing }), /missing-binary/)
     assert.equal(globalThis.fallbackRan, undefined)
-    await assert.rejects(open({ addonSha256: '0'.repeat(64) }), /unavailable/)
+    await assert.rejects(open({ addonSha256: '0'.repeat(64) }), /missing-binary/)
     const invalid = join(directory, 'invalid.node')
     await writeFile(invalid, 'invalid')
-    await assert.rejects(open({ addonPath: invalid, addonSha256: hash('invalid') }), /unavailable/)
+    await assert.rejects(
+      open({ addonPath: invalid, addonSha256: hash('invalid') }),
+      /missing-binary/
+    )
   }
   const probe = await open()
   probe.close()
@@ -138,7 +141,7 @@ async function run() {
     await verifyBinary(module, user, directory)
   }
   module.knowledgeV1 = undefined
-  await assert.rejects(open(), /unavailable/)
+  await assert.rejects(open(), /missing-binary/)
   const events = []
   let previous
   module.knowledgeV1 = (raw) => {

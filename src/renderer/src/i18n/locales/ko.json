@@ -221,7 +221,7 @@
     "watchAppended": "대화 초안에 추가했습니다. 메시지는 전송하지 않았습니다.",
     "referenceChanged": "종목 정보 변경됨",
     "referenceMissing": "오프라인",
-    "emptyWatch": "위에서 종목명이나 티커를 검색해 관심 자산을 추가하세요.",
+    "emptyWatch": "티커나 회사명을 직접 입력해 관심 목록에 추가하세요.",
     "unwatch": "관심 해제",
     "holdingDiscard": "버리기",
     "record": "대화로 기록",
@@ -337,7 +337,7 @@
     "alertRule": {
       "manage": "자동화 열기"
     },
-    "searching": "검색 중…",
+    "searching": "이 기기에 저장된 자산을 확인하는 중…",
     "viewOptions": "보기 설정",
     "watchAppendedShort": "초안에 추가됨",
     "watchCustomAdd": "직접 추가",
@@ -362,7 +362,9 @@
       "sortSymbol": "티커순",
       "ticker": "티커"
     },
-    "watchSearchPlaceholder": "종목명 또는 티커 검색·추가…",
+    "watchSearchPlaceholder": "이름 직접 추가 또는 정확한 FIGI로 기기 내 조회…",
+    "watchLocalLookup": "이 기기에 저장된 자산은 정확한 FIGI를 입력해야 조회할 수 있습니다.",
+    "watchManualPlaceholder": "티커나 이름 직접 추가…",
     "ledger": {
       "apply": "적용",
       "proposed": "변경 제안",
@@ -402,6 +404,7 @@
       "choose": "비교할 종목을 2~8개 선택하거나 World에서 비교를 시작하세요.",
       "contested": "근거 상충",
       "contradicted": "반증",
+      "dismissUpdates": "저장된 알림과 초안 모두 지우기",
       "draft": "검토용 초안 · 미게시",
       "edited": "사용자 수정",
       "failed": "렌즈를 새로 고치지 못했습니다. 로컬 지식 접근 권한을 확인하고 다시 시도하세요.",
@@ -414,6 +417,7 @@
       "quota": "{{runs}}/4 · ≤10% · UTC",
       "reported": "보고 수치",
       "requires": "선행 조건",
+      "savedUpdates": "저장된 알림이나 초안 중 일부가 숨겨져 있습니다. 같은 아이디어나 동일한 조건의 수치를 다시 추적하면 근거가 일치하는 항목을 볼 수 있습니다.",
       "sleep": "슬립 타임",
       "sleepHint": "수치나 아이디어를 추적하고 일일 할당량을 10단위 이상으로 설정하세요. 로컬 초안당 1단위를 사용합니다. 앱을 닫으면 추적과 슬립 타임이 중지됩니다.",
       "stop": "추적 중지",
@@ -495,6 +499,7 @@
       "projectTotals": "프로젝트 전체 장부 합계",
       "resetClock": "승인하면 장부의 관측 시각을 재설정합니다. 이력은 유지됩니다.",
       "superseded": "버전 {{revision}} 반영으로 만료되었습니다. 최신 장부를 기준으로 다시 제안하세요.",
+      "extractionStale": "이 제안은 더 이상 적용할 수 없습니다. 제안을 버리고 같은 구절에서 다시 추출하세요.",
       "opened": "설정을 열었습니다. 소스에서 서버 설정을 확인하세요.",
       "review": "검토 대기 중",
       "before": "현재 보유 내역",

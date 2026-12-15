@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap rescap">
+  IgnorableNamespaces="uap uap5 desktop4 rescap">
   <Identity Name="JunhoYoon.Loupist" Publisher="CN=9E1DEEF2-F876-491D-8170-F745F6A833EA"
     ProcessorArchitecture="x64" Version="{{version}}" />
   <Properties>
@@ -28,6 +30,12 @@
         <uap:Extension Category="windows.protocol">
           <uap:Protocol Name="loupist" />
         </uap:Extension>
+        <uap5:Extension Category="windows.appExecutionAlias" Executable="resources\bin\loupist.exe"
+          EntryPoint="Windows.FullTrustApplication">
+          <uap5:AppExecutionAlias desktop4:Subsystem="console">
+            <uap5:ExecutionAlias Alias="loupist.exe" />
+          </uap5:AppExecutionAlias>
+        </uap5:Extension>
       </Extensions>
     </Application>
   </Applications>

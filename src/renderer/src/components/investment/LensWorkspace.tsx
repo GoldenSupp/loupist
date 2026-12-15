@@ -158,6 +158,7 @@ function WatchPanel({
     allocation >= Math.max(10, desk.runs * 10) &&
     allocation <= 1000000 &&
     desk.watches.length > 0
+  const { delivery } = desk
   const sleep = t('investment.lens.sleep', 'Sleep-Time')
   return (
     <section className="space-y-3 rounded-lg border border-border bg-card p-3.5 text-xs text-card-foreground">
@@ -180,6 +181,14 @@ function WatchPanel({
           </Button>
         </div>
       ))}
+      {desk.hiddenUpdates && (
+        <p role="status" className="text-muted-foreground">
+          {t(
+            'investment.lens.savedUpdates',
+            'Some saved alerts or drafts are hidden. Watch the same idea or follow the same figure and condition again to view evidence that still matches.'
+          )}
+        </p>
+      )}
       {desk.alerts.length > 0 && (
         <div className="space-y-2" role="status">
           <h4 className="font-medium">{t('investment.lens.alerts', 'Falsifier alerts')}</h4>
@@ -237,6 +246,16 @@ function WatchPanel({
           {group.map((f) => evidence(f, t))}
         </div>
       ))}
+      {delivery && (
+        <Button
+          size="xs"
+          variant="ghost"
+          disabled={busy}
+          onClick={() => submit({ action: 'dismiss', delivery })}
+        >
+          {t('investment.lens.dismissUpdates', 'Dismiss all saved alerts and drafts')}
+        </Button>
+      )}
       {!!desk.findings.length && (
         <DependencyGraph findings={desk.findings} busy={busy} submit={submit} />
       )}
@@ -325,7 +344,7 @@ export function LensWorkspace({
         submit={desk ? submit : undefined}
         busy={busy}
       />
-      {failed && (
+      {(failed || desk?.refreshFailed) && (
         <p role="alert" className="text-xs text-muted-foreground">
           {t(
             'investment.lens.failed',

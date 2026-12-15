@@ -12,6 +12,11 @@ import { bundledSkillPathKey, linkPointsAt } from './bundled-skill-targets'
 
 type Input = Pick<BundledSkillPlanInput, 'stateDirectory' | 'filesystem' | 'destination'>
 
+function placementFile(input: Input, location: string) {
+  const id = createHash('sha256').update(location).digest('hex')
+  return join(input.stateDirectory, 'loupist-placements', `${id}.json`)
+}
+
 async function placement(input: Input, path: string, observed: BundledSkillObserved) {
   const { filesystem } = input
   const parent = await filesystem.realpath(dirname(path))
@@ -31,9 +36,8 @@ async function placement(input: Input, path: string, observed: BundledSkillObser
     return
   }
   const location = bundledSkillPathKey(path)
-  const id = createHash('sha256').update(location).digest('hex')
   return {
-    file: join(input.stateDirectory, 'loupist-placements', `${id}.json`),
+    file: placementFile(input, location),
     text: JSON.stringify({ version: 1, location, parent, stamp, fileStamp, ...content })
   }
 }
@@ -44,6 +48,31 @@ export async function ownsPlacement(input: Input, path: string, observed: Bundle
   }
   const receipt = await placement(input, path, observed)
   return !!receipt && (await readFile(receipt.file, 'utf8').catch(() => null)) === receipt.text
+}
+
+/** Edits keep a folder visible, but never authorize replacing or retiring its contents. */
+export async function ownsPlacedFolder(input: Input, path: string) {
+  if (input.destination.scope !== 'global') {
+    return true
+  }
+  const location = bundledSkillPathKey(path)
+  const parent = await input.filesystem.realpath(dirname(path))
+  const stamp = await input.filesystem.stat(path)
+  if (!parent || stamp?.kind !== 'directory' || !stamp.identity) {
+    return false
+  }
+  try {
+    const receipt = JSON.parse(await readFile(placementFile(input, location), 'utf8'))
+    return (
+      receipt?.version === 1 &&
+      receipt.location === location &&
+      receipt.parent === parent &&
+      receipt.stamp?.kind === 'directory' &&
+      receipt.stamp.identity === stamp.identity
+    )
+  } catch {
+    return false
+  }
 }
 
 export async function recordPlacement(input: Input, path: string, observed: BundledSkillObserved) {

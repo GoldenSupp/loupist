@@ -1,4 +1,4 @@
-import { ownsPlacement } from './loupist-placement'
+import { ownsPlacedFolder, ownsPlacement } from './loupist-placement'
 import { bundledSkillDigestOf } from './bundled-skill-plan-identity'
 import { join } from 'node:path'
 import type {
@@ -114,10 +114,7 @@ async function planTarget(
     ? 'other'
     : await bundledSkillFreshnessClass(filesystem, classified, linked, context)
   const stale = (kind: string) => kind === 'released' || kind === 'edited'
-  if (
-    (stale(folderClass) && !(await ownsPlacement(context.input, path, observed))) ||
-    (stale(classified.folderClass) && (await hasCloudReceipt(stateDirectory, stateKeys)))
-  ) {
+  if (stale(classified.folderClass) && (await hasCloudReceipt(stateDirectory, stateKeys))) {
     folderClass = 'other'
   } else if (
     folderClass === 'edited' &&
@@ -125,6 +122,11 @@ async function planTarget(
   ) {
     // A newer build's bytes are unknown here; never call them stale or offer to downgrade them.
     folderClass = 'other-build'
+  } else if (
+    (folderClass === 'released' && !(await ownsPlacement(context.input, path, observed))) ||
+    (folderClass === 'edited' && !(await ownsPlacedFolder(context.input, path)))
+  ) {
+    folderClass = 'other'
   }
   const absent = folderClass === 'absent'
   const { restoreFrom, cleanup } = await recoverySiblings(filesystem, source, digest, root, absent)

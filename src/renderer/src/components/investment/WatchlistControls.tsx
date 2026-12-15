@@ -233,7 +233,14 @@ export function WatchlistControls({
             autoComplete="off"
             readOnly={busy || disabled}
             value={query}
-            placeholder={t('investment.watchSearchPlaceholder', 'Search or add symbol or company…')}
+            placeholder={
+              session
+                ? t(
+                    'investment.watchSearchPlaceholder',
+                    'Add a label or look up an exact FIGI locally…'
+                  )
+                : t('investment.watchManualPlaceholder', 'Add a ticker or name as a label…')
+            }
             className="h-8 min-w-0 flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
             onFocus={() => setDropdownOpen(true)}
             onChange={(event) => {
@@ -291,7 +298,7 @@ export function WatchlistControls({
           >
             {searching && results.length === 0 ? (
               <p className="px-2.5 py-2 text-xs text-muted-foreground">
-                {t('investment.searching', 'Searching…')}
+                {t('investment.searching', 'Checking local records…')}
               </p>
             ) : null}
             {results.map((choice, index) => {
@@ -344,7 +351,7 @@ export function WatchlistControls({
               )}
             >
               <span className="truncate">
-                {t('investment.addCustomInline', 'Add "{{name}}" as custom asset', {
+                {t('investment.addCustomInline', 'Add "{{name}}" as a manual label', {
                   name: trimmed
                 })}
               </span>

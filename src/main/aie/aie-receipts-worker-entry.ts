@@ -1,3 +1,4 @@
+import { closeJournalConnection } from './world/storage'
 import { profileFolder } from './profile-folders'
 import { backupBeforeMigration } from './knowledge-provision'
 import { pinKnowledgeFile } from './knowledge-files'
@@ -96,6 +97,7 @@ if (port) {
       const store = await owner
       try {
         store?.receipts.close()
+        await closeJournalConnection()
       } finally {
         store?.lease.close()
       }

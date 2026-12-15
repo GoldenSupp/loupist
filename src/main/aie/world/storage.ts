@@ -84,7 +84,8 @@ function content(db: Database) {
 async function legacy(
   directory: string,
   destination: string,
-  consume?: (bytes: Buffer | undefined) => void
+  consume?: (bytes: Buffer | undefined) => void,
+  migrated = false
 ) {
   const uid = process.getuid?.()
   requireThat(
@@ -123,9 +124,13 @@ async function legacy(
   }
   let before: Buffer | undefined
   if (await exists()) {
-    const lease = pinKnowledgeFile(path)
+    const lease = pinKnowledgeFile(path, false, migrated)
     try {
-      requireThat(await preflight(path, uid), 'unsupported')
+      if (!(await preflight(path, uid))) {
+        requireThat(migrated && lease.ino === undefined, 'unsupported')
+        consume?.(undefined)
+        return
+      }
       lease.check()
       // SQLite may need to roll back an interrupted transaction after the header checks.
       const db = new Database(path, { fileMustExist: true })
@@ -148,62 +153,92 @@ async function legacy(
   return before
 }
 
-export async function openJournal(directory: string, destination: string) {
-  requireThat(!isMainThread && /^[a-f0-9]{64}$/.test(destination), 'denied')
-  const row = { family: 'journal' as const, scope: destination, id: 0 }
-  const db = await connect(directory, 'journal')
-  let version = 0
-  let before: Buffer | undefined
-  try {
-    const prior = db.run({ ...row, op: 'read' }).row
-    requireThat(prior, 'unavailable')
-    version = prior.version
-    before = prior.body ? Buffer.from(prior.body) : await legacy(directory, destination)
-  } finally {
-    db.close()
-  }
-  async function commit(bytes: Buffer, authorize: () => void, live: () => void) {
-    requireThat(bytes.length <= maxBytes, 'unsupported')
-    authorize()
-    const writer = await connect(directory, 'journal')
-    try {
-      authorize()
-      if (!version && before) {
-        const prior = await legacy(directory, destination)
-        requireThat(prior && before.equals(prior), 'conflict')
-        authorize()
-        writer.run({ ...row, op: 'write', body: before, expected: 0, legacy: true }, live)
-        version++
-      }
-      writer.run({ ...row, op: 'write', expected: version, body: bytes }, live)
-      version++
-    } finally {
-      writer.close()
+// The receipts worker serializes turns for one profile and retires the handle after its last turn.
+let profile: { directory: string; connection: ReturnType<typeof connect> } | undefined
+
+function connection(directory: string) {
+  if (!profile) {
+    profile = {
+      directory,
+      connection: connect(directory, 'journal').catch((error) => {
+        profile = undefined
+        throw error
+      })
     }
   }
-  return { before, commit }
+  requireThat(profile.directory === directory, 'denied')
+  return profile.connection
+}
+
+export async function closeJournalConnection() {
+  const active = profile
+  profile = undefined
+  if (active) {
+    const db = await active.connection
+    db.close()
+  }
+}
+
+export async function openJournal(directory: string, destination: string, lookups: string[] = []) {
+  requireThat(!isMainThread && /^[a-f0-9]{64}$/.test(destination), 'denied')
+  const row = { family: 'journal' as const, scope: destination, id: 0 }
+  const archived = new Map<string, Buffer>()
+  const db = await connection(directory)
+  const prior = db.withJournalSnapshot(destination, (body, version) => {
+    for (const scope of lookups) {
+      const entry = db.run({ ...row, scope, op: 'read' }).row
+      requireThat(entry, 'unavailable')
+      if (entry.body) {
+        archived.set(scope, Buffer.from(entry.body))
+      }
+    }
+    return { body, version }
+  })
+  let version = prior.version
+  const before = prior.body ?? (await legacy(directory, destination))
+  async function commit(
+    bytes: Buffer,
+    authorize: () => void,
+    live: () => void,
+    archive?: ReadonlyMap<string, Buffer>
+  ) {
+    requireThat(bytes.length <= maxBytes, 'unsupported')
+    authorize()
+    if (!version && before) {
+      const prior = await legacy(directory, destination)
+      requireThat(prior && before.equals(prior), 'conflict')
+      authorize()
+      db.run({ ...row, op: 'write', body: before, expected: 0, legacy: true }, live)
+      version++
+    }
+    db.run({ ...row, op: 'write', expected: version, body: bytes }, live, archive)
+    version++
+  }
+  return { before, archived, commit }
 }
 
 export async function withLegacySnapshot(
   directory: string,
   destination: string,
-  consume: (bytes: Buffer | undefined) => void
+  consume: (bytes: Buffer | undefined) => void,
+  migrated: boolean
 ) {
   requireThat(!isMainThread && /^[a-f0-9]{64}$/.test(destination), 'denied')
-  const db = await connect(directory, 'journal')
-  try {
-    const found = db.withJournalSnapshot(destination, (bytes) => {
-      if (bytes) {
-        consume(bytes)
-      }
-      return !!bytes
-    })
-    if (!found) {
-      await legacy(directory, destination, (fallback) => {
-        db.withJournalSnapshot(destination, (bytes) => consume(bytes ?? fallback))
-      })
+  const db = await connection(directory)
+  const found = db.withJournalSnapshot(destination, (bytes) => {
+    if (bytes) {
+      consume(bytes)
     }
-  } finally {
-    db.close()
+    return !!bytes
+  })
+  if (!found) {
+    await legacy(
+      directory,
+      destination,
+      (fallback) => {
+        db.withJournalSnapshot(destination, (bytes) => consume(bytes ?? fallback))
+      },
+      migrated
+    )
   }
 }
