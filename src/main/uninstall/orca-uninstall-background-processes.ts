@@ -1,5 +1,5 @@
 // The `orca serve` service and the terminal daemon: the processes Orca leaves running.
-import product from '../../shared/app-lifecycle/identity/aie-product.json'
+import product from '../../shared/app-lifecycle/identity/loupist-product.json'
 import { access } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import {

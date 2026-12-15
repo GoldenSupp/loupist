@@ -37,7 +37,7 @@ export async function prepareWindows(directory, storePath, phase) {
 }
 
 export async function verifyBinary(module, identity, directory) {
-  const { binaryEnvelope } = await import('../../../src/main/aie/knowledge-addon.ts')
+  const { binaryEnvelope } = await import('../../../src/main/loupist/knowledge-addon.ts')
   const path = join(directory, 'binary.sqlite')
   const session = randomUUID()
   const invoke = (command) => JSON.parse(module.knowledgeV1(JSON.stringify({ session, command })))

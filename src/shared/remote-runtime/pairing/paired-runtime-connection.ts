@@ -1,4 +1,4 @@
-import { requirePairingScope } from '../../app-lifecycle/identity/aie-mobile-companion'
+import { requirePairingScope } from '../../app-lifecycle/identity/loupist-mobile-companion'
 import type {
   PairedE2EEAuthCredential,
   PairedE2EEDeviceKeyCredential,

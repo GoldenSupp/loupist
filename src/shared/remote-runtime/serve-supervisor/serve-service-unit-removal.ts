@@ -99,7 +99,7 @@ export async function removeServeServiceUnit(
     !executable ||
     !isAbsolute(executable) ||
     basename(executable) !== 'loupist' ||
-    !content.includes('LOUPIST_AIE_USER_DATA_PATH') ||
+    !content.includes('LOUPIST_USER_DATA_PATH') ||
     (launch
       ? !content.includes(`<string>${unit.name}</string>`) ||
         content.split('<key>ProgramArguments</key>').length !== 2

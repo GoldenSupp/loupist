@@ -7,7 +7,7 @@ import { createPosixGroupTermination } from '@orca/process-host/posix-group-term
 import { forceTerminateProcessTree } from '@orca/process-host/process-tree-termination'
 import { boundedInput } from '../../../shared/loupist/input'
 import { portfolioFrame, type PortfolioFrame } from '../../../shared/rpc-contract/loupist-params'
-import { requireThat } from '../../aie/contract'
+import { requireThat } from '../contract'
 
 async function nodePath() {
   for (const folder of (process.env.PATH ?? '').split(delimiter)) {

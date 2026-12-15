@@ -138,7 +138,7 @@ export function signInOfferReply(
   if (status === undefined && botEventRelayUnavailable(source)) {
     return {
       offered: false,
-      message: `${signInWhat(source)} require a hosted event relay, which AIE does not provide.`
+      message: `${signInWhat(source)} require a hosted event relay, which Loupist does not provide.`
     }
   }
   const signedOut = orcaCloudNeedsSignIn(status)

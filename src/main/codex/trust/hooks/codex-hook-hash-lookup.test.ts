@@ -64,7 +64,7 @@ beforeEach(async () => {
   const profile = join(appData, 'loupist-desktop')
   await mkdir(profile, { recursive: true })
   vi.stubEnv('ORCA_USER_DATA_PATH', profile)
-  vi.stubEnv('LOUPIST_AIE_USER_DATA_PATH', profile)
+  vi.stubEnv('LOUPIST_USER_DATA_PATH', profile)
   vi.stubEnv('TMPDIR', root)
   vi.stubEnv('TEMP', root)
   vi.stubEnv('TMP', root)

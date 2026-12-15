@@ -2,9 +2,9 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { getAppEnvironment, hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import {
-  aieAppData,
+  loupistAppData,
   desktopProfileCandidate
-} from '../../shared/app-lifecycle/identity/aie-profile'
+} from '../../shared/app-lifecycle/identity/loupist-profile'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
 
 export type ProfileStatePaths = {
@@ -19,7 +19,7 @@ function resolveProfileStatePaths(userDataPath?: string): ProfileStatePaths {
   const hasEnv = hasAppEnvironment()
   const appData = hasEnv
     ? getAppEnvironment().getPath('appData')
-    : aieAppData(process.platform, home)
+    : loupistAppData(process.platform, home)
   const userData =
     userDataPath ?? (hasEnv ? getCanonicalUserDataPath() : desktopProfileCandidate(appData))
   return {

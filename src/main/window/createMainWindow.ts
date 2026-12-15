@@ -1,4 +1,4 @@
-import product from '../../shared/app-lifecycle/identity/aie-product.json'
+import product from '../../shared/app-lifecycle/identity/loupist-product.json'
 import { app, BrowserWindow, nativeTheme, powerMonitor, screen } from 'electron'
 import { release } from 'node:os'
 import { pathToFileURL } from 'node:url'

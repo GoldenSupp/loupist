@@ -1,5 +1,5 @@
 import { toast } from 'sonner'
-import product from '../../../../shared/app-lifecycle/identity/aie-product.json'
+import product from '../../../../shared/app-lifecycle/identity/loupist-product.json'
 import logo from '../../../../../resources/logo.svg'
 import { useCallback, useEffect, useState } from 'react'
 import { Check, FileSpreadsheet, LineChart, Moon, Sparkles, Sun, Monitor } from 'lucide-react'

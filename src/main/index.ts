@@ -1,4 +1,4 @@
-import './startup/aie-desktop-launch-check'
+import './startup/loupist-desktop-launch-check'
 import { app, clipboard, dialog, ipcMain, type BrowserWindow } from 'electron'
 import { isRoutedOrcaDeepLink } from './startup/open-routing/orca-deep-link-url'
 import { createMacAppActivationHandler } from './window/activation/macos-app-activation'

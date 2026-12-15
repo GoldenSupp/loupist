@@ -1,4 +1,4 @@
-import { mobileCompanionEnabled } from '../../../shared/app-lifecycle/identity/aie-mobile-companion'
+import { mobileCompanionEnabled } from '../../../shared/app-lifecycle/identity/loupist-mobile-companion'
 import { app, powerMonitor } from 'electron'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 import type { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'

@@ -65,7 +65,7 @@ it.each([false, true])(
       ORCA_RUNTIME_SOCKET: '/tmp/orca.sock',
       ORCA_BYPASS_SINGLE_INSTANCE_LOCK: '1',
       ORCA_DESKTOP_CORE_OWNER: 'external',
-      LOUPIST_AIE_USER_DATA_PATH: '/tmp/foreign',
+      LOUPIST_USER_DATA_PATH: '/tmp/foreign',
       ORCA_USER_DATA_PATH: '/tmp/foreign',
       ELECTRON_TEST: '1',
       NODE_PATH: '/tmp/foreign',
@@ -118,7 +118,7 @@ it.each([false, true])(
             TEMP: paths.get('temp')
           }
         : login),
-      LOUPIST_AIE_USER_DATA_PATH: root,
+      LOUPIST_USER_DATA_PATH: root,
       ORCA_USER_DATA_PATH: root,
       NODE_DISABLE_COMPILE_CACHE: '1'
     })

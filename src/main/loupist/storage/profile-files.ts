@@ -1,6 +1,6 @@
 import { chmod, lstat } from 'node:fs/promises'
 import { hardenWindowsCredentialPath } from '../../../shared/secure-storage/windows-credential-file-io'
-import { checkFormat } from '../../aie/sqlite-format'
+import { checkFormat } from '../sqlite-format'
 
 export async function secure(path: string, kind: 'directory' | 'database' | 'sidecar') {
   const directory = kind === 'directory'

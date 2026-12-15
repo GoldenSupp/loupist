@@ -1,4 +1,4 @@
-import { mobileCompanionEnabled } from '../../../../shared/app-lifecycle/identity/aie-mobile-companion'
+import { mobileCompanionEnabled } from '../../../../shared/app-lifecycle/identity/loupist-mobile-companion'
 import { agentSessionExecutionLocationsEqual } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import {
   NotificationAttentionReadFrontiers,

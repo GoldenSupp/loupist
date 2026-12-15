@@ -7,7 +7,7 @@ import { lstatSync, readFileSync, rmSync } from 'node:fs'
 import {
   checkCredentialDirectorySync,
   credentialRootPath
-} from '../credentials/aie-credential-root'
+} from '../credentials/loupist-credential-root'
 import { dirname, join, resolve } from 'node:path'
 import { writeSecureFile } from '../../shared/secure-storage/secure-file'
 import { announceBotToolCredentialsEnded } from './bot-tool-credential-ended'

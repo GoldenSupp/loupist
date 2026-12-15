@@ -1,4 +1,4 @@
-import product from '../../../../shared/app-lifecycle/identity/aie-product.json'
+import product from '../../../../shared/app-lifecycle/identity/loupist-product.json'
 import React, { useId, useMemo, useRef, useState } from 'react'
 import { Settings } from 'lucide-react'
 import { useAppStore } from '@/store/index'

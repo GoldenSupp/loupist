@@ -1,4 +1,4 @@
-import { checkCompanionRequest } from '../../../../shared/app-lifecycle/identity/aie-mobile-companion'
+import { checkCompanionRequest } from '../../../../shared/app-lifecycle/identity/loupist-mobile-companion'
 import { connectRelayedWslHost, relayedWslHostCall } from '../relayed-wsl/relayed-wsl-host-calls'
 import { parseRelayedWslHostEnvironmentId } from '../../../../shared/remote-runtime/relay/relayed-wsl-host-id'
 import { listRelayedWslHosts } from '../relayed-wsl/relayed-wsl-host-list'

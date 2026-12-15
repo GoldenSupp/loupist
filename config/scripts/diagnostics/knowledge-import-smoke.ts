@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import type { JournalOperation } from '../../../src/main/aie/world/operation.ts'
+import type { JournalOperation } from '../../../src/main/loupist/world/operation.ts'
 import { importPreview } from '../../../src/shared/loupist/import.ts'
 
 export function verifyImportPreviews(journal: (operation: JournalOperation) => unknown) {

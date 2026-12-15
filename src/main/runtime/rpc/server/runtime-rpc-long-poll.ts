@@ -71,7 +71,7 @@ export function classifyRuntimeLongPoll(request: RpcRequest): RuntimeLongPollCla
   }
   if (
     request.method === 'agent.wait' ||
-    (request.method === 'aie.execution' &&
+    (request.method === 'loupist.execution' &&
       typeof request.params === 'object' &&
       request.params !== null &&
       'action' in request.params &&

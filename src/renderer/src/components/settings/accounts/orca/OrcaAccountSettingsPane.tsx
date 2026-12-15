@@ -40,7 +40,7 @@ export function accountStatusCopy(
     )
   }
   if (state === 'local') {
-    return t('aie.account.signedOut', 'Sign in to access cloud features.')
+    return t('loupist.account.signedOut', 'Sign in to access cloud features.')
   }
   return t('auto.components.settings.orcaAccount.checking', 'Checking account status…')
 }

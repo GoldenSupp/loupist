@@ -1,6 +1,9 @@
 import { macLocalBuild } from './mac-local-build'
 import { checkMacLocalProfile } from './profile-startup/mac-local-admission'
-import { aieAppData, aieProfilePathSync } from '../../shared/app-lifecycle/identity/aie-profile'
+import {
+  loupistAppData,
+  loupistProfilePathSync
+} from '../../shared/app-lifecycle/identity/loupist-profile'
 import { app } from 'electron'
 import { installBestEffortSocketTypeOfService } from '../network/best-effort-socket-type-of-service'
 import { quitProcess } from './quit/process-quit-request'
@@ -218,13 +221,13 @@ export function configureDevUserDataPath(isDev: boolean): void {
 
   // macOS Electron may ignore a disposable HOME that the dev runner and CLI use.
   if (isDev && process.platform === 'darwin') {
-    app.setPath('appData', aieAppData())
+    app.setPath('appData', loupistAppData())
   }
-  const profile = aieProfilePathSync(
+  const profile = loupistProfilePathSync(
     lstatSync,
     app.getPath('appData'),
     isDev ? 'dev' : 'desktop',
-    process.env.LOUPIST_AIE_USER_DATA_PATH
+    process.env.LOUPIST_USER_DATA_PATH
   )
   if (isDev) {
     configureDevProfileHome(profile)
@@ -244,7 +247,7 @@ export function configureOrcaUserDataPathEnv(): void {
     throw new Error(serveProfileRefusal)
   }
   // Canonicalize stale inherited profile overrides before CLI modules derive runtime-home paths.
-  process.env.LOUPIST_AIE_USER_DATA_PATH = userDataPath
+  process.env.LOUPIST_USER_DATA_PATH = userDataPath
   process.env.ORCA_USER_DATA_PATH = userDataPath
   // An Orca launched from another Orca terminal must own its CLI children.
   stampRuntimeSourceEnv(process.env, null)

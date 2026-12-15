@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import product from '../../../shared/app-lifecycle/identity/aie-product.json'
+import product from '../../../shared/app-lifecycle/identity/loupist-product.json'
 import { ModalBoundary, OverlayBoundary } from './root-surfaces/app-root-surface-boundaries'
 import { OnboardingLanguageLoading } from '../components/onboarding/OnboardingLanguageLoading'
 import { useLanguageReadiness } from '../i18n/language-readiness'

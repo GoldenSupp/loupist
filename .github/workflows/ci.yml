@@ -36,5 +36,5 @@ jobs:
           src/main/loupist/knowledge/world-summary.test.ts
           config/scripts/desktop-distribution/windows/package-windows-msix.test.mjs
           --maxWorkers=2
-      - run: cargo check --locked --manifest-path crates/aie-knowledge/Cargo.toml
-      - run: cargo test --locked --manifest-path crates/aie-knowledge/Cargo.toml
+      - run: cargo check --locked --manifest-path crates/loupist-knowledge/Cargo.toml
+      - run: cargo test --locked --manifest-path crates/loupist-knowledge/Cargo.toml

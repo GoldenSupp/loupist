@@ -1,4 +1,4 @@
-import { mobileCompanionEnabled } from '../../../../../shared/app-lifecycle/identity/aie-mobile-companion'
+import { mobileCompanionEnabled } from '../../../../../shared/app-lifecycle/identity/loupist-mobile-companion'
 import { LinearIcon } from '@/components/icons/LinearIcon'
 import { getAccountsPaneSearchEntries } from '@/components/settings/accounts/accounts-search'
 import { getAgentsPaneSearchEntries } from '@/components/settings/agents/agents-search'

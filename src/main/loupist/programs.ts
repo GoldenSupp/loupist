@@ -6,7 +6,7 @@ import type {
   ProgramControl,
   ProgramRequest
 } from '../../shared/rpc-contract/program-params'
-import { requireThat } from '../aie/contract'
+import { requireThat } from './contract'
 import type { StorageClient } from './storage/client'
 import type { Access } from './workspace-access'
 import { launch, programTarget } from './program-process'

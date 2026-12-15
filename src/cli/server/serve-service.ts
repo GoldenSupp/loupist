@@ -1,4 +1,4 @@
-import product from '../../shared/app-lifecycle/identity/aie-product.json'
+import product from '../../shared/app-lifecycle/identity/loupist-product.json'
 import { reenterPackagedElectron } from '../runtime/app-launch/packaged-cli-interpreter'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'

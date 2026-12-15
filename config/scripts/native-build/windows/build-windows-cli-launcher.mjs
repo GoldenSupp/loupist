@@ -2,7 +2,7 @@
 
 import { basename, dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import product from '../../../../src/shared/app-lifecycle/identity/aie-product.json' with { type: 'json' }
+import product from '../../../../src/shared/app-lifecycle/identity/loupist-product.json' with { type: 'json' }
 import { windowsDesktopLauncher } from '../../../windows-desktop-launcher.cjs'
 import { compileWindowsRustExecutable } from './windows-rust-executable-build.mjs'
 
@@ -38,7 +38,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       binName,
       label: binName === cli ? 'Windows CLI launcher' : 'Windows administrator restart launcher',
       fingerprintInputs: [
-        join(repoRoot, 'src/shared/app-lifecycle/identity/aie-product.json'),
+        join(repoRoot, 'src/shared/app-lifecycle/identity/loupist-product.json'),
         join(repoRoot, 'config/windows-desktop-launcher.cjs'),
         join(crateRoot, 'src', 'administrator_status.rs'),
         join(crateRoot, 'src', 'administrator_restart.rs'),
@@ -52,7 +52,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         ORCA_LAUNCHER_VERSION: version,
         ORCA_LAUNCHER_ICON: iconPath,
         ORCA_LAUNCHER_FILENAME: `${binName}.exe`,
-        LOUPIST_AIE_COMPILED_DESKTOP_CLI:
+        LOUPIST_COMPILED_DESKTOP_CLI:
           binName === 'loupist' && windowsDesktopLauncher(product).enabled ? '1' : '0'
       })
     })

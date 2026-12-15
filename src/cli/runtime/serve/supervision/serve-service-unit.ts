@@ -71,7 +71,7 @@ export function renderServeService(input: ServeServiceInput): ServeServiceSpec {
   // The manager’s environment may resolve a different default profile.
   const env: Record<string, string> = {
     PATH: input.path,
-    LOUPIST_AIE_USER_DATA_PATH: input.userDataPath
+    LOUPIST_USER_DATA_PATH: input.userDataPath
   }
   const argv = [input.command, ...serveServiceArgs(input)]
   if (manager === 'launchd') {

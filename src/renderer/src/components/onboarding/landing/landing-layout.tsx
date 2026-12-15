@@ -1,4 +1,4 @@
-import product from '../../../../../shared/app-lifecycle/identity/aie-product.json'
+import product from '../../../../../shared/app-lifecycle/identity/loupist-product.json'
 import { ShortcutKeyCombo } from '../../ui/ShortcutKeyCombo'
 import type { ShortcutKeyComboDetails } from '@/lib/keyboard/useShortcutLabel'
 import logo from '../../../../../../resources/logo.svg'

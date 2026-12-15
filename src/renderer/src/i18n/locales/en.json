@@ -35290,7 +35290,7 @@
       "pairServerFirst": "Pair this web client with an Orca server first."
     }
   },
-  "aie": {
+  "loupist": {
     "account": {
       "signedOut": "Sign in to access cloud features.",
       "searchDescription": "Sign in or out of your account.",

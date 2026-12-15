@@ -51,7 +51,7 @@ await createRequire(import.meta.url)("./index.js")
 
 function archiveFixture() {
   const { root, put } = fixture()
-  const worker = 'out/main/aie-receipts-worker-entry.js'
+  const worker = 'out/main/loupist-receipts-worker-entry.js'
   const layout = {
     identityDrop,
     entries: ['out/main/index.js', worker],
@@ -93,7 +93,7 @@ require("./chunks/main-startup.js")
   emit('main/chunks/main-startup.js', 'module.exports=1')
   emit('main/chunks/main-startup.js.map')
   emit('main/chunks/node-worker.js', 'module.exports=2')
-  emit('main/aie-receipts-worker-entry.js', 'require("./chunks/node-worker.js")')
+  emit('main/loupist-receipts-worker-entry.js', 'require("./chunks/node-worker.js")')
   emit('main/agent-hooks/installation/managed-agent-hook-controls.js')
   for (const file of [
     'browser-extension-preload',
@@ -212,7 +212,7 @@ describe.skipIf(process.platform === 'win32')('Mac local package boundaries', ()
   })
   it('rejects a worker depending on a packed-only chunk', async () => {
     const { pack, emit } = archiveFixture()
-    emit('main/aie-receipts-worker-entry.js', 'require("./chunks/main-startup.js")')
+    emit('main/loupist-receipts-worker-entry.js', 'require("./chunks/main-startup.js")')
     await expect(pack()).rejects.toThrow(/unpacked entry references missing/)
   })
   it('refuses missing packages even if they are installed in the build checkout', async () => {

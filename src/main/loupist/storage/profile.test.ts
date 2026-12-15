@@ -19,7 +19,7 @@ import { createFakeWindowsSecurity } from '../../../shared/secure-storage/window
 import { connect } from './database'
 import { profileStorage, retireStorage } from './client'
 import { getActiveRpcCaller, runWithActiveRpcCaller } from '../../runtime/rpc/callers/active-call'
-import { ChartStore } from '../../aie/chart-store'
+import { ChartStore } from '../chart-store'
 import { portfolio } from '../portfolio/books'
 import { pinScript, supervise, verifyScript } from '../portfolio/feed'
 import {

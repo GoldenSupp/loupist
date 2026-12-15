@@ -1,13 +1,13 @@
 import { worldSummary } from './world-summary'
 import type { KnowledgeRequest } from '../../../shared/rpc-contract/loupist-params'
-import { authorized, inspectWorld } from '../../aie/world/publisher'
-import { checkCompletion, type Trace } from '../../aie/world/proposal'
+import { authorized, inspectWorld } from '../world/publisher'
+import { checkCompletion, type Trace } from '../world/proposal'
 import type {
   WorldStorageState,
   WorldProcessingRoute,
   WorldProcessingState
 } from '../../../shared/world-processing'
-import { requireThat } from '../../aie/contract'
+import { requireThat } from '../contract'
 import type { desktopReader } from '../workspace-access'
 
 type Engine = Extract<KnowledgeRequest, { action: 'world' | 'lens' }>
@@ -52,7 +52,7 @@ async function blockedExtractions(
   }
   try {
     await reader('world', async (context) => {
-      const { worldProcessor } = await import('../../aie/processing/desktop')
+      const { worldProcessor } = await import('../processing/desktop')
       const head = await inspectWorld(context)
       const states = await worldProcessor.reviews(
         context,
@@ -136,7 +136,7 @@ export async function readDesktopModelsOrStatus(
     return { world, status: 'unavailable', revision: '', choices: [], preference: null }
   }
   return reader('world', async (context) => {
-    const { worldProcessor } = await import('../../aie/processing/desktop')
+    const { worldProcessor } = await import('../processing/desktop')
     context.check()
     return { ...(await worldProcessor.state(context)), world }
   })

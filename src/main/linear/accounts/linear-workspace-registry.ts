@@ -1,4 +1,4 @@
-import { inAieCredentialOrder } from '../../credentials/aie-credential-root'
+import { inLoupistCredentialOrder } from '../../credentials/loupist-credential-root'
 import {
   credentialFileExists,
   replaceCredentialMetadataFile
@@ -88,11 +88,11 @@ async function readWorkspaceFileFromDisk(): Promise<LinearWorkspaceFile> {
 }
 
 export async function getWorkspaceFile(): Promise<LinearWorkspaceFile> {
-  return inAieCredentialOrder(getWorkspaceFilePath(), () => workspaceFileCache.get())
+  return inLoupistCredentialOrder(getWorkspaceFilePath(), () => workspaceFileCache.get())
 }
 
 export async function writeWorkspaceFile(file: LinearWorkspaceFile): Promise<void> {
-  return inAieCredentialOrder(getWorkspaceFilePath(), async () => {
+  return inLoupistCredentialOrder(getWorkspaceFilePath(), async () => {
     await ensureOrcaDir()
     const persistedWorkspaces = file.workspaces.filter(
       (workspace) => workspace.id !== LEGACY_WORKSPACE_ID
@@ -238,7 +238,7 @@ export async function resolveWorkspaceId(workspaceId?: string | null): Promise<s
 export function inWorkspaceRegistryOrder<T>(
   run: (upsert: typeof upsertWorkspaceInOrder) => Promise<T>
 ): Promise<T> {
-  return inAieCredentialOrder(`${getWorkspaceFilePath()}.registry`, () =>
+  return inLoupistCredentialOrder(`${getWorkspaceFilePath()}.registry`, () =>
     run(upsertWorkspaceInOrder)
   )
 }

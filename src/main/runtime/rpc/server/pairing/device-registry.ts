@@ -2,7 +2,7 @@ import {
   mobileCompanionEnabled,
   pairingScopeEnabled,
   requirePairingScope
-} from '../../../../../shared/app-lifecycle/identity/aie-mobile-companion'
+} from '../../../../../shared/app-lifecycle/identity/loupist-mobile-companion'
 // Per-device revocable tokens isolate compromises; persist with hardened metadata-style permissions.
 import type { DeviceScope } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { mintTokenDevice } from './device-credential'

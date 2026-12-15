@@ -1,7 +1,7 @@
 import {
   mobileCompanionEnabled,
   requirePairingScope
-} from '../../../../shared/app-lifecycle/identity/aie-mobile-companion'
+} from '../../../../shared/app-lifecycle/identity/loupist-mobile-companion'
 import type {
   RelayDeviceBinding,
   RelayRevokeOutboxItem

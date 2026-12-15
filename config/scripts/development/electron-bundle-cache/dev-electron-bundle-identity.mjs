@@ -1,7 +1,7 @@
 // Keep all signed Info.plist values branch-invariant: ad-hoc cdhash is the Keychain ACL identity, so branch drift re-prompts for passwords.
 // Branch Dock names belong in the unsigned .app directory name.
 
-import product from '../../../../src/shared/app-lifecycle/identity/aie-product.json' with { type: 'json' }
+import product from '../../../../src/shared/app-lifecycle/identity/loupist-product.json' with { type: 'json' }
 
 export const DEV_BUNDLE_ID = `${product.id}.dev`
 export const DEV_HELPER_BUNDLE_ID = `${DEV_BUNDLE_ID}.helper`

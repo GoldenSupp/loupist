@@ -34611,7 +34611,7 @@
       "pairServerFirst": "請先將此網頁用戶端與 Orca 伺服器配對。"
     }
   },
-  "aie": {
+  "loupist": {
     "account": {
       "signedOut": "登入以使用雲端功能。",
       "searchDescription": "登入或登出帳號。",

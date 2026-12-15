@@ -10,7 +10,7 @@ export const UNPACKED_MAIN_WORKER_ENTRY_NAMES = [
   'foreign-sqlite-reader-entry',
   'agent-identity-worker-entry',
   'bots-db-worker-entry',
-  'aie-receipts-worker-entry',
+  'loupist-receipts-worker-entry',
   'asset-cache-worker-entry',
   'loupist-worker-entry',
   'orchestration-reader-entry',
@@ -84,7 +84,7 @@ export const ZOD_FREE_WORKER_ENTRY_NAMES = [
 export const ZOD_LIGHT_WORKER_ENTRY_NAMES = [
   'runtime-environment-store-worker-entry',
   'bots-db-worker-entry',
-  'aie-receipts-worker-entry',
+  'loupist-receipts-worker-entry',
   'asset-cache-worker-entry',
   'loupist-worker-entry',
   'foreign-sqlite-reader-entry'

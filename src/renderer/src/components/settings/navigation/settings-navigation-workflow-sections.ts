@@ -1,5 +1,5 @@
-import product from '../../../../../shared/app-lifecycle/identity/aie-product.json'
-import { mobileCompanionEnabled } from '../../../../../shared/app-lifecycle/identity/aie-mobile-companion'
+import product from '../../../../../shared/app-lifecycle/identity/loupist-product.json'
+import { mobileCompanionEnabled } from '../../../../../shared/app-lifecycle/identity/loupist-mobile-companion'
 import { getArtifactsSettingsSearchEntries } from '@/components/settings/artifacts/artifacts-settings-search'
 import { getAutomationsSettingsSearchEntries } from '@/components/settings/automations/automations-settings-search'
 import { getBrowserPaneCombinedSearchEntries } from '@/components/settings/browser/browser-pane-search'

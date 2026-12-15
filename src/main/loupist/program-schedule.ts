@@ -1,7 +1,7 @@
 import { nextAutomationOccurrenceAfter } from '../../shared/automations/scheduling/automation-schedule-occurrences'
 import { isValidAutomationCronSchedule } from '../../shared/automations/scheduling/automation-schedule-parsing'
 import type { Definition } from '../../shared/rpc-contract/program-params'
-import { requireThat } from '../aie/contract'
+import { requireThat } from './contract'
 
 export function nextTime(p: Definition, now: number) {
   if (p.kind === 'daemon') {

@@ -1,4 +1,4 @@
-import product from '../../../shared/app-lifecycle/identity/aie-product.json'
+import product from '../../../shared/app-lifecycle/identity/loupist-product.json'
 import { ipcMain, Menu, Notification, type BrowserWindow } from 'electron'
 import { QUIT_RENDERER_ACK_TIMEOUT_MS } from '../../../shared/app-lifecycle/shutdown/quit-teardown-deadline'
 import { translateMain } from '../../i18n/main-i18n'

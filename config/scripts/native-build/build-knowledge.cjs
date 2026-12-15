@@ -4,7 +4,7 @@ const { chmodSync, copyFileSync, mkdirSync, readFileSync } = require('node:fs')
 const { dirname, join, resolve } = require('node:path')
 
 const root = resolve(__dirname, '../../..')
-const source = join(root, 'native/aie-knowledge-node')
+const source = join(root, 'native/loupist-knowledge-node')
 
 function knowledgeDigest(path) {
   return createHash('sha256').update(readFileSync(path)).digest('hex')
@@ -38,7 +38,7 @@ async function buildKnowledge(platform, arch, sign) {
         '-I',
         resolve(dirname(process.execPath), '../include/node'),
         join(source, 'addon.c'),
-        join(dir, 'release/libaie_knowledge_node.a'),
+        join(dir, 'release/libloupist_knowledge_node.a'),
         '-o',
         file
       ],

@@ -4,7 +4,7 @@ import { lstat, lutimes, readdir, realpath, rm, writeFile } from 'node:fs/promis
 import module, { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import product from '../../shared/app-lifecycle/identity/aie-product.json'
+import product from '../../shared/app-lifecycle/identity/loupist-product.json'
 import { enableLinearRegexpFallback } from './chromium-policy/linear-regexp-fallback'
 import { runAfterFirstWindowShown } from './main-window/first-window-deferral'
 

@@ -1,4 +1,4 @@
-import { mobileCompanionEnabled } from '../../../../../shared/app-lifecycle/identity/aie-mobile-companion'
+import { mobileCompanionEnabled } from '../../../../../shared/app-lifecycle/identity/loupist-mobile-companion'
 import React from 'react'
 import { FilePlus, FileText, Globe, Smartphone, TerminalSquare } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'

@@ -1,4 +1,4 @@
-import product from '../../../shared/app-lifecycle/identity/aie-product.json'
+import product from '../../../shared/app-lifecycle/identity/loupist-product.json'
 import { net } from 'electron'
 import type { ChangelogData } from '../../../shared/updater/update-status-types'
 import { compareVersions } from './updater-fallback'

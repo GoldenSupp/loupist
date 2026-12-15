@@ -42,7 +42,7 @@ it.runIf(process.platform === 'darwin')(
       })
       writeFileSync(
         desktop,
-        '#!/bin/sh\nprintf "%s\\n" "$0" "$@" "$VIA_HELPER" "$ELECTRON_RUN_AS_NODE" "$LOUPIST_AIE_CLI_ELECTRON_EXECUTABLE"\n',
+        '#!/bin/sh\nprintf "%s\\n" "$0" "$@" "$VIA_HELPER" "$ELECTRON_RUN_AS_NODE" "$LOUPIST_CLI_ELECTRON_EXECUTABLE"\n',
         { mode: 0o755 }
       )
       const output = execFileSync(launcher, ['status', 'with spaces'], {
@@ -51,7 +51,7 @@ it.runIf(process.platform === 'darwin')(
         env: {
           ORCA_BACKGROUND_LAUNCH: '1',
           PATH: '/usr/bin:/bin',
-          LOUPIST_AIE_CLI_ELECTRON_EXECUTABLE: '/stale'
+          LOUPIST_CLI_ELECTRON_EXECUTABLE: '/stale'
         }
       })
       expect(output).toBe([desktop, cli, 'status', 'with spaces', '1', '1', '', ''].join('\n'))

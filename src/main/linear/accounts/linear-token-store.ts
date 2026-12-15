@@ -1,4 +1,4 @@
-import { inAieCredentialOrder } from '../../credentials/aie-credential-root'
+import { inLoupistCredentialOrder } from '../../credentials/loupist-credential-root'
 import { unlink } from 'node:fs/promises'
 import { writeEncryptedCredential } from '../../credentials/integration-credential-file'
 import {
@@ -26,7 +26,7 @@ import { refreshLinearLogin, refreshLinearLoginIfDue } from './linear-login-refr
 import type { SecretAtRestProtection } from '../../../shared/secure-storage/secret-at-rest-protection'
 
 export async function saveWorkspaceToken(workspaceId: string, apiKey: string): Promise<void> {
-  return inAieCredentialOrder(`${getWorkspaceTokenPath(workspaceId)}.mutation`, async () => {
+  return inLoupistCredentialOrder(`${getWorkspaceTokenPath(workspaceId)}.mutation`, async () => {
     await ensureOrcaDir()
     if (workspaceId !== LEGACY_WORKSPACE_ID) {
       await ensureWorkspaceTokenDir()
@@ -87,7 +87,7 @@ export async function getWorkspaceTokenProtection(
 }
 
 export async function clearTokenFile(workspaceId: string): Promise<void> {
-  return inAieCredentialOrder(`${getWorkspaceTokenPath(workspaceId)}.mutation`, async () => {
+  return inLoupistCredentialOrder(`${getWorkspaceTokenPath(workspaceId)}.mutation`, async () => {
     await clearWorkspaceLogin(workspaceId)
     workspaceTokenFileCache.forget(workspaceId)
     try {

@@ -1,4 +1,4 @@
-import { mobileCompanionEnabled } from '../../../shared/app-lifecycle/identity/aie-mobile-companion'
+import { mobileCompanionEnabled } from '../../../shared/app-lifecycle/identity/loupist-mobile-companion'
 // A teammate's phone's share credential on Orca Cloud: installed by hash before the phone gets its
 // grant, and removed when the phone loses its key. A removal the cloud didn't take waits in an outbox
 // and is tried again, as Relay credential revokes are; a hello that drops the share removes it too.

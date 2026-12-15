@@ -63,14 +63,14 @@ Affected tests follow Vitest's static import graph, so run suites explicitly for
 
 ### Rust Knowledge Store
 
-The knowledge store is branch-specific. For store changes, run these additional checks from a repository root containing `crates/aie-knowledge/Cargo.toml`. `check:changed` runs no Cargo checks. [`pnpm lint:rust` and `pnpm test:rust`](../config/scripts/native-build/rust-clippy.mjs) discover only `native/*/Cargo.toml`, and [native Rust CI](workflows/rust-native.yml) omits `crates/` from its path filters.
+The knowledge store is branch-specific. For store changes, run these additional checks from a repository root containing `crates/loupist-knowledge/Cargo.toml`. `check:changed` runs no Cargo checks. [`pnpm lint:rust` and `pnpm test:rust`](../config/scripts/native-build/rust-clippy.mjs) discover only `native/*/Cargo.toml`, and [native Rust CI](workflows/rust-native.yml) omits `crates/` from its path filters.
 
 Use a private temporary directory with no symlinks in its path. On macOS, a symlink in `TMPDIR` can cause `Storage` failures because SQLite opens the database with `SQLITE_OPEN_NOFOLLOW`. Set `TMPDIR` to the physical path for the test run.
 
 ```bash
-cargo fmt --manifest-path crates/aie-knowledge/Cargo.toml --check
-cargo clippy --manifest-path crates/aie-knowledge/Cargo.toml --locked --all-targets -- -D warnings
-cargo test --manifest-path crates/aie-knowledge/Cargo.toml --locked
+cargo fmt --manifest-path crates/loupist-knowledge/Cargo.toml --check
+cargo clippy --manifest-path crates/loupist-knowledge/Cargo.toml --locked --all-targets -- -D warnings
+cargo test --manifest-path crates/loupist-knowledge/Cargo.toml --locked
 ```
 
 ## Pull Requests

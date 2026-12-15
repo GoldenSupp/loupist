@@ -1,4 +1,4 @@
-import product from '../../shared/app-lifecycle/identity/aie-product.json'
+import product from '../../shared/app-lifecycle/identity/loupist-product.json'
 import type { UpdateStatus } from '../../shared/updater/update-status-types'
 import { memoizeSuccessfulLoad } from '../../shared/concurrency/memoize-successful-load'
 

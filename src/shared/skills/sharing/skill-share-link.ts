@@ -1,4 +1,4 @@
-import product from '../../app-lifecycle/identity/aie-product.json'
+import product from '../../app-lifecycle/identity/loupist-product.json'
 
 const SHARE_PROTOCOL = `${product.slug}:`
 const LEGACY_SHARE_PROTOCOL = 'loupist-aie:'

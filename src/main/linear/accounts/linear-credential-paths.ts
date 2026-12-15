@@ -1,6 +1,9 @@
 import { credentialFileExists } from '../../credentials/credential-file-io'
 import { mkdir } from 'node:fs/promises'
-import { credentialRootPath, aieCredentialRoot } from '../../credentials/aie-credential-root'
+import {
+  credentialRootPath,
+  loupistCredentialRoot
+} from '../../credentials/loupist-credential-root'
 import { join } from 'node:path'
 
 export const LEGACY_WORKSPACE_ID = 'legacy'
@@ -22,7 +25,7 @@ export function getWorkspaceFilePath(): string {
 }
 
 export async function getWorkspaceTokenDir(): Promise<string> {
-  return join(await aieCredentialRoot(), 'linear-tokens')
+  return join(await loupistCredentialRoot(), 'linear-tokens')
 }
 
 export function getWorkspaceTokenPath(workspaceId: string): string {
@@ -46,7 +49,7 @@ export function getWorkspaceLoginPath(workspaceId: string): string {
 }
 
 export async function ensureOrcaDir(): Promise<void> {
-  const dir = await aieCredentialRoot()
+  const dir = await loupistCredentialRoot()
   if (!(await credentialFileExists(dir))) {
     await mkdir(dir, { recursive: true })
   }

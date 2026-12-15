@@ -79,9 +79,9 @@ async function run() {
   const { phase, directory, addonPath } = workerData
   registerSourceHooks()
   const { DatabaseSync } = await import('node:sqlite')
-  const { openKnowledgeNative } = await import('../../../src/main/aie/knowledge-native.ts')
-  const { createKnowledgeHost } = await import('../../../src/main/aie/knowledge-host.ts')
-  const { Receipts, applyReceiptRequest } = await import('../../../src/main/aie/receipts.ts')
+  const { openKnowledgeNative } = await import('../../../src/main/loupist/knowledge-native.ts')
+  const { createKnowledgeHost } = await import('../../../src/main/loupist/knowledge-host.ts')
+  const { Receipts, applyReceiptRequest } = await import('../../../src/main/loupist/receipts.ts')
   const storePath = join(directory, 'knowledge.db')
   await prepareWindows(directory, storePath, phase)
   const receipts = new Receipts(join(directory, 'execution-v1.sqlite'))

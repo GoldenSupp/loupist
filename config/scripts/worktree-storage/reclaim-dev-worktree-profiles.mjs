@@ -2,7 +2,7 @@
 // Removes per-worktree `pnpm dev` profiles (see dev-instance-isolation.mjs) whose worktree is gone.
 import { lstat, readdir, readFile, readlink, realpath, rm } from 'node:fs/promises'
 import path from 'node:path'
-import product from '../../../src/shared/app-lifecycle/identity/aie-product.json' with { type: 'json' }
+import product from '../../../src/shared/app-lifecycle/identity/loupist-product.json' with { type: 'json' }
 import {
   getWorktreeDevProfilesRoot,
   readWorktreeProfileMarker,

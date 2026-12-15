@@ -74,7 +74,7 @@ export function resolveDetachedRustPtyHostEndpoint(runtimeDir: string): RustPtyH
   if (process.platform === 'win32') {
     const suffix = createHash('sha256').update(runtimeDir).digest('hex').slice(0, 12)
     return {
-      socketPath: `\\\\.\\pipe\\loupist-aie-pty-host-v1-${suffix}`,
+      socketPath: `\\\\.\\pipe\\loupist-pty-host-v1-${suffix}`,
       tokenPath: join(runtimeDir, 'pty-host-v1.token'),
       pidPath: join(runtimeDir, 'pty-host-v1.pid')
     }

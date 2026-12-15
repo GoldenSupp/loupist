@@ -35211,7 +35211,7 @@
       "machineCantReach": "{{machine}} ne peut pas joindre cet hôte WSL pour le moment. S'il est arrêté, démarrez-le dans Orca sur {{machine}}, puis réessayez."
     }
   },
-  "aie": {
+  "loupist": {
     "account": {
       "signedOut": "Connectez-vous pour accéder aux fonctionnalités cloud.",
       "searchDescription": "Connectez-vous à votre compte ou déconnectez-vous.",

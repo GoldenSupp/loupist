@@ -5,7 +5,7 @@ export const WORKER_THREAD_ENTRY_NAMES = [
   'foreign-sqlite-reader-entry',
   'agent-identity-worker-entry',
   'bots-db-worker-entry',
-  'aie-receipts-worker-entry',
+  'loupist-receipts-worker-entry',
   'asset-cache-worker-entry',
   'loupist-worker-entry',
   'orchestration-reader-entry',

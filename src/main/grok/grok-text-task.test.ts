@@ -45,7 +45,7 @@ describe('runGrokTextTask world extraction operation', () => {
 
   it('returns valid world-extraction JSON envelopes without stripping strict structure', async () => {
     const validEnvelope = JSON.stringify({
-      type: 'aie.result',
+      type: 'loupist.result',
       version: 1,
       runId: '62a8b67d-0bdd-4828-a842-9308a0494095',
       result: { from: 'AMD', relation: 'competes_with', to: 'NVIDIA' }

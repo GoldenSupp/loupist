@@ -250,8 +250,8 @@ async function packageLocal(output, digest) {
     if (!layout.unpacked.has('out/main/loupist-worker-entry.js')) {
       throw new Error('Missing Loupist storage worker')
     }
-    if (!layout.unpacked.has('out/main/aie-receipts-worker-entry.js')) {
-      throw new Error('Missing integrated AIE receipts worker')
+    if (!layout.unpacked.has('out/main/loupist-receipts-worker-entry.js')) {
+      throw new Error('Missing integrated Loupist receipts worker')
     }
     await verifyPreloadOutput(local)
     for (const dir of ['main', 'preload', 'renderer']) {

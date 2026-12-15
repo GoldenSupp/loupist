@@ -1,5 +1,5 @@
-import { editSchema } from '../../aie/world/validation'
-import { sourceRevision } from '../../aie/world/proposal'
+import { editSchema } from '../world/validation'
+import { sourceRevision } from '../world/proposal'
 
 export function worldSummary(raw: string, id: string) {
   try {

@@ -6,7 +6,7 @@ import {
   type FeatureTipSeenId
 } from '../../../../shared/feature-education/feature-tips'
 import { resolveAiVaultSearchSettings } from '../../../../shared/ai-vault/search/ai-vault-search-settings'
-import product from '../../../../shared/app-lifecycle/identity/aie-product.json'
+import product from '../../../../shared/app-lifecycle/identity/loupist-product.json'
 import { isBotsEnabled } from '../../../../shared/bots-switch'
 import type { CliInstallStatus } from '../../../../shared/cli/cli-install-types'
 import type { FeatureInteractionState } from '../../../../shared/feature-education/interactions/feature-interactions'

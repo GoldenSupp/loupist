@@ -1,4 +1,4 @@
-import { mobileCompanionEnabled } from '../../../../../../shared/app-lifecycle/identity/aie-mobile-companion'
+import { mobileCompanionEnabled } from '../../../../../../shared/app-lifecycle/identity/loupist-mobile-companion'
 import { FolderInput, TerminalSquare, Trash2 } from 'lucide-react'
 import {
   ORCAD_HOST_NEWER_DEFERRAL_CODE,

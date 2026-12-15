@@ -150,7 +150,7 @@ export function MobileNativeChatConnectorOfferRow({
     </MobileBotCardMeta>
   )
   if (botEventRelayUnavailable(offer.source)) {
-    return meta(t('bots.apps.relayUnavailable', 'Event relay unavailable in AIE'))
+    return meta(t('bots.apps.relayUnavailable', 'Event relay unavailable in Loupist'))
   }
   return (
     <MobileBotCardFrame

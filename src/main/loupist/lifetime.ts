@@ -1,4 +1,4 @@
-import { shutdownProfileReceipts } from '../aie/receipt-client'
+import { shutdownProfileReceipts } from './receipt-client'
 
 const lifetime = new AbortController()
 export const desktopKnowledgeSignal = lifetime.signal

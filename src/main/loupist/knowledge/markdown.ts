@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { constants, type Stats } from 'node:fs'
 import { lstat, open, opendir, realpath } from 'node:fs/promises'
 import { isAbsolute, join, relative, sep } from 'node:path'
-import { requireThat } from '../../aie/contract'
+import { requireThat } from '../contract'
 
 const maxBytes = 1024 * 1024
 function safe(part: string) {

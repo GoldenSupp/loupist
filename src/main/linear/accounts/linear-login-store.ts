@@ -1,4 +1,4 @@
-import { inAieCredentialOrder } from '../../credentials/aie-credential-root'
+import { inLoupistCredentialOrder } from '../../credentials/loupist-credential-root'
 // The person's own Linear login that Connect Linear hands this Mac (read,write, refreshed here with
 // the app's client id alone). An API key saved for the same workspace always comes first.
 import { readFile, unlink } from 'node:fs/promises'
@@ -42,7 +42,7 @@ export async function saveWorkspaceLogin(
   login: LinearLogin,
   expectedRefreshToken?: string
 ): Promise<void> {
-  return inAieCredentialOrder(`${getWorkspaceLoginPath(workspaceId)}.mutation`, async () => {
+  return inLoupistCredentialOrder(`${getWorkspaceLoginPath(workspaceId)}.mutation`, async () => {
     if (
       expectedRefreshToken !== undefined &&
       (await refreshTokenOnDisk(workspaceId)) !== expectedRefreshToken
@@ -81,7 +81,7 @@ export async function clearWorkspaceLogin(
   workspaceId: string,
   expectedRefreshToken?: string
 ): Promise<void> {
-  return inAieCredentialOrder(`${getWorkspaceLoginPath(workspaceId)}.mutation`, async () => {
+  return inLoupistCredentialOrder(`${getWorkspaceLoginPath(workspaceId)}.mutation`, async () => {
     if (
       expectedRefreshToken !== undefined &&
       (await refreshTokenOnDisk(workspaceId)) !== expectedRefreshToken

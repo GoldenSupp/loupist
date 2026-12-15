@@ -1,4 +1,4 @@
-import { mobileCompanionEnabled } from '../../../../shared/app-lifecycle/identity/aie-mobile-companion'
+import { mobileCompanionEnabled } from '../../../../shared/app-lifecycle/identity/loupist-mobile-companion'
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   Blocks,

@@ -1,4 +1,4 @@
-import product from '../../../../../shared/app-lifecycle/identity/aie-product.json'
+import product from '../../../../../shared/app-lifecycle/identity/loupist-product.json'
 import { projectGroupHookOwner } from '../../../../../shared/workspace-setup/hooks/workspace-hook-owner'
 import { getRepositoryGitHooksSearchEntries } from '@/components/settings/repository/hooks/repository-git-hooks-search-entries'
 import { getAdvancedPaneSearchEntries } from '@/components/settings/advanced/advanced-search'

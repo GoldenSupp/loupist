@@ -1,4 +1,4 @@
-import { mobileCompanionEnabled } from '../../../shared/app-lifecycle/identity/aie-mobile-companion'
+import { mobileCompanionEnabled } from '../../../shared/app-lifecycle/identity/loupist-mobile-companion'
 // Registered by the desktop main process; orcad has no window to open and leaves it unset.
 let openWindowInBackground: (() => void) | null = null
 let openMobilePairingUi: ((environmentId?: string) => boolean) | null = null

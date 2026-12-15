@@ -1,4 +1,4 @@
-import { mobileUnavailable } from '../../shared/app-lifecycle/identity/aie-mobile-companion'
+import { mobileUnavailable } from '../../shared/app-lifecycle/identity/loupist-mobile-companion'
 import type { CommandHandler } from '../dispatch/dispatch'
 import { getOptionalStringFlag } from '../arguments/flags'
 import { printResult } from '../output/command-result-output'

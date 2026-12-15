@@ -1,4 +1,4 @@
-import { mobileCompanionEnabled } from '../../../shared/app-lifecycle/identity/aie-mobile-companion'
+import { mobileCompanionEnabled } from '../../../shared/app-lifecycle/identity/loupist-mobile-companion'
 import type { MobileRelayPairingProvider } from '../rpc/server/runtime-rpc-pairing-types'
 import type { DesktopRelayService } from './desktop-relay-service'
 

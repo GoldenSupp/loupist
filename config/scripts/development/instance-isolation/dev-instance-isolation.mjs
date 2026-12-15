@@ -3,7 +3,7 @@ import { lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 
 import net from 'node:net'
 import path from 'node:path'
 
-import product from '../../../../src/shared/app-lifecycle/identity/aie-product.json' with { type: 'json' }
+import product from '../../../../src/shared/app-lifecycle/identity/loupist-product.json' with { type: 'json' }
 
 export const SHARED_DEV_PROFILE_DIR_NAME = `${product.slug}-dev`
 export const WORKTREE_DEV_PROFILES_DIR_NAME = `${product.slug}-dev-wt`
@@ -87,7 +87,12 @@ export function dropInheritedDevInstanceEnv(env, repoRoot) {
     if (/^ORCA_E2E_/i.test(key)) {
       throw new Error(`Refusing inherited E2E configuration for ${product.name}`)
     }
-    if (/^LOUPIST_AIE_/i.test(key)) {
+    if (
+      /^LOUPIST_AIE_/i.test(key) ||
+      /^LOUPIST_(?:(?:USER|SERVER)_DATA_PATH|OPEN_COMMAND|CLI_(?:ELECTRON_EXECUTABLE|INSTALL_PATH)|COMPILED_DESKTOP_CLI)$/i.test(
+        key
+      )
+    ) {
       delete env[key]
     }
   }

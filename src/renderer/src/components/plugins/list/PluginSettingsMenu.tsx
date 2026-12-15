@@ -1,4 +1,4 @@
-import product from '../../../../../shared/app-lifecycle/identity/aie-product.json'
+import product from '../../../../../shared/app-lifecycle/identity/loupist-product.json'
 import { Ellipsis, FolderCog, Globe } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '../../ui/button'

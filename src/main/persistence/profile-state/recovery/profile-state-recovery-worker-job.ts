@@ -2,7 +2,7 @@ import { lstatSync, readFileSync, realpathSync } from 'node:fs'
 import { getRuntimeMetadataPath } from '../../../../shared/remote-runtime/bootstrap/runtime-bootstrap'
 import { getActiveProfileStateLocation } from '../offline-access/profile-state-active-location'
 import type { MessagePort } from 'node:worker_threads'
-import product from '../../../../shared/app-lifecycle/identity/aie-product.json'
+import product from '../../../../shared/app-lifecycle/identity/loupist-product.json'
 import { isAbsolute, join } from 'node:path'
 import {
   isProfileStateRecoveryCommandError,

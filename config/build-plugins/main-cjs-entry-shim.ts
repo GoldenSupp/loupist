@@ -2,7 +2,7 @@ import { resolve } from 'node:path'
 import { buildSync } from 'esbuild'
 import type { Plugin } from 'vite'
 import { macLocalId } from '../../src/main/startup/mac-local-build'
-import product from '../../src/shared/app-lifecycle/identity/aie-product.json'
+import product from '../../src/shared/app-lifecycle/identity/loupist-product.json'
 import { createInheritedOrcaIdentityDropBanner } from './inherited-orca-identity-banner'
 
 const MAIN_RUNTIME_FILE_NAME = 'main-runtime.js'

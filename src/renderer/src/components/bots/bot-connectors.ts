@@ -1,4 +1,4 @@
-import product from '../../../../shared/app-lifecycle/identity/aie-product.json'
+import product from '../../../../shared/app-lifecycle/identity/loupist-product.json'
 import { useBotHostConnectorStatus } from '@/lib/bot-catalog'
 import { botEventRelayUnavailable } from '../../../../shared/bots/bot-event-relay'
 import { useBotHostHas } from '@/lib/bot-host-status'

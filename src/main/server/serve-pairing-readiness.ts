@@ -1,4 +1,4 @@
-import { requirePairingScope } from '../../shared/app-lifecycle/identity/aie-mobile-companion'
+import { requirePairingScope } from '../../shared/app-lifecycle/identity/loupist-mobile-companion'
 import type { OrcaRuntimeRpcServer } from '../runtime/rpc/server/runtime-rpc'
 import { resolveAdvertisedPairingEndpoint } from '../runtime/rpc/server/pairing/network/pairing-endpoint'
 import { assertServeProjectRoot, renderServePairingQr } from './serve-pairing-output'

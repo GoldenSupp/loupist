@@ -6,7 +6,7 @@ import {
   hardenCredentialFile,
   stageCredentialFile
 } from './credential-file-io'
-import { credentialRootPath, inAieCredentialOrder } from './aie-credential-root'
+import { credentialRootPath, inLoupistCredentialOrder } from './loupist-credential-root'
 import { join } from 'node:path'
 import { isUnreadableError } from '../../shared/secure-storage/secure-file'
 import type { SecretAtRestProtection } from '../../shared/secure-storage/secret-at-rest-protection'
@@ -260,11 +260,11 @@ export function createEncryptedApiKeyFileStore({
   }
 
   return {
-    has: () => inAieCredentialOrder(getApiKeyPath(), has),
-    save: (key) => inAieCredentialOrder(getApiKeyPath(), () => save(key)),
-    read: () => inAieCredentialOrder(getApiKeyPath(), read),
-    clear: () => inAieCredentialOrder(getApiKeyPath(), clear),
-    protection: () => inAieCredentialOrder(getApiKeyPath(), protection),
+    has: () => inLoupistCredentialOrder(getApiKeyPath(), has),
+    save: (key) => inLoupistCredentialOrder(getApiKeyPath(), () => save(key)),
+    read: () => inLoupistCredentialOrder(getApiKeyPath(), read),
+    clear: () => inLoupistCredentialOrder(getApiKeyPath(), clear),
+    protection: () => inLoupistCredentialOrder(getApiKeyPath(), protection),
     envelopeFile: () => ({ path: getApiKeyPath(), envelopePrefix })
   }
 }

@@ -1,9 +1,9 @@
 import { homedir } from 'node:os'
 import {
-  aieAppData,
-  aieCliProfile,
-  aieProfilePathSync
-} from '../../../shared/app-lifecycle/identity/aie-profile'
+  loupistAppData,
+  loupistCliProfile,
+  loupistProfilePathSync
+} from '../../../shared/app-lifecycle/identity/loupist-profile'
 import { lstatSync, readFileSync, statSync } from 'node:fs'
 import {
   findTransport,
@@ -77,12 +77,12 @@ export function getDefaultUserDataPath(
   platform: NodeJS.Platform = process.platform,
   homeDir = homedir()
 ): string {
-  return aieCliProfile(lstatSync, process.env, aieAppData(platform, homeDir))
+  return loupistCliProfile(lstatSync, process.env, loupistAppData(platform, homeDir))
 }
 
 export function getPlatformUserDataPath(
   platform: NodeJS.Platform = process.platform,
   homeDir = homedir()
 ): string {
-  return aieProfilePathSync(lstatSync, aieAppData(platform, homeDir), 'desktop')
+  return loupistProfilePathSync(lstatSync, loupistAppData(platform, homeDir), 'desktop')
 }

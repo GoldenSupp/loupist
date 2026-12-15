@@ -1,4 +1,4 @@
-import { mobileCompanionEnabled } from '../../../../shared/app-lifecycle/identity/aie-mobile-companion'
+import { mobileCompanionEnabled } from '../../../../shared/app-lifecycle/identity/loupist-mobile-companion'
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
 
 export type PairedMobileDevice = {

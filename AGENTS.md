@@ -12,7 +12,7 @@ Check the current worktree and base before editing. Read any applicable nested `
 
 - Run `pnpm check:changed --base=<verified-commit>` once when done. It selects format, lint, typechecks and tests by path. [Verify the base first](.github/CONTRIBUTING.md#local-checks). An invalid ref can silently fall back to upstream history. Never `--no-verify`.
 - While iterating, run only what you touched. Use `pnpm test <file.test.ts> --maxWorkers=2`, one of `pnpm tc:node`, `pnpm tc:web` or `pnpm tc:cli`, `pnpm exec oxlint <files>` or `pnpm exec oxfmt --write <files>`. Leave transitive tests and the full suite to CI. See [scoped examples](.github/CONTRIBUTING.md#targeting-local-tests).
-- For changes under `crates/aie-knowledge/` on branches that contain it, also run the [Cargo checks](.github/CONTRIBUTING.md#rust-knowledge-store). The gate does not run them.
+- For changes under `crates/loupist-knowledge/` on branches that contain it, also run the [Cargo checks](.github/CONTRIBUTING.md#rust-knowledge-store). The gate does not run them.
 - Edit generator inputs and use the matching scripts in [package.json](package.json), e.g. `pnpm generate:rpc-params-catalog` followed by `pnpm verify:rpc-params-catalog`. Review the generated diff.
 
 # Repo Rules
@@ -29,7 +29,7 @@ All UI work — layout, color, typography, spacing, component selection, UX beha
 - Never steal monitor focus or reveal test windows: no `show()`, `showInactive()`, `bringToFront()`, `app.focus()`, or OS activation. Use CDP screenshots of hidden renderers.
 - Keep native-focus and visible-window tests paused on the user's desktop; run them on an isolated display or CI.
 - Rebuild modified launch-policy code before running an app (stale build wrappers are not safe).
-- The [Loupist product configuration](src/shared/app-lifecycle/identity/aie-product.json) enables local launch and CLI access. Updates, hosted services and the mobile companion stay disabled. Use `ORCA_BACKGROUND_LAUNCH=1 pnpm dev:fresh` for hidden CDP checks. Use disposable test profiles and synthetic data. Keep test sockets and credentials separate from personal profiles, Orca and other Loupist installs.
+- The [Loupist product configuration](src/shared/app-lifecycle/identity/loupist-product.json) enables local launch and CLI access. Updates, hosted services and the mobile companion stay disabled. Use `ORCA_BACKGROUND_LAUNCH=1 pnpm dev:fresh` for hidden CDP checks. Use disposable test profiles and synthetic data. Keep test sockets and credentials separate from personal profiles, Orca and other Loupist installs.
 - Use the `$electron` skill and Playwright CDP for rendered Loupist UI checks. Do not use computer-use for UI validation.
 - Rendered UI E2E checks need an explicit, reproducible viewport and state.
 - Screenshot presentational components without Electron: `pnpm fixtures:shot <id>` ([fixtures](docs/agents-md-refs/component-fixtures.md)).

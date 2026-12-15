@@ -1,0 +1,69 @@
+import { workspaceMethods } from '../../../loupist/rpc'
+import { ChartParams } from '../../../../shared/rpc-contract/chart-params'
+import { runChartRequest } from '../../../loupist/chart-control'
+import { InvestmentParams } from '../../../../shared/rpc-contract/investment-params'
+import { runInvestmentRequest } from '../../../loupist/watchlist-control'
+import { LoupistExecutionParams } from '../../../../shared/rpc-contract/loupist-execution-params'
+import { executeNative } from '../../../loupist/native-host'
+import { defineMethod } from '../core'
+
+export const LOUPIST_EXECUTION_METHODS = [
+  ...workspaceMethods,
+  defineMethod({
+    name: 'investment.chart',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: ChartParams,
+    handler: async (request, ctx) => {
+      if (
+        ctx.plugin ||
+        ctx.caller?.kind !== 'local-cli' ||
+        (ctx.callerScope && ctx.callerScope.kind !== 'owner')
+      ) {
+        throw new Error('Local owner access required')
+      }
+      return runChartRequest(request)
+    }
+  }),
+  defineMethod({
+    name: 'investment.command',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: InvestmentParams,
+    handler: async (request, ctx) => {
+      if (
+        ctx.plugin ||
+        ctx.caller?.kind !== 'local-cli' ||
+        (ctx.callerScope && ctx.callerScope.kind !== 'owner')
+      ) {
+        throw new Error('Local owner access required')
+      }
+      return runInvestmentRequest(request)
+    }
+  }),
+  defineMethod({
+    name: 'loupist.execution',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: LoupistExecutionParams,
+    handler: async (request, ctx) => {
+      try {
+        return await executeNative(ctx, request)
+      } catch (error) {
+        const safe = [
+          'denied',
+          'conflict',
+          'stale',
+          'not_cancellable',
+          'expired',
+          'unavailable',
+          'unverified',
+          'mismatch'
+        ]
+        const reason =
+          error instanceof Error && safe.includes(error.message) ? error.message : 'unavailable'
+        throw new Error(`Loupist execution ${reason}`)
+      }
+    }
+  })
+]

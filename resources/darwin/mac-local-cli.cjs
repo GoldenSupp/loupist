@@ -35,10 +35,10 @@ delete process.env.ORCA_RUNTIME_SOCKET
 delete process.env.ORCA_DEV_CLI_INVOCATION
 delete process.env.ORCA_APP_EXECUTABLE_NEEDS_APP_ROOT
 delete process.env.ORCA_ENVIRONMENT
-delete process.env.LOUPIST_AIE_CLI_ELECTRON_EXECUTABLE
+delete process.env.LOUPIST_CLI_ELECTRON_EXECUTABLE
 Object.assign(process.env, {
   HOME: background ? home : homedir,
   ...(background ? { USERPROFILE: home } : {}),
   ORCA_USER_DATA_PATH: home,
-  LOUPIST_AIE_USER_DATA_PATH: home
+  LOUPIST_USER_DATA_PATH: home
 })

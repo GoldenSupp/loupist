@@ -28,9 +28,9 @@ describe('launchOrcaApp', () => {
       vi.stubEnv(name, home)
     }
     for (const name of [
-      'LOUPIST_AIE_OPEN_COMMAND',
-      'LOUPIST_AIE_USER_DATA_PATH',
-      'LOUPIST_AIE_SERVER_DATA_PATH',
+      'LOUPIST_OPEN_COMMAND',
+      'LOUPIST_USER_DATA_PATH',
+      'LOUPIST_SERVER_DATA_PATH',
       'ORCA_DEV_CLI_INVOCATION',
       'ORCA_APP_EXECUTABLE_NEEDS_APP_ROOT'
     ]) {
@@ -51,13 +51,13 @@ describe('launchOrcaApp', () => {
     expect(env).not.toHaveProperty('ORCA_CLI_CWD')
     expect(env).not.toHaveProperty('ORCA_CLI_WSL_DISTRO')
     expect(env?.ORCA_USER_DATA_PATH).toBe(profile)
-    expect(env?.LOUPIST_AIE_USER_DATA_PATH).toBe(profile)
+    expect(env?.LOUPIST_USER_DATA_PATH).toBe(profile)
     expect(spawnMock.mock.calls[0][1]).toContain(`--user-data-dir=${profile}`)
   })
 
   it('refuses a server pin before spawning', () => {
-    vi.stubEnv('LOUPIST_AIE_OPEN_COMMAND', undefined)
-    vi.stubEnv('LOUPIST_AIE_SERVER_DATA_PATH', join(tmpdir(), 'loupist-server'))
+    vi.stubEnv('LOUPIST_OPEN_COMMAND', undefined)
+    vi.stubEnv('LOUPIST_SERVER_DATA_PATH', join(tmpdir(), 'loupist-server'))
     expect(launchOrcaApp).toThrow('server-only Loupist CLI identity')
     expect(spawnMock).not.toHaveBeenCalled()
   })

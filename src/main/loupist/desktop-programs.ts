@@ -6,7 +6,7 @@ import {
 } from '../../shared/rpc-contract/program-params'
 import type { mainProcessState } from '../startup/main-process-state'
 import type { RpcContext } from '../runtime/rpc/core'
-import { requireThat } from '../aie/contract'
+import { requireThat } from './contract'
 import { focused, notify } from './desktop-controls'
 import { desktopKnowledgeSignal } from './lifetime'
 import type { StorageClient } from './storage/client'

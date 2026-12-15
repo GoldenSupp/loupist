@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import product from '../../../../src/shared/app-lifecycle/identity/aie-product.json' with { type: 'json' }
+import product from '../../../../src/shared/app-lifecycle/identity/loupist-product.json' with { type: 'json' }
 // Symlink loupist-dev into /usr/local/bin after build:cli for global dev access.
 import { existsSync, lstatSync, readlinkSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'

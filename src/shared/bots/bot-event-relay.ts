@@ -1,4 +1,4 @@
-import product from '../app-lifecycle/identity/aie-product.json'
+import product from '../app-lifecycle/identity/loupist-product.json'
 
 // Event delivery only. A provider's direct tools and MCP sign-ins are independent.
 const RELAY_SOURCES = new Set(['slack', 'github', 'linear', 'discord', 'webhooks', 'webhook'])

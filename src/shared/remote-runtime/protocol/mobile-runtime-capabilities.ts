@@ -1,4 +1,4 @@
-import { mobileCompanionEnabled } from '../../app-lifecycle/identity/aie-mobile-companion'
+import { mobileCompanionEnabled } from '../../app-lifecycle/identity/loupist-mobile-companion'
 import {
   DELEGATED_MOBILE_DEVICE_SYNC_ORIGIN_RUNTIME_CAPABILITY,
   DELEGATED_MOBILE_DEVICES_RUNTIME_CAPABILITY,

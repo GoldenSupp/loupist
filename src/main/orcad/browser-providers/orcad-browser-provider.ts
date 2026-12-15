@@ -81,7 +81,7 @@ export function installedElectronCandidates(
   homePath: string,
   environment: NodeJS.ProcessEnv
 ): string[] {
-  // No AIE browser helper is provisioned. Never borrow a different installed app.
+  // No Loupist browser helper is provisioned. Never borrow a different installed app.
   void platform
   void homePath
   void environment

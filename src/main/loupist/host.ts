@@ -1,7 +1,7 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { KnowledgeParams, PortfolioParams } from '../../shared/rpc-contract/loupist-params'
-import { requireThat } from '../aie/contract'
-import { registerDesktopAssets } from '../aie/desktop-assets'
+import { requireThat } from './contract'
+import { registerDesktopAssets } from './desktop-assets'
 import type { RpcContext } from '../runtime/rpc/core'
 import type { mainProcessState } from '../startup/main-process-state'
 import { bindChatKnowledge } from './desktop-chat-knowledge'
@@ -15,7 +15,7 @@ import { profileStorage, retireStorage } from './storage/client'
 import { workspaceAccess, type Access } from './workspace-access'
 
 export async function registerLoupist(state: typeof mainProcessState) {
-  const { registerDesktopKnowledge } = await import('../aie/desktop-knowledge')
+  const { registerDesktopKnowledge } = await import('./desktop-knowledge')
   await registerDesktopKnowledge(state)
   const assets = registerDesktopAssets(state)
   if (!assets) {

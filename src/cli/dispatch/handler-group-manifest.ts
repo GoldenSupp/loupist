@@ -1,6 +1,6 @@
 import type { CommandHandler } from './dispatch'
 import { AGENT_HANDLER_GROUPS } from '../agents/agent-handler-groups'
-import { AIE_COMMAND_SPECS } from '../specs/aie'
+import { LOUPIST_COMMAND_SPECS } from '../specs/loupist-investment'
 import { AUTH_HANDLER_GROUP } from '../accounts/auth-handler-group'
 import { BOT_HANDLER_GROUPS } from '../bots/bot-handler-groups'
 import { BROWSER_HANDLER_GROUPS } from '../browser/browser-handler-groups'
@@ -21,9 +21,9 @@ export type HandlerGroup = {
 
 export const HANDLER_GROUPS: readonly HandlerGroup[] = [
   {
-    name: 'aie-execution',
-    keys: AIE_COMMAND_SPECS.map((spec) => spec.path.join(' ')),
-    load: async () => (await import('../aie/execution.js')).AIE_HANDLERS
+    name: 'loupist-execution',
+    keys: LOUPIST_COMMAND_SPECS.map((spec) => spec.path.join(' ')),
+    load: async () => (await import('../loupist/execution.js')).LOUPIST_HANDLERS
   },
   JIRA_HANDLER_GROUP,
   LINEAR_HANDLER_GROUP,

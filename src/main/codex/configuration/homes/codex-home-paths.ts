@@ -1,6 +1,6 @@
 import { hasAppEnvironment } from '../../../../shared/app-lifecycle/app-environment'
 import { getCanonicalUserDataPath } from '../../../persistence/loading-store/user-data-path'
-import { aieCliProfileCandidate } from '../../../../shared/app-lifecycle/identity/aie-profile'
+import { loupistCliProfileCandidate } from '../../../../shared/app-lifecycle/identity/loupist-profile'
 import {
   cpSync,
   lstatSync,
@@ -82,9 +82,9 @@ export function getOrcaUserDataPath(): string {
   if (hasAppEnvironment()) {
     return getCanonicalUserDataPath()
   }
-  const requested = process.env.LOUPIST_AIE_USER_DATA_PATH
+  const requested = process.env.LOUPIST_USER_DATA_PATH
   const dev = requested && /[\\/]loupist-dev(?:-wt[\\/][a-f0-9]{10})?$/.test(requested)
-  return aieCliProfileCandidate(
+  return loupistCliProfileCandidate(
     dev ? { ...process.env, ORCA_DEV_CLI_INVOCATION: '1' } : process.env
   )
 }

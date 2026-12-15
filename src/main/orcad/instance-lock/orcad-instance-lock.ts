@@ -5,7 +5,7 @@ import { linkSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { hostname, userInfo } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
-import product from '../../../shared/app-lifecycle/identity/aie-product.json'
+import product from '../../../shared/app-lifecycle/identity/loupist-product.json'
 import {
   compareOrcadProcessIdentity,
   readOrcadProcessIncarnation,

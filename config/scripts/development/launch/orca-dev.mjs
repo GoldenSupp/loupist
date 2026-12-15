@@ -29,7 +29,7 @@ if (!existsSync(cliEntry)) {
 process.env.ORCA_USER_DATA_PATH = resolveDevCliUserDataPath({ repoRoot })
 // Why: runtimes started by `orca-dev open`/`serve` export their owning checkout to sessions.
 process.env.ORCA_DEV_REPO_ROOT = canonicalizeFilesystemPath(repoRoot)
-process.env.LOUPIST_AIE_USER_DATA_PATH = process.env.ORCA_USER_DATA_PATH
+process.env.LOUPIST_USER_DATA_PATH = process.env.ORCA_USER_DATA_PATH
 process.env.ORCA_DEV_CLI_INVOCATION = '1'
 
 const electronExecutable = getElectronExecutable()

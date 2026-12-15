@@ -1,4 +1,4 @@
-import { mobileCompanionEnabled } from '../../../shared/app-lifecycle/identity/aie-mobile-companion'
+import { mobileCompanionEnabled } from '../../../shared/app-lifecycle/identity/loupist-mobile-companion'
 // Push authenticates with host keys, independent of cloud sign-in; retain gateway registrations and durable cleanup for accountless hosts too.
 import type {
   MobilePushTestResult,

@@ -1,7 +1,7 @@
 import {
   pairingScopeEnabled,
   requirePairingScope
-} from '../../../../../shared/app-lifecycle/identity/aie-mobile-companion'
+} from '../../../../../shared/app-lifecycle/identity/loupist-mobile-companion'
 // Devices of teammates the owner shared one bot with: each signs in with its own device key and reaches
 // that bot's chats only. Kept apart from the device registry, which reads an unknown scope as a phone,
 // so an older build never sees these rows and refuses them.

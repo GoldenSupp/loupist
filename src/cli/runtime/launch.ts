@@ -71,7 +71,7 @@ import {
 const STARTUP_ABORT_MS = 30_000
 
 export function launchOrcaApp(): void {
-  const overrideCommand = process.env.LOUPIST_AIE_OPEN_COMMAND
+  const overrideCommand = process.env.LOUPIST_OPEN_COMMAND
   if (typeof overrideCommand === 'string' && overrideCommand.trim().length > 0) {
     spawnDetached(overrideCommand, [], { shell: true })
     return

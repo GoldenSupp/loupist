@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { redactOrchestrationCompatibilitySecrets } from '../../../shared/orchestration/orchestration-compatibility-evidence'
-import { workspaceHandlers } from '../../aie/workspace'
+import { workspaceHandlers } from '../../loupist/workspace'
 import { RuntimeClient } from '../../runtime/client'
 import { OrchestrationRequestEvidence } from './orchestration-compatibility-envelope'
 

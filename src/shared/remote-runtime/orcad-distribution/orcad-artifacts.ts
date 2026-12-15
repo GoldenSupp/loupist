@@ -266,7 +266,7 @@ export const ORCAD_ARTIFACTS: readonly OrcadArtifact[] = [
   { filename: 'agent-identity-worker-entry.js' },
   // Bot stores' SQL (items) runs in this worker thread, off the event loop.
   { filename: 'bots-db-worker-entry.js' },
-  { filename: 'aie-receipts-worker-entry.js' },
+  { filename: 'loupist-receipts-worker-entry.js' },
   { filename: 'asset-cache-worker-entry.js' },
   { filename: 'loupist-worker-entry.js' },
   // Codex launch trust grants edit configs and the ownership ledger in this worker thread.

@@ -1,8 +1,11 @@
 // Seal legacy integration credentials after key loading; gh/glab own their tokens separately.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { aieCredentialRoot, checkAieCredentialPath } from '../../credentials/aie-credential-root'
+import {
+  loupistCredentialRoot,
+  checkLoupistCredentialPath
+} from '../../credentials/loupist-credential-root'
 import { join } from 'node:path'
-import { checkAieDirectory } from '../../../shared/app-lifecycle/identity/aie-profile'
+import { checkLoupistDirectory } from '../../../shared/app-lifecycle/identity/loupist-profile'
 import type { SecretStore } from '../../../shared/secure-storage/secret-store'
 import { classifyUnenvelopedCredential } from '../../../shared/secure-storage/secret-at-rest-protection'
 import {
@@ -50,14 +53,14 @@ function encFilesIn(dir: string): string[] {
 
 /** Only migrate credentials from this installation. */
 export function orcadCredentialRoot(): Promise<string> {
-  return aieCredentialRoot()
+  return loupistCredentialRoot()
 }
 
 async function listPlaintextCredentialTargets(): Promise<PlaintextCredentialTarget[]> {
   const linearDir = await getWorkspaceTokenDir()
   const jiraDir = getJiraTokenDir()
-  await checkAieDirectory(linearDir, 'Linear token directory')
-  await checkAieDirectory(jiraDir, 'Jira token directory')
+  await checkLoupistDirectory(linearDir, 'Linear token directory')
+  await checkLoupistDirectory(jiraDir, 'Jira token directory')
   return [
     { path: getWorkspaceTokenPath(LEGACY_WORKSPACE_ID), raw: true },
     ...encFilesIn(linearDir).map((path) => ({ path, raw: true })),
@@ -125,7 +128,7 @@ export async function migratePlaintextCredentials(
 ): Promise<PlaintextCredentialMigrationResult> {
   const result: PlaintextCredentialMigrationResult = { sealed: 0, failed: 0 }
   for (const target of targets ?? (await listPlaintextCredentialTargets())) {
-    await checkAieCredentialPath(target.path)
+    await checkLoupistCredentialPath(target.path)
     if (!existsSync(target.path)) {
       continue
     }

@@ -1,6 +1,9 @@
 import { constants, type FileHandle, lstat, mkdir, open, realpath } from 'node:fs/promises'
 import { join } from 'node:path'
-import { aieAppData, macLocalUserData } from '../../../shared/app-lifecycle/identity/aie-profile'
+import {
+  loupistAppData,
+  macLocalUserData
+} from '../../../shared/app-lifecycle/identity/loupist-profile'
 import { macLocalId } from '../mac-local-build'
 
 export function requireLocal(condition: unknown): asserts condition {
@@ -11,7 +14,7 @@ export function requireLocal(condition: unknown): asserts condition {
 
 export function localPaths(nativeHome: string, background: boolean) {
   const home = macLocalUserData(nativeHome, background)
-  const appData = aieAppData('darwin', home)
+  const appData = loupistAppData('darwin', home)
   return {
     home,
     appData,
@@ -139,7 +142,11 @@ async function verifyMarker(home: string, uid: number, background: boolean, crea
 
 export async function prepareLocalProfile(nativeHome: string, uid: number, background: boolean) {
   requireLocal(uid > 0)
-  for (const path of [nativeHome, join(nativeHome, 'Library'), aieAppData('darwin', nativeHome)]) {
+  for (const path of [
+    nativeHome,
+    join(nativeHome, 'Library'),
+    loupistAppData('darwin', nativeHome)
+  ]) {
     await checkDirectory(path, uid, false)
   }
   const paths = localPaths(nativeHome, background)

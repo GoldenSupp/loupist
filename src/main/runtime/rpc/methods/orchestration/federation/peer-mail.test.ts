@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { BOT_REQUEST_UNREAD_NOTE_PAIRED } from '../../../../../bots/bot-request-pending-view'
-import { aieCliProfileCandidate } from '../../../../../../shared/app-lifecycle/identity/aie-profile'
+import { loupistCliProfileCandidate } from '../../../../../../shared/app-lifecycle/identity/loupist-profile'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -80,14 +80,14 @@ describe('agent mail between paired Orca servers', () => {
       vi.stubEnv(key, home)
     }
     for (const key of [
-      'LOUPIST_AIE_USER_DATA_PATH',
-      'LOUPIST_AIE_SERVER_DATA_PATH',
+      'LOUPIST_USER_DATA_PATH',
+      'LOUPIST_SERVER_DATA_PATH',
       'ORCA_USER_DATA_PATH'
     ]) {
       vi.stubEnv(key, undefined)
     }
-    const userDataPath = aieCliProfileCandidate(process.env)
-    vi.stubEnv('LOUPIST_AIE_USER_DATA_PATH', userDataPath)
+    const userDataPath = loupistCliProfileCandidate(process.env)
+    vi.stubEnv('LOUPIST_USER_DATA_PATH', userDataPath)
     vi.stubEnv('ORCA_USER_DATA_PATH', userDataPath)
     if (!cliServers.has(side)) {
       mkdirSync(userDataPath, { recursive: true })

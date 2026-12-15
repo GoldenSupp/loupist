@@ -64,7 +64,7 @@ function clientCapabilitiesFor(method: string) {
   if (method === 'agentSession.modelCatalog' || method === 'preflight.agentModels') {
     return [...AGENT_READ_CLIENT_CAPABILITIES, AGENT_SESSION_COHERENT_MODEL_CATALOG_CAPABILITY]
   }
-  return method === 'aie.execution' ||
+  return method === 'loupist.execution' ||
     method === 'agent.read' ||
     method === 'agent.send' ||
     method === 'agent.wait'

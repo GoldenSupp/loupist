@@ -1,4 +1,4 @@
-import { mobileCompanionEnabled } from '../../shared/app-lifecycle/identity/aie-mobile-companion'
+import { mobileCompanionEnabled } from '../../shared/app-lifecycle/identity/loupist-mobile-companion'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import type { MobileRelayStatus } from '../../shared/remote-runtime/relay/mobile-relay-status'
 import { installRelayHost, type RelayHost } from '../runtime/mobile-cloud-relay/relay-host-install'

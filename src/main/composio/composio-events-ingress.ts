@@ -1,7 +1,7 @@
 // One Orca address per Composio project: the "Composio events" hook. Composio sends every bot's
 // events there, and the host hands each call to the bot automation it's for, by the Composio user it
 // names (orca-bot-<id>) and that automation's own filter. Adding a bot never takes another's events.
-import { checkCredentialDirectorySync } from '../credentials/aie-credential-root'
+import { checkCredentialDirectorySync } from '../credentials/loupist-credential-root'
 import { lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { z } from 'zod'

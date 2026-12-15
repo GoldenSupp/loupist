@@ -9,7 +9,7 @@ import type {
 } from '../../../shared/loupist/import'
 import type { KnowledgeRequest } from '../../../shared/rpc-contract/loupist-params'
 import { ChartParams } from '../../../shared/rpc-contract/chart-params'
-import { requireThat } from '../../aie/contract'
+import { requireThat } from '../contract'
 import type { StorageClient } from '../storage/client'
 
 type Staged = {

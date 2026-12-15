@@ -42,8 +42,8 @@ export const MAIN_BUILD_ENTRY_POINTS: Record<string, string> = {
     'src/main/agent-hooks/identity/agent-identity-worker-entry.ts'
   ),
   'bots-db-worker-entry': resolve('src/main/bots/db-worker/bots-db-worker-entry.ts'),
-  'aie-receipts-worker-entry': resolve('src/main/aie/aie-receipts-worker-entry.ts'),
-  'asset-cache-worker-entry': resolve('src/main/aie/asset-cache/asset-cache-worker-entry.ts'),
+  'loupist-receipts-worker-entry': resolve('src/main/loupist/loupist-receipts-worker-entry.ts'),
+  'asset-cache-worker-entry': resolve('src/main/loupist/asset-cache/asset-cache-worker-entry.ts'),
   'loupist-worker-entry': resolve('src/main/loupist/storage/loupist-worker-entry.ts'),
   'orchestration-reader-entry': resolve(
     'src/main/runtime/orchestration/db/reader-worker/orchestration-reader-entry.ts'

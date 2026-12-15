@@ -34608,7 +34608,7 @@
       "machineCantReach": "{{machine}} kann diesen WSL-Host derzeit nicht erreichen. Falls er gestoppt ist, starte ihn in Orca auf {{machine}} und versuche es erneut."
     }
   },
-  "aie": {
+  "loupist": {
     "account": {
       "signedOut": "Melde dich an, um Cloud-Funktionen zu nutzen.",
       "searchDescription": "Melde dich bei deinem Konto an oder ab.",

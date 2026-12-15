@@ -1,7 +1,7 @@
 import { argvRequestsServeMode } from '../serve-launch/serve-mode-argv'
 import { argvRequestsBackgroundOpen } from '../../../shared/app-lifecycle/launch/background-open-argv'
 import { writeFileSync, lstatSync } from 'node:fs'
-import { aieProfilePathSync } from '../../../shared/app-lifecycle/identity/aie-profile'
+import { loupistProfilePathSync } from '../../../shared/app-lifecycle/identity/loupist-profile'
 import { isAbsolute } from 'node:path'
 import { app, dialog } from 'electron'
 import {
@@ -130,7 +130,7 @@ async function runRecoveryRequest(
         'Invalid profile-state recovery request.'
       )
     }
-    const userDataPath = aieProfilePathSync(
+    const userDataPath = loupistProfilePathSync(
       lstatSync,
       app.getPath('appData'),
       app.isPackaged ? 'desktop' : 'dev',

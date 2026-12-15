@@ -1,4 +1,4 @@
-import product from '../../../shared/app-lifecycle/identity/aie-product.json'
+import product from '../../../shared/app-lifecycle/identity/loupist-product.json'
 import { getOrcaPushGatewayUrl } from '../../orca-profiles/cloud-auth/profile-cloud-auth-config'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'

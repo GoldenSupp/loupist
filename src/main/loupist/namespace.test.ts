@@ -6,7 +6,7 @@ import { getSharedManagedScriptPath } from '../agent-hooks/installation/scripts/
 import { getDefaultCreateProjectParent } from '../runtime/repositories/default-create-project-parent'
 import { createManagedCommandMatcher } from '../agent-hooks/installation/commands/managed-hook-command-matching'
 import { hostTerminalPolicyPath } from '../daemon/admission/host-terminal-policy'
-import { profileFolder } from '../aie/profile-folders'
+import { profileFolder } from './profile-folders'
 
 test('Loupist manages only its own hooks, terminal limits and project root', () => {
   const home = homedir()

@@ -14,7 +14,7 @@ const SCRIPT_DIR = import.meta.dirname
 const REPO_ROOT = path.resolve(SCRIPT_DIR, '../../..', '..')
 
 const CANONICAL_GUIDE_NAMES = [
-  'aie-execution',
+  'loupist-execution',
   'loupist-obsidian',
   'loupist-assets',
   'loupist-chart',
@@ -43,7 +43,7 @@ const GUIDE_ALIASES = Object.fromEntries(
 )
 
 function publicTopic(source) {
-  return source.replace(/^(?:orca|aie)-/, 'loupist-')
+  return source.replace(/^orca-/, 'loupist-')
 }
 
 // Keep upstream guide paths, reference files and historical topic aliases stable.
@@ -56,11 +56,11 @@ function guideCopy(markdown) {
     )
     .replaceAll('ORCA_CLI_COMMAND', 'LOUPIST_CLI_COMMAND')
     .replace(
-      /\b(?:orca|aie)-(?=cli|computer-use|emulator|jira|linear|per-workspace-env|plugin-authoring|execution|setup)\b/g,
+      /\borca-(?=cli|computer-use|emulator|jira|linear|per-workspace-env|plugin-authoring|execution|setup)\b/g,
       'loupist-'
     )
     .replace(/\b([aA])n Orca\b/g, '$1 Loupist')
-    .replace(/\b(?:Orca|(?:Loupist )?AIE)\b/g, 'Loupist')
+    .replace(/\bOrca\b/g, 'Loupist')
     .replace(/(?<![\w./-])(?:ORCA|orca(?:-ide|-dev)?)(?![\w:./-])/g, (word) =>
       word === 'orca-dev' ? 'loupist-dev' : 'loupist'
     )
@@ -69,7 +69,7 @@ function guideCopy(markdown) {
 // Stubbed topics install thin projections but skills get serves full version-matched guides.
 // Migration is one-way: old fat installs need new stubs to converge, so only add STUB_TOPICS; bodies live in skill-stubs/<topic>.md.
 const STUB_TOPICS = [
-  'aie-execution',
+  'loupist-execution',
   'loupist-obsidian',
   'loupist-assets',
   'loupist-chart',

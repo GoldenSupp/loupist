@@ -11,9 +11,9 @@ import {
   checkFormat,
   initializeFormat,
   openAfterCreation
-} from '../../aie/sqlite-format'
-import { pinKnowledgeFile } from '../../aie/knowledge-files'
-import { ChartStore } from '../../aie/chart-store'
+} from '../sqlite-format'
+import { pinKnowledgeFile } from '../knowledge-files'
+import { ChartStore } from '../chart-store'
 import type { Request, Reply, Row } from './protocol'
 
 const schema = {

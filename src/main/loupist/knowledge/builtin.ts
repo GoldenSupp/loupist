@@ -7,18 +7,13 @@ import {
 } from './builtin-processing'
 import { randomUUID } from 'node:crypto'
 import type { BrowserWindow } from 'electron'
-import { requireThat } from '../../aie/contract'
-import { evaluateLens } from '../../aie/lens/lens'
-import { authorized, editWorld, inspectWorld } from '../../aie/world/publisher'
-import { editSchema } from '../../aie/world/validation'
-import { confirmExtraction } from '../../aie/world/consent'
-import {
-  parseProposal,
-  checkCompletion,
-  sourceRevision,
-  type Trace
-} from '../../aie/world/proposal'
-import { source } from '../../aie/world/fields'
+import { requireThat } from '../contract'
+import { evaluateLens } from '../lens/lens'
+import { authorized, editWorld, inspectWorld } from '../world/publisher'
+import { editSchema } from '../world/validation'
+import { confirmExtraction } from '../world/consent'
+import { parseProposal, checkCompletion, sourceRevision, type Trace } from '../world/proposal'
+import { source } from '../world/fields'
 import type { desktopReader } from '../workspace-access'
 import type { StorageClient } from '../storage/client'
 
@@ -137,7 +132,7 @@ export function builtin(
           verified?.sequence
         )
       }
-      const { worldProcessor } = await import('../../aie/processing/desktop')
+      const { worldProcessor } = await import('../processing/desktop')
       check()
       if (verb === 'cancel') {
         requireThat(req.ref, 'invalid_request')

@@ -1,4 +1,4 @@
-import { checkCompanionRequest } from '../../../../../shared/app-lifecycle/identity/aie-mobile-companion'
+import { checkCompanionRequest } from '../../../../../shared/app-lifecycle/identity/loupist-mobile-companion'
 import {
   RuntimeConnectionChangedBeforeSendError,
   unwrapRuntimeRpcResult

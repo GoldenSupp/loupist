@@ -35255,7 +35255,7 @@
       "machineCantReach": "지금은 {{machine}}에서 이 WSL 호스트에 연결할 수 없습니다. 중지되어 있다면 {{machine}}의 Orca에서 시작한 후 다시 시도하세요."
     }
   },
-  "aie": {
+  "loupist": {
     "account": {
       "signedOut": "클라우드 기능을 사용하려면 로그인하세요.",
       "searchDescription": "계정에 로그인하거나 로그아웃합니다.",

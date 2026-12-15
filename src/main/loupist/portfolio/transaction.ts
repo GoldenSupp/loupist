@@ -10,7 +10,7 @@ import type {
   PortfolioReceipt,
   PortfolioSnapshot
 } from '../../../shared/loupist/portfolio'
-import { requireThat } from '../../aie/contract'
+import { requireThat } from '../contract'
 import type { Ledger } from './ledger'
 import type { Authority } from './books'
 

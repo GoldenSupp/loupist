@@ -177,7 +177,7 @@ const extraMetadata = buildElectronBuilderExtraMetadata({
   versionOverride: devChannelBuildVersion ?? localBuildVersion,
   packageVersion: rootPackageVersion
 })
-const product = require('../src/shared/app-lifecycle/identity/aie-product.json')
+const product = require('../src/shared/app-lifecycle/identity/loupist-product.json')
 const appId = product.id
 const { windowsDesktopLauncher } = require('./windows-desktop-launcher.cjs')
 const { files: windowsLauncherFiles } = windowsDesktopLauncher(product)
@@ -492,7 +492,7 @@ module.exports = {
     'out/main/foreign-sqlite-reader-entry.js',
     'out/main/agent-identity-worker-entry.js',
     'out/main/bots-db-worker-entry.js',
-    'out/main/aie-receipts-worker-entry.js',
+    'out/main/loupist-receipts-worker-entry.js',
     'out/main/asset-cache-worker-entry.js',
     'out/main/loupist-worker-entry.js',
     'out/main/orchestration-reader-entry.js',
@@ -633,7 +633,7 @@ module.exports = {
       throw new Error(`Missing packaged resources directory: ${resourcesDir}`)
     }
     if (['darwin', 'win32'].includes(context.electronPlatformName)) {
-      const addon = join(resourcesDir, 'aie/knowledge.node')
+      const addon = join(resourcesDir, 'loupist/knowledge.node')
       const asar = require('@electron/asar')
       const manifest = JSON.parse(asar.extractFile(join(resourcesDir, 'app.asar'), 'package.json'))
       if (
@@ -894,7 +894,7 @@ module.exports = {
     extraResources: [
       ...commonExtraResources,
       ...createPlatformRustHelperResources('win32'),
-      { from: '.cache/knowledge/win32-${arch}/knowledge.node', to: 'aie/knowledge.node' },
+      { from: '.cache/knowledge/win32-${arch}/knowledge.node', to: 'loupist/knowledge.node' },
       ...windowsRuntimeResources,
       ...windowsLauncherFiles,
       {
@@ -961,7 +961,7 @@ module.exports = {
       ? { sign: resolve(__dirname, './scripts/desktop-distribution/macos/sign-mac-app.mjs') }
       : {}),
     signIgnore: [
-      '/Contents/Resources/aie/knowledge[.]node$',
+      '/Contents/Resources/loupist/knowledge[.]node$',
       ...bundledRipgrepMacSignIgnore,
       ...orcadTemplateMacSignIgnore,
       // afterPack signs it before the orcad template hashes it.
@@ -980,7 +980,7 @@ module.exports = {
     extraResources: [
       ...commonExtraResources,
       ...createPlatformRustHelperResources('darwin'),
-      { from: '.cache/knowledge/darwin-${arch}/knowledge.node', to: 'aie/knowledge.node' },
+      { from: '.cache/knowledge/darwin-${arch}/knowledge.node', to: 'loupist/knowledge.node' },
       ...createPackagedRuntimeNodeModuleResources('darwin'),
       {
         from: 'resources/darwin/bin/orca',

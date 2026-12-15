@@ -9,14 +9,14 @@ import type { BotUpdateParams } from '../../shared/rpc-contract/bots-params'
 import { getRuntimeMetadataPath } from '../../shared/remote-runtime/bootstrap/runtime-bootstrap'
 import { runCliMain } from '../cli-main'
 import * as caller from '../runtime/session-tool-caller'
-import { aieAppData } from '../../shared/app-lifecycle/identity/aie-profile'
+import { loupistAppData } from '../../shared/app-lifecycle/identity/loupist-profile'
 
 it('changes only the requested launch choices and preserves them when an edit is refused', async () => {
-  const home = await mkdtemp(join(tmpdir(), 'aie-bot-set-'))
+  const home = await mkdtemp(join(tmpdir(), 'loupist-bot-set-'))
   for (const key of ['HOME', 'USERPROFILE', 'APPDATA', 'XDG_CONFIG_HOME']) {
     vi.stubEnv(key, home)
   }
-  const profile = join(aieAppData(), 'loupist-desktop')
+  const profile = join(loupistAppData(), 'loupist-desktop')
   const windows = process.platform === 'win32'
   const endpoint = windows
     ? `\\\\.\\pipe\\orca-bot-set-${randomUUID()}`
@@ -61,9 +61,9 @@ it('changes only the requested launch choices and preserves them when an edit is
   const originalExitCode = process.exitCode
   const output = vi.spyOn(console, 'log').mockImplementation(() => {})
   const adoption = vi.spyOn(caller, 'adoptSessionToolCaller').mockResolvedValue(undefined)
-  vi.stubEnv('LOUPIST_AIE_USER_DATA_PATH', profile)
+  vi.stubEnv('LOUPIST_USER_DATA_PATH', profile)
   vi.stubEnv('ORCA_USER_DATA_PATH', profile)
-  vi.stubEnv('LOUPIST_AIE_SERVER_DATA_PATH', undefined)
+  vi.stubEnv('LOUPIST_SERVER_DATA_PATH', undefined)
   vi.stubEnv('ORCA_DEV_CLI_INVOCATION', undefined)
   vi.stubEnv('ORCA_APP_EXECUTABLE_NEEDS_APP_ROOT', undefined)
   vi.stubEnv('ORCA_AGENT_SESSION_TOOL_TOKEN', undefined)

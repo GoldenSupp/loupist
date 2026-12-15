@@ -1,4 +1,4 @@
-import { importWorld } from '../aie/world/publisher'
+import { importWorld } from './world/publisher'
 import type { desktopReader } from './workspace-access'
 import type { StructuredInput } from '../../shared/loupist/import'
 import { isOrcaSessionId } from '../../shared/agent-session/identity/orca-session-address'
@@ -8,7 +8,7 @@ import type { KnowledgeRequest, PortfolioRequest } from '../../shared/rpc-contra
 import type { Notice } from '../../shared/loupist/bridge'
 import { z } from 'zod'
 import { getTrustedUIRendererWindow, getTrustedUIRendererWebContents } from '../ipc/ui'
-import { requireThat } from '../aie/contract'
+import { requireThat } from './contract'
 
 export const control = lazyZodSchema(() =>
   z.strictObject({

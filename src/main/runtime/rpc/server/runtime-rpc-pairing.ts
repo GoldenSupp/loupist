@@ -2,7 +2,7 @@ import {
   mobileCompanionEnabled,
   pairingScopeEnabled,
   requirePairingScope
-} from '../../../../shared/app-lifecycle/identity/aie-mobile-companion'
+} from '../../../../shared/app-lifecycle/identity/loupist-mobile-companion'
 import {
   isTestRelayRuntimeDevice,
   runtimeRelayPairingTestSwitchOn

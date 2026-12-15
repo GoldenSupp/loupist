@@ -1,4 +1,4 @@
-import { mobileCompanionEnabled } from '../../../../shared/app-lifecycle/identity/aie-mobile-companion'
+import { mobileCompanionEnabled } from '../../../../shared/app-lifecycle/identity/loupist-mobile-companion'
 import { canShowRightSidebarForView } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
 import { tryFocusActiveBrowserAddressBar } from '@/components/browser-pane/assemble-chrome/address-bar/focus-active-browser-address-bar'
 import { runBuiltInOrReplacement } from '@/lib/plugins/commands/plugin-command-replacements'
@@ -93,13 +93,13 @@ export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): voi
         {
           id: 'unpaired-device-auth-failure',
           description: translate(
-            'aie.pairing.repair',
+            'loupist.pairing.repair',
             'If this was your client, pair it again in Settings → Remote Loupist Servers.'
           ),
           // Why: main emits this recovery path once per session, so it must remain visible until acted on or dismissed.
           duration: Infinity,
           action: {
-            label: translate('aie.pairing.openServers', 'Open server settings'),
+            label: translate('loupist.pairing.openServers', 'Open server settings'),
             onClick: () => {
               const store = useAppStore.getState()
               store.openSettingsTarget({

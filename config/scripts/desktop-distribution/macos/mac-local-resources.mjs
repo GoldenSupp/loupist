@@ -67,7 +67,7 @@ export function copyKnowledge(root, resources, digest) {
     return
   }
   verifyKnowledge(input, digest)
-  const output = join(resources, 'aie/knowledge.node')
+  const output = join(resources, 'loupist/knowledge.node')
   mkdirSync(dirname(output), { mode: 0o700 })
   copyFileSync(input, output, constants.COPYFILE_EXCL)
   chmodSync(output, 0o400)

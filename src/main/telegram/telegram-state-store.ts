@@ -2,7 +2,7 @@
 import { chmod, mkdir, open, readFile, rename, rm } from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
 import { dirname, join } from 'node:path'
-import { checkAieDirectory } from '../../shared/app-lifecycle/identity/aie-profile'
+import { checkLoupistDirectory } from '../../shared/app-lifecycle/identity/loupist-profile'
 import { connectorStateFolder } from '../bots/profile-state-root'
 import {
   emptyTelegramBotState,
@@ -60,7 +60,7 @@ export class TelegramStateStore {
   }
 
   private async loadFromDisk(): Promise<void> {
-    await checkAieDirectory(dirname(dirname(this.filePath)))
+    await checkLoupistDirectory(dirname(dirname(this.filePath)))
     let raw: string
     try {
       raw = await readFile(this.filePath, 'utf8')
@@ -303,7 +303,7 @@ export class TelegramStateStore {
     const snapshot = JSON.stringify(this.state)
     const run = async () => {
       const dir = dirname(this.filePath)
-      await checkAieDirectory(dirname(dir))
+      await checkLoupistDirectory(dirname(dir))
       await mkdir(dir, { recursive: true, mode: 0o700 })
       try {
         await chmod(dir, 0o700)

@@ -1,4 +1,4 @@
-import { pairingScopeEnabled } from '../../../../../shared/app-lifecycle/identity/aie-mobile-companion'
+import { pairingScopeEnabled } from '../../../../../shared/app-lifecycle/identity/loupist-mobile-companion'
 import type { DeviceScope } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import type { MobilePairingConnectionMode } from '../../../../../shared/remote-runtime/pairing/mobile-pairing-connection-mode'
 import type { MobilePushRegistration } from '../../../../../shared/notifications/mobile-push-contract'

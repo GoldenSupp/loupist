@@ -161,7 +161,7 @@ describe.skipIf(process.platform === 'win32')('reclaimStaleOrcadInstanceLock (#3
     writeLock(root, holderRecord())
     const server = createServer()
     servers.push(server)
-    server.listen(join(root, `aie-${HOLDER_PID}-rt.sock`))
+    server.listen(join(root, `loupist-${HOLDER_PID}-rt.sock`))
     await once(server, 'listening')
     const result = await reclaimStaleOrcadInstanceLock(
       root,
@@ -186,7 +186,7 @@ describe.skipIf(process.platform === 'win32')('reclaimStaleOrcadInstanceLock (#3
     roots.push(relocatedDir)
     const server = createServer()
     servers.push(server)
-    server.listen(join(relocatedDir, `aie-${HOLDER_PID}-rt.sock`))
+    server.listen(join(relocatedDir, `loupist-${HOLDER_PID}-rt.sock`))
     await once(server, 'listening')
     const result = await reclaimStaleOrcadInstanceLock(
       root,
@@ -267,7 +267,7 @@ describe.skipIf(process.platform === 'win32')('reclaimStaleOrcadInstanceLock (#3
     )
   })
 
-  it('preserves the lock while the recorded AIE transport still answers', async () => {
+  it('preserves the lock while the recorded Loupist transport still answers', async () => {
     const root = makeRoot()
     const lock = writeLock(root, holderRecord())
     const endpoint = join(root, 'nonstandard.sock')
@@ -298,7 +298,7 @@ describe.skipIf(process.platform === 'win32')('reclaimStaleOrcadInstanceLock (#3
       writeLock(root, holderRecord({ nonce: 'newer-holder' }))
       return 'silent'
     }
-    writeFileSync(join(root, `aie-${HOLDER_PID}-rt.sock`), '')
+    writeFileSync(join(root, `loupist-${HOLDER_PID}-rt.sock`), '')
     const result = await reclaimStaleOrcadInstanceLock(
       root,
       { yes: true, hintRuntime: null },

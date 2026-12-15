@@ -34611,7 +34611,7 @@
       "machineCantReach": "{{machine}} は現在この WSL ホストに接続できません。停止している場合は {{machine}} 上の Orca で起動してから再試行してください。"
     }
   },
-  "aie": {
+  "loupist": {
     "account": {
       "signedOut": "クラウド機能を利用するにはサインインしてください。",
       "searchDescription": "アカウントにサインインするか、サインアウトします。",

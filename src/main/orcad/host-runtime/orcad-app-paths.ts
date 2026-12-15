@@ -1,4 +1,7 @@
-import { aieAppData, aieProfilePath } from '../../../shared/app-lifecycle/identity/aie-profile'
+import {
+  loupistAppData,
+  loupistProfilePath
+} from '../../../shared/app-lifecycle/identity/loupist-profile'
 // Return real Node-host paths or throw: plausible catch-all directories can be forked as executables.
 import { realpathSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
@@ -16,7 +19,7 @@ function env(name: string): string | null {
 }
 
 export function resolveUserDataPath(): Promise<string> {
-  return aieProfilePath(aieAppData(), 'server', process.env.LOUPIST_AIE_SERVER_DATA_PATH)
+  return loupistProfilePath(loupistAppData(), 'server', process.env.LOUPIST_SERVER_DATA_PATH)
 }
 
 /** Resolve bundle siblings beside the real entry script; cwd and symlink locations can be unrelated. */
@@ -45,7 +48,7 @@ export function resolveOrcadPath(name: Exclude<AppPathName, 'userData' | 'logs'>
     case 'temp':
       return tmpdir()
     case 'appData':
-      return aieAppData()
+      return loupistAppData()
     case 'exe':
       return process.execPath
     case 'downloads':

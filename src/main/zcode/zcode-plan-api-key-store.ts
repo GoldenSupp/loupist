@@ -5,7 +5,10 @@ import {
 } from '../credentials/credential-file-io'
 import { getSecretStore } from '../../shared/secure-storage/secret-store'
 import { readFile, rm } from 'node:fs/promises'
-import { credentialRootPath, inAieCredentialOrder } from '../credentials/aie-credential-root'
+import {
+  credentialRootPath,
+  inLoupistCredentialOrder
+} from '../credentials/loupist-credential-root'
 import { join } from 'node:path'
 import type { SecretAtRestProtection } from '../../shared/secure-storage/secret-at-rest-protection'
 
@@ -58,7 +61,7 @@ function readEnvelope(envelope: ZcodePlanApiKeyEnvelope): string {
 }
 
 export async function hasZcodePlanApiKey(): Promise<boolean> {
-  return inAieCredentialOrder(`${getZcodePlanApiKeyPath()}.mutation`, async () => {
+  return inLoupistCredentialOrder(`${getZcodePlanApiKeyPath()}.mutation`, async () => {
     const keyPath = getZcodePlanApiKeyPath()
     if (!(await credentialFileExists(keyPath))) {
       return false
@@ -79,7 +82,7 @@ export async function hasZcodePlanApiKey(): Promise<boolean> {
 }
 
 export async function getZcodePlanApiKeyProtection(): Promise<SecretAtRestProtection | null> {
-  return inAieCredentialOrder(`${getZcodePlanApiKeyPath()}.mutation`, async () => {
+  return inLoupistCredentialOrder(`${getZcodePlanApiKeyPath()}.mutation`, async () => {
     const keyPath = getZcodePlanApiKeyPath()
     if (!(await credentialFileExists(keyPath))) {
       return null
@@ -125,7 +128,7 @@ async function rollbackPlaintextEnvelope(
 }
 
 export async function saveZcodePlanApiKey(key: string): Promise<void> {
-  return inAieCredentialOrder(`${getZcodePlanApiKeyPath()}.mutation`, async () => {
+  return inLoupistCredentialOrder(`${getZcodePlanApiKeyPath()}.mutation`, async () => {
     const trimmed = key.trim()
     if (!trimmed) {
       throw new Error('GLM Coding Plan API key is required')
@@ -166,7 +169,7 @@ export async function saveZcodePlanApiKey(key: string): Promise<void> {
 }
 
 export async function readZcodePlanApiKey(): Promise<string | null> {
-  return inAieCredentialOrder(`${getZcodePlanApiKeyPath()}.mutation`, async () => {
+  return inLoupistCredentialOrder(`${getZcodePlanApiKeyPath()}.mutation`, async () => {
     if (cachedZcodePlanApiKey !== null) {
       return cachedZcodePlanApiKey
     }
@@ -193,7 +196,7 @@ export async function readZcodePlanApiKey(): Promise<string | null> {
 }
 
 export async function clearZcodePlanApiKey(): Promise<void> {
-  return inAieCredentialOrder(`${getZcodePlanApiKeyPath()}.mutation`, async () => {
+  return inLoupistCredentialOrder(`${getZcodePlanApiKeyPath()}.mutation`, async () => {
     cachedZcodePlanApiKey = null
     await rm(getZcodePlanApiKeyPath(), { force: true })
   })

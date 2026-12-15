@@ -53,7 +53,7 @@ async function prepareDesktop(): Promise<void> {
     app.setPath('home', paths.home)
   }
   Object.assign(process.env, {
-    LOUPIST_AIE_USER_DATA_PATH: paths.userData,
+    LOUPIST_USER_DATA_PATH: paths.userData,
     ORCA_USER_DATA_PATH: paths.userData,
     NODE_DISABLE_COMPILE_CACHE: '1'
   })

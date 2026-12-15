@@ -1,5 +1,5 @@
 import { readFile, unlink } from 'node:fs/promises'
-import { inAieCredentialOrder } from '../../credentials/aie-credential-root'
+import { inLoupistCredentialOrder } from '../../credentials/loupist-credential-root'
 import { getLegacyViewerPath } from './linear-credential-paths'
 import type { LinearViewer } from '../../../shared/linear/workspace-types'
 
@@ -28,7 +28,7 @@ async function readLegacyViewerFromDisk(): Promise<LinearViewer | null> {
 }
 
 export function getLegacyViewer(): Promise<LinearViewer | null> {
-  return inAieCredentialOrder(getLegacyViewerPath(), async () => {
+  return inLoupistCredentialOrder(getLegacyViewerPath(), async () => {
     if (!legacyViewerLoadedFromDisk) {
       cachedLegacyViewer = await readLegacyViewerFromDisk()
       legacyViewerLoadedFromDisk = true
@@ -38,7 +38,7 @@ export function getLegacyViewer(): Promise<LinearViewer | null> {
 }
 
 export function clearLegacyViewerOnDisk(): Promise<void> {
-  return inAieCredentialOrder(getLegacyViewerPath(), async () => {
+  return inLoupistCredentialOrder(getLegacyViewerPath(), async () => {
     await unlink(getLegacyViewerPath()).catch(() => {})
     resetLegacyViewerCache()
   })

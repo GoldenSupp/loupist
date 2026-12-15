@@ -270,7 +270,7 @@ export function MobileBotAddConnector(props: {
                     title={name}
                     subtitle={
                       unavailable
-                        ? t('bots.apps.relayUnavailable', 'Event relay unavailable in AIE')
+                        ? t('bots.apps.relayUnavailable', 'Event relay unavailable in Loupist')
                         : line
                     }
                     subtitleLines={1}

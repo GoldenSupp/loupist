@@ -8154,7 +8154,7 @@
       "filter": "Filter",
       "filterActive": "Filter, {{filter}}",
       "all": "All apps",
-      "relayUnavailable": "Event relay unavailable in AIE"
+      "relayUnavailable": "Event relay unavailable in Loupist"
     },
     "connectors": {
       "back": "Back to Connectors",

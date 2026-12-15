@@ -20,12 +20,12 @@ describe.skipIf(process.platform === 'win32')('cli-dev-launcher POSIX shims', ()
 process.stdout.write(JSON.stringify({
   argv: process.argv.slice(2),
   userData: env.ORCA_USER_DATA_PATH,
-  profile: env.LOUPIST_AIE_USER_DATA_PATH,
+  profile: env.LOUPIST_USER_DATA_PATH,
   cliCommand: env.ORCA_CLI_COMMAND,
   devInvocation: env.ORCA_DEV_CLI_INVOCATION,
   appExecutable: env.ORCA_APP_EXECUTABLE,
-  openCommand: env.LOUPIST_AIE_OPEN_COMMAND,
-  interpreter: env.LOUPIST_AIE_CLI_ELECTRON_EXECUTABLE
+  openCommand: env.LOUPIST_OPEN_COMMAND,
+  interpreter: env.LOUPIST_CLI_ELECTRON_EXECUTABLE
 }))`
     )
   })
@@ -64,8 +64,8 @@ process.stdout.write(JSON.stringify({
           HOME: root,
           PATH: `${path.dirname(process.execPath)}${path.delimiter}/usr/bin${path.delimiter}/bin`,
           EXPANDED: 'SHOULD_NOT_EXPAND',
-          LOUPIST_AIE_OPEN_COMMAND: 'stale-open',
-          LOUPIST_AIE_CLI_ELECTRON_EXECUTABLE: '/stale/interpreter',
+          LOUPIST_OPEN_COMMAND: 'stale-open',
+          LOUPIST_CLI_ELECTRON_EXECUTABLE: '/stale/interpreter',
           ORCA_CLI_COMMAND: '/Applications/Orca.app/Contents/Resources/bin/orca'
         },
         encoding: 'utf8'

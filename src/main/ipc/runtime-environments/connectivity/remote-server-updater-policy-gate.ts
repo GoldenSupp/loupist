@@ -1,5 +1,5 @@
 import { verifiedRuntimeStatus } from '../connections/runtime-environment-verified-runtime'
-import product from '../../../../shared/app-lifecycle/identity/aie-product.json'
+import product from '../../../../shared/app-lifecycle/identity/loupist-product.json'
 import { getCompiledSchema } from '../../../schema-validation/zod-schema-compilation'
 import {
   REMOTE_SERVER_UPDATE_PINNED_CAPABILITY,
@@ -274,7 +274,7 @@ export async function dispatchRemoteServerUpdaterPolicy(options: {
     return fail(
       options.method,
       'remote_update_manual_required',
-      'AIE remote updates are unavailable.',
+      'Loupist remote updates are unavailable.',
       options.runtimeId
     )
   }

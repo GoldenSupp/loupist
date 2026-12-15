@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import product from '../../app-lifecycle/identity/aie-product.json'
+import product from '../../app-lifecycle/identity/loupist-product.json'
 
 export type RuntimeTransportMetadata =
   | {

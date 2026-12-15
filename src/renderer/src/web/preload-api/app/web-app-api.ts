@@ -1,4 +1,4 @@
-import product from '../../../../../shared/app-lifecycle/identity/aie-product.json'
+import product from '../../../../../shared/app-lifecycle/identity/loupist-product.json'
 import type { PreloadApi } from '../../../../../preload/api-types'
 import { sanitizeWebRuntimeWorkspaceSession } from '../workspaces/web-workspace-session'
 import { sessionStorageKeyForHost } from '../workspaces/web-workspace-session-api'

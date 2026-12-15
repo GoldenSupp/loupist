@@ -86,7 +86,7 @@ export const localBotHomeFilesystem: BotHomeFilesystem = {
 
 export type BotsRootPaths = ProfileStatePaths
 
-/** Keep bot projects inside the active AIE profile, including shared dev launches. */
+/** Keep bot projects inside the active Loupist profile, including shared dev launches. */
 export function botsRootFolder(paths: BotsRootPaths = currentBotsRootPaths()): string {
   return join(profileStateRoot(paths), 'bots')
 }

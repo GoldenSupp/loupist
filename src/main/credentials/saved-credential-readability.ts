@@ -1,4 +1,4 @@
-import { checkAieCredentialPath } from './aie-credential-root'
+import { checkLoupistCredentialPath } from './loupist-credential-root'
 import { readFile } from 'node:fs/promises'
 import { getSecretStore } from '../../shared/secure-storage/secret-store'
 
@@ -30,7 +30,7 @@ function secretStoreWorks(): boolean {
 export async function savedCredentialUnreadable(
   file: SavedCredentialFile
 ): Promise<SavedCredentialUnreadable | undefined> {
-  await checkAieCredentialPath(file.path)
+  await checkLoupistCredentialPath(file.path)
   let text: string
   try {
     text = await readFile(file.path, 'utf8')

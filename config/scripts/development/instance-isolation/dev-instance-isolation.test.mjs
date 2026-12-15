@@ -21,7 +21,7 @@ import {
 
 const projectDir = path.resolve(import.meta.dirname, '../../../..')
 const launcherFiles = [
-  'src/shared/app-lifecycle/identity/aie-product.json',
+  'src/shared/app-lifecycle/identity/loupist-product.json',
   'config/scripts/development/launch/orca-dev.mjs',
   'config/scripts/development/launch/dev-cli-terminal-wrapper.mjs',
   'config/scripts/development/instance-isolation/dev-instance-isolation.mjs'
@@ -116,7 +116,7 @@ describe('dev-instance-isolation path equality and profile precedence', { timeou
       ORCA_DEV_INSTANCE_KEY: checkoutA.dir,
       ORCA_USER_DATA_PATH: inherited,
       ORCA_DEV_USER_DATA_PATH: `${inherited}${path.sep}`,
-      LOUPIST_AIE_USER_DATA_PATH: inherited,
+      LOUPIST_USER_DATA_PATH: inherited,
       ORCA_CLI_COMMAND: 'other',
       ORCA_APP_EXECUTABLE: 'other',
       ORCA_ENVIRONMENT: 'remote',

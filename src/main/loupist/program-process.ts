@@ -18,7 +18,7 @@ import { getBundledLauncherPath } from '../cli/packaged-assets/bundled-cli-launc
 import { DEV_COMMAND_NAME, DEV_LAUNCHER_DIR } from '../cli/installation/cli-install-constants'
 import type { Definition, ProgramRun } from '../../shared/rpc-contract/program-params'
 import { redactSecretLike } from '../../shared/crash-reporting/crash-report-redaction'
-import { requireThat } from '../aie/contract'
+import { requireThat } from './contract'
 
 function environment() {
   const env: Record<string, string> = {}

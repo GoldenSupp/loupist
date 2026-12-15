@@ -14,7 +14,7 @@ test('neither an Orca service nor a renamed unit running Orca can be stopped or 
     ]) {
       const unitPath = join(root, name)
       const body =
-        '[Service]\nExecStart=/usr/bin/orca serve --supervise --no-pairing\nEnvironment=LOUPIST_AIE_USER_DATA_PATH=/tmp/fixture\n'
+        '[Service]\nExecStart=/usr/bin/orca serve --supervise --no-pairing\nEnvironment=LOUPIST_USER_DATA_PATH=/tmp/fixture\n'
       writeFileSync(unitPath, body)
       expect(
         await removeServeServiceUnit(

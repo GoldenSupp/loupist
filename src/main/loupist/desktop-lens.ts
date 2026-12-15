@@ -1,5 +1,5 @@
-import { authorized, configurationLifetime, onKnowledgeCommit } from '../aie/world/publisher'
-import { evaluatedIdeas } from '../aie/lens/idea-watch'
+import { authorized, configurationLifetime, onKnowledgeCommit } from './world/publisher'
+import { evaluatedIdeas } from './lens/idea-watch'
 import { deskRequest, lensDesk } from './knowledge/lens-desk'
 
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
@@ -7,7 +7,7 @@ import { focused, notify } from './desktop-controls'
 import type { Access, desktopReader } from './workspace-access'
 import type { StorageClient } from './storage/client'
 import type { AutomationService } from '../automations/automation-service'
-import { requireThat } from '../aie/contract'
+import { requireThat } from './contract'
 
 export function desktopLens(
   storage: StorageClient,

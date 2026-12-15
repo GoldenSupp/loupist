@@ -1,6 +1,6 @@
 import type Database from '../../sqlite/sync-database'
 import type { Book, Proposal, PortfolioReceipt } from '../../../shared/loupist/portfolio'
-import { requireThat } from '../../aie/contract'
+import { requireThat } from '../contract'
 import type { BooksOperation, BooksResult } from '../storage/protocol'
 import { transact } from './transaction'
 

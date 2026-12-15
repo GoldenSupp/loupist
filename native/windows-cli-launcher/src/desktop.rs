@@ -11,7 +11,7 @@ fn main() {
     #[cfg(windows)]
     administrator_status::run_if_requested();
 
-    if option_env!("LOUPIST_AIE_COMPILED_DESKTOP_CLI") != Some("1") {
+    if option_env!("LOUPIST_COMPILED_DESKTOP_CLI") != Some("1") {
         fail("Loupist native launch is unavailable pending isolation checks");
     }
     let launcher = env::current_exe().unwrap_or_else(|error| fail(&error.to_string()));
@@ -43,8 +43,8 @@ fn main() {
         "ORCA_APP_EXECUTABLE_NEEDS_APP_ROOT",
         "ORCA_OPEN_COMMAND",
         "ORCA_CLI_ELECTRON_EXECUTABLE",
-        "LOUPIST_AIE_OPEN_COMMAND",
-        "LOUPIST_AIE_CLI_ELECTRON_EXECUTABLE",
+        "LOUPIST_OPEN_COMMAND",
+        "LOUPIST_CLI_ELECTRON_EXECUTABLE",
         "NODE_PATH",
         "NODE_COMPILE_CACHE",
     ] {

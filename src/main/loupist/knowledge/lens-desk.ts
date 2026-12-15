@@ -9,14 +9,9 @@ import {
   type LensRequest
 } from '../../../shared/loupist/lens'
 import type { WorldPage, WorldQuery } from '../../../shared/loupist/world-query'
-import { key, requireThat } from '../../aie/contract'
-import {
-  ideaWatchChange,
-  observationIdea,
-  watchDigest,
-  type WatchCursor
-} from '../../aie/lens/idea-watch'
-import { sleepBudget, sleepBudgetRecord } from '../../aie/lens/sleep-budget'
+import { key, requireThat } from '../contract'
+import { ideaWatchChange, observationIdea, watchDigest, type WatchCursor } from '../lens/idea-watch'
+import { sleepBudget, sleepBudgetRecord } from '../lens/sleep-budget'
 import type { StorageClient } from '../storage/client'
 
 export const deskRequest = lazyZodSchema(() => {

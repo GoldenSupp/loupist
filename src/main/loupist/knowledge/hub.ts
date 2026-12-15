@@ -3,7 +3,7 @@ import type { ConnectorRank, ImportPreview, StructuredInput } from '../../../sha
 import type { WorldStorageState } from '../../../shared/world-processing'
 import { importQueue } from './ingest'
 import { fence } from './disclosure'
-import { requireThat } from '../../aie/contract'
+import { requireThat } from '../contract'
 import { isReadOnlyKnowledgeRequest } from '../context/knowledge-access-policy'
 import type { StorageClient } from '../storage/client'
 import type { KnowledgeRequest } from '../../../shared/rpc-contract/loupist-params'

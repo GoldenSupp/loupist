@@ -1,4 +1,4 @@
-import product from '../../../shared/app-lifecycle/identity/aie-product.json'
+import product from '../../../shared/app-lifecycle/identity/loupist-product.json'
 import { BrowserWindow } from 'electron'
 import { setMainUiLanguage } from '../../i18n/main-i18n'
 import {

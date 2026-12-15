@@ -5,7 +5,10 @@ import {
 } from '../credentials/credential-file-io'
 import { getSecretStore } from '../../shared/secure-storage/secret-store'
 import { readFile, rm } from 'node:fs/promises'
-import { credentialRootPath, inAieCredentialOrder } from '../credentials/aie-credential-root'
+import {
+  credentialRootPath,
+  inLoupistCredentialOrder
+} from '../credentials/loupist-credential-root'
 import { join } from 'node:path'
 import type { SecretAtRestProtection } from '../../shared/secure-storage/secret-at-rest-protection'
 
@@ -101,7 +104,7 @@ function readLegacyCookie(raw: Buffer): string {
 
 /** Inspect protection without decryption/keychain prompts; legacy files use the reader's sniff. */
 export async function getMiniMaxSessionCookieProtection(): Promise<SecretAtRestProtection | null> {
-  return inAieCredentialOrder(`${getMiniMaxCookiePath()}.mutation`, async () => {
+  return inLoupistCredentialOrder(`${getMiniMaxCookiePath()}.mutation`, async () => {
     const cookiePath = getMiniMaxCookiePath()
     if (!(await credentialFileExists(cookiePath))) {
       return null
@@ -120,7 +123,7 @@ export async function getMiniMaxSessionCookieProtection(): Promise<SecretAtRestP
 }
 
 export async function hasMiniMaxSessionCookie(): Promise<boolean> {
-  return inAieCredentialOrder(`${getMiniMaxCookiePath()}.mutation`, async () => {
+  return inLoupistCredentialOrder(`${getMiniMaxCookiePath()}.mutation`, async () => {
     const keyPath = getMiniMaxCookiePath()
     if (!(await credentialFileExists(keyPath))) {
       return false
@@ -138,7 +141,7 @@ export async function hasMiniMaxSessionCookie(): Promise<boolean> {
 }
 
 export async function saveMiniMaxSessionCookie(cookie: string): Promise<void> {
-  return inAieCredentialOrder(`${getMiniMaxCookiePath()}.mutation`, async () => {
+  return inLoupistCredentialOrder(`${getMiniMaxCookiePath()}.mutation`, async () => {
     const trimmed = cookie.trim()
     if (!trimmed) {
       throw new Error('MiniMax session cookie is required')
@@ -163,7 +166,7 @@ export async function saveMiniMaxSessionCookie(cookie: string): Promise<void> {
 }
 
 export async function readMiniMaxSessionCookie(): Promise<string | null> {
-  return inAieCredentialOrder(`${getMiniMaxCookiePath()}.mutation`, async () => {
+  return inLoupistCredentialOrder(`${getMiniMaxCookiePath()}.mutation`, async () => {
     if (cachedMiniMaxCookie !== null) {
       return cachedMiniMaxCookie
     }
@@ -190,7 +193,7 @@ export async function readMiniMaxSessionCookie(): Promise<string | null> {
 }
 
 export async function clearMiniMaxSessionCookie(): Promise<void> {
-  return inAieCredentialOrder(`${getMiniMaxCookiePath()}.mutation`, async () => {
+  return inLoupistCredentialOrder(`${getMiniMaxCookiePath()}.mutation`, async () => {
     cachedMiniMaxCookie = null
     await rm(getMiniMaxCookiePath(), { force: true })
   })

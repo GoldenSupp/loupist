@@ -20,7 +20,7 @@ import {
 const projectDir = path.resolve(import.meta.dirname, '../../../..')
 const nodeExecutable = process.env.ORCA_TEST_NODE_EXECUTABLE ?? process.execPath
 const launcherFiles = [
-  'src/shared/app-lifecycle/identity/aie-product.json',
+  'src/shared/app-lifecycle/identity/loupist-product.json',
   'config/scripts/development/launch/orca-dev.mjs',
   'config/scripts/development/launch/dev-cli-terminal-wrapper.mjs',
   'config/scripts/development/instance-isolation/dev-instance-isolation.mjs'
@@ -32,12 +32,12 @@ const fixtureCli = `
     argv: process.argv.slice(2),
     userData: env.ORCA_USER_DATA_PATH,
     appExecutable: env.ORCA_APP_EXECUTABLE,
-    pin: env.LOUPIST_AIE_USER_DATA_PATH,
+    pin: env.LOUPIST_USER_DATA_PATH,
     command: env.ORCA_CLI_COMMAND,
     remote: env.ORCA_ENVIRONMENT,
     runtimeSocket: env.ORCA_RUNTIME_SOCKET,
     pairing: env.ORCA_PAIRING_CODE,
-    open: env.LOUPIST_AIE_OPEN_COMMAND
+    open: env.LOUPIST_OPEN_COMMAND
   }))
 `
 
@@ -193,7 +193,7 @@ describe('dev-cli-terminal-wrapper quoting and shim ownership', { timeout: 60_00
           ORCA_ENVIRONMENT: 'remote',
           ORCA_RUNTIME_SOCKET: '/tmp/stale-orca.sock',
           ORCA_PAIRING_CODE: 'stale',
-          LOUPIST_AIE_OPEN_COMMAND: 'stale',
+          LOUPIST_OPEN_COMMAND: 'stale',
           EXPANDED: 'SHOULD_NOT_EXPAND'
         },
         encoding: 'utf8'

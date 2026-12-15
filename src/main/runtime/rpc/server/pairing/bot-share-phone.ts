@@ -1,4 +1,4 @@
-import { requirePairingScope } from '../../../../../shared/app-lifecycle/identity/aie-mobile-companion'
+import { requirePairingScope } from '../../../../../shared/app-lifecycle/identity/loupist-mobile-companion'
 // A teammate's computer asks for a key for its phone: a child of its own share device row, bound to the
 // same bot and account, whose share credential Orca Cloud holds before the phone hears of it.
 import type { Bot } from '../../../../../shared/bot-types'

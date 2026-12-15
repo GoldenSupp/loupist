@@ -1,7 +1,7 @@
 import {
   mobileCompanionEnabled,
   mobileUnavailable
-} from '../../app-lifecycle/identity/aie-mobile-companion'
+} from '../../app-lifecycle/identity/loupist-mobile-companion'
 import { levenshtein } from '../../text/edit-distance'
 
 export type ServeOptionValidationInput = {

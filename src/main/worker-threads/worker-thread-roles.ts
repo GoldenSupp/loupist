@@ -1,7 +1,7 @@
 /** Thread names: crash reports and native samples show these instead of "WorkerThread". */
 export type WorkerThreadRole =
   | 'orca-agent-identity'
-  | 'orca-aie-receipts'
+  | 'loupist-receipts'
   | 'orca-asset-cache'
   | 'loupist-storage'
   | 'orca-bots-db'

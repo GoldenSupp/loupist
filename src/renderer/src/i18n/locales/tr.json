@@ -34588,7 +34588,7 @@
       "machineCantReach": "{{machine}} şu anda bu WSL ana makinesine ulaşamıyor. Durdurulduysa {{machine}} üzerindeki Orca’da başlatıp yeniden deneyin."
     }
   },
-  "aie": {
+  "loupist": {
     "account": {
       "signedOut": "Bulut özelliklerine erişmek için oturum açın.",
       "searchDescription": "Hesabınızda oturum açın veya oturumu kapatın.",

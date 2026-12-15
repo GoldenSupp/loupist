@@ -10,8 +10,8 @@ import {
   type Figure,
   type LensRequest
 } from '../../../../shared/loupist/lens'
-import metrics from '../../../../../crates/aie-knowledge/data/financial_metrics.v1.json'
-import { languages } from '../../../../../crates/aie-knowledge/data/number_scales_units.v1.json'
+import metrics from '../../../../../crates/loupist-knowledge/data/financial_metrics.v1.json'
+import { languages } from '../../../../../crates/loupist-knowledge/data/number_scales_units.v1.json'
 import { Badge } from '../ui/badge'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'

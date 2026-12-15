@@ -1,6 +1,6 @@
 // Async reads and OAuth commits for a bot's sealed tool credentials, off the main event loop.
 import { dirname } from 'node:path'
-import { checkCredentialDirectory } from '../credentials/aie-credential-root'
+import { checkCredentialDirectory } from '../credentials/loupist-credential-root'
 import { readFile, rm } from 'node:fs/promises'
 import { BotFailureError } from '../../shared/bots/bot-failure-copy'
 import type { BotToolServer } from '../../shared/bot-tools'

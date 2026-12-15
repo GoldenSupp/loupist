@@ -14,7 +14,7 @@ let LegacySharedBotPhoneGrants: typeof SharedBotPhoneGrants
 beforeAll(async () => {
   vi.resetModules()
   vi.doMock(
-    import('../../../shared/app-lifecycle/identity/aie-product.json'),
+    import('../../../shared/app-lifecycle/identity/loupist-product.json'),
     async (original) => ({
       default: { ...(await original()).default, mobileCompanionEnabled: true }
     })
@@ -22,7 +22,7 @@ beforeAll(async () => {
   try {
     LegacySharedBotPhoneGrants = (await import('./shared-bot-phone-grants')).SharedBotPhoneGrants
   } finally {
-    vi.doUnmock('../../../shared/app-lifecycle/identity/aie-product.json')
+    vi.doUnmock('../../../shared/app-lifecycle/identity/loupist-product.json')
     vi.resetModules()
   }
 })

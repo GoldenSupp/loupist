@@ -1,4 +1,4 @@
-import { mobileCompanionEnabled } from '../../../../../shared/app-lifecycle/identity/aie-mobile-companion'
+import { mobileCompanionEnabled } from '../../../../../shared/app-lifecycle/identity/loupist-mobile-companion'
 import { useTranslate } from '@/i18n/use-translate'
 import { useBotHostLabel } from '@/components/bots/use-bot-host-label'
 import type { Bot, BotNotifications } from '../../../../../shared/bot-types'

@@ -2,7 +2,7 @@ import type { App } from 'electron'
 import { readFile } from 'node:fs/promises'
 import { homedir, userInfo } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import product from '../../../shared/app-lifecycle/identity/aie-product.json'
+import product from '../../../shared/app-lifecycle/identity/loupist-product.json'
 import { macLocalId, macLocalName } from '../mac-local-build'
 import { localPaths, requireLocal } from './mac-local-profile'
 
@@ -77,7 +77,7 @@ function checkPinnedPaths(app: App): void {
       app.getPath('temp') === paths.temp &&
       app.getPath('logs') === paths.logs &&
       app.getPath('crashDumps') === paths.crashDumps &&
-      process.env.LOUPIST_AIE_USER_DATA_PATH === paths.userData &&
+      process.env.LOUPIST_USER_DATA_PATH === paths.userData &&
       process.env.ORCA_USER_DATA_PATH === paths.userData &&
       !process.env.ORCA_RUNTIME_SOCKET &&
       !process.env.ORCA_BYPASS_SINGLE_INSTANCE_LOCK &&

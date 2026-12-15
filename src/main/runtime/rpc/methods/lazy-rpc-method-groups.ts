@@ -11,8 +11,8 @@ import { LAZY_INTEGRATION_RPC_METHOD_GROUPS } from './lazy-integration-rpc-metho
 
 export const DEFAULT_LAZY_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
   group(
-    ['aie.', 'investment.'],
-    async () => (await import('./aie-execution')).AIE_EXECUTION_METHODS
+    ['loupist.', 'investment.'],
+    async () => (await import('./loupist-execution')).LOUPIST_EXECUTION_METHODS
   ),
   ...LAZY_INTEGRATION_RPC_METHOD_GROUPS,
   ...LAZY_HOST_RPC_METHOD_GROUPS,

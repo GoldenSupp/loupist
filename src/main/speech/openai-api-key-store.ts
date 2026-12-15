@@ -6,7 +6,10 @@ import {
   type SecretAtRestProtection
 } from '../../shared/secure-storage/secret-at-rest-protection'
 import { mkdir, readFile, rm } from 'node:fs/promises'
-import { credentialRootPath, inAieCredentialOrder } from '../credentials/aie-credential-root'
+import {
+  credentialRootPath,
+  inLoupistCredentialOrder
+} from '../credentials/loupist-credential-root'
 import { join } from 'node:path'
 
 type StoredOpenAiKey = {
@@ -49,7 +52,7 @@ async function readLegacyJsonStoredOpenAiKey(): Promise<StoredOpenAiKey | null> 
 
 export async function hasOpenAiSpeechApiKey(): Promise<boolean> {
   // Existence checks avoid macOS keychain prompts during startup/settings refresh.
-  return inAieCredentialOrder(`${getOpenAiKeyPath()}.mutation`, () =>
+  return inLoupistCredentialOrder(`${getOpenAiKeyPath()}.mutation`, () =>
     credentialFileExists(getOpenAiKeyPath())
   )
 }
@@ -69,7 +72,7 @@ export async function canReadOpenAiSpeechApiKey(): Promise<boolean> {
 
 /** Stored protection, or null when no key exists. */
 export async function getOpenAiSpeechApiKeyProtection(): Promise<SecretAtRestProtection | null> {
-  return inAieCredentialOrder(`${getOpenAiKeyPath()}.mutation`, async () => {
+  return inLoupistCredentialOrder(`${getOpenAiKeyPath()}.mutation`, async () => {
     // The legacy JSON wrapper only ever held base64 ciphertext, so it is sealed by shape.
     if (await readLegacyJsonStoredOpenAiKey()) {
       return 'sealed'
@@ -79,7 +82,7 @@ export async function getOpenAiSpeechApiKeyProtection(): Promise<SecretAtRestPro
 }
 
 export async function saveOpenAiSpeechApiKey(apiKey: string): Promise<void> {
-  return inAieCredentialOrder(`${getOpenAiKeyPath()}.mutation`, async () => {
+  return inLoupistCredentialOrder(`${getOpenAiKeyPath()}.mutation`, async () => {
     const trimmed = apiKey.trim()
     if (!trimmed) {
       throw new Error('OpenAI API key is required')
@@ -98,7 +101,7 @@ export async function saveOpenAiSpeechApiKey(apiKey: string): Promise<void> {
 }
 
 export async function readOpenAiSpeechApiKey(): Promise<string> {
-  return inAieCredentialOrder(`${getOpenAiKeyPath()}.mutation`, async () => {
+  return inLoupistCredentialOrder(`${getOpenAiKeyPath()}.mutation`, async () => {
     if (cachedOpenAiSpeechApiKey !== null) {
       return cachedOpenAiSpeechApiKey
     }
@@ -147,7 +150,7 @@ function decryptOrLegacyPlaintext(raw: Buffer): string {
 }
 
 export async function clearOpenAiSpeechApiKey(): Promise<void> {
-  return inAieCredentialOrder(`${getOpenAiKeyPath()}.mutation`, async () => {
+  return inLoupistCredentialOrder(`${getOpenAiKeyPath()}.mutation`, async () => {
     cachedOpenAiSpeechApiKey = null
     await rm(getOpenAiKeyPath(), { force: true })
   })

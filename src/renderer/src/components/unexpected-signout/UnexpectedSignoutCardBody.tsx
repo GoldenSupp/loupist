@@ -64,11 +64,14 @@ export function UnexpectedSignoutCardBody({
           <p className="text-sm text-muted-foreground">
             {email
               ? t(
-                  'aie.account.restoreEmail',
+                  'loupist.account.restoreEmail',
                   'Sign in again as {{value0}} to restore artifact and skill sharing.',
                   { value0: email }
                 )
-              : t('aie.account.restore', 'Sign in again to restore artifact and skill sharing.')}
+              : t(
+                  'loupist.account.restore',
+                  'Sign in again to restore artifact and skill sharing.'
+                )}
           </p>
 
           <Collapsible open={expanded} onOpenChange={setExpanded}>

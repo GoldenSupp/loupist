@@ -10,7 +10,7 @@ import { createOwnerPairingOffer } from './pairing-offer-requests'
 // Exercise the upstream companion protocol in an isolated product fixture.
 vi.hoisted(() => vi.resetModules())
 vi.mock(
-  import('../../../../../shared/app-lifecycle/identity/aie-product.json'),
+  import('../../../../../shared/app-lifecycle/identity/loupist-product.json'),
   async (original) => ({
     default: { ...(await original()).default, mobileCompanionEnabled: true }
   })

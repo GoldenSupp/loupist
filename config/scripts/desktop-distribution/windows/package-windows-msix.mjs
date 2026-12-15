@@ -44,7 +44,7 @@ function packageStore() {
       }
     })
     const resources = join(stage, 'resources')
-    const addon = join(resources, 'aie/knowledge.node')
+    const addon = join(resources, 'loupist/knowledge.node')
     for (const path of [join(stage, 'Loupist.exe'), addon, join(resources, 'bin/loupist.exe')]) {
       if (readPeMachine(path) !== PE_MACHINE.x64) {
         throw new Error(`Expected x64 PE: ${path}`)

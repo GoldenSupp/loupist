@@ -1,7 +1,7 @@
 import {
   mobileCompanionEnabled,
   requirePairingScope
-} from '../../../../shared/app-lifecycle/identity/aie-mobile-companion'
+} from '../../../../shared/app-lifecycle/identity/loupist-mobile-companion'
 import type { MobilePairingConnectionMode } from '../../../../shared/remote-runtime/pairing/mobile-pairing-connection-mode'
 import { withTestRelayInvite } from './pairing/runtime-relay-test-invite'
 import { NETWORK_EXPOSURE_FAILED_GUIDANCE } from './pairing/network/network-exposure-guidance'

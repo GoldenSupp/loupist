@@ -34611,7 +34611,7 @@
       "machineCantReach": "{{machine}} 目前无法访问此 WSL 主机。如果它已停止，请在 {{machine}} 的 Orca 中启动它，然后重试。"
     }
   },
-  "aie": {
+  "loupist": {
     "account": {
       "signedOut": "登录以使用云功能。",
       "searchDescription": "登录或退出账号。",

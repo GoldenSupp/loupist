@@ -35211,7 +35211,7 @@
       "machineCantReach": "{{machine}} no puede conectarse a este host WSL en este momento. Si está detenido, inícialo en Orca en {{machine}} e inténtalo de nuevo."
     }
   },
-  "aie": {
+  "loupist": {
     "account": {
       "signedOut": "Inicia sesión para acceder a las funciones en la nube.",
       "searchDescription": "Inicia o cierra sesión en tu cuenta.",

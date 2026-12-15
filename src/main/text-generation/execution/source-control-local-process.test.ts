@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { createFakeSpawnedChild } from '../../../shared/__fixtures__/fake-spawned-child'
-import { proposal } from '../../aie/processing/contract'
-import { stripSingleMarkdownJsonFence } from '../../aie/processing/orca-agent'
+import { proposal } from '../../loupist/processing/contract'
+import { stripSingleMarkdownJsonFence } from '../../loupist/processing/orca-agent'
 import { finalizeFromAgentOutput } from '../failures/source-control-agent-failure'
 import { runLocalSourceControlPlan } from './source-control-local-process'
 
@@ -97,7 +97,7 @@ it('uses strict world extraction parsing and an explicit empty-result branch wit
   const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
   const runId = '62a8b67d-0bdd-4828-a842-9308a0494095'
   const validEnvelope = JSON.stringify({
-    type: 'aie.result',
+    type: 'loupist.result',
     version: 1,
     runId,
     result: { from: 'NVIDIA', relation: 'supplies', to: 'OpenAI' }

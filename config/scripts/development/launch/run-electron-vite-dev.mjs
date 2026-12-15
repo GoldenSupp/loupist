@@ -1,4 +1,4 @@
-import product from '../../../../src/shared/app-lifecycle/identity/aie-product.json' with { type: 'json' }
+import product from '../../../../src/shared/app-lifecycle/identity/loupist-product.json' with { type: 'json' }
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import {
@@ -92,7 +92,7 @@ const requestedProfileMode = rawForwardedArgs.includes(SHARED_PROFILE_FLAG)
     ? 'worktree'
     : undefined
 if (seedProfileArg || process.env.ORCA_DEV_SEED_PROFILE !== undefined) {
-  throw new Error('AIE does not seed development profiles from another installation')
+  throw new Error('Loupist does not seed development profiles from another installation')
 }
 if (useStableElectronName) {
   process.env.ORCA_DEV_STABLE_NAME = '1'
@@ -468,7 +468,7 @@ const devProfile = resolveDevProfile({
   mode: fresh ? 'worktree' : requestedProfileMode
 })
 // Why: Electron main reads this; without it main falls back to the shared loupist-dev profile.
-process.env.LOUPIST_AIE_USER_DATA_PATH = devProfile.userDataPath
+process.env.LOUPIST_USER_DATA_PATH = devProfile.userDataPath
 process.env.ORCA_DEV_USER_DATA_PATH = devProfile.userDataPath
 // Why: ORCA_DEV_PROFILE is a launch input; clear it so an overridden mode does not leak into dev terminals.
 delete process.env.ORCA_DEV_PROFILE

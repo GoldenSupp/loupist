@@ -1,4 +1,4 @@
-const product = require('../../../../src/shared/app-lifecycle/identity/aie-product.json')
+const product = require('../../../../src/shared/app-lifecycle/identity/loupist-product.json')
 const { readdirSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { execFileSync } = require('node:child_process')

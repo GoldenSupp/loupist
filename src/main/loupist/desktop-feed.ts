@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { dialog, type BrowserWindow } from 'electron'
-import { requireThat } from '../aie/contract'
+import { requireThat } from './contract'
 import type { Access } from './workspace-access'
 import type { StorageClient } from './storage/client'
 import { portfolio } from './portfolio/books'

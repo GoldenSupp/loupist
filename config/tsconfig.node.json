@@ -20,7 +20,7 @@
     "./scripts/test-runtime/node-worker/vitest-node-runtime-pool.ts",
     "./scripts/test-runtime/module-cache/vitest-module-cache-resolution-key.ts",
     "../src/main/**/*",
-    "../src/shared/app-lifecycle/identity/aie-product.json",
+    "../src/shared/app-lifecycle/identity/loupist-product.json",
     "../src/cli/runtime/profile/metadata.ts",
     "../src/cli/runtime/profile/launch-user-data-path.ts",
     "../src/cli/runtime/connection/transport.ts",

@@ -4,7 +4,7 @@
 // by its key's fingerprint, so a regenerated key looks like another project: every key removes what
 // it can see of a listed bot, and only its own project's key, or one shown to reach it, drops it.
 import { createHash } from 'node:crypto'
-import { checkCredentialDirectorySync } from '../credentials/aie-credential-root'
+import { checkCredentialDirectorySync } from '../credentials/loupist-credential-root'
 import { lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { z } from 'zod'

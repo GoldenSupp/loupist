@@ -1,7 +1,7 @@
 import {
   mobileCompanionEnabled,
   requirePairingScope
-} from '../../../../../shared/app-lifecycle/identity/aie-mobile-companion'
+} from '../../../../../shared/app-lifecycle/identity/loupist-mobile-companion'
 import { translate } from '@/i18n/i18n'
 import { encodePairingQrDataUrl } from '@/lib/remote-pairing/pairing-qr-data-url'
 import type { PreloadApi } from '../../../../../preload/api-types'

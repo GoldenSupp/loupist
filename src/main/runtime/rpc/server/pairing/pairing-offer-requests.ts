@@ -1,4 +1,4 @@
-import { requirePairingScope } from '../../../../../shared/app-lifecycle/identity/aie-mobile-companion'
+import { requirePairingScope } from '../../../../../shared/app-lifecycle/identity/loupist-mobile-companion'
 /** Pairing offers requested by this host's owner: the desktop's Settings and `orca pair` mint the same offers. */
 import type { MobilePairingConnectionMode } from '../../../../../shared/remote-runtime/pairing/mobile-pairing-connection-mode'
 import type { MobileRelayMintFailure } from '../../../../../shared/remote-runtime/relay/mobile-relay-mint-failure'

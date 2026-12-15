@@ -1,7 +1,7 @@
 import {
   mobileCompanionEnabled,
   requirePairingScope
-} from '../../../shared/app-lifecycle/identity/aie-mobile-companion'
+} from '../../../shared/app-lifecycle/identity/loupist-mobile-companion'
 // This computer's phones and the agents shared with its account: a phone asks here for its own key to
 // one, which this computer asks the agent's host for over its own link. A phone unpaired here loses
 // those keys: each is ended on its host, retried until the host has.

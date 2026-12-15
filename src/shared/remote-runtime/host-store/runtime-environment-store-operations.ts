@@ -1,4 +1,4 @@
-import { pairingScopeEnabled } from '../../app-lifecycle/identity/aie-mobile-companion'
+import { pairingScopeEnabled } from '../../app-lifecycle/identity/loupist-mobile-companion'
 import {
   getPairingConnectionDependency,
   resolveEnvironmentFromStore

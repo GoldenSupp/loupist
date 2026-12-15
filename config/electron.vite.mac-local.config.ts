@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import { defineConfig } from 'electron-vite'
 import { electronViteConfig, mainBuildPlugins } from '../electron.vite.config'
-import product from '../src/shared/app-lifecycle/identity/aie-product.json'
+import product from '../src/shared/app-lifecycle/identity/loupist-product.json'
 
 export default defineConfig(({ command, mode }) => {
   const { main, preload, renderer } = electronViteConfig
