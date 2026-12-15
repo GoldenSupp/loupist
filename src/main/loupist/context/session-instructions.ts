@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 
 const recordKnowledge =
-  'Read `loupist skills get loupist-research` before saving verified findings. Use `loupist world propose --stdin` for a sourced link between two distinct named entities. Keep figures, dates and units out of graph labels. Use `loupist knowledge ingest --stdin` for original structured data. Use Lens only for user-defined conditions. After a confirmed save, tell the user in one line what you saved and where.'
+  'Read `loupist skills get loupist-research` before saving verified findings. Use `loupist world propose --stdin` for a sourced link between two distinct named entities. Keep figures, dates and units out of graph labels. Use `loupist knowledge ingest --stdin` for original structured data. Use Lens only for user-defined conditions. For Lens select the signed decimal alone, excluding the unit. After a confirmed save, tell the user in one line what you saved and where.'
 
 const knowledgeOff =
   'Knowledge is now OFF for this chat. For requests to retrieve or save knowledge, explain that the user can enable it here. Do not call tools to check its status, read it or write to it.'

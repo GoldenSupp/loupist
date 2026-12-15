@@ -29,12 +29,16 @@ For a link, pipe one JSON object to `loupist world propose --stdin --json`. It s
 }
 ```
 
-For a user-defined condition, pipe the same fields plus `lens` to `loupist lens propose --stdin --json`. Keep the original sentence or table cells. Select only the complete signed decimal, with the matching literal unit immediately after it. Count UTF-16 offsets from the start of the exact source string. Percentage points and basis points are distinct units from %. If accounting parentheses may indicate a loss, find an unambiguous signed reading or ask the user before saving. Use `>`, `<` or `=` and an exact decimal for `support` and optional `counter`. Set `requires` to the exact supported Lens revision IDs the condition depends on, or `[]`. Set `when` to `supported`, `unmet` or `contradicted` (requires a counter). This synthetic example assumes the user supplied both thresholds.
+For a user-defined condition, pipe the same fields plus `lens` to `loupist lens propose --stdin --json`. Keep the original sentence or table cells. Use a short metric name for `to`. Put the period and basis in `lens.measurement`.
+
+Compute the selection from the exact decimal text. In JavaScript, set `end = start + decimal.length` and check `source.slice(start, end) === decimal`. Offsets count UTF-16 code units. Include the sign and trailing zeros. Exclude the unit and leave it immediately after the decimal in the source. In the example below, select `12.50` and leave `%` outside the selection. Percentage points and basis points are distinct units from %. If accounting parentheses may indicate a loss, find an unambiguous signed reading or ask the user before saving.
+
+Use `>`, `<` or `=` and an exact decimal for `support` and optional `counter`. Set `requires` to the exact supported Lens revision IDs the condition depends on, or `[]`. Set `when` to `supported`, `unmet` or `contradicted` (requires a counter). This synthetic example assumes the user supplied both thresholds.
 
 ```json
 {
   "title": "Aster update",
-  "source": "Aster margin: 12.50 %",
+  "source": "Aster margin: 12.50%",
   "start": 14,
   "end": 19,
   "from": "Aster",

@@ -27,7 +27,7 @@ function summary(path: string, verb: string) {
   }
   if (verb === 'propose') {
     return path.includes('lens')
-      ? 'Save a user-defined condition with an exact decimal passage and its matching unit.'
+      ? 'Save a user-defined condition. Select only the signed decimal with UTF-16 offsets. End the selection before the unit.'
       : 'Save a sourced relationship between two named entities. Use knowledge ingest for structured figures.'
   }
   if (verb === 'models') {

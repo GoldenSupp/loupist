@@ -9,7 +9,9 @@ A book holds local records shared across this profile’s workspaces. Loupist do
 
 ## Verify paper valuations
 
-For a public close, match the listing, currency, session date and price basis before saving. Check `loupist watchlist list --json` and `loupist chart list --json` for an existing series. For a matching chart, check `result.source` and `result.last` with `loupist chart read-selection --object "$chart_id" --json`. Verify the completed bar against a dated market source. Cite the source and date in the reply. If figures disagree, reconcile them before writing or leave the valuation unknown. Use the observation time for each valuation.
+For public closes, match the listing, currency, session date and price basis. Find existing series with `loupist watchlist list --json` and `loupist chart list --json`. For a matching chart, check `result.source` and `result.last` with `loupist chart read-selection --object "$chart_id" --json`. Verify the last completed bar against the dated row in that source. Cite the source and date and use the observation time for each valuation.
+
+Intraday quotes and extended-hours trades cannot establish a regular-session close. Matching a price alone cannot identify a bar’s session. If sources disagree, check the venue’s closing record or a documented difference in basis. If the conflict remains, save the quantity, omit the disputed valuation and explain the discrepancy. Preserve existing marks until a correction is verified.
 
 ## Connect multiple accounts
 
