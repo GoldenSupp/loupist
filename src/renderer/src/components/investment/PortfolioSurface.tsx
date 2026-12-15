@@ -138,7 +138,7 @@ export function PortfolioSurface({ model }: { model: InvestmentModel }): React.J
       {activePositions.length > 0 ? (
         <>
           <p className="text-xs text-muted-foreground">
-            {t('investment.data.projectTotals', 'Totals across all project books')}
+            {t('investment.data.projectTotals', 'Totals across all portfolios in this profile')}
           </p>
           <PortfolioKpiStrip
             positionCount={activePositions.length}
@@ -206,7 +206,7 @@ export function PortfolioSurface({ model }: { model: InvestmentModel }): React.J
                   ? [
                       t(
                         'investment.recordPrompt',
-                        'Summarize my statement for review. Separate current holdings, changes and assumptions. Leave unknowns blank. Do not save, trade or connect to any account.'
+                        'Record the holdings or changes I specify in my Loupist portfolio. Ask if the portfolio or changes are unclear. Leave unknowns blank. Do not trade or connect to any account.'
                       ),
                       statement
                     ].join('\n\n')

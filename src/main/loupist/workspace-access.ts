@@ -99,7 +99,7 @@ export async function workspaceAccess(
   requireThat(caller?.kind !== 'peer', 'denied')
   const session = caller?.sessionId
   const verifiedLaunch = caller?.kind !== 'peer' ? caller?.verifiedLaunch : undefined
-  // Reject incomplete/unauthenticated chat claims before any workspace grant can apply.
+  // Never let an incomplete chat claim fall through to local CLI access.
   requireThat(!hasSessionClaim || (session && verifiedLaunch), 'denied')
   requireThat(!session || verifiedLaunch, 'denied')
   const record = session

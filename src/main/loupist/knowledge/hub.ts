@@ -1,7 +1,7 @@
 import type { ChartNotice } from '../../../shared/chart'
-import type { ConnectorRank, ImportPreview, StructuredInput } from '../../../shared/loupist/import'
+import type { ConnectorRank } from '../../../shared/loupist/import'
 import type { WorldStorageState } from '../../../shared/world-processing'
-import { importQueue } from './ingest'
+import { importQueue, type ProcessImport } from './ingest'
 import { fence } from './disclosure'
 import { requireThat } from '../contract'
 import { isReadOnlyKnowledgeRequest } from '../context/knowledge-access-policy'
@@ -40,7 +40,7 @@ export function knowledgeHub(
     current: () => boolean,
     signal: AbortSignal,
     ports: {
-      process: (input: StructuredInput, review?: string) => Promise<ImportPreview>
+      process: ProcessImport
       list: () => Promise<McpServer[]>
       world: () => Promise<WorldStorageState>
       pick?: () => Promise<string | undefined>

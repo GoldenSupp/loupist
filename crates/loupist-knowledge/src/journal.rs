@@ -42,6 +42,8 @@ pub enum Operation {
         change: Value,
         fingerprint: String,
         capture: Option<Capture>,
+        #[serde(default)]
+        restricted: bool,
     },
 }
 
@@ -261,7 +263,9 @@ fn transact(
                 let mut change: Value = serde_json::from_str(&body).map_err(|_| Error::Storage)?;
                 if let Some(o) = change.as_object_mut() {
                     o.remove("importSource");
-                    o.remove("figure");
+                    if let Some(figure) = o.remove("figure") {
+                        o.insert("importDigest".into(), figure["digest"].clone());
+                    }
                 }
                 if let Some(pin) = change.get("pin") {
                     s.verify_author_pin(&parse_pin(pin)?)?;
@@ -422,11 +426,30 @@ fn transact(
             mut change,
             fingerprint,
             capture,
+            restricted,
         } if generation == expected && stamp(s)? == checked => {
             let edit = &change["edit"];
             let request = field(edit, "requestId")?;
             if fingerprint.len() != 64 || change.get("pin").is_some() {
                 return Err(Error::Invalid);
+            }
+            if restricted || capture.as_ref().is_some_and(|c| c.restricted) {
+                let prior = if edit["op"] == "remove" {
+                    Some(field(edit, "revisionId")?)
+                } else {
+                    edit["previousRevisionId"].as_str()
+                };
+                if let Some(id) = prior {
+                    let allowed: bool = db.query_row(
+                        "SELECT EXISTS(SELECT 1 FROM world_revision
+                         WHERE destination=? AND revision=? AND withdrawn=0 AND authority_rank=?)",
+                        params![d, id, Trust::restricted().rank as u8],
+                        |row| row.get(0),
+                    )?;
+                    if !allowed {
+                        return Err(Error::Denied);
+                    }
+                }
             }
             if let Some(capture) = capture {
                 if edit["op"] != "save" {
@@ -441,7 +464,7 @@ fn transact(
                     Some(_) => return Err(Error::RequestConflict),
                     None => reserve(s, d, request, &fingerprint)?,
                 }
-                let trust = if capture.restricted {
+                let trust = if restricted || capture.restricted {
                     Trust::restricted()
                 } else {
                     Trust::paste()

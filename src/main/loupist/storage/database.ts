@@ -1,3 +1,4 @@
+import { migrateBooks } from '../portfolio/migration'
 import { ledgerSchema, runBooks } from '../portfolio/ledger'
 import { createHash } from 'node:crypto'
 import { open, realpath } from 'node:fs/promises'
@@ -147,6 +148,7 @@ export async function connect(directory: string, purpose: 'profile' | 'journal' 
     await sides()
     if (purpose === 'profile') {
       await importCharts(db, directory)
+      migrateBooks(db)
     }
     lease?.check()
     return new ProfileDatabase(db, lease)

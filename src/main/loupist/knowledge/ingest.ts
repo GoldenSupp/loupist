@@ -1,6 +1,5 @@
+import { createHash } from 'node:crypto'
 import type { ChartState } from '../../../shared/chart'
-import { priceImport } from './price-import'
-import { createHash, randomUUID } from 'node:crypto'
 import type {
   ConnectorRank,
   ImportPreview,
@@ -11,14 +10,19 @@ import type { KnowledgeRequest } from '../../../shared/rpc-contract/loupist-para
 import { ChartParams } from '../../../shared/rpc-contract/chart-params'
 import { requireThat } from '../contract'
 import type { StorageClient } from '../storage/client'
+import { journalRequestId } from '../world/structured'
+import { priceImport } from './price-import'
+
+export type ProcessImport = (
+  input: StructuredInput,
+  review?: string,
+  requestId?: string
+) => Promise<ImportPreview & { revisionIds?: string[] }>
 
 type Staged = {
-  requestId: string
   ticket: ImportTicket
   input: StructuredInput
   expires: number
-  busy?: boolean
-  chart?: boolean
   review?: string
 }
 type Action = Extract<
@@ -31,20 +35,15 @@ export function importQueue(
   notify: () => void,
   chartChanged?: (state: ChartState) => void
 ) {
-  const completed = new Map<
-    string,
-    { ticket: ImportTicket; expires: number; status: 'committed' | 'discarded' }
-  >()
+  const completed = new Map<string, { ticket: ImportTicket; expires: number; receipt: object }>()
   const staged = new Map<string, Staged>()
+  const active = new Set<string>()
   const list = () => {
-    for (const [key, value] of completed) {
-      if (value.expires <= Date.now()) {
-        completed.delete(key)
-      }
-    }
-    for (const [key, item] of staged) {
-      if (item.expires <= Date.now() && !item.busy) {
-        staged.delete(key)
+    for (const entries of [completed, staged]) {
+      for (const [key, item] of entries) {
+        if (item.expires <= Date.now() && !active.has(key)) {
+          entries.delete(key)
+        }
       }
     }
     return Array.from(staged.values(), (v) => v.ticket)
@@ -53,53 +52,51 @@ export function importQueue(
     request: Action,
     desktop: boolean,
     rank: (id: string) => Promise<ConnectorRank>,
-    process: (input: StructuredInput, review?: string) => Promise<ImportPreview>,
+    process: ProcessImport,
     current: () => boolean
   ) {
     list()
+    requireThat(current(), 'denied')
+    let item: Staged
     if (request.action === 'ingest') {
       const { source: connector, input: raw } = request
       requireThat(!connector || desktop, 'desktop_required')
-      const input = connector ? { raw, connector, rank: await rank(connector) } : { raw }
       const digest = createHash('sha256').update(raw).digest('hex')
-      requireThat(current(), 'denied')
-      const existing =
-        Array.from(staged.values()).find((row) => row.requestId === request.requestId) ??
-        completed.get(request.requestId)
+      const id = journalRequestId('import', chartScope, desktop, request.requestId)
+      const existing = completed.get(id) ?? staged.get(id)
       if (existing) {
         requireThat(
           existing.ticket.digest === digest && existing.ticket.connector === connector,
           'request_conflict'
         )
-        return {
-          status: 'status' in existing ? existing.status : 'approval_required',
-          proposalId: existing.ticket.id,
-          digest
+        if ('receipt' in existing) {
+          return existing.receipt
         }
       }
-      requireThat(staged.size < 8 && completed.size < 1024, 'queue_unavailable')
-      const id = randomUUID()
+      requireThat(completed.size < 1024 && active.size < 8, 'queue_unavailable')
       const ticket = { id, digest, connector, bytes: Buffer.byteLength(raw) }
-      staged.set(id, { requestId: request.requestId, ticket, input, expires: Date.now() + 900000 })
-      notify()
-      return { status: 'approval_required', proposalId: id, digest }
+      item = { ticket, input: { raw, connector }, expires: Date.now() + 900000 }
+    } else {
+      requireThat(desktop, 'desktop_required')
+      const prior = staged.get(request.ref)
+      requireThat(prior, 'stale')
+      item = prior
     }
-    requireThat(desktop, 'desktop_required')
-    const item = staged.get(request.ref)
-    requireThat(item && !item.busy, 'stale')
-    if (request.action === 'discardImport') {
-      completed.set(item.requestId, {
-        ticket: item.ticket,
-        status: 'discarded',
-        expires: Date.now() + 900000
-      })
-      staged.delete(request.ref)
+    const { input, ticket } = item
+    const { id, digest } = ticket
+    requireThat(!active.has(id), 'busy')
+    active.add(id)
+    const check = () => requireThat(current() && active.has(id), 'denied')
+    const finish = (receipt: object) => {
+      completed.set(id, { ticket, receipt, expires: Date.now() + 900000 })
+      staged.delete(id)
       notify()
-      return { status: 'discarded' }
+      return receipt
     }
-    item.busy = true
     try {
-      const { input, ticket } = item
+      if (request.action === 'discardImport') {
+        return finish({ status: 'discarded' })
+      }
       const approval = request.action === 'approveImport' ? request.review : undefined
       requireThat(!approval || approval === item.review, 'stale')
       if (input.connector) {
@@ -107,41 +104,68 @@ export function importQueue(
         requireThat(!approval || liveRank === input.rank, 'stale')
         input.rank = liveRank
       }
-      requireThat(current() && staged.get(ticket.id) === item, 'denied')
-      const result =
-        priceImport(input, ticket.digest) ??
-        (await process(input, item.chart ? undefined : approval))
-      requireThat(current() && result.batch.digest === ticket.digest, 'stale')
-      const chart = result.batch.chart
-      if (!approval) {
-        item.review = result.review
-        item.chart = !!chart
-        return result
+      check()
+      const preview = priceImport(input, digest) ?? (await process(input))
+      check()
+      requireThat(
+        preview.batch.digest === digest && (!approval || preview.review === approval),
+        'stale'
+      )
+      if (request.action === 'previewImport') {
+        item.review = preview.review
+        return preview
       }
-      requireThat(result.review === approval, 'stale')
+      const { chart, figures, identityReview } = preview.batch
+      if (!chart && !figures.length) {
+        if (desktop) {
+          requireThat(staged.has(id) || staged.size < 8, 'queue_unavailable')
+          staged.set(id, item)
+          notify()
+        }
+        return { status: 'incomplete', digest, unresolved: identityReview.length }
+      }
       if (chart) {
         const payload = ChartParams.parse({
           selector: request.selector,
-          objectId: `${chart.symbol.slice(0, 48)} · ${ticket.id}`,
+          objectId: `${chart.symbol.slice(0, 48)} · ${id}`,
           command: {
             action: 'load',
             bars: chart.bars,
             tf: chart.tf,
-            source: `Import ${ticket.digest}`
+            source: `Import ${digest}`
           }
         })
         const { state } = await storage.chart(chartScope, payload, 'user', current)
-        if (state) {
-          chartChanged?.(state)
-        }
+        check()
+        requireThat(state, 'unavailable')
+        chartChanged?.(state)
+        return finish({ status: 'committed', digest, chartId: state.objectRef.id })
       }
-      completed.set(item.requestId, { ticket, status: 'committed', expires: Date.now() + 900000 })
-      staged.delete(ticket.id)
-      notify()
-      return { status: 'committed' }
+      if (input.connector) {
+        requireThat((await rank(input.connector)) === input.rank, 'stale')
+      }
+      check()
+      const result = await process(input, preview.review, id)
+      check()
+      requireThat(result.review === preview.review, 'stale')
+      return finish({
+        status: 'committed',
+        digest,
+        revisionIds: result.revisionIds,
+        saved: figures.length,
+        conflicts: result.conflicts.filter(Boolean).length
+      })
     } finally {
-      item.busy = false
+      active.delete(id)
     }
   }
-  return { run, list, clear: () => staged.clear() }
+  return {
+    run,
+    list,
+    clear() {
+      active.clear()
+      staged.clear()
+      completed.clear()
+    }
+  }
 }

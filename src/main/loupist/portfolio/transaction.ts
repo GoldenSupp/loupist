@@ -7,20 +7,31 @@ import {
 import type {
   Book,
   Proposal,
+  PortfolioCommit,
   PortfolioReceipt,
   PortfolioSnapshot
 } from '../../../shared/loupist/portfolio'
 import { requireThat } from '../contract'
 import type { Ledger } from './ledger'
-import type { Authority } from './books'
+import { summarize } from './summary'
 
-function digest(value: unknown) {
+export function digest(value: unknown) {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex')
 }
 function initial(book: string): Book {
-  return { book, revision: 0, positions: [], observedUs: 0, seq: 0, stream: '', stale: false }
+  return {
+    book,
+    name: book,
+    mode: 'live',
+    revision: 0,
+    positions: [],
+    observedUs: 0,
+    seq: 0,
+    stream: '',
+    stale: false
+  }
 }
-function preview(prior: Book, frame: PortfolioFrame, undo = false): Proposal {
+function preview(prior: Book, frame: PortfolioFrame): Proposal {
   requireThat(frame.baseRevision === prior.revision, 'stale')
   const next = new Map(prior.positions.map((row) => [row.positionId, row]))
   if (frame.kind === 'snapshot') {
@@ -43,44 +54,69 @@ function preview(prior: Book, frame: PortfolioFrame, undo = false): Proposal {
     digest: digest(frame),
     before: prior.positions,
     after: [...next.values()],
-    expires: Date.now() + 900000,
-    undo
+    expires: Date.now() + 900000
   }
 }
 
-export function transact(
-  state: Ledger,
-  req: PortfolioRequest,
-  auth: Omit<Authority, 'current' | 'signal'>
-) {
-  const version = state.cursor
+function undo(state: Ledger, prior: Book): Book {
+  const previous = state.previous(prior.book, prior.undoRevision ?? prior.revision, prior)
+  requireThat(previous, 'no_history')
+  return {
+    ...previous,
+    undoRevision: previous.undoRevision ?? previous.revision,
+    stale:
+      previous.stale ||
+      !!prior.deleted ||
+      prior.stream !== previous.stream ||
+      prior.seq !== previous.seq
+  }
+}
+
+export function transact(state: Ledger, req: PortfolioRequest) {
+  const cursor = state.cursor
   const { requestId, action } = req
-  const hash = digest({ ...req, selector: undefined })
+  if (req.action === 'history') {
+    return { cursor, history: state.history(req.book, req.beforeRevision, req.limit) }
+  }
+  if (req.action === 'summary') {
+    return {
+      cursor,
+      summary: state
+        .books(req.book)
+        .filter((book) => !book.deleted)
+        .map(summarize)
+    }
+  }
   const old = state.receipt(requestId)
   if (req.action === 'list') {
+    const books = state.books(req.book)
     const result: PortfolioSnapshot = {
-      books: state.books(req.book),
+      books: books.filter((book) => !book.deleted),
+      deletedBooks: books
+        .filter((book) => book.deleted)
+        .map(({ positions: _positions, ...head }) => head),
       superseded: state.superseded.filter((p) => !req.book || p.frame.book === req.book),
       pending: state.pending.filter((p) => !req.book || p.frame.book === req.book),
-      cursor: version,
+      cursor,
       receipt: old?.receipt
     }
     return result
   }
+  const hash = digest({ ...req, selector: undefined })
   if (old) {
     requireThat(old.hash === hash, 'request_conflict')
     return old.receipt
   }
   const pending =
     'proposalId' in req ? state.pending.find((p) => p.id === req.proposalId) : undefined
-  const name =
-    'frame' in req ? req.frame.book : req.action === 'undo' ? req.book : pending?.frame.book
-  requireThat(name, 'unknown_proposal')
-  const prior = state.books(name)[0] ?? initial(name)
+  const id = 'frame' in req ? req.frame.book : 'book' in req ? req.book : pending?.frame.book
+  requireThat(id, 'unknown_proposal')
+  const stored = state.books(id)[0]
+  const prior = stored ?? initial(id)
   const receipt: PortfolioReceipt = {
-    objectRef: name,
+    objectRef: id,
     requestId,
-    cursor: version + 1,
+    cursor: cursor + 1,
     revision: prior.revision,
     status: 'proposed'
   }
@@ -93,105 +129,113 @@ export function transact(
     state.discard(req.proposalId)
     return save('discarded')
   }
-  if ('expectedRevision' in req) {
+  if ('expectedRevision' in req && req.expectedRevision !== undefined) {
     requireThat(req.expectedRevision === prior.revision, 'stale')
   }
-  let draft: Proposal
-  if (req.action === 'apply') {
+  const commit = (book: Book, operation: PortfolioCommit['action'], draft?: Proposal) => {
+    book.revision = prior.revision + 1
+    book.committedUs = Date.now() * 1000
+    if (operation !== 'undo') {
+      book.undoRevision = book.revision
+    }
+    receipt.status = 'committed'
+    receipt.revision = book.revision
+    receipt.mode = book.mode
+    state.commit(book, prior, operation, receipt, draft)
+    return save('committed')
+  }
+  if (action === 'create') {
+    requireThat(!stored || stored.deleted, 'book_exists')
+    const created = { ...initial(id), name: req.name ?? id, mode: req.mode }
+    if (!stored) {
+      prior.deleted = true
+      prior.mode = created.mode
+      prior.name = created.name
+    }
+    return commit(created, 'create')
+  }
+  if (action === 'undo') {
+    requireThat(stored, 'unknown_book')
+    return commit(undo(state, prior), 'undo')
+  }
+  requireThat(!prior.deleted, 'unknown_book')
+  if (action === 'rename' || action === 'delete') {
+    requireThat(stored, 'unknown_book')
+    return commit(
+      action === 'rename'
+        ? { ...prior, name: req.name }
+        : { ...prior, deleted: true, positions: [], stale: true },
+      action
+    )
+  }
+  if (action === 'apply') {
     requireThat(
       pending &&
         pending.frame.baseRevision === prior.revision &&
+        pending.expires > Date.now() &&
         digest(pending.frame) === pending.digest,
       'stale'
     )
     receipt.proposalId = pending.id
-    if (!auth.review) {
-      return { ...receipt, status: 'approval_required' as const, cursor: version }
+    if (pending.undo) {
+      return commit(undo(state, prior), 'undo', pending)
     }
-    draft = pending
-  } else if (req.action === 'undo') {
-    const previous = state.previous(name, prior.revision)
-    requireThat(previous, 'no_history')
-    draft = preview(
-      prior,
-      {
-        schema: 'portfolio.v1',
-        kind: 'snapshot',
-        book: name,
-        stream: 'undo',
-        seq: prior.revision,
-        observedUs: previous.observedUs,
-        complete: true,
-        baseRevision: prior.revision,
-        holdings: previous.positions
-      },
-      true
+  }
+  const frame = portfolioFrame.parse('frame' in req ? req.frame : pending?.frame)
+  requireThat(Buffer.byteLength(JSON.stringify(frame)) <= 1048576, 'frame_too_large')
+  const exact = state.checkpoint(id, frame.stream, frame.seq)
+  if (exact) {
+    requireThat(
+      exact.digest === digest({ ...frame, book: exact.originalBook ?? id }),
+      'sequence_conflict'
     )
-  } else {
-    const frame = portfolioFrame.parse(req.frame)
-    requireThat(Buffer.byteLength(JSON.stringify(frame)) <= 1048576, 'frame_too_large')
-    const exact = state.checkpoint(name, frame.stream, frame.seq)
-    if (exact) {
-      requireThat(exact.digest === digest(frame), 'sequence_conflict')
-      return exact.receipt
-    }
+    return exact.receipt
+  }
+  if (action === 'propose') {
     const waiting = state.pending.find(
-      (p) => p.frame.book === name && p.frame.stream === frame.stream && p.frame.seq === frame.seq
+      (p) => p.frame.book === id && p.frame.stream === frame.stream && p.frame.seq === frame.seq
     )
     if (waiting) {
       requireThat(waiting.digest === digest(frame), 'sequence_conflict')
-      return { ...receipt, cursor: version, proposalId: waiting.id }
+      return { ...receipt, cursor, proposalId: waiting.id }
     }
-    requireThat(frame.baseRevision === prior.revision, 'stale')
-    const last = state.latest(name, frame.stream)
-    if (
-      (last !== undefined && frame.seq <= last) ||
-      (frame.kind === 'delta' && frame.observedUs < prior.observedUs) ||
-      (frame.kind === 'delta' &&
-        (prior.stale || prior.stream !== frame.stream || prior.seq + 1 !== frame.seq))
-    ) {
-      if (auth.feed && prior.revision) {
-        state.stale(prior)
-      }
-      return save('resnapshot_required')
-    }
-    draft = preview(prior, frame)
   }
-  receipt.proposalId = draft.id
-  const { frame } = draft
-  const automatic =
-    action === 'stream' &&
-    auth.feed?.book === name &&
-    auth.feed.stream === frame.stream &&
-    frame.kind === 'delta' &&
-    !frame.removed.length &&
-    !prior.stale
-  if (action !== 'apply' && !automatic) {
+  requireThat(frame.baseRevision === prior.revision, 'stale')
+  const last = state.latest(id, frame.stream)
+  if (
+    (last !== undefined && frame.seq <= last) ||
+    (frame.kind === 'delta' &&
+      (frame.observedUs < prior.observedUs ||
+        prior.stale ||
+        prior.stream !== frame.stream ||
+        prior.seq + 1 !== frame.seq))
+  ) {
+    if (action === 'stream' && prior.revision) {
+      state.stale(prior)
+    }
+    return save('resnapshot_required')
+  }
+  const draft = preview(prior, frame)
+  if (action === 'propose') {
     requireThat(state.pending.length < 32, 'too_many_pending')
+    receipt.proposalId = draft.id
     state.stage(draft)
     save('proposed')
     return { ...receipt, proposal: draft }
   }
-  requireThat(
-    draft.expires > Date.now() &&
-      (!prior.stale || frame.kind === 'snapshot') &&
-      digest(preview(prior, frame).after) === digest(draft.after),
-    'stale'
+  if (pending) {
+    requireThat(digest(draft.after) === digest(pending.after), 'stale')
+  }
+  return commit(
+    {
+      ...prior,
+      positions: draft.after,
+      observedUs: frame.observedUs,
+      seq: frame.seq,
+      stream: frame.stream,
+      stale: false
+    },
+    frame.kind,
+    pending ?? draft
   )
-  if (!draft.undo) {
-    portfolioFrame.parse(frame)
-  }
-  const book: Book = {
-    committedUs: Date.now() * 1000,
-    book: name,
-    positions: draft.after,
-    observedUs: frame.observedUs,
-    revision: prior.revision + 1,
-    seq: frame.seq,
-    stream: frame.stream,
-    stale: !!draft.undo
-  }
-  receipt.revision = book.revision
-  state.commit(book, prior, draft, receipt)
-  return save('committed')
 }

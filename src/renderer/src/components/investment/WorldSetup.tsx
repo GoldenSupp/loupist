@@ -15,7 +15,7 @@ export function WorldSetup({
   const t = useTranslate()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
-  async function enable() {
+  async function restore() {
     const api = window.api?.loupist
     if (!api) {
       setFailed(true)
@@ -51,7 +51,7 @@ export function WorldSetup({
           : state === 'setup-required'
             ? t(
                 'investment.worldCanvas.setupHint',
-                'Save facts and financial records on this device for this project and profile.'
+                'Review access before restoring this project’s history.'
               )
             : t(
                 'investment.worldCanvas.storageError',
@@ -61,8 +61,8 @@ export function WorldSetup({
     <div className="space-y-2 text-xs">
       <p>{message}</p>
       {state === 'setup-required' ? (
-        <Button size="sm" disabled={busy} onClick={() => void enable()}>
-          {t('investment.worldCanvas.setupAction', 'Enable World and Lens')}
+        <Button size="sm" disabled={busy} onClick={() => void restore()}>
+          {t('investment.worldCanvas.setupAction', 'Restore project history')}
         </Button>
       ) : state === 'unavailable' && retry ? (
         <Button size="sm" variant="outline" onClick={retry}>
@@ -71,7 +71,7 @@ export function WorldSetup({
       ) : null}
       {failed && (
         <p role="alert" className="text-destructive">
-          {t('investment.worldCanvas.setupFailed', 'Could not enable World and Lens. Try again.')}
+          {t('investment.worldCanvas.setupFailed', 'Could not restore project history. Try again.')}
         </p>
       )}
     </div>

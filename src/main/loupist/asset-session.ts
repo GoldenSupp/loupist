@@ -2,15 +2,22 @@ import { validFigi } from './asset-cache/openfigi'
 import { createHash, randomUUID } from 'node:crypto'
 import type * as z from 'zod'
 import { searchAssetCatalog, type CatalogAsset } from '../../shared/asset-catalog'
-import type { AssetMatch, AssetReply, WatchEntry, WatchChange } from '../../shared/desktop-assets'
+import type {
+  AssetMatch,
+  AssetReply,
+  WatchEntry,
+  WatchChange,
+  QuoteSnapshot
+} from '../../shared/desktop-assets'
 import { assetCommand } from './asset-command'
 import type { WorkerThreadFactory } from '../worker-threads/worker-thread-transport'
-import { choiceForReuse, savedSelection, type Choice } from './asset-selection'
+import { choiceForReuse, presentWatchEntry, type Choice } from './asset-selection'
 import { AssetCache, type AssetGrant } from './asset-cache'
 import { accessWatchlist, StaleRevision, type SavedAsset } from './asset-watchlist'
 
 export type AssetRoute = {
   scope: string
+  quotes?: (entries: WatchEntry[]) => QuoteSnapshot
   signal: AbortSignal
   current(): boolean
   close(): void
@@ -119,31 +126,8 @@ export function createAssetProfile(
       return { candidate, stale, refreshDue, reference: { figi, digest } }
     }
 
-    async function present({ id, entry, reference }: SavedAsset): Promise<WatchEntry> {
-      if (!reference) {
-        return { id, asset: entry, status: 'manual' }
-      }
-      const match = await evidence(reference.figi).catch(() => undefined)
-      if (!match) {
-        return { id, asset: entry, status: 'missing' }
-      }
-      if (match.reference.digest !== reference.digest) {
-        return { id, asset: entry, status: 'changed' }
-      }
-      return {
-        id,
-        asset: { ...entry, candidate: match.candidate },
-        selection: savedSelection(
-          grant.scope,
-          reference,
-          match.candidate,
-          entry.currency,
-          match.stale
-        ),
-        refreshDue: match.refreshDue,
-        status: match.stale ? 'stale' : 'current'
-      }
-    }
+    let watched: WatchEntry[] = []
+    const quotes = () => (current() && watched.length ? route.quotes?.(watched) : undefined)
 
     async function run(
       request: z.infer<typeof assetCommand>,
@@ -243,21 +227,30 @@ export function createAssetProfile(
         if (!current()) {
           return null
         }
-        entries.push(await present(row))
+        entries.push(await presentWatchEntry(grant.scope, row, evidence))
       }
+      watched = entries
+      const snapshot = quotes()
+      if (snapshot) {
+        for (const entry of entries) {
+          entry.quote = snapshot.quotes[entry.id]
+        }
+      }
+      const quoteVersion = snapshot?.version
       if (request.action === 'reuse' && current()) {
         const choice = choiceForReuse(entries, request)
         if (choice) {
           return {
             action: 'list',
             ...receipt,
+            quoteVersion,
             grantId,
             entries,
             reused: { id: request.id, token: remember(choice) }
           }
         }
       }
-      return { action: 'list', ...receipt, grantId, entries }
+      return { action: 'list', ...receipt, grantId, entries, quoteVersion }
     }
     let tail = Promise.resolve()
     function request(input: unknown, requestId: string = randomUUID()) {
@@ -289,7 +282,7 @@ export function createAssetProfile(
       )
       return task
     }
-    return { grantId, scope: grant.scope, current, close, request }
+    return { grantId, scope: grant.scope, current, close, request, quotes }
   }
 
   return {

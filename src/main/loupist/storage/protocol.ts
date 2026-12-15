@@ -1,5 +1,7 @@
 import type { PortfolioRequest } from '../../../shared/rpc-contract/loupist-params'
 import type {
+  PortfolioHistory,
+  PortfolioSummaryResult,
   PortfolioReceipt,
   PortfolioSnapshot,
   Proposal
@@ -29,7 +31,11 @@ export type BooksOperation = {
   policy: Omit<Authority, 'current' | 'signal'>
 }
 export type BooksResult = {
-  result: PortfolioSnapshot | (PortfolioReceipt & { proposal?: Proposal })
+  result:
+    | PortfolioSnapshot
+    | PortfolioHistory
+    | PortfolioSummaryResult
+    | (PortfolioReceipt & { proposal?: Proposal })
   change?: PortfolioReceipt
 }
 export type Operation =

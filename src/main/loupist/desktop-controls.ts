@@ -12,16 +12,7 @@ import { requireThat } from './contract'
 
 export const control = lazyZodSchema(() =>
   z.strictObject({
-    action: z.enum([
-      'initializeWorld',
-      'allow',
-      'deny',
-      'access',
-      'start',
-      'stop',
-      'accept',
-      'reject'
-    ]),
+    action: z.enum(['initializeWorld', 'access', 'accept', 'reject']),
     selector: z.string().min(1).max(4096),
     domain: z.enum(['portfolio', 'knowledge']),
     id: z.string().max(128).optional()
@@ -90,7 +81,9 @@ export function needsFocus(req: PortfolioRequest | KnowledgeRequest) {
       'evaluate'
     ].includes(req.verb)
   }
-  return !['sources', 'list', 'browse', 'search', 'read', 'cite'].includes(req.action)
+  return !['sources', 'list', 'history', 'summary', 'browse', 'search', 'read', 'cite'].includes(
+    req.action
+  )
 }
 
 export async function confirmTransition(project: string, detail: string) {
@@ -108,33 +101,15 @@ export async function confirmTransition(project: string, detail: string) {
   return result.response === 1
 }
 
-export async function confirmSharing(domain: Notice['domain'], workspace: string, project: string) {
-  const result = await dialog.showMessageBox(focused(), {
-    type: 'warning',
-    buttons: ['Cancel', 'Allow access'],
-    defaultId: 0,
-    cancelId: 0,
-    message: `Share ${domain} data with the local CLI and owner sessions?`,
-    detail: [
-      `Project ${JSON.stringify(project)} · Workspace ${JSON.stringify(workspace)}`,
-      'Until disabled or signed out, local CLI callers and eligible owner sessions in this workspace can read data and stage changes.',
-      domain === 'knowledge'
-        ? 'Access includes project World and Lens records shared across eligible workspaces, plus all Markdown and Obsidian folders connected here. Review requests stay in this workspace.'
-        : 'Committed books are visible to eligible sibling workspaces. Proposals stay in this workspace and need desktop approval.'
-    ].join('\n')
-  })
-  return result.response === 1
-}
-
 export function sourceActions(
   editor: ReturnType<typeof desktopReader>,
   desktop: boolean,
   live: () => boolean
 ) {
   return {
-    process: async (input: StructuredInput, review?: string) => {
-      requireThat(desktop && live(), 'denied')
-      return editor('world', (context) => importWorld(context, { input, review }))
+    process: async (input: StructuredInput, review?: string, requestId?: string) => {
+      requireThat(live(), 'denied')
+      return editor('world', (context) => importWorld(context, { input, review, requestId }))
     },
     pick: desktop
       ? async () => {

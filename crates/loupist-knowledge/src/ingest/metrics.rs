@@ -85,16 +85,28 @@ pub fn scale(lang: &str, token: &str) -> Option<u8> {
     }
     DICT.scales.get(lang)?.get(&token).copied()
 }
-fn unit(label: &str, code: Option<&str>) -> Option<(String, Denomination)> {
+fn unit(label: &str, code: Option<&str>, custom: bool) -> Option<(String, Denomination)> {
     let token = key(label);
     let name = if Some(label) == code {
         "money"
     } else {
-        DICT.units
+        let named = DICT
+            .units
             .iter()
-            .find(|(k, v)| **k == token || v.contains(&token))?
-            .0
-            .as_str()
+            .find(|(k, v)| **k == token || v.contains(&token));
+        match named {
+            Some((name, _)) => name.as_str(),
+            None if custom
+                && label.len() <= 16
+                && label.as_bytes().first()?.is_ascii_alphabetic()
+                && label
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"._-/".contains(&b)) =>
+            {
+                label
+            }
+            None => return None,
+        }
     };
     let denom = match name {
         "money" | "per_share" => {
@@ -136,11 +148,12 @@ pub fn scaled(digits: &str, power: u8) -> Option<Decimal> {
     Some(d)
 }
 
-pub(super) fn figure_check(
+fn figure_check(
     raw: &str,
     row: &Row,
     lang: &str,
     field: &str,
+    custom_metric: bool,
 ) -> Option<(Decimal, u8, String, Denomination)> {
     let exact = |k: &str| {
         let c = row.cells.get(k)?;
@@ -161,7 +174,7 @@ pub(super) fn figure_check(
     } else {
         None
     };
-    let (unit, denom) = unit(exact("unit")?, code)?;
+    let (unit, denom) = unit(exact("unit")?, code, custom_metric)?;
     Some((scaled(exact(field)?, power)?, power, unit, denom))
 }
 
@@ -173,8 +186,20 @@ pub(super) fn measurement(
     (start_us, end_us): (i64, i64),
 ) -> Option<(Measurement, Decimal, u8)> {
     let lang = row.get("lang").unwrap_or("en");
-    let metric = metric(lang, label)?;
-    let (value, power, unit, denomination) = figure_check(raw, row, lang, field)?;
+    let known = metric(lang, label);
+    let custom = known.is_none();
+    let metric = known.or_else(|| {
+        // Instrument-specific measures must be explicit, never inferred from arbitrary columns.
+        (field == "value"
+            && row.get("instrument").is_some()
+            && label.len() <= 64
+            && label.as_bytes().first()?.is_ascii_lowercase()
+            && label
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_'))
+        .then(|| label.to_owned())
+    })?;
+    let (value, power, unit, denomination) = figure_check(raw, row, lang, field, custom)?;
     let expected = match metric.rsplit(':').next()? {
         "eps" | "basic_eps" | "diluted_eps" | "dps" => "per_share",
         "shares" => "shares",
@@ -182,7 +207,7 @@ pub(super) fn measurement(
         | "ebitda_margin" => "percent",
         _ => "money",
     };
-    if expected != unit {
+    if !custom && expected != unit {
         return None;
     }
     let basis = row.get("basis")?;

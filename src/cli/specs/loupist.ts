@@ -1,6 +1,44 @@
 import type { CommandSpec } from '../discovery/command-spec'
 import { CLI_GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 
+const portfolioHelp: Record<string, string> = {
+  list: 'List portfolios and revisions in this profile, including deleted books available for undo.',
+  create: 'Create a profile portfolio with --book <id> and --mode live or paper.',
+  rename: 'Change the display name. The book ID and history are preserved.',
+  delete: 'Remove a portfolio from the active list. Undo restores its positions.',
+  undo: 'Revert the latest change to this portfolio and retain the commit history.',
+  history: 'List changes for --book <id>, newest first.',
+  summary: 'Show position counts and reported valuations and P&L by unit and currency.',
+  propose: 'Save a workspace draft for later application.',
+  apply: 'Commit a pending draft at its expected revision.',
+  discard: 'Discard a pending draft.',
+  ingest:
+    'Commit one JSON snapshot or delta immediately. A complete snapshot replaces all positions.',
+  stream:
+    'Commit NDJSON frames from stdin until EOF or a sequence gap. Read each receipt before continuing.'
+}
+
+function summary(path: string, verb: string) {
+  if (path.startsWith('portfolio ')) {
+    return portfolioHelp[verb]
+  }
+  if (path === 'knowledge ingest') {
+    return 'Save eligible CSV or JSON findings to World. Price series create a separate chart.'
+  }
+  if (verb === 'propose') {
+    return 'Save a verified entry directly with its supporting passage.'
+  }
+  if (verb === 'withdraw') {
+    return 'Retract a saved revision and retain its history.'
+  }
+  if (path === 'knowledge disconnect') {
+    return 'Folder removal is desktop-only. Use Disconnect in Knowledge Sources.'
+  }
+  return path.startsWith('knowledge ')
+    ? 'Browse, search, read and cite World or connected Markdown folders. Folder changes require desktop approval. MCP servers use native tools and settings.'
+    : `${path} in the selected workspace.`
+}
+
 function command(
   path: string,
   values: string[] = [],
@@ -17,12 +55,7 @@ function command(
   const verb = path.split(' ').at(-1)!
   return {
     path: path.split(' '),
-    summary:
-      path === 'knowledge disconnect'
-        ? 'Folder removal is desktop-only. Use Disconnect in Knowledge Sources.'
-        : path.startsWith('knowledge ')
-          ? 'Browse, search, read and cite World or connected Markdown folders. Folder changes require desktop approval. MCP servers use native tools and settings.'
-          : `${path} in the selected workspace.`,
+    summary: summary(path, verb),
     usage: [
       'loupist',
       path,
@@ -41,9 +74,20 @@ function command(
       ...(input ? ['stdin'] : []),
       ...(path === 'portfolio list' ? ['pending'] : [])
     ],
-    destructive: ['apply', 'discard', 'disconnect', 'withdraw', 'cancel', 'configure'].includes(
-      verb
-    )
+    destructive: [
+      'apply',
+      'discard',
+      'disconnect',
+      'withdraw',
+      'cancel',
+      'configure',
+      'delete',
+      'undo',
+      'ingest',
+      'stream',
+      'rename',
+      'propose'
+    ].includes(verb)
   }
 }
 const worldPageFlags = ['cursor', 'limit', 'generation', 'as-of', 'valid-at']
@@ -109,6 +153,11 @@ export const workspaceCommands = [
   ...programCommands('automations'),
   ...programCommands('automation'),
   command('portfolio list', ['book']),
+  command('portfolio create', ['book', 'name', 'mode']),
+  command('portfolio rename', ['book', 'name', 'expected-revision']),
+  command('portfolio delete', ['book', 'expected-revision']),
+  command('portfolio history', ['book', 'limit', 'before-revision']),
+  command('portfolio summary', ['book']),
   ...['propose', 'ingest', 'stream'].map((action) =>
     command(`portfolio ${action}`, [], undefined, true)
   ),

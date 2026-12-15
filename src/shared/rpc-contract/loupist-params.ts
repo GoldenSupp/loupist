@@ -12,7 +12,7 @@ const text = lazyZodSchema(() =>
     .refine((s) => s.isWellFormed() && !/[\p{Cc}\p{Cf}]/u.test(s))
 )
 export const position = lazyZodSchema(() => {
-  const { decimal, valuation, currency } = portfolioContracts()
+  const { decimal, valuation, currency, quote } = portfolioContracts()
   return z
     .strictObject({
       positionId: text,
@@ -25,7 +25,8 @@ export const position = lazyZodSchema(() => {
       isCash: z.boolean().default(false),
       valuation: valuation.nullish().default(null),
       costBasis: valuation.nullish().default(null),
-      unrealizedPnl: valuation.nullish().default(null)
+      unrealizedPnl: valuation.nullish().default(null),
+      quote: quote.optional()
     })
     .refine((row) => !row.isCash || !!row.currency)
 })
@@ -66,10 +67,12 @@ export const portfolioFrame = lazyZodSchema(() => {
       return (
         keys.length <= 1024 &&
         new Set(keys).size === keys.length &&
-        entries.every((row) =>
-          [row.valuation, row.costBasis, row.unrealizedPnl].every(
-            (m) => !m || m.observedUs <= frame.observedUs
-          )
+        entries.every(
+          (row) =>
+            (row.quote?.observedUs ?? 0) <= frame.observedUs &&
+            [row.valuation, row.costBasis, row.unrealizedPnl].every(
+              (m) => !m || m.observedUs <= frame.observedUs
+            )
         )
       )
     })
@@ -99,10 +102,32 @@ export const PortfolioParams = lazyZodSchema(() => {
     z.strictObject({ ...base, action: z.literal('discard'), proposalId: z.uuid() }),
     z.strictObject({
       ...base,
-      action: z.literal('undo'),
+      action: z.literal('create'),
       book: id,
-      expectedRevision: z.int().positive()
-    })
+      name: text.optional(),
+      mode: portfolioContracts().mode
+    }),
+    z.strictObject({
+      ...base,
+      action: z.literal('rename'),
+      book: id,
+      name: text,
+      expectedRevision: z.int().positive().optional()
+    }),
+    z.strictObject({
+      ...base,
+      action: z.enum(['delete', 'undo']),
+      book: id,
+      expectedRevision: z.int().positive().optional()
+    }),
+    z.strictObject({
+      ...base,
+      action: z.literal('history'),
+      book: id,
+      limit: z.int().positive().max(100).optional(),
+      beforeRevision: z.int().positive().optional()
+    }),
+    z.strictObject({ ...base, action: z.literal('summary'), book: id.optional() })
   ])
 })
 export type PortfolioRequest = z.infer<typeof PortfolioParams>

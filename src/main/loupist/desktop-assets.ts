@@ -10,6 +10,7 @@ import {
 import { spawnWorkerThread } from '../worker-threads/worker-thread-spawn'
 import { createAssetDeliveries } from './asset-delivery'
 import { createAssetProfile } from './asset-session'
+import { LiveQuotes } from './live-quotes'
 import { bindDesktopCharts } from './desktop-charts'
 import { bindWorkspaceAssets } from './watchlist-workspace'
 
@@ -62,9 +63,23 @@ export function registerDesktopAssets(state: typeof mainProcessState) {
   let connection: Lease | undefined
   const pending = new Set<Promise<AssetDelivery | null>>()
 
-  const controls = bindWorkspaceAssets(state, assets, () => stopped)
+  const quotes = new LiveQuotes(() => {
+    try {
+      const session = connection?.session
+      const snapshot = session?.quotes()
+      if (session && snapshot) {
+        getTrustedUIRendererWebContents()?.send('assets:quotes', {
+          ...snapshot,
+          grantId: session.grantId
+        })
+      }
+    } catch {
+      // Navigation can detach the frame after the commit.
+    }
+  })
+  const controls = bindWorkspaceAssets(state, assets, quotes, () => stopped)
   const { profileCurrent, workspaceSession, unregister } = controls
-  const removeCharts = bindDesktopCharts(state, profileCurrent, trusted)
+  const removeCharts = bindDesktopCharts(state, quotes, profileCurrent, trusted)
   const openCommand = z.strictObject({
     action: z.literal('open'),
     target: z.strictObject({ workspace: z.string().min(1).max(4096) })
@@ -195,10 +210,12 @@ export function registerDesktopAssets(state: typeof mainProcessState) {
     return task
   })
   return {
+    quotes,
     current: profileCurrent,
     trusted,
     async close() {
       stopped = true
+      quotes.clear()
       unregister()
       removeCharts()
       ipcMain.removeHandler('assets:request')

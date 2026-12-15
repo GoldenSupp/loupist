@@ -1,16 +1,17 @@
 ---
 name: loupist-portfolio
-description: Inspect workspace holdings and submit reviewed portfolio snapshots or incremental changes.
+description: Manage profile portfolios, stream positions and quotes, inspect history and undo changes.
 ---
 
 # Loupist portfolio
 
-Ask the owner to allow CLI access in Portfolio. Use `--workspace <id>` outside the workspace. Keep temporary Paper drafts separate. No order or broker access is provided.
+Portfolios are shared by all local workspaces in this Loupist profile. Use `--workspace <id>` outside the workspace. Changes affect local records only. There is no order or broker access.
 
-1. Read `loupist portfolio list --pending --json`. Choose a book and use its current revision. New books start at zero.
-2. Pipe one UTF-8 JSON frame to `loupist portfolio propose --stdin --request-id <id> --json`. Review every addition, replacement and removal. Only send complete snapshots when omitted rows should be removed.
-3. Use `loupist portfolio apply <proposal-id> --expected-revision <n> --json` to check approval. Only the desktop user can approve. Report pending changes as pending. Use `loupist portfolio discard <proposal-id> --json` to cancel a draft. To review an inverse change, run `loupist portfolio undo --book <book> --expected-revision <n> --json`.
-4. For an uncertain reply use `loupist portfolio list --request-id <id> --json`. Never retry a changed payload with the same ID.
+1. Read `loupist portfolio list --json`. Select the intended stable book ID, mode and current revision. Use `loupist portfolio summary --book <id> --json` for totals grouped by unit and currency.
+2. Create with `loupist portfolio create --book <id> --name "Display name" --mode paper` or `--mode live`. Rename with `loupist portfolio rename --book <id> --name "New name" --expected-revision <n>`. Renaming preserves the ID. Use `loupist portfolio delete --book <id> --expected-revision <n>` only when requested.
+3. For verified changes, pipe one UTF-8 JSON frame to `loupist portfolio ingest --stdin --request-id <id> --json`. This commits immediately. A first snapshot for an unknown book creates a live book at base revision zero. Only use complete snapshots when omitted rows should be removed.
+4. Inspect `loupist portfolio history --book <id> --json`, paging with `--before-revision <n>`. Undo the latest change (including deletion) with `loupist portfolio undo --book <id> --expected-revision <n>`. Deleted books and their revisions appear in `deletedBooks`. After undo, resnapshot if stale.
+5. If a draft was requested, use `portfolio propose --stdin`, `portfolio list --pending`, then `portfolio apply <proposal-id> --expected-revision <n>` or `portfolio discard <proposal-id>`. For a lost reply use `portfolio list --request-id <id>` from the same workspace. Never reuse a request ID with changed data.
 
 Synthetic example
 
@@ -21,7 +22,7 @@ Synthetic example
   "stream": "demo-1",
   "seq": 1,
   "baseRevision": 0,
-  "observedUs": 1800000000000000,
+  "observedUs": 1700000000000000,
   "kind": "snapshot",
   "complete": true,
   "holdings": [
@@ -35,8 +36,8 @@ Synthetic example
 }
 ```
 
-Each holding requires `positionId`, `name`, `unit` and `quantity`. Optional fields are `assetId`, `market`, `currency`, `isCash`, `costBasis`, `valuation` and `unrealizedPnl`. Use uppercase three-letter currency codes. For cash include `"isCash":true,"currency":"USD","unit":"USD"` with the cash amount in quantity. A per-share purchase cost can be represented as `"costBasis":{"amount":{"value":"135","scale":0},"unit":"USD/share","currency":"USD","observedUs":1800000000000000}`. Valuation and unrealized P&L use the same shape. Use actual Unix microsecond times no later than the frame observation. Omit unknown values. Never treat cost as current market value.
+Each holding requires `positionId`, `name`, `unit` and `quantity`. Optional fields are `assetId`, `market`, `currency`, `isCash`, `costBasis`, `valuation` `unrealizedPnl` and `quote`. Currency codes include USD, KRW, USDT, USDC and BTC. For cash include `"isCash":true,"currency":"USD","unit":"USD"` with the cash amount in quantity. A per-share purchase cost can be represented as `"costBasis":{"amount":{"value":"135","scale":0},"unit":"USD/share","currency":"USD","observedUs":1700000000000000}`. Valuation and unrealized P&L use the same shape. Use actual Unix microsecond times no later than the frame observation. Omit unknown values. Never treat cost as current market value.
 
-Use `loupist portfolio ingest --stdin --json` for a single provider frame or `loupist portfolio stream --stdin --json` for NDJSON. Read each acknowledgement before continuing. Untrusted streams pause at review. After a snapshot, a delta uses `"kind":"delta"`, whole-position `upserts` and explicit `removed` IDs instead of holdings and complete. Increase the sequence by one per frame. Send at most 1 MiB and 1,024 changes per frame. Keep exact decimal strings, units, currency and independent observation times. Never infer zero, prices or currency conversions.
+Pipe NDJSON from any local producer to `loupist portfolio stream --stdin --json`. User-started programs can invoke `LOUPIST_CLI_COMMAND` with `--workspace` and `LOUPIST_WORKSPACE_ID`. Keep the pipe open and read each receipt before continuing. Stop on errors or a resnapshot request. After a snapshot, send `"kind":"delta"` with whole-position `upserts` and explicit `removed` IDs. Increase the sequence by one and use the last committed revision as `baseRevision`. Keep each frame within 1 MiB and 1,024 changes.
 
-Only the owner can preview and pin a self-contained Node script in Portfolio. The rule permits consecutive delta upserts on that process for at most one hour. Snapshots, removals and changed scripts require review. Stop the script in Portfolio to revoke it.
+To publish a live unit price for Watchlist, supply a matching asset identifier, symbol or name and a provider quote such as `"quote":{"price":103.5,"changePercent":1.2,"observedUs":1700000000000000}` on a live book stream. Omit unknown fields. Never infer a unit price from position valuation or cost, or a percent change from P&L.

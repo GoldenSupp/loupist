@@ -24,7 +24,7 @@ import { NO_LINKED_SKILLS } from '../../native-chat/native-chat-skill-roots'
 import type { StructuredAgentSessionRuntimeDeps } from '../../runtime/agent-session/installation/structured-agent-session-runtime-contract'
 import { prepareBundledLoupistSkills } from './bundled-skills-delivery'
 import { withLoupistSessionContext } from './session-context'
-import { loupistBotInstructions, loupistWorkspaceInstructions } from './session-instructions'
+import { loupistBotInstructions } from './session-instructions'
 
 const BUNDLES = join(__dirname, '../../../../resources/skills/session-bundles')
 const BASE = [
@@ -182,7 +182,6 @@ describe('Loupist session context & bundled skill delivery', () => {
     expect(instructions).toContain('## Loupist workspace')
     expect(instructions).toContain('loupist-research')
     expect(instructions).toContain('loupist-obsidian')
-    expect(instructions).toContain('World proposals')
     for (const forbidden of ['DCF', 'Black-Scholes', 'AIE1', 'TaintClass', 'Separate authority']) {
       expect(instructions).not.toContain(forbidden)
     }
@@ -195,14 +194,7 @@ describe('Loupist session context & bundled skill delivery', () => {
     expect(await wired.prepareSessionLinkedSkills!(record)).toEqual(linked)
   })
 
-  it('stays quiet when Knowledge has no records/sources, and gates Knowledge prompts/skills when OFF', async () => {
-    const emptyPrompt = loupistWorkspaceInstructions({
-      knowledgeEnabled: true,
-      hasKnowledgeContent: false
-    })
-    expect(emptyPrompt).not.toContain('World proposals')
-    expect(emptyPrompt).toContain('loupist-research')
-
+  it('gates Knowledge prompts and skills when OFF', async () => {
     const wiredOff = withLoupistSessionContext(createBaseWiring({}), {
       readPolicy: async () => ({ enabled: false, hasContent: true })
     })

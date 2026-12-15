@@ -69,6 +69,7 @@ export async function authorTurn(
                     : operation.kind === 'commit' &&
                       value.purpose === 'editor' &&
                       edit &&
+                      operation.restricted === (value.restricted === true) &&
                       same(operation.change.edit, JSON.parse(JSON.stringify(edit))) &&
                       (edit.op === 'remove'
                         ? !operation.capture

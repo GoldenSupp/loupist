@@ -14,6 +14,7 @@ export type Feed = {
   received: number
   reconnecting: boolean
   lastTick?: number
+  quote?: { price: number; changePercent?: number; observedMs: number }
   digest: string
 }
 export type ChartView = {

@@ -53,3 +53,35 @@ export function choiceForReuse(
     stale: false
   }
 }
+
+export async function presentWatchEntry(
+  scope: string,
+  { id, entry, reference }: SavedAsset,
+  evidence: (figi: string) => Promise<
+    | {
+        candidate: CatalogAsset
+        stale: boolean
+        refreshDue?: boolean
+        reference: Choice['reference']
+      }
+    | undefined
+  >
+): Promise<WatchEntry> {
+  if (!reference) {
+    return { id, asset: entry, status: 'manual' }
+  }
+  const match = await evidence(reference.figi).catch(() => undefined)
+  if (!match) {
+    return { id, asset: entry, status: 'missing' }
+  }
+  if (match.reference.digest !== reference.digest) {
+    return { id, asset: entry, status: 'changed' }
+  }
+  return {
+    id,
+    asset: { ...entry, candidate: match.candidate },
+    selection: savedSelection(scope, reference, match.candidate, entry.currency, match.stale),
+    refreshDue: match.refreshDue,
+    status: match.stale ? 'stale' : 'current'
+  }
+}

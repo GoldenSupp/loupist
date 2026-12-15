@@ -92,7 +92,7 @@ impl AssetSubject {
     pub fn figi_level(&self) -> Option<FigiLevel> {
         match self {
             Self::Registered(a) => match a.identity.kind {
-                AssetKind::Issuer => None,
+                AssetKind::Issuer | AssetKind::Instrument { .. } => None,
                 AssetKind::Security { .. } => Some(FigiLevel::ShareClass),
                 AssetKind::Listing { .. } => Some(FigiLevel::TradingVenue),
             },

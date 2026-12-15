@@ -14,7 +14,16 @@ export type WatchTarget = { workspace: string }
 
 export type AssetFields = { name: string; market: string; currency: string }
 export type AssetMatch = { candidate: CatalogAsset; token: string; stale: boolean }
+export type WatchQuote = {
+  source: 'chart' | 'portfolio'
+  price: number
+  changePercent?: number
+  currency?: string
+  observedMs: number
+}
+export type QuoteSnapshot = { version: number; quotes: Record<string, WatchQuote> }
 export type WatchEntry = {
+  quote?: WatchQuote
   id: string
   refreshDue?: boolean
   selection?: AssetSelection
@@ -40,6 +49,7 @@ export type AssetReply =
       action: 'list'
       grantId: string
       entries: WatchEntry[]
+      quoteVersion?: number
       reused?: { id: string; token: string }
     })
   | { action: 'matches'; grantId: string; matches: AssetMatch[] }
@@ -54,6 +64,7 @@ export type DesktopAssets = {
     command: AssetRequest | { action: 'cancelOpen'; attempt: string },
     attempt?: string
   ) => Promise<AssetReply | null>
+  onQuotes?: (listener: (update: QuoteSnapshot & { grantId: string }) => void) => () => void
   onChanged: (listener: (change: WatchChange) => void) => () => void
   onRevoked: (listener: (grantId: string) => void) => () => void
 }

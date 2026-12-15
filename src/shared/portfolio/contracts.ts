@@ -47,7 +47,7 @@ function buildContracts() {
     .readonly()
   const currency = z
     .string()
-    .regex(/^[A-Z]{3}$/)
+    .regex(/^[A-Z][A-Z0-9]{2,15}$/)
     .nullable()
   const valuation = z
     .strictObject({
@@ -55,6 +55,13 @@ function buildContracts() {
       unit: text,
       currency,
       observedUs: time
+    })
+    .readonly()
+  const quote = z
+    .strictObject({
+      price: z.number(),
+      changePercent: z.number().optional(),
+      observedUs: time.optional()
     })
     .readonly()
   const holding = z
@@ -70,13 +77,18 @@ function buildContracts() {
       quantity: decimal,
       unit: text,
       valuation: valuation.nullable(),
+      quote: quote.optional(),
       unrealizedPnl: valuation.nullish(),
       isCash: z.boolean().optional()
     })
     .readonly()
 
-  function validPnlTimes(rows: readonly z.infer<typeof holding>[], observedUs: number) {
-    return rows.every((row) => !row.unrealizedPnl || row.unrealizedPnl.observedUs <= observedUs)
+  function validObservationTimes(rows: readonly z.infer<typeof holding>[], observedUs: number) {
+    return rows.every(
+      (row) =>
+        (!row.unrealizedPnl || row.unrealizedPnl.observedUs <= observedUs) &&
+        (row.quote?.observedUs ?? 0) <= observedUs
+    )
   }
 
   const observation = {
@@ -96,7 +108,7 @@ function buildContracts() {
       intent: z.enum(['current', 'change', 'hypothetical', 'unclear']),
       holdings: z.array(holding).readonly()
     })
-    .refine(({ holdings, observedUs }) => validPnlTimes(holdings, observedUs))
+    .refine(({ holdings, observedUs }) => validObservationTimes(holdings, observedUs))
     .readonly()
 
   const envelope = {
@@ -124,9 +136,12 @@ function buildContracts() {
       })
     ])
     .refine((value) =>
-      validPnlTimes(value.kind === 'snapshot' ? value.holdings : value.upserts, value.observedUs)
+      validObservationTimes(
+        value.kind === 'snapshot' ? value.holdings : value.upserts,
+        value.observedUs
+      )
     )
-  return { scope, statement, frame, time, decimal, valuation, currency }
+  return { scope, statement, frame, time, decimal, valuation, currency, quote, mode }
 }
 
 let contracts: ReturnType<typeof buildContracts> | undefined

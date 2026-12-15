@@ -1,5 +1,6 @@
 import { ChartParams, type ChartRequest } from '../../shared/rpc-contract/chart-params'
 import type { ChartNotice } from '../../shared/chart'
+import type { LiveQuotes } from './live-quotes'
 import { registerChartControl } from './chart-control'
 import { profileStorage } from './storage/client'
 import { resolveWatchOwner } from './watchlist-owner'
@@ -23,6 +24,7 @@ export function publishChart(notice: ChartNotice) {
 }
 export function bindDesktopCharts(
   state: typeof mainProcessState,
+  quotes: LiveQuotes,
   profileCurrent: () => boolean,
   trusted: (event: IpcMainInvokeEvent) => boolean
 ) {
@@ -79,6 +81,9 @@ export function bindDesktopCharts(
     requireThat(current(), 'Workspace unavailable')
     const { command } = request
     if (result.state && command.action !== 'read-selection') {
+      if (command.action === 'stream' || command.action === 'load') {
+        quotes.chart(scope, result.state)
+      }
       const { cursor, objectRef } = result.state
       const notice: ChartNotice = {
         workspace: binding.workspace,

@@ -227,7 +227,7 @@
     "record": "대화로 기록",
     "connect": "MCP / CSV / 스크립트 연결",
     "statement": "자산명, 수량, 변경 내역을 입력하면 대화에서 정리합니다.",
-    "recordPrompt": "아래 진술을 검토할 수 있도록 현재 보유량, 증감, 가정으로 구분해 정리해 주세요. 모르는 값은 비워 두고 저장, 주문, 계좌 연결은 하지 마세요.",
+    "recordPrompt": "제가 명시한 보유 내역이나 변경 사항을 Loupist 포트폴리오에 기록해 주세요. 어떤 포트폴리오에 무엇을 반영할지 불분명하면 먼저 물어보세요. 모르는 값은 비워 두고 주문이나 계좌 연결은 하지 마세요.",
     "connectPrompt": "포트폴리오 읽기 전용 연결을 준비하고 싶습니다. 비밀 정보를 요청하거나 실제 연결 또는 주문을 하지 말고 필요한 항목과 권한만 설명해 주세요.",
     "changeSession": "다른 대화 선택",
     "criteria": "리서치 기준",
@@ -385,8 +385,8 @@
     "portfolioEmptyHint": "보유 내역을 직접 추가하거나 모의 투자 또는 읽기 전용 데이터 피드를 연결하세요.",
     "portfolioHeading": "포트폴리오",
     "knowledgeHub": {
-      "chatKnowledgeEmptyHint": "World 기록이나 로컬 폴더가 추가되면 대화에 자동 반영됩니다.",
-      "chatKnowledgeHint": "작업 공간 대화에서 기본적으로 World·렌즈 및 연결된 노트를 읽을 수 있습니다.",
+      "chatKnowledgeEmptyHint": "대화에서 조사 결과를 World와 Lens에 바로 저장할 수 있습니다. 대화별로 끌 수 있습니다.",
+      "chatKnowledgeHint": "기본적으로 대화에서 World와 Lens를 읽고 수정할 수 있습니다. 연결한 노트는 읽기만 가능합니다.",
       "chatKnowledgeLabel": "대화에서 지식 활용",
       "configureCriteria": "기준 편집",
       "emptyHint": "World에서 관계 그래프를 구성하거나 Obsidian, Neo4j, 로컬 문서를 연결하세요.",
@@ -496,7 +496,8 @@
     "data": {
       "retryDisconnect": "폴더 차단됨. 연결 해제 다시 시도",
       "restoreCharts": "이 경로의 이전 차트 검토",
-      "projectTotals": "프로젝트 전체 장부 합계",
+      "deletedBook": "삭제된 포트폴리오 · {{name}}",
+      "projectTotals": "이 프로필의 전체 포트폴리오 합계",
       "resetClock": "승인하면 장부의 관측 시각을 재설정합니다. 이력은 유지됩니다.",
       "superseded": "버전 {{revision}} 반영으로 만료되었습니다. 최신 장부를 기준으로 다시 제안하세요.",
       "extractionStale": "이 제안은 더 이상 적용할 수 없습니다. 제안을 버리고 같은 구절에서 다시 추출하세요.",
@@ -510,15 +511,6 @@
       "revision": "버전",
       "stale": "전체 내역 필요",
       "failed": "작업공간 데이터를 불러올 수 없습니다. 접근 권한을 확인하고 새로고침하세요."
-    },
-    "access": {
-      "deny": "CLI 접근 차단",
-      "allow": "작업공간 CLI 접근 허용"
-    },
-    "sync": {
-      "stop": "스크립트 중지",
-      "start": "동기화 스크립트 실행",
-      "running": "동기화 중"
     },
     "review": {
       "request": "요청 검토"
@@ -543,9 +535,9 @@
       "sampleBanner": "실제 데이터를 가져오기 전까지 샘플 미리보기를 표시합니다.",
       "importData": "데이터 가져오기",
       "exitSample": "샘플 숨기기",
-      "setupHint": "이 프로젝트의 사실과 재무 자료를 현재 프로필로 이 기기에 저장합니다.",
-      "setupAction": "World와 Lens 켜기",
-      "setupFailed": "World와 Lens를 켜지 못했습니다. 다시 시도하세요.",
+      "setupHint": "이 프로젝트의 기록을 복원하기 전에 접근 권한을 확인하세요.",
+      "setupAction": "프로젝트 기록 복원",
+      "setupFailed": "프로젝트 기록을 복원하지 못했습니다. 다시 시도하세요.",
       "missingBinary": "World와 Lens를 불러올 수 없습니다. Loupist를 다시 설치하세요.",
       "storageError": "World와 Lens에서 기록을 열지 못했습니다.",
       "storageDisabled": "이 프로젝트에서는 World와 Lens가 꺼져 있습니다.",

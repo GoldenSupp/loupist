@@ -4,6 +4,7 @@ import type {
   AssetMatch,
   AssetRequest,
   DesktopAssets,
+  QuoteSnapshot,
   WatchTarget,
   WatchEntry
 } from '../../../../shared/desktop-assets'
@@ -23,7 +24,7 @@ export type WatchSession = {
 export type WatchState = { session: WatchSession; entries: WatchEntry[] } | 'denied' | 'opening'
 
 export function openWatchSession(
-  api: Pick<DesktopAssets, 'request' | 'onChanged' | 'onRevoked'>,
+  api: Pick<DesktopAssets, 'request' | 'onChanged' | 'onRevoked' | 'onQuotes'>,
   target: WatchTarget,
   current: () => boolean,
   subscribe: (check: () => void) => () => void,
@@ -114,12 +115,36 @@ export function openWatchSession(
         }
       })
     )
+    let latestQuotes: (QuoteSnapshot & { grantId: string }) | undefined
+    let showQuotes: (() => void) | undefined
+    if (api.onQuotes) {
+      stops.push(
+        api.onQuotes((snapshot) => {
+          if (active() && (!grantId || snapshot.grantId === grantId)) {
+            latestQuotes = snapshot
+            showQuotes?.()
+          }
+        })
+      )
+    }
     const reply = await request({ action: 'open', target })
     if (reply?.action !== 'list' || !active()) {
       close()
       return
     }
     const id = reply.grantId
+    let entries = reply.entries
+    let quoteVersion = reply.quoteVersion ?? 0
+    function display(rows: WatchEntry[], version = 0) {
+      entries = rows
+      quoteVersion = version
+      if (latestQuotes?.grantId === id && latestQuotes.version > quoteVersion) {
+        const { quotes, version } = latestQuotes
+        entries = rows.map((entry) => ({ ...entry, quote: quotes[entry.id] }))
+        quoteVersion = version
+      }
+      update({ session, entries })
+    }
     let revision = reply.revision
     const scope = reply.objectRef.id
     let cursor = early.get(scope) ?? revision
@@ -150,7 +175,7 @@ export function openWatchSession(
       if (response.action === 'list') {
         needsRead = false
         revision = response.revision
-        update({ session, entries: response.entries })
+        display(response.entries, response.quoteVersion)
         refreshIfBehind()
         return 'saved'
       }
@@ -208,7 +233,7 @@ export function openWatchSession(
           return null
         }
         revision = response.revision
-        update({ session, entries: response.entries })
+        display(response.entries, response.quoteVersion)
         refreshIfBehind()
         const row = response.entries.find((item) => item.id === rowId)
         if (
@@ -241,7 +266,8 @@ export function openWatchSession(
       remove: (entryId) =>
         updateList({ action: 'remove', expectedRevision: revision, grantId: id, id: entryId })
     }
-    update({ session, entries: reply.entries })
+    showQuotes = () => display(entries, quoteVersion)
+    display(reply.entries, reply.quoteVersion)
     refreshIfBehind()
   }
 

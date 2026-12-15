@@ -31,12 +31,17 @@ export function useWorkspaceData(workspace: string, domain: Domain) {
     if (!api || !workspace) {
       return
     }
-    const ticket = { current: 0 }
+    const ticket = { current: 0, reading: false, queued: false }
     const refresh = () => {
+      if (domain === 'portfolio' && ticket.reading) {
+        ticket.queued = true
+        return
+      }
+      ticket.reading = true
       const id = ++ticket.current
       const requestId = createNonSecureContextUuid()
       void Promise.all([
-        api.control({ selector, domain, action: 'access' }),
+        domain === 'portfolio' ? undefined : api.control({ selector, domain, action: 'access' }),
         domain === 'portfolio'
           ? api.portfolio({ action: 'list', selector, requestId })
           : api.knowledge({ action: 'sources', selector, requestId })
@@ -61,6 +66,15 @@ export function useWorkspaceData(workspace: string, domain: Domain) {
           setBooks(undefined)
           setError(true)
         })
+        .finally(() => {
+          if (id === ticket.current) {
+            ticket.reading = false
+            if (ticket.queued) {
+              ticket.queued = false
+              refresh()
+            }
+          }
+        })
     }
     const stop = api.subscribe((n) => {
       if (n.workspace !== workspace || n.domain !== domain) {
@@ -68,6 +82,8 @@ export function useWorkspaceData(workspace: string, domain: Domain) {
       }
       invalidate()
       if (n.revoked) {
+        ticket.current++
+        ticket.reading = ticket.queued = false
         setAccess(undefined)
         setHub(undefined)
         setBooks(undefined)
@@ -132,55 +148,17 @@ export function useWorkspaceData(workspace: string, domain: Domain) {
   }
 }
 type Data = ReturnType<typeof useWorkspaceData>
-export function AccessControls({
-  data,
-  sync = false,
-  settings
-}: {
-  data: Data
-  sync?: boolean
-  settings?: () => void
-}) {
+export function AccessControls({ data, settings }: { data: Data; settings?: () => void }) {
   const t = useTranslate()
   const { access, busy, error, manage } = data
   const [opened, setOpened] = useState<string>()
   return (
     <div className="space-y-2 text-xs">
-      <div className="flex flex-wrap items-center gap-2">
-        {access && (
-          <Button
-            variant="outline"
-            size="xs"
-            disabled={busy}
-            onClick={() => void manage(access.allowed ? 'deny' : 'allow')}
-          >
-            {access.allowed
-              ? t('investment.access.deny', 'Disable CLI access')
-              : t('investment.access.allow', 'Allow workspace CLI access')}
-          </Button>
-        )}
-        {sync && access && (
-          <Button
-            variant="outline"
-            size="xs"
-            disabled={busy}
-            onClick={() => void manage(access.running ? 'stop' : 'start')}
-          >
-            {access.running
-              ? t('investment.sync.stop', 'Stop script')
-              : t('investment.sync.start', 'Run sync script')}
-          </Button>
-        )}
-        {access?.running && sync && (
-          <Badge variant="secondary">{t('investment.sync.running', 'Sync active')}</Badge>
-        )}
-        {error || access?.error ? (
-          <p role="alert">
-            {access?.error ??
-              t('investment.data.failed', 'Workspace data unavailable. Check access and refresh.')}
-          </p>
-        ) : null}
-      </div>
+      {error && (
+        <p role="alert">
+          {t('investment.data.failed', 'Workspace data unavailable. Check access and refresh.')}
+        </p>
+      )}
       {data.hub?.pendingDisconnects?.map((id) => (
         <Button key={id} variant="outline" size="xs" onClick={() => void data.disconnect(id)}>
           {t('investment.data.retryDisconnect', 'Folder blocked. Retry disconnect')}

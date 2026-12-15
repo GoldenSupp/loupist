@@ -1,7 +1,10 @@
 use super::{key, parse::Row};
 use crate::{
-    digest, fingerprint, identity_review::group_prefix, scope::Session, AssetKind, SecurityLink,
-    Validity,
+    digest, fingerprint,
+    identity_review::group_prefix,
+    records::{currency, text},
+    scope::Session,
+    AssetKind, SecurityLink, Validity,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
@@ -60,7 +63,51 @@ fn security(issuer: &str, terms: &str) -> String {
     id("security", &[issuer, terms])
 }
 
+fn instrument(row: &Row, category: &str) -> Option<Subject> {
+    let entity = row.get("entity");
+    let symbol = row.get("symbol");
+    let name = entity.or(symbol)?;
+    if row.get("lei").is_some() {
+        return None;
+    }
+    if let Some(code) = row.get("quoteCurrency") {
+        currency(code).ok()?;
+    }
+    // Symbols can be reused across networks, products, venues and quote units.
+    let parts = [
+        category,
+        symbol.unwrap_or_default(),
+        entity.unwrap_or_default(),
+        row.get("venue").unwrap_or_default(),
+        row.get("terms").unwrap_or_default(),
+        row.get("quoteCurrency").unwrap_or_default(),
+    ];
+    for part in parts.iter().filter(|s| !s.is_empty()) {
+        if part.len() > 96 {
+            return None;
+        }
+        text(part).ok()?;
+    }
+    let asset_id = id("instrument", &parts);
+    Some(Subject {
+        name: name.into(),
+        assets: vec![(
+            asset_id.clone(),
+            AssetKind::Instrument {
+                category: category.into(),
+            },
+        )],
+        asset_id,
+        aliases: vec![],
+        reference: "instrument".into(),
+        symbol: symbol.map(str::to_owned),
+    })
+}
+
 pub(super) fn resolve(row: &Row, at: i64, session: Option<&Session<'_>>) -> Option<Subject> {
+    if let Some(category) = row.get("instrument") {
+        return instrument(row, category);
+    }
     let entity = row.get("entity");
     let symbol = row.get("symbol");
     let lei = row.get("lei");

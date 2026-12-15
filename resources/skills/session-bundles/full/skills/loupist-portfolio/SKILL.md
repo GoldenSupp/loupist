@@ -1,6 +1,6 @@
 ---
 name: loupist-portfolio
-description: Inspect workspace holdings and submit reviewed portfolio snapshots or incremental changes.
+description: Manage profile portfolios, stream positions and quotes, inspect history and undo changes.
 ---
 
 Run loupist from the session PATH.

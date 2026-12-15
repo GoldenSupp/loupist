@@ -51,10 +51,8 @@ export async function readSessionKnowledgePolicy(
   if (!port) {
     return { enabled: true, hasContent: false }
   }
-  const [enabled, hasContent] = await Promise.all([
-    port.isEnabled(workspaceId, sessionId).catch(() => false),
-    port.hasKnowledgeContent(workspaceId).catch(() => false)
-  ])
+  const enabled = await port.isEnabled(workspaceId, sessionId).catch(() => false)
+  const hasContent = enabled && (await port.hasKnowledgeContent(workspaceId).catch(() => false))
   return { enabled, hasContent }
 }
 
@@ -164,6 +162,10 @@ export function createChatKnowledgeStore(
       { family: 'chat_knowledge', scope: workspaceId },
       current
     )
+    const cached = cache.get(workspaceId)
+    if (cached && cached.version > version) {
+      return cached
+    }
     const record = decodeRecord(body)
     cache.set(workspaceId, { record, version })
     return { record, version }

@@ -252,12 +252,14 @@ function installMockLoupistApi(worldQuery: WorkspaceApi['worldQuery']) {
   const loupist: WorkspaceApi = {
     programWorkspaces: async () => [],
     programs: async () => [],
-    portfolio: async () => ({ books: [], pending: [], cursor: 0 }),
+    portfolio: async () => {
+      throw new Error('Unexpected portfolio() call in WorldExplorer test')
+    },
     worldQuery,
     knowledge: async () => {
       throw new Error('Unexpected knowledge() call in WorldExplorer test')
     },
-    control: async () => ({ allowed: true, running: false, pending: [] }),
+    control: async () => ({ pending: [] }),
     subscribe: () => () => {}
   }
   Object.defineProperty(window, 'api', {

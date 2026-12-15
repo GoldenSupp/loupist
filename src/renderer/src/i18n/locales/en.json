@@ -140,7 +140,7 @@
     "record": "Describe holdings in chat",
     "connect": "Connect MCP / CSV / Script",
     "statement": "Describe holdings, changes, or quantities to summarize.",
-    "recordPrompt": "Summarize my statement for review. Separate current holdings, changes and assumptions. Leave unknowns blank. Do not save, trade or connect to any account.",
+    "recordPrompt": "Record the holdings or changes I specify in my Loupist portfolio. Ask if the portfolio or changes are unclear. Leave unknowns blank. Do not trade or connect to any account.",
     "connectPrompt": "Help me plan a read-only portfolio connection. Explain the required fields and permissions without requesting secrets, connecting or placing orders.",
     "changeSession": "Change chat",
     "criteria": "Research definition",
@@ -446,8 +446,8 @@
     "portfolioEmptyHint": "Add holdings manually, test paper trades, or connect a read-only feed.",
     "portfolioHeading": "Portfolio",
     "knowledgeHub": {
-      "chatKnowledgeEmptyHint": "Applies automatically once World records or local folders are added.",
-      "chatKnowledgeHint": "Allow workspace chats to read World, Lens, and connected notes by default.",
+      "chatKnowledgeEmptyHint": "Chats can save findings directly to World and Lens. You can turn this off in each chat.",
+      "chatKnowledgeHint": "Chats can read and update World and Lens by default. Connected notes are read-only.",
       "chatKnowledgeLabel": "Use Knowledge in chats",
       "configureCriteria": "Edit definitions",
       "emptyHint": "Build an entity graph in World, or connect Obsidian, Neo4j, or local documents.",
@@ -494,7 +494,8 @@
     "data": {
       "retryDisconnect": "Folder blocked. Retry disconnect",
       "restoreCharts": "Review charts from this path",
-      "projectTotals": "Totals across all project books",
+      "deletedBook": "Deleted portfolio · {{name}}",
+      "projectTotals": "Totals across all portfolios in this profile",
       "resetClock": "Approval resets the book event time. History is retained.",
       "superseded": "Superseded by revision {{revision}}. Submit a new proposal against the latest book.",
       "opened": "Settings opened. Check Sources for a configured server.",
@@ -508,15 +509,6 @@
       "stale": "Snapshot required",
       "failed": "Workspace data unavailable. Check access and refresh.",
       "extractionStale": "This suggestion is out of date. Discard it and extract the passage again."
-    },
-    "access": {
-      "deny": "Disable CLI access",
-      "allow": "Allow workspace CLI access"
-    },
-    "sync": {
-      "stop": "Stop script",
-      "start": "Run sync script",
-      "running": "Sync active"
     },
     "review": {
       "request": "Review request"
@@ -541,9 +533,9 @@
       "sampleBanner": "Showing sample preview until real data is imported.",
       "importData": "Import data",
       "exitSample": "Hide sample",
-      "setupHint": "Save facts and financial records on this device for this project and profile.",
-      "setupAction": "Enable World and Lens",
-      "setupFailed": "Could not enable World and Lens. Try again.",
+      "setupHint": "Review access before restoring this project’s history.",
+      "setupAction": "Restore project history",
+      "setupFailed": "Could not restore project history. Try again.",
       "missingBinary": "World and Lens are missing or damaged. Reinstall Loupist to use them.",
       "storageError": "World and Lens could not open your records.",
       "storageDisabled": "World and Lens are turned off for this project.",

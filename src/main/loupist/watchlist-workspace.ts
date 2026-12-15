@@ -1,7 +1,8 @@
 import { resolveWatchOwner } from './watchlist-owner'
 import { registerInvestmentControl, runWatchCommand } from './watchlist-control'
 import { requireThat } from './contract'
-import { watchlistScope } from './investment-storage'
+import type { LiveQuotes } from './live-quotes'
+import { chartScope, watchlistScope } from './investment-storage'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
 import { readStoreInstallationId } from '../runtime/hosts/platform-probe/host-descriptor'
 import type { mainProcessState } from '../startup/main-process-state'
@@ -11,6 +12,7 @@ import type { createAssetProfile } from './asset-session'
 export function bindWorkspaceAssets(
   state: typeof mainProcessState,
   assets: ReturnType<typeof createAssetProfile>,
+  quotes: LiveQuotes,
   stopped: () => boolean
 ) {
   const { store, activeOrcaProfile: active, profileStateAdmission: admission } = state
@@ -54,8 +56,11 @@ export function bindWorkspaceAssets(
     const scope = binding
       ? watchlistScope(installation, profile, 'project', binding.owner)
       : 'catalog'
+    const chart =
+      binding && chartScope(scope, binding.workspace, binding.instance, binding.directory)
     return assets.connect({
       scope,
+      quotes: chart ? (entries) => quotes.snapshot(chart, entries) : undefined,
       signal: controller.signal,
       current: () => attached() && (!binding || binding.current()),
       close

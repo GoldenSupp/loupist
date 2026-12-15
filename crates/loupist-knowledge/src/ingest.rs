@@ -1,4 +1,4 @@
-//! Pure preparation for a reviewed World import. No model or connector access.
+//! Pure preparation for a World import. No model or connector access.
 pub mod metrics;
 mod parse;
 mod resolve;
@@ -97,6 +97,7 @@ fn figure_dimension(key: &str) -> bool {
     matches!(
         key,
         "entity"
+            | "instrument"
             | "symbol"
             | "lei"
             | "venue"
@@ -259,8 +260,16 @@ pub(crate) fn build(raw: &str, trust: &Trust, session: Option<&Session<'_>>) -> 
         let Some((period, times)) = period(row) else {
             break;
         };
-        let fields =
-            ["entity", "symbol", "lei", "venue", "terms", "quoteCurrency"].map(|k| row.get(k));
+        let fields = [
+            "entity",
+            "symbol",
+            "instrument",
+            "lei",
+            "venue",
+            "terms",
+            "quoteCurrency",
+        ]
+        .map(|k| row.get(k));
         let subject = cache
             .entry((fields, times.0))
             .or_insert_with(|| resolve::resolve(row, times.0, session));

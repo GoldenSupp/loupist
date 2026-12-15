@@ -110,15 +110,22 @@ function handler(path: string[]): CommandHandler {
         }
         const parsed = PortfolioParams.safeParse({
           ...params,
-          ...(action === 'list'
-            ? { book: flag('book'), pending: flags.has('pending') }
-            : action === 'undo'
-              ? { book: flag('book'), expectedRevision: num('expected-revision') }
-              : action === 'apply'
-                ? { proposalId: flag('proposal-id'), expectedRevision: num('expected-revision') }
-                : action === 'discard'
-                  ? { proposalId: flag('proposal-id') }
-                  : { frame })
+          ...(['ingest', 'stream', 'propose'].includes(action) ? { frame } : {}),
+          ...(['list', 'summary', 'history', 'create', 'rename', 'delete', 'undo'].includes(action)
+            ? { book: flag('book') }
+            : {}),
+          ...(action === 'list' ? { pending: flags.has('pending') } : {}),
+          ...(action === 'history'
+            ? { limit: num('limit'), beforeRevision: num('before-revision') }
+            : {}),
+          ...(action === 'create' ? { mode: flag('mode') } : {}),
+          ...(action === 'create' || action === 'rename' ? { name: flag('name') } : {}),
+          ...(action === 'apply' || action === 'discard'
+            ? { proposalId: flag('proposal-id') }
+            : {}),
+          ...(['rename', 'delete', 'undo', 'apply'].includes(action)
+            ? { expectedRevision: num('expected-revision') }
+            : {})
         })
         if (!parsed.success) {
           invalid()

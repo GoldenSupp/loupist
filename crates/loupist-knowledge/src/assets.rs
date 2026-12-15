@@ -55,6 +55,9 @@ pub struct SecurityLink {
 )]
 pub enum AssetKind {
     Issuer,
+    Instrument {
+        category: String,
+    },
     Security {
         issuer_id: String,
         share_class: Option<String>,
@@ -125,6 +128,7 @@ impl Identity {
         }
         match &self.kind {
             AssetKind::Issuer => (),
+            AssetKind::Instrument { category } => text(category)?,
             AssetKind::Security {
                 share_class,
                 underlying,
@@ -280,7 +284,7 @@ impl Session<'_> {
         let asset = self.asset(key)?;
         let mut trust = self.trust(&asset.original.pin.object)?;
         match asset.identity.kind {
-            AssetKind::Issuer => (),
+            AssetKind::Issuer | AssetKind::Instrument { .. } => (),
             AssetKind::Listing { security_id, .. } => {
                 trust.include(&self.asset_trust(&security_id)?)
             }
@@ -309,7 +313,7 @@ impl Session<'_> {
             Ok(())
         };
         match kind {
-            AssetKind::Issuer => (),
+            AssetKind::Issuer | AssetKind::Instrument { .. } => (),
             AssetKind::Security {
                 issuer_id,
                 underlying,

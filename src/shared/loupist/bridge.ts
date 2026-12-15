@@ -6,7 +6,12 @@ import type { Program, ProgramRequest, ProgramControl } from '../rpc-contract/pr
 import type { WorldRevision } from '../world-editor'
 import type { WorldProcessingState, WorldStorageState } from '../world-processing'
 import type { KnowledgeRequest, PortfolioRequest } from '../rpc-contract/loupist-params'
-import type { PortfolioSnapshot, PortfolioReceipt } from './portfolio'
+import type {
+  PortfolioSnapshot,
+  PortfolioReceipt,
+  PortfolioHistory,
+  PortfolioSummaryResult
+} from './portfolio'
 export type Domain = 'knowledge' | 'portfolio'
 export type Source = {
   capabilities?: string[]
@@ -38,7 +43,7 @@ export type ChatKnowledgeState = {
 }
 export type Control = {
   selector: string
-  action: 'initializeWorld' | 'allow' | 'deny' | 'access' | 'start' | 'stop' | 'accept' | 'reject'
+  action: 'initializeWorld' | 'access' | 'accept' | 'reject'
   domain: Domain
   id?: string
 }
@@ -58,10 +63,7 @@ export type ResearchDraft = {
   }
 }
 export type Access = {
-  allowed: boolean
-  running: boolean
   pending: ResearchDraft[]
-  error?: string
 }
 export type HubSnapshot = {
   world?: WorldStorageState
@@ -80,7 +82,14 @@ export type WorkspaceApi = {
   programWorkspaces(): Promise<string[]>
   programs(request: ProgramRequest | ProgramControl): Promise<Program[]>
   portfolio(request: PortfolioRequest & { action: 'list' }): Promise<PortfolioSnapshot>
-  portfolio(request: PortfolioRequest): Promise<PortfolioSnapshot | PortfolioReceipt>
+  portfolio(request: PortfolioRequest & { action: 'history' }): Promise<PortfolioHistory>
+  portfolio(request: PortfolioRequest & { action: 'summary' }): Promise<PortfolioSummaryResult>
+  portfolio(
+    request: Exclude<PortfolioRequest, { action: 'list' | 'history' | 'summary' }>
+  ): Promise<PortfolioReceipt>
+  portfolio(
+    request: PortfolioRequest
+  ): Promise<PortfolioSnapshot | PortfolioReceipt | PortfolioHistory | PortfolioSummaryResult>
   worldQuery(request: WorldQuery & { selector: string; requestId: string }): Promise<WorldPage>
   knowledge(
     request: KnowledgeRequest & { action: 'world'; verb: 'graph' | 'search' | 'paths' | 'compare' }

@@ -287,12 +287,16 @@ impl Cut {
                         .rev()
                         .find_map(|a| a[1]["security"]["shareClass"].as_str())
                 });
-                cell = Some(json!({
+                let mut source_cell = json!({
                     "sourceDigest":change["figure"]["digest"],"byteStart":record["start"],"byteEnd":record["end"],
                     "row":record["row"],"pointer":record["pointer"],"label":record["label"],
                     "shareClass":class
-                }));
+                });
                 let subject = &record["subject"];
+                if let Some(category) = subject["assets"][0][1]["instrument"]["category"].as_str() {
+                    source_cell["instrument"] = json!(category);
+                }
+                cell = Some(source_cell);
                 aliases.push(field(subject, "name")?.into());
                 aliases.push(obs.measurement.asset_id.clone());
                 if let Some(values) = subject["aliases"].as_array() {

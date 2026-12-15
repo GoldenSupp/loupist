@@ -1,6 +1,5 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import type { KnowledgeRequest } from '../../shared/rpc-contract/loupist-params'
-import type { Domain } from '../../shared/loupist/bridge'
 import { requireThat } from './contract'
 import { workspaceKnowledgeClient } from './desktop-knowledge-graph'
 import { authorized, onKnowledgeCommit } from './world/publisher'
@@ -11,7 +10,7 @@ import {
   createChatKnowledgeStore,
   registerChatKnowledgeSettingsPort
 } from './context/chat-knowledge-settings'
-import { decideKnowledgeRpcAccess } from './context/knowledge-access-policy'
+import { CHAT_KNOWLEDGE_DISABLED_ERROR } from './context/knowledge-access-policy'
 import { chatKnowledgeControl, notify } from './desktop-controls'
 import type { StorageClient } from './storage/client'
 import {
@@ -23,14 +22,8 @@ import {
 
 export type ChatKnowledgeRoom = {
   current: () => boolean
-  hasGrant: (domain: Domain) => boolean
   close: () => void
-  dispatch: (
-    req: KnowledgeRequest,
-    a: Access,
-    ctx?: RpcContext,
-    sessionReadOnly?: boolean
-  ) => Promise<unknown>
+  dispatch: (req: KnowledgeRequest, a: Access, ctx?: RpcContext) => Promise<unknown>
 }
 
 export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
@@ -50,6 +43,7 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
     }
   })
   const worldSourcesCache = new Map<string, boolean>()
+  const active = new Map<AbortController, { workspace: string; session: string }>()
 
   const invalidateSources = (workspace?: string) => {
     if (workspace) {
@@ -148,7 +142,6 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
         request.sessionId,
         a.current
       )
-      notify({ workspace: a.workspace, domain: 'knowledge', chatKnowledge: true })
     } else {
       const host = getStructuredAgentSessionHost()
       const rec = host?.deps.store.getConversation(request.sessionId)
@@ -159,11 +152,19 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
         request.enabled,
         a.current
       )
+    }
+    if (request.action !== 'get') {
+      for (const [stop, { workspace, session }] of active) {
+        if (workspace === a.workspace && !store.isEnabledCached(workspace, session)) {
+          stop.abort()
+        }
+      }
       notify({ workspace: a.workspace, domain: 'knowledge', chatKnowledge: true })
     }
     return {
       ...result,
-      hasSources: await hasKnowledgeSources(a, liveSignal)
+      hasSources:
+        (!request.sessionId || result.effective) && (await hasKnowledgeSources(a, liveSignal))
     }
   })
 
@@ -175,19 +176,12 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
       rooms.delete(a.scope)
       target = undefined
     }
-    const enabled = a.session
-      ? await store.isEnabled(a.workspace, a.session, () => checkAccess())
-      : true
-    const decision = decideKnowledgeRpcAccess({
-      isDesktop: false,
-      hasWorkspaceGrant: target?.hasGrant('knowledge') ?? false,
-      sessionId: a.session,
-      sessionAuthenticated: a.sessionAuthenticated(),
-      sessionKnowledgeEnabled: enabled,
-      request: req
-    })
-    if (!decision.allowed) {
-      throw new Error(decision.error)
+    if (a.session) {
+      requireThat(a.sessionAuthenticated(), 'denied')
+      requireThat(
+        await store.isEnabled(a.workspace, a.session, a.current),
+        CHAT_KNOWLEDGE_DISABLED_ERROR
+      )
     }
     if (!target) {
       const roomAccess = await workspaceRoomAccess(state, req.selector, () => checkAccess())
@@ -203,7 +197,18 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
         rooms.set(roomAccess.scope, target)
       }
     }
-    return target.dispatch(req, a, ctx, decision.mode === 'session-read-only')
+    if (!a.session) {
+      return target.dispatch(req, a, ctx)
+    }
+    requireThat(store.isEnabledCached(a.workspace, a.session), CHAT_KNOWLEDGE_DISABLED_ERROR)
+    const stop = new AbortController()
+    active.set(stop, { workspace: a.workspace, session: a.session })
+    try {
+      const signal = ctx.signal ? AbortSignal.any([ctx.signal, stop.signal]) : stop.signal
+      return await target.dispatch(req, a, { ...ctx, signal })
+    } finally {
+      active.delete(stop)
+    }
   }
 
   return {
@@ -214,6 +219,10 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
     dispose: () => {
       uncommit()
       unregisterPort()
+      for (const stop of active.keys()) {
+        stop.abort()
+      }
+      active.clear()
       worldSourcesCache.clear()
       store.invalidate()
       ipcMain.removeHandler('loupist:chatKnowledge')

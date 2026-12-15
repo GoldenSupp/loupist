@@ -244,32 +244,32 @@
     {
       "name": "loupist-portfolio",
       "sourcePath": "skills/loupist-portfolio",
-      "packageDigest": "e5fa49084876dc9a0f17c2c13c1750580a8214de9021f46e6042931de78d6e61",
+      "packageDigest": "71ce11aadf64e080ad6e7138be2fed04022d5d288ef80d3d5033107f7a0891fa",
       "files": [
         {
           "path": "SKILL.md",
-          "size": 372,
+          "size": 371,
           "executable": false,
           "classification": "text",
-          "exactSha256": "46b8125dce962d3776626e8bdebb220475d788c991623a6b68940659f1560e44",
-          "textNormalizedSha256": "46b8125dce962d3776626e8bdebb220475d788c991623a6b68940659f1560e44",
-          "identitySha256": "46b8125dce962d3776626e8bdebb220475d788c991623a6b68940659f1560e44"
+          "exactSha256": "ce8f43abe361217ea15f7f29015f8cb4700029afe6008be846207b37b5a13c94",
+          "textNormalizedSha256": "ce8f43abe361217ea15f7f29015f8cb4700029afe6008be846207b37b5a13c94",
+          "identitySha256": "ce8f43abe361217ea15f7f29015f8cb4700029afe6008be846207b37b5a13c94"
         }
       ]
     },
     {
       "name": "loupist-research",
       "sourcePath": "skills/loupist-research",
-      "packageDigest": "357ddf481158d353f04ce9a19ad3ebe78fc07e1e28285f183252632408d597a9",
+      "packageDigest": "d036a892012e13127a8f1db79bcfc97813cd4eff078716462e34bcf256301c8a",
       "files": [
         {
           "path": "SKILL.md",
-          "size": 375,
+          "size": 369,
           "executable": false,
           "classification": "text",
-          "exactSha256": "ad72e958a78e678380c04bc37d7acfb90db71e5db2266e4f2370e2a1a71a9079",
-          "textNormalizedSha256": "ad72e958a78e678380c04bc37d7acfb90db71e5db2266e4f2370e2a1a71a9079",
-          "identitySha256": "ad72e958a78e678380c04bc37d7acfb90db71e5db2266e4f2370e2a1a71a9079"
+          "exactSha256": "bd2ad4d29daee8f62bb60a8a0c165a44500bf65c82e24dbf5003530243412a1a",
+          "textNormalizedSha256": "bd2ad4d29daee8f62bb60a8a0c165a44500bf65c82e24dbf5003530243412a1a",
+          "identitySha256": "bd2ad4d29daee8f62bb60a8a0c165a44500bf65c82e24dbf5003530243412a1a"
         }
       ]
     },

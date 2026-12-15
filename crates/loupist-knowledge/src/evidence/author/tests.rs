@@ -380,6 +380,28 @@ fn structured_approval_binds_input_rank_and_generation_and_rolls_back_every_pin(
     assert_eq!(counts(&dir), [0; 4]);
     assert_eq!(run(&mut store, approve(40, "2")).unwrap(), 2);
     assert_eq!(run(&mut store, approve(40, "2")), Err(Error::HeadConflict));
+    let page = run(
+        &mut store,
+        Operation::Page {
+            after: 0,
+            generation: Some(2),
+        },
+    )
+    .unwrap();
+    for change in page["changes"].as_array().unwrap() {
+        assert_eq!(change["importDigest"], preview["batch"]["digest"]);
+        assert!(change.get("importSource").is_none() && change.get("figure").is_none());
+    }
+    let manifest = run(&mut store, Operation::Manifest {}).unwrap();
+    let remove = Operation::Commit {
+        generation: 2,
+        stamp: manifest["stamp"].as_str().unwrap().into(),
+        change: json!({"author":"user","edit":{"op":"remove","requestId":"erase","revisionId":"1".repeat(64)}}),
+        restricted: true,
+        fingerprint: "a".repeat(64),
+        capture: None,
+    };
+    assert_eq!(run(&mut store, remove), Err(Error::Denied));
     let query = |desktop, request| Operation::Query {
         desktop,
         request: serde_json::from_value(request).unwrap(),
@@ -471,6 +493,7 @@ fn hidden_hubs_revocation_and_recorded_cuts_are_isolated_on_a_warm_handle() {
             store,
             Operation::Commit {
                 generation: i64::from(n),
+                restricted,
                 stamp: manifest["stamp"].as_str().unwrap().into(),
                 change,
                 fingerprint: id.clone(),
@@ -553,6 +576,7 @@ fn atomic_commit_preserves_captured_intent_across_failed_retries() {
         let head = run(store, Operation::Manifest {}).unwrap();
         Operation::Commit {
             generation: 1,
+            restricted: false,
             stamp: head["stamp"].as_str().unwrap().into(),
             change: json!({"author":"user","edit":{"requestId":"retry","op":"save","reviewed":true,"source":TEXT,"from":"a","to":"b","relation":"c"}}),
             fingerprint: fingerprint.repeat(64),

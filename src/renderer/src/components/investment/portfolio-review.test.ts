@@ -33,6 +33,8 @@ it('exposes a valuation-only change with measurement and frame clocks', () => {
     { id: 'test', digest: '', expires: 1, frame, before: [before], after: [after] },
     {
       book: 'x',
+      name: 'Example',
+      mode: 'paper',
       revision: 1,
       stale: false,
       positions: [before],

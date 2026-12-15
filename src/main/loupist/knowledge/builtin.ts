@@ -8,11 +8,12 @@ import {
 import { randomUUID } from 'node:crypto'
 import type { BrowserWindow } from 'electron'
 import { requireThat } from '../contract'
+import { journalRequestId } from '../world/structured'
 import { evaluateLens } from '../lens/lens'
 import { authorized, editWorld, inspectWorld } from '../world/publisher'
 import { editSchema } from '../world/validation'
 import { confirmExtraction } from '../world/consent'
-import { parseProposal, checkCompletion, sourceRevision, type Trace } from '../world/proposal'
+import { parseProposal, checkCompletion, sourceRevision } from '../world/proposal'
 import { source } from '../world/fields'
 import type { desktopReader } from '../workspace-access'
 import type { StorageClient } from '../storage/client'
@@ -86,7 +87,10 @@ export function builtin(
       })
     }
     const { drafts, version } = await load()
-    const draft = drafts.find((d) => d.id === request.ref)
+    const draft =
+      operation === 'apply' || operation === 'discard'
+        ? drafts.find((d) => d.id === request.ref)
+        : undefined
     if (request.verb === 'discard') {
       requireThat(draft && draft.request.action === request.action, 'unknown_proposal')
       await save(
@@ -132,34 +136,20 @@ export function builtin(
           verified?.sequence
         )
       }
-      const { worldProcessor } = await import('../processing/desktop')
-      check()
-      if (verb === 'cancel') {
-        requireThat(req.ref, 'invalid_request')
-        return worldProcessor.cancel(context, req.ref)
-      }
-      if (desktop && verb === 'configure' && !approve) {
-        const state = await worldProcessor.state(context)
-        const choice = resolveProcessingChoice(state.choices, req.agent, req.model)
-        return worldProcessor.configure(context, choice, state.revision)
-      }
       const { revisions, reviewHead, origins } = await authorized(
         context,
         { scope, purpose: 'editor' },
         live
       )
       check()
-      const visible = revisions
-        .filter((row) => row.available)
-        .map((row) => disclose(row, origins?.[row.revisionId], desktop))
-      if (verb === 'history') {
-        return visible
-      }
-      if (verb === 'list') {
-        return visible.filter((row) => row.current)
-      }
-      if (verb === 'show') {
-        return visible.find((row) => row.revisionId === req.ref) ?? null
+      if (verb === 'history' || verb === 'list' || verb === 'show') {
+        const visible = revisions
+          .filter((row) => row.available || (desktop && verb === 'history'))
+          .filter((row) =>
+            verb === 'show' ? row.revisionId === req.ref : verb === 'history' || row.current
+          )
+          .map((row) => disclose(row, origins?.[row.revisionId], desktop))
+        return verb === 'show' ? (visible[0] ?? null) : visible
       }
       requireThat(
         reviewHead &&
@@ -167,7 +157,11 @@ export function builtin(
           (req.expectedRevision === undefined || req.expectedRevision === revisions.length),
         'stale'
       )
-      const id = approve && draft ? draft.id : randomUUID()
+      const id =
+        draft?.id ??
+        (verb === 'propose' || verb === 'withdraw'
+          ? journalRequestId(scope.workspace, desktop, req.requestId)
+          : randomUUID())
       const item: Draft = {
         desktop: approve ? draft?.desktop : desktop,
         id,
@@ -187,15 +181,25 @@ export function builtin(
           return { status: 'approval_required', proposalId: existing.id }
         }
       }
-      if (verb === 'configure' || verb === 'extract') {
+      let trace = draft?.trace
+      let body: unknown
+      if (verb === 'configure' || verb === 'extract' || verb === 'cancel') {
+        const { worldProcessor } = await import('../processing/desktop')
+        check()
+        if (verb === 'cancel') {
+          requireThat(req.ref, 'invalid_request')
+          return worldProcessor.cancel(context, req.ref)
+        }
         const state = await worldProcessor.state(context)
         if (verb === 'configure') {
           const choice = resolveProcessingChoice(state.choices, req.agent, req.model)
-          if (!approve) {
+          if (!approve && !desktop) {
             return stage(item)
           }
           const result = await worldProcessor.configure(context, choice, state.revision)
-          await save(version, other)
+          if (approve) {
+            await save(version, other)
+          }
           return result
         }
         const text = source.parse(req.input)
@@ -226,10 +230,10 @@ export function builtin(
           source: text,
           start: 0,
           end: text.length,
-          title: 'Reviewed passage',
+          title: 'Extracted passage',
           ...result.draft
         }
-        const trace: Trace = {
+        trace = {
           proposalId: id,
           requestId: id,
           runId: result.state.runId,
@@ -239,23 +243,17 @@ export function builtin(
           head: reviewHead,
           sourceRevision: sourceRevision(fact)
         }
-        return stage({
-          ...item,
-          request: { ...req, verb: 'propose', input: JSON.stringify(fact) },
-          trace
-        })
+        body = fact
+      } else if (verb === 'withdraw') {
+        body = { op: 'remove', requestId: id, revisionId: req.ref }
+      } else {
+        requireThat(verb === 'propose', 'invalid_request')
+        body = JSON.parse(req.input ?? 'null')
       }
-      const body =
-        verb === 'withdraw'
-          ? { op: 'remove', requestId: id, revisionId: req.ref }
-          : JSON.parse(req.input ?? 'null')
+      requireThat(body && typeof body === 'object', 'invalid_proposal')
       if (verb !== 'withdraw') {
         requireThat(
-          body &&
-            typeof body === 'object' &&
-            !('reviewed' in body) &&
-            !('op' in body) &&
-            !('requestId' in body),
+          !('reviewed' in body) && !('op' in body) && !('requestId' in body),
           'invalid_proposal'
         )
       }
@@ -265,25 +263,21 @@ export function builtin(
           : { ...body, op: 'save', requestId: id, reviewed: true, available: true }
       )
       requireThat(edit.op === 'remove' || (view === 'lens') === !!edit.lens, 'invalid_proposal')
-      if (!approve || !window) {
-        return stage(item)
-      }
-      const trace = draft?.trace
-      const result = await editWorld(
+      const receipt = await editWorld(
         context,
-        window,
-        revisions,
         edit,
+        !item.desktop || !!trace,
         trace ? { proposalId: id, trace } : undefined,
         async (ctx, t) => {
+          const { worldProcessor } = await import('../processing/desktop')
           checkCompletion(await worldProcessor.state(ctx, t.runId), t)
           requireThat(draft && draft.expires > Date.now(), 'stale')
-        },
-        draft?.desktop !== true || trace?.route.isolation === 'read-only-sandbox'
+        }
       )
-      requireThat(result, 'cancelled')
-      await save(version, other)
-      return result.receipt
+      if (approve) {
+        await save(version, other)
+      }
+      return { status: 'committed', requestId: req.requestId, revisionId: receipt.revisionId }
     })
   }
   return { pending, run }

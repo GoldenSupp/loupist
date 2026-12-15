@@ -13,6 +13,30 @@ fn preview_only(raw: &str) -> String {
 }
 
 #[test]
+fn explicit_instrument_identity_survives_format_changes_without_merging_namesakes() {
+    let csv = "instrument,symbol,period,metric,value,unit,currency,scope,basis\ncrypto,BTC,2025,market_cap,1.010,USDT,USDT,network,reported";
+    let figure = batch(csv).figures.remove(0);
+    assert_eq!(figure.amount, "1.010 USDT");
+    assert_eq!(figure.observation.measurement.metric, "market_cap");
+    assert_eq!(
+        figure.subject.assets[0].1,
+        crate::AssetKind::Instrument {
+            category: "crypto".into()
+        }
+    );
+    let raw = r#"{"symbol":"BTC","period":"2025","scope":"network","basis":"reported","unit":"BTC","rows":[{"instrument":"crypto","metric":"supply","value":"1"},{"instrument":"index","metric":"supply","value":"2"},{"instrument":"crypto","terms":"wrapped","metric":"supply","value":"3"}]}"#;
+    let rows = batch(raw).figures;
+    assert_eq!(rows[0].subject.asset_id, figure.subject.asset_id);
+    assert_ne!(rows[1].subject.asset_id, figure.subject.asset_id);
+    assert_ne!(rows[2].subject.asset_id, figure.subject.asset_id);
+    preview_only(&csv.replace("USDT", "usdt"));
+    preview_only(
+        &csv.replace("instrument,symbol", "instrument,lei,symbol")
+            .replace("crypto,BTC", "crypto,1234,BTC"),
+    );
+}
+
+#[test]
 fn parent_amounts_are_shown_once_and_never_assigned_to_children() {
     let periods = r#"{"symbol":"GOOG","unit":"USD","currency":"USD","scope":"group","basis":"GAAP","Revenue":42,"rows":[{"period":"2023"},{"period":"2024"}]}"#;
     let prices = r#"{"symbol":"GOOG","last":42,"rows":[{"timestamp":0},{"timestamp":60000}]}"#;

@@ -1,6 +1,11 @@
 import type { ChartNotice } from '../../shared/chart'
 import { ipcRenderer } from 'electron'
-import type { AssetDelivery, DesktopAssets, WatchChange } from '../../shared/desktop-assets'
+import type {
+  AssetDelivery,
+  DesktopAssets,
+  WatchChange,
+  QuoteSnapshot
+} from '../../shared/desktop-assets'
 import { createNonSecureContextUuid } from '../../shared/identifiers/non-secure-context-uuid'
 
 type Connection = {
@@ -98,6 +103,18 @@ export const assetsApi: DesktopAssets = {
       void release(connection)
     }
     return null
+  },
+  onQuotes(listener) {
+    const receive = (
+      _event: Electron.IpcRendererEvent,
+      update: QuoteSnapshot & { grantId: string }
+    ) => {
+      if (active?.grantId === update.grantId) {
+        listener(update)
+      }
+    }
+    ipcRenderer.on('assets:quotes', receive)
+    return () => ipcRenderer.removeListener('assets:quotes', receive)
   },
   onChanged(listener) {
     const receive = (_event: Electron.IpcRendererEvent, change: WatchChange) => listener(change)

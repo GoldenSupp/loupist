@@ -144,6 +144,42 @@ fn record(value: &str) -> Value {
 }
 
 #[test]
+fn issuerless_instrument_round_trips_with_its_own_evidence_and_quote_unit() {
+    let (dir, mut store, user) = fixture();
+    let coin = register(
+        &mut store,
+        &user,
+        FIRST,
+        json!({
+            "version":1,"kind":{"instrument":{"category":"crypto"}},
+            "names":["Bitcoin","BTC"],"identifiers":[]
+        }),
+    );
+    let mut data = record("3.5000");
+    data["measurement"] = json!({"assetId":FIRST,"metric":"price","startUs":100,"endUs":200,
+        "basis":"spot","measurementScope":"venue","unit":"money","denomination":{"currency":"USDC"}});
+    let source = original(&mut store, &user, "prices", "tick", &data.to_string());
+    let observation = store.record_observation(&user, "spot", 0, &source).unwrap();
+    drop(store);
+    let mut store = reopen(&dir);
+    assert_eq!(
+        store.asset_candidates(&user, "BTC", 100).unwrap(),
+        std::slice::from_ref(&coin)
+    );
+    assert_eq!(
+        store.observation_history(&user, "spot", i64::MAX).unwrap(),
+        [observation]
+    );
+    store
+        .remove_passage("local", &coin.original.pin.object)
+        .unwrap();
+    assert_eq!(
+        store.observation_history(&user, "spot", i64::MAX),
+        Err(Error::Unavailable)
+    );
+}
+
+#[test]
 fn conflicting_currency_witnesses_stay_separate_and_require_the_readers_own_sources() {
     let (_dir, mut store, user) = fixture();
     let issuer_json = issuer().to_string();

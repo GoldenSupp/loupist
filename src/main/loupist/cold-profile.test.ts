@@ -21,6 +21,10 @@ import type { KnowledgeSession } from './knowledge-operations'
 import { authorized, importWorld, initializeWorld } from './world/publisher'
 import type { WorldContext } from './graph/context'
 import { worldStorageState } from './knowledge/builtin-processing'
+import { builtin } from './knowledge/builtin'
+import { importQueue } from './knowledge/ingest'
+import { profileStorage, retireStorage } from './storage/client'
+import { Worker } from 'node:worker_threads'
 
 let workerPath: string
 vi.mock('../worker-threads/worker-thread-entry-path', () => ({
@@ -101,7 +105,7 @@ function fixture() {
 }
 
 nativeTest(
-  'only approved World setup enables durable facts and Korean imports in a cold profile',
+  'initializes an empty profile on first use without restoring revoked or changed access',
   async () => {
     const { scope, start, prepare, close, directory } = fixture()
     try {
@@ -111,7 +115,6 @@ nativeTest(
       await closeProfileReceipts(directory)
       const ctx = start()
       const status = () => worldStorageState((_view, run) => run(ctx))
-      expect(await status()).toBe('setup-required')
       expect(existsSync(join(directory, 'loupist', 'knowledge-v1.sqlite'))).toBe(false)
       const editor = { purpose: 'editor', scope } as const
       await expect(
@@ -119,9 +122,8 @@ nativeTest(
           throw new Error('denied')
         })
       ).rejects.toThrow('denied')
-      expect(await status()).toBe('setup-required')
-      await initializeWorld(ctx, () => {})
-      expect(await status()).toBe('empty')
+      expect(await Promise.all([status(), status()])).toEqual(['empty', 'empty'])
+      expect(existsSync(join(directory, 'loupist', 'knowledge-v1.sqlite'))).toBe(true)
       const lens = { ...ctx, scope: { ...scope, view: 'lens' as const } }
       expect(
         (await authorized(lens, { ...editor, scope: lens.scope }, lens.signal)).revisions
@@ -273,6 +275,115 @@ test.skipIf(!existsSync(addonPath) || process.platform !== 'darwin')(
         db.close()
       }
     } finally {
+      await close()
+    }
+  }
+)
+
+nativeTest(
+  'replays direct CLI facts and imports once and restricts replacement or retraction by rank',
+  async () => {
+    const { directory, scope, start, prepare, close } = fixture()
+    try {
+      await prepare()
+      const worker = join(directory, 'storage.cjs')
+      await build({
+        entryPoints: [join(__dirname, 'storage/loupist-worker-entry.ts')],
+        outfile: worker,
+        platform: 'node',
+        bundle: true,
+        format: 'cjs',
+        logLevel: 'silent'
+      })
+      const storage = profileStorage(
+        directory,
+        () => new Worker(worker, { workerData: { directory } })
+      )
+      let ctx = start()
+      const service = builtin(
+        storage,
+        'fixture',
+        () => true,
+        ctx.signal,
+        () => {}
+      )
+      const selector = 'id:fixture'
+      const proposal = {
+        selector,
+        action: 'world',
+        verb: 'propose',
+        requestId: 'req-cli',
+        input: JSON.stringify({
+          title: 'Products',
+          source: 'X makes Y',
+          start: 0,
+          end: 9,
+          from: 'X',
+          relation: 'makes',
+          to: 'Y'
+        })
+      } as const
+      const run = (request: Parameters<typeof service.run>[1], desktop = false) =>
+        service.run((_view, fn) => fn(ctx), request, undefined, desktop)
+      const receipt = await run(proposal)
+      expect(receipt).toMatchObject({ status: 'committed' })
+      const raw =
+        'symbol,period,metric,unit,currency,basis,scope,lang,value\n005930,2024,Revenue,USD,USD,GAAP,group,en,12.50'
+      const trusted = {
+        raw: raw.replace('12.50', '11.00'),
+        connector: 'mcp:verified',
+        rank: 40 as const
+      }
+      const preview = await importWorld(ctx, { input: trusted })
+      const imported = await importWorld(ctx, { input: trusted, review: preview.review })
+      const ref = imported.revisionIds![0]
+      const replace = {
+        ...proposal,
+        requestId: 'replace',
+        input: JSON.stringify({ ...JSON.parse(proposal.input), previousRevisionId: ref })
+      }
+      await expect(run(replace)).rejects.toThrow('denied')
+      await expect(run(replace, true)).rejects.toThrow('denied')
+      await expect(
+        run({ selector, action: 'world', verb: 'withdraw', requestId: 'remove', ref })
+      ).rejects.toThrow('denied')
+      const ingest = (input: string) =>
+        importQueue(storage, 'fixture', () => {}).run(
+          { selector, action: 'ingest', requestId: 'batch', input },
+          false,
+          async () => 30,
+          (input, review, requestId) => importWorld(ctx, { input, review, requestId }),
+          () => true
+        )
+      const batch = await ingest(raw)
+      expect(batch).toMatchObject({
+        status: 'committed',
+        saved: 1,
+        revisionIds: [expect.any(String)]
+      })
+      await closeProfileReceipts(directory)
+      ctx = start()
+      expect(await run(proposal)).toEqual(receipt)
+      expect(await ingest(raw)).toEqual(batch)
+      await expect(ingest(raw.replace('12.50', '14.50'))).rejects.toThrow('conflict')
+      const editor = { purpose: 'editor', scope } as const
+      const result = await authorized(ctx, editor, ctx.signal)
+      expect(result.revisions).toHaveLength(3)
+      expect(result.origins?.[result.revisions[2].revisionId]).toEqual(['custom_connection'])
+      await run({
+        selector,
+        action: 'world',
+        verb: 'withdraw',
+        requestId: 'undo',
+        ref: result.revisions[2].revisionId
+      })
+      const history = await authorized(ctx, editor, ctx.signal)
+      expect(history.revisions.map(({ available }) => available)).toEqual([true, true, false])
+      await expect(
+        run({ selector, action: 'world', verb: 'withdraw', requestId: 'remove', ref }, true)
+      ).resolves.toMatchObject({ status: 'committed', revisionId: ref })
+    } finally {
+      await retireStorage(directory)
       await close()
     }
   }

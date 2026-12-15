@@ -9,10 +9,11 @@ import { control } from './desktop-controls'
 import { bindLens } from './desktop-lens'
 import { desktopPrograms } from './desktop-programs'
 import { createWorkspaceRoom } from './desktop-room'
+import type { LiveQuotes } from './live-quotes'
 import { ownDesktopAssets } from './lifetime'
 import { registerWorkspaceService } from './rpc'
 import { profileStorage, retireStorage } from './storage/client'
-import { workspaceAccess, type Access } from './workspace-access'
+import { workspaceAccess, workspaceRoomAccess, type Access } from './workspace-access'
 
 export async function registerLoupist(state: typeof mainProcessState) {
   const { registerDesktopKnowledge } = await import('./desktop-knowledge')
@@ -21,14 +22,15 @@ export async function registerLoupist(state: typeof mainProcessState) {
   if (!assets) {
     return
   }
-  const retire = bind(state, assets.current, assets.trusted)
+  const retire = bind(state, assets.current, assets.trusted, assets.quotes)
   ownDesktopAssets(() => assets.close().then(retire))
 }
 
 function bind(
   state: typeof mainProcessState,
   current: () => boolean,
-  trusted: (event: IpcMainInvokeEvent) => boolean
+  trusted: (event: IpcMainInvokeEvent) => boolean,
+  quotes: LiveQuotes
 ) {
   const account = state.core.orcaAccount
   const directory = state.activeOrcaProfile?.profileDirectory
@@ -43,6 +45,7 @@ function bind(
       storage,
       signal: lifetime.signal,
       rooms: () => rooms.values(),
+      quotes,
       onKnowledgeChanged: (workspace) => chatKnowledgeHost.invalidateSources(workspace),
       isChatKnowledgeEnabled: (workspace, sessionId) =>
         chatKnowledgeHost.isEnabledCached(workspace, sessionId)
@@ -56,6 +59,11 @@ function bind(
       () => active === lifetime && current() && (!event || trusted(event)),
       ctx
     )
+    const owner =
+      ctx && !rooms.get(a.scope)?.current()
+        ? await workspaceRoomAccess(state, selector, () => active === lifetime && current())
+        : a
+    requireThat(a.current() && owner.scope === a.scope, 'denied')
     let target = rooms.get(a.scope)
     if (target && !target.current()) {
       target.close()
@@ -63,8 +71,7 @@ function bind(
       target = undefined
     }
     if (!target) {
-      requireThat(event, 'approval_required')
-      rooms.set(a.scope, (target = room(a)))
+      rooms.set(a.scope, (target = room(owner)))
     }
     return { a, target }
   }
@@ -125,6 +132,7 @@ function bind(
 
   function reset() {
     lifetime.abort()
+    quotes.clear()
     chatKnowledgeHost.invalidateSources()
     programs.reset()
     rooms.forEach((target) => target.close())

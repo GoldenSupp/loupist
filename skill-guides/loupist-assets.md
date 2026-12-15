@@ -5,9 +5,9 @@ description: Search cached asset references and edit a workspace Watchlist.
 
 # Loupist assets
 
-The bundled catalog is empty. Add a manual label or select a privately cached listing by its exact FIGI in the desktop Watchlist. Saved entries remain visible when their original evidence is missing. A stale match gives no live price.
+The bundled catalog is empty. Add a manual label or select a privately cached listing by its exact FIGI in the desktop Watchlist. Saved entries remain visible when their original evidence is missing. Only use an entry’s optional `quote` for live prices. It comes from the current workspace chart stream or a live portfolio stream. Missing prices and changes are unknown.
 
-Holdings are separate. Read `loupist skills get loupist-portfolio` for reviewed changes.
+Holdings are separate. Read `loupist skills get loupist-portfolio` for direct updates and undo.
 
 Read `loupist watchlist list --json` from the workspace directory or pass `--workspace <id>` to each Watchlist command. Use the returned revision for exactly one write.
 

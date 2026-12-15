@@ -6,8 +6,6 @@ export type Authority = {
   current: () => boolean
   signal: AbortSignal
   workspace?: string
-  review?: boolean
-  feed?: { book: string; stream: string }
 }
 
 export async function portfolio(

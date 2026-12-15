@@ -31,7 +31,7 @@ impl Assertion {
         }
     }
 
-    pub fn priority(&self) -> (u8, Reverse<i64>, Reverse<&str>) {
+    pub fn priority(&self) -> (u8, Reverse<i64>, Reverse<u8>, Reverse<&str>) {
         let tier = if self.contested {
             0
         } else if self.to.is_some() {
@@ -49,6 +49,11 @@ impl Assertion {
                     .as_ref()
                     .map_or(0, |o| o.measurement.end_us),
             ),
+            Reverse(if self.contested {
+                self.fact.trust.rank as u8
+            } else {
+                0
+            }),
             Reverse(&self.fact.recorded_at),
         )
     }

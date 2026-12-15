@@ -21,16 +21,18 @@ export function applyFrames(state: ChartState, batch: Batch, now: number): Chart
       feed: { streamId, seq: 0, digest: '', received: now, ...prev, reconnecting: true }
     }
   }
-  const feed = {
+  const feed: NonNullable<ChartState['feed']> = {
     streamId,
     seq,
     digest,
     received: now,
     reconnecting: false,
+    quote: prev?.quote,
     lastTick: prev?.lastTick
   }
   const bars = state.bars.slice()
   let changed = false
+  let quoted = false
   for (const frame of frames) {
     if (frame.type === 'heartbeat' || frame.type === 'reconnect') {
       feed.reconnecting = frame.type === 'reconnect'
@@ -94,6 +96,7 @@ export function applyFrames(state: ChartState, batch: Batch, now: number): Chart
     } else {
       continue
     }
+    quoted = true
     requireThat(!last || next.timestamp >= last.timestamp, 'Use correct for historical bars')
     if (last?.timestamp === next.timestamp) {
       bars[bars.length - 1] = next
@@ -101,6 +104,16 @@ export function applyFrames(state: ChartState, batch: Batch, now: number): Chart
       bars.push(next)
     }
     changed = true
+  }
+  const last = bars.at(-1)
+  if (changed && last && (quoted || feed.quote)) {
+    const previous = bars.at(-2)?.close
+    const change = previous ? ((last.close - previous) / Math.abs(previous)) * 100 : undefined
+    feed.quote = {
+      price: last.close,
+      observedMs: feed.lastTick ?? last.timestamp,
+      changePercent: Number.isFinite(change) ? change : undefined
+    }
   }
   return { ...state, bars: bars.slice(-maxBars), feed, revision: state.revision + Number(changed) }
 }

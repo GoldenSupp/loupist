@@ -40,6 +40,8 @@ port?.on('message', (request: Request) => {
           'frame_too_large',
           'no_history',
           'book_limit',
+          'book_exists',
+          'unknown_book',
           'denied',
           'Unknown citation revision',
           'Chart changed. Select the bars again.',

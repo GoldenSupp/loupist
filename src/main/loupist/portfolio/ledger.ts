@@ -1,8 +1,15 @@
 import type Database from '../../sqlite/sync-database'
-import type { Book, Proposal, PortfolioReceipt } from '../../../shared/loupist/portfolio'
+import type {
+  Book,
+  Proposal,
+  PortfolioReceipt,
+  PortfolioCommit
+} from '../../../shared/loupist/portfolio'
 import { requireThat } from '../contract'
+import { describe, inverse, previousBook } from './history'
 import type { BooksOperation, BooksResult } from '../storage/protocol'
 import { transact } from './transaction'
+import { portfolioScope as scope } from './migration'
 
 export const ledgerSchema = {
   books:
@@ -27,11 +34,12 @@ function record(row: Record<string, unknown> | undefined) {
   if (!row) {
     return
   }
-  return { digest: row.digest, receipt: parse<PortfolioReceipt>(row.body) }
+  const { originalBook, ...receipt } = parse<PortfolioReceipt & { originalBook?: string }>(row.body)
+  return { digest: row.digest, receipt, originalBook }
 }
 function ledger(
   db: Database,
-  scope: string,
+  project: string,
   workspace: string,
   changed: (receipt: PortfolioReceipt) => void
 ) {
@@ -43,7 +51,7 @@ function ledger(
     .prepare(
       'SELECT body FROM proposals WHERE scope=? AND workspace=? AND expires>? ORDER BY rowid'
     )
-    .all(scope, workspace, Date.now())
+    .all(project, workspace, Date.now())
     .map((row) => parse<Proposal>(row.body))
   const update = db.prepare('INSERT OR REPLACE INTO books VALUES (?,?,?)')
   function saveHead(book: Book) {
@@ -51,30 +59,54 @@ function ledger(
     update.run(scope, book.book, JSON.stringify(head))
     return positions
   }
+  function previous(name: string, revision: number, current?: Book) {
+    const row = db
+      .prepare('SELECT before FROM commits WHERE scope=? AND book=? AND revision=?')
+      .get(scope, name, revision)
+    if (!row) {
+      return
+    }
+    return previousBook(name, parse(row.before), current)
+  }
+  function books(name?: string) {
+    const heads = name
+      ? db.prepare('SELECT head FROM books WHERE scope=? AND book=?').all(scope, name)
+      : db.prepare('SELECT head FROM books WHERE scope=? ORDER BY book').all(scope)
+    const rows = db.prepare('SELECT body FROM positions WHERE scope=? AND book=? ORDER BY ordinal')
+    return heads.map(({ head }) => {
+      const book = parse<Book>(head)
+      book.positions = rows
+        .all(scope, book.book)
+        .map((row) => parse<Book['positions'][number]>(row.body))
+      return book
+    })
+  }
   return {
     cursor,
     pending: proposals.filter((p) => !p.supersededBy),
     superseded: proposals.filter((p) => p.supersededBy),
-    books(name?: string) {
-      const heads = name
-        ? db.prepare('SELECT head FROM books WHERE scope=? AND book=?').all(scope, name)
-        : db.prepare('SELECT head FROM books WHERE scope=? ORDER BY book').all(scope)
-      const rows = db.prepare(
-        'SELECT body FROM positions WHERE scope=? AND book=? ORDER BY ordinal'
-      )
-      return heads.map(({ head }) => {
-        const book = parse<Book>(head)
-        book.positions = rows
-          .all(scope, book.book)
-          .map((row) => parse<Book['positions'][number]>(row.body))
-        return book
+    books,
+    history(name: string, beforeRevision = Number.MAX_SAFE_INTEGER, limit = 50) {
+      const rows = db
+        .prepare(`SELECT revision,request,json_extract(before,'$.change') AS metadata FROM commits
+         WHERE scope=? AND book=? AND revision<? ORDER BY revision DESC LIMIT ?`)
+        .all(scope, name, beforeRevision, limit)
+      return rows.map((row) => {
+        if (row.metadata) {
+          return parse<PortfolioCommit>(row.metadata)
+        }
+        const revision = Number(row.revision)
+        const prior = previous(name, revision)
+        const after = previous(name, revision + 1) ?? books(name)[0]
+        requireThat(prior && after, 'corrupt')
+        return describe(prior, after, 'legacy', String(row.request))
       })
     },
     receipt(id: string) {
       const saved = record(
         db
           .prepare('SELECT digest,body FROM receipts WHERE scope=? AND workspace=? AND request=?')
-          .get(scope, workspace, id)
+          .get(project, workspace, id)
       )
       if (saved?.receipt.status === 'proposed') {
         const proposal = proposals.find((p) => p.id === saved.receipt.proposalId)
@@ -88,7 +120,7 @@ function ledger(
     },
     save(hash: string, receipt: PortfolioReceipt) {
       db.prepare('INSERT INTO receipts VALUES(?,?,?,?,?)').run(
-        scope,
+        project,
         workspace,
         receipt.requestId,
         hash,
@@ -98,15 +130,10 @@ function ledger(
         scope,
         receipt.cursor
       )
-      db.prepare('DELETE FROM proposals WHERE scope=? AND expires<=?').run(scope, Date.now())
+      db.prepare('DELETE FROM proposals WHERE expires<=?').run(Date.now())
       changed(receipt)
     },
-    previous(name: string, revision: number) {
-      const row = db
-        .prepare('SELECT before FROM commits WHERE scope=? AND book=? AND revision=?')
-        .get(scope, name, revision)
-      return row && parse<Book>(row.before)
-    },
+    previous,
     checkpoint(name: string, stream: string, seq: number) {
       return record(
         db
@@ -129,7 +156,7 @@ function ledger(
     },
     stage(draft: Proposal) {
       db.prepare('INSERT INTO proposals VALUES(?,?,?,?,?,?)').run(
-        scope,
+        project,
         workspace,
         draft.id,
         draft.frame.book,
@@ -139,42 +166,68 @@ function ledger(
     },
     discard(id: string) {
       db.prepare('DELETE FROM proposals WHERE scope=? AND workspace=? AND id=?').run(
-        scope,
+        project,
         workspace,
         id
       )
     },
-    commit(book: Book, prior: Book, draft: Proposal, receipt: PortfolioReceipt) {
+    commit(
+      book: Book,
+      prior: Book,
+      action: PortfolioCommit['action'],
+      receipt: PortfolioReceipt,
+      draft?: Proposal
+    ) {
       const name = book.book
-      if (!prior.revision) {
+      if (action === 'create' || !prior.revision) {
         requireThat(
-          Number(db.prepare('SELECT count(*) AS n FROM books WHERE scope=?').get(scope)?.n) < 32,
+          Number(
+            db
+              .prepare(
+                "SELECT count(*) AS n FROM books WHERE scope=? AND json_extract(head,'$.deleted') IS NOT TRUE"
+              )
+              .get(scope)?.n
+          ) < 32,
           'book_limit'
         )
       }
       const positions = saveHead(book)
-      db.prepare('DELETE FROM positions WHERE scope=? AND book=?').run(scope, name)
-      const insert = db.prepare('INSERT INTO positions VALUES(?,?,?,?,?)')
-      positions.forEach((row, i) => insert.run(scope, name, row.positionId, i, JSON.stringify(row)))
+      const frame = draft?.frame
+      const replaceAll = frame?.kind !== 'delta' && positions !== prior.positions
+      if (frame?.kind === 'delta') {
+        const remove = db.prepare('DELETE FROM positions WHERE scope=? AND book=? AND position=?')
+        for (const position of frame.removed) {
+          remove.run(scope, name, position)
+        }
+      } else if (replaceAll) {
+        db.prepare('DELETE FROM positions WHERE scope=? AND book=?').run(scope, name)
+      }
+      const insert = db.prepare('INSERT OR REPLACE INTO positions VALUES(?,?,?,?,?)')
+      positions.forEach((row, i) => {
+        if (replaceAll || row !== prior.positions[i]) {
+          insert.run(scope, name, row.positionId, i, JSON.stringify(row))
+        }
+      })
       db.prepare('INSERT INTO commits VALUES(?,?,?,?,?)').run(
         scope,
         name,
         book.revision,
-        JSON.stringify(prior),
+        JSON.stringify({
+          ...inverse(prior, frame),
+          change: describe(prior, book, action, receipt.requestId)
+        }),
         receipt.requestId
       )
-      db.prepare('DELETE FROM proposals WHERE scope=? AND workspace=? AND id=?').run(
-        scope,
-        workspace,
-        draft.id
-      )
+      if (receipt.proposalId) {
+        db.prepare('DELETE FROM proposals WHERE scope=? AND workspace=? AND id=?').run(
+          project,
+          workspace,
+          receipt.proposalId
+        )
+      }
       db.prepare(`UPDATE proposals SET body=json_set(body,'$.supersededBy',?,'$.reason','book_advanced')
-         WHERE scope=? AND book=? AND json_extract(body,'$.supersededBy') IS NULL`).run(
-        book.revision,
-        scope,
-        name
-      )
-      if (!draft.undo) {
+         WHERE book=? AND json_extract(body,'$.supersededBy') IS NULL`).run(book.revision, name)
+      if (draft && !draft.undo) {
         db.prepare('INSERT INTO streams VALUES(?,?,?,?,?,?)').run(
           scope,
           name,
@@ -193,13 +246,13 @@ export function runBooks(
   { scope, policy, request }: BooksOperation,
   check: () => void
 ): BooksResult {
-  db.exec(request.action === 'list' ? 'BEGIN' : 'BEGIN IMMEDIATE')
+  db.exec(['list', 'summary', 'history'].includes(request.action) ? 'BEGIN' : 'BEGIN IMMEDIATE')
   try {
     let change: PortfolioReceipt | undefined
     const state = ledger(db, scope, policy.workspace ?? scope, (receipt) => {
       change = receipt
     })
-    const result = transact(state, request, policy)
+    const result = transact(state, request)
     check()
     db.exec('COMMIT')
     return { result, change }

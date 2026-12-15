@@ -150,20 +150,25 @@ export async function execute(turn: AuthorTurn): Promise<AuthorResult> {
   }
   if (value.structured) {
     requireThat(purpose === 'editor' && !edit && !approvalInput && scope.view === 'world', 'denied')
-    const { input, review } = value.structured
+    const { input, review, requestId } = value.structured
     const operation = { kind: 'structured' as const, generation, input }
     const preview = importPreview.parse(journal(operation))
     if (review !== undefined) {
       requireThat(review === preview.review && preview.batch.figures.length > 0, 'stale')
-      const changes = reviewedChanges(input, preview, author, destination, history)
+      const changes = reviewedChanges(input, preview, author, destination, history, requestId)
       verify()
-      requireThat(
-        journal({ ...operation, approval: { review, changes } }) === generation + 1,
-        'conflict'
-      )
-    } else {
-      retain()
+      if (!changes.every(({ edit }) => history.receipts.has(edit.requestId))) {
+        requireThat(
+          journal({ ...operation, approval: { review, changes } }) === generation + 1,
+          'conflict'
+        )
+      }
+      return {
+        revisions: [],
+        preview: { ...preview, revisionIds: changes.map(({ object }) => object.revision) }
+      }
     }
+    retain()
     return { revisions: [], preview }
   }
   let receipt: AuthorResult['receipt']
@@ -176,6 +181,10 @@ export async function execute(turn: AuthorTurn): Promise<AuthorResult> {
       )
     } else {
       history.check(edit)
+      if (edit.op === 'save' && edit.previousRevisionId) {
+        // Text edits cannot carry a structured observation's measurement and source provenance.
+        requireThat(!history.records.get(edit.previousRevisionId)?.importDigest, 'denied')
+      }
       const trace = approvalInput?.trace
       if (approvalInput) {
         requireThat(
@@ -212,6 +221,7 @@ export async function execute(turn: AuthorTurn): Promise<AuthorResult> {
       const next = completedImport.parse(
         journal({
           kind: 'commit',
+          restricted: value.restricted === true,
           generation,
           stamp,
           change,

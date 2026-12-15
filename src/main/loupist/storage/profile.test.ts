@@ -21,7 +21,6 @@ import { profileStorage, retireStorage } from './client'
 import { getActiveRpcCaller, runWithActiveRpcCaller } from '../../runtime/rpc/callers/active-call'
 import { ChartStore } from '../chart-store'
 import { portfolio } from '../portfolio/books'
-import { pinScript, supervise, verifyScript } from '../portfolio/feed'
 import {
   KnowledgeParams,
   PortfolioParams,
@@ -495,27 +494,26 @@ const first = {
   complete: true,
   holdings: [row('a'), row('b')]
 }
-it('requires review for an entire untrusted batch and fences retries, feed writes and restart', async () => {
+it('shares stream commits across projects and preserves deltas, retry fences and undo after restart', async () => {
   const directory = await mkdtemp(join(root, 'books-'))
   try {
-    const storage = open(directory)
-    const run = (action: string, fields: object = {}, review = false) =>
+    const run = (action: string, fields: object = {}, project = scope) =>
       portfolio(
-        storage,
-        scope,
+        open(directory),
+        project,
         PortfolioParams.parse({ selector, requestId: randomUUID(), action, ...fields }),
-        { ...auth, review },
+        auth,
         notify
       )
-    const proposed = await run('propose', { frame: first })
-    if (!('proposalId' in proposed)) {
-      throw new Error('missing proposal')
-    }
-    const apply = { proposalId: proposed.proposalId, expectedRevision: 0 }
-    expect(await run('apply', apply)).toMatchObject({ status: 'approval_required' })
-    expect(await run('list')).toMatchObject({ books: [] })
-    expect(await run('apply', apply, true)).toMatchObject({ status: 'committed', revision: 1 })
-    const frame = {
+    expect(
+      await run('stream', {
+        frame: { ...first, holdings: [...first.holdings, row('c'), row('d')] }
+      })
+    ).toMatchObject({
+      status: 'committed',
+      revision: 1
+    })
+    const delta = {
       schema: 'portfolio.v1',
       book: 'demo',
       stream: 'prices',
@@ -523,63 +521,39 @@ it('requires review for an entire untrusted batch and fences retries, feed write
       baseRevision: 1,
       seq: 2,
       observedUs: 43,
-      upserts: [row('a', '3.50')],
-      removed: ['missing']
+      upserts: [row('d', '3.50'), row('e')],
+      removed: ['b']
     }
-    await expect(run('ingest', { frame })).rejects.toThrow('unknown_position')
-    const delta = portfolioFrame.parse({ ...frame, removed: [] })
-    const draft = await run('ingest', { frame: delta })
-    if (!('proposalId' in draft)) {
-      throw new Error('missing proposal')
-    }
-    expect(await run('discard', { proposalId: draft.proposalId })).toMatchObject({
-      status: 'discarded'
-    })
-    expect(
-      PortfolioParams.safeParse({
-        selector,
-        action: 'stream',
-        frame: delta,
-        requestId: 'x',
-        reviewed: true
-      }).success
-    ).toBe(false)
-    const input = { selector, action: 'stream' as const, requestId: 'next', frame: delta }
-    const script = join(directory, 'sync.mjs')
-    await writeFile(script, `console.log(JSON.stringify(${JSON.stringify(delta)}))`)
-    const pin = await pinScript(script, directory)
-    let delivered = false
-    await supervise(pin, auth.signal, async (value) => {
-      const receipt = await portfolio(
-        storage,
-        scope,
-        { ...input, frame: value },
-        { ...auth, feed: { stream: 'prices', book: 'demo' } },
-        notify
-      )
-      expect(receipt).toMatchObject({ status: 'committed', revision: 2 })
-      delivered = true
-      return false
-    })
-    expect(delivered).toBe(true)
-    await writeFile(script, 'console.log(1)')
-    await expect(verifyScript(pin)).rejects.toThrow('script_changed')
+    await expect(run('ingest', { frame: { ...delta, removed: ['missing'] } })).rejects.toThrow(
+      'unknown_position'
+    )
+    const input = { requestId: 'next', frame: delta }
+    expect(await run('stream', input)).toMatchObject({ status: 'committed', revision: 2 })
     await retireStorage(directory)
-    const restarted = open(directory)
-    expect(await portfolio(restarted, scope, input, auth, notify)).toMatchObject({
-      status: 'committed',
-      revision: 2
-    })
-    const list = { selector, requestId: 'next', action: 'list' as const }
-    expect(await portfolio(restarted, scope, list, auth, notify)).toMatchObject({
-      books: [{ revision: 2, positions: [row('a', '3.50'), row('b')] }],
+    expect(await run('stream', input)).toMatchObject({ status: 'committed', revision: 2 })
+    await expect(run('stream', { frame: { ...delta, removed: [] } }, 'other')).rejects.toThrow(
+      'sequence_conflict'
+    )
+    expect(await run('list', {}, 'other')).toMatchObject({
+      books: [{ revision: 2, positions: [row('a'), row('c'), row('d', '3.50'), row('e')] }],
       pending: []
     })
-    expect(await portfolio(restarted, 'other', list, auth, notify)).toMatchObject({ books: [] })
+    expect(await run('history', { book: 'demo' })).toMatchObject({
+      history: [
+        { action: 'delta', upserts: 2, removed: 1 },
+        { action: 'snapshot', upserts: 4 }
+      ]
+    })
+    await expect(run('undo', { book: 'demo', expectedRevision: 1 })).rejects.toThrow('stale')
+    await run('undo', { book: 'demo', expectedRevision: 2 }, 'other')
+    expect(await run('list')).toMatchObject({
+      books: [{ revision: 3, positions: [row('a'), row('b'), row('c'), row('d')], stale: true }]
+    })
   } finally {
     await retireStorage(directory)
   }
 })
+
 it('isolates pending approvals and commits exactly one concurrent review per book head', async () => {
   const directory = await mkdtemp(join(root, 'review-'))
   try {
@@ -589,7 +563,7 @@ it('isolates pending approvals and commits exactly one concurrent review per boo
         storage,
         scope,
         PortfolioParams.parse({ selector, requestId: randomUUID(), ...fields }),
-        { ...auth, workspace, review: true },
+        { ...auth, workspace },
         notify
       )
     const proposal = await run('one', { action: 'propose', frame: first })
@@ -619,12 +593,9 @@ it('isolates pending approvals and commits exactly one concurrent review per boo
     })
     expect(await run('two', sibling)).toMatchObject({ proposalStatus: 'superseded' })
     const undo = await run('one', { action: 'undo', book: 'demo', expectedRevision: 1 })
-    if (!('proposalId' in undo)) {
-      throw new Error('missing undo')
-    }
-    await run('one', { ...apply, proposalId: undo.proposalId, expectedRevision: 1 })
+    expect(undo).toMatchObject({ status: 'committed', revision: 2 })
     expect(await run('one', { action: 'list' })).toMatchObject({
-      cursor: 5,
+      cursor: 4,
       books: [{ revision: 2, positions: [], stale: true, observedUs: 0 }]
     })
     expect(

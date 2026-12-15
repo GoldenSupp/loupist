@@ -56,11 +56,11 @@ export function ChatKnowledgeSettingsControl({
   const hint = state.hasSources
     ? t(
         'investment.knowledgeHub.chatKnowledgeHint',
-        'Allow workspace chats to read World, Lens, and connected notes by default.'
+        'Chats can read and update World and Lens by default. Connected notes are read-only.'
       )
     : t(
         'investment.knowledgeHub.chatKnowledgeEmptyHint',
-        'Applies automatically once World records or local folders are added.'
+        'Chats can save findings directly to World and Lens. You can turn this off in each chat.'
       )
 
   const handleCheckedChange = (checked: boolean) => {

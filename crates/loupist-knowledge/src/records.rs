@@ -24,7 +24,12 @@ pub(crate) fn text(value: &str) -> Result<()> {
 }
 
 pub(crate) fn currency(code: &str) -> Result<()> {
-    if code.len() != 3 || !code.bytes().all(|b| b.is_ascii_uppercase()) {
+    if !(3..=16).contains(&code.len())
+        || !code.as_bytes()[0].is_ascii_uppercase()
+        || !code
+            .bytes()
+            .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+    {
         return Err(Error::Invalid);
     }
     Ok(())

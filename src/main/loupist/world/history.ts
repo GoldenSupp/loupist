@@ -25,14 +25,7 @@ export const captured = lazyZodSchema(() =>
 type Head = z.infer<typeof header>
 type Save = Extract<WorldEdit, { op: 'save' }>
 export type Reservation = { requestId: string; fingerprint: string }
-export type Change = {
-  provenance?: typeof decimalOrigin
-  recordedAt: string
-  author: string
-  edit: WorldEdit
-  pin?: PassagePin
-  trace?: Trace
-}
+export type Change = z.infer<typeof format>['changes'][number]
 
 const format = lazyZodSchema(() => {
   const hash = z.string().regex(/^[a-f0-9]{64}$/)
@@ -54,6 +47,7 @@ const format = lazyZodSchema(() => {
               unitBasis: z.literal(decimalOrigin.unitBasis)
             })
             .optional(),
+          importDigest: hash.optional(),
           trace: proposalTrace.optional()
         })
       )
@@ -141,6 +135,7 @@ export type RecordHead = {
   root: string
   revision: WorldRevision
   pin: PassagePin
+  importDigest?: string
   provenance?: typeof decimalOrigin
 }
 export type Visible = { seq: number; row?: RecordHead }
@@ -154,7 +149,10 @@ export function replay(
   const records = new Map<string, RecordHead>()
   const latest = new Map<string, RecordHead>()
   const visible = new Map<string, Visible>()
-  const receipts = new Map<string, { edit: WorldEdit; revisionId: string; proposalId?: string }>()
+  const receipts = new Map<
+    string,
+    { edit: WorldEdit; revisionId: string; proposalId?: string; importDigest?: string }
+  >()
   const proposals = new Set<string>()
   const runs = new Set<string>()
   let generation = 0
@@ -189,7 +187,7 @@ export function replay(
   }
 
   function apply(change: Change, seq: number) {
-    const { edit, pin, recordedAt, trace } = change
+    const { edit, pin, recordedAt, trace, importDigest } = change
     const root = check(edit, true)
     requireThat(!change.provenance || (edit.op === 'save' && edit.lens), 'invalid')
     requireThat(change.author === author, 'denied')
@@ -235,10 +233,11 @@ export function replay(
       ...(trace ? { proposal: describeProposal(trace, edit) } : {}),
       ...(previousRevisionId ? { previousRevisionId } : {})
     }
-    const row = { root, revision, pin, provenance: change.provenance }
+    const row = { root, revision, pin, importDigest, provenance: change.provenance }
     records.set(revisionId, row)
     latest.set(root, row)
-    receipts.set(edit.requestId, { edit, revisionId, proposalId: trace?.proposalId })
+    const proposalId = trace?.proposalId
+    receipts.set(edit.requestId, { edit, revisionId, proposalId, importDigest })
     if (available) {
       if (included) {
         included.revision.available = false

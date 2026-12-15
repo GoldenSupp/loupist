@@ -1,13 +1,11 @@
 import { isDeepStrictEqual as same } from 'node:util'
-import type { BrowserWindow } from 'electron'
-import type { WorldRevision } from '../../../shared/world-editor'
+import type { WorldEdit } from '../../../shared/world-editor'
 import { key, requireThat } from '../contract'
 import type { WorldContext } from '../desktop-knowledge-graph'
 import { runDesktopKnowledge } from '../lifetime'
 import { freeze } from '../graph/publication'
 import type { KnowledgeSession, Scope } from '../knowledge-operations'
 import type { AuthorCommand, AuthorResult } from './operation'
-import { confirmWorld } from './consent'
 import type { Review, Trace } from './proposal'
 
 const visibility = { world: new AbortController(), lens: new AbortController() }
@@ -72,7 +70,37 @@ export async function authorized(context: WorldContext, input: AuthorCommand, si
     }
   }
   const bound = client.bind(() => (current() ? session : undefined), signal)
-  const answer = await bound.author(value)
+  let answer: AuthorResult
+  try {
+    answer = await bound.author(value)
+  } catch (error) {
+    if (
+      !(error instanceof Error) ||
+      error.message !== 'setup-required' ||
+      scope.kind !== 'project' ||
+      value.purpose === 'processing' ||
+      value.initialize ||
+      value.transition
+    ) {
+      throw error
+    }
+    requireThat(current(), 'denied')
+    const world = { ...scope, view: 'world' as const }
+    try {
+      await authorized(
+        { ...context, scope: world },
+        { scope: world, purpose: 'editor', initialize: true },
+        signal
+      )
+    } catch (setup) {
+      // A concurrent first use can win creation. Never auto-restore prior permissions.
+      if (!(setup instanceof Error) || setup.message !== 'conflict') {
+        throw setup
+      }
+    }
+    requireThat(current(), 'denied')
+    answer = await bound.author(value)
+  }
   requireThat(current(), 'denied')
   if (
     writing &&
@@ -180,58 +208,41 @@ export async function inspectWorld(context: WorldContext) {
 
 export function editWorld(
   context: WorldContext,
-  window: BrowserWindow,
-  revisionsBefore: WorldRevision[],
-  edit?: AuthorCommand['edit'],
+  edit: WorldEdit,
+  restricted: boolean,
   review?: Review,
-  recheck?: (context: WorldContext, trace: Trace) => Promise<void>,
-  restricted = false
+  recheck?: (context: WorldContext, trace: Trace) => Promise<void>
 ) {
   return runDesktopKnowledge(async () => {
     context.check()
-    const retry = review && !review.trace
     if (review?.trace) {
       requireThat(recheck, 'denied')
       await recheck(context, review.trace)
     }
-    if (
-      edit &&
-      !retry &&
-      !(await confirmWorld(window, context, edit, revisionsBefore, review?.trace))
-    ) {
-      return undefined
-    }
-    context.check()
-    if (review?.trace) {
-      requireThat(recheck, 'denied')
-      await recheck(context, review.trace)
-    }
-    const affectsView = edit && !retry && (edit.op === 'remove' || edit.available)
+    const affectsView = edit.op === 'remove' || edit.available
     if (affectsView) {
       withdraw(context.scope.view)
     }
     try {
       const signal = AbortSignal.any([context.signal, configuration.signal])
-      const { revisions, receipt, reviewHead } = await authorized(
+      const { receipt } = await authorized(
         context,
         {
           scope: context.scope,
           purpose: 'editor',
-          ...(edit ? { edit, restricted } : {}),
+          edit,
+          restricted,
           ...(review ? { review } : {})
         },
         signal
       )
       requireThat(
-        !edit ||
-          (receipt?.requestId === edit.requestId &&
-            (edit.op === 'save' || receipt.revisionId === edit.revisionId)),
+        receipt?.requestId === edit.requestId &&
+          (edit.op === 'save' || receipt.revisionId === edit.revisionId),
         'unavailable'
       )
-      requireThat(reviewHead, 'unavailable')
-      return { revisions, receipt, reviewHead }
+      return receipt
     } finally {
-      // A concurrent read may have started after consent and before storage settled.
       if (affectsView) {
         withdraw(context.scope.view)
       }

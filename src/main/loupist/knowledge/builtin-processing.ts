@@ -96,9 +96,8 @@ export function resolveProcessingChoice(
 }
 
 export async function worldStorageState(
-  reader?: ReturnType<typeof desktopReader>
+  reader: ReturnType<typeof desktopReader>
 ): Promise<WorldStorageState> {
-  requireThat(reader, 'approval_required')
   try {
     return await reader('world', async (context) => {
       const { page } = await authorized(

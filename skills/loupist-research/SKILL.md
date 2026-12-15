@@ -1,6 +1,6 @@
 ---
 name: loupist-research
-description: Inspect World and Lens records, review research drafts and connect workspace knowledge sources.
+description: Read and record verified World and Lens findings and connect read-only workspace sources.
 ---
 
 Run loupist from the session PATH.

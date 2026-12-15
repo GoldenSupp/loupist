@@ -281,19 +281,13 @@ it.skipIf(!binary)(
             () => true
           )
         const base = { selector: 'id:fixture', requestId: randomUUID() }
-        const before = generation
+        await expect(
+          submit({ ...base, action: 'ingest', input: raw, source: 'mcp:fake' }, false)
+        ).rejects.toThrow('desktop_required')
         expect(await submit({ ...base, action: 'ingest', input: raw }, false)).toMatchObject({
-          status: 'approval_required'
+          status: 'committed',
+          saved: rows.length
         })
-        const ref = queue.list()[0].id
-        const preview = importPreview.parse(
-          await submit({ ...base, action: 'previewImport', ref }, true)
-        )
-        expect(preview.batch.figures).toHaveLength(rows.length)
-        const approve = { ...base, action: 'approveImport' as const, ref, review: preview.review }
-        await expect(submit(approve, false)).rejects.toThrow('desktop_required')
-        expect(generation).toBe(before)
-        expect(await submit(approve, true)).toMatchObject({ status: 'committed' })
       }
       await csv(
         '005930,2024,매출액,USD,USD,GAAP,group,ko,12.50',
@@ -374,7 +368,7 @@ it.skipIf(!binary)(
 const selector = 'id:folder:synthetic'
 const auth = { signal: new AbortController().signal }
 const notify = () => {}
-it('reviews and commits price CSV and JSON with no World store', async () => {
+it('commits price CSV and JSON once across retries with no World store', async () => {
   const directory = await mkdtemp(join(root, 'prices-'))
   const storage = open(directory)
   const published: string[] = []
@@ -408,34 +402,14 @@ it('reviews and commits price CSV and JSON with no World store', async () => {
         expect(await run('ingest', { input, requestId })).toEqual(ticket)
       }
       await expect(run('ingest', { input: 'other', requestId })).rejects.toThrow('request_conflict')
-      expect(published.length).toBe(input.startsWith('[') ? 1 : 0)
-      if (!ticket || typeof ticket !== 'object' || !('proposalId' in ticket)) {
-        throw new Error('no ticket')
-      }
-      const ref = ticket.proposalId
-      const preview = await run('previewImport', { ref })
-      expect(preview).toMatchObject({
-        batch: {
-          chart: { symbol: 'ABC', tf: '1D', bars: [{ timestamp: 1735689600000, close: 42 }] }
-        }
-      })
-      if (!preview || typeof preview !== 'object' || !('review' in preview)) {
-        throw new Error('no preview')
-      }
-      await expect(run('approveImport', { ref, review: preview.review })).resolves.toEqual({
-        status: 'committed'
-      })
+      expect(published.length).toBe(input.startsWith('[') ? 2 : 1)
+      expect(ticket).toMatchObject({ status: 'committed', chartId: published.at(-1) })
       const saved = await storage.chart(
         scope,
-        { selector, objectId: `ABC · ${ref}`, command: { action: 'open' } },
+        { selector, objectId: published.at(-1)!, command: { action: 'open' } },
         'user',
         live
       )
-      expect(published.at(-1)).toBe(`ABC · ${ref}`)
-      expect(await run('ingest', { input, requestId })).toMatchObject({
-        status: 'committed',
-        proposalId: ref
-      })
       expect(saved.state?.bars).toMatchObject([{ timestamp: 1735689600000, close: 42 }])
     }
   } finally {

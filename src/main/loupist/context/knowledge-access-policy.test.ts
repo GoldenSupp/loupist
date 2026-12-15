@@ -45,11 +45,7 @@ import { connect } from '../storage/database'
 import type { StorageClient } from '../storage/client'
 import { type Access, workspaceAccess } from '../workspace-access'
 import { createChatKnowledgeStore } from './chat-knowledge-settings'
-import {
-  CHAT_KNOWLEDGE_DISABLED_ERROR,
-  decideKnowledgeRpcAccess,
-  isReadOnlyKnowledgeRequest
-} from './knowledge-access-policy'
+import { CHAT_KNOWLEDGE_DISABLED_ERROR } from './knowledge-access-policy'
 
 const tempDirs: string[] = []
 afterEach(async () => {
@@ -156,111 +152,6 @@ describe('2-tier chat Knowledge persistence and RPC enforcement', () => {
       })
     } finally {
       db2.close()
-    }
-  })
-
-  it('blocks all Knowledge reads & writes when session Knowledge is OFF, even with workspace CLI grant', () => {
-    for (const request of [...READ_REQUESTS, ...WRITE_REQUESTS]) {
-      expect(
-        decideKnowledgeRpcAccess({
-          isDesktop: false,
-          hasWorkspaceGrant: true,
-          sessionId: 'sess-off',
-          sessionAuthenticated: true,
-          sessionKnowledgeEnabled: false,
-          request
-        })
-      ).toEqual({ allowed: false, error: CHAT_KNOWLEDGE_DISABLED_ERROR })
-    }
-  })
-
-  it('allows read-only Knowledge queries for authenticated live chat sessions without workspace CLI grant while gating writes, spoofed IDs & external callers', () => {
-    for (const request of READ_REQUESTS) {
-      expect(isReadOnlyKnowledgeRequest(request)).toBe(true)
-      expect(
-        decideKnowledgeRpcAccess({
-          isDesktop: false,
-          hasWorkspaceGrant: false,
-          sessionId: 'sess-on',
-          sessionAuthenticated: true,
-          sessionKnowledgeEnabled: true,
-          request
-        })
-      ).toEqual({ allowed: true, mode: 'session-read-only' })
-
-      // Unauthenticated/sleeping/spoofed session without valid launch credential is rejected before grants.
-      for (const hasGrant of [false, true]) {
-        expect(
-          decideKnowledgeRpcAccess({
-            isDesktop: false,
-            hasWorkspaceGrant: hasGrant,
-            sessionId: 'sess-sleeping',
-            sessionAuthenticated: false,
-            sessionKnowledgeEnabled: true,
-            request
-          })
-        ).toEqual({ allowed: false, error: 'denied' })
-      }
-
-      // External non-session CLI strictly requires workspace grant.
-      expect(
-        decideKnowledgeRpcAccess({
-          isDesktop: false,
-          hasWorkspaceGrant: false,
-          sessionId: undefined,
-          sessionAuthenticated: false,
-          sessionKnowledgeEnabled: true,
-          request
-        })
-      ).toEqual({ allowed: false, error: 'approval_required' })
-
-      expect(
-        decideKnowledgeRpcAccess({
-          isDesktop: false,
-          hasWorkspaceGrant: true,
-          sessionId: undefined,
-          sessionAuthenticated: false,
-          sessionKnowledgeEnabled: true,
-          request
-        })
-      ).toEqual({ allowed: true, mode: 'granted' })
-    }
-
-    // Mutations remain strictly gated behind workspace grant / approval even when Knowledge is ON.
-    for (const request of WRITE_REQUESTS) {
-      expect(isReadOnlyKnowledgeRequest(request)).toBe(false)
-      expect(
-        decideKnowledgeRpcAccess({
-          isDesktop: false,
-          hasWorkspaceGrant: false,
-          sessionId: 'sess-on',
-          sessionAuthenticated: true,
-          sessionKnowledgeEnabled: true,
-          request
-        })
-      ).toEqual({ allowed: false, error: 'approval_required' })
-
-      expect(
-        decideKnowledgeRpcAccess({
-          isDesktop: false,
-          hasWorkspaceGrant: true,
-          sessionId: 'sess-on',
-          sessionAuthenticated: true,
-          sessionKnowledgeEnabled: true,
-          request
-        })
-      ).toEqual({ allowed: true, mode: 'granted' })
-
-      expect(
-        decideKnowledgeRpcAccess({
-          isDesktop: true,
-          hasWorkspaceGrant: false,
-          sessionId: undefined,
-          sessionAuthenticated: false,
-          sessionKnowledgeEnabled: false,
-          request
-        })
-      ).toEqual({ allowed: true, mode: 'desktop' })
     }
   })
 
@@ -423,32 +314,6 @@ describe('2-tier chat Knowledge persistence and RPC enforcement', () => {
       expect(resolvedAuth.request.orchestrationCompatibilityEvidence).toEqual({
         agentSessionId: SESSION_ON
       })
-      const authSessionId =
-        resolvedAuth.caller?.kind !== 'peer' ? resolvedAuth.caller?.sessionId : undefined
-      const hasVerifiedLaunch =
-        resolvedAuth.caller?.kind !== 'peer' && Boolean(resolvedAuth.caller?.verifiedLaunch)
-      expect(
-        decideKnowledgeRpcAccess({
-          isDesktop: false,
-          hasWorkspaceGrant: false,
-          sessionId: authSessionId,
-          sessionAuthenticated: hasVerifiedLaunch,
-          sessionKnowledgeEnabled: true,
-          request: READ_REQUESTS[0]!
-        })
-      ).toEqual({ allowed: true, mode: 'session-read-only' })
-      expect(
-        decideKnowledgeRpcAccess({
-          isDesktop: false,
-          hasWorkspaceGrant: true,
-          sessionId: authSessionId,
-          sessionAuthenticated: hasVerifiedLaunch,
-          sessionKnowledgeEnabled: false,
-          request: READ_REQUESTS[0]!
-        })
-      ).toEqual({ allowed: false, error: CHAT_KNOWLEDGE_DISABLED_ERROR })
-
-      // Incomplete or mismatched chat credentials reject BEFORE any workspace grant can apply.
       for (const fakeEnv of [
         { ORCA_AGENT_SESSION_ID: SESSION_ON, ORCA_STRUCTURED_SESSION: '1' },
         {
@@ -482,7 +347,7 @@ describe('2-tier chat Knowledge persistence and RPC enforcement', () => {
         ).rejects.toThrow(/launch credential could not be verified/i)
       }
 
-      // Orphan launch credential, spawn token, or structured marker missing session ID rejects before grants.
+      // Orphan launch credential, spawn token, or structured marker missing session ID fails closed.
       for (const missingIdEnv of [
         { ORCA_STRUCTURED_SESSION: '1' },
         { ORCA_AGENT_SESSION_SPAWN_TOKEN: SPAWN_OFF },
@@ -550,6 +415,8 @@ describe('2-tier chat Knowledge persistence and RPC enforcement', () => {
       const rooms = new Map<string, ChatKnowledgeRoom>()
       const createdAccesses: Access[] = []
       const roomLifetime = new AbortController()
+      const entered = Promise.withResolvers<void>()
+      const resume = Promise.withResolvers<void>()
       const chatKnowledge = bindChatKnowledge({
         state: fakeState,
         // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test passes minimal SQLite storage adapter implementing read/write.
@@ -562,14 +429,19 @@ describe('2-tier chat Knowledge persistence and RPC enforcement', () => {
           createdAccesses.push(roomAccess)
           return {
             current: roomAccess.current,
-            hasGrant: () => false,
             close: () => {},
-            dispatch: async (_req, callerAccess, _ctx, sessionReadOnly) => ({
-              sources: ['ok-source'],
-              sessionReadOnly,
-              callerSession: callerAccess.session,
-              roomSession: roomAccess.session
-            })
+            dispatch: async (request, callerAccess, ctx) => {
+              if (request.requestId === 'in-flight') {
+                entered.resolve()
+                await resume.promise
+                ctx?.signal?.throwIfAborted()
+              }
+              return {
+                sources: ['ok-source'],
+                callerSession: callerAccess.session,
+                roomSession: roomAccess.session
+              }
+            }
           }
         }
       })
@@ -582,10 +454,16 @@ describe('2-tier chat Knowledge persistence and RPC enforcement', () => {
         )
         expect(firstRead).toEqual({
           sources: ['ok-source'],
-          sessionReadOnly: true,
           callerSession: SESSION_ON,
           roomSession: undefined
         })
+        await expect(
+          runWithActiveRpcCaller(
+            { kind: 'local-cli' },
+            () => chatKnowledge.dispatchRpc(WRITE_REQUESTS[0]!, fakeCtx),
+            SESSION_ON
+          )
+        ).resolves.toMatchObject({ callerSession: SESSION_ON })
         expect(rooms.size).toBe(1)
         expect(createdAccesses[0]?.session).toBeUndefined()
 
@@ -634,14 +512,39 @@ describe('2-tier chat Knowledge persistence and RPC enforcement', () => {
         }
         // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test passes resolved OFF session caller to dispatchRpc.
         const offCtx = rawOffCtx as unknown as NonNullable<Parameters<typeof workspaceAccess>[3]>
-        await expect(
-          runWithActiveRpcCaller(
-            { kind: 'local-cli' },
-            () => chatKnowledge.dispatchRpc(READ_REQUESTS[0]!, offCtx),
-            SESSION_OFF
-          )
-        ).rejects.toThrow(CHAT_KNOWLEDGE_DISABLED_ERROR)
+        for (const request of [...READ_REQUESTS, ...WRITE_REQUESTS]) {
+          await expect(
+            runWithActiveRpcCaller(
+              { kind: 'local-cli' },
+              () => chatKnowledge.dispatchRpc(request, offCtx),
+              SESSION_OFF
+            )
+          ).rejects.toThrow(CHAT_KNOWLEDGE_DISABLED_ERROR)
+        }
         expect(rooms.size).toBe(0)
+        await expect(
+          chatKnowledge.dispatchRpc(WRITE_REQUESTS[0]!, unauthedCtx)
+        ).resolves.toMatchObject({ callerSession: undefined })
+        const pending = runWithActiveRpcCaller(
+          { kind: 'local-cli' },
+          () =>
+            chatKnowledge.dispatchRpc({ ...WRITE_REQUESTS[0]!, requestId: 'in-flight' }, fakeCtx),
+          SESSION_ON
+        )
+        await entered.promise
+        for (const enabled of [false, true]) {
+          await toggleHandler!(
+            {},
+            {
+              selector: 'id:ws-1',
+              action: 'setSessionOverride',
+              sessionId: SESSION_ON,
+              enabled
+            }
+          )
+        }
+        resume.resolve()
+        await expect(pending).rejects.toThrow(/abort/i)
       } finally {
         chatKnowledge.dispose()
         roomLifetime.abort()

@@ -31,6 +31,7 @@ export type JournalOperation =
   | { kind: 'import'; source: string; digest: string }
   | {
       kind: 'commit'
+      restricted: boolean
       generation: number
       stamp: string
       change: Omit<Change, 'pin'>
@@ -58,7 +59,7 @@ export type AuthorCommand = { scope: GraphDestination } & (
       initialize?: true
       transition?: 'inspect' | { review: string }
       retrieval?: { request: WorldQuery; desktop: boolean }
-      structured?: { input: StructuredInput; review?: string }
+      structured?: { input: StructuredInput; review?: string; requestId?: string }
       edit?: WorldEdit
       review?: Review
       restricted?: boolean
@@ -68,7 +69,7 @@ export type AuthorCommand = { scope: GraphDestination } & (
 export type AuthorResult = {
   transition?: Header & { review: string; seq: number }
   page?: WorldPage
-  preview?: ImportPreview
+  preview?: ImportPreview & { revisionIds?: string[] }
   origins?: Record<string, string[]>
   processing?: ProcessingSnapshot
   reviewHead?: string

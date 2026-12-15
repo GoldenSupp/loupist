@@ -42,6 +42,7 @@ export function proposalDiff(proposal: Proposal, prior?: Book) {
       'isCash',
       'quantity',
       'valuation',
+      'quote',
       'costBasis',
       'unrealizedPnl'
     ] as const) {

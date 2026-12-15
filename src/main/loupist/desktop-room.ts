@@ -12,17 +12,17 @@ import {
   type KnowledgeRequest,
   type PortfolioRequest
 } from '../../shared/rpc-contract/loupist-params'
-import type { Access as GrantStatus, Domain } from '../../shared/loupist/bridge'
+import type { Access as WorkspaceStatus, Domain } from '../../shared/loupist/bridge'
 import {
   confirmTransition,
-  confirmSharing,
   focused,
   needsFocus,
   notify,
   sourceActions,
   type ControlInput
 } from './desktop-controls'
-import { desktopFeed } from './desktop-feed'
+import type { LiveQuotes } from './live-quotes'
+import type { PortfolioReceipt } from '../../shared/loupist/portfolio'
 import { desktopLens } from './desktop-lens'
 import { builtin } from './knowledge/builtin'
 import { knowledgeHub } from './knowledge/hub'
@@ -35,16 +35,15 @@ export function createWorkspaceRoom(
   deps: {
     storage: StorageClient
     signal: AbortSignal
-    rooms: () => Iterable<{ workspace: string; project: string }>
+    rooms: () => Iterable<{ workspace: string; current: () => boolean }>
+    quotes: LiveQuotes
     onKnowledgeChanged: (workspace: string) => void
     isChatKnowledgeEnabled: (workspace: string, sessionId: string) => boolean | undefined
   }
 ) {
   const { scope, workspace, project } = access
   const { storage, signal } = deps
-  const grants = new Map<Domain, AbortController>()
   const editor = desktopReader(access, signal)
-  let reader: ReturnType<typeof desktopReader> | undefined
   let setup: string | undefined
   const changed = (domain: Domain, revoked = false) => {
     if (domain === 'knowledge') {
@@ -64,9 +63,10 @@ export function createWorkspaceRoom(
   )
   const active = () => access.current() && !signal.aborted
   const research = builtin(storage, scope, active, signal, publish)
-  const bookChange = (receipt: { cursor: number; requestId: string }) => {
+  const bookChange = (receipt: PortfolioReceipt, request: PortfolioRequest) => {
+    deps.quotes.portfolio(request, receipt)
     for (const target of deps.rooms()) {
-      if (target.project === project) {
+      if (target.current()) {
         notify({
           domain: 'portfolio',
           workspace: target.workspace,
@@ -76,29 +76,17 @@ export function createWorkspaceRoom(
       }
     }
   }
-  const sync = desktopFeed(access, signal, storage, bookChange, changed, focused)
-
-  function revoke(domain: Domain) {
-    grants.get(domain)?.abort()
-    grants.delete(domain)
-    if (domain === 'knowledge') {
-      desk.revoke()
-      hub.clear()
-      reader = undefined
-    }
-    changed(domain, true)
-  }
 
   async function knowledge(
     req: KnowledgeRequest,
     live: () => boolean,
     lifetime: AbortSignal,
-    desktop: boolean,
-    sessionReader?: ReturnType<typeof desktopReader>
+    desktop: boolean
   ) {
+    const guarded = desktopReader({ ...access, current: live }, lifetime)
     return hub.run(req, live, lifetime, {
-      world: () => worldStorageState(desktop ? editor : (reader ?? sessionReader)),
-      ...sourceActions(editor, desktop, live),
+      world: () => worldStorageState(guarded),
+      ...sourceActions(guarded, desktop, live),
       list: async () => (await sessionMcpServerList()).servers,
       setup: async () => {
         requireThat(req.action === 'connect', 'invalid_request')
@@ -107,9 +95,6 @@ export function createWorkspaceRoom(
         return { status: 'approval_required', preset: setup }
       },
       builtin: async (request) => {
-        const owner = desktop ? editor : (reader ?? sessionReader)
-        requireThat(owner, 'approval_required')
-        const guarded = desktopReader({ ...access, current: live }, lifetime)
         return builtin(storage, scope, live, lifetime, publish).run(
           guarded,
           request,
@@ -120,20 +105,9 @@ export function createWorkspaceRoom(
     })
   }
 
-  async function dispatch(
-    req: PortfolioRequest | KnowledgeRequest,
-    a: Access,
-    ctx?: RpcContext,
-    sessionReadOnly = false
-  ) {
-    const domain = PortfolioParams.safeParse(req).success ? 'portfolio' : 'knowledge'
-    const grant = grants.get(domain)
-    requireThat(!ctx || grant || (domain === 'knowledge' && sessionReadOnly), 'approval_required')
-    const live = AbortSignal.any([
-      signal,
-      ...(ctx?.signal ? [ctx.signal] : []),
-      ...(ctx && grant ? [grant.signal] : [])
-    ])
+  async function dispatch(req: PortfolioRequest | KnowledgeRequest, a: Access, ctx?: RpcContext) {
+    const parsed = PortfolioParams.safeParse(req)
+    const live = ctx?.signal ? AbortSignal.any([signal, ctx.signal]) : signal
     const valid = () =>
       !live.aborted &&
       a.current() &&
@@ -141,38 +115,29 @@ export function createWorkspaceRoom(
       (!ctx ||
         !a.session ||
         (a.sessionAuthenticated() &&
-          (domain !== 'knowledge' ||
-            deps.isChatKnowledgeEnabled(a.workspace, a.session) !== false)))
+          (parsed.success || deps.isChatKnowledgeEnabled(a.workspace, a.session) === true)))
     requireThat(valid(), 'denied')
     if (!ctx && needsFocus(req)) {
       focused()
     }
-    const result =
-      domain === 'portfolio'
-        ? await portfolio(
-            storage,
-            project,
-            PortfolioParams.parse(req),
-            {
-              current: valid,
-              workspace: scope,
-              signal: live,
-              review: !ctx && req.action === 'apply'
-            },
-            bookChange
-          )
-        : await knowledge(
-            KnowledgeParams.parse(req),
-            valid,
-            live,
-            !ctx,
-            ctx && sessionReadOnly ? desktopReader({ ...a, current: valid }, live) : undefined
-          )
+    const result = parsed.success
+      ? await portfolio(
+          storage,
+          project,
+          parsed.data,
+          {
+            current: valid,
+            workspace: scope,
+            signal: live
+          },
+          (receipt) => bookChange(receipt, parsed.data)
+        )
+      : await knowledge(KnowledgeParams.parse(req), valid, live, !ctx)
     requireThat(valid(), 'denied')
     return result
   }
 
-  async function manage(input: ControlInput): Promise<GrantStatus> {
+  async function manage(input: ControlInput): Promise<WorkspaceStatus> {
     const { domain, action, id } = input
     if (action !== 'access') {
       focused()
@@ -183,27 +148,6 @@ export function createWorkspaceRoom(
         initializeWorld(context, focused, (detail) => confirmTransition(access.projectName, detail))
       )
       changed('knowledge')
-    }
-    if (action === 'allow') {
-      if (await confirmSharing(domain, workspace, access.projectName)) {
-        requireThat(access.current() && !signal.aborted, 'denied')
-        revoke(domain)
-        const grant = new AbortController()
-        grants.set(domain, grant)
-        if (domain === 'knowledge') {
-          reader = desktopReader(access, AbortSignal.any([signal, grant.signal]))
-        }
-        changed(domain)
-      }
-    }
-    if (action === 'deny') {
-      revoke(domain)
-    }
-    if (action === 'start' && domain === 'portfolio') {
-      await sync.start()
-    }
-    if (action === 'stop') {
-      sync.stop()
     }
     if (action === 'accept' || action === 'reject') {
       if (id === 'setup') {
@@ -240,9 +184,6 @@ export function createWorkspaceRoom(
       }
     }
     return {
-      allowed: grants.has(domain),
-      running: sync.running,
-      error: domain === 'portfolio' ? sync.error : undefined,
       pending:
         domain === 'knowledge'
           ? [
@@ -270,12 +211,12 @@ export function createWorkspaceRoom(
     manage,
     desk,
     dispatch,
-    hasGrant: (domain: Domain) => grants.has(domain),
     current: access.current,
     close() {
-      sync.stop()
-      revoke('knowledge')
-      revoke('portfolio')
+      desk.revoke()
+      hub.clear()
+      changed('knowledge', true)
+      changed('portfolio', true)
     }
   }
 }

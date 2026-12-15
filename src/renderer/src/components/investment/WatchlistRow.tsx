@@ -103,6 +103,21 @@ export function WatchlistRow({
       </button>
 
       <div className="flex shrink-0 items-center gap-2">
+        {entry.quote && (
+          <span className="font-mono text-xs tabular-nums">
+            {entry.quote.price.toLocaleString(locale, { maximumSignificantDigits: 12 })}
+            {entry.quote.currency && ` ${entry.quote.currency}`}
+            {entry.quote.changePercent !== undefined && (
+              <span className="ml-1 text-muted-foreground">
+                {entry.quote.changePercent.toLocaleString(locale, {
+                  signDisplay: 'exceptZero',
+                  maximumFractionDigits: 2
+                })}
+                %
+              </span>
+            )}
+          </span>
+        )}
         <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
           <Tooltip>
             <TooltipTrigger asChild>
