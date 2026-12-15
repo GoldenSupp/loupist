@@ -4,6 +4,14 @@ import { useEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from './store'
 
+vi.mock(
+  import('../../shared/app-lifecycle/identity/loupist-product.json'),
+  async (importOriginal) => {
+    const { default: product } = await importOriginal()
+    return { default: { ...product, hostedServicesEnabled: true } }
+  }
+)
+
 const keybindingMountSpy = vi.fn()
 const keybindingUnmountSpy = vi.fn()
 const mountOrder: string[] = []
