@@ -171,7 +171,7 @@ export class CommandCodeHookService {
   async installRemote(sftp: SFTPWrapper, remoteHome: string): Promise<AgentHookInstallStatus> {
     const home = remoteHome.replace(/\/$/, '')
     const remoteConfigPath = `${home}/.commandcode/settings.json`
-    const remoteScriptPath = `${home}/.orca/agent-hooks/command-code-hook.sh`
+    const remoteScriptPath = `${home}/.loupist-desktop/agent-hooks/command-code-hook.sh`
     try {
       const config = await readHooksJsonRemote(sftp, remoteConfigPath)
       if (!config) {

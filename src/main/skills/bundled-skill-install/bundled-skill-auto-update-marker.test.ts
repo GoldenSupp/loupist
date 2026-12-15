@@ -20,7 +20,7 @@ import {
   removeSkillHomes,
   serviceInput,
   snapshot,
-  writeCopy,
+  writeInstalledCopy,
   type SkillHome
 } from './testing/bundled-skill-home'
 
@@ -30,8 +30,8 @@ const ALIAS = 'former-skill'
 
 /** A current shared copy and a released copy under a former name, so the update retires it. */
 async function currentSharedWithFormerName(home: SkillHome) {
-  await writeCopy(home.shared, NEW_TEXT)
-  await writeCopy(join(dirname(home.claude), ALIAS), OLD_TEXT)
+  await writeInstalledCopy(home.shared, NEW_TEXT)
+  await writeInstalledCopy(join(dirname(home.claude), ALIAS), OLD_TEXT)
   return {
     ...serviceInput(home, { agents: ['claude'], installedOnly: true }),
     sources: [{ ...NEW_SOURCE, aliases: [ALIAS] }]
@@ -68,16 +68,16 @@ describe('automatic update digest marker', () => {
       ['keep', 'changed'],
       ['link', 'skipped']
     ])
-    expect(await snapshot(join(home.home, '.agents', '.orca-skill-digests'))).toBe('missing')
+    expect(await snapshot(join(home.home, '.agents', '.loupist-skill-digests'))).toBe('missing')
   })
 
   it('still records a marker for a current copy on a record-only call', async () => {
     const home = await makeSkillHome()
-    await writeCopy(home.shared, NEW_TEXT)
+    await writeInstalledCopy(home.shared, NEW_TEXT)
     const input = serviceInput(home, { agents: [], installedOnly: true })
     const plan = await previewBundledSkillInstall(input)
     await autoUpdateInstalledBundledSkills({ ...input, names: [NAME], recordOnly: true })
-    expect(await snapshot(join(home.home, '.agents', '.orca-skill-digests', NAME))).not.toBe(
+    expect(await snapshot(join(home.home, '.agents', '.loupist-skill-digests', NAME))).not.toBe(
       'missing'
     )
     expect(plan.skills[0].ops[0].kind).toBe('keep')
@@ -91,9 +91,9 @@ describe('automatic update digest marker', () => {
       const other = '---\nname: test-skill\ndescription: Other build\n---\n\nOther\n'
       // Another build's shared copy (no write evidence of ours), a current former-name copy with a
       // stage left over (a recovery keep), and the canonical link that retires the former name.
-      await writeCopy(home.shared, other)
-      await writeCopy(former, NEW_TEXT)
-      await mkdir(join(dirname(home.claude), `.${ALIAS}.orca-stage-abc`), { recursive: true })
+      await writeInstalledCopy(home.shared, other)
+      await writeInstalledCopy(former, NEW_TEXT)
+      await mkdir(join(dirname(home.claude), `.${ALIAS}.loupist-stage-abc`), { recursive: true })
       const input = {
         ...serviceInput(home, { agents: ['claude'], installedOnly: true }),
         sources: [{ ...NEW_SOURCE, aliases: [ALIAS] }]
@@ -106,7 +106,7 @@ describe('automatic update digest marker', () => {
         NAME,
         shared?.observed.kind === 'folder' ? (shared.observed.skillDigest ?? '') : ''
       )
-      const digests = join(home.home, '.agents', '.orca-skill-digests', NAME)
+      const digests = join(home.home, '.agents', '.loupist-skill-digests', NAME)
       const before = await snapshot(digests)
       const plan = await previewBundledSkillInstall(input)
       expect(plan.skills[0].ops.map((op) => [op.path, op.kind, op.reason])).toEqual([
@@ -139,13 +139,16 @@ describe('automatic update digest marker', () => {
   // left over (a recovery keep), and a canonical link (existing or new) that retires the former name.
   async function formerNameTopology(home: SkillHome, canonical: 'existing link' | 'new link') {
     const former = join(dirname(home.claude), ALIAS)
-    await writeCopy(home.shared, '---\nname: test-skill\ndescription: Other build\n---\n\nOther\n')
+    await writeInstalledCopy(
+      home.shared,
+      '---\nname: test-skill\ndescription: Other build\n---\n\nOther\n'
+    )
     if (canonical === 'existing link') {
       await mkdir(dirname(home.claude), { recursive: true })
       await linkDirectory(home.shared, home.claude)
     }
-    await writeCopy(former, NEW_TEXT)
-    await mkdir(join(dirname(home.claude), `.${ALIAS}.orca-stage-abc`), { recursive: true })
+    await writeInstalledCopy(former, NEW_TEXT)
+    await mkdir(join(dirname(home.claude), `.${ALIAS}.loupist-stage-abc`), { recursive: true })
     const input = {
       ...serviceInput(home, { agents: ['claude'], installedOnly: true }),
       sources: [{ ...NEW_SOURCE, aliases: [ALIAS] }]
@@ -166,7 +169,7 @@ describe('automatic update digest marker', () => {
       [home.claude, canonical === 'existing link' ? 'keep' : 'link', [former]],
       [former, 'keep', undefined]
     ])
-    return { former, input, digests: join(home.home, '.agents', '.orca-skill-digests', NAME) }
+    return { former, input, digests: join(home.home, '.agents', '.loupist-skill-digests', NAME) }
   }
 
   it.each(['changed', 'unchanged'] as const)(

@@ -9,5 +9,6 @@
   "globalCliEnabled": true,
   "mobileCompanionEnabled": false,
   "updatesEnabled": false,
+  "desktopServeEnabled": false,
   "hostedServicesEnabled": false
 }

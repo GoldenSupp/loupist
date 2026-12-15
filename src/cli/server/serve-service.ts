@@ -1,3 +1,4 @@
+import product from '../../shared/app-lifecycle/identity/aie-product.json'
 import { reenterPackagedElectron } from '../runtime/app-launch/packaged-cli-interpreter'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -45,10 +46,16 @@ function defaultDeps(): ServeServiceDeps {
 }
 
 function requireManager(platform: NodeJS.Platform): void {
+  if (!product.desktopServeEnabled) {
+    throw new RuntimeClientError(
+      'unsupported_platform',
+      'Loupist desktop does not support background serving.'
+    )
+  }
   if (!resolveServeServiceManager(platform)) {
     throw new RuntimeClientError(
       'unsupported_platform',
-      '`orca serve service` is not available on Windows yet. Run `orca serve` under a service wrapper of your own.'
+      'Loupist background serving is unavailable on this platform.'
     )
   }
 }
@@ -136,7 +143,7 @@ export async function installServeService(
     return { installed: false, dryRun: true, ...spec }
   }
   mkdirSync(dirname(spec.unitPath), { recursive: true })
-  writeFileSync(spec.unitPath, spec.content, { mode: 0o644 })
+  writeFileSync(spec.unitPath, spec.content, { mode: 0o644, flag: 'wx' })
   if (spec.logPath) {
     mkdirSync(dirname(spec.logPath), { recursive: true, mode: 0o700 })
   }
@@ -181,7 +188,7 @@ export async function readServeServiceStatus(
   deps: ServeServiceDeps = defaultDeps()
 ): Promise<ServeServiceStatus> {
   requireManager(deps.platform)
-  const spec = await serviceSpec(deps, { command: 'orca' })
+  const spec = await serviceSpec(deps, { command: 'loupist' })
   const base = {
     installed: existsSync(spec.unitPath),
     manager: spec.manager,
@@ -240,7 +247,7 @@ export async function uninstallServeService(
   deps: ServeServiceDeps = defaultDeps()
 ): Promise<Record<string, unknown>> {
   requireManager(deps.platform)
-  const spec = await serviceSpec(deps, { command: 'orca' })
+  const spec = await serviceSpec(deps, { command: 'loupist' })
   const existed = await removeServeServiceUnit(spec, deps.run, deps.uid)
   return { removed: existed, manager: spec.manager, name: spec.name, unitPath: spec.unitPath }
 }
@@ -271,6 +278,7 @@ export const SERVE_SERVICE_HANDLERS: Record<string, CommandHandler> = {
       refusePublic: flags.get('refuse-public') === true,
       dryRun: flags.has('dry-run')
     }
+    requireManager(process.platform)
     reenterPackagedElectron()
     const result = await installServeService(options)
     emit(result, json, formatServeServiceInstall)

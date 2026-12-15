@@ -18,7 +18,15 @@ export type WorldProcessingRequest = {
   end: number
 }
 
+export type WorldStorageState =
+  | 'missing-binary'
+  | 'setup-required'
+  | 'disabled'
+  | 'unavailable'
+  | 'empty'
+  | 'ready'
 export type WorldProcessingState = {
+  world?: WorldStorageState
   preference: WorldProcessingPreference
   choices: WorldProcessingRoute[]
   revision: string

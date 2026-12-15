@@ -15,7 +15,7 @@ Use comma-separated headers or JSON field names such as `symbol,period,metric,va
 
 Use `loupist world list --json`, `loupist world show <revision> --json`, `loupist world graph --json` and `loupist lens evaluate --json` for reviewed records. The longer `loupist knowledge world` and `loupist knowledge lens` forms are equivalent. Disclose gaps, contrary evidence and unavailable records.
 
-If World returns `unavailable` on a fresh profile, ask the owner to open Investment setup alongside the local owner chat. Under Private view settings, enable and label World or Lens, review and apply the views, then separately review private field storage. Folder permission alone does not initialize World. Never retry a proposal until the owner confirms setup and a list call succeeds.
+Check the `world` field of `loupist world status --json`. For `setup-required`, ask the owner to choose Enable World and Lens in World or Knowledge → Sources for the active local project. Only the desktop can approve setup. `empty` means storage is available with no graph entries. `ready` means records are present. Stop on `missing-binary`, `disabled` or `unavailable`. Price-only files can be reviewed and imported into charts before World setup.
 
 Search with `loupist world search "매출액" --json`. Use `loupist world graph --mode neighborhood --from <subject> --json` for nearby evidence or `--mode ppr --query <terms>` for associative recall. Use an exact entity ID or an unambiguous label for a subject. `loupist world paths --from A --to B --hops 4 --json` follows directed relations. `loupist world compare --from A --to B --json` finds shared neighbors, relations and period-matched metrics. Both also work as graph modes. Use 1–8 hops.
 

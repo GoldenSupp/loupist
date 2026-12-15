@@ -240,7 +240,7 @@
       "isolationToolFree": "도구 차단 격리",
       "isolationReadOnly": "읽기 전용 샌드박스 (검토 전용)",
       "isolationReadOnlyHint": "이 에이전트는 도구 차단 모드 대신 읽기 전용 샌드박스로 실행됩니다. 제안은 저장 전 직접 검토해야 하며 제한 출처로 기록됩니다.",
-      "unprovisionedHint": "기본 모델을 저장하려면 먼저 이 작업 공간에서 World 항목을 연결하거나 저장하세요.",
+      "unprovisionedHint": "모델을 선택하기 전에 World를 열어 접근 권한을 확인하세요.",
       "sectionTitle": "AI 추출 모델",
       "sectionHint": "설정된 에이전트를 사용합니다. 추출된 모든 사실은 저장 전 검토가 필요합니다.",
       "missing": "모델 확인 불가",
@@ -330,7 +330,6 @@
       "obsidianMcp": "Obsidian MCP",
       "notion": "Notion MCP",
       "nativeMcp": "MCP 서버를 설정하고 이 작업공간에 연결하세요.",
-      "noNative": "이 빌드에서는 World 기록을 사용할 수 없습니다. 폴더와 MCP 연결은 계속 사용할 수 있습니다.",
       "choose": "폴더 선택"
     },
     "alertRule": {
@@ -531,6 +530,13 @@
       "sampleBanner": "실제 데이터를 가져오기 전까지 샘플 미리보기를 표시합니다.",
       "importData": "데이터 가져오기",
       "exitSample": "샘플 숨기기",
+      "setupHint": "이 프로젝트의 사실과 재무 자료를 현재 프로필로 이 기기에 저장합니다.",
+      "setupAction": "World와 Lens 켜기",
+      "setupFailed": "World와 Lens를 켜지 못했습니다. 다시 시도하세요.",
+      "missingBinary": "World와 Lens를 불러올 수 없습니다. Loupist를 다시 설치하세요.",
+      "storageError": "World와 Lens에서 기록을 열지 못했습니다.",
+      "storageDisabled": "이 프로젝트에서는 World와 Lens가 꺼져 있습니다.",
+      "localOnly": "World와 Lens를 사용하려면 로컬 작업 공간을 여세요.",
       "emptyTitle": "아직 World 엔티티가 없습니다",
       "importCsvJson": "CSV 또는 JSON 가져오기",
       "loadingWorld": "World 그래프를 불러오는 중…",
@@ -1473,8 +1479,8 @@
     },
     "uninstall": {
       "groupTitle": "제거",
-      "title": "Orca 제거",
-      "searchDescription": "에이전트 훅, orca 명령, orca serve 서버, SSH 호스트의 훅을 제거합니다.",
+      "title": "Loupist 제거",
+      "searchDescription": "Loupist 에이전트 훅과 loupist 명령을 제거합니다.",
       "keywords": {
         "uninstall": "제거",
         "remove": "제거",
@@ -1483,20 +1489,19 @@
         "hooks": "훅"
       },
       "copyCommand": "명령 복사",
-      "quit": "Orca 종료",
+      "quit": "Loupist 종료",
       "next": {
-        "unknown": "Orca를 종료한 뒤 앱을 삭제하세요.",
-        "macApp": "Orca를 종료한 뒤 응용 프로그램 폴더에서 휴지통으로 끌어다 놓으세요.",
-        "homebrew": "Orca는 Homebrew로 설치되었습니다. 앱을 제거하려면 다음을 실행하세요.",
+        "unknown": "Loupist를 종료한 뒤 앱을 삭제하세요.",
+        "macApp": "Loupist를 종료한 뒤 응용 프로그램 폴더에서 휴지통으로 끌어다 놓으세요.",
+        "homebrew": "Loupist는 Homebrew로 설치되었습니다. 앱을 제거하려면 다음을 실행하세요.",
         "linuxPackage": "패키지를 제거하려면 다음을 실행하세요.",
-        "windows": "Windows 제거 프로그램에서 마치세요. 제거 프로그램이 열리면 Orca가 종료됩니다.",
-        "appImage": "Orca를 종료한 뒤 <path>{{path}}</path>을(를) 삭제하세요."
+        "windowsSettings": "Loupist를 종료한 후 Windows 설정 → 앱 → 설치된 앱에서 Loupist를 선택하고 제거를 누르세요.",
+        "appImage": "Loupist를 종료한 뒤 <path>{{path}}</path>을(를) 삭제하세요."
       },
-      "openUninstaller": "제거 프로그램 열기",
-      "agentStatusOff": "에이전트 상태가 꺼져 있습니다. 설정 → 에이전트에서 켜지 않으면 Orca가 훅을 다시 추가하지 않습니다.",
-      "loadFailed": "Orca가 설치한 항목을 확인하지 못했습니다.",
+      "agentStatusOff": "에이전트 상태가 꺼져 있습니다. 설정 → 에이전트에서 켜지 않으면 Loupist가 훅을 다시 추가하지 않습니다.",
+      "loadFailed": "Loupist가 설치한 항목을 확인하지 못했습니다.",
       "tryAgain": "다시 시도",
-      "keeps": "프로젝트, 워크트리, Orca 설정은 유지됩니다.",
+      "keeps": "프로젝트, 워크트리, Loupist 설정은 유지됩니다.",
       "keepsShared": "{{name}}도 설치되어 있으므로 함께 쓰는 훅도 유지됩니다.",
       "closesTerminals": "열려 있는 터미널이 닫힙니다.",
       "removing": "제거 중…",
@@ -1505,7 +1510,7 @@
       "rows": {
         "hooksIn": "{{targets}}의 훅",
         "cliCommand": "PATH에 있는 <cmd>{{name}}</cmd> CLI",
-        "service": "<cmd>orca serve</cmd> 서버",
+        "service": "<cmd>loupist serve</cmd> 서버",
         "hookScripts": "훅 스크립트",
         "terminalDaemon": "터미널 백그라운드 프로세스"
       },
@@ -1517,8 +1522,8 @@
         "sshHosts_other": "SSH 호스트 {{count}}개"
       },
       "path": {
-        "codexAccount": "Orca가 관리하는 Codex 계정",
-        "appData": "Orca 앱 데이터"
+        "codexAccount": "Loupist가 관리하는 Codex 계정",
+        "appData": "Loupist 앱 데이터"
       },
       "host": {
         "ssh": "SSH",
@@ -1529,15 +1534,15 @@
       "summary": {
         "hooksIn": "{{targets}}의 훅",
         "cliCommand": "<cmd>{{name}}</cmd> CLI",
-        "service": "<cmd>orca serve</cmd> 서버",
+        "service": "<cmd>loupist serve</cmd> 서버",
         "terminalDaemon": "터미널 백그라운드 프로세스",
         "hookScripts": "훅 스크립트",
         "nothing": "앱 밖에서 제거할 항목이 없습니다.",
-        "loading": "Orca가 설치한 항목을 확인하는 중…",
+        "loading": "Loupist가 설치한 항목을 확인하는 중…",
         "done": "제거했습니다. 앱을 삭제하면 완료됩니다.",
         "problems_one": "앱을 삭제하기 전에 확인이 필요한 항목이 1개 있습니다.",
         "problems_other": "앱을 삭제하기 전에 확인이 필요한 항목이 {{count}}개 있습니다.",
-        "stillInUse": "일부 Orca 파일이 사용 중이므로 지금은 남겨 둡니다."
+        "stillInUse": "일부 Loupist 파일이 사용 중이므로 지금은 남겨 둡니다."
       },
       "status": {
         "running": "제거하는 중",
@@ -1545,8 +1550,8 @@
         "problem": "주의 필요",
         "kept": "유지됨"
       },
-      "stepFailed": "Orca가 이 단계를 완료하지 못했습니다.",
-      "finishFailed": "Orca가 이 작업을 수행하지 못했습니다.",
+      "stepFailed": "Loupist가 이 단계를 완료하지 못했습니다.",
+      "finishFailed": "Loupist가 이 작업을 수행하지 못했습니다.",
       "backgroundService": {
         "unitsNotFound": "삭제 예정인 서비스 유닛을 다시 찾을 수 없어 제거됨으로 보고하지 않습니다",
         "directoryChanged": "계획 시점 이후 서비스 유닛 디렉터리가 변경되어({{expectedDirectory}} -> {{actualDirectory}}) 아무것도 제거되지 않았습니다"
@@ -1554,7 +1559,7 @@
       "detail": {
         "commandStillRegistered": "명령이 여전히 등록되어 있습니다.",
         "disableHooksFailed": "에이전트 상태 훅을 끌 수 없습니다: {{detail}}",
-        "hooksStillPresent": "이 파일에 Orca 훅이 여전히 남아 있습니다.",
+        "hooksStillPresent": "이 파일에 Loupist 훅이 여전히 남아 있습니다.",
         "otherBuildUsesHooks": "{{otherBuild}}에서 이 훅을 계속 사용 중입니다.",
         "otherBuildUsesScripts": "{{otherBuild}}에서 이 스크립트를 계속 사용 중입니다.",
         "stillInstalledUnits": "아직 설치됨: {{units}}",

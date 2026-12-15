@@ -109,7 +109,7 @@ export function resolveClaudeAgentTeamsShimBin(
 function defaultShimRoot(): string {
   return join(
     strictLocalProfile() ? getAppEnvironment().getPath('userData') : homedir(),
-    '.orca',
+    '.loupist-desktop',
     'claude-agent-teams-bin'
   )
 }

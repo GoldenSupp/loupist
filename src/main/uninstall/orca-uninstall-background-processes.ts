@@ -1,4 +1,5 @@
 // The `orca serve` service and the terminal daemon: the processes Orca leaves running.
+import product from '../../shared/app-lifecycle/identity/aie-product.json'
 import { access } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import {
@@ -19,6 +20,9 @@ import { orcaUninstallErrorText as errorText } from './orca-uninstall-error-text
 export async function serviceEntry(
   host: OrcaUninstallHost
 ): Promise<OrcaUninstallSimpleEntry | null> {
+  if (!product.desktopServeEnabled) {
+    return null
+  }
   const units = await listInstalledServeServiceUnits(host.platform, host.homeDir, {
     run: host.runServiceManager ?? runServeServiceManager
   })
@@ -48,6 +52,9 @@ export async function runBackgroundService(
   plan: OrcaUninstallPlan,
   host: OrcaUninstallHost
 ): Promise<OrcaUninstallSimpleEntry | null> {
+  if (!product.desktopServeEnabled) {
+    return null
+  }
   const entry = plan.backgroundService
   if (!entry || entry.state === 'removed') {
     return entry

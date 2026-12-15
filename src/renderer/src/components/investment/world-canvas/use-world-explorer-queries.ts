@@ -43,7 +43,7 @@ export function useWorldExplorerQueries(args: {
   const [result, setResult] = useState<{
     key: QueryKey
     page: WorldPage | null
-    unavailable?: boolean
+    failure?: 'unavailable' | 'disabled' | 'setup-required' | 'missing-binary'
   } | null>(null)
   const [initialLoading, setInitialLoading] = useState(() => Boolean(api))
   const [showPendingIndicator, setShowPendingIndicator] = useState(false)
@@ -114,8 +114,16 @@ export function useWorldExplorerQueries(args: {
   }, [])
 
   const fail = useCallback(
-    (unavailable = false) => {
-      setResult({ key, page: null, ...(unavailable ? { unavailable: true } : {}) })
+    (message: string) => {
+      const code = message.split(/:\s*/).at(-1)
+      const failure =
+        code === 'setup-required' ||
+        code === 'missing-binary' ||
+        code === 'disabled' ||
+        code === 'unavailable'
+          ? code
+          : undefined
+      setResult({ key, page: null, failure })
       setDetailResult(null)
     },
     [key]
@@ -143,9 +151,7 @@ export function useWorldExplorerQueries(args: {
       .catch((err: unknown) => {
         if (active) {
           const msg = err instanceof Error ? err.message.trim() : ''
-          const unavailable =
-            /(?:^|:\s*)(?:unavailable|verified_knowledge_addon_unavailable)\s*$/.test(msg)
-          fail(unavailable)
+          fail(msg)
         }
       })
       .finally(() => {
@@ -236,9 +242,7 @@ export function useWorldExplorerQueries(args: {
       .catch((err: unknown) => {
         if (active) {
           const msg = err instanceof Error ? err.message.trim() : ''
-          const unavailable =
-            /(?:^|:\s*)(?:unavailable|verified_knowledge_addon_unavailable)\s*$/.test(msg)
-          fail(unavailable)
+          fail(msg)
         }
       })
     return () => {
@@ -286,7 +290,7 @@ export function useWorldExplorerQueries(args: {
 
   return {
     apiAvailable: Boolean(api),
-    addonUnavailable: Boolean(result?.key === key && !result.page && result.unavailable),
+    failure: result?.key === key ? result.failure : undefined,
     effectiveState,
     queryRequest,
     rawPage: page,
@@ -295,7 +299,7 @@ export function useWorldExplorerQueries(args: {
     showPendingIndicator,
     loadingMore,
     errorMessage:
-      result?.key === key && !result.page && !result.unavailable
+      result?.key === key && !result.page && !result.failure
         ? t('investment.worldCanvas.queryFailed', 'Could not load matching World records.')
         : null,
     detailHits: detail?.hits ?? [],

@@ -1823,8 +1823,8 @@
     },
     "uninstall": {
       "groupTitle": "Kaldır",
-      "title": "Orca’yı kaldır",
-      "searchDescription": "Ajan kancalarını, orca komutunu, orca serve sunucusunu ve SSH cihazlarındaki kancaları kaldırır.",
+      "title": "Loupist’yı kaldır",
+      "searchDescription": "Ajan kancalarını, loupist komutunu, loupist serve sunucusunu ve SSH cihazlarındaki kancaları kaldırır.",
       "keywords": {
         "uninstall": "kaldırma",
         "remove": "kaldır",
@@ -1833,20 +1833,18 @@
         "hooks": "kancalar"
       },
       "copyCommand": "Komutu kopyala",
-      "quit": "Orca’dan çık",
+      "quit": "Loupist’dan çık",
       "next": {
-        "unknown": "Orca’dan çıkın, ardından uygulamayı silin.",
-        "macApp": "Orca’dan çıkın, ardından uygulamayı Uygulamalar klasöründen Çöp Sepeti’ne sürükleyin.",
-        "homebrew": "Orca, Homebrew ile kuruldu. Uygulamayı kaldırmak için şu komutu çalıştırın:",
+        "unknown": "Loupist’dan çıkın, ardından uygulamayı silin.",
+        "macApp": "Loupist’dan çıkın, ardından uygulamayı Uygulamalar klasöründen Çöp Sepeti’ne sürükleyin.",
+        "homebrew": "Loupist, Homebrew ile kuruldu. Uygulamayı kaldırmak için şu komutu çalıştırın:",
         "linuxPackage": "Paketi kaldırmak için şu komutu çalıştırın:",
-        "windows": "İşlemi Windows kaldırma programında tamamlayın. Program açıldığında Orca kapanır.",
-        "appImage": "Orca’dan çıkın, ardından <path>{{path}}</path> dosyasını silin."
+        "appImage": "Loupist’dan çıkın, ardından <path>{{path}}</path> dosyasını silin."
       },
-      "openUninstaller": "Kaldırma programını aç",
-      "agentStatusOff": "Ajan durumu kapalı. Ayarlar → Ajanlar bölümünden açmadığınız sürece Orca kancaları yeniden eklemez.",
-      "loadFailed": "Orca kendi kurduğu bileşenleri denetleyemedi.",
+      "agentStatusOff": "Ajan durumu kapalı. Ayarlar → Ajanlar bölümünden açmadığınız sürece Loupist kancaları yeniden eklemez.",
+      "loadFailed": "Loupist kendi kurduğu bileşenleri denetleyemedi.",
       "tryAgain": "Yeniden deneyin",
-      "keeps": "Projeler, worktree'ler ve Orca ayarları korunur.",
+      "keeps": "Projeler, worktree'ler ve Loupist ayarları korunur.",
       "keepsShared": "{{name}} da kurulu olduğu için paylaştığı kancalar korunur.",
       "closesTerminals": "Açık terminaller kapanacak.",
       "removing": "Kaldırılıyor…",
@@ -1855,7 +1853,7 @@
       "rows": {
         "hooksIn": "{{targets}} üzerindeki kancalar",
         "cliCommand": "PATH üzerindeki <cmd>{{name}}</cmd> CLI",
-        "service": "<cmd>orca serve</cmd> sunucusu",
+        "service": "<cmd>loupist serve</cmd> sunucusu",
         "hookScripts": "Kanca betikleri",
         "terminalDaemon": "Terminal arka plan işlemi"
       },
@@ -1867,8 +1865,8 @@
         "sshHosts_other": "{{count}} SSH cihazı"
       },
       "path": {
-        "codexAccount": "Orca’nın yönettiği Codex hesabı",
-        "appData": "Orca uygulama verileri"
+        "codexAccount": "Loupist’nın yönettiği Codex hesabı",
+        "appData": "Loupist uygulama verileri"
       },
       "host": {
         "ssh": "SSH",
@@ -1879,15 +1877,15 @@
       "summary": {
         "hooksIn": "{{targets}} üzerindeki kancalar",
         "cliCommand": "<cmd>{{name}}</cmd> CLI",
-        "service": "<cmd>orca serve</cmd> sunucusu",
+        "service": "<cmd>loupist serve</cmd> sunucusu",
         "terminalDaemon": "terminal arka plan işlemi",
         "hookScripts": "kanca betikleri",
         "nothing": "Uygulama dışında kaldırılacak bir şey yok.",
-        "loading": "Orca’nın kurduğu bileşenler denetleniyor…",
+        "loading": "Loupist’nın kurduğu bileşenler denetleniyor…",
         "done": "Kaldırıldı. Bitirmek için uygulamayı silin.",
         "problems_one": "Uygulamayı silmeden önce 1 öğeyle ilgilenmeniz gerekiyor.",
         "problems_other": "Uygulamayı silmeden önce {{count}} öğeyle ilgilenmeniz gerekiyor.",
-        "stillInUse": "Bazı Orca dosyaları hâlâ kullanılıyor. Bu dosyalar şimdilik yerinde kalacak."
+        "stillInUse": "Bazı Loupist dosyaları hâlâ kullanılıyor. Bu dosyalar şimdilik yerinde kalacak."
       },
       "status": {
         "running": "Kaldırılıyor",
@@ -1895,8 +1893,8 @@
         "problem": "Dikkat gerekiyor",
         "kept": "Korundu"
       },
-      "stepFailed": "Orca bu adımı tamamlayamadı.",
-      "finishFailed": "Orca bu işlemi yapamadı.",
+      "stepFailed": "Loupist bu adımı tamamlayamadı.",
+      "finishFailed": "Loupist bu işlemi yapamadı.",
       "backgroundService": {
         "unitsNotFound": "Planlanan hizmet birimleri yeniden bulunamadı; kaldırıldı olarak bildirilmiyor",
         "directoryChanged": "Hizmet birimi dizini planlamadan bu yana değişti ({{expectedDirectory}} -> {{actualDirectory}}); hiçbir şey kaldırılmadı"
@@ -1904,7 +1902,7 @@
       "detail": {
         "commandStillRegistered": "Komut hâlâ kayıtlı.",
         "disableHooksFailed": "Ajan durum kancaları kapatılamadı: {{detail}}",
-        "hooksStillPresent": "Orca kancaları bu dosyada hâlâ mevcut.",
+        "hooksStillPresent": "Loupist kancaları bu dosyada hâlâ mevcut.",
         "otherBuildUsesHooks": "{{otherBuild}} bu kancaları hâlâ kullanıyor.",
         "otherBuildUsesScripts": "{{otherBuild}} bunları hâlâ kullanıyor.",
         "stillInstalledUnits": "Hâlâ kurulu: {{units}}",

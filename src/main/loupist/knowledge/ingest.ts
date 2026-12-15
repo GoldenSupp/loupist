@@ -1,3 +1,4 @@
+import { priceImport } from './price-import'
 import { createHash, randomUUID } from 'node:crypto'
 import type {
   ConnectorRank,
@@ -71,7 +72,9 @@ export function importQueue(storage: StorageClient, chartScope: string, notify: 
         input.rank = liveRank
       }
       requireThat(current() && staged.get(ticket.id) === item, 'denied')
-      const result = await process(input, item.chart ? undefined : approval)
+      const result =
+        priceImport(input, ticket.digest) ??
+        (await process(input, item.chart ? undefined : approval))
       requireThat(current() && result.batch.digest === ticket.digest, 'stale')
       const chart = result.batch.chart
       if (!approval) {

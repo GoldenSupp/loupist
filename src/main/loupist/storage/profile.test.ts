@@ -661,7 +661,7 @@ it('keeps connector rank local to the workspace and rejects attribution from CLI
   }
   const ports = {
     list: async () => [server],
-    native: true,
+    world: async () => 'ready' as const,
     setup: async () => {},
     builtin: async () => {},
     process: async () => {
@@ -693,6 +693,61 @@ it('keeps connector rank local to the workspace and rejects attribution from CLI
     await expect(request('sources', {}, true, 'c'.repeat(64))).resolves.toMatchObject({
       sources: [{ id: 'builtin' }, { id: source, rank: 30 }]
     })
+  } finally {
+    await retireStorage(directory)
+  }
+})
+
+it('reviews and commits price CSV and JSON with no World store', async () => {
+  const directory = await mkdtemp(join(root, 'prices-'))
+  const storage = open(directory)
+  const hub = knowledgeHub(storage, scope, scope, notify, scope)
+  const run = (action: string, params: object) =>
+    hub.run(
+      KnowledgeParams.parse({ selector, requestId: randomUUID(), action, ...params }),
+      live,
+      auth.signal,
+      {
+        world: async () => 'setup-required',
+        process: async () => {
+          throw new Error('World unavailable')
+        },
+        list: async () => [],
+        pick: async () => undefined,
+        setup: async () => {},
+        builtin: async () => {}
+      }
+    )
+  try {
+    for (const input of [
+      'symbol,date,close\nABC,2025-01-01,42',
+      '[{"symbol":"ABC","date":"2025-01-01","last":42}]'
+    ]) {
+      const ticket = await run('ingest', { input })
+      if (!ticket || typeof ticket !== 'object' || !('proposalId' in ticket)) {
+        throw new Error('no ticket')
+      }
+      const ref = ticket.proposalId
+      const preview = await run('previewImport', { ref })
+      expect(preview).toMatchObject({
+        batch: {
+          chart: { symbol: 'ABC', tf: '1D', bars: [{ timestamp: 1735689600000, close: 42 }] }
+        }
+      })
+      if (!preview || typeof preview !== 'object' || !('review' in preview)) {
+        throw new Error('no preview')
+      }
+      await expect(run('approveImport', { ref, review: preview.review })).resolves.toEqual({
+        status: 'committed'
+      })
+      const saved = await storage.chart(
+        scope,
+        { selector, objectId: `ABC · ${ref}`, command: { action: 'open' } },
+        'user',
+        live
+      )
+      expect(saved.state?.bars).toMatchObject([{ timestamp: 1735689600000, close: 42 }])
+    }
   } finally {
     await retireStorage(directory)
   }

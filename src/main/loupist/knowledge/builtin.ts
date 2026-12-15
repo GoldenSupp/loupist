@@ -115,8 +115,15 @@ export function builtin(
         return { status: 'approval_required', proposalId: draft.id }
       }
     }
-    if (desktop && (operation === 'models' || operation === 'status')) {
-      return readDesktopModelsOrStatus(reader, current, signal)
+    if (operation === 'models' || operation === 'status') {
+      const state = await readDesktopModelsOrStatus(reader)
+      return desktop
+        ? state
+        : {
+            world: state.world,
+            revision: state.revision,
+            ...(operation === 'models' ? { choices: state.choices } : {})
+          }
     }
     const req = approve && draft ? draft.request : request
     const { verb, action: view } = req
@@ -140,13 +147,6 @@ export function builtin(
       }
       const { worldProcessor } = await import('../../aie/processing/desktop')
       check()
-      if (verb === 'models' || verb === 'status') {
-        const state = await worldProcessor.state(context)
-        check()
-        return desktop
-          ? state
-          : { revision: state.revision, ...(verb === 'models' ? { choices: state.choices } : {}) }
-      }
       if (verb === 'cancel') {
         requireThat(req.ref, 'invalid_request')
         return worldProcessor.cancel(context, req.ref)

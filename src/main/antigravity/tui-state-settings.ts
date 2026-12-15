@@ -186,7 +186,7 @@ export async function removeLocalAntigravityTuiStateSettings(
 export async function installRemoteAntigravityTuiStateSettings(sftp: SFTPWrapper, homeDir: string) {
   const home = homeDir.replace(/\/$/, '')
   const settingsPath = `${home}/.gemini/antigravity-cli/settings.json`
-  const scriptPath = `${home}/.orca/agent-hooks/${POSIX_SCRIPT}`
+  const scriptPath = `${home}/.loupist-desktop/agent-hooks/${POSIX_SCRIPT}`
   const command = getAntigravityTuiStatePosixCommand(scriptPath)
   try {
     let scriptWritten = false

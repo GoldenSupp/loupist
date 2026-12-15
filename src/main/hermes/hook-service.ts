@@ -47,8 +47,8 @@ function buildStatus(configPath: string, config: HermesConfig): AgentHookInstall
   const details = [
     pluginFiles.detail,
     enablement.detail,
-    !enablement.enabled ? 'orca-status is not enabled in Hermes config.yaml' : null,
-    enablement.disabled ? 'orca-status is disabled in Hermes config.yaml' : null
+    !enablement.enabled ? 'loupist-status is not enabled in Hermes config.yaml' : null,
+    enablement.disabled ? 'loupist-status is disabled in Hermes config.yaml' : null
   ].filter((detail): detail is string => Boolean(detail))
 
   let state: AgentHookInstallState
@@ -91,7 +91,7 @@ function hermesHomesForSettings(
 }
 
 // Why: each named profile loads plugins and client_env_passthrough from its own home, so a copy there must track Orca's.
-// A failed write must not leave orca-status enabled without its plugin: install writes the plugin
+// A failed write must not leave loupist-status enabled without its plugin: install writes the plugin
 // before the config, remove takes it out after.
 function updateManagedProfiles(
   homes: HermesHomes,

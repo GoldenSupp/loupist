@@ -1,4 +1,5 @@
 // Applies one planned op under the skill's locks, reporting what landed even when a later step fails.
+import { ownsPlacement, recordInstalledOp } from './loupist-placement'
 import { basename, dirname } from 'node:path'
 import { sameBundledSkillObserved } from './bundled-skill-plan-identity'
 import type {
@@ -196,12 +197,19 @@ export async function applyOp(run: SkillRun, op: BundledSkillOp): Promise<Applie
   const progress: OpProgress = { backups: [] }
   let primaryDone = false
   try {
+    if (kind === 'update' && !(await ownsPlacement(run.input, path, op.observed))) {
+      throw new BundledSkillChangedError(path)
+    }
     const primaryBackup = await applyContent(run, op, progress)
     if (primaryBackup) {
       progress.backups.push(primaryBackup)
     }
     primaryDone = true
+    await recordInstalledOp(run, op)
     for (const previous of op.previous ?? []) {
+      if (!(await ownsPlacement(run.input, previous.path, previous.observed))) {
+        throw new BundledSkillChangedError(previous.path)
+      }
       if (previous.retain) {
         await requireUnchanged(run, previous.path, previous.observed)
         continue

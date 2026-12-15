@@ -28,7 +28,7 @@ export function useProcessingLabels() {
     ),
     unprovisionedHint: t(
       'investment.processor.unprovisionedHint',
-      'Connect or save a first World entry in this workspace to persist a default model.'
+      'Open World and check access before choosing a model.'
     ),
     sectionTitle: t('investment.processor.sectionTitle', 'AI extraction model'),
     sectionHint: t(

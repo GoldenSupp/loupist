@@ -336,7 +336,7 @@ it('keeps an evicted decision newer than late lookups, atomic snapshots after re
   expect(await late).toMatchObject({ reason: 'superseded' })
   expect(await snapshot).toMatchObject([{ reason: 'superseded' }, { reason: 'superseded' }])
   await cache.close()
-  const legacy = new Database(join(directory, 'aie-asset-cache', 'openfigi-v3.sqlite'))
+  const legacy = new Database(join(directory, 'loupist-asset-cache', 'openfigi-v3.sqlite'))
   legacy.exec('PRAGMA application_id=0; PRAGMA user_version=0')
   legacy.close()
   cache = new AssetCache(options)
@@ -356,7 +356,7 @@ it('keeps an evicted decision newer than late lookups, atomic snapshots after re
 
 it('adopts a populated R1 store atomically and retains its stale history across retry', async () => {
   const directory = await mkdtemp(join(root, 'old-'))
-  const folder = join(directory, 'aie-asset-cache')
+  const folder = join(directory, 'loupist-asset-cache')
   await mkdir(folder)
   const path = join(folder, 'openfigi-v3.sqlite')
   const db = new Database(path)

@@ -4,11 +4,10 @@ import { requireThat } from './contract'
 import { identity, KnowledgeFailure, type Identity } from './knowledge-boundary'
 import { createKnowledgeHost } from './knowledge-host'
 import { openKnowledgeNative } from './knowledge-native'
-import { provisionKnowledgeScope } from './knowledge-provision'
+import { explainDeniedScope, prepareScope, checkedStorePath } from './knowledge-scope-worker'
 import { watchRecovery } from './knowledge-recovery'
 import { readWorld } from './graph/world'
 import { authorTurn } from './knowledge-author-worker'
-import { parseKnowledgeRecord } from './knowledge-resolution'
 import type {
   Answer,
   KnowledgeRequest,
@@ -77,47 +76,27 @@ export function createKnowledgeWorker(
     return Atomics.load(verdict, 0) === 1
   }
 
-  async function provisionScope(begin: Begin) {
-    const { operation } = begin
-    if (operation.kind !== 'remember' || provision.desktopSetup !== true) {
-      return
-    }
-    requireThat(!review, 'unavailable')
-    const record = parseKnowledgeRecord(current(), ...operation.args)
-    function authorized() {
-      try {
-        return (
-          active?.begin === begin &&
-          allowed({ kind: 'read' }) &&
-          allowed({ kind: 'retain', record }) &&
-          allowed({
-            kind: 'use',
-            request: { ...record, operation: 'remember', current: record.creator }
-          }) &&
-          allowed({ kind: 'write' })
-        )
-      } catch {
-        return false
-      }
-    }
-    requireThat(authorized(), 'denied')
-    owner?.close()
-    owner = undefined
-    const live = () => !closed && active?.begin === begin && Atomics.load(begin.revoked, 0) === 0
-    await provisionKnowledgeScope(directory, record.creator, authorized, provision, live)
-    requireThat(authorized(), 'denied')
-  }
-
   async function prepare(begin: Begin) {
     requireThat(allowed({ kind: 'read' }), 'denied')
-    await provisionScope(begin)
+    await prepareScope(
+      directory,
+      provision,
+      begin,
+      allowed,
+      () => !closed && active?.begin === begin && Atomics.load(begin.revoked, 0) === 0,
+      () => {
+        requireThat(!review, 'unavailable')
+        owner?.close()
+        owner = undefined
+      }
+    )
     current()
     if (owner && !owner.active) {
       owner.close()
       owner = undefined
     }
     if (!owner) {
-      const path = await storePath()
+      const path = await checkedStorePath(storePath, provision)
       current()
       const candidate = await openKnowledgeNative({
         addonPath,
@@ -165,7 +144,18 @@ export function createKnowledgeWorker(
     requireThat(operation.kind !== 'review' || !review, 'unavailable')
     const opened = await prepare(begin)
     if (operation.kind === 'author') {
-      return authorTurn(directory, profileId, begin, opened, allowed)
+      try {
+        return await authorTurn(directory, profileId, begin, opened, allowed)
+      } catch (error) {
+        if (
+          error instanceof KnowledgeFailure &&
+          error.message === 'denied' &&
+          allowed({ kind: 'author' })
+        ) {
+          explainDeniedScope(directory, actor)
+        }
+        throw error
+      }
     }
     if (operation.kind === 'graph') {
       const permitted = () => allowed({ kind: 'graph' }) && current()

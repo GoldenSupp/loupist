@@ -129,7 +129,7 @@ it.each([false, true])(
     writeFileSync(
       join(legacy, '.claude-plugin', 'orca-managed.json'),
       JSON.stringify({
-        owner: 'stablyai/orca/claude-agent-view',
+        owner: 'loupistai/loupist/claude-agent-view',
         binding: { context: 'Chat', chord: 'ctrl+alt+g' }
       })
     )

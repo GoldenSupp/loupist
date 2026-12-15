@@ -2498,8 +2498,8 @@
     },
     "uninstall": {
       "groupTitle": "Удаление",
-      "title": "Удалить Orca",
-      "searchDescription": "Удаление хуков агентов, команды orca, сервера orca serve и хуков на SSH-серверах.",
+      "title": "Удалить Loupist",
+      "searchDescription": "Удаление хуков агентов, команды orca, сервера loupist serve и хуков на SSH-серверах.",
       "keywords": {
         "uninstall": "удаление",
         "remove": "удалить",
@@ -2508,20 +2508,18 @@
         "hooks": "хуки"
       },
       "copyCommand": "Копировать команду",
-      "quit": "Выйти из Orca",
+      "quit": "Выйти из Loupist",
       "next": {
-        "unknown": "Закройте Orca, затем удалите приложение.",
-        "macApp": "Закройте Orca, затем перетащите её из папки «Программы» в Корзину.",
-        "homebrew": "Orca установлена через Homebrew. Выполните эту команду, чтобы удалить приложение:",
+        "unknown": "Закройте Loupist, затем удалите приложение.",
+        "macApp": "Закройте Loupist, затем перетащите её из папки «Программы» в Корзину.",
+        "homebrew": "Loupist установлена через Homebrew. Выполните эту команду, чтобы удалить приложение:",
         "linuxPackage": "Выполните эту команду, чтобы удалить пакет:",
-        "windows": "Завершите удаление в программе удаления Windows. Orca закроется, когда откроется программа удаления.",
-        "appImage": "Закройте Orca, затем удалите <path>{{path}}</path>."
+        "appImage": "Закройте Loupist, затем удалите <path>{{path}}</path>."
       },
-      "openUninstaller": "Открыть программу удаления",
-      "agentStatusOff": "Статус агентов выключен. Orca не будет снова добавлять хуки, пока вы не включите его в разделе «Настройки → Агенты».",
-      "loadFailed": "Orca не удалось проверить, что она установила.",
+      "agentStatusOff": "Статус агентов выключен. Loupist не будет снова добавлять хуки, пока вы не включите его в разделе «Настройки → Агенты».",
+      "loadFailed": "Loupist не удалось проверить, что она установила.",
       "tryAgain": "Повторить попытку",
-      "keeps": "Проекты, рабочие деревья и настройки Orca сохранятся.",
+      "keeps": "Проекты, рабочие деревья и настройки Loupist сохранятся.",
       "keepsShared": "{{name}} тоже установлен, поэтому общие с ним хуки тоже сохранятся.",
       "closesTerminals": "Открытые терминалы будут закрыты.",
       "removing": "Удаление…",
@@ -2530,7 +2528,7 @@
       "rows": {
         "hooksIn": "Хуки в {{targets}}",
         "cliCommand": "CLI <cmd>{{name}}</cmd> в вашем PATH",
-        "service": "Сервер <cmd>orca serve</cmd>",
+        "service": "Сервер <cmd>loupist serve</cmd>",
         "hookScripts": "Скрипты хуков",
         "terminalDaemon": "Фоновый процесс терминалов"
       },
@@ -2546,8 +2544,8 @@
         "sshHosts_many": "{{count}} SSH-серверах"
       },
       "path": {
-        "codexAccount": "Учётная запись Codex под управлением Orca",
-        "appData": "Данные приложения Orca"
+        "codexAccount": "Учётная запись Codex под управлением Loupist",
+        "appData": "Данные приложения Loupist"
       },
       "host": {
         "ssh": "SSH",
@@ -2558,17 +2556,17 @@
       "summary": {
         "hooksIn": "хуки в {{targets}}",
         "cliCommand": "CLI <cmd>{{name}}</cmd>",
-        "service": "сервер <cmd>orca serve</cmd>",
+        "service": "сервер <cmd>loupist serve</cmd>",
         "terminalDaemon": "фоновый процесс терминалов",
         "hookScripts": "скрипты хуков",
         "nothing": "За пределами приложения удалять нечего.",
-        "loading": "Проверка того, что установила Orca…",
+        "loading": "Проверка того, что установила Loupist…",
         "done": "Удалено. Удалите приложение, чтобы завершить.",
         "problems_one": "{{count}} элемент требует вашего внимания, прежде чем вы удалите приложение.",
         "problems_other": "{{count}} элемента требуют вашего внимания, прежде чем вы удалите приложение.",
         "problems_few": "{{count}} элемента требуют вашего внимания, прежде чем вы удалите приложение.",
         "problems_many": "{{count}} элемента требуют вашего внимания, прежде чем вы удалите приложение.",
-        "stillInUse": "Некоторые файлы Orca ещё используются, поэтому пока они остаются."
+        "stillInUse": "Некоторые файлы Loupist ещё используются, поэтому пока они остаются."
       },
       "status": {
         "running": "Удаление",
@@ -2576,8 +2574,8 @@
         "problem": "Требует внимания",
         "kept": "Сохранено"
       },
-      "stepFailed": "Orca не удалось завершить этот шаг.",
-      "finishFailed": "Orca не удалось это сделать.",
+      "stepFailed": "Loupist не удалось завершить этот шаг.",
+      "finishFailed": "Loupist не удалось это сделать.",
       "backgroundService": {
         "unitsNotFound": "Не удалось повторно найти запланированные юниты службы; они не отмечены как удалённые",
         "directoryChanged": "Каталог юнитов службы изменился с момента планирования ({{expectedDirectory}} -> {{actualDirectory}}); ничего не удалено"
@@ -2585,7 +2583,7 @@
       "detail": {
         "commandStillRegistered": "Команда всё ещё зарегистрирована.",
         "disableHooksFailed": "Не удалось отключить хуки статуса агентов: {{detail}}",
-        "hooksStillPresent": "В этом файле всё ещё присутствуют хуки Orca.",
+        "hooksStillPresent": "В этом файле всё ещё присутствуют хуки Loupist.",
         "otherBuildUsesHooks": "{{otherBuild}} всё ещё использует эти хуки.",
         "otherBuildUsesScripts": "{{otherBuild}} всё ещё использует их.",
         "stillInstalledUnits": "Всё ещё установлено: {{units}}",

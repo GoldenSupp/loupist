@@ -1,3 +1,4 @@
+import { ownsPlacement } from './loupist-placement'
 import { bundledSkillDigestOf } from './bundled-skill-plan-identity'
 import { join } from 'node:path'
 import type {
@@ -91,13 +92,9 @@ async function planTarget(
   const { filesystem, stateDirectory } = context.input
   const path = join(root.path, context.source.name)
   const stateKeys = stateKeysFor(path, join(root.realPath, context.source.name))
-  const classified = await classifyBundledSkillPath(
-    filesystem,
-    path,
-    context.source,
-    context.digest,
-    context.force === 'all' || context.force.has(bundledSkillPathKey(path))
-  )
+  const { source, digest } = context
+  const forced = context.force === 'all' || context.force.has(bundledSkillPathKey(path))
+  const classified = await classifyBundledSkillPath(filesystem, path, source, digest, forced)
   const { observed } = classified
   const former = await planFormerSkillPlacements(
     context.input,
@@ -116,6 +113,9 @@ async function planTarget(
   let folderClass = linksShared
     ? 'other'
     : await bundledSkillFreshnessClass(filesystem, classified, linked, context)
+  if (folderClass === 'released' && !(await ownsPlacement(context.input, path, observed))) {
+    folderClass = 'other'
+  }
   // Cloud receipts identify a different package; a current replaced copy must settle as keep.
   if (
     (classified.folderClass === 'released' || classified.folderClass === 'edited') &&
@@ -129,13 +129,8 @@ async function planTarget(
     // A newer build's bytes are unknown here; never call them stale or offer to downgrade them.
     folderClass = 'other-build'
   }
-  const { restoreFrom, cleanup } = await recoverySiblings(
-    filesystem,
-    context.source,
-    context.digest,
-    root,
-    folderClass === 'absent'
-  )
+  const absent = folderClass === 'absent'
+  const { restoreFrom, cleanup } = await recoverySiblings(filesystem, source, digest, root, absent)
   const base = { path, role: root.role, agents: root.agents, observed }
   const leave = (reason: NonNullable<BundledSkillOp['reason']>, replaceable: boolean) =>
     ({ ...base, kind: 'leave', reason, replaceable, cleanup }) satisfies BundledSkillOp
@@ -186,7 +181,7 @@ async function planTarget(
       case 'other':
         break
     }
-    if (context.force !== 'all' && !context.force.has(bundledSkillPathKey(path))) {
+    if (!forced) {
       // Replacing another build's copy may downgrade it, so only an explicit --force offers that.
       return folderClass === 'other-build'
         ? leave('other-build', false)
@@ -202,7 +197,10 @@ async function planTarget(
   const decision = await decide()
   // Only a folder holding just Orca's SKILL.md; a swap would move an agent's files to backups.
   const decided =
-    decision.kind === 'keep' && classified.folderClass === 'current' && retiresFormer
+    decision.kind === 'keep' &&
+    classified.folderClass === 'current' &&
+    retiresFormer &&
+    (await ownsPlacement(context.input, path, observed))
       ? files('update')
       : decision
   const keepsFormer = decided.kind === 'keep' && former.previous.every((entry) => entry.retain)

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { key, requireThat } from '../aie/contract'
-import { workspaceKnowledgeClient } from '../aie/desktop-knowledge-graph'
+import { initializeWorld } from '../aie/world/publisher'
+import { worldStorageState } from './knowledge/builtin-processing'
 import type { RpcContext } from '../runtime/rpc/core'
 import { sessionMcpServerList } from '../runtime/rpc/methods/mcp-server-list'
 import {
@@ -86,7 +87,7 @@ export function createWorkspaceRoom(
     sessionReader?: ReturnType<typeof desktopReader>
   ) {
     return hub.run(req, live, lifetime, {
-      native: !!workspaceKnowledgeClient(),
+      world: () => worldStorageState(desktop ? editor : (reader ?? sessionReader)),
       ...sourceActions(editor, desktop, live),
       list: async () => (await sessionMcpServerList()).servers,
       setup: async () => {
@@ -158,6 +159,11 @@ export function createWorkspaceRoom(
     const { domain, action, id } = input
     if (action !== 'access') {
       focused()
+    }
+    if (action === 'initializeWorld') {
+      requireThat(domain === 'knowledge', 'denied')
+      await editor('world', (context) => initializeWorld(context, focused))
+      changed('knowledge')
     }
     if (action === 'allow') {
       if (await confirmSharing(domain, workspace)) {

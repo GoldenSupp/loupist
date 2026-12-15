@@ -49,7 +49,7 @@ afterEach(() => {
 function fixture() {
   const dir = mkdtempSync(join(tmpdir(), 'aie-receipts-'))
   dirs.push(dir)
-  const path = join(dir, 'aie', 'execution-v1.sqlite')
+  const path = join(dir, 'loupist', 'execution-v1.sqlite')
   const sent: Run[] = []
   const stops: string[] = []
   const settings = {

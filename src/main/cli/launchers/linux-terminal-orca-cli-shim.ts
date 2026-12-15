@@ -8,10 +8,7 @@ import {
   getAppImageCacheRootPath,
   isAppImageInstalledLauncherCurrent
 } from '../appimage/appimage-extracted-root'
-import {
-  ensureAppImageStableLauncher,
-  removeAppImageLegacyLiveEndpoint
-} from '../appimage/appimage-stable-launcher'
+import { ensureAppImageStableLauncher } from '../appimage/appimage-stable-launcher'
 import { writeFileAtomically } from '../../filesystem/atomic-file-publication'
 import { getBundledLauncherPath } from '../packaged-assets/bundled-cli-launcher-path'
 import { buildBareOrcaCliScript } from './linux-bare-orca-dispatcher'
@@ -25,7 +22,7 @@ export type LinuxTerminalOrcaCliShimOptions = {
   resourcesPath?: string | null
   /** Trusted caller override; production requires the complete AppImage runtime identity. */
   appImagePath?: string | null
-  /** Test seam — defaults to $XDG_CACHE_HOME/orca/appimage. */
+  /** Test seam — defaults to $XDG_CACHE_HOME/loupist/appimage. */
   appImageCacheRootPath?: string
 }
 
@@ -65,7 +62,6 @@ function ensureAppImageShim(
     return null
   }
   const cacheRootPath = options.appImageCacheRootPath ?? getAppImageCacheRootPath()
-  removeAppImageLegacyLiveEndpoint(cacheRootPath)
 
   const liveLauncherPath = getBundledLauncherPath('linux', resourcesPath)
   if (!liveLauncherPath || !existsSync(liveLauncherPath)) {

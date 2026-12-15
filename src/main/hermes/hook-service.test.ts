@@ -317,7 +317,7 @@ describe('HermesHookService', () => {
     expect(existsSync(missing)).toBe(false)
   })
 
-  it('installs the plugin files into an active profile that already enables orca-status', async () => {
+  it('installs the plugin files into an active profile that already enables loupist-status', async () => {
     const root = makeTempHome()
     const home = join(root, 'profiles', 'soros')
     const pluginDir = join(home, 'plugins', HERMES_PLUGIN_NAME)

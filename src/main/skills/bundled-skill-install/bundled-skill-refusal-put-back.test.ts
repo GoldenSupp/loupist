@@ -13,7 +13,7 @@ import {
   removeSkillHomes,
   serviceInput,
   snapshot,
-  writeCopy
+  writeInstalledCopy
 } from './testing/bundled-skill-home'
 import { lateEditingFilesystem } from './testing/late-editing-filesystem'
 
@@ -32,9 +32,9 @@ describe('cross-drive refusal put-back', () => {
         placement === 'former root'
           ? join(home.home, '.gemini', 'skills', NAME)
           : join(dirname(home.claude), alias)
-      await writeCopy(home.shared, OLD_TEXT)
-      await writeCopy(former, OLD_TEXT)
-      const backups = join(home.home, '.agents', '.orca-skill-backups')
+      await writeInstalledCopy(home.shared, OLD_TEXT)
+      await writeInstalledCopy(former, OLD_TEXT)
+      const backups = join(home.home, '.agents', '.loupist-skill-backups')
       const late = lateEditingFilesystem(backups, former)
       const input = {
         ...serviceInput(home, { agents: ['claude'] }),
@@ -77,10 +77,12 @@ describe('cross-drive refusal put-back', () => {
   it('reports the moved-aside path once when the put-back finds the place taken', async () => {
     const home = await makeSkillHome()
     const former = join(home.home, '.gemini', 'skills', NAME)
-    await writeCopy(home.shared, OLD_TEXT)
-    await writeCopy(former, OLD_TEXT)
-    const backups = join(home.home, '.agents', '.orca-skill-backups')
-    const late = lateEditingFilesystem(backups, former, () => writeCopy(former, 'someone else\n'))
+    await writeInstalledCopy(home.shared, OLD_TEXT)
+    await writeInstalledCopy(former, OLD_TEXT)
+    const backups = join(home.home, '.agents', '.loupist-skill-backups')
+    const late = lateEditingFilesystem(backups, former, () =>
+      writeInstalledCopy(former, 'someone else\n')
+    )
     const input = serviceInput(home, { agents: ['claude'] })
     const plan = await previewBundledSkillInstall(input)
     const result = await installBundledSkills(
@@ -101,9 +103,9 @@ describe('cross-drive refusal put-back', () => {
   it('does not rename onto an empty folder that took the place before the put-back check', async () => {
     const home = await makeSkillHome()
     const former = join(home.home, '.gemini', 'skills', NAME)
-    await writeCopy(home.shared, OLD_TEXT)
-    await writeCopy(former, OLD_TEXT)
-    const backups = join(home.home, '.agents', '.orca-skill-backups')
+    await writeInstalledCopy(home.shared, OLD_TEXT)
+    await writeInstalledCopy(former, OLD_TEXT)
+    const backups = join(home.home, '.agents', '.loupist-skill-backups')
     // An empty directory is one a native rename could silently replace.
     const late = lateEditingFilesystem(backups, former, () => mkdir(former))
     let renamesOntoFormer = 0
@@ -134,9 +136,9 @@ describe('cross-drive refusal put-back', () => {
     const home = await makeSkillHome()
     const alias = 'former-skill'
     const former = join(dirname(home.claude), alias)
-    await writeCopy(home.shared, OLD_TEXT)
-    await writeCopy(former, OLD_TEXT)
-    const backups = join(home.home, '.agents', '.orca-skill-backups')
+    await writeInstalledCopy(home.shared, OLD_TEXT)
+    await writeInstalledCopy(former, OLD_TEXT)
+    const backups = join(home.home, '.agents', '.loupist-skill-backups')
     const late = lateEditingFilesystem(backups, former)
     let putBackAttempts = 0
     const filesystem: BundledSkillFilesystem = {

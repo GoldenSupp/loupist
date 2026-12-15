@@ -4,6 +4,7 @@ import type {
   WorldProcessingPreference,
   WorldProcessingState
 } from '../../../../../shared/world-processing'
+import { WorldSetup } from '../WorldSetup'
 import { useProcessingLabels } from './labels'
 import { ModelChoice, routeKey } from './Settings'
 
@@ -42,16 +43,20 @@ export function WorldProcessingSettingsControl({
       return
     }
     let mounted = true
+    let latest: string
+    setState(undefined)
     const refresh = () => {
+      const request = createNonSecureContextUuid()
+      latest = request
       void api
         .knowledge({
           selector,
           action: 'world',
           verb: 'models',
-          requestId: createNonSecureContextUuid()
+          requestId: request
         })
         .then((next) => {
-          if (!mounted) {
+          if (!mounted || latest !== request) {
             return
           }
           setState(next)
@@ -59,8 +64,14 @@ export function WorldProcessingSettingsControl({
           notifyPreferenceChange(next.preference)
         })
         .catch(() => {
-          if (mounted) {
-            setState(undefined)
+          if (mounted && latest === request) {
+            setState({
+              world: 'unavailable',
+              revision: '',
+              choices: [],
+              preference: null,
+              status: 'unavailable'
+            })
           }
         })
     }
@@ -78,6 +89,10 @@ export function WorldProcessingSettingsControl({
 
   if (!api || !selector || !state) {
     return null
+  }
+
+  if (state.world && state.world !== 'ready' && state.world !== 'empty') {
+    return <WorldSetup key={workspace} workspace={workspace} state={state.world} />
   }
 
   const handleChange = (next: WorldProcessingPreference) => {

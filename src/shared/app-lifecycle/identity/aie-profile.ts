@@ -110,11 +110,7 @@ export function aieProfilePathSync(
   return path
 }
 
-export function aieCliProfile(
-  inspect: typeof lstatSync,
-  env: NodeJS.ProcessEnv,
-  appData = aieAppData(process.platform, homedir(), env)
-): string {
+function cliProfileEntries(env: NodeJS.ProcessEnv, appData: string) {
   const dev = env.ORCA_DEV_CLI_INVOCATION === '1' || env.ORCA_APP_EXECUTABLE_NEEDS_APP_ROOT === '1'
   if (
     env.LOUPIST_AIE_SERVER_DATA_PATH ||
@@ -133,15 +129,30 @@ export function aieCliProfile(
     requested === env.ORCA_USER_DATA_PATH &&
     requested === macLocalUserData(userInfo().homedir, env.ORCA_BACKGROUND_LAUNCH === '1')
   ) {
-    checkAieDirectorySync(requested, inspect)
-    return requested
+    return { path: requested, entries: [requested] }
   }
   // A shell in a dev window has a private HOME. Keep the outer profile namespace pinned.
   const inside = dev && requested && homedir() === join(requested, 'home')
-  return aieProfilePathSync(
-    inspect,
+  return profileEntries(
     inside ? aieAppData(process.platform, userInfo().homedir, {}) : appData,
     dev ? 'dev' : 'desktop',
     env.LOUPIST_AIE_USER_DATA_PATH
   )
+}
+
+/** Offline helpers derive paths only. Launchers validate the directories before use. */
+export function aieCliProfileCandidate(env: NodeJS.ProcessEnv) {
+  return cliProfileEntries(env, aieAppData(process.platform, homedir(), env)).path
+}
+
+export function aieCliProfile(
+  inspect: typeof lstatSync,
+  env: NodeJS.ProcessEnv,
+  appData = aieAppData(process.platform, homedir(), env)
+): string {
+  const { path, entries } = cliProfileEntries(env, appData)
+  for (const entry of entries) {
+    checkAieDirectorySync(entry, inspect)
+  }
+  return path
 }

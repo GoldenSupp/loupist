@@ -23,5 +23,5 @@ export function getDefaultCreateProjectParent(
   if (configured && isAbsolute(configured) && !isUntouchedDefault) {
     return configured
   }
-  return join(home, 'orca', 'projects')
+  return join(home, 'loupist', 'projects')
 }

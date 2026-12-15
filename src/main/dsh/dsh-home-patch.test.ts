@@ -5,7 +5,7 @@ import {
   removeManagedDshPatch
 } from './dsh-home-patch'
 
-const HOOKS_PATH = '/home/dev/.orca/agent-hooks/dsh-hooks.json'
+const HOOKS_PATH = '/home/dev/.loupist-desktop/agent-hooks/dsh-hooks.json'
 
 function applyOrFail(text: string, hooksPath = HOOKS_PATH): string {
   const next = applyManagedDshPatch(text, hooksPath)

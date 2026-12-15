@@ -1,3 +1,6 @@
+import { recordPlacement } from '../loupist-placement'
+import { nativeBundledSkillFilesystem } from '../bundled-skill-filesystem'
+import { bundledSkillTextDigest } from '../bundled-skill-classification'
 import { createHash } from 'node:crypto'
 import {
   chmod,
@@ -144,7 +147,7 @@ export async function snapshot(path: string): Promise<string> {
 export async function leftoverSiblings(path: string): Promise<string[]> {
   const parent = join(path, '..')
   return (await readdir(parent).catch(() => [])).filter((name) =>
-    /\.orca-(?:stage|old)-/u.test(name)
+    /\.loupist-(?:stage|old)-/u.test(name)
   )
 }
 
@@ -160,4 +163,29 @@ export async function previewAndInstall(input: BundledSkillServiceInput) {
 
 export function opsOf(plan: BundledSkillPlan) {
   return plan.skills[0].ops.map((op) => [op.path, op.kind, op.reason])
+}
+
+export async function writeInstalledCopy(
+  path: string,
+  text: string,
+  extra: Record<string, string> = {}
+) {
+  await writeCopy(path, text, extra)
+  const root = directories.find((directory) => path.startsWith(directory))
+  if (!root) {
+    return
+  }
+  await recordPlacement(
+    {
+      stateDirectory: join(root, 'state'),
+      destination: { scope: 'global', homeDirectory: join(root, 'home') },
+      filesystem: nativeBundledSkillFilesystem
+    },
+    path,
+    {
+      kind: 'folder',
+      entries: ['SKILL.md:file'],
+      skillDigest: bundledSkillTextDigest(Buffer.from(text))
+    }
+  )
 }

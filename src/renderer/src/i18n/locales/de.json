@@ -2024,8 +2024,8 @@
     },
     "uninstall": {
       "groupTitle": "Deinstallieren",
-      "title": "Orca deinstallieren",
-      "searchDescription": "Agenten-Hooks, den Befehl orca, den Server orca serve und Hooks auf SSH-Hosts entfernen.",
+      "title": "Loupist deinstallieren",
+      "searchDescription": "Agenten-Hooks, den Befehl orca, den Server loupist serve und Hooks auf SSH-Hosts entfernen.",
       "keywords": {
         "uninstall": "deinstallieren",
         "remove": "entfernen",
@@ -2034,20 +2034,18 @@
         "hooks": "Hooks"
       },
       "copyCommand": "Befehl kopieren",
-      "quit": "Orca beenden",
+      "quit": "Loupist beenden",
       "next": {
-        "unknown": "Beende Orca und lösche dann die App.",
-        "macApp": "Beende Orca und ziehe es dann aus „Programme“ in den Papierkorb.",
-        "homebrew": "Orca wurde mit Homebrew installiert. Führe dies aus, um die App zu entfernen:",
+        "unknown": "Beende Loupist und lösche dann die App.",
+        "macApp": "Beende Loupist und ziehe es dann aus „Programme“ in den Papierkorb.",
+        "homebrew": "Loupist wurde mit Homebrew installiert. Führe dies aus, um die App zu entfernen:",
         "linuxPackage": "Führe dies aus, um das Paket zu entfernen:",
-        "windows": "Schließe den Vorgang im Windows-Deinstallationsprogramm ab. Orca wird beendet, sobald das Deinstallationsprogramm geöffnet wird.",
-        "appImage": "Beende Orca und lösche dann <path>{{path}}</path>."
+        "appImage": "Beende Loupist und lösche dann <path>{{path}}</path>."
       },
-      "openUninstaller": "Deinstallationsprogramm öffnen",
-      "agentStatusOff": "Der Agentenstatus ist aus. Orca fügt keine Hooks mehr hinzu, es sei denn, du aktivierst ihn unter Einstellungen → Agenten.",
-      "loadFailed": "Orca konnte nicht prüfen, was es installiert hat.",
+      "agentStatusOff": "Der Agentenstatus ist aus. Loupist fügt keine Hooks mehr hinzu, es sei denn, du aktivierst ihn unter Einstellungen → Agenten.",
+      "loadFailed": "Loupist konnte nicht prüfen, was es installiert hat.",
       "tryAgain": "Erneut versuchen",
-      "keeps": "Projekte, Worktrees und Orca-Einstellungen bleiben erhalten.",
+      "keeps": "Projekte, Worktrees und Loupist-Einstellungen bleiben erhalten.",
       "keepsShared": "{{name}} ist ebenfalls installiert, daher bleiben gemeinsam genutzte Hooks erhalten.",
       "closesTerminals": "Geöffnete Terminals werden geschlossen.",
       "removing": "Wird entfernt…",
@@ -2056,7 +2054,7 @@
       "rows": {
         "hooksIn": "Hooks in {{targets}}",
         "cliCommand": "<cmd>{{name}}</cmd>-CLI in deinem PATH",
-        "service": "Server <cmd>orca serve</cmd>",
+        "service": "Server <cmd>loupist serve</cmd>",
         "hookScripts": "Hook-Skripte",
         "terminalDaemon": "Terminal-Hintergrundprozess"
       },
@@ -2068,8 +2066,8 @@
         "sshHosts_other": "{{count}} SSH-Hosts"
       },
       "path": {
-        "codexAccount": "Von Orca verwaltetes Codex-Konto",
-        "appData": "Orca-App-Daten"
+        "codexAccount": "Von Loupist verwaltetes Codex-Konto",
+        "appData": "Loupist-App-Daten"
       },
       "host": {
         "ssh": "SSH",
@@ -2080,15 +2078,15 @@
       "summary": {
         "hooksIn": "Hooks in {{targets}}",
         "cliCommand": "die <cmd>{{name}}</cmd>-CLI",
-        "service": "der Server <cmd>orca serve</cmd>",
+        "service": "der Server <cmd>loupist serve</cmd>",
         "terminalDaemon": "der Terminal-Hintergrundprozess",
         "hookScripts": "Hook-Skripte",
         "nothing": "Außerhalb der App gibt es nichts zu entfernen.",
-        "loading": "Es wird geprüft, was Orca installiert hat…",
+        "loading": "Es wird geprüft, was Loupist installiert hat…",
         "done": "Entfernt. Lösche die App, um den Vorgang abzuschließen.",
         "problems_one": "Kläre noch 1 offenen Punkt, bevor du die App löschst.",
         "problems_other": "Kläre noch {{count}} offene Punkte, bevor du die App löschst.",
-        "stillInUse": "Einige Orca-Dateien werden noch verwendet und bleiben daher vorerst erhalten."
+        "stillInUse": "Einige Loupist-Dateien werden noch verwendet und bleiben daher vorerst erhalten."
       },
       "status": {
         "running": "Wird entfernt",
@@ -2096,8 +2094,8 @@
         "problem": "Erfordert Aufmerksamkeit",
         "kept": "Beibehalten"
       },
-      "stepFailed": "Orca konnte diesen Schritt nicht abschließen.",
-      "finishFailed": "Orca konnte das nicht ausführen.",
+      "stepFailed": "Loupist konnte diesen Schritt nicht abschließen.",
+      "finishFailed": "Loupist konnte das nicht ausführen.",
       "backgroundService": {
         "unitsNotFound": "Geplante Dienst-Units konnten nicht wiedergefunden werden; sie werden nicht als entfernt gemeldet",
         "directoryChanged": "Das Verzeichnis für Dienst-Units hat sich seit der Planung geändert ({{expectedDirectory}} -> {{actualDirectory}}); es wurde nichts entfernt"
@@ -2105,7 +2103,7 @@
       "detail": {
         "commandStillRegistered": "Der Befehl ist noch registriert.",
         "disableHooksFailed": "Agenten-Status-Hooks konnten nicht deaktiviert werden: {{detail}}",
-        "hooksStillPresent": "Orca-Hooks sind noch in dieser Datei vorhanden.",
+        "hooksStillPresent": "Loupist-Hooks sind noch in dieser Datei vorhanden.",
         "otherBuildUsesHooks": "{{otherBuild}} verwendet diese Hooks noch.",
         "otherBuildUsesScripts": "{{otherBuild}} verwendet sie noch.",
         "stillInstalledUnits": "Noch installiert: {{units}}",

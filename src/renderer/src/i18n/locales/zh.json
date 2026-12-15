@@ -881,8 +881,8 @@
     },
     "uninstall": {
       "groupTitle": "卸载",
-      "title": "卸载 Orca",
-      "searchDescription": "移除智能体钩子、orca 命令、orca serve 服务器和 SSH 主机上的钩子",
+      "title": "卸载 Loupist",
+      "searchDescription": "移除智能体钩子、loupist 命令、loupist serve 服务器和 SSH 主机上的钩子",
       "keywords": {
         "uninstall": "卸载",
         "remove": "移除",
@@ -891,20 +891,18 @@
         "hooks": "钩子"
       },
       "copyCommand": "复制命令",
-      "quit": "退出 Orca",
+      "quit": "退出 Loupist",
       "next": {
-        "unknown": "退出 Orca，然后删除应用",
-        "macApp": "退出 Orca，然后将它从“应用程序”文件夹拖到废纸篓",
-        "homebrew": "Orca 是通过 Homebrew 安装的，运行以下命令即可移除应用：",
+        "unknown": "退出 Loupist，然后删除应用",
+        "macApp": "退出 Loupist，然后将它从“应用程序”文件夹拖到废纸篓",
+        "homebrew": "Loupist 是通过 Homebrew 安装的，运行以下命令即可移除应用：",
         "linuxPackage": "运行以下命令即可移除软件包：",
-        "windows": "请在 Windows 卸载程序中完成卸载，卸载程序打开时 Orca 会退出",
-        "appImage": "退出 Orca，然后删除 <path>{{path}}</path>"
+        "appImage": "退出 Loupist，然后删除 <path>{{path}}</path>"
       },
-      "openUninstaller": "打开卸载程序",
-      "agentStatusOff": "智能体状态已关闭，除非你在“设置 → 智能体”中重新开启，否则 Orca 不会再添加钩子",
-      "loadFailed": "Orca 无法检查它安装了哪些内容",
+      "agentStatusOff": "智能体状态已关闭，除非你在“设置 → 智能体”中重新开启，否则 Loupist 不会再添加钩子",
+      "loadFailed": "Loupist 无法检查它安装了哪些内容",
       "tryAgain": "重试",
-      "keeps": "项目、工作树和 Orca 设置会保留",
+      "keeps": "项目、工作树和 Loupist 设置会保留",
       "keepsShared": "{{name}} 也已安装，因此与它共用的钩子也会保留",
       "closesTerminals": "打开的终端将会关闭",
       "removing": "正在移除…",
@@ -913,7 +911,7 @@
       "rows": {
         "hooksIn": "{{targets}}的钩子",
         "cliCommand": "PATH 中的 <cmd>{{name}}</cmd> 命令行工具",
-        "service": "<cmd>orca serve</cmd> 服务器",
+        "service": "<cmd>loupist serve</cmd> 服务器",
         "hookScripts": "钩子脚本",
         "terminalDaemon": "终端后台进程"
       },
@@ -925,8 +923,8 @@
         "sshHosts_one": "1 个 SSH 主机"
       },
       "path": {
-        "codexAccount": "Orca 管理的 Codex 账户",
-        "appData": "Orca 应用数据"
+        "codexAccount": "Loupist 管理的 Codex 账户",
+        "appData": "Loupist 应用数据"
       },
       "host": {
         "ssh": "SSH",
@@ -937,14 +935,14 @@
       "summary": {
         "hooksIn": "{{targets}}的钩子",
         "cliCommand": "<cmd>{{name}}</cmd> 命令行工具",
-        "service": "<cmd>orca serve</cmd> 服务器",
+        "service": "<cmd>loupist serve</cmd> 服务器",
         "terminalDaemon": "终端后台进程",
         "hookScripts": "钩子脚本",
         "nothing": "应用之外没有需要移除的内容",
-        "loading": "正在检查 Orca 安装了哪些内容…",
+        "loading": "正在检查 Loupist 安装了哪些内容…",
         "done": "已移除，删除应用即可完成卸载",
         "problems_other": "删除应用前，还有 {{count}} 项需要你处理",
-        "stillInUse": "部分 Orca 文件仍在使用中，暂时保留",
+        "stillInUse": "部分 Loupist 文件仍在使用中，暂时保留",
         "problems_one": "删除应用前，还有 1 项需要你处理。"
       },
       "status": {
@@ -953,8 +951,8 @@
         "problem": "需要处理",
         "kept": "已保留"
       },
-      "stepFailed": "Orca 无法完成此步骤",
-      "finishFailed": "Orca 无法完成此操作",
+      "stepFailed": "Loupist 无法完成此步骤",
+      "finishFailed": "Loupist 无法完成此操作",
       "backgroundService": {
         "unitsNotFound": "无法再次找到计划移除的服务单元；未将其报告为已移除",
         "directoryChanged": "服务单元目录自计划以来已更改（{{expectedDirectory}} -> {{actualDirectory}}）；未移除任何内容"
@@ -962,7 +960,7 @@
       "detail": {
         "commandStillRegistered": "该命令仍处于注册状态。",
         "disableHooksFailed": "无法关闭智能体状态钩子：{{detail}}",
-        "hooksStillPresent": "此文件中仍包含 Orca 钩子。",
+        "hooksStillPresent": "此文件中仍包含 Loupist 钩子。",
         "otherBuildUsesHooks": "{{otherBuild}} 仍在使用这些钩子。",
         "otherBuildUsesScripts": "{{otherBuild}} 仍在使用它们。",
         "stillInstalledUnits": "仍已安装：{{units}}",

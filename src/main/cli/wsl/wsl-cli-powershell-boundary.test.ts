@@ -38,7 +38,7 @@ describe('WSL CLI PowerShell boundary', () => {
     async () => {
       const root = await mkdtemp(join(tmpdir(), 'orca-wsl-powershell-boundary-'))
       const fixtureDir = join(root, 'fixture with spaces')
-      const bridgePath = join(fixtureDir, 'orca-wsl-bridge.ps1')
+      const bridgePath = join(fixtureDir, 'loupist-wsl-bridge.ps1')
       const targetPath = join(fixtureDir, 'argv-target.cjs')
       const wslCwd = join(root, 'WSL cwd with spaces')
 
@@ -135,7 +135,7 @@ describe('WSL CLI PowerShell boundary', () => {
       const root = await mkdtemp(join(tmpdir(), 'orca-wsl-managed-bridge-'))
       const userDataPath = join(root, "张三's O\u2019Brien Orca")
       const cliEntryPath = join(root, 'cli \u2018entry\u2019.cjs')
-      const bridgePath = join(root, 'orca-wsl-bridge.ps1')
+      const bridgePath = join(root, 'loupist-wsl-bridge.ps1')
       try {
         await writeFile(bridgePath, buildWslBridgeScript({ userDataPath, cliEntryPath }), 'utf8')
         await writeFile(

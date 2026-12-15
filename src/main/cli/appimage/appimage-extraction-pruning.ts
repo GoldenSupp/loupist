@@ -17,10 +17,7 @@ import {
 } from './appimage-generation-residency'
 
 import { removeExtractedAppImagePayload } from './appimage-payload-removal'
-import {
-  removeAppImageLegacyLiveEndpoint,
-  resolveAppImageLauncherEndpointPath
-} from './appimage-stable-launcher'
+import { resolveAppImageLauncherEndpointPath } from './appimage-stable-launcher'
 
 const EXTRACTION_STAGING_PREFIX = '.extract-'
 const ACTIVE_EXTRACTION_PREFIX = '.active-'
@@ -64,7 +61,6 @@ export async function pruneAppImageExtractedRoots(
 export async function removeAppImageInstalledPayloads(namespacePath: string): Promise<void> {
   const resolvedNamespace = resolve(namespacePath)
   const cacheRootPath = dirname(resolvedNamespace)
-  removeAppImageLegacyLiveEndpoint(cacheRootPath)
   if (await removeInstalledEndpoint(cacheRootPath, resolvedNamespace)) {
     await pruneNamespace(cacheRootPath, resolvedNamespace, new Set())
     await rm(join(resolvedNamespace, APPIMAGE_SOURCE_RECORD_NAME), { force: true }).catch(() => {})
@@ -93,7 +89,7 @@ async function removeInstalledEndpoint(
 
   const displacedPath = join(
     dirname(endpointPath),
-    `.orca-preserved-installed-${process.pid}-${randomUUID()}`
+    `.loupist-preserved-installed-${process.pid}-${randomUUID()}`
   )
   try {
     await rename(endpointPath, displacedPath)

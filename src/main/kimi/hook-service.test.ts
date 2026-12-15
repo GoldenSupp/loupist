@@ -29,7 +29,7 @@ describe('Kimi hook install beside an inline hooks array', () => {
     homedirMock.mockReturnValue(home)
     vi.stubEnv('KIMI_CODE_HOME', '')
     // Forward slashes keep Windows temp paths free of TOML escape sequences.
-    command = `sh '${home.replaceAll('\\', '/')}/.orca/agent-hooks/kimi-hook.sh'`
+    command = `sh '${home.replaceAll('\\', '/')}/.loupist-desktop/agent-hooks/kimi-hook.sh'`
     inline = `default_model = "k"\nhooks = [{ event = "Stop", command = "${command}" }]\n`
   })
 

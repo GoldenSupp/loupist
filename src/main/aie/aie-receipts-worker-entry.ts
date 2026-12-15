@@ -1,3 +1,4 @@
+import { profileFolder } from './profile-folders'
 import { backupBeforeMigration } from './knowledge-provision'
 import { pinKnowledgeFile } from './knowledge-files'
 import { chmod, lstat, mkdir, open, realpath } from 'node:fs/promises'
@@ -16,7 +17,7 @@ import type { Provision } from './knowledge-operations'
 installWorkerSendLedger('orca-aie-receipts')
 
 async function openExecutionReceipts(directory: string) {
-  const base = join(directory, 'aie')
+  const base = await profileFolder(directory, 'loupist')
   await mkdir(base, { recursive: true, mode: 0o700 })
   const folder = await lstat(base)
   requireThat(folder.isDirectory(), 'unavailable')
@@ -54,8 +55,13 @@ async function openExecutionReceipts(directory: string) {
 }
 
 async function knowledgePath(directory: string) {
-  const path = join(directory, 'aie', 'knowledge-v1.sqlite')
-  const file = await lstat(path)
+  const path = join(directory, 'loupist', 'knowledge-v1.sqlite')
+  const file = await lstat(path).catch((error: unknown) => {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      throw new KnowledgeFailure('setup-required')
+    }
+    throw error
+  })
   requireThat(
     file.isFile() && file.nlink === 1 && file.size > 0 && (await realpath(path)) === path,
     'unavailable'

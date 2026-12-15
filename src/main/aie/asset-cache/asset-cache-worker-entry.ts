@@ -4,6 +4,7 @@ import { isAbsolute, join } from 'node:path'
 import { parentPort, workerData } from 'node:worker_threads'
 import { hardenWindowsCredentialPath } from '../../../shared/secure-storage/windows-credential-file-io'
 import Database from '../../sqlite/sync-database'
+import { profileFolder } from '../profile-folders'
 import { checkDatabasePath } from '../sqlite-format'
 import { decode, initializeCache } from './format'
 import type { Operation, Reply, Request, Stored } from './store'
@@ -26,7 +27,7 @@ async function connect(directory: string) {
   if (!isAbsolute(directory)) {
     throw new Error('Missing profile directory')
   }
-  const folder = join(directory, 'aie-asset-cache')
+  const folder = await profileFolder(directory, 'loupist-asset-cache')
   await mkdir(folder, { recursive: true, mode: 0o700 })
   await secure(folder, true)
   const path = join(folder, 'openfigi-v3.sqlite')

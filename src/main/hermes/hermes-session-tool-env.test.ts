@@ -71,9 +71,9 @@ const writeMark = (name: string, generation: string) =>
 
 beforeEach(async () => {
   home = await mkdtemp(join(tmpdir(), 'orca-hermes-session-env-'))
-  await mkdir(join(home, 'plugins', 'orca-status'), { recursive: true })
-  await writeFile(join(home, 'plugins', 'orca-status', '__init__.py'), getPluginInitSource())
-  await writeFile(join(home, 'config.yaml'), 'plugins:\n  enabled: [orca-status]\n')
+  await mkdir(join(home, 'plugins', 'loupist-status'), { recursive: true })
+  await writeFile(join(home, 'plugins', 'loupist-status', '__init__.py'), getPluginInitSource())
+  await writeFile(join(home, 'config.yaml'), 'plugins:\n  enabled: [loupist-status]\n')
 })
 
 afterEach(async () => {
@@ -115,7 +115,7 @@ describe('publishHermesSessionToolEnv', () => {
     await markGateway(HERMES_PLUGIN_GENERATION)
     await writeFile(
       join(home, 'config.yaml'),
-      'plugins:\n  enabled: [orca-status]\n  disabled: [orca-status]\n'
+      'plugins:\n  enabled: [loupist-status]\n  disabled: [loupist-status]\n'
     )
     await expect(publish('bot', () => true, {})).rejects.toMatchObject({
       reason: 'botToolsNeedStatusHooks'

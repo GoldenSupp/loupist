@@ -2,6 +2,7 @@
 export type OrcaUninstallInstallKind =
   | 'mac-app'
   | 'mac-homebrew'
+  | 'windows-store'
   | 'windows-installer'
   | 'linux-appimage'
   | 'linux-package'

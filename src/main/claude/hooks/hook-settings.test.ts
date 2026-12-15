@@ -43,7 +43,7 @@ describe('Windows Claude-compatible hook ownership', () => {
   it.each(FORMS.flatMap((form) => PROFILES.map((profile) => ({ ...form, profile }))))(
     'keeps one Orca entry per event across installs and removes it: $name, $profile',
     ({ settings, exe, execForm, profile }) => {
-      const agentHooks = win32.join(profile, '.orca', 'agent-hooks')
+      const agentHooks = win32.join(profile, '.loupist-desktop', 'agent-hooks')
       const scriptFileName = `${settings.scriptBaseName}.cmd`
       const scriptPath = win32.join(agentHooks, scriptFileName)
       const exePath = win32.join(agentHooks, 'orca-agent-hook.exe')
@@ -89,7 +89,7 @@ describe('POSIX Claude-compatible async PermissionRequest ownership', () => {
     'keeps the async opt-in in one entry and removes it: $settings.scriptBaseName, remote=$remote',
     ({ settings, remote }) => {
       const scriptFileName = `${settings.scriptBaseName}.sh`
-      const scriptPath = `/home/dev/.orca/agent-hooks/${scriptFileName}`
+      const scriptPath = `/home/dev/.loupist-desktop/agent-hooks/${scriptFileName}`
       const hookFor = (eventName: string): HookCommandConfig =>
         remote
           ? getPosixManagedEventHook(eventName, scriptPath)

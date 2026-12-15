@@ -1,0 +1,127 @@
+import { createHash, randomUUID } from 'node:crypto'
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { test, expect, vi } from 'vitest'
+import { key } from './contract'
+import { registerProfileKnowledge, closeProfileReceipts } from './receipt-client'
+import type { KnowledgeSession } from './knowledge-operations'
+import { authorized, importWorld, initializeWorld } from './world/publisher'
+import type { WorldContext } from './graph/context'
+import { worldStorageState } from '../loupist/knowledge/builtin-processing'
+
+vi.mock('../worker-threads/worker-thread-entry-path', () => ({
+  currentWorkerEntryLayout: () => ({}),
+  resolveWorkerThreadEntryPath: () => join(__dirname, 'aie-receipts-worker-entry.ts')
+}))
+
+const addonPath = resolve(
+  process.env.LOUPIST_TEST_KNOWLEDGE_ADDON ??
+    (process.platform === 'win32'
+      ? `.cache/knowledge/win32-${process.arch}/knowledge.node`
+      : '.cache/mac-local/native/knowledge.node')
+)
+test.skipIf(!existsSync(addonPath) || !['darwin', 'win32'].includes(process.platform))(
+  'only approved World setup enables durable facts and Korean imports in a cold profile',
+  async () => {
+    const directory = realpathSync(mkdtempSync(join(tmpdir(), 'loupist-world-')))
+    const profileId = 'test'
+    const workspace = 'folder:example'
+    const sessionId = 'desktop'
+    const scope = {
+      workspace,
+      host: 'local',
+      kind: 'project',
+      view: 'world',
+      owner: '["project","project"]',
+      viewer: '["test",null,null,null]',
+      sessionId
+    } as const
+    function start(missing = false): WorldContext {
+      const client = registerProfileKnowledge<() => KnowledgeSession | undefined>(directory, {
+        profileId,
+        addonPath: missing ? join(directory, 'missing.node') : addonPath,
+        addonSha256: createHash('sha256').update(readFileSync(addonPath)).digest('hex'),
+        desktopSetup: true,
+        current: (resolveSession) => resolveSession(),
+        invalidate: () => {}
+      })
+      return {
+        scope,
+        profileId,
+        client,
+        signal: new AbortController().signal,
+        check: () => {},
+        identity: {
+          actor: 'user',
+          epoch: randomUUID(),
+          ownerKind: 'project',
+          sessionId,
+          storeWorkspaceId: key('knowledge.workspace', workspace, undefined),
+          principal: {
+            workspaceId: workspace,
+            hostId: 'local',
+            projectId: 'project',
+            viewerId: 'a'.repeat(64),
+            callerKey: 'desktop'
+          }
+        }
+      }
+    }
+    try {
+      const missing = start(true)
+      expect(await worldStorageState((_view, run) => run(missing))).toBe('missing-binary')
+      await closeProfileReceipts(directory)
+      const ctx = start()
+      const status = () => worldStorageState((_view, run) => run(ctx))
+      expect(await status()).toBe('setup-required')
+      expect(existsSync(join(directory, 'loupist', 'knowledge-v1.sqlite'))).toBe(false)
+      const editor = { purpose: 'editor', scope } as const
+      await expect(
+        initializeWorld(ctx, () => {
+          throw new Error('denied')
+        })
+      ).rejects.toThrow('denied')
+      expect(await status()).toBe('setup-required')
+      await initializeWorld(ctx, () => {})
+      expect(await status()).toBe('empty')
+      const lens = { ...ctx, scope: { ...scope, view: 'lens' as const } }
+      expect(
+        (await authorized(lens, { ...editor, scope: lens.scope }, lens.signal)).revisions
+      ).toEqual([])
+      await expect(initializeWorld(ctx, () => {})).rejects.toThrow('conflict')
+      const edit = {
+        op: 'save',
+        requestId: randomUUID(),
+        reviewed: true,
+        available: true,
+        title: 'Products',
+        source: 'X makes Y',
+        start: 0,
+        end: 9,
+        from: 'X',
+        relation: 'makes',
+        to: 'Y'
+      } as const
+      expect((await authorized(ctx, { ...editor, edit }, ctx.signal)).receipt?.requestId).toBe(
+        edit.requestId
+      )
+      const input = {
+        raw: 'symbol,period,metric,unit,currency,basis,scope,lang,scale,value\r\n005930,2024-Q1,매출액,통화,KRW,reported,group,ko,억,7.010\r\n'
+      }
+      const preview = await importWorld(ctx, { input })
+      expect(preview.batch.figures).toHaveLength(1)
+      await importWorld(ctx, { input, review: preview.review })
+      expect(await status()).toBe('ready')
+      await closeProfileReceipts(directory)
+      const next = start()
+      const result = await authorized(next, editor, next.signal)
+      expect(result.revisions.map((row) => row.from)).toEqual(['005930', 'X'])
+      expect(result.revisions[0].source).toContain('7.010')
+      expect(result.revisions[1].source).toBe('X makes Y')
+    } finally {
+      await closeProfileReceipts(directory)
+      rmSync(directory, { recursive: true, force: true })
+    }
+  }
+)

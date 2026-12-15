@@ -1,3 +1,4 @@
+import { ownsPlacement } from './loupist-placement'
 import { join, resolve } from 'node:path'
 import type { BundledSkillOp } from '../../../shared/skills/bundled/bundled-skill-plan'
 import type { BundledSkillSource } from './bundled-skill-sources'
@@ -125,6 +126,7 @@ export async function planFormerRootPlacements(
             !(await hasCloudReceipt(stateDirectory, keys))
       if (
         owned &&
+        (await ownsPlacement(input, path, observed)) &&
         !(await linkedFromTarget(input, roots, name, [path, join(rootRealPath, name)])) &&
         !(await hasPendingCloudTransaction(stateDirectory, keys)) &&
         (await filesystem.canWrite(rootRealPath))

@@ -151,6 +151,9 @@ export class KnowledgeFailure extends Error {
       | 'unconfirmed'
       | 'stale'
       | 'conflict'
+      | 'setup-required'
+      | 'missing-binary'
+      | 'disabled'
       | 'unavailable'
   ) {
     super(code)

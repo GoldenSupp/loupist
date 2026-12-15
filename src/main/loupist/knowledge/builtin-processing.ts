@@ -1,4 +1,9 @@
-import type { WorldProcessingRoute, WorldProcessingState } from '../../../shared/world-processing'
+import { authorized } from '../../aie/world/publisher'
+import type {
+  WorldStorageState,
+  WorldProcessingRoute,
+  WorldProcessingState
+} from '../../../shared/world-processing'
 import { requireThat } from '../../aie/contract'
 import type { desktopReader } from '../workspace-access'
 
@@ -17,48 +22,49 @@ export function resolveProcessingChoice(
   return choice
 }
 
-async function fallbackModelsState(
-  current: () => boolean,
-  signal: AbortSignal
-): Promise<WorldProcessingState> {
-  const { processingCapabilities } = await import('../../aie/processing/desktop')
-  const capability = await processingCapabilities({
-    check: () => requireThat(current() && !signal.aborted, 'denied')
-  })
-  return {
-    preference: null,
-    choices: capability.choices,
-    revision: '',
-    status: 'disabled',
-    ...(capability.reason ? { reason: capability.reason } : {})
-  }
-}
-
-export async function readDesktopModelsOrStatus(
-  reader: ReturnType<typeof desktopReader>,
-  current: () => boolean,
-  signal: AbortSignal
-): Promise<WorldProcessingState> {
+export async function worldStorageState(
+  reader?: ReturnType<typeof desktopReader>
+): Promise<WorldStorageState> {
+  requireThat(reader, 'approval_required')
   try {
     return await reader('world', async (context) => {
-      const { worldProcessor } = await import('../../aie/processing/desktop')
-      context.check()
-      try {
-        return await worldProcessor.state(context)
-      } catch (error) {
-        if (error instanceof Error && error.message === 'unavailable') {
-          return fallbackModelsState(current, signal)
-        }
-        throw error
-      }
+      const { page } = await authorized(
+        context,
+        {
+          scope: context.scope,
+          purpose: 'graph',
+          retrieval: { desktop: false, request: { mode: 'neighborhood', limit: 1 } }
+        },
+        context.signal
+      )
+      requireThat(page, 'unavailable')
+      return page.entityCount || page.nodes.length || page.restrictedRefs.length
+        ? ('ready' as const)
+        : ('empty' as const)
     })
   } catch (error) {
     if (
       error instanceof Error &&
-      (error.message === 'verified_knowledge_addon_unavailable' || error.message === 'unavailable')
+      (error.message === 'setup-required' ||
+        error.message === 'missing-binary' ||
+        error.message === 'disabled')
     ) {
-      return fallbackModelsState(current, signal)
+      return error.message
     }
-    throw error
+    return 'unavailable'
   }
+}
+
+export async function readDesktopModelsOrStatus(
+  reader: ReturnType<typeof desktopReader>
+): Promise<WorldProcessingState> {
+  const world = await worldStorageState(reader)
+  if (world !== 'ready' && world !== 'empty') {
+    return { world, status: 'unavailable', revision: '', choices: [], preference: null }
+  }
+  return reader('world', async (context) => {
+    const { worldProcessor } = await import('../../aie/processing/desktop')
+    context.check()
+    return { ...(await worldProcessor.state(context)), world }
+  })
 }

@@ -1,10 +1,10 @@
-import { access, readdir, rm } from 'node:fs/promises'
-import { join } from 'node:path'
+import { lstat, readFile, realpath, readdir, unlink } from 'node:fs/promises'
+import { basename, isAbsolute, join } from 'node:path'
 import { runProcess } from '@orca/process-host'
 import { SERVE_LAUNCHD_LABEL_PREFIX } from './serve-bundle-coordination'
 import { resolveSystemdServeUnitDirectory } from './systemd-serve-unit-directory'
 
-/** One `orca serve service install` unit; profiles other than the default carry a hash suffix. */
+/** One `loupist serve service install` unit; profiles other than the default carry a hash suffix. */
 export type InstalledServeServiceUnit = {
   manager: 'launchd' | 'systemd'
   name: string
@@ -61,13 +61,13 @@ export async function listInstalledServeServiceUnits(
       options.runtimeDir ?? process.env.XDG_RUNTIME_DIR,
       options.run ?? runServeServiceManager
     )
-    return (await listNames(dir, (file) => /^orca-serve(-[0-9a-f]{8})?\.service$/.test(file))).map(
-      (file): InstalledServeServiceUnit => ({
-        manager: 'systemd',
-        name: file,
-        unitPath: join(dir, file)
-      })
-    )
+    return (
+      await listNames(dir, (file) => /^loupist-serve(-[0-9a-f]{8})?\.service$/.test(file))
+    ).map((file): InstalledServeServiceUnit => ({
+      manager: 'systemd',
+      name: file,
+      unitPath: join(dir, file)
+    }))
   }
   return []
 }
@@ -78,16 +78,54 @@ export async function removeServeServiceUnit(
   run: ServeServiceRun,
   uid: number
 ): Promise<boolean> {
-  await (unit.manager === 'launchd'
+  const launch = unit.manager === 'launchd'
+  const valid = launch
+    ? /^ai\.loupist\.desktop\.serve(?:\.[0-9a-f]{8})?$/.test(unit.name)
+    : /^loupist-serve(?:-[0-9a-f]{8})?\.service$/.test(unit.name)
+  if (!valid || basename(unit.unitPath) !== (launch ? `${unit.name}.plist` : unit.name)) {
+    return false
+  }
+  const file = await lstat(unit.unitPath).catch(() => null)
+  if (!file?.isFile() || file.nlink !== 1 || file.size > 65536) {
+    return false
+  }
+  const content = await readFile(unit.unitPath, 'utf8')
+  const executable = launch
+    ? /<key>ProgramArguments<\/key>\s*<array>\s*<string>([^<&]+)<\/string>\s*<string>serve<\/string>\s*<string>--supervise<\/string>/.exec(
+        content
+      )?.[1]
+    : /^ExecStart=([^\s"\\]+) serve --supervise --no-pairing(?: |$)/m.exec(content)?.[1]
+  if (
+    !executable ||
+    !isAbsolute(executable) ||
+    basename(executable) !== 'loupist' ||
+    !content.includes('LOUPIST_AIE_USER_DATA_PATH') ||
+    (launch
+      ? !content.includes(`<string>${unit.name}</string>`) ||
+        content.split('<key>ProgramArguments</key>').length !== 2
+      : content.split('ExecStart=').length !== 2)
+  ) {
+    return false
+  }
+  const target = await realpath(executable).catch(() => null)
+  if (!target || basename(target) !== 'loupist' || !(await lstat(target)).isFile()) {
+    return false
+  }
+  const stopped = await (launch
     ? run('launchctl', ['bootout', `gui/${uid}/${unit.name}`])
     : run('systemctl', ['--user', 'disable', '--now', unit.name]))
-  const existed = await access(unit.unitPath).then(
-    () => true,
-    () => false
-  )
-  await rm(unit.unitPath, { force: true })
-  if (unit.manager === 'systemd') {
+  const after = await lstat(unit.unitPath)
+  if (
+    stopped.code !== 0 ||
+    file.dev !== after.dev ||
+    file.ino !== after.ino ||
+    file.ctimeMs !== after.ctimeMs
+  ) {
+    return false
+  }
+  await unlink(unit.unitPath)
+  if (!launch) {
     await run('systemctl', ['--user', 'daemon-reload'])
   }
-  return existed
+  return true
 }

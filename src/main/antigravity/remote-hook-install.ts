@@ -29,7 +29,7 @@ export async function installAntigravityHooksRemote(
 ): Promise<AgentHookInstallStatus> {
   const home = remoteHome.replace(/\/$/, '')
   const remoteConfigPath = `${home}/.gemini/config/hooks.json`
-  const remoteScriptPath = `${home}/.orca/agent-hooks/antigravity-hook.sh`
+  const remoteScriptPath = `${home}/.loupist-desktop/agent-hooks/antigravity-hook.sh`
   try {
     const isManagedCommand = createAntigravityManagedCommandMatcher()
     for (let attempt = 0; attempt < MAX_REMOTE_INSTALL_CAS_ATTEMPTS; attempt++) {

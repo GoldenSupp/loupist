@@ -5,7 +5,6 @@ import {
   copyFileSync,
   fstatSync,
   linkSync,
-  lstatSync,
   mkdirSync,
   openSync,
   readSync,
@@ -21,7 +20,7 @@ import { quotePosixShellDoubleQuotedApostrophe } from '../../../shared/shell/lau
 const LAUNCHER_DIRECTORY_NAME = 'launcher'
 const LIVE_ENDPOINT_NAME = 'live'
 const INSTALLED_ENDPOINT_NAME = 'installed'
-const LAUNCHER_MARKER = '# orca-appimage-stable-launcher'
+const LAUNCHER_MARKER = '# loupist-appimage-stable-launcher'
 const LAUNCHER_WAIT_SECONDS = 5
 const LAUNCHER_MAX_BYTES = 16 * 1024
 
@@ -49,16 +48,6 @@ export function isAppImageStableLauncherReady(cacheRootPath: string): boolean {
 /** Ensures the persistent wrapper exists without publishing an endpoint. */
 export function ensureAppImageStableLauncher(cacheRootPath: string): string | null {
   return ensureAppImageStableLauncherFile(cacheRootPath)
-}
-
-/** Removes the legacy live endpoint only when it is a symlink. */
-export function removeAppImageLegacyLiveEndpoint(cacheRootPath: string): void {
-  const endpointPath = resolveAppImageLauncherEndpointPath(cacheRootPath, 'live')
-  try {
-    if (lstatSync(endpointPath).isSymbolicLink()) {
-      unlinkSync(endpointPath)
-    }
-  } catch {}
 }
 
 export function publishAppImageLauncherEndpoint(
@@ -129,7 +118,7 @@ function replaceOwnedLauncher(
 ): boolean {
   const displacedPath = join(
     dirname(launcherPath),
-    `.orca-preserved-launcher-${process.pid}-${randomUUID()}`
+    `.loupist-preserved-launcher-${process.pid}-${randomUUID()}`
   )
   try {
     renameSync(launcherPath, displacedPath)
@@ -239,7 +228,7 @@ while (( SECONDS <= deadline )); do
   fi
   sleep 0.1
 done
-printf 'Orca CLI is not ready; reopen Orca or register the CLI again.\\n' >&2
+printf 'Loupist CLI is not ready; reopen Loupist or register the CLI again.\\n' >&2
 exit 1
 `
 }

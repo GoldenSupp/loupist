@@ -153,7 +153,7 @@
       "isolationToolFree": "Tool-free isolated",
       "isolationReadOnly": "Read-only sandbox (review-only)",
       "isolationReadOnlyHint": "This agent runs in a read-only sandbox instead of tool-free mode. Suggestions require manual review and are marked as restricted provenance.",
-      "unprovisionedHint": "Connect or save a first World entry in this workspace to persist a default model.",
+      "unprovisionedHint": "Open World and check access before choosing a model.",
       "sectionTitle": "AI extraction model",
       "sectionHint": "Uses configured agents. All extracted facts require review before saving.",
       "missing": "Model unavailable",
@@ -402,7 +402,6 @@
       "obsidianMcp": "Obsidian MCP",
       "nativeMcp": "Configure a native MCP server and assign this workspace.",
       "notion": "Notion MCP",
-      "noNative": "World records are unavailable in this build. Folders and MCP connections remain available.",
       "choose": "Choose folder"
     },
     "searching": "Searching…",
@@ -531,6 +530,13 @@
       "sampleBanner": "Showing sample preview until real data is imported.",
       "importData": "Import data",
       "exitSample": "Hide sample",
+      "setupHint": "Save facts and financial records on this device for this project and profile.",
+      "setupAction": "Enable World and Lens",
+      "setupFailed": "Could not enable World and Lens. Try again.",
+      "missingBinary": "World and Lens are missing or damaged. Reinstall Loupist to use them.",
+      "storageError": "World and Lens could not open your records.",
+      "storageDisabled": "World and Lens are turned off for this project.",
+      "localOnly": "Open a local workspace to use World and Lens.",
       "emptyTitle": "No World entities yet",
       "importCsvJson": "Import CSV or JSON",
       "loadingWorld": "Loading World graph…",
@@ -2993,8 +2999,8 @@
     },
     "uninstall": {
       "groupTitle": "Uninstall",
-      "title": "Uninstall Orca",
-      "searchDescription": "Remove agent hooks, the orca command, the orca serve server and hooks on SSH hosts.",
+      "title": "Uninstall Loupist",
+      "searchDescription": "Remove Loupist agent hooks and the loupist command.",
       "keywords": {
         "uninstall": "uninstall",
         "remove": "remove",
@@ -3003,20 +3009,19 @@
         "hooks": "hooks"
       },
       "copyCommand": "Copy command",
-      "quit": "Quit Orca",
+      "quit": "Quit Loupist",
       "next": {
-        "unknown": "Quit Orca, then delete the app.",
-        "macApp": "Quit Orca, then drag it from Applications to the Trash.",
-        "homebrew": "Orca was installed with Homebrew. Run this to remove the app:",
+        "unknown": "Quit Loupist, then delete the app.",
+        "macApp": "Quit Loupist, then drag it from Applications to the Trash.",
+        "homebrew": "Loupist was installed with Homebrew. Run this to remove the app:",
         "linuxPackage": "Run this to remove the package:",
-        "windows": "Finish in the Windows uninstaller. Orca quits when it opens.",
-        "appImage": "Quit Orca, then delete <path>{{path}}</path>."
+        "windowsSettings": "Quit Loupist, then select Loupist in Windows Settings → Apps → Installed apps and choose Uninstall.",
+        "appImage": "Quit Loupist, then delete <path>{{path}}</path>."
       },
-      "openUninstaller": "Open uninstaller",
-      "agentStatusOff": "Agent status is off. Orca won't add hooks again unless you turn it on in Settings → Agents.",
-      "loadFailed": "Orca could not check what it installed.",
+      "agentStatusOff": "Agent status is off. Loupist won't add hooks again unless you turn it on in Settings → Agents.",
+      "loadFailed": "Loupist could not check what it installed.",
       "tryAgain": "Try again",
-      "keeps": "Projects, worktrees and Orca settings stay.",
+      "keeps": "Projects, worktrees and Loupist settings stay.",
       "keepsShared": "{{name}} is also installed, so hooks it shares stay too.",
       "closesTerminals": "Open terminals will close.",
       "removing": "Removing…",
@@ -3025,7 +3030,7 @@
       "rows": {
         "hooksIn": "Hooks in {{targets}}",
         "cliCommand": "<cmd>{{name}}</cmd> CLI on your PATH",
-        "service": "<cmd>orca serve</cmd> server",
+        "service": "<cmd>loupist serve</cmd> server",
         "hookScripts": "Hook scripts",
         "terminalDaemon": "Terminal background process"
       },
@@ -3041,8 +3046,8 @@
         "sshHosts_other": "{{count}} SSH hosts"
       },
       "path": {
-        "codexAccount": "Orca-managed Codex account",
-        "appData": "Orca app data"
+        "codexAccount": "Loupist-managed Codex account",
+        "appData": "Loupist app data"
       },
       "host": {
         "ssh": "SSH",
@@ -3053,15 +3058,15 @@
       "summary": {
         "hooksIn": "hooks in {{targets}}",
         "cliCommand": "the <cmd>{{name}}</cmd> CLI",
-        "service": "the <cmd>orca serve</cmd> server",
+        "service": "the <cmd>loupist serve</cmd> server",
         "terminalDaemon": "the terminal background process",
         "hookScripts": "hook scripts",
         "nothing": "Nothing outside the app to remove.",
-        "loading": "Checking what Orca installed…",
+        "loading": "Checking what Loupist installed…",
         "done": "Removed. Delete the app to finish.",
         "problems_one": "1 item needs you before you delete the app.",
         "problems_other": "{{count}} items need you before you delete the app.",
-        "stillInUse": "Some Orca files are still in use, so they stay for now."
+        "stillInUse": "Some Loupist files are still in use, so they stay for now."
       },
       "status": {
         "running": "Removing",
@@ -3069,12 +3074,12 @@
         "problem": "Needs attention",
         "kept": "Kept"
       },
-      "stepFailed": "Orca could not finish this step.",
-      "finishFailed": "Orca could not do that.",
+      "stepFailed": "Loupist could not finish this step.",
+      "finishFailed": "Loupist could not do that.",
       "detail": {
         "commandStillRegistered": "The command is still registered.",
         "disableHooksFailed": "Could not turn off agent status hooks: {{detail}}",
-        "hooksStillPresent": "Orca hooks are still in this file.",
+        "hooksStillPresent": "Loupist hooks are still in this file.",
         "otherBuildUsesHooks": "{{otherBuild}} still uses these hooks.",
         "otherBuildUsesScripts": "{{otherBuild}} still uses them.",
         "stillInstalledUnits": "Still installed: {{units}}",

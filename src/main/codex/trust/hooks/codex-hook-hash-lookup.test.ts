@@ -1,4 +1,5 @@
 import * as fs from 'node:fs/promises'
+import type * as appEnvironment from '../../../../shared/app-lifecycle/app-environment'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -14,6 +15,12 @@ import { getCodexHookTrustMemoPath, memoizeCodexHookAnswer } from './codex-hook-
 import { fingerprintCodexSync } from './codex-hook-trust-derivation'
 import { buildCodexHookCommand } from '../../hooks/definitions/codex-hook-command-form'
 import { getManagedScriptPath } from '../../hooks/definitions/codex-hook-definition'
+
+// Offline lookup runs without the desktop host, under a fresh CLI profile for each test.
+vi.mock('../../../../shared/app-lifecycle/app-environment', async (original) => ({
+  ...(await original<typeof appEnvironment>()),
+  hasAppEnvironment: () => false
+}))
 
 const memoRead = vi.hoisted(
   (): { hold: { path: string; pause: () => Promise<void> } | undefined } => ({ hold: undefined })
@@ -50,7 +57,14 @@ beforeEach(async () => {
   vi.stubEnv('HOME', home)
   vi.stubEnv('USERPROFILE', home)
   vi.stubEnv('CODEX_HOME', codexHome)
-  vi.stubEnv('ORCA_USER_DATA_PATH', root)
+  vi.stubEnv('APPDATA', home)
+  vi.stubEnv('XDG_CONFIG_HOME', home)
+  const appData =
+    process.platform === 'darwin' ? join(home, 'Library', 'Application Support') : home
+  const profile = join(appData, 'loupist-desktop')
+  await mkdir(profile, { recursive: true })
+  vi.stubEnv('ORCA_USER_DATA_PATH', profile)
+  vi.stubEnv('LOUPIST_AIE_USER_DATA_PATH', profile)
   vi.stubEnv('TMPDIR', root)
   vi.stubEnv('TEMP', root)
   vi.stubEnv('TMP', root)

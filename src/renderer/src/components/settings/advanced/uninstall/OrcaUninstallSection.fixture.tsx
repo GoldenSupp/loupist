@@ -11,7 +11,7 @@ import { OrcaUninstallPanel } from './OrcaUninstallSection'
 import type { OrcaUninstallModel, OrcaUninstallPhase } from './use-orca-uninstall'
 
 const CODEX_ACCOUNT_HOOKS: OrcaUninstallPath = {
-  path: '~/Library/Application Support/orca/codex-accounts/3f2a9c1e-5b7d-4e8a-9c61-2d4f8b0e7a15/home/hooks.json',
+  path: '~/Library/Application Support/loupist/codex-accounts/3f2a9c1e-5b7d-4e8a-9c61-2d4f8b0e7a15/home/hooks.json',
   orcaData: { kind: 'codex-account', relative: 'hooks.json' }
 }
 
@@ -21,18 +21,9 @@ const AGENTS: [string, string[]][] = [
   ['gemini', ['~/.gemini/settings.json']],
   ['antigravity', ['~/.gemini/config/hooks.json']],
   ['cursor', ['~/.cursor/hooks.json']],
-  ['copilot', ['~/.copilot/hooks/orca.json']],
-  ['grok', ['~/.grok/hooks/orca-status.json']],
-  ['opencode', ['~/.config/opencode/plugins/orca-opencode-status.js']],
-  [
-    'pi',
-    [
-      '~/.pi/agent/extensions/orca-status.ts',
-      '~/.pi/agent/extensions/orca-titles.ts',
-      '~/.pi/agent/extensions/orca-hooks.ts'
-    ]
-  ],
-  ['hermes', ['~/.hermes/plugins/orca-status/']],
+  ['copilot', ['~/.copilot/hooks/loupist.json']],
+  ['grok', ['~/.grok/hooks/loupist-status.json']],
+  ['hermes', ['~/.hermes/plugins/loupist-status/']],
   ['kimi', ['~/.kimi-code/config.toml']],
   ['qwen-code', ['~/.qwen/settings.json']]
 ]
@@ -53,7 +44,7 @@ function makeHost(kind: HostKind, state: OrcaUninstallEntryState): OrcaUninstall
 function makePlan(
   state: (part: string) => OrcaUninstallEntryState,
   installKind: OrcaUninstallInstallKind = 'mac-app',
-  otherOrcaBuildName: string | null = 'Orca RC',
+  otherOrcaBuildName: string | null = 'Loupist Preview',
   hosts: readonly HostKind[] = ['connected']
 ): OrcaUninstallPlan {
   return {
@@ -66,30 +57,22 @@ function makePlan(
       detail: state(`agent:${agent}`) === 'error' ? 'Permission denied' : null
     })),
     cliCommand: {
-      commandName: 'orca',
-      location: '/usr/local/bin/orca',
+      commandName: 'loupist',
+      location: '/usr/local/bin/loupist',
       state: state('cli'),
       detail: null
     },
-    backgroundService: {
-      location: 'launchd · com.stablyai.orca.serve',
-      state: state('service'),
-      detail: null
-    },
-    hookScripts: {
-      location: '~/.orca/agent-hooks',
-      state: state('scripts'),
-      detail: state('scripts') === 'kept-shared' ? 'Still used by codex.' : null
-    },
+    backgroundService: null,
+    hookScripts: null,
     hosts: hosts.map((kind) => makeHost(kind, state(`host:${kind}`))),
     terminalDaemon: {
-      location: '~/Library/Application Support/orca/daemon',
+      location: '~/Library/Application Support/loupist/daemon',
       state: state('daemon'),
       detail: state('daemon') === 'error' ? 'Timed out waiting for daemon self-shutdown' : null
     },
     otherOrcaBuildName,
-    appPath: '/Applications/Orca.app',
-    removeAppCommand: installKind === 'mac-homebrew' ? 'brew uninstall --cask orca' : null
+    appPath: '/Applications/Loupist.app',
+    removeAppCommand: null
   }
 }
 
@@ -152,7 +135,7 @@ export const expandedHostNotConnected = defineFixture({
   render: () => (
     <Frame
       value={model(
-        makePlan(() => 'present', 'mac-app', 'Orca RC', ['offline']),
+        makePlan(() => 'present', 'mac-app', 'Loupist Preview', ['offline']),
         'idle'
       )}
     />
@@ -181,12 +164,12 @@ export const doneMacApp = defineFixture({
   interact: expand
 })
 
-export const doneHomebrew = defineFixture({
+export const doneStore = defineFixture({
   width: 760,
   render: () => (
     <Frame
       value={model(
-        makePlan(() => 'removed', 'mac-homebrew'),
+        makePlan(() => 'removed', 'windows-store'),
         'done'
       )}
     />

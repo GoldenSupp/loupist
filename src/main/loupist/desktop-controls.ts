@@ -11,7 +11,16 @@ import { requireThat } from '../aie/contract'
 
 export const control = lazyZodSchema(() =>
   z.strictObject({
-    action: z.enum(['allow', 'deny', 'access', 'start', 'stop', 'accept', 'reject']),
+    action: z.enum([
+      'initializeWorld',
+      'allow',
+      'deny',
+      'access',
+      'start',
+      'stop',
+      'accept',
+      'reject'
+    ]),
     selector: z.string().min(1).max(4096),
     domain: z.enum(['portfolio', 'knowledge']),
     id: z.string().max(128).optional()

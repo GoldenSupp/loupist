@@ -536,24 +536,6 @@ describe('WorldExplorer & KnowledgeHub W3B integration', () => {
     })
   })
 
-  it('shows clean empty state without error banner when Electron wraps unprovisioned store error', async () => {
-    const worldQuery = vi.fn(async () => {
-      throw new Error("Error invoking remote method 'loupist:knowledge': Error: unavailable")
-    })
-    installMockLoupistApi(worldQuery)
-
-    const { container } = render(
-      <TooltipProvider>
-        <KnowledgeHub model={makeModel()} initialTab="world" />
-      </TooltipProvider>
-    )
-
-    await waitFor(() => {
-      expect(container.querySelector('[data-world-empty="true"]')).not.toBeNull()
-    })
-    expect(container.querySelector('[role="alert"]')).toBeNull()
-  })
-
   it('renders cleanly in Korean locale and resolves distinct Light/Dark canvas themes', async () => {
     await setRendererUiLanguage('ko')
     const worldQuery = vi.fn(async () => makeCommunityPage())

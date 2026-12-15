@@ -20,7 +20,11 @@ import {
 } from '../filesystem/skill-install-filesystem'
 import { createNativeSkillSlotAlias } from '../filesystem/skill-native-alias'
 
-export type BundledSkillPathStat = { kind: SkillFilesystemEntryKind; mtimeMs: number | null }
+export type BundledSkillPathStat = {
+  kind: SkillFilesystemEntryKind
+  mtimeMs: number | null
+  identity?: string
+}
 
 /** Host adapter for native/WSL/remote disks. Missing reads do not throw; failed writes do. */
 export type BundledSkillFilesystem = {
@@ -70,7 +74,11 @@ export const nativeBundledSkillFilesystem: BundledSkillFilesystem = {
   stat: async (path) => {
     try {
       const stats = await lstat(path)
-      return { kind: kindOf(stats), mtimeMs: stats.mtimeMs }
+      return {
+        kind: kindOf(stats),
+        mtimeMs: stats.mtimeMs,
+        identity: `${stats.dev}:${stats.ino}:${stats.birthtimeMs}`
+      }
     } catch (error) {
       return isMissing(error) ? { kind: 'missing', mtimeMs: null } : null
     }

@@ -13,7 +13,7 @@ type Data = ReturnType<typeof useWorkspaceData>
 export function ImportFile({ data, source }: { data: Data; source?: Source }) {
   const t = useTranslate()
   const input = useRef<HTMLInputElement>(null)
-  const disabled = data.busy || !data.hub?.native || source?.status === 'unavailable'
+  const disabled = data.busy || !data.hub || source?.status === 'unavailable'
   return (
     <>
       <input

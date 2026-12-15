@@ -105,7 +105,7 @@ export function desktopReader(access: Access, signal: AbortSignal) {
     run: (context: WorldContext) => Promise<T>
   ) {
     const client = workspaceKnowledgeClient()
-    requireThat(client, 'verified_knowledge_addon_unavailable')
+    requireThat(client, 'missing-binary')
     const stop = new AbortController()
     const lifetime = AbortSignal.any([stop.signal, configurationLifetime(), signal])
     const check = () =>

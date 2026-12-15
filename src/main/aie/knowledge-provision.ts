@@ -15,7 +15,7 @@ import { openKnowledgeNative } from './knowledge-native'
 import manifest from '../../../crates/aie-knowledge/schema-manifest.json'
 const layouts = new Map(manifest.map((row) => [row.version, row]))
 
-function requireLayout(db: Database) {
+export function requireLayout(db: Database) {
   const version = db.pragma('main.user_version', { simple: true })
   if (
     !db.isTransaction ||
@@ -194,7 +194,7 @@ export async function provisionKnowledgeScope(
     !isMainThread &&
       ['darwin', 'win32'].includes(process.platform) &&
       provision.desktopSetup === true &&
-      actor.actor === 'agent' &&
+      (actor.actor === 'agent' || (actor.actor === 'user' && actor.ownerKind === 'project')) &&
       current(),
     'denied'
   )
@@ -207,7 +207,7 @@ export async function provisionKnowledgeScope(
   id.parse(actor.principal.callerKey)
   id.parse(actor.sessionId)
   id.parse(actor.storeWorkspaceId)
-  const folder = join(directory, 'aie')
+  const folder = join(directory, 'loupist')
   const base = await lstat(folder)
   const uid = process.getuid?.()
   requireThat(
@@ -262,7 +262,28 @@ export async function provisionKnowledgeScope(
           .get(scope, viewerId) && live(),
         'denied'
       )
+      if (actor.actor === 'user') {
+        const document = JSON.stringify({
+          settings: {
+            fields: {
+              version: 1,
+              fields: [{ id: 'item', label: 'Item', kind: 'text' }],
+              view: null,
+              operations: []
+            }
+          },
+          pins: []
+        })
+        const audience = JSON.stringify([viewerId, actor.storeWorkspaceId, actor.sessionId])
+        const principal = JSON.stringify([audience, actor.actor, actor.principal.callerKey])
+        const digest = createHash('sha256')
+          .update(JSON.stringify([scope, principal, document]))
+          .digest('hex')
+        db.prepare(`INSERT INTO config(scope,revision,parent,document,preview_hash,approved_by,request_id)
+          VALUES (?,1,0,?,?,?,?)`).run(scope, document, digest, principal, randomUUID())
+      }
       lease.check()
+      requireThat(live(), 'denied')
       db.exec('COMMIT')
     } finally {
       db.close()

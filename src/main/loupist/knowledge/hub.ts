@@ -1,4 +1,5 @@
 import type { ConnectorRank, ImportPreview, StructuredInput } from '../../../shared/loupist/import'
+import type { WorldStorageState } from '../../../shared/world-processing'
 import { importQueue } from './ingest'
 import { fence } from './disclosure'
 import { requireThat } from '../../aie/contract'
@@ -34,7 +35,7 @@ export function knowledgeHub(
     ports: {
       process: (input: StructuredInput, review?: string) => Promise<ImportPreview>
       list: () => Promise<McpServer[]>
-      native: boolean
+      world: () => Promise<WorldStorageState>
       pick?: () => Promise<string | undefined>
       setup: () => Promise<unknown>
       builtin: (req: Extract<KnowledgeRequest, { action: 'world' | 'lens' }>) => Promise<unknown>
@@ -92,6 +93,7 @@ export function knowledgeHub(
     }
     if (request.action === 'sources') {
       const servers = await ports.list().catch(() => [])
+      const world = await ports.world()
       check()
       return {
         sources: sources(
@@ -105,10 +107,13 @@ export function knowledgeHub(
                 name: ports.pick ? source.name : source.id,
                 rank: ranks[source.id] ?? 30
               }
-            : source
+            : source.kind === 'builtin'
+              ? { ...source, status: world }
+              : source
         ),
         ...(ports.pick ? { imports: imports.list() } : {}),
-        native: ports.native
+        world,
+        native: world === 'ready' || world === 'empty'
       }
     }
     if (request.action === 'connect') {

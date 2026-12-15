@@ -18,7 +18,7 @@ import {
   removeSkillHomes,
   serviceInput,
   snapshot,
-  writeCopy
+  writeInstalledCopy
 } from './testing/bundled-skill-home'
 
 afterEach(removeSkillHomes)
@@ -27,7 +27,7 @@ afterEach(removeSkillHomes)
 async function externallyLinkedHome(text: string) {
   const home = await makeSkillHome()
   const library = join(home.root, 'library', 'test-skill')
-  await writeCopy(library, text)
+  await writeInstalledCopy(library, text)
   for (const path of [home.shared, home.claude]) {
     await mkdir(dirname(path), { recursive: true })
     await linkDirectory(library, path)
@@ -39,7 +39,7 @@ async function externallyLinkedHome(text: string) {
 async function formerNameCopy(root: string) {
   const text = OLD_TEXT.replace(`name: ${NAME}`, 'name: former-skill')
   const former = join(root, 'former-skill')
-  await writeCopy(former, text)
+  await writeInstalledCopy(former, text)
   const digest = createHash('sha256').update(text).digest('hex')
   const sources = [
     {
@@ -120,7 +120,7 @@ describe('skill linked from an external library', () => {
     const input = serviceInput(home, { agents: ['claude', 'cursor'] })
     await installBundledSkills(input, (await previewBundledSkillInstall(input)).planDigest)
     const moved = join(home.root, 'library-2', 'test-skill')
-    await writeCopy(moved, NEW_TEXT)
+    await writeInstalledCopy(moved, NEW_TEXT)
     for (const path of [library, home.shared, home.claude]) {
       await rm(path, { recursive: true })
     }
@@ -139,10 +139,10 @@ describe('skill linked from an external library', () => {
   it('updates only the installed copies, without adding a shared copy beside a linked agent', async () => {
     const home = await makeSkillHome()
     const library = join(home.root, 'library', 'test-skill')
-    await writeCopy(library, NEW_TEXT)
+    await writeInstalledCopy(library, NEW_TEXT)
     await mkdir(dirname(home.claude), { recursive: true })
     await linkDirectory(library, home.claude)
-    await writeCopy(home.cursor, OLD_TEXT)
+    await writeInstalledCopy(home.cursor, OLD_TEXT)
     const plan = await previewBundledSkillInstall(
       serviceInput(home, { agents: ['claude', 'cursor'], installedOnly: true })
     )
@@ -170,7 +170,7 @@ describe('skill linked from an external library', () => {
   it('never retires a former placement the shared link resolves into', async () => {
     const home = await makeSkillHome()
     const gemini = join(home.home, '.gemini', 'skills', NAME)
-    await writeCopy(gemini, NEW_TEXT)
+    await writeInstalledCopy(gemini, NEW_TEXT)
     await mkdir(dirname(home.shared), { recursive: true })
     await linkDirectory(gemini, home.shared)
     const before = await Promise.all([home.shared, gemini].map(snapshot))
@@ -186,7 +186,7 @@ describe('skill linked from an external library', () => {
   it("retires Orca's stale Gemini copy beside a kept external link", async () => {
     const { home, library } = await externallyLinkedHome(NEW_TEXT)
     const gemini = join(home.home, '.gemini', 'skills', NAME)
-    await writeCopy(gemini, OLD_TEXT)
+    await writeInstalledCopy(gemini, OLD_TEXT)
     const input = serviceInput(home, { agents: ['claude'] })
     await autoUpdateInstalledBundledSkills({ ...input, names: [NAME] })
     expect(await snapshot(gemini)).toBe('missing')

@@ -17,7 +17,7 @@ import {
   makeSkillHome,
   removeSkillHomes,
   serviceInput,
-  writeCopy,
+  writeInstalledCopy,
   type SkillHome
 } from './testing/bundled-skill-home'
 
@@ -50,7 +50,7 @@ function lateWriterFilesystem(home: SkillHome): BundledSkillFilesystem {
     ...nativeBundledSkillFilesystem,
     rename: async (source, destination) => {
       await nativeBundledSkillFilesystem.rename(source, destination)
-      if (source === target && basename(destination).startsWith('.alpha.orca-old')) {
+      if (source === target && basename(destination).startsWith('.alpha.loupist-old')) {
         await writeFile(join(destination, 'SKILL.md'), text('alpha', 'late edit'))
       }
     }
@@ -61,8 +61,11 @@ describe('per-skill silent update of unedited Orca copies', () => {
   it('updates every unedited skill, including CRLF legacy copies, and leaves nothing to ask', async () => {
     const home = await makeSkillHome()
     for (const name of NAMES) {
-      await writeCopy(skillPath(home, 'shared', name), text(name, 'old'))
-      await writeCopy(skillPath(home, 'claude', name), text(name, 'old').replace(/\n/gu, '\r\n'))
+      await writeInstalledCopy(skillPath(home, 'shared', name), text(name, 'old'))
+      await writeInstalledCopy(
+        skillPath(home, 'claude', name),
+        text(name, 'old').replace(/\n/gu, '\r\n')
+      )
     }
 
     const result = await autoUpdateInstalledBundledSkills({ ...input(home), names: NAMES })
@@ -79,10 +82,13 @@ describe('per-skill silent update of unedited Orca copies', () => {
 
   it('updates only the unedited skill and leaves a repair and an edited copy to ask about', async () => {
     const home = await makeSkillHome()
-    await writeCopy(skillPath(home, 'shared', 'alpha'), text('alpha', 'old'))
+    await writeInstalledCopy(skillPath(home, 'shared', 'alpha'), text('alpha', 'old'))
     // An interrupted swap: the target is gone and Orca's old copy waits to be restored.
-    await writeCopy(join(dirname(home.shared), '.bravo.orca-old-1'), text('bravo', 'old'))
-    await writeCopy(skillPath(home, 'shared', 'charlie'), text('charlie', 'my own notes'))
+    await writeInstalledCopy(
+      join(dirname(home.shared), '.bravo.loupist-old-1'),
+      text('bravo', 'old')
+    )
+    await writeInstalledCopy(skillPath(home, 'shared', 'charlie'), text('charlie', 'my own notes'))
 
     const result = await autoUpdateInstalledBundledSkills({ ...input(home), names: NAMES })
 
@@ -96,8 +102,10 @@ describe('per-skill silent update of unedited Orca copies', () => {
 
   it('keeps the edited location of a skill while updating its unedited one', async () => {
     const home = await makeSkillHome()
-    await writeCopy(skillPath(home, 'shared', 'alpha'), text('alpha', 'old'))
-    await writeCopy(skillPath(home, 'claude', 'alpha'), text('alpha', 'old'), { 'notes.md': 'x' })
+    await writeInstalledCopy(skillPath(home, 'shared', 'alpha'), text('alpha', 'old'))
+    await writeInstalledCopy(skillPath(home, 'claude', 'alpha'), text('alpha', 'old'), {
+      'notes.md': 'x'
+    })
 
     await autoUpdateInstalledBundledSkills({ ...input(home), names: ['alpha'] })
 
@@ -108,7 +116,7 @@ describe('per-skill silent update of unedited Orca copies', () => {
   it('leaves only the skill whose silent update failed for the prompt', async () => {
     const home = await makeSkillHome()
     for (const name of NAMES) {
-      await writeCopy(skillPath(home, 'shared', name), text(name, 'old'))
+      await writeInstalledCopy(skillPath(home, 'shared', name), text(name, 'old'))
     }
     const failBravo: BundledSkillFilesystem = {
       ...nativeBundledSkillFilesystem,
@@ -137,12 +145,12 @@ describe('per-skill silent update of unedited Orca copies', () => {
 
   it('reports where unpreservable edits remain and never deletes them', async () => {
     const home = await makeSkillHome()
-    await writeCopy(skillPath(home, 'shared', 'alpha'), text('alpha', 'old'))
+    await writeInstalledCopy(skillPath(home, 'shared', 'alpha'), text('alpha', 'old'))
     // The shared backup directory refuses writes, as when it is not writable by this user.
     const unwritableBackups = (filesystem: BundledSkillFilesystem): BundledSkillFilesystem => ({
       ...filesystem,
       rename: async (source, target) => {
-        if (basename(dirname(target)) === '.orca-skill-backups') {
+        if (basename(dirname(target)) === '.loupist-skill-backups') {
           throw Object.assign(new Error('denied'), { code: 'EACCES' })
         }
         return filesystem.rename(source, target)
@@ -157,7 +165,7 @@ describe('per-skill silent update of unedited Orca copies', () => {
     const outcome = result.skills[0]?.ops[0]
     expect(outcome).toMatchObject({ status: 'failed', error: 'EACCES' })
     const stranded = outcome?.strandedPath ?? ''
-    expect(basename(stranded)).toMatch(/^\.alpha\.orca-old/u)
+    expect(basename(stranded)).toMatch(/^\.alpha\.loupist-old/u)
     expect(await readFile(join(stranded, 'SKILL.md'), 'utf8')).toBe(text('alpha', 'late edit'))
     expect(await readSkill(home, 'shared', 'alpha')).toBe(text('alpha', 'new'))
 

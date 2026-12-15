@@ -1060,8 +1060,8 @@
     },
     "uninstall": {
       "groupTitle": "アンインストール",
-      "title": "Orca をアンインストール",
-      "searchDescription": "Agent のフック、orca コマンド、orca serve サーバー、SSH ホスト上のフックを削除します。",
+      "title": "Loupist をアンインストール",
+      "searchDescription": "Agent のフック、loupist コマンド、loupist serve サーバー、SSH ホスト上のフックを削除します。",
       "keywords": {
         "uninstall": "アンインストール",
         "remove": "削除",
@@ -1070,20 +1070,18 @@
         "hooks": "フック"
       },
       "copyCommand": "コマンドをコピー",
-      "quit": "Orca を終了",
+      "quit": "Loupist を終了",
       "next": {
-        "unknown": "Orca を終了してから、アプリを削除してください。",
-        "macApp": "Orca を終了してから、「アプリケーション」からゴミ箱へドラッグしてください。",
-        "homebrew": "Orca は Homebrew でインストールされています。アプリを削除するには、次を実行してください:",
+        "unknown": "Loupist を終了してから、アプリを削除してください。",
+        "macApp": "Loupist を終了してから、「アプリケーション」からゴミ箱へドラッグしてください。",
+        "homebrew": "Loupist は Homebrew でインストールされています。アプリを削除するには、次を実行してください:",
         "linuxPackage": "パッケージを削除するには、次を実行してください:",
-        "windows": "Windows のアンインストーラーで完了してください。アンインストーラーが開くと Orca は終了します。",
-        "appImage": "Orca を終了してから、<path>{{path}}</path> を削除してください。"
+        "appImage": "Loupist を終了してから、<path>{{path}}</path> を削除してください。"
       },
-      "openUninstaller": "アンインストーラーを開く",
-      "agentStatusOff": "Agent ステータスはオフです。「設定 → Agent」でオンにしない限り、Orca がフックを再び追加することはありません。",
-      "loadFailed": "Orca はインストールしたものを確認できませんでした。",
+      "agentStatusOff": "Agent ステータスはオフです。「設定 → Agent」でオンにしない限り、Loupist がフックを再び追加することはありません。",
+      "loadFailed": "Loupist はインストールしたものを確認できませんでした。",
       "tryAgain": "再試行",
-      "keeps": "プロジェクト、ワークツリー、Orca の設定は残ります。",
+      "keeps": "プロジェクト、ワークツリー、Loupist の設定は残ります。",
       "keepsShared": "{{name}} もインストールされているため、共有しているフックも残ります。",
       "closesTerminals": "開いているターミナルは閉じられます。",
       "removing": "削除中…",
@@ -1092,7 +1090,7 @@
       "rows": {
         "hooksIn": "{{targets}} のフック",
         "cliCommand": "PATH 上の <cmd>{{name}}</cmd> CLI",
-        "service": "<cmd>orca serve</cmd> サーバー",
+        "service": "<cmd>loupist serve</cmd> サーバー",
         "hookScripts": "フックスクリプト",
         "terminalDaemon": "ターミナルのバックグラウンドプロセス"
       },
@@ -1104,8 +1102,8 @@
         "sshHosts_one": "1 台の SSH ホスト"
       },
       "path": {
-        "codexAccount": "Orca が管理する Codex アカウント",
-        "appData": "Orca のアプリデータ"
+        "codexAccount": "Loupist が管理する Codex アカウント",
+        "appData": "Loupist のアプリデータ"
       },
       "host": {
         "ssh": "SSH",
@@ -1116,14 +1114,14 @@
       "summary": {
         "hooksIn": "{{targets}} のフック",
         "cliCommand": "<cmd>{{name}}</cmd> CLI",
-        "service": "<cmd>orca serve</cmd> サーバー",
+        "service": "<cmd>loupist serve</cmd> サーバー",
         "terminalDaemon": "ターミナルのバックグラウンドプロセス",
         "hookScripts": "フックスクリプト",
         "nothing": "アプリ以外に削除するものはありません。",
-        "loading": "Orca がインストールしたものを確認中…",
+        "loading": "Loupist がインストールしたものを確認中…",
         "done": "削除しました。最後にアプリを削除してください。",
         "problems_other": "アプリを削除する前に、{{count}} 件の項目に対応が必要です。",
-        "stillInUse": "一部の Orca ファイルはまだ使用中のため、今は残ります。",
+        "stillInUse": "一部の Loupist ファイルはまだ使用中のため、今は残ります。",
         "problems_one": "アプリを削除する前に 1 件の確認が必要です。"
       },
       "status": {
@@ -1132,8 +1130,8 @@
         "problem": "対応が必要",
         "kept": "保持"
       },
-      "stepFailed": "Orca はこの手順を完了できませんでした。",
-      "finishFailed": "Orca はその操作を実行できませんでした。",
+      "stepFailed": "Loupist はこの手順を完了できませんでした。",
+      "finishFailed": "Loupist はその操作を実行できませんでした。",
       "backgroundService": {
         "unitsNotFound": "削除予定のサービスユニットを再検出できなかったため、削除済みとして報告しません",
         "directoryChanged": "計画時点からサービスユニットのディレクトリが変更されたため（{{expectedDirectory}} -> {{actualDirectory}}）、何も削除されませんでした"
@@ -1141,7 +1139,7 @@
       "detail": {
         "commandStillRegistered": "コマンドがまだ登録されています。",
         "disableHooksFailed": "Agent のステータスフックを無効にできませんでした: {{detail}}",
-        "hooksStillPresent": "このファイルに Orca フックがまだ残っています。",
+        "hooksStillPresent": "このファイルに Loupist フックがまだ残っています。",
         "otherBuildUsesHooks": "{{otherBuild}} が引き続きこれらのフックを使用しています。",
         "otherBuildUsesScripts": "{{otherBuild}} が引き続き使用しています。",
         "stillInstalledUnits": "まだインストールされています: {{units}}",

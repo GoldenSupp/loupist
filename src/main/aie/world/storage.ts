@@ -93,7 +93,7 @@ async function legacy(
       /^[a-f0-9]{64}$/.test(destination),
     'denied'
   )
-  const folder = join(directory, 'aie')
+  const folder = join(directory, 'loupist')
   const info = await lstat(folder)
   requireThat(
     info.isDirectory() &&

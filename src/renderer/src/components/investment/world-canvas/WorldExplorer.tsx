@@ -8,6 +8,7 @@ import { workspaceKey } from '../investment-state'
 import { useWorldExplorerQueries } from './use-world-explorer-queries'
 import { sanitizeWorldLabel } from './world-authority'
 import { WorldCanvas } from './WorldCanvas'
+import { WorldSetup } from '../WorldSetup'
 import { WorldEmptyState } from './WorldEmptyState'
 import {
   hasActiveWorldFilters,
@@ -158,13 +159,26 @@ export function WorldExplorer({
     )
   }
 
+  if (!queries.apiAvailable || queries.failure || queries.errorMessage) {
+    return (
+      <section className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-lg border border-border bg-card p-6 text-center">
+        <WorldSetup
+          key={scopeKey}
+          workspace={model.scope.workspace}
+          state={model.scope.host !== 'local' ? 'remote' : (queries.failure ?? 'unavailable')}
+          retry={queries.refresh}
+        />
+        <Button variant="outline" size="sm" onClick={onOpenSources}>
+          {t('investment.worldCanvas.importCsvJson', 'Import CSV or JSON')}
+        </Button>
+      </section>
+    )
+  }
   const isTrulyEmpty =
-    !queries.apiAvailable ||
-    (queries.addonUnavailable && !hasActiveWorldFilters(queries.effectiveState)) ||
-    (queries.rawPage !== null &&
-      queries.rawPage.entityCount === 0 &&
-      queries.rawPage.nodes.length === 0 &&
-      !hasActiveWorldFilters(queries.effectiveState))
+    queries.rawPage !== null &&
+    queries.rawPage.entityCount === 0 &&
+    queries.rawPage.nodes.length === 0 &&
+    !hasActiveWorldFilters(queries.effectiveState)
 
   if (isTrulyEmpty) {
     return (

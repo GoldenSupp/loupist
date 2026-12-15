@@ -4,7 +4,7 @@ export type { WorldPage, WorldQuery, WorldHit, WorldNode, WorldEdge } from './wo
 import type { ConnectorRank, ImportTicket, ImportPreview } from './import'
 import type { Program, ProgramRequest, ProgramControl } from '../rpc-contract/program-params'
 import type { WorldRevision } from '../world-editor'
-import type { WorldProcessingState } from '../world-processing'
+import type { WorldProcessingState, WorldStorageState } from '../world-processing'
 import type { KnowledgeRequest, PortfolioRequest } from '../rpc-contract/loupist-params'
 import type { PortfolioSnapshot, PortfolioReceipt } from './portfolio'
 export type Domain = 'knowledge' | 'portfolio'
@@ -36,7 +36,7 @@ export type ChatKnowledgeState = {
 }
 export type Control = {
   selector: string
-  action: 'allow' | 'deny' | 'access' | 'start' | 'stop' | 'accept' | 'reject'
+  action: 'initializeWorld' | 'allow' | 'deny' | 'access' | 'start' | 'stop' | 'accept' | 'reject'
   domain: Domain
   id?: string
 }
@@ -59,7 +59,12 @@ export type Access = {
   pending: ResearchDraft[]
   error?: string
 }
-export type HubSnapshot = { imports?: ImportTicket[]; sources: Source[]; native: boolean }
+export type HubSnapshot = {
+  world?: WorldStorageState
+  imports?: ImportTicket[]
+  sources: Source[]
+  native: boolean
+}
 export type NotePage = {
   hits: { objectId: string; location: string; revision: string; start: number; lineCount: number }[]
   cursor: number | null

@@ -1,3 +1,4 @@
+import { ownsPlacement } from './loupist-placement'
 import { join, resolve } from 'node:path'
 import type { BundledSkillOp } from '../../../shared/skills/bundled/bundled-skill-plan'
 import type { BundledSkillSource } from './bundled-skill-sources'
@@ -65,7 +66,7 @@ export async function planFormerSkillPlacements(
       owned = await releasedTarget(join(root.path, source.name))
     }
     const cloud = await hasCloudReceipt(stateDirectory, keys)
-    if (cloud) {
+    if (cloud || !(await ownsPlacement(input, path, observed))) {
       owned = false
     }
     installed ||= owned || (!cloud && classified.folderClass === 'edited')

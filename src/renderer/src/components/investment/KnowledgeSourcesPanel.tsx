@@ -208,10 +208,12 @@ export function KnowledgeSourcesPanel({
               </p>
             </div>
           </div>
-          <Badge variant="secondary">
-            <Check className="mr-1 size-3" />
-            {t('investment.sources.defaultBadge', 'Default')}
-          </Badge>
+          {data.hub?.native && (
+            <Badge variant="secondary">
+              <Check className="mr-1 size-3" />
+              {t('investment.sources.defaultBadge', 'Default')}
+            </Badge>
+          )}
         </div>
 
         {data.hub?.sources
@@ -237,14 +239,6 @@ export function KnowledgeSourcesPanel({
           <ChatKnowledgeSettingsControl workspace={model.scope.workspace} />
         </div>
       ) : null}
-      {data.hub && !data.hub.native && (
-        <p className="text-xs text-muted-foreground">
-          {t(
-            'investment.sources.noNative',
-            'World records are unavailable in this build. Folders and MCP connections remain available.'
-          )}
-        </p>
-      )}
       <AccessControls data={data} settings={settings} />
       {draftPreset && activeMeta ? (
         <div className="space-y-3 rounded-lg border border-border bg-card p-3.5 text-xs">

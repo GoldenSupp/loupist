@@ -2220,8 +2220,8 @@
     },
     "uninstall": {
       "groupTitle": "解除安裝",
-      "title": "解除安裝 Orca",
-      "searchDescription": "移除代理程式鉤子、orca 指令、orca serve 伺服器，以及 SSH 主機上的鉤子。",
+      "title": "解除安裝 Loupist",
+      "searchDescription": "移除代理程式鉤子、loupist 指令、loupist serve 伺服器，以及 SSH 主機上的鉤子。",
       "keywords": {
         "uninstall": "解除安裝",
         "remove": "移除",
@@ -2230,20 +2230,18 @@
         "hooks": "鉤子"
       },
       "copyCommand": "複製指令",
-      "quit": "結束 Orca",
+      "quit": "結束 Loupist",
       "next": {
-        "unknown": "結束 Orca，然後刪除應用程式。",
-        "macApp": "結束 Orca，然後將它從「應用程式」資料夾拖到垃圾桶。",
-        "homebrew": "Orca 是透過 Homebrew 安裝的。執行以下指令來移除應用程式：",
+        "unknown": "結束 Loupist，然後刪除應用程式。",
+        "macApp": "結束 Loupist，然後將它從「應用程式」資料夾拖到垃圾桶。",
+        "homebrew": "Loupist 是透過 Homebrew 安裝的。執行以下指令來移除應用程式：",
         "linuxPackage": "執行以下指令來移除套件：",
-        "windows": "請在 Windows 解除安裝程式中完成。解除安裝程式開啟時，Orca 會結束。",
-        "appImage": "結束 Orca，然後刪除 <path>{{path}}</path>。"
+        "appImage": "結束 Loupist，然後刪除 <path>{{path}}</path>。"
       },
-      "openUninstaller": "開啟解除安裝程式",
-      "agentStatusOff": "「代理程式狀態鉤子」已關閉。除非你到「設定 → 代理程式」重新開啟，否則 Orca 不會再加入鉤子。",
-      "loadFailed": "Orca 無法檢查它安裝了哪些項目。",
+      "agentStatusOff": "「代理程式狀態鉤子」已關閉。除非你到「設定 → 代理程式」重新開啟，否則 Loupist 不會再加入鉤子。",
+      "loadFailed": "Loupist 無法檢查它安裝了哪些項目。",
       "tryAgain": "再試一次",
-      "keeps": "專案、工作樹和 Orca 設定會保留。",
+      "keeps": "專案、工作樹和 Loupist 設定會保留。",
       "keepsShared": "{{name}} 也已安裝，因此它共用的鉤子也會保留。",
       "closesTerminals": "開啟中的終端機將會關閉。",
       "removing": "正在移除…",
@@ -2252,7 +2250,7 @@
       "rows": {
         "hooksIn": "{{targets}} 中的鉤子",
         "cliCommand": "PATH 中的 <cmd>{{name}}</cmd> CLI",
-        "service": "<cmd>orca serve</cmd> 伺服器",
+        "service": "<cmd>loupist serve</cmd> 伺服器",
         "hookScripts": "鉤子指令碼",
         "terminalDaemon": "終端機背景行程"
       },
@@ -2264,8 +2262,8 @@
         "sshHosts_one": "1 個 SSH 主機"
       },
       "path": {
-        "codexAccount": "Orca 管理的 Codex 帳戶",
-        "appData": "Orca 應用程式資料"
+        "codexAccount": "Loupist 管理的 Codex 帳戶",
+        "appData": "Loupist 應用程式資料"
       },
       "host": {
         "ssh": "SSH",
@@ -2276,14 +2274,14 @@
       "summary": {
         "hooksIn": "{{targets}} 中的鉤子",
         "cliCommand": "<cmd>{{name}}</cmd> CLI",
-        "service": "<cmd>orca serve</cmd> 伺服器",
+        "service": "<cmd>loupist serve</cmd> 伺服器",
         "terminalDaemon": "終端機背景行程",
         "hookScripts": "鉤子指令碼",
         "nothing": "應用程式以外沒有需要移除的項目。",
-        "loading": "正在檢查 Orca 安裝了哪些項目…",
+        "loading": "正在檢查 Loupist 安裝了哪些項目…",
         "done": "已移除。刪除應用程式即可完成。",
         "problems_other": "刪除應用程式前，還有 {{count}} 個項目需要你處理。",
-        "stillInUse": "部分 Orca 檔案仍在使用中，因此暫時保留。",
+        "stillInUse": "部分 Loupist 檔案仍在使用中，因此暫時保留。",
         "problems_one": "刪除應用程式前，還有 1 個項目需要你處理。"
       },
       "status": {
@@ -2292,8 +2290,8 @@
         "problem": "需要處理",
         "kept": "已保留"
       },
-      "stepFailed": "Orca 無法完成此步驟。",
-      "finishFailed": "Orca 無法執行此操作。",
+      "stepFailed": "Loupist 無法完成此步驟。",
+      "finishFailed": "Loupist 無法執行此操作。",
       "backgroundService": {
         "unitsNotFound": "無法再次找到預計移除的服務單元；不會回報為已移除",
         "directoryChanged": "服務單元目錄自規劃以來已變更（{{expectedDirectory}} -> {{actualDirectory}}）；未移除任何項目"
@@ -2301,7 +2299,7 @@
       "detail": {
         "commandStillRegistered": "此指令仍已註冊。",
         "disableHooksFailed": "無法關閉代理程式狀態鉤子：{{detail}}",
-        "hooksStillPresent": "此檔案中仍有 Orca 鉤子。",
+        "hooksStillPresent": "此檔案中仍有 Loupist 鉤子。",
         "otherBuildUsesHooks": "{{otherBuild}} 仍在使用這些鉤子。",
         "otherBuildUsesScripts": "{{otherBuild}} 仍在使用它們。",
         "stillInstalledUnits": "仍處於安裝狀態：{{units}}",

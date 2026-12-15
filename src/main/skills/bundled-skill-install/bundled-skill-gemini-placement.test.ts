@@ -1,3 +1,5 @@
+import { recordPlacement } from './loupist-placement'
+import { nativeBundledSkillFilesystem } from './bundled-skill-filesystem'
 import { createHash } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -16,7 +18,7 @@ import {
   removeSkillHomes,
   serviceInput,
   snapshot,
-  writeCopy
+  writeInstalledCopy
 } from './testing/bundled-skill-home'
 
 const digestOf = (text: string) => createHash('sha256').update(text).digest('hex')
@@ -35,12 +37,17 @@ describe('Gemini CLI bundled skill placement', () => {
 
   it("silently retires Orca's former ~/.gemini/skills link and copy", async () => {
     const home = await makeSkillHome()
-    await writeCopy(home.shared, NEW_TEXT)
+    await writeInstalledCopy(home.shared, NEW_TEXT)
     await mkdir(join(home.home, '.gemini', 'skills'), { recursive: true })
     await linkDirectory(home.shared, geminiSkill(home.home))
+    await recordPlacement(
+      { ...serviceInput(home), filesystem: nativeBundledSkillFilesystem },
+      geminiSkill(home.home),
+      { kind: 'link', target: home.shared }
+    )
     const copied = await makeSkillHome()
-    await writeCopy(copied.shared, OLD_TEXT)
-    await writeCopy(geminiSkill(copied.home), OLD_TEXT)
+    await writeInstalledCopy(copied.shared, OLD_TEXT)
+    await writeInstalledCopy(geminiSkill(copied.home), OLD_TEXT)
 
     for (const target of [home, copied]) {
       await autoUpdateInstalledBundledSkills({
@@ -55,8 +62,8 @@ describe('Gemini CLI bundled skill placement', () => {
   it("retires Orca's copy left under a skill's former name", async () => {
     const home = await makeSkillHome()
     const formerText = OLD_TEXT.replace(`name: ${NAME}`, 'name: former-skill')
-    await writeCopy(home.shared, NEW_TEXT)
-    await writeCopy(join(home.home, '.gemini', 'skills', 'former-skill'), formerText)
+    await writeInstalledCopy(home.shared, NEW_TEXT)
+    await writeInstalledCopy(join(home.home, '.gemini', 'skills', 'former-skill'), formerText)
     const source = {
       ...NEW_SOURCE,
       aliases: ['former-skill'],
@@ -72,16 +79,16 @@ describe('Gemini CLI bundled skill placement', () => {
 
   it("leaves a user's edited ~/.gemini/skills folder alone", async () => {
     const home = await makeSkillHome()
-    await writeCopy(home.shared, NEW_TEXT)
-    await writeCopy(geminiSkill(home.home), EDITED_TEXT)
+    await writeInstalledCopy(home.shared, NEW_TEXT)
+    await writeInstalledCopy(geminiSkill(home.home), EDITED_TEXT)
     await previewAndInstall(serviceInput(home, { agents: ['gemini'] }))
     expect(await snapshot(geminiSkill(home.home))).toBe(`dir[SKILL.md]:${EDITED_TEXT}`)
   })
 
   it("keeps a former copy that another agent's link points at", async () => {
     const home = await makeSkillHome()
-    await writeCopy(home.shared, NEW_TEXT)
-    await writeCopy(geminiSkill(home.home), NEW_TEXT)
+    await writeInstalledCopy(home.shared, NEW_TEXT)
+    await writeInstalledCopy(geminiSkill(home.home), NEW_TEXT)
     await mkdir(dirname(home.claude), { recursive: true })
     await linkDirectory(geminiSkill(home.home), home.claude)
     await previewAndInstall(serviceInput(home, { agents: ['claude'] }))
@@ -90,7 +97,7 @@ describe('Gemini CLI bundled skill placement', () => {
 
   it("keeps another agent's link when ~/.gemini/skills links to that agent's folder", async () => {
     const home = await makeSkillHome()
-    await writeCopy(home.shared, NEW_TEXT)
+    await writeInstalledCopy(home.shared, NEW_TEXT)
     await mkdir(dirname(home.claude), { recursive: true })
     await linkDirectory(home.shared, home.claude)
     await mkdir(join(home.home, '.gemini'))

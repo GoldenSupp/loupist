@@ -48,7 +48,8 @@ export async function authorized(context: WorldContext, input: AuthorCommand, si
     signal = AbortSignal.any([signal, visibility[scope.view].signal, configuration.signal])
   }
   const value = freeze(structuredClone(input))
-  const writing = value.purpose === 'editor' && (!!value.edit || !!value.structured?.review)
+  const writing =
+    value.purpose === 'editor' && (!!value.initialize || !!value.edit || !!value.structured?.review)
   const current = () => {
     signal.throwIfAborted()
     check()
@@ -78,6 +79,22 @@ export async function authorized(context: WorldContext, input: AuthorCommand, si
     }
   }
   return answer
+}
+
+export async function initializeWorld(context: WorldContext, assertFocused: () => void) {
+  await runDesktopKnowledge(() =>
+    authorized(
+      {
+        ...context,
+        check() {
+          context.check()
+          assertFocused()
+        }
+      },
+      { purpose: 'editor', scope: context.scope, initialize: true },
+      context.signal
+    )
+  )
 }
 
 export async function importWorld(

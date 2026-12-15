@@ -26,6 +26,14 @@ export function binaryEnvelope(payload: Buffer) {
 
 let loaded: { path: string; sha256: string; addon: unknown } | undefined
 export async function loadKnowledgeAddon(addonPath: string, addonSha256: string) {
+  try {
+    return await verifiedAddon(addonPath, addonSha256)
+  } catch {
+    throw new KnowledgeFailure('missing-binary')
+  }
+}
+
+async function verifiedAddon(addonPath: string, addonSha256: string) {
   const pin =
     process.platform === 'win32' ? (await import('./knowledge-files')).pinKnowledgeFile : undefined
   let moduleLease

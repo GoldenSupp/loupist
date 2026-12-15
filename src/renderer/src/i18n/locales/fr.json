@@ -1526,8 +1526,8 @@
     },
     "uninstall": {
       "groupTitle": "Désinstallation",
-      "title": "Désinstaller Orca",
-      "searchDescription": "Supprimer les hooks des agents, la commande orca, le serveur orca serve et les hooks sur les hôtes SSH.",
+      "title": "Désinstaller Loupist",
+      "searchDescription": "Supprimer les hooks des agents, la commande orca, le serveur loupist serve et les hooks sur les hôtes SSH.",
       "keywords": {
         "uninstall": "désinstaller",
         "remove": "retirer",
@@ -1536,20 +1536,18 @@
         "hooks": "hooks"
       },
       "copyCommand": "Copier la commande",
-      "quit": "Quitter Orca",
+      "quit": "Quitter Loupist",
       "next": {
-        "unknown": "Quittez Orca, puis supprimez l'application.",
-        "macApp": "Quittez Orca, puis faites-le glisser d'Applications vers la Corbeille.",
-        "homebrew": "Orca a été installé avec Homebrew. Exécutez ceci pour supprimer l'application :",
+        "unknown": "Quittez Loupist, puis supprimez l'application.",
+        "macApp": "Quittez Loupist, puis faites-le glisser d'Applications vers la Corbeille.",
+        "homebrew": "Loupist a été installé avec Homebrew. Exécutez ceci pour supprimer l'application :",
         "linuxPackage": "Exécutez ceci pour supprimer le paquet :",
-        "windows": "Terminez dans le programme de désinstallation de Windows. Orca se ferme à son ouverture.",
-        "appImage": "Quittez Orca, puis supprimez <path>{{path}}</path>."
+        "appImage": "Quittez Loupist, puis supprimez <path>{{path}}</path>."
       },
-      "openUninstaller": "Ouvrir le programme de désinstallation",
-      "agentStatusOff": "Le statut des agents est désactivé. Orca ne rajoutera pas de hooks, sauf si vous l'activez dans Paramètres → Agents.",
-      "loadFailed": "Orca n'a pas pu vérifier ce qu'il a installé.",
+      "agentStatusOff": "Le statut des agents est désactivé. Loupist ne rajoutera pas de hooks, sauf si vous l'activez dans Paramètres → Agents.",
+      "loadFailed": "Loupist n'a pas pu vérifier ce qu'il a installé.",
       "tryAgain": "Réessayer",
-      "keeps": "Les projets, les worktrees et les paramètres d'Orca sont conservés.",
+      "keeps": "Les projets, les worktrees et les paramètres d'Loupist sont conservés.",
       "keepsShared": "{{name}} est aussi installé, donc les hooks qu'il partage sont également conservés.",
       "closesTerminals": "Les terminaux ouverts seront fermés.",
       "removing": "Suppression…",
@@ -1558,7 +1556,7 @@
       "rows": {
         "hooksIn": "Hooks dans {{targets}}",
         "cliCommand": "CLI <cmd>{{name}}</cmd> dans votre PATH",
-        "service": "Serveur <cmd>orca serve</cmd>",
+        "service": "Serveur <cmd>loupist serve</cmd>",
         "hookScripts": "Scripts de hooks",
         "terminalDaemon": "Processus d'arrière-plan des terminaux"
       },
@@ -1572,8 +1570,8 @@
         "sshHosts_many": "{{count}} hôtes SSH"
       },
       "path": {
-        "codexAccount": "Compte Codex géré par Orca",
-        "appData": "Données de l'application Orca"
+        "codexAccount": "Compte Codex géré par Loupist",
+        "appData": "Données de l'application Loupist"
       },
       "host": {
         "ssh": "SSH",
@@ -1584,16 +1582,16 @@
       "summary": {
         "hooksIn": "les hooks dans {{targets}}",
         "cliCommand": "le CLI <cmd>{{name}}</cmd>",
-        "service": "le serveur <cmd>orca serve</cmd>",
+        "service": "le serveur <cmd>loupist serve</cmd>",
         "terminalDaemon": "le processus d'arrière-plan des terminaux",
         "hookScripts": "les scripts de hooks",
         "nothing": "Rien à supprimer en dehors de l'application.",
-        "loading": "Vérification de ce qu'Orca a installé…",
+        "loading": "Vérification de ce qu'Loupist a installé…",
         "done": "Supprimé. Supprimez l'application pour terminer.",
         "problems_one": "{{count}} élément nécessite votre intervention avant de supprimer l'application.",
         "problems_other": "{{count}} éléments nécessitent votre intervention avant de supprimer l'application.",
         "problems_many": "{{count}} éléments nécessitent votre intervention avant de supprimer l'application.",
-        "stillInUse": "Certains fichiers d'Orca sont encore utilisés, ils restent donc pour l'instant."
+        "stillInUse": "Certains fichiers d'Loupist sont encore utilisés, ils restent donc pour l'instant."
       },
       "status": {
         "running": "Suppression",
@@ -1601,8 +1599,8 @@
         "problem": "Attention requise",
         "kept": "Conservé"
       },
-      "stepFailed": "Orca n'a pas pu terminer cette étape.",
-      "finishFailed": "Orca n'a pas pu effectuer cette action.",
+      "stepFailed": "Loupist n'a pas pu terminer cette étape.",
+      "finishFailed": "Loupist n'a pas pu effectuer cette action.",
       "backgroundService": {
         "unitsNotFound": "Impossible de retrouver les unités de service prévues ; elles ne sont pas signalées comme supprimées",
         "directoryChanged": "Le répertoire des unités de service a changé depuis la planification ({{expectedDirectory}} -> {{actualDirectory}}) ; rien n'a été supprimé"
@@ -1610,7 +1608,7 @@
       "detail": {
         "commandStillRegistered": "La commande est toujours enregistrée.",
         "disableHooksFailed": "Impossible de désactiver les hooks de statut des agents : {{detail}}",
-        "hooksStillPresent": "Des hooks Orca sont toujours présents dans ce fichier.",
+        "hooksStillPresent": "Des hooks Loupist sont toujours présents dans ce fichier.",
         "otherBuildUsesHooks": "{{otherBuild}} utilise toujours ces hooks.",
         "otherBuildUsesScripts": "{{otherBuild}} les utilise toujours.",
         "stillInstalledUnits": "Toujours installés : {{units}}",

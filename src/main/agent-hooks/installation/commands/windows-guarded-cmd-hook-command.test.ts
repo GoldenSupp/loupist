@@ -22,8 +22,9 @@ function decodeEncodedPowerShell(command: string): string {
 
 describe('Windows guarded cmd.exe batch hook command', () => {
   it('wraps cmd-safe drive paths with an existence guard and round-trips through ownership parsing', () => {
-    const preToolPath = 'C:\\Users\\Alice_1\\.orca\\agent-hooks\\antigravity-pre-tool-use.cmd'
-    const stopPath = 'D:\\Users\\RUN~1\\.orca\\agent-hooks\\antigravity-stop.cmd'
+    const preToolPath =
+      'C:\\Users\\Alice_1\\.loupist-desktop\\agent-hooks\\antigravity-pre-tool-use.cmd'
+    const stopPath = 'D:\\Users\\RUN~1\\.loupist-desktop\\agent-hooks\\antigravity-stop.cmd'
 
     const silent = buildWindowsGuardedCmdHookCommand(preToolPath, { env: ENV })
     expect(silent).toBe(
@@ -52,20 +53,20 @@ describe('Windows guarded cmd.exe batch hook command', () => {
 
   it('refuses paths cmd.exe cannot carry safely and falls back to encoded PowerShell with Test-Path, fallback stdout, and open-stdin safety', () => {
     const unsafePaths = [
-      'C:\\Users\\Jane Doe\\.orca\\agent-hooks\\antigravity-pre-tool-use.cmd',
-      'C:\\Users\\Zoë\\.orca\\agent-hooks\\antigravity-pre-tool-use.cmd',
-      'C:\\Users\\a&calc\\.orca\\agent-hooks\\antigravity-pre-tool-use.cmd',
-      'C:\\Users\\a|b\\.orca\\agent-hooks\\antigravity-pre-tool-use.cmd',
-      'C:\\Users\\a^b\\.orca\\agent-hooks\\antigravity-pre-tool-use.cmd',
-      'C:\\Users\\a(b)\\.orca\\agent-hooks\\antigravity-pre-tool-use.cmd',
-      'C:\\Users\\%USERNAME%\\.orca\\agent-hooks\\antigravity-pre-tool-use.cmd',
-      'C:\\Users\\a!b\\.orca\\agent-hooks\\antigravity-pre-tool-use.cmd',
-      'C:\\Users\\a"b\\.orca\\agent-hooks\\antigravity-pre-tool-use.cmd',
-      "C:\\Users\\O'Neil\\.orca\\agent-hooks\\antigravity-pre-tool-use.cmd",
-      'C:\\Users\\$env\\.orca\\agent-hooks\\antigravity-pre-tool-use.cmd',
-      '\\\\server\\share\\dev\\.orca\\agent-hooks\\antigravity-pre-tool-use.cmd',
-      'C:\\\\Users\\Alice\\.orca\\agent-hooks\\antigravity-pre-tool-use.cmd',
-      'C:\\Users\\Alice:ads\\.orca\\agent-hooks\\antigravity-pre-tool-use.cmd'
+      'C:\\Users\\Jane Doe\\.loupist-desktop\\agent-hooks\\antigravity-pre-tool-use.cmd',
+      'C:\\Users\\Zoë\\.loupist-desktop\\agent-hooks\\antigravity-pre-tool-use.cmd',
+      'C:\\Users\\a&calc\\.loupist-desktop\\agent-hooks\\antigravity-pre-tool-use.cmd',
+      'C:\\Users\\a|b\\.loupist-desktop\\agent-hooks\\antigravity-pre-tool-use.cmd',
+      'C:\\Users\\a^b\\.loupist-desktop\\agent-hooks\\antigravity-pre-tool-use.cmd',
+      'C:\\Users\\a(b)\\.loupist-desktop\\agent-hooks\\antigravity-pre-tool-use.cmd',
+      'C:\\Users\\%USERNAME%\\.loupist-desktop\\agent-hooks\\antigravity-pre-tool-use.cmd',
+      'C:\\Users\\a!b\\.loupist-desktop\\agent-hooks\\antigravity-pre-tool-use.cmd',
+      'C:\\Users\\a"b\\.loupist-desktop\\agent-hooks\\antigravity-pre-tool-use.cmd',
+      "C:\\Users\\O'Neil\\.loupist-desktop\\agent-hooks\\antigravity-pre-tool-use.cmd",
+      'C:\\Users\\$env\\.loupist-desktop\\agent-hooks\\antigravity-pre-tool-use.cmd',
+      '\\\\server\\share\\dev\\.loupist-desktop\\agent-hooks\\antigravity-pre-tool-use.cmd',
+      'C:\\\\Users\\Alice\\.loupist-desktop\\agent-hooks\\antigravity-pre-tool-use.cmd',
+      'C:\\Users\\Alice:ads\\.loupist-desktop\\agent-hooks\\antigravity-pre-tool-use.cmd'
     ]
     const matchesPreTool = createManagedCommandMatcher('antigravity-pre-tool-use.cmd')
     for (const unsafePath of unsafePaths) {
@@ -84,13 +85,13 @@ describe('Windows guarded cmd.exe batch hook command', () => {
     }
     expect(
       buildWindowsGuardedCmdHookCommand(
-        'C:\\Users\\Alice\\.orca\\agent-hooks\\antigravity-pre-tool-use.cmd\\',
+        'C:\\Users\\Alice\\.loupist-desktop\\agent-hooks\\antigravity-pre-tool-use.cmd\\',
         { env: ENV }
       )
     ).toBeNull()
 
     const stopWrapped = wrapWindowsGuardedBatchHookCommand(
-      'C:\\Users\\Jane Doe\\.orca\\agent-hooks\\antigravity-stop.cmd',
+      'C:\\Users\\Jane Doe\\.loupist-desktop\\agent-hooks\\antigravity-stop.cmd',
       { fallbackStdout: '{"decision":""}', stdinMayStayOpen: true, env: ENV }
     )
     expect(createManagedCommandMatcher('antigravity-stop.cmd')(stopWrapped)).toBe(true)
@@ -100,7 +101,7 @@ describe('Windows guarded cmd.exe batch hook command', () => {
 
     // Legacy PowerShell launcher with ReadToEnd() is flagged for orphan repair.
     const legacyReadToEnd = wrapWindowsHookCommand(
-      'C:\\Users\\Jane Doe\\.orca\\agent-hooks\\antigravity-pre-tool-use.cmd'
+      'C:\\Users\\Jane Doe\\.loupist-desktop\\agent-hooks\\antigravity-pre-tool-use.cmd'
     )
     expect(shouldRepairOrphanedWindowsHookCommand(legacyReadToEnd)).toBe(true)
     expect(shouldRepairOrphanedWindowsHookCommand('C:/team/agent-hooks/antigravity-stop.cmd')).toBe(
@@ -113,7 +114,7 @@ describe('Windows guarded cmd.exe batch hook command', () => {
     process.env.SystemRoot = 'D:\\Custom Windows'
     try {
       const wrapped = wrapWindowsGuardedBatchHookCommand(
-        'C:\\Users\\Jane Doe\\.orca\\agent-hooks\\antigravity-stop.cmd',
+        'C:\\Users\\Jane Doe\\.loupist-desktop\\agent-hooks\\antigravity-stop.cmd',
         { fallbackStdout: '{"decision":""}', stdinMayStayOpen: true }
       )
       expect(wrapped).toMatch(
@@ -134,7 +135,7 @@ describe('Windows guarded cmd.exe batch hook command', () => {
   })
 
   it('rejects relative, non-.orca, non-System32, tampered, or composite guarded cmd.exe commands during ownership matching', () => {
-    const path = 'C:\\Users\\Alice\\.orca\\agent-hooks\\antigravity-pre-tool-use.cmd'
+    const path = 'C:\\Users\\Alice\\.loupist-desktop\\agent-hooks\\antigravity-pre-tool-use.cmd'
     const valid = buildWindowsGuardedCmdHookCommand(path, { env: ENV })!
     const matchesPreTool = createManagedCommandMatcher('antigravity-pre-tool-use.cmd')
     const matchesStop = createManagedCommandMatcher('antigravity-stop.cmd')
@@ -152,7 +153,7 @@ describe('Windows guarded cmd.exe batch hook command', () => {
     ).toBe(false)
     expect(
       matchesPreTool(
-        `C:\\Windows\\System32\\cmd.exe /d /v:off /c "if exist C:\\Users\\a&b\\.orca\\agent-hooks\\antigravity-pre-tool-use.cmd (call C:\\Users\\a&b\\.orca\\agent-hooks\\antigravity-pre-tool-use.cmd 2>nul || exit /b 0)"`
+        `C:\\Windows\\System32\\cmd.exe /d /v:off /c "if exist C:\\Users\\a&b\\.loupist-desktop\\agent-hooks\\antigravity-pre-tool-use.cmd (call C:\\Users\\a&b\\.loupist-desktop\\agent-hooks\\antigravity-pre-tool-use.cmd 2>nul || exit /b 0)"`
       )
     ).toBe(false)
     // User-owned relative, non-.orca, or non-System32 launchers must never be matched or deleted.
@@ -181,7 +182,7 @@ describe('Windows guarded cmd.exe batch hook command', () => {
     () => {
       const dir = mkdtempSync(join(tmpdir(), 'orca-guarded-cmd-'))
       try {
-        const hooksDir = join(dir, '.orca', 'agent-hooks')
+        const hooksDir = join(dir, '.loupist-desktop', 'agent-hooks')
         const preToolPath = join(hooksDir, 'antigravity-pre-tool-use.cmd')
         const stopPath = join(hooksDir, 'antigravity-stop.cmd')
 

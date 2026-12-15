@@ -1,8 +1,6 @@
-import { once } from 'node:events'
 import { homedir } from 'node:os'
 import { app, ipcMain, shell } from 'electron'
 import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
-import { spawnDetachedWithoutInheritance } from '@orca/process-host/isolated-detached-spawn'
 import {
   ORCA_UNINSTALL_STEPS,
   type OrcaUninstallFinishAction,
@@ -11,11 +9,7 @@ import {
 } from '../../shared/uninstall/orca-uninstall-types'
 import { getClaudeAgentViewService } from '../claude/agent-view/agent-view-service'
 import type { Store } from '../persistence/loading-store/store'
-import { getLinuxRootPackageType } from '../updater/linux-package/linux-update-package-type'
-import {
-  findWindowsUninstaller,
-  resolveOrcaInstallIdentity
-} from '../uninstall/orca-install-identity'
+import { resolveOrcaInstallIdentity } from '../uninstall/orca-install-identity'
 import {
   buildOrcaUninstallPlan,
   runOrcaUninstallStep,
@@ -42,7 +36,8 @@ async function createHost(store: Store): Promise<OrcaUninstallHost> {
       exePath: app.getPath('exe'),
       homeDir: homedir(),
       env: process.env,
-      linuxPackageType: process.platform === 'linux' ? getLinuxRootPackageType() : null
+      linuxPackageType: null,
+      windowsStore: process.windowsStore
     }),
     disableAgentStatusHooks: async () => {
       await store.updateSettingsAndFlush(
@@ -60,18 +55,6 @@ async function createHost(store: Store): Promise<OrcaUninstallHost> {
     isTerminalDaemonLive: () => isLocalTerminalDaemonLive(userDataPath),
     stopTerminalDaemon: () => stopTerminalDaemonsForUninstall(userDataPath)
   }
-}
-
-async function openWindowsUninstaller(appPath: string | null): Promise<void> {
-  const uninstaller =
-    process.platform === 'win32' && appPath ? await findWindowsUninstaller(appPath) : null
-  if (!appPath || !uninstaller) {
-    throw new Error('The Orca uninstaller was not found.')
-  }
-  const child = spawnDetachedWithoutInheritance({ program: uninstaller, args: [], cwd: appPath })
-  child.unref()
-  // Quit only once it starts; a refused launch rejects to Settings' error toast.
-  await once(child, 'spawn')
 }
 
 export function registerOrcaUninstallHandlers(
@@ -114,11 +97,6 @@ export function registerOrcaUninstallHandlers(
         if (appPath) {
           shell.showItemInFolder(appPath)
         }
-        return
-      }
-      if (action === 'open-windows-uninstaller') {
-        await openWindowsUninstaller(appPath)
-        app.quit()
         return
       }
       if (action === 'quit') {
