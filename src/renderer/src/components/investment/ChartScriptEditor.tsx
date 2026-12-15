@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { ChevronDown, ChevronRight, Play, Save } from 'lucide-react'
+import { useStore } from 'zustand'
 import { isMacUserAgent } from '@/app-shell/platform/user-agent-platform'
 import { useTranslate } from '@/i18n/use-translate'
 import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
@@ -26,7 +27,7 @@ import { ShortcutKeyCombo } from '../ui/ShortcutKeyCombo'
 import { ChartScriptAgent } from './ChartScriptAgent'
 import { ChartScriptSource } from './ChartScriptSource'
 import type { ScriptDrawer } from './chart-script-editor'
-import type { RunChart } from './chart-studies'
+import type { ChartReadout, RunChart } from './chart-studies'
 import type { InvestmentModel } from './investment-context'
 
 const example = `indicator("Price gap", overlay=false)
@@ -52,13 +53,27 @@ type Props = ScriptDrawer & {
   symbol: string
   run: RunChart
   layoutRevision: number
+  store: ChartReadout['store']
+  revision?: number
+  attachedVersion?: string
 }
 
 export default function ChartScriptEditor(props: Props) {
   return <ScriptDraft key={props.panel.serial} {...props} />
 }
 
-function ScriptDraft({ panel, update, discard, model, symbol, run, layoutRevision }: Props) {
+function ScriptDraft({
+  panel,
+  update,
+  discard,
+  model,
+  symbol,
+  run,
+  layoutRevision,
+  store,
+  revision,
+  attachedVersion
+}: Props) {
   const t = useTranslate()
   const contentId = useId()
   const section = useRef<HTMLDivElement>(null)
@@ -67,12 +82,21 @@ function ScriptDraft({ panel, update, discard, model, symbol, run, layoutRevisio
   const [slug, setSlug] = useState(target.slug ?? initialSlug)
   const [source, setSource] = useState(target.source ?? example)
   const [lastCheck, setLastCheck] = useState<Check>()
-  const [runtime, setRuntime] = useState(target.diagnostic)
+  const [runtime, setRuntime] = useState<{
+    diagnostic?: ScriptDiagnostic
+    revision?: number
+    layoutRevision: number
+  }>()
   const [error, setError] = useState('')
   const [success, setSuccess] = useState<'saved' | 'applied'>()
   const [waiting, setWaiting] = useState(false)
   const checked = lastCheck?.source === source ? lastCheck : undefined
-  const diagnostic = runtime ?? checked?.diagnostic
+  const liveId = !dirty && attachedVersion === target.versionHash ? target.id : undefined
+  const live = useStore(store, (state) => (liveId ? state.errors[liveId] : undefined))
+  const failed =
+    runtime &&
+    (!liveId || (runtime.revision === revision && runtime.layoutRevision === layoutRevision))
+  const diagnostic = checked?.diagnostic ?? live ?? (failed ? runtime.diagnostic : undefined)
   const copy = !!target.slug && target.slug !== slug
   const expectedHash = copy ? undefined : target.versionHash
   const id = copy ? undefined : target.id
@@ -103,9 +127,7 @@ function ScriptDraft({ panel, update, discard, model, symbol, run, layoutRevisio
   function edit(name: string, text: string) {
     setError('')
     setSuccess(undefined)
-    if (text !== source) {
-      setRuntime(undefined)
-    }
+    setRuntime(undefined)
     setSource(text)
     setSlug(name)
     const changed = name !== (target.slug ?? initialSlug) || text !== (target.source ?? example)
@@ -140,7 +162,7 @@ function ScriptDraft({ panel, update, discard, model, symbol, run, layoutRevisio
       ({ script: result }) => {
         if (!result?.ok || !result.script) {
           update({ busy: false })
-          setRuntime(result?.diagnostic)
+          setRuntime({ diagnostic: result?.diagnostic, revision, layoutRevision })
           if (!result?.diagnostic) {
             setError(
               t('investment.script.drawer.saveFailed', 'Could not save the script. Try again.')

@@ -1,12 +1,10 @@
 import { useCallback, useState } from 'react'
-import type { ScriptDiagnostic } from '../../../../shared/chart-script/contracts'
 
 export type ChartScriptTarget = {
   slug?: string
   source?: string
   versionHash?: string
   id?: string
-  diagnostic?: ScriptDiagnostic
 }
 
 type Drawer = {

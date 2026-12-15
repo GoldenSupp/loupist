@@ -8,7 +8,7 @@ import { ChartTools } from './ChartTools'
 import { ChartToolbar } from './ChartToolbar'
 import { ChartStudyLegends } from './ChartStudyLegends'
 import { ChartDataWindow } from './ChartDataWindow'
-import { hasVisiblePlots, studyVisible, useChartReadout } from './chart-studies'
+import { hasVisiblePlots, studyVisible } from './chart-studies'
 import type { PaneBounds } from './chart-viewport'
 import { ChartHeader } from './ChartTitle'
 import { useChartImport } from './ChartImport'
@@ -53,15 +53,16 @@ export function ChartSurface({
   const anchor = useRef<number | undefined>(undefined)
   const snapshot = state?.selection?.id === dismissed ? undefined : state?.selection
   const view = pinned && snapshot ? snapshot : state
-  const { data, openPicker, edit, editScript, dialogs, editor, coverage } = useStudyPanels({
-    model,
-    symbol,
-    pinned,
-    view,
-    state,
-    run
-  })
-  const readout = useChartReadout(data)
+  const { data, openPicker, edit, editScript, dialogs, editor, coverage, readout } = useStudyPanels(
+    {
+      model,
+      symbol,
+      pinned,
+      view,
+      state,
+      run
+    }
+  )
   const send = useLatestHandler(run)
   const inspect = useCallback(() => setDataWindow(true), [])
   const select = useLatestHandler((index: number, extend: boolean) => {

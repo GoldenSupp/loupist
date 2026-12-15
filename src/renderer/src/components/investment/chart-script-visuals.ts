@@ -69,7 +69,8 @@ function shape(
       ctx.lineTo(x - r, base)
       break
     }
-    default:
+    case 'circle':
+    case undefined:
       ctx.arc(x, y, r, 0, 2 * Math.PI)
   }
   ctx.fill()

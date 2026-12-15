@@ -4,6 +4,16 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { ScriptRecord } from '../../../../shared/chart-script/contracts'
 import { Button } from '../ui/button'
 import { CommandItem } from '../ui/command'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '../ui/dialog'
+import { DialogCancel } from '../ui/dialog-parts'
+import { SecuritySurface } from '../ui/security-surface'
 import { AgentBadge, StudyAction } from './ChartStudyActions'
 import type { ChartScriptTarget } from './chart-script-editor'
 import type { RunChart } from './chart-studies'
@@ -34,12 +44,13 @@ export function ChartScriptLibrary({
   remove: (slug: string) => void
 }) {
   const t = useTranslate()
-  const [deleting, setDeleting] = useState<string>()
+  const [deleting, setDeleting] = useState<Entry>()
   function choose(item: Entry, mode: 'edit' | 'attach' | 'delete') {
     if (busy) {
       return
     }
     const { slug, versionHash: expectedHash } = item
+    setDeleting(undefined)
     setBusy(true)
     fail('')
     run(
@@ -57,7 +68,6 @@ export function ChartScriptLibrary({
           const { source, versionHash } = result.script
           edit({ slug, source, versionHash })
         } else if (mode === 'delete') {
-          setDeleting(undefined)
           remove(slug)
         } else {
           close()
@@ -69,77 +79,89 @@ export function ChartScriptLibrary({
       }
     )
   }
-  return items.map((item) => {
-    const {
-      slug,
-      author,
-      manifest: { name, overlay }
-    } = item
-    return (
-      <div key={slug} className="hidden flex-wrap items-center has-[[cmdk-item]]:flex">
-        <CommandItem
-          className="min-w-0 flex-1"
-          value={slug}
-          keywords={[name]}
-          selection="palette"
-          forceMount={deleting === slug}
-          disabled={busy || limit || !!deleting}
-          onSelect={() => choose(item, 'attach')}
-        >
-          <Plus className="size-3.5" />
-          <span className="min-w-0 flex-1 truncate">{name}</span>
-          {author === 'agent' && <AgentBadge />}
-          <span className="max-w-32 truncate font-mono text-2xs text-muted-foreground">{slug}</span>
-          <span className="hidden text-xs text-muted-foreground sm:inline">
-            {overlay
-              ? t('investment.study.overlay', 'Overlay')
-              : t('investment.study.newPane', 'New pane')}
-          </span>
-        </CommandItem>
-        <StudyAction
-          label={t('investment.script.edit', 'Edit {{name}} code', { name })}
-          disabled={busy || !!deleting}
-          onClick={() => choose(item, 'edit')}
-        >
-          <Code2 className="size-3.5" />
-        </StudyAction>
-        <StudyAction
-          label={t('investment.script.delete', 'Delete {{name}}', { name })}
-          disabled={busy || !!deleting}
-          onClick={() => setDeleting(slug)}
-        >
-          <Trash2 className="size-3.5" />
-        </StudyAction>
-        {deleting === slug && (
-          <div
-            className="flex w-full items-center gap-2 px-2 py-1"
-            onKeyDown={(e) => e.stopPropagation()}
+  return (
+    <>
+      {items.map((item) => {
+        const {
+          slug,
+          author,
+          manifest: { name, overlay }
+        } = item
+        return (
+          <SecuritySurface key={slug}>
+            <div className="hidden items-center has-[[cmdk-item]]:flex">
+              <CommandItem
+                className="min-w-0 flex-1"
+                value={slug}
+                keywords={[name]}
+                selection="palette"
+                disabled={busy || limit}
+                onSelect={() => choose(item, 'attach')}
+              >
+                <Plus className="size-3.5" />
+                <span className="min-w-0 flex-1 truncate">{name}</span>
+                {author === 'agent' && <AgentBadge />}
+                <span className="max-w-32 truncate font-mono text-2xs text-muted-foreground">
+                  {slug}
+                </span>
+                <span className="hidden text-xs text-muted-foreground sm:inline">
+                  {overlay
+                    ? t('investment.study.overlay', 'Overlay')
+                    : t('investment.study.newPane', 'New pane')}
+                </span>
+              </CommandItem>
+              <StudyAction
+                label={t('investment.script.edit', 'Edit {{name}} code', { name })}
+                disabled={busy}
+                onClick={() => choose(item, 'edit')}
+              >
+                <Code2 className="size-3.5" />
+              </StudyAction>
+              <StudyAction
+                label={t('investment.script.delete', 'Delete {{name}}', { name })}
+                disabled={busy}
+                onClick={() => setDeleting(item)}
+              >
+                <Trash2 className="size-3.5" />
+              </StudyAction>
+            </div>
+          </SecuritySurface>
+        )
+      })}
+      {deleting && (
+        <Dialog open onOpenChange={(open) => !open && setDeleting(undefined)}>
+          <DialogContent
+            size="form"
+            surface="security"
+            initialFocus="cancel"
+            onKeyDown={(event) => event.stopPropagation()}
           >
-            <p className="flex-1 text-xs text-muted-foreground">
-              {t(
-                'investment.script.confirm',
-                'Remove this script from My Scripts? Charts and citations keep their copies.'
-              )}
-            </p>
-            <Button
-              variant="ghost"
-              size="toolbar"
-              disabled={busy}
-              onClick={() => setDeleting(undefined)}
-            >
-              {t('investment.cancel', 'Cancel')}
-            </Button>
-            <Button
-              variant="destructive"
-              size="toolbar"
-              disabled={busy}
-              onClick={() => choose(item, 'delete')}
-            >
-              {t('investment.script.remove', 'Delete')}
-            </Button>
-          </div>
-        )}
-      </div>
-    )
-  })
+            <DialogHeader>
+              <DialogTitle className="wrap-anywhere">
+                {t('investment.script.delete', 'Delete {{name}}', { name: deleting.manifest.name })}
+              </DialogTitle>
+              <DialogDescription>
+                <span className="mb-2 block font-mono wrap-anywhere">{deleting.slug}</span>
+                {t(
+                  'investment.script.confirm',
+                  'Remove this script from My Scripts? Charts and citations keep their copies.'
+                )}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <DialogCancel variant="ghost">{t('investment.cancel', 'Cancel')}</DialogCancel>
+              <Button
+                variant="destructive"
+                size="sm"
+                disabled={busy}
+                onClick={() => choose(deleting, 'delete')}
+              >
+                {t('investment.script.remove', 'Delete')}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+    </>
+  )
 }

@@ -3,7 +3,7 @@ import { useLatestHandler } from '@/lib/use-latest-handler'
 import { chartCoverage, type BoundChart, type ChartView } from '../../../../shared/chart'
 import type { StudyInstance } from '../../../../shared/chart-compute'
 import type { InvestmentModel } from './investment-context'
-import type { RunChart } from './chart-studies'
+import { useChartReadout, type RunChart } from './chart-studies'
 import { useChartScriptEditor, type ChartScriptTarget } from './chart-script-editor'
 
 const ScriptEditor = lazy(() => import('./ChartScriptEditor'))
@@ -41,6 +41,7 @@ export function useStudyPanels({
     }
     return { ...view, studies: view.studies.map((s) => (s.id === preview.id ? preview : s)) }
   }, [editing, view, preview])
+  const readout = useChartReadout(data)
   const edit = useLatestHandler((study: StudyInstance) => {
     if (data) {
       setPicker(false)
@@ -82,6 +83,7 @@ export function useStudyPanels({
       )}
     </Suspense>
   )
+  const attached = drawer ? data?.studies.find((s) => s.id === drawer.panel.target.id) : undefined
   const editor = drawer && !pinned && (
     <Suspense fallback={null}>
       <ScriptEditor
@@ -89,10 +91,24 @@ export function useStudyPanels({
         {...drawer}
         model={model}
         symbol={symbol}
+        store={readout.store}
+        revision={data?.revision}
+        attachedVersion={
+          attached?.origin.kind === 'script' ? attached.origin.versionHash : undefined
+        }
         layoutRevision={layoutRevision}
         run={run}
       />
     </Suspense>
   )
-  return { data, edit, editScript, openPicker: () => setPicker(true), dialogs, editor, coverage }
+  return {
+    data,
+    readout,
+    edit,
+    editScript,
+    openPicker: () => setPicker(true),
+    dialogs,
+    editor,
+    coverage
+  }
 }

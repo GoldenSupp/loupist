@@ -122,7 +122,16 @@ export function checkScriptResult(receipt: unknown) {
   }
   const d = 'diagnostic' in receipt ? receipt.diagnostic : undefined
   const message =
-    d && typeof d === 'object' && 'line' in d && 'col' in d && 'message' in d && 'code' in d
+    d &&
+    typeof d === 'object' &&
+    'line' in d &&
+    typeof d.line === 'number' &&
+    'col' in d &&
+    typeof d.col === 'number' &&
+    'message' in d &&
+    typeof d.message === 'string' &&
+    'code' in d &&
+    typeof d.code === 'string'
       ? `${d.code} at ${d.line}:${d.col} · ${d.message}`
       : 'Study Script failed.'
   throw new RuntimeClientError('invalid_argument', message, receipt)

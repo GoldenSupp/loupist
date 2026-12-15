@@ -3,6 +3,7 @@ import { MessageSquarePlus } from 'lucide-react'
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
+import type { ScriptDiagnostic } from '../../../../shared/chart-script/contracts'
 import { appendQuoteToChatDraft } from '../native-chat/drafts/native-chat-selection-quote-draft'
 import { workspaceChatTargetFor } from '../native-chat/selection-quotes/native-chat-workspace-selection'
 import { Button } from '../ui/button'
@@ -19,7 +20,7 @@ export function ChartScriptAgent({
 }: {
   model: InvestmentModel
   symbol: string
-  draft: ChartScriptTarget
+  draft: ChartScriptTarget & { diagnostic?: ScriptDiagnostic }
   disabled: boolean
 }) {
   const t = useTranslate()

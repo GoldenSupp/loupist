@@ -187,8 +187,7 @@ export const ChartStudyLegends = memo(function ChartStudyLegends({
                     slug: origin.slug,
                     versionHash: origin.versionHash,
                     source: origin.source,
-                    id,
-                    diagnostic: store.getState().errors[id]
+                    id
                   })
                 }
               >

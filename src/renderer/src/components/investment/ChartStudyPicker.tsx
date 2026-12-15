@@ -314,24 +314,28 @@ export default function ChartStudyPicker({
                   : t('investment.study.noResults', 'No matches')}
         </CommandEmpty>
         {tab === 'scripts' ? (
-          <ChartScriptLibrary
-            items={scripts}
-            busy={busy}
-            setBusy={setBusy}
-            run={run}
-            edit={editScript}
-            close={close}
-            limit={limit}
-            layoutRevision={layoutRevision}
-            fail={setError}
-            remove={(slug) => setScripts((items) => items.filter((item) => item.slug !== slug))}
-          />
+          <CommandGroup>
+            <ChartScriptLibrary
+              items={scripts}
+              busy={busy}
+              setBusy={setBusy}
+              run={run}
+              edit={editScript}
+              close={close}
+              limit={limit}
+              layoutRevision={layoutRevision}
+              fail={setError}
+              remove={(slug) => setScripts((items) => items.filter((item) => item.slug !== slug))}
+            />
+          </CommandGroup>
         ) : tab === 'templates' ? (
           templates.map(templateItem)
         ) : tab === 'attached' ? (
           attached.map(attachedItem)
         ) : tab === 'favorites' ? (
-          catalog.filter((s) => favorites.includes(s.type)).map(catalogItem)
+          <CommandGroup>
+            {catalog.filter((s) => favorites.includes(s.type)).map(catalogItem)}
+          </CommandGroup>
         ) : (
           groups.map(([category, heading]) => (
             <CommandGroup key={category} heading={heading}>

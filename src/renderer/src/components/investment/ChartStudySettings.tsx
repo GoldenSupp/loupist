@@ -100,7 +100,8 @@ function StudyInput({
       ) : def.type === 'color' ? (
         <Input
           id={id}
-          className="h-8 w-16 shrink-0 p-1"
+          density="compact"
+          className="w-16 shrink-0"
           type="color"
           value={String(value)}
           onChange={(e) => change(e.currentTarget.value)}

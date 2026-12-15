@@ -23,7 +23,7 @@ export function ChartStudyValues({
   const error = errors[study.id]
   if (error) {
     return (
-      <Badge variant="compactOutline" className="text-destructive" title={error.message}>
+      <Badge variant="destructive" title={error.message}>
         {t('investment.script.error', 'Error at {{line}}:{{col}}', {
           line: error.line,
           col: error.col
