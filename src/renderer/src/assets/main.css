@@ -2141,14 +2141,9 @@ body[data-modal-overlay-open]
 
 /* Blur source regions independently so status-bar animation cannot re-filter the workspace. */
 :root:not([data-reduce-effects])
-  body:is([data-modal-overlay-open], [data-onboarding-overlay-open])
+  body:is([data-modal-overlay-blur], [data-onboarding-overlay-open])
   .app-layout {
   --app-layout-modal-blur: blur(2px);
-}
-
-/* The underlying chart is the live preview for this dialog. */
-:root body[data-modal-overlay-open]:has(> [data-chart-preview][data-state='open']) .app-layout {
-  --app-layout-modal-blur: none;
 }
 
 /* Always applies, so it overrides any filter utility on a direct child of .app-layout. */

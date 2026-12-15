@@ -83,7 +83,7 @@ function StudyInput({
   const id = useId()
   return (
     <div className="flex items-center justify-between gap-3">
-      <Label htmlFor={id} className="leading-snug">
+      <Label htmlFor={id} variant="dialog-field">
         {fieldLabel(t, def.label)}
       </Label>
       {def.type === 'bool' ? (
@@ -104,7 +104,8 @@ function StudyInput({
       ) : (
         <Input
           id={id}
-          className="h-8 w-36 font-mono text-xs tabular-nums"
+          variant="code"
+          className="h-8 w-36"
           type="number"
           value={typeof value === 'number' && Number.isFinite(value) ? value : ''}
           min={def.min}
@@ -129,7 +130,7 @@ function StudyVisibility({
   const selected = study.timeframes?.length ? study.timeframes : [...intervals]
   return (
     <div className="space-y-4 py-3">
-      <Label className="flex items-center justify-between gap-2">
+      <Label className="justify-between">
         {t('investment.study.visible', 'Show on chart')}
         <Switch
           checked={study.visible}
@@ -142,7 +143,7 @@ function StudyVisibility({
         </legend>
         <div className="grid grid-cols-4 gap-3">
           {intervals.map((tf) => (
-            <Label key={tf} className="flex gap-2 font-mono text-xs">
+            <Label key={tf} variant="control">
               <Checkbox
                 checked={selected.includes(tf)}
                 disabled={selected.length === 1 && selected[0] === tf}
@@ -153,7 +154,7 @@ function StudyVisibility({
                   change({ ...study, timeframes: active.length === intervals.length ? [] : active })
                 }}
               />
-              {tf}
+              <span className="font-mono text-xs">{tf}</span>
             </Label>
           ))}
         </div>
@@ -229,9 +230,8 @@ export default function ChartStudySettings({
         busy={busy}
         phoneSheet
         scrollable
-        data-chart-preview=""
+        livePreview
         className="sm:left-6 sm:translate-x-0"
-        overlayClassName="bg-background/20"
         onOpenAutoFocus={(event) => {
           const field =
             event.target instanceof HTMLElement &&
@@ -245,9 +245,11 @@ export default function ChartStudySettings({
         }}
       >
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            {studyName(t, spec)}
-            {study.author === 'agent' && <AgentBadge />}
+          <DialogTitle>
+            <span className="flex items-center gap-2">
+              {studyName(t, spec)}
+              {study.author === 'agent' && <AgentBadge />}
+            </span>
           </DialogTitle>
           <DialogDescription>
             {study.author === 'agent' && !study.adoptedByUser
@@ -287,27 +289,30 @@ export default function ChartStudySettings({
               </TabsTrigger>
             </TabsList>
             <div className="max-h-[50dvh] min-h-48 overflow-y-auto p-1 scrollbar-sleek">
-              <TabsContent value="inputs" data-study-inputs="" className="space-y-3 py-2">
-                {spec.inputs.map((def) => (
-                  <StudyInput
-                    key={def.key}
-                    def={def}
-                    value={draft.params[def.key]}
-                    change={(next) =>
-                      change({ ...draft, params: { ...draft.params, [def.key]: next } }, true)
-                    }
-                  />
-                ))}
-                <div className="flex items-center justify-between gap-3 border-t pt-3">
-                  <Label htmlFor={labelId}>{t('investment.study.label', 'Display name')}</Label>
-                  <Input
-                    id={labelId}
-                    className="h-8 w-36 text-xs"
-                    value={draft.label ?? ''}
-                    placeholder={spec.type}
-                    maxLength={64}
-                    onChange={(e) => change({ ...draft, label: e.target.value }, true)}
-                  />
+              <TabsContent value="inputs">
+                <div data-study-inputs="" className="space-y-3 py-2">
+                  {spec.inputs.map((def) => (
+                    <StudyInput
+                      key={def.key}
+                      def={def}
+                      value={draft.params[def.key]}
+                      change={(next) =>
+                        change({ ...draft, params: { ...draft.params, [def.key]: next } }, true)
+                      }
+                    />
+                  ))}
+                  <div className="flex items-center justify-between gap-3 border-t pt-3">
+                    <Label htmlFor={labelId}>{t('investment.study.label', 'Display name')}</Label>
+                    <Input
+                      id={labelId}
+                      density="compact"
+                      className="h-8 w-36"
+                      value={draft.label ?? ''}
+                      placeholder={spec.type}
+                      maxLength={64}
+                      onChange={(e) => change({ ...draft, label: e.target.value }, true)}
+                    />
+                  </div>
                 </div>
               </TabsContent>
               <TabsContent value="style">

@@ -6,11 +6,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip'
 
 export function AgentBadge() {
   const t = useTranslate()
-  return (
-    <Badge variant="compactMuted" className="h-4 px-1.5 text-3xs">
-      {t('investment.study.agent', 'Agent')}
-    </Badge>
-  )
+  return <Badge variant="compactMuted">{t('investment.study.agent', 'Agent')}</Badge>
 }
 
 export function StudyAction({

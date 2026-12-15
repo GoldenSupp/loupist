@@ -1,16 +1,11 @@
 import { registerIndicator, type Chart } from 'klinecharts'
-import {
-  activePlots,
-  plotStyle,
-  type PlotRow,
-  type StudyInstance
-} from '../../../../shared/chart-compute'
+import { activePlots, plotStyle, type StudyInstance } from '../../../../shared/chart-compute'
 import { drawStudy, type Layer, type Trace } from './chart-plot-drawing'
-import type { StudyValues } from './chart-viewport'
+import type { StudyValues, ViewportRow } from './chart-viewport'
 
 const name = 'loupist_study'
 
-registerIndicator<PlotRow, number, () => Layer>({
+registerIndicator<ViewportRow, number, () => Layer>({
   name,
   calc: (_, indicator) => indicator.extendData().rows(),
   shouldUpdate: (prev, current) => ({

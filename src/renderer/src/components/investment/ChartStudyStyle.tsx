@@ -45,54 +45,57 @@ function PlotColor({
           <span className="size-4 rounded-sm border" style={{ background: studyColor(value) }} />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-52 space-y-3 p-3">
-        <div className="grid grid-cols-5 gap-1">
-          {studyColors.map((color, index) => (
-            <Button
-              key={color}
-              size="icon-toolbar"
-              variant="ghost"
-              type="button"
-              aria-label={t('investment.study.swatch', 'Color {{number}}', { number: index + 1 })}
-              aria-pressed={color === value}
-              onClick={() => {
-                setCustom('')
-                onChange(color)
-              }}
-            >
-              <span
-                className="flex size-6 items-center justify-center rounded-md border"
-                style={{ background: studyColor(color) }}
+      <PopoverContent align="start" className="w-52">
+        <div className="space-y-3 p-3">
+          <div className="grid grid-cols-5 gap-1">
+            {studyColors.map((color, index) => (
+              <Button
+                key={color}
+                size="icon-toolbar"
+                variant="ghost"
+                type="button"
+                aria-label={t('investment.study.swatch', 'Color {{number}}', { number: index + 1 })}
+                aria-pressed={color === value}
+                onClick={() => {
+                  setCustom('')
+                  onChange(color)
+                }}
               >
-                {color === value && (
-                  <Check className="rounded-full bg-background text-foreground" />
-                )}
-              </span>
-            </Button>
-          ))}
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor={id}>{t('investment.study.customColor', 'Custom color')}</Label>
-          <Input
-            id={id}
-            className="h-7 font-mono text-xs"
-            placeholder={t('investment.study.hex', 'Hex (#RRGGBB)')}
-            value={custom}
-            onChange={(e) => {
-              const next = e.target.value.trim()
-              setCustom(next)
-              if (/^#?[\da-f]{6}$/i.test(next)) {
-                onChange(next.startsWith('#') ? next : `#${next}`)
-              }
-            }}
-            maxLength={7}
-            aria-invalid={!!custom && !valid}
-          />
-          {!!custom && !valid && (
-            <p className="text-xs text-destructive">
-              {t('investment.study.needHex', 'Enter six hexadecimal digits.')}
-            </p>
-          )}
+                <span
+                  className="flex size-6 items-center justify-center rounded-md border"
+                  style={{ background: studyColor(color) }}
+                >
+                  {color === value && (
+                    <Check className="rounded-full bg-background text-foreground" />
+                  )}
+                </span>
+              </Button>
+            ))}
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor={id}>{t('investment.study.customColor', 'Custom color')}</Label>
+            <Input
+              id={id}
+              variant="code"
+              density="compact"
+              placeholder={t('investment.study.hex', 'Hex (#RRGGBB)')}
+              value={custom}
+              onChange={(e) => {
+                const next = e.target.value.trim()
+                setCustom(next)
+                if (/^#?[\da-f]{6}$/i.test(next)) {
+                  onChange(next.startsWith('#') ? next : `#${next}`)
+                }
+              }}
+              maxLength={7}
+              aria-invalid={!!custom && !valid}
+            />
+            {!!custom && !valid && (
+              <p className="text-xs text-destructive">
+                {t('investment.study.needHex', 'Enter six hexadecimal digits.')}
+              </p>
+            )}
+          </div>
         </div>
       </PopoverContent>
     </Popover>
@@ -155,7 +158,7 @@ export function ChartStudyStyle({
         return (
           <div key={plot.key} className="space-y-2 py-3">
             <div className="flex flex-wrap items-center gap-2">
-              <Label className="mr-auto flex items-center gap-2">
+              <Label className="mr-auto">
                 <Checkbox
                   checked={style.visible}
                   onCheckedChange={(v) => change({ visible: v === true })}

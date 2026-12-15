@@ -61,6 +61,9 @@ function compile(study: StudyInstance): Calculate {
 
 function sourceValue(bar: Sample, key: StudyValue) {
   const { open, high, low, close, volume } = bar
+  if (typeof key !== 'string') {
+    return close
+  }
   switch (key) {
     case 'open':
       return open

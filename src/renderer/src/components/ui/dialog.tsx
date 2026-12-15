@@ -50,12 +50,13 @@ function DialogOverlay({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Overlay> & {
   /** `dark` dims the app behind media; `media-frosted` blurs the app behind the floating-dock viewer. */
-  scrim?: 'default' | 'dark' | 'media-frosted'
+  scrim?: 'default' | 'dark' | 'media-frosted' | 'preview'
 }) {
   const insidePopover = useInsidePopover()
   return (
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
+      data-live-preview={scrim === 'preview' || undefined}
       className={cn(
         'fixed inset-0 z-50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0',
         // Opened from popover content (z-[60]): stack above the popover, below menus (z-[70]).
@@ -64,7 +65,9 @@ function DialogOverlay({
           ? 'bg-media-scrim backdrop-blur-md'
           : scrim === 'dark'
             ? 'bg-black/80'
-            : 'bg-black/55',
+            : scrim === 'preview'
+              ? 'bg-background/20'
+              : 'bg-black/55',
         className
       )}
       {...props}
@@ -141,6 +144,7 @@ function DialogContent({
   className,
   children,
   overlayClassName,
+  livePreview = false,
   showCloseButton,
   closeButtonVariant = 'close',
   surface,
@@ -154,6 +158,8 @@ function DialogContent({
 }: React.ComponentProps<typeof DialogPrimitive.Content> &
   VariantProps<typeof dialogContentVariants> & {
     overlayClassName?: string
+    /** Keep the workspace legible when it previews edits in this dialog. */
+    livePreview?: boolean
     /** Defaults on, except for the unified sizes, whose footer Cancel closes instead. */
     showCloseButton?: boolean
     closeButtonVariant?: 'close' | 'minimize'
@@ -183,7 +189,13 @@ function DialogContent({
       <DialogOverlay
         className={overlayClassName}
         scrim={
-          surface === 'media-canvas' ? 'media-frosted' : surface === 'media' ? 'dark' : 'default'
+          surface === 'media-canvas'
+            ? 'media-frosted'
+            : surface === 'media'
+              ? 'dark'
+              : livePreview
+                ? 'preview'
+                : 'default'
         }
       />
       <DialogPrimitive.Content

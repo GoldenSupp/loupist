@@ -8,10 +8,10 @@ import {
   studySpec,
   supportsStudy,
   type IndicatorSpec,
-  type PlotRow,
   type StudyInstance,
   type StudyPatch
 } from '../../../../shared/chart-compute'
+import type { StudyValues } from './chart-viewport'
 import type { useChart } from './use-chart'
 
 export type RunChart = ReturnType<typeof useChart>['run']
@@ -20,7 +20,7 @@ type Readout = {
   bars?: ChartView['bars']
   index: number
   timestamp?: number
-  rows: Record<string, PlotRow[]>
+  rows: StudyValues
 }
 
 // Crosshair updates only notify the value labels, not the chart or its toolbar.
@@ -48,7 +48,7 @@ export function useChartReadout(data?: ChartView) {
         store.setState({ index: timestamp === undefined ? -1 : index, timestamp })
       }
     },
-    receive: (rows: Record<string, PlotRow[]>) => store.setState({ rows })
+    receive: (rows: StudyValues) => store.setState({ rows })
   }
 }
 export type ChartReadout = ReturnType<typeof useChartReadout>

@@ -78,6 +78,30 @@ export function ChartSurface({
       setEditing({ study, layoutRevision: data.layoutRevision })
     }
   })
+  const select = useLatestHandler((index: number, extend: boolean) => {
+    if (!data?.bars.length) {
+      return
+    }
+    const { bars, tf, revision, layoutRevision } = data
+    const i = Math.min(Math.max(0, index), bars.length - 1)
+    if (!extend || anchor.current == null) {
+      anchor.current = extend ? (cursor ?? bars.length - 1) : i
+    }
+    const start = Math.min(anchor.current, bars.length - 1)
+    setCursor(i)
+    readout.hover(i)
+    if (pinned) {
+      return
+    }
+    run({
+      action: 'select',
+      from: bars[Math.min(i, start)].timestamp,
+      to: bars[Math.max(i, start)].timestamp,
+      revision,
+      layoutRevision,
+      tf
+    })
+  })
   const cite = useLatestHandler((timestamp: number) => {
     const index = data?.bars.findIndex((bar) => bar.timestamp === timestamp) ?? -1
     if (index === -1) {
@@ -134,29 +158,6 @@ export function ChartSurface({
       : undefined
   const selected = snapshot?.tf === tf ? snapshot : undefined
   const line = preferLine || !coverage.candles
-  function select(index: number, extend: boolean) {
-    if (!bars.length) {
-      return
-    }
-    const i = Math.min(Math.max(0, index), bars.length - 1)
-    if (!extend || anchor.current == null) {
-      anchor.current = extend ? (cursor ?? bars.length - 1) : i
-    }
-    const start = Math.min(anchor.current, bars.length - 1)
-    setCursor(i)
-    readout.hover(i)
-    if (pinned) {
-      return
-    }
-    run({
-      action: 'select',
-      from: bars[Math.min(i, start)].timestamp,
-      to: bars[Math.max(i, start)].timestamp,
-      revision: dataRevision,
-      layoutRevision,
-      tf
-    })
-  }
   function key(e: KeyboardEvent) {
     if (
       !(e.target instanceof Node) ||

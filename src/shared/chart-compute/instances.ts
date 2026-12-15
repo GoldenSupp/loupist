@@ -115,7 +115,10 @@ function migrated(name: (typeof studies)[number], id: string) {
       return patchStudy(legacy, { params: { length: 5, length2: 10, length3: 20 } })
     case 'MACD':
       return patchStudy(legacy, { params: { seed: 'SMA', doubleHistogram: true } })
-    default:
+    case 'MA':
+    case 'RSI':
+    case 'BOLL':
+    case 'KDJ':
       return legacy
   }
 }

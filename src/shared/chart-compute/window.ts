@@ -29,7 +29,8 @@ function combine(kind: Kind, left: Aggregate, right: Aggregate): Aggregate {
     }
     case 'WMA':
       return { n, total, moment: left.moment + right.moment + left.n * right.total }
-    default:
+    case 'SMA':
+    case 'sum':
       return { n, total, moment: 0 }
   }
 }
@@ -92,7 +93,9 @@ export function rolling(length: number, kind: Kind): Series {
         return (2 * window.moment) / (length * (length + 1))
       case 'deviation':
         return Math.sqrt(window.moment / length)
-      default:
+      case 'high':
+      case 'low':
+      case 'sum':
         return window.total
     }
   }

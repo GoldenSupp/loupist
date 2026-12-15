@@ -1,6 +1,6 @@
 import type { IndicatorDrawParams } from 'klinecharts'
-import type { PlotDef, PlotRow, plotStyle } from '../../../../shared/chart-compute'
-import { plotDown } from './chart-viewport'
+import type { PlotDef, plotStyle } from '../../../../shared/chart-compute'
+import { plotDown, type ViewportRow } from './chart-viewport'
 
 export type Trace = {
   plot: PlotDef
@@ -9,11 +9,11 @@ export type Trace = {
   down: string
 }
 export type Layer = {
-  rows: () => PlotRow[]
+  rows: () => ViewportRow[]
   levels: Map<string, number>
   traces: Trace[]
 }
-type Draw = IndicatorDrawParams<PlotRow, number, () => Layer>
+type Draw = IndicatorDrawParams<ViewportRow, number, () => Layer>
 
 function band(
   { ctx, xAxis, yAxis, bounding, indicator }: Draw,
@@ -110,7 +110,7 @@ function trace(
   for (let i = start; i < end; i++) {
     const row = rows[i]
     const value = row?.[plot.key]
-    if (value === undefined) {
+    if (!row || value === undefined) {
       previousY = undefined
       continue
     }

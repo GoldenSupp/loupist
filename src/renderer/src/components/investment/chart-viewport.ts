@@ -7,7 +7,8 @@ import type {
 } from '../../../../shared/chart-compute/model'
 import type { ChartBar, Drawing } from '../../../../shared/rpc-contract/chart-params'
 
-export type StudyValues = Record<string, PlotRow[]>
+export type ViewportRow = PlotRow | undefined
+export type StudyValues = Record<string, ViewportRow[]>
 export type PaneBounds = { left: number; top: number; width: number; height: number }
 export type Anchor = Drawing['points'][number]
 export type BarChange = 'same' | 'reset' | number

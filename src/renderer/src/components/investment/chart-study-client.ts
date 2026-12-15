@@ -74,7 +74,7 @@ export class ChartStudyClient {
             rows.length = end
           }
           for (let i = change; i < Math.min(rows.length, data.bars.length); i++) {
-            delete rows[i]
+            rows[i] = undefined
           }
           const lag = studyLag(study)
           // The incoming close may also replace an earlier, displaced sample.
@@ -83,7 +83,7 @@ export class ChartStudyClient {
             i < Math.min(rows.length, data.bars.length - lag);
             i++
           ) {
-            delete rows[i]
+            rows[i] = undefined
           }
         }
         available[study.id] = rows

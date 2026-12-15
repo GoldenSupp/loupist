@@ -270,7 +270,7 @@ export default function ChartStudyPicker({
           </Button>
         ))}
       </div>
-      <CommandList className="max-h-[min(26rem,45dvh)] p-1" label={title}>
+      <CommandList className="mx-1 max-h-[min(26rem,45dvh)]" label={title}>
         <CommandEmpty>
           {tab === 'favorites' && favorites.length === 0
             ? t('investment.study.noFavorites', 'Star an indicator in Built-in to see it here.')

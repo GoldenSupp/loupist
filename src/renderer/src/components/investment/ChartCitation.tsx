@@ -76,9 +76,8 @@ export function ChartCitation({
     } catch (error) {
       setUnsupported(error instanceof Error && error.message.includes('Unsupported timeframe'))
       setFailed(true)
-    } finally {
-      setBusy(false)
     }
+    setBusy(false)
   }
   const range = `${id} · ${tf} · ${chartTime(from)}${to === from ? '' : ` – ${chartTime(to)}`}`
   const source = chartSource(t, snapshot)
