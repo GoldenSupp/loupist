@@ -6,6 +6,8 @@ const ALLOW = 'allow'
 /** [command, ALLOW or text the refusal names]: Bash first, then PowerShell. */
 const BASH: readonly (readonly [string, string])[] = [
   ['gh pr view 12 --repo o/r', ALLOW],
+  ['loupist bot list', ALLOW],
+  ['loupist bot chats --json open chat:1', 'changes which tabs are open'],
   ['orca bot list', ALLOW],
   ['orca bot item show 3', ALLOW],
   ['orca bot chats --bot ranger', ALLOW],
@@ -109,6 +111,7 @@ const BASH: readonly (readonly [string, string])[] = [
   ['gh pr view 12 —web', 'a curly quote or dash ("—"'],
   // Single commands that aren't reads.
   ['gh pr merge 12', '"gh pr merge" isn\'t a read'],
+  ['loupist mcp add example --command node', "isn't a read"],
   ['orca bot item add --title x', '"orca bot item add" isn\'t a read'],
   ['rm -rf x', '"rm" isn\'t a read'],
   ['FOO=1 gh pr list', '"FOO=1 gh pr list" isn\'t a read'],
@@ -120,6 +123,8 @@ const BASH: readonly (readonly [string, string])[] = [
 ]
 
 const POWERSHELL: readonly (readonly [string, string])[] = [
+  ['loupist bot list', ALLOW],
+  ['loupist bot chats --json open chat:1', 'changes which tabs are open'],
   ['orca bot list', ALLOW],
   ['gh pr view 12 --repo o/r', ALLOW],
   ['git log -3; git status', ALLOW],
@@ -235,6 +240,7 @@ describe('lookAroundToolDecision', () => {
       // A real pairing code is a URL whose `?` fails the plain-word check before any flag is read.
       ['orca bot list --pairing-code orca://pair?code=c2VjcmV0', '--pairing-code', 'c2VjcmV0'],
       ['orca bot list --pairing-code=orca://pair?code=c2VjcmV0', '--pairing-code', 'c2VjcmV0'],
+      ['loupist worktree ps --environment other-server', '--environment', 'other-server'],
       ['orca worktree ps --environment other-server', '--environment', 'other-server'],
       ['git status && orca bot list --pairing-code=secret-token', '--pairing-code', 'secret-token'],
       ['git status && orca bot list --pairing-code secret-token', '--pairing-code', 'secret-token'],

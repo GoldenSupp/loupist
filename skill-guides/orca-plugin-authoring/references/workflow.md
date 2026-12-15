@@ -1,7 +1,7 @@
 # Plugin dev loop, shots, tests and checks
 
-Hand-written companion to the `orca-plugin-authoring` guide. `ORCA` is the Orca executable you
-resolved; pass `--json` and branch on `error.code`.
+Hand-written companion to the `orca-plugin-authoring` guide. Run `loupist` with
+`--json` and branch on `error.code`.
 
 ## dev watch
 

@@ -11,7 +11,7 @@ description: >-
 
 # Orca Plugin Authoring
 
-`ORCA` is a placeholder for the executable you resolved in the stub; substitute it before running.
+Run `loupist` from the session PATH.
 Pass `--json` to every `ORCA plugin` command and branch on `error.code`, not on wording.
 
 ## Where things live

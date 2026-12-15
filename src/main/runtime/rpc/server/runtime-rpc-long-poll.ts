@@ -66,7 +66,7 @@ export function classifyRuntimeLongPoll(request: RpcRequest): RuntimeLongPollCla
   if (request.method === 'browser.clientHost.attach') {
     return 'browser-host'
   }
-  if (request.method === 'terminal.wait') {
+  if (request.method === 'terminal.wait' || request.method === 'mcpServers.requestAdd') {
     return 'wait'
   }
   if (

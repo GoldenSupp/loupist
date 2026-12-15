@@ -1,24 +1,22 @@
 import { createHash } from 'node:crypto'
 
-const BASE_GUIDES = [
-  'loupist-cli',
-  'loupist-chart',
-  'loupist-portfolio',
-  'loupist-assets',
-  'loupist-automation'
-] as const
-
-const KNOWLEDGE_GUIDES = ['loupist-research', 'loupist-obsidian'] as const
-
-const BOT_BASE_GUIDES = [
-  'loupist-chart',
-  'loupist-portfolio',
-  'loupist-assets',
-  'loupist-automation'
-] as const
-
-function formatGuides(guides: readonly string[]): string {
-  return guides.map((name) => `\`${name}\``).join(', ')
+function cliInstructions(knowledgeEnabled: boolean, bot: boolean): string[] {
+  const guides = [
+    ...(bot ? [] : ['loupist-cli']),
+    'loupist-chart',
+    'loupist-portfolio',
+    'loupist-assets',
+    ...(knowledgeEnabled ? ['loupist-research', 'loupist-obsidian'] : []),
+    'loupist-automation'
+  ]
+  const knowledge = knowledgeEnabled
+    ? ' World & Lens knowledge, mounted Obsidian/Markdown notes,'
+    : ''
+  return [
+    `Use \`loupist\` (\`--json\` supported) for workspace charts, watchlists, portfolios,${knowledge} and local automations.`,
+    'Prefer the native interactive Chart (`loupist chart`) for symbol prices, candlesticks and indicators. Reserve Inline visuals HTML for multi-asset comparison dashboards, custom reports and diagrams.',
+    `Load guides on demand with \`loupist skills get <name>\` (${guides.map((name) => `\`${name}\``).join(', ')}).`
+  ]
 }
 
 export function loupistWorkspaceInstructions(options: {
@@ -26,62 +24,29 @@ export function loupistWorkspaceInstructions(options: {
   hasKnowledgeContent: boolean
 }): string {
   const { knowledgeEnabled, hasKnowledgeContent } = options
-  if (!knowledgeEnabled) {
-    return [
-      '## Loupist workspace',
-      '',
-      'You are running inside Loupist, a local-first investment research workspace.',
-      'Use `"${ORCA_CLI_COMMAND:-loupist}"` (`--json` supported) for workspace charts, watchlists, portfolios, and local automations.',
-      `Load domain guides on demand: \`"\${ORCA_CLI_COMMAND:-loupist}" skills get <name>\` (${formatGuides(BASE_GUIDES)}).`,
-      'Read workspace data via CLI when needed rather than assuming portfolio or market values.'
-    ].join('\n')
-  }
-  const guides = [
-    'loupist-cli',
-    'loupist-chart',
-    'loupist-portfolio',
-    'loupist-assets',
-    ...KNOWLEDGE_GUIDES,
-    'loupist-automation'
-  ]
-  const habit = hasKnowledgeContent
-    ? 'Before researching a company or sector, check existing workspace Knowledge (`loupist world` / mounted notes) first and save verified findings as World proposals rather than silently mutating state.'
-    : 'Read workspace data via CLI when needed rather than assuming portfolio or market values.'
   return [
     '## Loupist workspace',
     '',
     'You are running inside Loupist, a local-first investment research workspace.',
-    'Use `"${ORCA_CLI_COMMAND:-loupist}"` (`--json` supported) for workspace charts, watchlists, portfolios, World & Lens knowledge, mounted Obsidian/Markdown notes, and local automations.',
-    `Load domain guides on demand: \`"\${ORCA_CLI_COMMAND:-loupist}" skills get <name>\` (${formatGuides(guides)}).`,
-    habit
+    ...cliInstructions(knowledgeEnabled, false),
+    "Use `loupist mcp list` and `loupist mcp add --help` for local workspace MCP servers. Only the user can approve additions in Loupist. Never use Computer Use for Loupist's MCP settings or approval dialog.",
+    knowledgeEnabled && hasKnowledgeContent
+      ? 'Before researching a company or sector, check existing workspace Knowledge (`loupist world` / mounted notes) first and save verified findings as World proposals rather than silently mutating state.'
+      : 'Read workspace data via CLI when needed rather than assuming portfolio or market values.'
   ].join('\n')
 }
 
 export function loupistBotInstructions(options: { knowledgeEnabled: boolean }): string {
-  if (!options.knowledgeEnabled) {
-    return [
-      '## Loupist investment surfaces',
-      '',
-      `Use \`"\${ORCA_CLI_COMMAND:-loupist}"\` (\`--json\` supported) for workspace charts, watchlists, portfolios, and automations. Load guides on demand via \`"\${ORCA_CLI_COMMAND:-loupist}" skills get <name>\` (${formatGuides(BOT_BASE_GUIDES)}).`
-    ].join('\n')
-  }
-  const guides = [
-    'loupist-chart',
-    'loupist-portfolio',
-    'loupist-assets',
-    ...KNOWLEDGE_GUIDES,
-    'loupist-automation'
-  ]
   return [
     '## Loupist investment surfaces',
     '',
-    `Use \`"\${ORCA_CLI_COMMAND:-loupist}"\` (\`--json\` supported) for workspace charts, watchlists, portfolios, World & Lens knowledge, mounted Obsidian notes, and automations. Load guides on demand via \`"\${ORCA_CLI_COMMAND:-loupist}" skills get <name>\` (${formatGuides(guides)}).`
+    ...cliInstructions(options.knowledgeEnabled, true)
   ].join('\n')
 }
 
 export function loupistKnowledgeToggleDeltaNote(enabled: boolean): string {
   return enabled
-    ? '[Loupist workspace update: Knowledge is now ON for this chat. You may inspect World, Lens, and mounted Obsidian/Markdown notes via `"${ORCA_CLI_COMMAND:-loupist}"` (read-only queries are available; save verified findings as World proposals rather than mutating state).]'
+    ? '[Loupist workspace update: Knowledge is now ON for this chat. You may inspect World, Lens, and mounted Obsidian/Markdown notes via `loupist`. Use read-only queries and save verified findings as World proposals.]'
     : '[Loupist workspace update: Knowledge is now OFF for this chat. Do not query World, Lens, or mounted Obsidian/Markdown sources; Knowledge CLI calls are blocked while off.]'
 }
 

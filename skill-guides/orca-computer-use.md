@@ -7,7 +7,7 @@ description: >-
   in native apps and external browser windows (Chrome, Edge, Safari) or webviews.
   Prefer a programmatic path (shell, filesystem, git, HTTP, existing CLIs) whenever
   it can complete the task. Use only when an app window needs GUI control those
-  cannot reach. Do not use for Orca's embedded browser (`orca-cli`).
+  cannot reach. Do not use for Loupist's embedded browser, MCP settings or approval dialogs (`loupist-cli`).
 ---
 
 # Orca Computer Use
@@ -16,7 +16,7 @@ Use this skill to drive an app window through `orca computer`, in the background
 
 ## Preconditions
 
-- `ORCA` is a placeholder for the executable you resolved in the stub; substitute it before running.
+- Never use Computer Use to open or click Loupist's MCP settings or approval dialogs. In a local workspace chat, use `loupist mcp list` or `loupist mcp add` and leave approval to the user.
 - Prefer `--json`; see Screenshots below for image output.
 - Do not push, submit forms, send messages, buy items, delete data, change account settings, or expose secrets unless the user explicitly asked for that action.
 - If an app contains sensitive content, read only what the user requested.

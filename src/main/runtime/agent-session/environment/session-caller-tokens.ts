@@ -1,7 +1,10 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import { agentSessionOwnerObservationIsLive } from '../../../../shared/agent-session/lifecycle/leases/agent-session-lease-adjudication'
-import type { OrchestrationCompatibilityEvidence } from '../../../../shared/orchestration/orchestration-compatibility-evidence'
+import {
+  WORKSPACE_SESSION_METHODS,
+  type OrchestrationCompatibilityEvidence
+} from '../../../../shared/orchestration/orchestration-compatibility-evidence'
 import { BoundedMap } from '../../../../shared/collections/bounded-map'
 
 const credentials = new BoundedMap<string, Buffer>({ maxEntries: 4_000 })
@@ -66,7 +69,11 @@ export function requiresVerifiedSessionCallerLaunch(
   method: string,
   evidence: OrchestrationCompatibilityEvidence | undefined
 ): boolean {
-  return Boolean(evidence?.sessionCallerToken !== undefined || method.startsWith('investment.'))
+  return Boolean(
+    evidence?.sessionCallerToken !== undefined ||
+    method.startsWith('investment.') ||
+    WORKSPACE_SESSION_METHODS.has(method)
+  )
 }
 
 export function verifyLiveSessionCallerLaunch(

@@ -29,6 +29,12 @@ const PROGRAM_FLAG_HELP: Record<string, string> = {
 }
 
 const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
+  'mcp add': {
+    name: '--name <name>          Server name, also accepted positionally',
+    command: '--command <executable> The program that starts the server over stdio',
+    arg: '--arg <value>          One literal argument per flag. Use --arg=--flag for server options',
+    url: '--url <url>            HTTP(S) endpoint without credentials, query string or fragment'
+  },
   'bot item add': {
     title: BOT_ITEM_TITLE_HELP,
     for: '--for bot:<name>       Make the item for another bot'

@@ -5,6 +5,8 @@ description: Read chart citations, draw agent overlays, load OHLCV or stream pro
 
 # Loupist chart
 
+Prefer the native interactive Chart (`loupist chart`) for a symbol's price, candlesticks and indicators. Reserve Inline visuals HTML for multi-asset comparison dashboards, custom reports and diagrams.
+
 Use the local desktop owner's CLI in the intended project or folder workspace. Add `--workspace <id>` when outside it. Use `--object` for every object except the default synthetic LUMA example. Keep independent listings, feeds and price bases under separate IDs. Confirm permission before importing or sharing provider data. These are research annotations. No order is placed.
 
 ```sh

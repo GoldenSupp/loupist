@@ -8,7 +8,7 @@ description: >-
 
 # Jira tickets
 
-Resolve the Orca executable using this skill's discovery stub, then load `ORCA skills get orca-jira` for current command and site-selection details. `ORCA` below is a placeholder for that executable.
+Run `loupist skills get loupist-jira` for current command and site-selection details.
 
 Read the current issue with `ORCA jira issue <key-or-browse-url> --json` before planning a Jira-linked task. Use `ORCA jira comment list <key> --json` when comments provide required context. Keep the selected site ID with the issue: identical keys can exist on several sites.
 

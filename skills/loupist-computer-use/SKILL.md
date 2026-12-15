@@ -7,7 +7,7 @@ description: >-
   in native apps and external browser windows (Chrome, Edge, Safari) or webviews.
   Prefer a programmatic path (shell, filesystem, git, HTTP, existing CLIs) whenever
   it can complete the task. Use only when an app window needs GUI control those
-  cannot reach. Do not use for Loupist's embedded browser (`loupist-cli`).
+  cannot reach. Do not use for Loupist's embedded browser, MCP settings or approval dialogs (`loupist-cli`).
 ---
 
 # Loupist Computer Use

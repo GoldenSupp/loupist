@@ -11,11 +11,9 @@ import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-sc
 import { BOT_SHELL_QUOTING, type BotHomeFilesystem, localBotHomeFilesystem } from './bot-home'
 import { botBackgroundCompletionStartsTurn } from './bot-background-completion-wakeup'
 import { teamSharingOn } from './team-share/team-sharing-switch'
-import { ORCA_CLI_SHELL_LAUNCHER } from '../../shared/cli/orca-cli-display-command'
 import { windowsSandboxCliEscalationRule } from '../../shared/cli/windows-sandbox-cli-escalation'
 
-// Windows shells don't expand the launcher's form.
-export const BOT_ORCA_CLI = process.platform === 'win32' ? 'loupist' : ORCA_CLI_SHELL_LAUNCHER
+export const BOT_ORCA_CLI = 'loupist'
 
 // Bounded to the notes: a checkout left under memory/ made a recursive grep crawl for an hour.
 // Windows resolves `find` to find.exe, so grep prunes there instead.

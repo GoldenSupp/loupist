@@ -285,29 +285,27 @@ export function buildPtyHostEnv(
     scheduleCodexHookReconcile()
   }
 
+  const cliLauncher = prependOrcaCliDirToChildPath(baseEnv, {
+    isPackaged: opts.isPackaged,
+    userDataPath: opts.userDataPath,
+    resourcesPath: opts.resourcesPath
+  })
   // An inherited WSL CLI path belongs to another launch.
   delete baseEnv.ORCA_WSL_CLI_DIR
   // WSL wrapper state and development CLI routing require the owning instance's userData root.
   if (opts.isWsl) {
     wslInteropHealthMonitor.noteActivity(opts.wslDistro ?? null)
     baseEnv.ORCA_USER_DATA_PATH = opts.userDataPath
-    // Advertise the managed WSL CLI name for agent guidance.
+    // Guests need a command on the guest PATH, not a Windows launcher path.
     baseEnv.ORCA_CLI_COMMAND = getWslCliCommandName(opts.isPackaged)
+    baseEnv.LOUPIST_CLI_COMMAND = baseEnv.ORCA_CLI_COMMAND
     const managedCliDir = getManagedWslCliDir(opts)
     if (managedCliDir) {
       baseEnv.ORCA_WSL_CLI_DIR = managedCliDir
     }
-  } else {
-    if (!opts.isPackaged) {
-      baseEnv.ORCA_USER_DATA_PATH ??= opts.userDataPath
-    }
-    delete baseEnv.ORCA_CLI_COMMAND
+  } else if (!opts.isPackaged) {
+    baseEnv.ORCA_USER_DATA_PATH ??= opts.userDataPath
   }
-  const cliLauncher = prependOrcaCliDirToChildPath(baseEnv, {
-    isPackaged: opts.isPackaged,
-    userDataPath: opts.userDataPath,
-    resourcesPath: opts.resourcesPath
-  })
   appendManagedAgentDirsToChildPath(baseEnv)
 
   if (

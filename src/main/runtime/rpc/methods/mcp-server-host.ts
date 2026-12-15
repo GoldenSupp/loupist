@@ -1,0 +1,54 @@
+import { InvalidArgumentError, type RpcContext } from '../core'
+import { isPersonCaller } from './orchestration/access/worker-approval-access'
+import { macLocalQa } from '../../../startup/mac-local-build'
+import { botToolsEpoch } from '../../../bots/bot-tools-revision'
+import { mcpHostListFolder } from '../../../mcp-servers/mcp-host-list-folder'
+import { sharedMcpProcesses } from '../../../mcp-servers/shared-process/shared-mcp-processes'
+
+/** The list's last epoch told to clients: concurrent calls that see the same write tell them once. */
+let announcedEpoch: number | null = null
+
+/**
+ * Runs `work`. A change (`true`) also tells every other client to re-read the list; `'written'`
+ * does only when the list was written since the call began and no other call has told them of that
+ * write yet, so work that wrote and then failed still tells them.
+ */
+export async function onHost<T>(
+  context: RpcContext,
+  work: () => Promise<T>,
+  changes: boolean | 'written' = false
+): Promise<T> {
+  const folder = mcpHostListFolder()
+  const epoch = botToolsEpoch(folder)
+  let done = false
+  try {
+    const result = await work()
+    done = true
+    return result
+  } finally {
+    const now = botToolsEpoch(folder)
+    const written = now !== epoch && now !== announcedEpoch
+    if (changes === 'written' ? written : changes && done) {
+      announcedEpoch = now
+      context.runtime.notifyMcpServersChanged()
+      // A shared server removed, unshared or edited stops now, not on its next request.
+      if (!macLocalQa) {
+        void sharedMcpProcesses.reconcile(folder).catch(() => {})
+      }
+    }
+  }
+}
+
+// The Settings editor can save commands directly. A CLI must go through desktop review.
+export async function editFromSettings<T>(
+  context: RpcContext,
+  work: () => Promise<T>,
+  changes: true | 'written'
+) {
+  if (context.plugin || !isPersonCaller(context)) {
+    throw new InvalidArgumentError(
+      'Use Loupist Settings or request desktop approval with loupist mcp add.'
+    )
+  }
+  return onHost(context, work, changes)
+}

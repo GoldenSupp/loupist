@@ -1,12 +1,15 @@
 // mcpServers.*: the host's own MCP server list, for any of the user's clients. Every change tells
 // the other clients to re-read.
+import { runWorkspaceRequest } from '../../../loupist/rpc'
 import { macLocalQa } from '../../../startup/mac-local-build'
+import { editFromSettings, onHost } from './mcp-server-host'
 import { sessionMcpServerList } from './mcp-server-list'
 import { requireMacLocalTools } from '../../../mcp-servers/mac-local-tools'
 import type { McpServer } from '../../../../shared/mcp-servers/mcp-servers'
 import { join } from 'node:path'
 import {
   McpServerAdd,
+  McpServerRequestAdd,
   McpServerAgentFilesAllow,
   McpServerConnect,
   McpServerDiscover,
@@ -44,8 +47,7 @@ import { mcpServerProblemTargets } from '../../../mcp-servers/mcp-host-list-laun
 import { addMcpServers } from '../../../mcp-servers/mcp-host-list-add'
 import { mcpHostListFolder } from '../../../mcp-servers/mcp-host-list-folder'
 import { mcpServerConnection } from '../../../mcp-servers/mcp-server-connection'
-import { sharedMcpProcesses } from '../../../mcp-servers/shared-process/shared-mcp-processes'
-import { defineMethod, type RpcContext, notShared } from '../core'
+import { defineMethod, notShared } from '../core'
 import { toolsHomeFor } from './bots-tools'
 import { problemsClient } from './problems-client'
 import { mcpServersOfPaste } from '../../../mcp-servers/mcp-server-paste'
@@ -56,40 +58,6 @@ import {
   listAgentMcpServers,
   moveAgentMcpServer
 } from './mcp-servers-import'
-
-/** The list's last epoch told to clients: concurrent calls that see the same write tell them once. */
-let announcedEpoch: number | null = null
-
-/**
- * Runs `work`. A change (`true`) also tells every other client to re-read the list; `'written'`
- * does only when the list was written since the call began and no other call has told them of that
- * write yet, so work that wrote and then failed still tells them.
- */
-export async function onHost<T>(
-  context: RpcContext,
-  work: () => Promise<T>,
-  changes: boolean | 'written' = false
-): Promise<T> {
-  const folder = mcpHostListFolder()
-  const epoch = botToolsEpoch(folder)
-  let done = false
-  try {
-    const result = await work()
-    done = true
-    return result
-  } finally {
-    const now = botToolsEpoch(folder)
-    const written = now !== epoch && now !== announcedEpoch
-    if (changes === 'written' ? written : changes && done) {
-      announcedEpoch = now
-      context.runtime.notifyMcpServersChanged()
-      // A shared server removed, unshared or edited stops now, not on its next request.
-      if (!macLocalQa) {
-        void sharedMcpProcesses.reconcile(folder).catch(() => {})
-      }
-    }
-  }
-}
 
 export const changed = (server: McpServer) => ({ server })
 
@@ -106,11 +74,18 @@ export const MCP_SERVER_METHODS = [
       })
   }),
   defineMethod({
+    name: 'mcpServers.requestAdd',
+    ...notShared('workspace'),
+    params: McpServerRequestAdd,
+    handler: (params, context) =>
+      onHost(context, () => runWorkspaceRequest(params, context), 'written')
+  }),
+  defineMethod({
     name: 'mcpServers.add',
     ...notShared('workspace'),
     params: McpServerAdd,
     handler: (params, context) =>
-      onHost(
+      editFromSettings(
         context,
         async () => {
           const given =
@@ -143,7 +118,7 @@ export const MCP_SERVER_METHODS = [
     ...notShared('workspace'),
     params: McpServerUpdate,
     handler: (params, context) =>
-      onHost(
+      editFromSettings(
         context,
         async () =>
           changed(
@@ -159,7 +134,7 @@ export const MCP_SERVER_METHODS = [
     ...notShared('workspace'),
     params: McpServerTarget,
     handler: (params, context) =>
-      onHost(
+      editFromSettings(
         context,
         async () => {
           await removeMcpServer(params.id)
@@ -223,7 +198,7 @@ export const MCP_SERVER_METHODS = [
     ...notShared('workspace'),
     params: McpServerSetAgentEnabled,
     handler: (params, context) =>
-      onHost(
+      editFromSettings(
         context,
         async () =>
           changed(await setMcpServerAgentEnabled(params.id, params.agent, params.enabled)),
@@ -235,7 +210,7 @@ export const MCP_SERVER_METHODS = [
     ...notShared('workspace'),
     params: McpServerSetWorkspaces,
     handler: (params, context) =>
-      onHost(
+      editFromSettings(
         context,
         async () =>
           changed(
@@ -249,7 +224,7 @@ export const MCP_SERVER_METHODS = [
     ...notShared('workspace'),
     params: McpServerSetSharedProcess,
     handler: (params, context) =>
-      onHost(
+      editFromSettings(
         context,
         async () => changed(await setMcpServerSharedProcess(params.id, params.enabled)),
         'written'
@@ -269,21 +244,29 @@ export const MCP_SERVER_METHODS = [
     ...notShared('workspace'),
     params: McpServerMove,
     handler: (params, context) =>
-      onHost(context, () => importAgentMcpServer(context, params, moveAgentMcpServer), true)
+      editFromSettings(
+        context,
+        () => importAgentMcpServer(context, params, moveAgentMcpServer),
+        true
+      )
   }),
   defineMethod({
     name: 'mcpServers.copy',
     ...notShared('workspace'),
     params: McpServerImport,
     handler: (params, context) =>
-      onHost(context, () => importAgentMcpServer(context, params, copyAgentMcpServer), 'written')
+      editFromSettings(
+        context,
+        () => importAgentMcpServer(context, params, copyAgentMcpServer),
+        'written'
+      )
   }),
   defineMethod({
     name: 'mcpServers.agentFiles.allow',
     ...notShared('workspace'),
     params: McpServerAgentFilesAllow,
     handler: (params, context) =>
-      onHost(
+      editFromSettings(
         context,
         async () => ({ agentFiles: await setMcpAgentFileAllowed(params.agent, params.allowed) }),
         'written'

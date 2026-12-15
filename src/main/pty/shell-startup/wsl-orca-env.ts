@@ -86,6 +86,7 @@ export function addOrcaWslInteropEnv(env: Record<string, string>): void {
     // Guests cannot derive the content hash; translate the resolved host wrapper root.
     'ORCA_SHELL_READY_ROOT/p',
     'ORCA_CLI_COMMAND/u',
+    'LOUPIST_CLI_COMMAND/u',
     // Managed launcher lives in host userData.
     'ORCA_WSL_CLI_DIR/p',
     'ORCA_CODEX_LAUNCH_PREFLIGHT/p',

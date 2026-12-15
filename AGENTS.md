@@ -4,6 +4,17 @@ Loupist is a desktop fork of Orca. Keep upstream credit, license notices and com
 
 Check the current worktree and base before editing. Read any applicable nested `AGENTS.md` files.
 
+# Loupist Product & Architecture Principles
+
+- Keep Loupist features loosely coupled to Orca core through small, explicit interfaces.
+- Use Loupist in every user-facing and agent-facing surface, including CLI output, prompts and recovery messages.
+- Make World and Lens the defaults under Knowledge. Keep Obsidian and MCP optional and pluggable.
+- Preserve support for every Orca agent provider.
+- Leave financial methodology to the user. Keep generic investment advice and analysis recipes out of agent prompts.
+- Describe actions and consequences in the UI. Keep developer contracts and protocol jargon out of the copy.
+- Send no telemetry upstream and make no requests to Orca's hosted services.
+- Keep Orca and Loupist safe to run side by side. Isolate app identities, profiles, credentials, sockets, launchers and managed skills.
+
 # Never steal focus
 
 - Run tests and agent-launched apps with `ORCA_BACKGROUND_LAUNCH=1`. Never show, focus or activate windows on the user's desktop; use CDP screenshots of hidden renderers.

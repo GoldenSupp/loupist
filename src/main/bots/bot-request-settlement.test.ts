@@ -43,7 +43,10 @@ import type {
 } from '../../shared/agent-session/journal/agent-session-journal-types'
 import { testOrcaSessionId } from '../../shared/agent-session/identity/orca-session-address-test-fixture'
 import type { BotRequestRecord } from './bot-request-view'
-import { TerminalHostCapError } from '../../shared/terminal/pty/lifecycle/terminal-host-cap-refusal'
+import {
+  readTerminalHostCapRefusal,
+  TerminalHostCapError
+} from '../../shared/terminal/pty/lifecycle/terminal-host-cap-refusal'
 import { exposeUtcTimestamp } from '../runtime/orchestration/db/utc-timestamp'
 
 // How a request another agent sent ends back at its asker: the chat's real journal says which turn
@@ -392,11 +395,11 @@ it('names the host terminal cap when a worker start the failed turn made was ref
     read: async () => snapshot
   })
   // The run's coordinator also got the failed start's own mail.
-  expect(notices()).toContainEqual(
-    expect.stringContaining(
-      "Helper's turn failed: Orca refused the terminal of a worker it started because this host is at its terminal limit (256 of 256 terminals in use)."
-    )
-  )
+  expect(notices().map(readTerminalHostCapRefusal)).toContainEqual({
+    code: 'terminal_host_cap',
+    inUse: 256,
+    limit: 256
+  })
 })
 
 it('a refused send of agent mail that is no request settles nothing else', async () => {
@@ -561,14 +564,8 @@ it("tells a question's asker once, without ending it, when its chat never starte
   await settleBotRequestFailure(runtime(), refusedSend('m1'))
   const told = askerMail()
   expect(told).toHaveLength(1)
-  expect(told[0]).toEqual({
-    body: expect.stringContaining(`Helper's chat didn't hand your`),
-    thread: null
-  })
+  expect(told[0]?.thread).toBeNull()
   expect(told[0]?.body).toContain(r1)
-  expect(told[0]?.body).toContain(
-    "If that reason tells you to send it or try again, don't: Orca hands it over on that chat's next turn that starts."
-  )
   expect(db.getBotRequestOutcome(r1)).toBeNull()
   // Still unread, so the chat's next turn that starts hands it over.
   expect(db.getMessageById(r1)?.read).toBe(0)

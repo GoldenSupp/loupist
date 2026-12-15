@@ -4,7 +4,8 @@ import {
   AGENT_SESSION_RESTART_CONTINUATION_NOTE as CONTINUED,
   AGENT_SESSION_RESTART_CONTINUATION_REFUSED_NOTE as REFUSED,
   AGENT_SESSION_RESTART_CONTINUATION_UNCONFIRMED_NOTE as UNCONFIRMED,
-  AGENT_SESSION_RESTART_NOT_CONNECTED_NOTE as NOT_CONNECTED
+  AGENT_SESSION_RESTART_NOT_CONNECTED_NOTE as NOT_CONNECTED,
+  restartTextForLookup
 } from '../../../../../../src/shared/agent-session/lifecycle/stopping/agent-session-restart-continuation'
 import type { Translate } from '../../../../i18n/mobile-i18n'
 
@@ -17,5 +18,5 @@ const WORDS = new Map<string, (t: Translate) => string>([
 
 /** The restart note in the UI language, or undefined for any other host text. */
 export function nativeChatRestartNoteText(text: string, t: Translate): string | undefined {
-  return WORDS.get(text)?.(t)
+  return WORDS.get(restartTextForLookup(text))?.(t)
 }

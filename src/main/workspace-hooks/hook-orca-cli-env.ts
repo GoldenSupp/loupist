@@ -65,6 +65,7 @@ export function wslHookOrcaCliEnv(): { env: Record<string, string>; scriptPrefix
       ...blankedIdentity,
       ORCA_WSL_CLI_DIR: toLinuxPath(managedCliDir),
       ORCA_CLI_COMMAND: getWslCliCommandName(app.isPackaged()),
+      LOUPIST_CLI_COMMAND: getWslCliCommandName(app.isPackaged()),
       ORCA_USER_DATA_PATH: toLinuxPath(userDataPath)
     },
     scriptPrefix: `${WSL_MANAGED_CLI_PATH_RESTORE}\n`

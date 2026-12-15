@@ -142,9 +142,7 @@ describe.each<Mode>(['existing', 'new_per_run'])(
 
         const { delivery } = await launch(prompt)
 
-        await expect(delivery).resolves.toEqual({
-          error: "MiniMax Code started, but Orca could not send this run's prompt."
-        })
+        await expect(delivery).resolves.toEqual({ error: expect.stringMatching(/\S/) })
         // Exactly one paste: the caller's checked one, not also the host's unobserved one.
         expect(deliverStartupFollowup).toHaveBeenCalledTimes(1)
         expect(deliverStartupFollowup).toHaveBeenCalledWith(

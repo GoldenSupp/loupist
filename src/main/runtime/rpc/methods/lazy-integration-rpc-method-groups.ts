@@ -6,6 +6,7 @@ const localMcpMethods = new Set([
   'mcpServers.list',
   'mcpServers.previewPaste',
   'mcpServers.add',
+  'mcpServers.requestAdd',
   'mcpServers.remove',
   'mcpServers.setAgentEnabled',
   'mcpServers.setWorkspaces',

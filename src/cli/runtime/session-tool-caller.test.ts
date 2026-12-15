@@ -230,7 +230,7 @@ describe('adoptSessionToolCaller', () => {
     }
   })
 
-  it('preserves ORCA_CLI_COMMAND under the packaged Windows launcher even when published as a path or null', async () => {
+  it('keeps both packaged Windows command aliases when a shared session publishes a path or null', async () => {
     const appDataDir = await mkdtemp(join(tmpdir(), 'orca-win-launcher-'))
     try {
       await mkdir(join(appDataDir, 'orca-sessions'))
@@ -243,7 +243,8 @@ describe('adoptSessionToolCaller', () => {
           JSON.stringify({
             ORCA_AGENT_SESSION_TOOL_TOKEN: `tok-${id}`,
             ORCA_USER_DATA_PATH: '/orca-win',
-            ORCA_CLI_COMMAND: publishedCommand
+            ORCA_CLI_COMMAND: publishedCommand,
+            LOUPIST_CLI_COMMAND: publishedCommand
           })
         )
         const env: NodeJS.ProcessEnv = {
@@ -251,10 +252,12 @@ describe('adoptSessionToolCaller', () => {
           ANTIGRAVITY_APP_DATA_DIR: appDataDir,
           ANTIGRAVITY_CONVERSATION_ID: id,
           ORCA_WINDOWS_PACKAGED_CLI_LAUNCHER: '1',
-          ORCA_CLI_COMMAND: 'orca'
+          ORCA_CLI_COMMAND: 'orca',
+          LOUPIST_CLI_COMMAND: 'loupist'
         }
         await adoptSessionToolCaller(env, async () => ({ env: { ORCA_AGENT_SESSION_ID: id } }))
         expect(env.ORCA_CLI_COMMAND).toBe('orca')
+        expect(env.LOUPIST_CLI_COMMAND).toBe('loupist')
         expect(env.ORCA_USER_DATA_PATH).toBe('/orca-win')
       }
     } finally {

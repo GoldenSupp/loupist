@@ -117,7 +117,7 @@ export async function deliverHostMcpServers(
   const shadowed = skipped.filter((name) => ownSet.has(name))
   if (shadowed.length > 0) {
     console.warn(
-      `[mcp-servers] ${agent}'s own settings already have ${shadowed.join(', ')}; this session uses those instead of Orca's`
+      `[mcp-servers] ${agent}'s own settings already have ${shadowed.join(', ')}; this session uses those instead of Loupist's`
     )
   }
   if (readOnly) {
@@ -200,7 +200,7 @@ export function refuseRemovedOrcaReconnect(
   return changes.get(server) === 'removed' && delivered.peek(sessionId)?.has(server)
     ? {
         status: 'failed',
-        message: 'Orca removed this server. Your next message restarts the chat without it.'
+        message: 'Loupist removed this server. Your next message restarts the chat without it.'
       }
     : null
 }

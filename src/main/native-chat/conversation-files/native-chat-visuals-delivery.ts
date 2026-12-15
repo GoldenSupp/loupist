@@ -102,7 +102,7 @@ export function nativeChatVisualsSection(
   return [
     '## Inline visuals',
     '',
-    `Loupist can show a chart, diagram, table, report or mockup inline in this chat as an HTML page. When a visual would help, read ${file} first and follow it.`,
+    `Loupist can show a comparison dashboard, diagram, table, report or mockup inline in this chat as an HTML page. For inline HTML, read ${file} first and follow it.`,
     ...(scratchFolder ? [nativeChatVisualsScratchNote(scratchFolder)] : [])
   ].join('\n')
 }

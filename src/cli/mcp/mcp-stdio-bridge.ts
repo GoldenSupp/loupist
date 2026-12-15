@@ -57,7 +57,7 @@ export async function runMcpStdioBridge(argv: readonly string[], cwd: string): P
   if (!target) {
     const [command, ...args] = argv[0] === '--' ? argv.slice(1) : argv
     if (!command) {
-      process.stderr.write('orca mcp stdio-bridge: missing command\n')
+      process.stderr.write('loupist mcp stdio-bridge: missing command\n')
       process.exitCode = 1
       return
     }

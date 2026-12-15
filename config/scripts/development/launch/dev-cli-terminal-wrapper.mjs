@@ -76,7 +76,7 @@ function writeExecutableFileAtomically(filePath, content) {
 
 function buildPosixDevCliWrapper({ userDataPath, electronExecutable, cliPath, launcherPath }) {
   const cliCommandLine = launcherPath
-    ? `export ORCA_CLI_COMMAND=${quotePosixShell(launcherPath)}\n`
+    ? `export ORCA_CLI_COMMAND=${quotePosixShell(launcherPath)}\nexport LOUPIST_CLI_COMMAND="$ORCA_CLI_COMMAND"\n`
     : ''
   return `#!/bin/sh\nunset ORCA_PAIRING_CODE ORCA_REMOTE_PAIRING ORCA_ENVIRONMENT ORCA_RUNTIME_SOCKET LOUPIST_OPEN_COMMAND LOUPIST_CLI_ELECTRON_EXECUTABLE NODE_OPTIONS NODE_PATH NODE_COMPILE_CACHE\nexport LOUPIST_USER_DATA_PATH=${quotePosixShell(userDataPath)}\nexport ORCA_USER_DATA_PATH=${quotePosixShell(userDataPath)}\nexport ORCA_DEV_CLI_INVOCATION=1\n${cliCommandLine}export ORCA_APP_EXECUTABLE=${quotePosixShell(electronExecutable)}\nexport ORCA_APP_EXECUTABLE_NEEDS_APP_ROOT=1\nexec ${quotePosixShell(process.execPath)} ${quotePosixShell(cliPath)} "$@"\n`
 }
@@ -114,7 +114,7 @@ export function prepareDevCliTerminalWrappers({
   const windows = platform === 'win32'
   const launcherPath = path.join(binDir, windows ? 'loupist-dev.cmd' : 'loupist-dev')
   const content = windows
-    ? `@echo off\r\nsetlocal DisableDelayedExpansion\r\nset "ORCA_PAIRING_CODE="\r\nset "ORCA_REMOTE_PAIRING="\r\nset "ORCA_ENVIRONMENT="\r\nset "ORCA_RUNTIME_SOCKET="\r\nset "LOUPIST_OPEN_COMMAND="\r\nset "LOUPIST_CLI_ELECTRON_EXECUTABLE="\r\nset "NODE_OPTIONS="\r\nset "NODE_PATH="\r\nset "NODE_COMPILE_CACHE="\r\nset "ORCA_CLI_COMMAND=${escapeWindowsBatchValue(launcherPath)}"\r\nset "LOUPIST_USER_DATA_PATH=${escapeWindowsBatchValue(userDataPath)}"\r\nset "ORCA_USER_DATA_PATH=${escapeWindowsBatchValue(userDataPath)}"\r\nset "ORCA_DEV_CLI_INVOCATION=1"\r\nset "ORCA_APP_EXECUTABLE=${escapeWindowsBatchValue(electronExecutable)}"\r\nset "ORCA_APP_EXECUTABLE_NEEDS_APP_ROOT=1"\r\n"${escapeWindowsBatchValue(process.execPath)}" "${escapeWindowsBatchValue(cliPath)}" %*\r\n`
+    ? `@echo off\r\nsetlocal DisableDelayedExpansion\r\nset "ORCA_PAIRING_CODE="\r\nset "ORCA_REMOTE_PAIRING="\r\nset "ORCA_ENVIRONMENT="\r\nset "ORCA_RUNTIME_SOCKET="\r\nset "LOUPIST_OPEN_COMMAND="\r\nset "LOUPIST_CLI_ELECTRON_EXECUTABLE="\r\nset "NODE_OPTIONS="\r\nset "NODE_PATH="\r\nset "NODE_COMPILE_CACHE="\r\nset "ORCA_CLI_COMMAND=${escapeWindowsBatchValue(launcherPath)}"\r\nset "LOUPIST_CLI_COMMAND=%ORCA_CLI_COMMAND%"\r\nset "LOUPIST_USER_DATA_PATH=${escapeWindowsBatchValue(userDataPath)}"\r\nset "ORCA_USER_DATA_PATH=${escapeWindowsBatchValue(userDataPath)}"\r\nset "ORCA_DEV_CLI_INVOCATION=1"\r\nset "ORCA_APP_EXECUTABLE=${escapeWindowsBatchValue(electronExecutable)}"\r\nset "ORCA_APP_EXECUTABLE_NEEDS_APP_ROOT=1"\r\n"${escapeWindowsBatchValue(process.execPath)}" "${escapeWindowsBatchValue(cliPath)}" %*\r\n`
     : buildPosixDevCliWrapper({ userDataPath, electronExecutable, cliPath, launcherPath })
   if (writeUserDataBin) {
     mkdirSync(binDir, { recursive: true, mode: 0o700 })

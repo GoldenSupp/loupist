@@ -80,6 +80,21 @@ function bind(
   })
 
   const remove = registerWorkspaceService(async (req, ctx) => {
+    if ('server' in req) {
+      const active = lifetime
+      const access = await workspaceAccess(
+        state,
+        `id:${req.workspaceId}`,
+        () => active === lifetime && current(),
+        ctx
+      )
+      const { addWorkspaceMcpServer } = await import('./desktop-mcp')
+      return addWorkspaceMcpServer(
+        req,
+        access,
+        AbortSignal.any([active.signal, ...(ctx.signal ? [ctx.signal] : [])])
+      )
+    }
     if ('program' in req) {
       return programs.request(req, ctx)
     }

@@ -24,9 +24,9 @@ export function prependOrcaCliDirToChildPath(
   delete env.ORCA_CLI_BIN_DIR
   // Honor injected Windows platforms when tests run on another host.
   const pathDelimiter = platform === 'win32' ? ';' : delimiter
-  const hostLauncher = hasAppEnvironment() ? getAppEnvironment().getCliLauncherPath?.() : null
-  if (hostLauncher) {
-    const binDir = dirname(hostLauncher)
+  let launcher = hasAppEnvironment() ? (getAppEnvironment().getCliLauncherPath?.() ?? null) : null
+  if (launcher) {
+    const binDir = dirname(launcher)
     const inheritedEntries = readInheritedPath(env, platform)
       .split(pathDelimiter)
       .filter((entry) => entry.length > 0 && entry !== binDir)
@@ -35,11 +35,7 @@ export function prependOrcaCliDirToChildPath(
       env.ORCA_CLI_BIN_DIR = binDir
     }
     env.ORCA_USER_DATA_PATH = opts.userDataPath
-    env.ORCA_CLI_COMMAND = hostLauncher
-    return hostLauncher
-  }
-  // Development children must reach their build rather than a globally installed release.
-  if (!opts.isPackaged) {
+  } else if (!opts.isPackaged) {
     const devCliBin = join(opts.userDataPath, 'cli', 'bin')
     if (platform !== 'win32') {
       env.ORCA_CLI_BIN_DIR = devCliBin
@@ -49,9 +45,8 @@ export function prependOrcaCliDirToChildPath(
     env[resolvePathEnvKey(env, platform)] = inheritedPath
       ? `${devCliBin}${pathDelimiter}${inheritedPath}`
       : devCliBin
-    return join(devCliBin, platform === 'win32' ? `${DEV_COMMAND_NAME}.cmd` : DEV_COMMAND_NAME)
+    launcher = join(devCliBin, platform === 'win32' ? `${DEV_COMMAND_NAME}.cmd` : DEV_COMMAND_NAME)
   } else if (platform === 'linux') {
-    // Managed children need bare `orca` to reach the CLI instead of GNOME's screen reader.
     const shimDir = ensureLinuxTerminalOrcaCliShimDir({ userDataPath: opts.userDataPath })
     if (shimDir) {
       env.ORCA_CLI_BIN_DIR = shimDir
@@ -59,10 +54,8 @@ export function prependOrcaCliDirToChildPath(
         .split(pathDelimiter)
         .filter((entry) => entry.length > 0 && entry !== shimDir)
       env.PATH = [shimDir, ...inheritedEntries].join(pathDelimiter)
-      const launcher = join(shimDir, 'loupist')
-      env.ORCA_CLI_COMMAND = launcher
       env.ORCA_USER_DATA_PATH = opts.userDataPath
-      return launcher
+      launcher = join(shimDir, 'loupist')
     }
   } else if (opts.resourcesPath && (platform === 'darwin' || platform === 'win32')) {
     const bundledCliBin = join(opts.resourcesPath, 'bin')
@@ -74,7 +67,14 @@ export function prependOrcaCliDirToChildPath(
       ? `${bundledCliBin}${pathDelimiter}${inheritedPath}`
       : bundledCliBin
     // Why the native launcher on Windows: `orca.cmd` refuses message bodies cmd.exe would mangle.
-    return getBundledLauncherPath(platform, opts.resourcesPath)
+    launcher = getBundledLauncherPath(platform, opts.resourcesPath)
   }
-  return null
+  if (launcher) {
+    env.LOUPIST_CLI_COMMAND = launcher
+    env.ORCA_CLI_COMMAND = launcher
+  } else {
+    delete env.LOUPIST_CLI_COMMAND
+    delete env.ORCA_CLI_COMMAND
+  }
+  return launcher
 }

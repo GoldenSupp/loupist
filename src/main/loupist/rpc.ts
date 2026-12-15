@@ -4,11 +4,12 @@ import {
   type PortfolioRequest,
   type KnowledgeRequest
 } from '../../shared/rpc-contract/loupist-params'
+import type { McpServerAddRequest } from '../../shared/rpc-contract/mcp-servers-params'
 import { ProgramParams, type ProgramRequest } from '../../shared/rpc-contract/program-params'
 import { defineMethod, type RpcContext } from '../runtime/rpc/core'
 
 type Service = (
-  request: KnowledgeRequest | PortfolioRequest | ProgramRequest,
+  request: KnowledgeRequest | PortfolioRequest | ProgramRequest | McpServerAddRequest,
   ctx: RpcContext
 ) => Promise<unknown>
 let service: Service | undefined
@@ -23,10 +24,11 @@ export function registerWorkspaceService(run: Service) {
     }
   }
 }
-const local: Service = async (request, ctx) => {
+export const runWorkspaceRequest: Service = async (request, ctx) => {
   if (
     ctx.plugin ||
     ctx.caller?.kind !== 'local-cli' ||
+    ctx.pairedDeviceId !== undefined ||
     (ctx.callerScope && ctx.callerScope.kind !== 'owner') ||
     ctx.orchestrationCaller?.kind === 'peer'
   ) {
@@ -43,20 +45,20 @@ export const workspaceMethods = [
     permission: 'workspace',
     share: 'not-shared',
     params: ProgramParams,
-    handler: local
+    handler: runWorkspaceRequest
   }),
   defineMethod({
     name: 'investment.portfolio',
     permission: 'workspace',
     share: 'not-shared',
     params: PortfolioParams,
-    handler: local
+    handler: runWorkspaceRequest
   }),
   defineMethod({
     name: 'investment.knowledge',
     permission: 'workspace',
     share: 'not-shared',
     params: KnowledgeParams,
-    handler: local
+    handler: runWorkspaceRequest
   })
 ]

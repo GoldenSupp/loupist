@@ -428,7 +428,7 @@ function renderCli({ cli, cliView }) {
     'Plugin CLI commands',
     [
       [
-        '`ORCA` is the Orca executable you resolved. Every command takes `--json`; branch on `error.code`.',
+        'Run `loupist` with `--json` and branch on `error.code`.',
         exitCodes,
         ...otherExitCodes.map((note) => `Except ${note}`),
         "Run `ORCA <command> --help` for a command's notes."

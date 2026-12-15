@@ -67,6 +67,7 @@ fn main() {
     env::set_var("ELECTRON_RUN_AS_NODE", "1");
     env::set_var("ORCA_WINDOWS_PACKAGED_CLI_LAUNCHER", "1");
     env::set_var("ORCA_CLI_COMMAND", &launcher);
+    env::set_var("LOUPIST_CLI_COMMAND", &launcher);
     env::set_var("ORCA_APP_EXECUTABLE", &electron);
 
     match Command::new(&electron)

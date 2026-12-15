@@ -38,10 +38,11 @@ export const HERMES_CLIENT_ENV_PASSTHROUGH: readonly string[] = [
 
 // Hermes emits ~500 bytes of bash save/restore per registered session env name, which overflows
 // Windows Git Bash's ~8 KiB -c limit when all 14 ORCA_* names are registered (#51914).
-// Pass only the token and CLI launcher here; `orca` reads the rest from the session file.
+// Pass only the token and launcher aliases here. Loupist reads the rest from the session file.
 export const HERMES_SESSION_ENV_NAMES: readonly string[] = [
   ORCA_AGENT_SESSION_TOOL_TOKEN_ENV,
-  'ORCA_CLI_COMMAND'
+  'ORCA_CLI_COMMAND',
+  'LOUPIST_CLI_COMMAND'
 ]
 
 /** Where, under the profile's home, Orca writes each chat's tool environment, named
@@ -55,7 +56,7 @@ export function getPluginManifest(): string {
     `# ${HERMES_PLUGIN_MARKER}`,
     `name: ${HERMES_PLUGIN_NAME}`,
     'version: 1.0.0',
-    'description: "Reports Hermes Agent lifecycle events to Orca and runs each Orca chat\'s tools as that chat."',
+    'description: "Reports Hermes Agent lifecycle events to Loupist and runs each Loupist chat\'s tools as that chat."',
     'author: "Orca"',
     'kind: standalone',
     'provides_hooks:',

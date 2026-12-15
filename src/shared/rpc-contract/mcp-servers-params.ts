@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
-import { BOT_TOOL_NAME_PATTERN, BotToolInputSchema } from '../bot-tools'
+import { BOT_TOOL_NAME_PATTERN, BotToolInputSchema, BotToolUrl } from '../bot-tools'
 import {
   MCP_FILE_AGENTS,
   MCP_SERVER_AGENT_PATTERN,
@@ -35,6 +35,31 @@ export const McpServerAdd = lazyZodSchema(() =>
     z.strictObject({ config: BotToolInputSchema, ...addedWorkspaces() })
   ])
 )
+
+// CLI requests contain only what the person can review in one native dialog.
+export const McpServerRequestAdd = lazyZodSchema(() => {
+  const visible = z
+    .string()
+    .max(1024)
+    .refine((value) => !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value))
+  return z.strictObject({
+    workspaceId: visible.min(1),
+    server: z
+      .union([
+        z.strictObject({
+          name: ServerName,
+          command: visible.min(1).refine((value) => value === value.trim()),
+          args: z.array(visible).max(64)
+        }),
+        z.strictObject({
+          name: ServerName,
+          url: visible.pipe(BotToolUrl).refine((url) => !/[\s\\?#]/u.test(url))
+        })
+      ])
+      .refine((server) => JSON.stringify(server).length <= 1024)
+  })
+})
+export type McpServerAddRequest = z.infer<typeof McpServerRequestAdd>
 
 export const McpServerUpdate = lazyZodSchema(() =>
   z.strictObject({

@@ -113,6 +113,7 @@ export function dropInheritedDevInstanceEnv(env, repoRoot) {
   delete env.ORCA_APP_EXECUTABLE
   delete env.ORCA_APP_EXECUTABLE_NEEDS_APP_ROOT
   delete env.ORCA_CLI_COMMAND
+  delete env.LOUPIST_CLI_COMMAND
   if (!inheritedRoot || inheritedRoot === repoRoot) {
     return
   }

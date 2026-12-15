@@ -6,7 +6,8 @@ import type { AgentStatusEntry } from '../agent-status/contracts/agent-status-ty
 import { agentRowDotState } from '../agent-row-dot-state'
 import {
   AGENT_SESSION_RESTART_CONTINUATION_MESSAGE,
-  AGENT_SESSION_RESTART_WORK_CONTINUATION_MESSAGE
+  AGENT_SESSION_RESTART_WORK_CONTINUATION_MESSAGE,
+  restartTextForLookup
 } from '../agent-session/lifecycle/stopping/agent-session-restart-continuation'
 import { parseAskFromStatus } from '../native-chat/input/native-chat-ask'
 import { botWorkerTool, clipActivityTitle } from './bot-activity-recorded-workers'
@@ -54,10 +55,11 @@ export function handedAgentRows(agents: readonly BotHandedAgentObservation[]): B
 
 /** Orca writes these prompts itself (mail, restart notes), so they never name the agent's work. */
 function isOrcaWrittenPrompt(prompt: string): boolean {
+  const restart = restartTextForLookup(prompt)
   return (
     prompt.startsWith('──── From: ') ||
-    prompt.startsWith(AGENT_SESSION_RESTART_CONTINUATION_MESSAGE) ||
-    prompt.startsWith(AGENT_SESSION_RESTART_WORK_CONTINUATION_MESSAGE)
+    restart.startsWith(AGENT_SESSION_RESTART_CONTINUATION_MESSAGE) ||
+    restart.startsWith(AGENT_SESSION_RESTART_WORK_CONTINUATION_MESSAGE)
   )
 }
 

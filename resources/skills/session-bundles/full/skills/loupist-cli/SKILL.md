@@ -1,6 +1,6 @@
 ---
 name: loupist-cli
-description: Operate Loupist workspaces, terminals, agents and browser. Discover investment commands and domain guides.
+description: Operate Loupist workspaces, MCP servers, terminals, agents and browser. Discover investment commands and domain guides.
 ---
 
 # Loupist CLI

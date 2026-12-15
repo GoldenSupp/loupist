@@ -64,7 +64,7 @@ export function noteKeptClaudeAgentReplaced(session: {
     {
       kind: 'status',
       tone: 'neutral',
-      text: 'Orca restarted this chat\u2019s agent to send your message.'
+      text: 'Loupist restarted this chat\u2019s agent to send your message.'
     },
     { turnScope: { kind: 'thread' } }
   )

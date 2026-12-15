@@ -92,7 +92,7 @@ exec ${quotePosixShellDoubleQuotedApostrophe(execPathValue)}${bunSecurityFlags} 
 `
   }
   const cliCommandLine = launcherPath
-    ? `\nexport ORCA_CLI_COMMAND=${quotePosixShellDoubleQuotedApostrophe(launcherPath)}`
+    ? `\nexport ORCA_CLI_COMMAND=${quotePosixShellDoubleQuotedApostrophe(launcherPath)}\nexport LOUPIST_CLI_COMMAND="$ORCA_CLI_COMMAND"`
     : ''
   return `#!/usr/bin/env bash
 set -euo pipefail
@@ -121,6 +121,7 @@ export function buildWindowsDevLauncher(
   return `@echo off
 setlocal DisableDelayedExpansion
 set "ORCA_CLI_COMMAND=%~f0"
+set "LOUPIST_CLI_COMMAND=%~f0"
 set "ELECTRON=${escapeWindowsBatchValue(execPathValue)}"
 set "CLI=${escapeWindowsBatchValue(cliEntryPath)}"
 set "ORCA_USER_DATA_PATH=${escapeWindowsBatchValue(userDataPath)}"

@@ -23,11 +23,13 @@ export async function addMcpServers(
     nameGiven,
     signal,
     workspaces,
+    beforeWrite,
     agentsOff = []
   }: {
     nameGiven: boolean
     signal?: AbortSignal
     workspaces?: McpServerWorkspaces
+    beforeWrite?: () => void
     agentsOff?: readonly string[]
   },
   folder = mcpHostListFolder()
@@ -65,6 +67,8 @@ export async function addMcpServers(
     await changeHostEntries(
       folder,
       (entries) => {
+        signal?.throwIfAborted()
+        beforeWrite?.()
         const taken = new Set(entries.map((entry) => entry.server.name))
         const added = sorted.map(({ server }, i): HostEntry => {
           if (nameGiven && taken.has(server.name)) {

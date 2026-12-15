@@ -13,7 +13,7 @@ export const AGENT_CONVERSATION_COMMAND_SPECS: CommandSpec[] = [
       '--state keeps agents in one state: working, blocked, waiting or done. blocked and waiting both mean the agent needs a person; which one appears depends on the agent, so check both.',
       'To see which agent CLIs are installed and can be launched, use `orca agent installed`.',
       'Agents on other hosts are not listed here; the output names those hosts and the `--environment` that lists them.',
-      'A finished terminal agent stays listed as done while asleep, even after Orca restarts, unless it was reopened and slept again before doing anything new. An agent put to sleep mid-turn is not listed. After reopening, a terminal agent reappears only once it reports to Orca (for Codex, on its next turn). `orca agent read <id>` still reads it, except a sleeping WSL agent on Windows.'
+      'A finished terminal agent stays listed as done while asleep, even after Loupist restarts, unless it was reopened and slept again before doing anything new. An agent put to sleep mid-turn is not listed. After reopening, a terminal agent reappears only once it reports to Loupist (for Codex, on its next turn). `loupist agent read <id>` still reads it, except a sleeping WSL agent on Windows.'
     ],
     examples: ['orca agent list --json', 'orca agent list --worktree active --state working']
   },

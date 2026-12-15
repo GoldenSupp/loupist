@@ -1070,6 +1070,7 @@
     "mcpServers.previewPaste",
     "mcpServers.problems",
     "mcpServers.remove",
+    "mcpServers.requestAdd",
     "mcpServers.sessions.restart",
     "mcpServers.sessions.stale",
     "mcpServers.setAgentEnabled",

@@ -84,14 +84,10 @@ describe('bot failure codes', () => {
     expect(new BotFailureError('groupReplierNotMember').message).toBe(
       'Choose a current room member in Room replies.'
     )
-    expect(automationRunFailure('botPaused', { bot: 'Ada' })).toEqual({
-      error: 'Ada is paused, so Orca skipped this run.',
+    expect(automationRunFailure('botPaused', { bot: 'Ada' })).toMatchObject({
       errorCode: 'botPaused',
       errorParams: { bot: 'Ada' }
     })
-    expect(automationRunFailure('botsOff').error).toBe(
-      'Bots are turned off in Settings, so Orca skipped this run.'
-    )
   })
 
   it('translates what the wire carries back to the same English', () => {

@@ -61,15 +61,18 @@ describe('runtime restart marker', () => {
     })
 
     // Fresh: it waits, but only until the restart turns overdue (15 s), not a full 30 s.
-    expect(runtimeRestartingError(marker, now).message).toMatch(/^Orca is restarting/)
+    expect(runtimeRestartingError(marker, now).data).toEqual({
+      requestSent: false,
+      restarting: { reason: 'relaunch', since: new Date(writtenAt).toISOString() },
+      nextSteps: expect.any(Array)
+    })
     while (await wait.shouldRetry()) {
       // keep polling
     }
     expect(sleeps.reduce((sum, ms) => sum + ms, 0)).toBe(15_000)
     expect(wait.restart).toEqual(marker)
     const overdue = runtimeRestartingError(marker, now)
-    expect(overdue.message).toMatch(/hasn't come back, so it may be down/)
-    expect(JSON.stringify(overdue.data)).not.toMatch(/Don't run/)
+    expect(overdue.data).toMatchObject({ requestSent: false, restarting: { overdue: true } })
 
     // Overdue: a new command fails at once.
     const later = new RuntimeRestartWait(dir, { now: () => now, sleep: async () => expect.fail() })

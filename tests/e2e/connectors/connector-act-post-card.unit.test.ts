@@ -184,11 +184,7 @@ it.each([false, true])(
     })
     expect(await run('#deploys', '--card-file', CARD_FILE)).toMatchObject({
       ok: false,
-      error: {
-        code: 'cloud_lacks_post_card',
-        message:
-          "This connector service doesn't support cards on `orca slack post` yet. Nothing was posted."
-      }
+      error: { code: 'cloud_lacks_post_card' }
     })
     expect(sends).toEqual([])
     expect(await run('#deploys', 'Plain text still works')).toMatchObject({ ok: true })

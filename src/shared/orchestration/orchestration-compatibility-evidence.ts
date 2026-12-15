@@ -1,3 +1,11 @@
+// A chat must send its full launch identity for these local workspace operations.
+export const WORKSPACE_SESSION_METHODS: ReadonlySet<string> = new Set([
+  'investment.knowledge',
+  'investment.portfolio',
+  'investment.programs',
+  'mcpServers.requestAdd'
+])
+
 const MAX_EVIDENCE_FIELD_LENGTH = 4_096
 
 export const ORCHESTRATION_COMPATIBILITY_HOST_KIND_ENV =

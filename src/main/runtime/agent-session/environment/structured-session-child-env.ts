@@ -142,13 +142,9 @@ function applyThisAppCli(env: Record<string, string>): Record<string, string> {
   })
   if (launcher) {
     set.ORCA_CLI_COMMAND = launcher
-    env.ORCA_CLI_COMMAND = launcher
     set.LOUPIST_CLI_COMMAND = launcher
-    env.LOUPIST_CLI_COMMAND = launcher
   } else {
-    console.warn(
-      "[structured-session] This app's CLI launcher did not resolve; the session's child has no ORCA_CLI_COMMAND."
-    )
+    console.warn('[structured-session] The session could not locate Loupist’s CLI launcher.')
   }
   return set
 }

@@ -1556,6 +1556,13 @@
       "hostUnsupported": "{{host}} 上的产物发布不可用"
     },
     "mcpServers": {
+      "review": {
+        "folder": "此文件夹工作区",
+        "repo": "此仓库的所有工作树",
+        "url": "智能体可以向此地址发送数据。",
+        "command": "智能体可以使用你的权限执行此命令，无需再次征得同意。",
+        "title": "添加 MCP 服务器“{{name}}”吗？"
+      },
       "custom": {
         "noneChecked": "勾选要添加的服务器",
         "addMany": "添加 {{count}} 个服务器",
@@ -9710,7 +9717,7 @@
             "shellEnvCopy": "Codex 和 Claude 聊天启动时会带上登录 shell 导出的所有变量，与终端一致，关闭后可选择传递哪些变量",
             "shellEnvToggleLabel": "切换使用 shell 环境",
             "resumeTitle": "重启后自动重新连接进行中的聊天",
-            "resumeCopy": "Orca 退出或安装更新时，进行到一半的聊天会在下次启动时再次提供恢复选项，开启后，Orca 会直接重新连接而不再询问，并在完成后通知你——效果与在该提示中勾选“不再询问”相同，关闭后，每次都由你从列表中选择，重新连接会将聊天恢复到中断位置，但不会继续生成被中断的回复",
+            "resumeCopy": "Loupist 退出或安装更新时，进行到一半的聊天会在下次启动时再次提供恢复选项，开启后，Loupist 会直接重新连接而不再询问，并在完成后通知你——效果与在该提示中勾选“不再询问”相同，关闭后，每次都由你从列表中选择，重新连接会将聊天恢复到中断位置，但不会继续生成被中断的回复",
             "resumeToggleLabel": "切换重启后自动重新连接"
           },
           "agentDashboard": {
@@ -19765,7 +19772,7 @@
           "2f8baf5360": "创建自",
           "578ff46987": "下次运行",
           "18763ded26": "日程",
-          "dbef8dc110": "此 SSH 自动化仅在 Orca 可以到达 SSH 远程主机时运行，如果重新连接需要交互式凭据或主机不可用，则运行将记录为已跳过",
+          "dbef8dc110": "此 SSH 自动化仅在 Loupist 可以到达 SSH 远程主机时运行，如果重新连接需要交互式凭据或主机不可用，则运行将记录为已跳过",
           "1f6026358e": "删除自动化",
           "2fb1605beb": "立即运行",
           "221916d93c": "创建自动化来开始安排智能体工作",
@@ -19835,7 +19842,7 @@
           "521f77cd58": "1小时",
           "e5ad263ae5": "30分钟",
           "529dc6c0b7": "无宽限期",
-          "3d70c185c8": "如果 Orca 或执行主机在计划时间不可用，Orca 会在该窗口内变得可用时运行一次错过的事件，较旧的错过运行将被跳过",
+          "3d70c185c8": "如果 Loupist 或执行主机在计划时间不可用，Loupist 会在该窗口内变得可用时运行一次错过的事件，较旧的错过运行将被跳过",
           "3df53d554a": "错过运行宽限期帮助",
           "fc089e5fde": "宽限期"
         },
@@ -19875,7 +19882,7 @@
         "AutomationSessionField": {
           "f3c76dce51": "重复利用",
           "c90888ee94": "新会话",
-          "b675112193": "重用将未来的运行发送到之前的实时自动化会话,如果该会话结束，Orca 将开始新的会话",
+          "b675112193": "重用将未来的运行发送到之前的实时自动化会话,如果该会话结束，Loupist 将开始新的会话",
           "4bdce31f37": "会话重用帮助",
           "5ad314118e": "会话"
         },
@@ -20084,7 +20091,7 @@
           "projectStale": "此表单打开期间 {host} 已更改。保存前请重新选择项目",
           "projectMismatch": "该项目不在 {host} 上，请选择该主机上的项目，或选择另一台主机",
           "noProjects": "{host} 上未设置任何项目，请在该主机上添加一个，或选择另一台主机",
-          "updateRequired": "更新 {hosts} 上的 Orca 服务器即可在其中存储自动化",
+          "updateRequired": "更新 {hosts} 上的 Loupist 服务器即可在其中存储自动化",
           "move": "保存后会在 {host} 上创建此自动化，并删除原有自动化及其运行历史"
         },
         "AutomationEditorPromptSection": {
@@ -20124,7 +20131,7 @@
         },
         "capturedOwner": {
           "orphan": "此自动化没有可运行它的主机，请将其删除，或重新添加它所属的主机",
-          "unfenced": "需要更新此主机上的 Orca，才能查看运行历史或管理此自动化，计划运行可能仍会在该主机上继续",
+          "unfenced": "需要更新此主机上的 Loupist，才能查看运行历史或管理此自动化，计划运行可能仍会在该主机上继续",
           "hostReselection": "请编辑此自动化，并在运行前重新选择其主机"
         },
         "hostStatus": {
@@ -20203,7 +20210,7 @@
           "occurrencesWithLatestCount_one": "{{count}} 次，最近一次为 {{date}}"
         },
         "capabilityProbe": {
-          "createIdempotencyUpdateRequired": "将自动化移至此主机需要更新版本的 Orca 服务器。请更新 HUB 后重试"
+          "createIdempotencyUpdateRequired": "将自动化移至此主机需要更新版本的 Loupist 服务器。请更新 HUB 后重试"
         },
         "editDraft": {
           "unsupportedSchedule": "此自动化保存的计划不受支持。请在保存更改前选择受支持的计划"
@@ -21281,8 +21288,8 @@
       "NativeChatResumeToast": {
         "resuming_other": "正在恢复 {{count}} 个智能体…",
         "stoppedOn_other": "{{machine}} 上有 {{count}} 个智能体已停止",
-        "stoppedUpdate_other": "Orca 更新时有 {{count}} 个智能体已停止",
-        "stoppedRestart_other": "Orca 关闭时有 {{count}} 个智能体已停止",
+        "stoppedUpdate_other": "Loupist 更新时有 {{count}} 个智能体已停止",
+        "stoppedRestart_other": "Loupist 关闭时有 {{count}} 个智能体已停止",
         "promptsNotResent": "恢复不会重新发送你的提示",
         "resume": "恢复",
         "details": "详情",
@@ -21311,8 +21318,8 @@
         "groupStopped_other": "已停止 · {{count}}",
         "resuming_one": "正在恢复 {{count}} 个智能体…",
         "stoppedOn_one": "{{count}} 个智能体已在 {{machine}} 上停止。",
-        "stoppedUpdate_one": "Orca 更新时有 {{count}} 个智能体已停止。",
-        "stoppedRestart_one": "Orca 关闭时有 {{count}} 个智能体已停止。",
+        "stoppedUpdate_one": "Loupist 更新时有 {{count}} 个智能体已停止。",
+        "stoppedRestart_one": "Loupist 关闭时有 {{count}} 个智能体已停止。",
         "failedSome_one": "恢复失败：{{count}}/{{total}}",
         "resumedMany_one": "已恢复 {{count}} 个智能体",
         "needYou_one": "{{count}} 个需要你",
@@ -21329,7 +21336,7 @@
         "ownershipUnknownShort": "尚未准备好恢复",
         "notAttachedShort": "未重新连接",
         "dispatchRejectedShort": "智能体拒绝继续",
-        "unsupportedShort": "Orca 无法恢复此智能体",
+        "unsupportedShort": "Loupist 无法恢复此智能体",
         "mayStillRunShort": "它的智能体可能仍在运行。",
         "notSignedInShort": "未登录。",
         "notInstalledShort": "智能体未安装。",
@@ -21579,13 +21586,13 @@
         "historyInOtherAccount": "此聊天的历史记录位于另一个 Claude 账户中，请切换回该账户以继续此聊天",
         "claudeAccountFolderMissing": "所选 Claude 账户的文件夹不存在，请重新登录该账户或选择其他账户",
         "claudeAccountSetupFailed": "无法设置所选 Claude 账户，请重试或选择其他账户",
-        "agentCommandNotRunnable": "设置 → 智能体中{{agent}}的“命令”必须以 Orca 能找到的程序开头。不支持变量、管道或其他 shell 语法；请在“环境”设置中配置变量。请修改或重置命令",
+        "agentCommandNotRunnable": "设置 → 智能体中{{agent}}的“命令”必须以 Loupist 能找到的程序开头。不支持变量、管道或其他 shell 语法；请在“环境”设置中配置变量。请修改或重置命令",
         "agentCommandFailed": "设置 → 智能体中{{agent}}的“命令”未能启动 {{agent}}：{{detail}}。请修改或重置命令",
-        "runtimeNotInstalled": "运行此聊天的计算机上未安装 {{agent}}，请在最新版本的 Orca 中从聊天里安装",
+        "runtimeNotInstalled": "运行此聊天的计算机上未安装 {{agent}}，请在最新版本的 Loupist 中从聊天里安装",
         "fullAccessAsRoot": "{{agent}} 以 root 身份运行时不会使用完全访问。请在运行此聊天的计算机的“设置”→“智能体”中为 {{agent}} 选择其他权限，然后开始新的聊天",
         "botToolsNeedStatusHooks": "{{agent}} bots 需要智能体状态钩子：bot 的工具正是通过它们以 bot 身份运行。请在“设置 → 智能体”中为 {{agent}} 开启，然后开始新聊天。",
-        "botToolsGatewayOutdated": "{{agent}} 的网关仍在运行旧版 Orca 插件，因此此机器人的工具无法以机器人身份运行。请运行 `hermes gateway stop`，然后开始新的聊天",
-        "launchPreparationFailed": "Orca 无法在运行此聊天的计算机上准备启动 {{agent}}",
+        "botToolsGatewayOutdated": "{{agent}} 的网关仍在运行旧版 Loupist 插件，因此此机器人的工具无法以机器人身份运行。请运行 `hermes gateway stop`，然后开始新的聊天",
+        "launchPreparationFailed": "Loupist 无法在运行此聊天的计算机上准备启动 {{agent}}",
         "conversationOpenInTerminal": "{{agent}} 已在另一个终端中运行此对话。请退出那里的 {{agent}} 或关闭该终端，然后在这里继续",
         "chooseClaudeAccount": "请在 Claude 账户设置中选择或添加一个",
         "chooseClaudeAccountThenRunCommand": "请在 Claude 账户设置中选择或添加一个，然后重新运行 /{{command}}",
@@ -21614,10 +21621,10 @@
         "emptyMessage": "此消息为空，因此未发送",
         "commandUnavailable": "此命令在 {{agent}} 聊天中不可用，因此未发送",
         "queueFull": "等待智能体处理的消息过多，因此此消息未发送",
-        "writeFailed": "Orca 无法将此消息交给智能体，因此消息未发送",
+        "writeFailed": "Loupist 无法将此消息交给智能体，因此消息未发送",
         "cancelled": "此消息在智能体开始处理前已撤回",
         "chatClosed": "此消息发送前聊天已关闭",
-        "hostRestarted": "此消息发送前 Orca 已重新启动",
+        "hostRestarted": "此消息发送前 Loupist 已重新启动",
         "notDelivered": "此消息未送达",
         "notDeliveredSendAgain": "此消息未送达，请重新发送以继续",
         "commandRefused": "此命令未运行",
@@ -21638,9 +21645,9 @@
         "argumentsMultipleValues": "已保存的参数为 {{option}} 指定了多个值",
         "argumentsPositionalPrompt": "已保存的参数中包含提示词",
         "argumentsUnsupportedOption": "已保存的参数包含不支持的选项（{{option}}）",
-        "hostFault": "Orca 遇到问题，因此此操作未完成",
-        "hostFaultTryAgain": "Orca 遇到问题，因此此操作未完成，请重试",
-        "hostStopped": "{{agent}} 始终未完成启动，因此 Orca 已将其停止",
+        "hostFault": "Loupist 遇到问题，因此此操作未完成",
+        "hostFaultTryAgain": "Loupist 遇到问题，因此此操作未完成，请重试",
+        "hostStopped": "{{agent}} 始终未完成启动，因此 Loupist 已将其停止",
         "providerRateLimited": "{{agent}} 已被限流，正在重试",
         "providerRetrying": "{{agent}} 遇到临时问题，正在重试",
         "providerRetryingQuoted": "{{agent}} 正在重试：{{detail}}",
@@ -21705,27 +21712,27 @@
         "notDoneGoalChangeIncomplete": "未能完成更改目标。请查看聊天",
         "notDoneQueuedEdit": "你的编辑未保存",
         "restartFailed": "智能体无法重新启动",
-        "capacity": "运行此聊天的计算机上的 Orca 已达到请求上限，请在那台计算机上更新 Orca，然后重试",
-        "outcomeUnknown": "Orca 无法确认发生了什么，请查看聊天",
-        "sendOutcomeLost": "Orca 无法确认你的消息已送达智能体，请查看聊天，如有需要请重新发送",
+        "capacity": "运行此聊天的计算机上的 Loupist 已达到请求上限，请在那台计算机上更新 Loupist，然后重试",
+        "outcomeUnknown": "Loupist 无法确认发生了什么，请查看聊天",
+        "sendOutcomeLost": "Loupist 无法确认你的消息已送达智能体，请查看聊天，如有需要请重新发送",
         "continuationSuperseded": "此聊天已有后续进展。请查看最新消息后再继续",
         "questionChanged": "此问题已被回答或已更改",
         "cancelNotSaved": "无法取消此问题或审批",
-        "historyUnreadable": "Orca 无法读取此聊天的已保存历史记录",
+        "historyUnreadable": "Loupist 无法读取此聊天的已保存历史记录",
         "historyUnusable": "无法加载此聊天",
-        "historyUnavailable": "Orca 目前无法打开此聊天的历史记录",
+        "historyUnavailable": "Loupist 目前无法打开此聊天的历史记录",
         "diskFull": "运行此聊天的电脑磁盘已满",
         "freeDiskSpace": "请释放该磁盘空间后重试",
         "savedInOtherFolder": "此对话保存在另一个文件夹中",
-        "savedByNewerOrca": "这些聊天由更新版本的 Orca 保存",
-        "updateOrcaToKeepUsing": "请更新 Orca 以继续使用这些聊天",
-        "chatSavedByNewerOrca": "此聊天由更新版本的 Orca 保存",
-        "updateOrcaToOpenChat": "请更新 Orca 以打开它",
-        "unsupported": "运行此聊天的计算机需要更新版本的 Orca，请在该计算机上更新 Orca 后重试",
+        "savedByNewerOrca": "这些聊天由更新版本的 Loupist 保存",
+        "updateOrcaToKeepUsing": "请更新 Loupist 以继续使用这些聊天",
+        "chatSavedByNewerOrca": "此聊天由更新版本的 Loupist 保存",
+        "updateOrcaToOpenChat": "请更新 Loupist 以打开它",
+        "unsupported": "运行此聊天的计算机需要更新版本的 Loupist，请在该计算机上更新 Loupist 后重试",
         "notAvailable": "此聊天中无法使用此功能",
-        "cannotRunHere": "Orca 无法在此处以聊天方式运行此智能体",
-        "unreachable": "Orca 无法连接到智能体",
-        "recordFailed": "Orca 无法将此内容保存到聊天历史记录中",
+        "cannotRunHere": "Loupist 无法在此处以聊天方式运行此智能体",
+        "unreachable": "Loupist 无法连接到智能体",
+        "recordFailed": "Loupist 无法将此内容保存到聊天历史记录中",
         "attachmentExpired": "此附件已过期",
         "reattachFile": "请将其移除后重新附加",
         "reattachFiles": "请将它们移除后重新附加",
@@ -21756,10 +21763,10 @@
         "reopenChat": "请重新打开聊天以再次检查",
         "terminalAgentHoldsChat": "此聊天仍在终端智能体中打开",
         "quitTerminalAgent": "请退出该智能体，以便在此处继续聊天",
-        "hostReconciling": "Orca 重启后仍在检查此聊天",
+        "hostReconciling": "Loupist 重启后仍在检查此聊天",
         "waitMoment": "请稍候",
-        "recordUnreadable": "Orca 无法读取此聊天的已保存状态",
-        "chatNotFound": "Orca 找不到此聊天",
+        "recordUnreadable": "Loupist 无法读取此聊天的已保存状态",
+        "chatNotFound": "Loupist 找不到此聊天",
         "startNewChat": "请开始新的聊天以继续",
         "tryAgain": "请重试",
         "agentStillWorking": "智能体仍在工作",
@@ -21772,7 +21779,7 @@
         "clearAfterSending": "你之前的消息仍在发送中，发送完成后再运行 /clear",
         "compactAfterSending": "你之前的消息仍在发送中，发送完成后再运行 /compact",
         "pendingWork": "在使用此命令之前，请等待挂起的工作和消息完成",
-        "mailOwnerUnconfirmed": "Orca 无法确认此消息是否仍是发给此聊天的",
+        "mailOwnerUnconfirmed": "Loupist 无法确认此消息是否仍是发给此聊天的",
         "pickDropsApprovals": "该智能体无法在操作前请求批准，而此聊天要求批准，因此将继续使用当前智能体。",
         "pickUnavailable": "运行此聊天的电脑无法使用所选智能体，因此会继续使用当前智能体。请在该电脑上安装所选智能体或选择其他智能体。"
       },
@@ -22100,8 +22107,8 @@
         "notSavedYet": "{{agent}} 尚未保存此对话，请在它回复后重试",
         "exitUnconfirmed": "{{agent}} 正在另一个终端中运行此对话。请在那里退出它或关闭该终端，然后重试",
         "exitUnconfirmedFromTerminal": "{{agent}} 仍在此终端中运行此对话，请在这里退出 {{agent}}，然后从会话历史中打开此对话",
-        "terminalChanged": "运行 {{agent}} 的终端在关闭前发生了变化，因此 Orca 没有关闭它，请重试",
-        "terminalExitUnproven": "Orca 已关闭 {{agent}} 的终端，但无法确认它已停止，因此没有打开聊天，请检查主机连接，然后从会话历史中打开此对话",
+        "terminalChanged": "运行 {{agent}} 的终端在关闭前发生了变化，因此 Loupist 没有关闭它，请重试",
+        "terminalExitUnproven": "Loupist 已关闭 {{agent}} 的终端，但无法确认它已停止，因此没有打开聊天，请检查主机连接，然后从会话历史中打开此对话",
         "resumeFailed": "{{agent}} 无法在聊天中继续，请检查此终端和主机连接，然后重试"
       },
       "state": {
@@ -22296,16 +22303,16 @@
         "stoppedBeforeStart": "已手动停止",
         "dismiss": "关闭",
         "copyError": "复制错误",
-        "orcaStopUpdate": "此回复进行期间，{{machine}} 上的 Orca 为更新而重新启动",
-        "orcaStopQuit": "此回复进行期间，{{machine}} 上的 Orca 已关闭",
-        "orcaStopCrash": "此回复进行期间，{{machine}} 上的 Orca 意外停止",
-        "orcaStopRemote": "此回复进行期间，{{machine}} 上的 Orca 已停止",
+        "orcaStopUpdate": "此回复进行期间，{{machine}} 上的 Loupist 为更新而重新启动",
+        "orcaStopQuit": "此回复进行期间，{{machine}} 上的 Loupist 已关闭",
+        "orcaStopCrash": "此回复进行期间，{{machine}} 上的 Loupist 意外停止",
+        "orcaStopRemote": "此回复进行期间，{{machine}} 上的 Loupist 已停止",
         "orcaStopCanContinue": "你可以在此对话中继续",
         "orcaStopUnnamedServer": "远程服务器",
-        "restartContinued": "重启后 Orca 已让此智能体继续，你自己的提示词没有重新发送",
-        "restartContinueRefused": "重启后 Orca 无法继续此聊天，请发送一条消息来继续",
-        "restartContinueUnconfirmed": "重启后 Orca 已让此智能体继续，但无法确认它是否已继续，请先查看它的最新回复，再发送下一条消息",
-        "restartNotConnected": "重启后 Orca 无法重新连接此聊天，因此没有让智能体继续",
+        "restartContinued": "重启后 Loupist 已让此智能体继续，你自己的提示词没有重新发送",
+        "restartContinueRefused": "重启后 Loupist 无法继续此聊天，请发送一条消息来继续",
+        "restartContinueUnconfirmed": "重启后 Loupist 已让此智能体继续，但无法确认它是否已继续，请先查看它的最新回复，再发送下一条消息",
+        "restartNotConnected": "重启后 Loupist 无法重新连接此聊天，因此没有让智能体继续",
         "permissionDenied": "{{agent}} 拒绝了权限。查看详情",
         "safetyReviewApproved": "{{agent}} 已批准此操作。查看详情",
         "safetyReview": "{{agent}} 报告了安全审查警告。查看详情",
@@ -26147,15 +26154,15 @@
     "startupFailure": {
       "unknownCause": "没有其他错误详情可用",
       "continueButton": "不使用 CLI 继续",
-      "title": "Orca CLI 不可用",
-      "message": "Orca 无法启动其本地命令传输通道",
-      "detail": "Orca 仍可正常工作，但本会话中 orca status、orca terminal 和编排等命令不可用，\n\n{{guidance}}\n\n原因：{{cause}}",
+      "title": "Loupist CLI 不可用",
+      "message": "Loupist 无法启动其本地命令传输通道",
+      "detail": "Loupist 仍可正常工作，但本会话中 loupist status、loupist terminal 和编排等命令不可用，\n\n{{guidance}}\n\n原因：{{cause}}",
       "guidance": {
-        "permissionDenied": "Orca 无法写入其运行时文件，请检查 Orca 数据文件夹的权限，然后重启",
-        "storageUnavailable": "磁盘可能已满或为只读，请释放空间，然后重启 Orca",
-        "invalidPath": "Orca 的数据文件夹可能缺失、被移动或路径过长，请恢复它或使用更短的路径，然后重启 Orca",
-        "addressInUse": "另一个进程可能占用了端口，请重启 Orca 以重试",
-        "unknown": "请重启 Orca 以重试"
+        "permissionDenied": "Loupist 无法写入其运行时文件，请检查 Loupist 数据文件夹的权限，然后重启",
+        "storageUnavailable": "磁盘可能已满或为只读，请释放空间，然后重启 Loupist",
+        "invalidPath": "Loupist 的数据文件夹可能缺失、被移动或路径过长，请恢复它或使用更短的路径，然后重启 Loupist",
+        "addressInUse": "另一个进程可能占用了端口，请重启 Loupist 以重试",
+        "unknown": "请重启 Loupist 以重试"
       }
     }
   },
@@ -27442,9 +27449,9 @@
       "agyNotInstalled": "此主机上未安装",
       "agyInstallLink": "使用 Google 的安装程序安装",
       "switchSessions": {
-        "bodyFresh": "有 1 个 Antigravity 会话仍在使用 {{previous}} 运行。Orca 不知道它对应的对话，因此重启后会使用 {{next}} 开始新的对话。忙碌的会话会停止当前工作并立即重启",
+        "bodyFresh": "有 1 个 Antigravity 会话仍在使用 {{previous}} 运行。Loupist 不知道它对应的对话，因此重启后会使用 {{next}} 开始新的对话。忙碌的会话会停止当前工作并立即重启",
         "body_other": "有 {{count}} 个 Antigravity 会话仍在使用 {{previous}} 运行。重启后会使用 {{next}} 继续各自的对话。忙碌的会话会停止当前工作并立即重启",
-        "bodyFreshCount_other": "其中 {{count}} 个会开始新的对话，因为 Orca 不知道原来对应的是哪个对话",
+        "bodyFreshCount_other": "其中 {{count}} 个会开始新的对话，因为 Loupist 不知道原来对应的是哪个对话",
         "reviewBody_other": "{{count}} 个 Antigravity 会话未切换到 {{next}}",
         "listLabel": "要重启的 Antigravity 会话",
         "session": "Antigravity 会话",
@@ -27458,11 +27465,11 @@
         "settingTitle": "在终端中运行 agy 时切换账户",
         "settingDescription": "可恢复的空闲会话会自动切换。忙碌中或没有保存对话记录的会话会保持运行并提供重启选项。",
         "unsavedLogin": "agy 之前的登录",
-        "freshRestarts_other": "{{count}} 个会开始新的对话，因为 Orca 不知道原来对应的是哪个对话",
+        "freshRestarts_other": "{{count}} 个会开始新的对话，因为 Loupist 不知道原来对应的是哪个对话",
         "body_one": "{{count}} 个 Antigravity 会话仍在使用 {{previous}} 运行。重启后将在 {{next}} 上继续对话。忙碌中的会话会停止当前工作并立即重启。",
-        "bodyFreshCount_one": "其中 {{count}} 个将开启新对话，因为 Orca 无法确认它之前所在的对话。",
+        "bodyFreshCount_one": "其中 {{count}} 个将开启新对话，因为 Loupist 无法确认它之前所在的对话。",
         "reviewBody_one": "有 {{count}} 个 Antigravity 会话未切换至 {{next}}。",
-        "freshRestarts_one": "有 {{count}} 个将开启新对话，因为 Orca 无法确认它之前所在的对话。"
+        "freshRestarts_one": "有 {{count}} 个将开启新对话，因为 Loupist 无法确认它之前所在的对话。"
       },
       "openSwitcherAria": "打开 Antigravity 详情和账号切换器",
       "lastReadAgo": "上次读取 {{time}}",
@@ -27654,7 +27661,7 @@
   },
   "terminal": {
     "codexRestart": {
-      "sharedWindowsHistory": "在 Windows 上共享聊天记录时，Orca 无法安全地重启 Codex。请再次尝试「重启」，或使用所选账号打开新的 Codex 面板。"
+      "sharedWindowsHistory": "在 Windows 上共享聊天记录时，Loupist 无法安全地重启 Codex。请再次尝试「重启」，或使用所选账号打开新的 Codex 面板。"
     },
     "recentImages": {
       "pasted": "粘贴的图片",
@@ -29482,19 +29489,19 @@
   "automations": {
     "runFailures": {
       "botProviderErrorNotSaved": "bot 的这一轮失败了，但此次运行没有保存提供商返回的错误。原始聊天中可能有更多详情",
-      "noDispatchHost": "没有可用于启动自动化的 Orca 窗口",
-      "unevaluableSchedule": "Orca 无法评估此自动化，已跳过此次执行",
+      "noDispatchHost": "没有可用于启动自动化的 Loupist 窗口",
+      "unevaluableSchedule": "Loupist 无法评估此自动化，已跳过此次执行",
       "noRunnableHost": "此自动化没有可运行的主机",
-      "wslMoveInProgress": "此自动化的项目正在移到其 WSL 主机，因此 Orca 跳过了此次运行。移动完成后将恢复运行",
-      "wslMoveOwnedByHost": "此自动化的项目现在在其 WSL 主机上运行，自动化本身也由该主机运行。Orca 不再运行此本地副本",
+      "wslMoveInProgress": "此自动化的项目正在移到其 WSL 主机，因此 Loupist 跳过了此次运行。移动完成后将恢复运行",
+      "wslMoveOwnedByHost": "此自动化的项目现在在其 WSL 主机上运行，自动化本身也由该主机运行。Loupist 不再运行此本地副本",
       "managedHostServer": "需要迁移到 {{host}}",
-      "missedGraceWindow": "Orca 再次检查时，此次运行的补跑宽限期已过",
+      "missedGraceWindow": "Loupist 再次检查时，此次运行的补跑宽限期已过",
       "targetMissing": "自动化主机已不在注册列表中，因此此自动化已无处运行",
       "targetReplaced": "自动化主机已被移除并重新注册，因此必须重新关联此自动化后才能运行",
-      "workspaceHostAmbiguous": "自动化工作区跨越多个主机，因此 Orca 无法确定应在哪个主机上运行",
-      "legacyTwinHosts": "此自动化保存于 Orca 开始记录运行主机之前，且其项目位于多个主机上。请打开自动化，选择应运行它的主机",
+      "workspaceHostAmbiguous": "自动化工作区跨越多个主机，因此 Loupist 无法确定应在哪个主机上运行",
+      "legacyTwinHosts": "此自动化保存于 Loupist 开始记录运行主机之前，且其项目位于多个主机上。请打开自动化，选择应运行它的主机",
       "targetUnavailable": "自动化运行目标已不可用",
-      "remoteSchedulingUnavailable": "此 Orca 客户端尚不支持远程服务器上的自动化调度。请在远程服务器上运行此自动化，或等持久化远程调度可用后更新 Orca",
+      "remoteSchedulingUnavailable": "此 Loupist 客户端尚不支持远程服务器上的自动化调度。请在远程服务器上运行此自动化，或等持久化远程调度可用后更新 Loupist",
       "projectSetupMissing": "所选自动化主机上已没有此项目的配置",
       "targetSetupMismatch": "自动化运行目标与项目所选主机的配置已不匹配",
       "repoUnavailable": "所选自动化主机的仓库已不可用",
@@ -29505,9 +29512,9 @@
       "hooksReviewBlocked": "智能体正在等待有人审查新增或更改的钩子（“Hooks need review”）。请打开此次运行，信任这些钩子或将其移除。计划运行会继续进行，待没有待评审的内容后即可成功",
       "agentNeverStarted": "提交提示词后，自动化智能体始终未启动",
       "agentNoCompletion": "自动化智能体未报告完成",
-      "watchTimedOut": "6 小时内未收到完成信号，Orca 已停止监视此次运行",
+      "watchTimedOut": "6 小时内未收到完成信号，Loupist 已停止监视此次运行",
       "wslDistroStopped": "WSL 发行版 {{distro}} 已停止，因此本次计划运行没有启动它。请启动该发行版或使用“立即运行”；它运行期间，后续运行会照常进行",
-      "wslBridgeOffline": "从 Windows 打开的 {{distro}} 项目已离线。请将它们移到 {{distro}} 主机，或从 Orca 中移除。",
+      "wslBridgeOffline": "从 Windows 打开的 {{distro}} 项目已离线。请将它们移到 {{distro}} 主机，或从 Loupist 中移除。",
       "projectSetupState": {
         "notSetUp": "项目尚未在所选自动化主机上完成设置",
         "settingUp": "项目仍在所选自动化主机上进行设置",
@@ -29525,17 +29532,17 @@
         "prompt": "智能体停在了一个需要你回答的提示处"
       },
       "agentInterrupted": "智能体在完成此次运行前被中断",
-      "botsOff": "设置中已关闭机器人，因此 Orca 跳过了这次运行",
-      "botsOffByTeam": "你的团队已关闭 Bots，因此 Orca 跳过了此次运行",
+      "botsOff": "设置中已关闭机器人，因此 Loupist 跳过了这次运行",
+      "botsOffByTeam": "你的团队已关闭 Bots，因此 Loupist 跳过了此次运行",
       "botMissing": "运行这个自动化的机器人已不存在",
       "botFolderMissing": "机器人的文件夹已不可用",
-      "botPaused": "{{bot}} 已暂停，因此 Orca 跳过了这次运行",
-      "earlierRunQueued": "之前的计划运行仍在等待启动，因此 Orca 跳过了这次运行。",
+      "botPaused": "{{bot}} 已暂停，因此 Loupist 跳过了这次运行",
+      "earlierRunQueued": "之前的计划运行仍在等待启动，因此 Loupist 跳过了这次运行。",
       "precheckDidNotExit": "预检未在 {{seconds}} 秒内退出。",
       "newWorkspaceDidNotStart": "新工作区及其智能体未在 {{seconds}} 秒内启动。",
       "chatDidNotTakeRun": "智能体的聊天未在 {{seconds}} 秒内接收此运行。",
       "terminalDidNotStart": "智能体的终端未在 {{seconds}} 秒内启动。",
-      "runCancelled": "在 Orca 确认其完成之前已取消。"
+      "runCancelled": "在 Loupist 确认其完成之前已取消。"
     },
     "extraAgentArgs": {
       "errors": {
@@ -29551,7 +29558,7 @@
         "modelRepeated": "额外参数重复设置了模型",
         "effortRepeated": "额外参数重复设置了推理强度"
       },
-      "hostUpdateRequired": "请更新此主机上的 Orca 以使用额外参数"
+      "hostUpdateRequired": "请更新此主机上的 Loupist 以使用额外参数"
     },
     "setupTrust": {
       "reviewTitle": "要批准此自动化的新设置命令吗？",
@@ -29581,7 +29588,7 @@
       "option": "Bot · {{name}}",
       "channelMissing": "请输入接收结果的频道",
       "hostUnavailable": "bot 所在的电脑暂时无法承载新的自动化。请稍后重试",
-      "hostNeedsUpdate": "请更新 {host} 上的 Orca 服务器，它的 bots 才能使用自动化",
+      "hostNeedsUpdate": "请更新 {host} 上的 Loupist 服务器，它的 bots 才能使用自动化",
       "promptMissing": "请输入它要做什么",
       "deletedBot": "已删除的 bot",
       "fieldLabel": "Bot 或项目",
@@ -32376,8 +32383,8 @@
       "youAndOthers_one": "你和另外 {{count}} 人"
     },
     "cloudSignIn": {
-      "automationScheduledOnly": "仅按计划运行：未登录 Orca 期间，事件触发已暂停",
-      "automationPaused": "未登录 Orca 期间已暂停",
+      "automationScheduledOnly": "仅按计划运行：未登录 Loupist 期间，事件触发已暂停",
+      "automationPaused": "未登录 Loupist 期间已暂停",
       "botOff": "未登录 Orca · Slack、事件和分享已关闭",
       "accessRequests": "访问请求需要登录 Orca",
       "signIn": "登录",

@@ -12,7 +12,7 @@ license: Apache-2.0
 
 # Orca Emulator (Android)
 
-`ORCA` is a placeholder for the executable you resolved in the stub; substitute it before running.
+Run `loupist` from the session PATH.
 
 ## Command surface
 

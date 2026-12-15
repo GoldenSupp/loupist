@@ -11,9 +11,8 @@ description: >-
 
 # Per-Workspace Environments
 
-`ORCA` is a placeholder for the executable you resolved in the stub; substitute it before running.
-Inside the lifecycle scripts the placeholder does not apply: `orca serve` written there runs on
-the remote machine's own binary.
+Run `loupist` from the session PATH.
+In lifecycle scripts, `loupist serve` uses the remote machine's own binary.
 
 ## Autonomy envelope
 

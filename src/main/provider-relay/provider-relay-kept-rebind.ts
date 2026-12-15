@@ -1,12 +1,12 @@
 import { providerDiagnostic } from '../../shared/agent-session/failures/agent-session-failure'
 const KEPT_UNREACHABLE_START_DETAIL =
-  "Orca can't reach this chat's agent, which may still be running, so it won't start a second one. Send again once Orca reconnects to it."
+  "Loupist can't reach this chat's agent, which may still be running, so it won't start a second one. Send again once Loupist reconnects to it."
 const KEPT_UNDER_NEWER_ORCA_START_DETAIL =
-  "This chat's agent may still be running under a newer version of Orca, so this version won't start a second one. Update Orca to reconnect to it."
+  "This chat's agent may still be running under a newer version of Loupist, so this version won't start a second one. Update Loupist to reconnect to it."
 const KEPT_UNROUTED_START_DETAIL =
   "This chat's agent may still be running from an earlier session. Send again once it stops."
 const KEPT_TREE_CLOSE_UNPROVEN_START_DETAIL =
-  "This chat's previous agent exited, but Orca couldn't confirm all of its subprocesses stopped, so it won't start a second one yet. Send again in a moment. If it keeps happening, restart the terminal daemon on the computer running this chat."
+  "This chat's previous agent exited, but Loupist couldn't confirm all of its subprocesses stopped, so it won't start a second one yet. Send again in a moment. If it keeps happening, restart the terminal daemon on the computer running this chat."
 
 export type KeptProviderRelayUnreachableReason =
   | 'unreachable'

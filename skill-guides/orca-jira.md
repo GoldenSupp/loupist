@@ -12,7 +12,7 @@ description: >-
 
 Use `ORCA jira` when Jira is the source of task context or issue updates.
 
-`ORCA` is a placeholder for the executable you resolved in the stub; substitute it before running.
+Run `loupist` from the session PATH.
 
 `orca-jira` is a skill name, not a CLI namespace. Always run `ORCA jira ...` commands.
 

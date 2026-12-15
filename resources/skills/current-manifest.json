@@ -84,32 +84,32 @@
     {
       "name": "loupist-cli",
       "sourcePath": "skills/loupist-cli",
-      "packageDigest": "cfffe5416eb24b1066877a5c8a5529f7c90524e04c75f85437a4c799527879e3",
+      "packageDigest": "4ebbe22571df91b455c2f041431e28c3713be87780bf3bb4cdcfc465c2e1da97",
       "files": [
         {
           "path": "SKILL.md",
-          "size": 556,
+          "size": 569,
           "executable": false,
           "classification": "text",
-          "exactSha256": "068477e1d78baed6c0d070d7097b335d1c96da60c6d49f61a53766fe9d671b14",
-          "textNormalizedSha256": "068477e1d78baed6c0d070d7097b335d1c96da60c6d49f61a53766fe9d671b14",
-          "identitySha256": "068477e1d78baed6c0d070d7097b335d1c96da60c6d49f61a53766fe9d671b14"
+          "exactSha256": "e8eab70b31238da9dc496bf4c570f96a33bf02cf5a274b9372a599e78929fdd9",
+          "textNormalizedSha256": "e8eab70b31238da9dc496bf4c570f96a33bf02cf5a274b9372a599e78929fdd9",
+          "identitySha256": "e8eab70b31238da9dc496bf4c570f96a33bf02cf5a274b9372a599e78929fdd9"
         }
       ]
     },
     {
       "name": "loupist-computer-use",
       "sourcePath": "skills/loupist-computer-use",
-      "packageDigest": "f7a07237f240f99e9709f79591858e2a3984f2a550ea674738fb885b820c47dc",
+      "packageDigest": "cf77370a1207b1ce3c86a79f65781defe49a6bac5708a2edda6dcf58a0656d61",
       "files": [
         {
           "path": "SKILL.md",
-          "size": 1046,
+          "size": 1080,
           "executable": false,
           "classification": "text",
-          "exactSha256": "b089f38a60ffe6e66a39c95a7a9b43c96c60cbe7aaaf0e94e0f38fc02cfa9618",
-          "textNormalizedSha256": "b089f38a60ffe6e66a39c95a7a9b43c96c60cbe7aaaf0e94e0f38fc02cfa9618",
-          "identitySha256": "b089f38a60ffe6e66a39c95a7a9b43c96c60cbe7aaaf0e94e0f38fc02cfa9618"
+          "exactSha256": "35b1c438b3eb143b4a043f1b55a1bd06a085a78b7168e59fe989c9d4d021da2d",
+          "textNormalizedSha256": "35b1c438b3eb143b4a043f1b55a1bd06a085a78b7168e59fe989c9d4d021da2d",
+          "identitySha256": "35b1c438b3eb143b4a043f1b55a1bd06a085a78b7168e59fe989c9d4d021da2d"
         }
       ]
     },

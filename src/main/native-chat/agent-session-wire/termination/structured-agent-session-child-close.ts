@@ -70,7 +70,7 @@ export function previousExitUnverifiableRefusal(): AgentSessionWireRefusal {
   return refuse(
     'agent_session_ownership_unknown',
     { reason: 'previousExitUnverifiable', ownerVerdict: 'unverifiable' },
-    "Orca could not prove this chat's previous agent process exited."
+    "Loupist could not prove this chat's previous agent process exited."
   )
 }
 

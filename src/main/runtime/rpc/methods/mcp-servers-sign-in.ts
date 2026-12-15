@@ -22,7 +22,8 @@ import {
 import { rpcCallerOperationKey } from '../callers/rpc-caller-identity'
 import { defineMethod, type RpcContext } from '../core'
 import { inHostWords } from './bots-tools-owned-sign-in'
-import { changed, onHost } from './mcp-servers'
+import { changed } from './mcp-servers'
+import { onHost } from './mcp-server-host'
 
 /** The device asking, by the identity its connection proved; only it may wait on, finish or cancel. */
 function signInOwner(context: RpcContext): string {

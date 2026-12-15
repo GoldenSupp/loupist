@@ -5,18 +5,36 @@ import { LOCAL_COMMAND_FLAGS } from '../arguments/args'
 export const MCP_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['mcp', 'list'],
-    summary: 'List the MCP servers configured in Orca on the selected host',
-    usage: 'orca mcp list [--json]',
+    summary: 'List the MCP servers configured in Loupist on the selected host',
+    usage: 'loupist mcp list [--json]',
     allowedFlags: [...CLI_GLOBAL_FLAGS],
     notes: [
       'JSON includes server IDs, names, transport, source plugin keys, agent exclusions and counts of explicit workspace assignments.'
     ],
-    examples: ['orca mcp list --json']
+    examples: ['loupist mcp list --json']
+  },
+  {
+    path: ['mcp', 'add'],
+    summary: 'Request desktop approval to add an MCP server to this project',
+    usage:
+      'loupist mcp add <name> (--command <executable> [--arg <value>]... | --url <url>) [--json]',
+    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'name', 'command', 'arg', 'url'],
+    positionalArgs: ['name'],
+    repeatableFlags: ['arg'],
+    notes: [
+      'Run locally with Loupist focused. Approval enables the server for all worktrees in this repository or for this folder workspace.',
+      'Use an HTTP(S) URL without credentials, query string or fragment.',
+      'Keep secrets out of commands, arguments and URLs. Configure credentials in Loupist Settings.'
+    ],
+    examples: [
+      'loupist mcp add docs --command node --arg server.js --arg=--stdio',
+      'loupist mcp add docs --url https://example.com/mcp'
+    ]
   },
   {
     path: ['mcp', 'connect'],
     summary: "Run one of this host's MCP servers over stdio for an agent's own MCP config",
-    usage: 'orca mcp connect <id> --agent <agent> [--workspace <id> | --outside-workspace]',
+    usage: 'loupist mcp connect <id> --agent <agent> [--workspace <id> | --outside-workspace]',
     allowedFlags: [...LOCAL_COMMAND_FLAGS, 'id', 'agent', 'workspace', 'outside-workspace'],
     booleanFlags: ['outside-workspace'],
     positionalArgs: ['id'],
@@ -26,7 +44,7 @@ export const MCP_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['mcp', 'exec'],
     summary: "Start one of this host's command MCP servers with its saved environment",
-    usage: 'orca mcp exec <id> --agent <agent> [--workspace <id> | --outside-workspace]',
+    usage: 'loupist mcp exec <id> --agent <agent> [--workspace <id> | --outside-workspace]',
     allowedFlags: [...LOCAL_COMMAND_FLAGS, 'id', 'agent', 'workspace', 'outside-workspace'],
     booleanFlags: ['outside-workspace'],
     positionalArgs: ['id'],
@@ -36,7 +54,7 @@ export const MCP_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['mcp', 'env'],
     summary: "Print a command MCP server's saved environment for a WSL terminal's wrapper",
-    usage: 'orca mcp env <id> --agent <agent> [--workspace <id> | --outside-workspace]',
+    usage: 'loupist mcp env <id> --agent <agent> [--workspace <id> | --outside-workspace]',
     allowedFlags: [...LOCAL_COMMAND_FLAGS, 'id', 'agent', 'workspace', 'outside-workspace'],
     booleanFlags: ['outside-workspace'],
     positionalArgs: ['id'],

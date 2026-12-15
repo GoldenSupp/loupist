@@ -22,6 +22,7 @@ process.stdout.write(JSON.stringify({
   userData: env.ORCA_USER_DATA_PATH,
   profile: env.LOUPIST_USER_DATA_PATH,
   cliCommand: env.ORCA_CLI_COMMAND,
+  loupistCommand: env.LOUPIST_CLI_COMMAND,
   devInvocation: env.ORCA_DEV_CLI_INVOCATION,
   appExecutable: env.ORCA_APP_EXECUTABLE,
   openCommand: env.LOUPIST_OPEN_COMMAND,
@@ -66,6 +67,7 @@ process.stdout.write(JSON.stringify({
           EXPANDED: 'SHOULD_NOT_EXPAND',
           LOUPIST_OPEN_COMMAND: 'stale-open',
           LOUPIST_CLI_ELECTRON_EXECUTABLE: '/stale/interpreter',
+          LOUPIST_CLI_COMMAND: '/stale/other/profile/loupist',
           ORCA_CLI_COMMAND: '/Applications/Orca.app/Contents/Resources/bin/orca'
         },
         encoding: 'utf8'
@@ -77,6 +79,7 @@ process.stdout.write(JSON.stringify({
         userData: userDataPath,
         profile: userDataPath,
         cliCommand: shimPath,
+        loupistCommand: shimPath,
         devInvocation: '1',
         appExecutable: process.execPath
       })

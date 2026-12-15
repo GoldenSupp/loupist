@@ -6,7 +6,7 @@ import { readHostEntries } from '../../../mcp-servers/mcp-host-list'
 import { mcpHostListFolder } from '../../../mcp-servers/mcp-host-list-folder'
 import { mcpServersOfPaste } from '../../../mcp-servers/mcp-server-paste'
 import { defineMethod } from '../core'
-import { onHost } from './mcp-servers'
+import { onHost } from './mcp-server-host'
 
 export const MCP_SERVER_PASTE_METHODS = [
   defineMethod({

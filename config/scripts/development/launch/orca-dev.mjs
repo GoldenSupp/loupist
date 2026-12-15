@@ -50,6 +50,7 @@ const { launcherPath } = prepareDevCliTerminalWrappers({
 })
 
 process.env.ORCA_CLI_COMMAND = launcherPath
+process.env.LOUPIST_CLI_COMMAND = launcherPath
 
 const result = spawnSync(process.execPath, [cliEntry, ...cliArgs], {
   stdio: 'inherit',

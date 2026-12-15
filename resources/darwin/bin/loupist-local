@@ -3,6 +3,6 @@ set -eu
 launcher=$(/bin/realpath "$0")
 resources=${launcher%/bin/loupist}
 unset NODE_OPTIONS NODE_REPL_EXTERNAL_MODULE NODE_PATH
-export ELECTRON_RUN_AS_NODE=1 ORCA_CLI_COMMAND="$launcher"
+export ELECTRON_RUN_AS_NODE=1 ORCA_CLI_COMMAND="$launcher" LOUPIST_CLI_COMMAND="$launcher"
 exec "$resources/../MacOS/Loupist" --require "$resources/mac-local-cli.cjs" \
   "$resources/app.asar.unpacked/out/cli/index.js" "$@"
