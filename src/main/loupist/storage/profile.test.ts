@@ -1,4 +1,3 @@
-import { knowledgeHub } from '../knowledge/hub'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { unlinkSync } from 'node:fs'
@@ -670,56 +669,9 @@ it('imports a WAL chart with its live tail, exact citation and private records o
   }
 })
 
-it('keeps connector rank local to the workspace and rejects attribution from CLI callers', async () => {
-  const directory = await mkdtemp(join(root, 'rank-'))
-  const source = 'mcp:sample'
-  const server = {
-    id: 'sample',
-    name: 'Sample',
-    transport: 'http' as const,
-    detail: '',
-    remote: false,
-    sharedProcess: false,
-    agentsOff: [],
-    workspaces: { later: true, on: [], off: [] }
-  }
-  const ports = {
-    list: async () => [server],
-    world: async () => 'ready' as const,
-    setup: async () => {},
-    builtin: async () => {},
-    process: async () => {
-      throw new Error('unexpected processing')
-    }
-  }
-  const request = (action: string, params: object = {}, desktop = true, workspace = scope) => {
-    const hub = knowledgeHub(open(directory), workspace, workspace, notify, scope)
-    return hub.run(
-      KnowledgeParams.parse({ selector, requestId: randomUUID(), action, ...params }),
-      live,
-      auth.signal,
-      { ...ports, pick: desktop ? async () => undefined : undefined }
-    )
-  }
-  try {
-    await expect(request('setRank', { source, rank: 40 }, false)).rejects.toThrow(
-      'desktop_required'
-    )
-    await expect(request('ingest', { input: '{}', source }, false)).rejects.toThrow(
-      'desktop_required'
-    )
-    expect(() => request('setRank', { source, rank: 50 })).toThrow()
-    await request('setRank', { source, rank: 40 })
-    await retireStorage(directory)
-    await expect(request('sources')).resolves.toMatchObject({
-      sources: [{ id: 'builtin' }, { id: source, rank: 40 }]
-    })
-    await expect(request('sources', {}, true, 'c'.repeat(64))).resolves.toMatchObject({
-      sources: [{ id: 'builtin' }, { id: source, rank: 30 }]
-    })
-  } finally {
-    await retireStorage(directory)
-  }
+it('rejects connector attribution on agent imports', () => {
+  const request = { selector, requestId: randomUUID(), action: 'ingest', input: '{}' }
+  expect(KnowledgeParams.safeParse({ ...request, source: 'mcp:sample' }).success).toBe(false)
 })
 
 it('pins local module and package inputs but never treats indirect execution as a direct file', async () => {

@@ -42,16 +42,6 @@ export type ChartPresetPrefs = {
   savedStudies: string[] | null
 }
 
-export type KnowledgeSourcePreset = 'obsidian' | 'obsidian-mcp' | 'notion' | 'neo4j' | 'rag' | 'mcp'
-
-export type ConnectedKnowledgeSource = {
-  id: string
-  preset: KnowledgeSourcePreset
-  name: string
-  location: string
-  status: 'configured' | 'draft'
-}
-
 export const WATCHLIST_PREFS_KEY = 'loupist:prefs:watchlist:v1'
 export const KNOWLEDGE_PREFS_KEY = 'loupist:prefs:knowledge:v1'
 export const SIDEBAR_TREE_PREFS_KEY = 'loupist:prefs:sidebar-tree:v1'

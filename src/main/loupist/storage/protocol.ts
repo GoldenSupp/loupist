@@ -15,8 +15,6 @@ export type Family =
   | 'saved'
   | 'views'
   | 'journal'
-  | 'sources'
-  | 'source_revocations'
   | 'research'
   | 'programs'
   | 'sleep_budget_ledger'

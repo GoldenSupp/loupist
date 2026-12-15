@@ -4,7 +4,7 @@ import { proposalDiff } from './portfolio-review'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '../ui/button'
 import { SecuritySurface } from '../ui/security-surface'
-import { AccessControls, type useWorkspaceData } from './WorkspaceData'
+import type { useWorkspaceData } from './WorkspaceData'
 
 function Positions({ rows }: { rows: Position[] }) {
   return (
@@ -41,7 +41,11 @@ export function WorkspaceBooks({ data }: { data: ReturnType<typeof useWorkspaceD
   const { books, selector, busy, api, run } = data
   return (
     <div className="space-y-3 text-xs">
-      <AccessControls data={data} />
+      {data.error && (
+        <p role="alert">
+          {t('investment.data.failed', 'Workspace data unavailable. Refresh and try again.')}
+        </p>
+      )}
       {books?.superseded?.map((p) => (
         <details key={p.id} className="break-all text-muted-foreground">
           <summary>

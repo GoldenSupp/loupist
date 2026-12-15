@@ -4,7 +4,6 @@ import { lazyZodSchema } from '../schema/lazy-zod-schema'
 
 export type ConnectorRank = 15 | 30 | 40
 export type StructuredInput = { raw: string; connector?: string; rank?: ConnectorRank }
-export type ImportTicket = { id: string; digest: string; connector?: string; bytes: number }
 
 export const importPreview = lazyZodSchema(() => {
   const hash = z.string().regex(/^[0-9a-f]{64}$/)

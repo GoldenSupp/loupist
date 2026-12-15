@@ -2,10 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { publishChart } from './desktop-charts'
 import { chartScope } from './investment-storage'
 import { requireThat } from './contract'
-import { initializeWorld } from './world/publisher'
-import { worldStorageState } from './knowledge/builtin-processing'
+import { importWorld, initializeWorld } from './world/publisher'
 import type { RpcContext } from '../runtime/rpc/core'
-import { sessionMcpServerList } from '../runtime/rpc/methods/mcp-server-list'
 import {
   KnowledgeParams,
   PortfolioParams,
@@ -18,14 +16,13 @@ import {
   focused,
   needsFocus,
   notify,
-  sourceActions,
   type ControlInput
 } from './desktop-controls'
 import type { LiveQuotes } from './live-quotes'
 import type { PortfolioReceipt } from '../../shared/loupist/portfolio'
 import { desktopLens } from './desktop-lens'
 import { builtin } from './knowledge/builtin'
-import { knowledgeHub } from './knowledge/hub'
+import { importQueue } from './knowledge/ingest'
 import { portfolio } from './portfolio/books'
 import type { StorageClient } from './storage/client'
 import { desktopReader, type Access } from './workspace-access'
@@ -44,7 +41,6 @@ export function createWorkspaceRoom(
   const { scope, workspace, project } = access
   const { storage, signal } = deps
   const editor = desktopReader(access, signal)
-  let setup: string | undefined
   const changed = (domain: Domain, revoked = false) => {
     if (domain === 'knowledge') {
       deps.onKnowledgeChanged(workspace)
@@ -53,13 +49,11 @@ export function createWorkspaceRoom(
   }
   const desk = desktopLens(storage, access, signal, editor)
   const publish = () => changed('knowledge')
-  const hub = knowledgeHub(
+  const imports = importQueue(
     storage,
-    scope,
-    workspace,
-    publish,
     chartScope(project, workspace, access.instance, access.cwd),
-    publishChart
+    publish,
+    ({ cursor, objectRef }) => publishChart({ workspace, cursor, objectRef, reveal: {} })
   )
   const active = () => access.current() && !signal.aborted
   const research = builtin(storage, scope, active, signal, publish)
@@ -84,25 +78,16 @@ export function createWorkspaceRoom(
     desktop: boolean
   ) {
     const guarded = desktopReader({ ...access, current: live }, lifetime)
-    return hub.run(req, live, lifetime, {
-      world: () => worldStorageState(guarded),
-      ...sourceActions(guarded, desktop, live),
-      list: async () => (await sessionMcpServerList()).servers,
-      setup: async () => {
-        requireThat(req.action === 'connect', 'invalid_request')
-        setup = req.preset
-        changed('knowledge')
-        return { status: 'approval_required', preset: setup }
-      },
-      builtin: async (request) => {
-        return builtin(storage, scope, live, lifetime, publish).run(
-          guarded,
-          request,
-          undefined,
-          desktop
-        )
-      }
-    })
+    if (req.action === 'ingest') {
+      requireThat(!desktop, 'denied')
+      return imports.run(
+        req,
+        (input, review, requestId) =>
+          guarded('world', (context) => importWorld(context, { input, review, requestId })),
+        live
+      )
+    }
+    return builtin(storage, scope, live, lifetime, publish).run(guarded, req, undefined, desktop)
   }
 
   async function dispatch(req: PortfolioRequest | KnowledgeRequest, a: Access, ctx?: RpcContext) {
@@ -150,58 +135,22 @@ export function createWorkspaceRoom(
       changed('knowledge')
     }
     if (action === 'accept' || action === 'reject') {
-      if (id === 'setup') {
-        if (action === 'accept' && setup && (setup === 'obsidian' || setup === 'markdown')) {
-          await knowledge(
-            {
-              selector: input.selector,
-              action: 'connect',
-              preset: setup,
-              requestId: randomUUID()
-            },
-            access.current,
-            signal,
-            true
-          )
-        }
-        setup = undefined
-        changed('knowledge')
-      } else {
-        requireThat(id && domain === 'knowledge', 'approval_required')
-        const draft = (await research.pending()).find((d) => d.id === id)
-        requireThat(draft, 'unknown_proposal')
-        await research.run(
-          editor,
-          {
-            action: draft.view,
-            selector: input.selector,
-            requestId: randomUUID(),
-            verb: action === 'accept' ? 'apply' : 'discard',
-            ref: id
-          },
-          focused()
-        )
-      }
+      requireThat(id && domain === 'knowledge', 'approval_required')
+      const draft = (await research.pending()).find((d) => d.id === id)
+      requireThat(draft, 'unknown_proposal')
+      await research.run(
+        editor,
+        {
+          action: draft.view,
+          selector: input.selector,
+          requestId: randomUUID(),
+          verb: action === 'accept' ? 'apply' : 'discard',
+          ref: id
+        },
+        focused()
+      )
     }
-    return {
-      pending:
-        domain === 'knowledge'
-          ? [
-              ...(setup
-                ? [
-                    {
-                      id: 'setup',
-                      preset: setup,
-                      summary: ['markdown', 'obsidian'].includes(setup)
-                        ? `Connect ${setup}`
-                        : `Open settings for ${setup}`
-                    }
-                  ]
-                : []),
-              ...(await research.pending(editor))
-            ]
-          : []
-    }
+    return { pending: domain === 'knowledge' ? await research.pending(editor) : [] }
   }
 
   return {
@@ -214,7 +163,7 @@ export function createWorkspaceRoom(
     current: access.current,
     close() {
       desk.revoke()
-      hub.clear()
+      imports.clear()
       changed('knowledge', true)
       changed('portfolio', true)
     }

@@ -29,6 +29,14 @@ export async function pendingDrafts(drafts: Draft[], reader?: ReturnType<typeof 
       if (reason) {
         return { id, view: r.action, blocked: reason, summary: '' }
       }
+      if (r.verb === 'configure' || r.verb === 'extract') {
+        return {
+          id,
+          view: r.action,
+          operation: r.verb,
+          summary: r.verb === 'extract' ? (r.input ?? '') : [r.agent, r.model].join(' · ')
+        }
+      }
       return {
         id,
         view: r.action,

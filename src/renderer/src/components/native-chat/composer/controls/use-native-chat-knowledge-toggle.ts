@@ -10,7 +10,6 @@ import type { NativeChatStructuredComposerTransport } from '../submit/native-cha
 
 export type NativeChatKnowledgeToggleControl = {
   enabled: boolean
-  hasSources: boolean
   busy: boolean
   toggle: () => void
 }
@@ -115,7 +114,6 @@ export function useNativeChatKnowledgeToggle(
     }
     return {
       enabled: state.effective,
-      hasSources: state.hasSources,
       busy,
       toggle
     }

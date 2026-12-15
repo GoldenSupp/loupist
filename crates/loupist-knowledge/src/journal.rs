@@ -1,5 +1,6 @@
+use crate::belief::{TaintClass, Trust};
 use crate::world::retrieval::{Cache, Request};
-use crate::{belief::Trust, digest, json, scope::Session, Context, Error, Pin, Result, Store};
+use crate::{digest, json, scope::Session, Context, Error, Pin, Result, Store};
 use rusqlite::{
     params, OptionalExtension,
     TransactionBehavior::{Deferred, Immediate},
@@ -272,7 +273,11 @@ fn transact(
                 }
                 changes.push(change);
                 origins.push(
-                    Trust::stored(row.get::<_, Option<String>>(3)?.as_deref(), row.get(4)?).origins,
+                    Trust::stored_or_restricted(
+                        row.get::<_, Option<String>>(3)?.as_deref(),
+                        row.get(4)?,
+                    )
+                    .origins,
                 );
             }
             if after < seq && changes.is_empty() {
@@ -440,13 +445,10 @@ fn transact(
                     edit["previousRevisionId"].as_str()
                 };
                 if let Some(id) = prior {
-                    let allowed: bool = db.query_row(
-                        "SELECT EXISTS(SELECT 1 FROM world_revision
-                         WHERE destination=? AND revision=? AND withdrawn=0 AND authority_rank=?)",
-                        params![d, id, Trust::restricted().rank as u8],
-                        |row| row.get(0),
-                    )?;
-                    if !allowed {
+                    let prior = revision_trust(s, d, id)?;
+                    if prior.rank != Trust::restricted().rank
+                        || !prior.origins.contains(&TaintClass::CustomConnection)
+                    {
                         return Err(Error::Denied);
                     }
                 }
@@ -547,6 +549,24 @@ fn reserve(s: &Session<'_>, d: &str, id: &str, hash: &str) -> Result<()> {
     )?;
     Ok(())
 }
+
+fn revision_trust(s: &Session<'_>, d: &str, id: &str) -> Result<Trust> {
+    s.db.query_row(
+        "SELECT origin_taint_json,authority_rank FROM world_revision
+         WHERE destination=? AND revision=? AND withdrawn=0",
+        params![d, id],
+        |r| {
+            Ok(Trust::stored(
+                r.get::<_, Option<String>>(0)?.as_deref(),
+                r.get(1)?,
+            ))
+        },
+    )
+    .optional()?
+    .flatten()
+    .ok_or(Error::Denied)
+}
+
 fn append(
     s: &Session<'_>,
     d: &str,
@@ -593,18 +613,7 @@ fn append(
         }
     }
     for id in previous.into_iter().chain(parents.iter().copied()) {
-        let prior = db.query_row(
-            "SELECT origin_taint_json,authority_rank FROM world_revision
-             WHERE destination=? AND revision=? AND withdrawn=0",
-            params![d, id],
-            |r| {
-                Ok(Trust::stored(
-                    r.get::<_, Option<String>>(0)?.as_deref(),
-                    r.get(1)?,
-                ))
-            },
-        )?;
-        trust.include(&prior);
+        trust.include(&revision_trust(s, d, id)?);
     }
     let origins = json(&trust.origins)?;
     let rank = trust.rank as u8;
@@ -711,7 +720,8 @@ fn conflicts(
         let v: Value =
             serde_json::from_str(&row.get::<_, String>(0)?).map_err(|_| Error::Storage)?;
         let record = &v["figure"]["record"]["observation"];
-        let prior = Trust::stored(row.get::<_, Option<String>>(1)?.as_deref(), row.get(2)?);
+        let prior =
+            Trust::stored_or_restricted(row.get::<_, Option<String>>(1)?.as_deref(), row.get(2)?);
         insert(
             json(&record["measurement"])?,
             numeric(&record["value"])?,

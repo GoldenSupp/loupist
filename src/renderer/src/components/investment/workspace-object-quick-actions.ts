@@ -38,10 +38,10 @@ export function getWorkspaceObjectQuickActions(): CmdJQuickAction[] {
       title: translate('investment.cmdJ.openKnowledge', 'Open Knowledge'),
       description: translate(
         'investment.cmdJ.openKnowledgeDesc',
-        'Open World graph, lenses, and connected knowledge sources.'
+        'Explore the World graph and compare findings in Lens.'
       ),
       icon: BookOpen,
-      verbKeywords: ['open knowledge', 'knowledge', 'world', 'graph', 'lens', 'sources'],
+      verbKeywords: ['open knowledge', 'knowledge', 'world', 'graph', 'lens'],
       isAvailable: getWorkspaceScopedActionAvailability,
       run: async (ctx) => {
         const scope = resolveInvestmentContextSnapshot(useAppStore.getState())

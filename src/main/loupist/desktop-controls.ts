@@ -1,6 +1,3 @@
-import { importWorld } from './world/publisher'
-import type { desktopReader } from './workspace-access'
-import type { StructuredInput } from '../../shared/loupist/import'
 import { isOrcaSessionId } from '../../shared/agent-session/identity/orca-session-address'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { dialog } from 'electron'
@@ -81,9 +78,7 @@ export function needsFocus(req: PortfolioRequest | KnowledgeRequest) {
       'evaluate'
     ].includes(req.verb)
   }
-  return !['sources', 'list', 'history', 'summary', 'browse', 'search', 'read', 'cite'].includes(
-    req.action
-  )
+  return !['list', 'history', 'summary'].includes(req.action)
 }
 
 export async function confirmTransition(project: string, detail: string) {
@@ -99,26 +94,4 @@ export async function confirmTransition(project: string, detail: string) {
     ].join('\n')
   })
   return result.response === 1
-}
-
-export function sourceActions(
-  editor: ReturnType<typeof desktopReader>,
-  desktop: boolean,
-  live: () => boolean
-) {
-  return {
-    process: async (input: StructuredInput, review?: string, requestId?: string) => {
-      requireThat(live(), 'denied')
-      return editor('world', (context) => importWorld(context, { input, review, requestId }))
-    },
-    pick: desktop
-      ? async () => {
-          const result = await dialog.showOpenDialog(focused(), {
-            properties: ['openDirectory'],
-            title: 'Connect a read-only Markdown folder'
-          })
-          return result.canceled ? undefined : result.filePaths[0]
-        }
-      : undefined
-  }
 }

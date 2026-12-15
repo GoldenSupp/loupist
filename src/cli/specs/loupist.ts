@@ -31,12 +31,7 @@ function summary(path: string, verb: string) {
   if (verb === 'withdraw') {
     return 'Retract a saved revision and retain its history.'
   }
-  if (path === 'knowledge disconnect') {
-    return 'Folder removal is desktop-only. Use Disconnect in Knowledge Sources.'
-  }
-  return path.startsWith('knowledge ')
-    ? 'Browse, search, read and cite World or connected Markdown folders. Folder changes require desktop approval. MCP servers use native tools and settings.'
-    : `${path} in the selected workspace.`
+  return `${path} in the selected workspace.`
 }
 
 function command(
@@ -77,7 +72,6 @@ function command(
     destructive: [
       'apply',
       'discard',
-      'disconnect',
       'withdraw',
       'cancel',
       'configure',
@@ -164,15 +158,7 @@ export const workspaceCommands = [
   command('portfolio apply', ['expected-revision'], 'proposal-id'),
   command('portfolio discard', [], 'proposal-id'),
   command('portfolio undo', ['book', 'expected-revision']),
-  command('knowledge sources'),
   command('knowledge ingest', [], undefined, true),
-  command('knowledge connect', ['preset']),
-  command('knowledge disconnect', ['source']),
-  command('knowledge browse', ['source', 'cursor']),
-  command('knowledge search', ['source', 'cursor'], 'query'),
-  ...['read', 'cite'].map((action) =>
-    command(`knowledge ${action}`, ['source', 'lines', 'revision'], 'ref')
-  ),
   ...engine('world', [
     ...shared,
     'graph',

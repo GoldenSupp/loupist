@@ -9,7 +9,7 @@ Use `loupist skills get loupist-assets` for offline search and Watchlist edits. 
 
 Prefer `--json` for agent-driven calls, but run `skills get` without it so the guide stays Markdown. If the CLI is missing, say so explicitly instead of inspecting source files first.
 
-Run `loupist portfolio list --json` or `loupist knowledge sources --json` after the owner grants access in the workspace. Local hooks prefer `loupist.yaml` and read `orca.yaml` for compatibility.
+Run `loupist portfolio list --json` or `loupist world status --json` after the owner grants access in the workspace. Local hooks prefer `loupist.yaml` and read `orca.yaml` for compatibility.
 
 ## Workspace MCP servers
 

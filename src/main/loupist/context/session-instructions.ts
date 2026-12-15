@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 
 const recordKnowledge =
-  'Save verified research findings with their sources directly to World via `loupist world propose --stdin` or `loupist knowledge ingest --stdin`. After a successful save, tell the user in one line what you saved in Knowledge → World. Keep connected notes read-only.'
+  'Save verified research findings with their sources directly to World via `loupist world propose --stdin` or `loupist knowledge ingest --stdin`. After a successful save, tell the user in one line what you saved in Knowledge → World.'
 
 function cliInstructions(knowledgeEnabled: boolean, bot: boolean): string[] {
   const guides = [
@@ -9,12 +9,10 @@ function cliInstructions(knowledgeEnabled: boolean, bot: boolean): string[] {
     'loupist-chart',
     'loupist-portfolio',
     'loupist-assets',
-    ...(knowledgeEnabled ? ['loupist-research', 'loupist-obsidian'] : []),
+    ...(knowledgeEnabled ? ['loupist-research'] : []),
     'loupist-automation'
   ]
-  const knowledge = knowledgeEnabled
-    ? ' World & Lens knowledge, mounted Obsidian/Markdown notes,'
-    : ''
+  const knowledge = knowledgeEnabled ? ' World and Lens,' : ''
   return [
     `Use \`loupist\` (\`--json\` supported) for workspace charts, watchlists, portfolios,${knowledge} and local automations.`,
     'Prefer the native interactive Chart (`loupist chart`) for symbol prices, candlesticks and indicators. Reserve Inline visuals HTML for multi-asset comparison dashboards, custom reports and diagrams.',
@@ -35,7 +33,7 @@ export function loupistWorkspaceInstructions(options: {
     ...cliInstructions(knowledgeEnabled, false),
     "Use `loupist mcp list` and `loupist mcp add --help` for local workspace MCP servers. Only the user can approve additions in Loupist. Never use Computer Use for Loupist's MCP settings or approval dialog.",
     knowledgeEnabled && hasKnowledgeContent
-      ? 'Check existing workspace Knowledge (`loupist world` and connected notes) before starting research.'
+      ? 'Check existing workspace Knowledge with `loupist world` and `loupist lens` before starting research.'
       : 'Read workspace data via CLI when needed. Never assume portfolio or market values.'
   ].join('\n')
 }
@@ -51,7 +49,7 @@ export function loupistBotInstructions(options: { knowledgeEnabled: boolean }): 
 export function loupistKnowledgeToggleDeltaNote(enabled: boolean): string {
   return enabled
     ? `[Loupist workspace update: Knowledge is now ON for this chat. ${recordKnowledge}]`
-    : '[Loupist workspace update: Knowledge is now OFF for this chat. Do not read or write Knowledge, including connected notes. Knowledge CLI calls are blocked while off.]'
+    : '[Loupist workspace update: Knowledge is now OFF for this chat. Do not read or write Knowledge. Knowledge CLI calls are blocked while off.]'
 }
 
 export function loupistKnowledgeToggleKey(enabled: boolean): string {

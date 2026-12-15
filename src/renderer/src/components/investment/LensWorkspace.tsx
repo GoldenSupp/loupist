@@ -306,7 +306,7 @@ export function LensWorkspace({
         })
     }
     const off = api.subscribe((n) => {
-      if (n.workspace === workspace && n.domain === 'knowledge') {
+      if (n.workspace === workspace && n.domain === 'knowledge' && !n.chatKnowledge) {
         if (n.revoked) {
           setDesk(undefined)
         }

@@ -1,6 +1,6 @@
 import { toast } from 'sonner'
 import { useEffect, useReducer, useState } from 'react'
-import { Pin, Plus, Settings2 } from 'lucide-react'
+import { Pin, Settings2 } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { Badge } from '../ui/badge'
 import { Button } from '../ui/button'
@@ -8,19 +8,17 @@ import { Checkbox } from '../ui/checkbox'
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover'
 import type { InvestmentModel } from './investment-context'
 import { viewLabels } from './investment-labels'
-import type { Citation } from './investment-state'
+import { knowledgeViews, type Citation, type KnowledgeView } from './investment-state'
 import {
   DEFAULT_KNOWLEDGE_PREFS,
   KNOWLEDGE_PREFS_KEY,
   useInvestmentViewPrefs
 } from './investment-view-prefs'
-import { KnowledgeSourcesPanel } from './KnowledgeSourcesPanel'
+import { KnowledgeRequests } from './WorkspaceData'
 import { Cite } from './SessionChoices'
-import { routeName } from './world-processor/Settings'
 import { ChatKnowledgeSettingsControl } from './ChatKnowledgeSettingsControl'
 import { WorldProcessingSettingsControl } from './world-processor/WorldProcessingSettingsControl'
 import { WorldExplorer } from './world-canvas/WorldExplorer'
-import type { WorldProcessingPreference } from '../../../../shared/world-processing'
 import {
   INITIAL_WORLD_EXPLORER_STATE,
   worldExplorerReducer
@@ -28,18 +26,16 @@ import {
 import type { LensComparisonSeed } from './world-canvas/WorldInspectorPanel'
 import { LensWorkspace } from './LensWorkspace'
 
-export type KnowledgeHubTab = 'world' | 'lens' | 'sources' | 'custom'
-
 export function KnowledgeHub({
   model,
   initialTab = 'world'
 }: {
   model: InvestmentModel
-  initialTab?: KnowledgeHubTab
+  initialTab?: KnowledgeView
 }): React.JSX.Element {
   const t = useTranslate()
   const labels = viewLabels(t)
-  const [tab, setTab] = useState<KnowledgeHubTab>(initialTab)
+  const [tab, setTab] = useState<KnowledgeView>(initialTab)
   useEffect(() => {
     if (model.scope.host !== 'local') {
       return
@@ -54,21 +50,18 @@ export function KnowledgeHub({
     })
   }, [model.scope.host, model.scope.workspace, labels.lens, t])
   const [prefs, setPrefs] = useInvestmentViewPrefs(KNOWLEDGE_PREFS_KEY, DEFAULT_KNOWLEDGE_PREFS)
-  const [openConnectOnSources, setOpenConnectOnSources] = useState(false)
   const [lensSeed, setLensSeed] = useState<LensComparisonSeed | null>(null)
   const [worldState, dispatchWorld] = useReducer(worldExplorerReducer, INITIAL_WORLD_EXPLORER_STATE)
-  const [processingModel, setProcessingModel] = useState<WorldProcessingPreference>(null)
 
   const { current, history, actions } = model
-  const activeView = tab === 'lens' ? 'lens' : tab === 'custom' ? 'custom' : 'world'
-  const field = current?.[activeView]
+  const field = current?.[tab]
   const revisionNumber = history.length
 
   const citation: Citation = {
     sourceId: model.scope.owner,
-    objectId: activeView,
+    objectId: tab,
     source: model.scope.title,
-    object: activeView === 'custom' ? current?.customName || labels.custom : labels[activeView],
+    object: tab === 'custom' ? current?.customName || labels.custom : labels[tab],
     revision: `v${revisionNumber}`,
     location: t('investment.criteria', 'Research definition'),
     excerpt: field?.text ?? ''
@@ -83,214 +76,144 @@ export function KnowledgeHub({
           </h1>
           <div
             role="tablist"
-            aria-label={t('investment.knowledgeHub.engineTabs', 'Knowledge engines and sources')}
+            aria-label={t('investment.knowledgeHub.engineTabs', 'Knowledge views')}
             className="inline-flex rounded-md border border-border bg-muted/40 p-0.5"
           >
-            {(['world', 'lens', 'sources'] as const).map((item) => {
+            {knowledgeViews.map((item) => {
               const selected = tab === item
-              const label =
-                item === 'world'
-                  ? labels.world
-                  : item === 'lens'
-                    ? labels.lens
-                    : t('investment.sources.tab', 'Sources')
+              if (item === 'custom' && !selected && !current?.custom.enabled) {
+                return null
+              }
               return (
                 <button
                   key={item}
                   type="button"
                   role="tab"
                   aria-selected={selected}
-                  onClick={() => {
-                    setTab(item)
-                    setOpenConnectOnSources(false)
-                  }}
+                  onClick={() => setTab(item)}
                   className={
                     selected
                       ? 'rounded-sm bg-background px-2.5 py-1 text-xs font-medium text-foreground shadow-xs'
                       : 'rounded-sm px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground'
                   }
                 >
-                  {label}
+                  {item === 'custom' ? current?.customName || labels.custom : labels[item]}
                 </button>
               )
             })}
-            {tab === 'custom' || current?.custom.enabled ? (
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === 'custom'}
-                onClick={() => setTab('custom')}
-                className={
-                  tab === 'custom'
-                    ? 'rounded-sm bg-background px-2.5 py-1 text-xs font-medium text-foreground shadow-xs'
-                    : 'rounded-sm px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground'
-                }
-              >
-                {current?.customName || labels.custom}
-              </button>
-            ) : null}
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          {tab !== 'sources' ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setOpenConnectOnSources(true)
-                setTab('sources')
-              }}
-            >
-              <Plus className="size-3.5" />
-              {t('investment.sources.connectButton', 'Connect source')}
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button type="button" size="sm" variant="ghost">
+              <Settings2 className="size-3.5" />
+              {t('investment.knowledgeHub.settings', 'Knowledge settings')}
             </Button>
-          ) : null}
-
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                aria-label={t('investment.viewOptions', 'View options')}
-                title={t('investment.viewOptions', 'View options')}
-              >
-                <Settings2 className="size-3.5" />
-                {processingModel ? (
-                  <span className="hidden max-w-36 truncate text-2xs font-normal text-muted-foreground @lg:inline">
-                    {routeName(processingModel)}
-                  </span>
-                ) : null}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent
-              tone="panel"
-              align="end"
-              className="w-80"
-              onInteractOutside={(event) => {
-                const target = event.target
-                if (target instanceof Element && target.closest('[data-slot="popover-content"]')) {
-                  event.preventDefault()
-                }
-              }}
-            >
-              <div className="space-y-3 p-3 text-xs">
-                {model.scope.host === 'local' ? (
-                  <div className="space-y-3 border-b border-border pb-3">
-                    <WorldProcessingSettingsControl
-                      workspace={model.scope.workspace}
-                      compact
-                      onPreferenceChange={setProcessingModel}
-                    />
-                    <ChatKnowledgeSettingsControl workspace={model.scope.workspace} compact />
-                  </div>
-                ) : null}
-                <div className="space-y-1.5">
-                  <p className="text-2xs font-medium text-muted-foreground">
-                    {t('investment.viewOptions', 'View options')}
-                  </p>
-                  <label className="flex cursor-pointer items-center gap-2 py-0.5">
-                    <Checkbox
-                      checked={prefs.showDates}
-                      onCheckedChange={(checked) => setPrefs({ showDates: checked === true })}
-                    />
-                    <span>{t('investment.knowledgeHub.showDates', 'Show event dates')}</span>
-                  </label>
-                  <label className="flex cursor-pointer items-center gap-2 py-0.5">
-                    <Checkbox
-                      checked={prefs.showRevisions}
-                      onCheckedChange={(checked) => setPrefs({ showRevisions: checked === true })}
-                    />
-                    <span>{t('investment.knowledgeHub.showRevisions', 'Show revisions')}</span>
-                  </label>
+          </PopoverTrigger>
+          <PopoverContent
+            tone="panel"
+            align="end"
+            className="w-80"
+            onInteractOutside={(event) => {
+              const target = event.target
+              if (target instanceof Element && target.closest('[data-slot="popover-content"]')) {
+                event.preventDefault()
+              }
+            }}
+          >
+            <div className="space-y-3 p-3 text-xs">
+              {model.scope.host === 'local' ? (
+                <div className="space-y-3 border-b border-border pb-3">
+                  <WorldProcessingSettingsControl workspace={model.scope.workspace} />
+                  <ChatKnowledgeSettingsControl workspace={model.scope.workspace} />
                 </div>
-                <div className="space-y-1 border-t border-border pt-2">
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant="ghost"
-                    className="w-full justify-start"
-                    onClick={() => model.open('setup', labels.setup)}
-                  >
-                    {t('investment.knowledgeHub.configureCriteria', 'Edit definitions')}
-                  </Button>
-                </div>
+              ) : null}
+              <div className="space-y-1.5">
+                <p className="text-2xs font-medium text-muted-foreground">
+                  {t('investment.viewOptions', 'View options')}
+                </p>
+                <label className="flex cursor-pointer items-center gap-2 py-0.5">
+                  <Checkbox
+                    checked={prefs.showDates}
+                    onCheckedChange={(checked) => setPrefs({ showDates: checked === true })}
+                  />
+                  <span>{t('investment.knowledgeHub.showDates', 'Show event dates')}</span>
+                </label>
+                <label className="flex cursor-pointer items-center gap-2 py-0.5">
+                  <Checkbox
+                    checked={prefs.showRevisions}
+                    onCheckedChange={(checked) => setPrefs({ showRevisions: checked === true })}
+                  />
+                  <span>{t('investment.knowledgeHub.showRevisions', 'Show revisions')}</span>
+                </label>
               </div>
-            </PopoverContent>
-          </Popover>
-        </div>
-      </header>
-
-      {tab === 'sources' ? (
-        <KnowledgeSourcesPanel
-          key={JSON.stringify(model.scope)}
-          model={model}
-          openConnectMenuOnMount={openConnectOnSources}
-        />
-      ) : (
-        <div className="space-y-4">
-          {field?.enabled && field.text ? (
-            <div className="space-y-2 rounded-lg border border-border bg-card p-3.5 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-medium text-foreground">
-                  {activeView === 'custom'
-                    ? current?.customName || labels.custom
-                    : labels[activeView]}
-                </span>
-                {prefs.showRevisions ? <Badge variant="outline">v{revisionNumber}</Badge> : null}
-              </div>
-              <p className="whitespace-pre-wrap text-foreground">{field.text}</p>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="space-y-1 border-t border-border pt-2">
                 <Button
-                  variant="ghost"
+                  type="button"
                   size="xs"
-                  onClick={() => actions.update({ pinned: { citation } })}
+                  variant="ghost"
+                  className="w-full justify-start"
+                  onClick={() => model.open('setup', labels.setup)}
                 >
-                  <Pin className="size-3.5" />
-                  {t('investment.pin', 'Pin revision')}
+                  {t('investment.knowledgeHub.configureCriteria', 'Edit definitions')}
                 </Button>
-                <Cite model={model} citation={citation} />
               </div>
             </div>
-          ) : null}
+          </PopoverContent>
+        </Popover>
+      </header>
 
-          {tab === 'world' ? (
-            <WorldExplorer
-              model={model}
-              viewMode={prefs.worldViewMode}
-              onChangeViewMode={(next) => setPrefs({ worldViewMode: next })}
-              showDates={prefs.showDates}
-              showRevisions={prefs.showRevisions}
-              controlledState={worldState}
-              onDispatch={dispatchWorld}
-              onOpenSources={() => {
-                setOpenConnectOnSources(false)
-                setTab('sources')
-              }}
-              onConnectSource={() => {
-                setOpenConnectOnSources(true)
-                setTab('sources')
-              }}
-              onCompareInLens={(seed) => {
-                setLensSeed(seed)
-                setTab('lens')
-              }}
-            />
-          ) : null}
+      {model.scope.host === 'local' ? (
+        <KnowledgeRequests key={model.scope.workspace} workspace={model.scope.workspace} />
+      ) : null}
 
-          {tab === 'lens' && model.scope.host === 'local' ? (
-            <LensWorkspace
-              key={model.scope.workspace}
-              workspace={model.scope.workspace}
-              seed={lensSeed}
-              onClose={() => setLensSeed(null)}
-              onOpenWorld={() => setTab('world')}
-            />
-          ) : null}
+      {field?.enabled && field.text ? (
+        <div className="space-y-2 rounded-lg border border-border bg-card p-3.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-medium text-foreground">{citation.object}</span>
+            {prefs.showRevisions ? <Badge variant="outline">v{revisionNumber}</Badge> : null}
+          </div>
+          <p className="whitespace-pre-wrap text-foreground">{field.text}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="ghost"
+              size="xs"
+              onClick={() => actions.update({ pinned: { citation } })}
+            >
+              <Pin className="size-3.5" />
+              {t('investment.pin', 'Pin revision')}
+            </Button>
+            <Cite model={model} citation={citation} />
+          </div>
         </div>
-      )}
+      ) : null}
+
+      {tab === 'world' ? (
+        <WorldExplorer
+          model={model}
+          viewMode={prefs.worldViewMode}
+          onChangeViewMode={(next) => setPrefs({ worldViewMode: next })}
+          showDates={prefs.showDates}
+          showRevisions={prefs.showRevisions}
+          controlledState={worldState}
+          onDispatch={dispatchWorld}
+          onCompareInLens={(seed) => {
+            setLensSeed(seed)
+            setTab('lens')
+          }}
+        />
+      ) : null}
+
+      {tab === 'lens' && model.scope.host === 'local' ? (
+        <LensWorkspace
+          key={model.scope.workspace}
+          workspace={model.scope.workspace}
+          seed={lensSeed}
+          onClose={() => setLensSeed(null)}
+          onOpenWorld={() => setTab('world')}
+        />
+      ) : null}
     </section>
   )
 }

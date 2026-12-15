@@ -102,7 +102,11 @@ export function WorkspaceObjectTree({
     }
     refresh()
     const stop = loupistApi.subscribe((notice) => {
-      if (notice.workspace === workspaceId && notice.domain === 'knowledge') {
+      if (
+        notice.workspace === workspaceId &&
+        notice.domain === 'knowledge' &&
+        !notice.chatKnowledge
+      ) {
         refresh()
       }
     })

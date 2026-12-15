@@ -9,7 +9,7 @@ const LOUPIST_BASE_SKILL_NAMES = [
 
 export const SESSION_SKILLS = {
   base: LOUPIST_BASE_SKILL_NAMES,
-  full: [...LOUPIST_BASE_SKILL_NAMES, 'loupist-research', 'loupist-obsidian']
+  full: [...LOUPIST_BASE_SKILL_NAMES, 'loupist-research']
 } as const
 
 const plugin = {

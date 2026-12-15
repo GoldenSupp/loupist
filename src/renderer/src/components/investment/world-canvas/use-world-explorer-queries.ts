@@ -174,7 +174,11 @@ export function useWorldExplorerQueries(args: {
       return
     }
     return api.subscribe((notice) => {
-      if (notice.workspace === workspace && notice.domain === 'knowledge') {
+      if (
+        notice.workspace === workspace &&
+        notice.domain === 'knowledge' &&
+        !notice.chatKnowledge
+      ) {
         invalidate()
       }
     })

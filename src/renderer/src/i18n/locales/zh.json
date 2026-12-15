@@ -1,27 +1,4 @@
 {
-  "investment": {
-    "import": {
-      "bytes": "{{size}} 字节",
-      "digest": "SHA-256 摘要",
-      "scale": "{{value}} × 10",
-      "export": "导入 MCP 文件",
-      "file": "导入 CSV 或 JSON",
-      "authority": "来源可信度",
-      "low": "低可信二手来源",
-      "standard": "标准连接器",
-      "verified": "已验证数据集",
-      "restricted": "保留来源限制",
-      "chart": "新图表",
-      "ambiguous": "请检查发行方或上市证券",
-      "incomplete": "仅供预览。请检查主体、期间、数值和单位后重新导入。",
-      "conflict": "数值冲突",
-      "review": "审核导入",
-      "unverified": "未经验证的输入",
-      "preview": "预览",
-      "approveChart": "创建图表",
-      "approveWorld": "批准导入 World"
-    }
-  },
   "agentLaunch": {
     "connectSsh": "连接到此工作区的 SSH 主机，然后重试",
     "sshUnavailable": "此 SSH 主机无法启动终端会话。请在工作区中打开终端，并在那里启动智能体",

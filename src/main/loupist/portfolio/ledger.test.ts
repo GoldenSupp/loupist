@@ -103,6 +103,18 @@ it('preserves paper metadata and exact, separately denominated measurements acro
   expect(run('create', { book, mode: 'live' })).toMatchObject({ mode: 'live', revision: 9 })
 })
 
+it('keeps deletion reversible when restoring a book would exceed the active limit', () => {
+  const book = 'original'
+  run('create', { book, mode: 'live' })
+  run('delete', { book })
+  for (let i = 0; i < 32; i++) {
+    run('create', { book: `new-${i}`, mode: 'live' })
+  }
+  expect(() => run('undo', { book })).toThrow('book_limit')
+  run('delete', { book: 'new-0' })
+  expect(run('undo', { book, expectedRevision: 2 })).toMatchObject({ revision: 3 })
+})
+
 it('migrates colliding project books once without merging positions, stream receipts or undo history', async () => {
   const db = new Database(join(directory, 'loupist.sqlite'))
   try {

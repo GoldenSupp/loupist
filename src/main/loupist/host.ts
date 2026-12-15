@@ -46,7 +46,7 @@ function bind(
       signal: lifetime.signal,
       rooms: () => rooms.values(),
       quotes,
-      onKnowledgeChanged: (workspace) => chatKnowledgeHost.invalidateSources(workspace),
+      onKnowledgeChanged: (workspace) => chatKnowledgeHost.invalidateContent(workspace),
       isChatKnowledgeEnabled: (workspace, sessionId) =>
         chatKnowledgeHost.isEnabledCached(workspace, sessionId)
     })
@@ -133,7 +133,7 @@ function bind(
   function reset() {
     lifetime.abort()
     quotes.clear()
-    chatKnowledgeHost.invalidateSources()
+    chatKnowledgeHost.invalidateContent()
     programs.reset()
     rooms.forEach((target) => target.close())
     rooms.clear()

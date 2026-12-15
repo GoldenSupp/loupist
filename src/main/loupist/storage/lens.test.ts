@@ -1,6 +1,4 @@
 import { builtin } from '../knowledge/builtin'
-import { knowledgeHub } from '../knowledge/hub'
-import { KnowledgeParams } from '../../../shared/rpc-contract/loupist-params'
 import { createRequire } from 'node:module'
 import { createHash } from 'node:crypto'
 import Database from '../../sqlite/sync-database'
@@ -258,33 +256,26 @@ it.skipIf(!binary)(
         const raw = ['symbol,period,metric,unit,currency,basis,scope,lang,value', ...rows].join(
           '\r\n'
         )
-        const submit = (request: Parameters<typeof queue.run>[0], desktop: boolean) =>
-          queue.run(
-            request,
-            desktop,
-            async () => 30,
-            async (input, review) => {
-              const op = { kind: 'structured', generation, input }
-              const preview = importPreview.parse(journal(op))
-              if (review) {
-                const changes = reviewedChanges(
-                  input,
-                  preview,
-                  'viewer',
-                  scope,
-                  replay(scope, 'viewer', [])
-                )
-                generation = journal({ ...op, approval: { review, changes } })
-              }
-              return preview
-            },
-            () => true
-          )
-        const base = { selector: 'id:fixture', requestId: randomUUID() }
-        await expect(
-          submit({ ...base, action: 'ingest', input: raw, source: 'mcp:fake' }, false)
-        ).rejects.toThrow('desktop_required')
-        expect(await submit({ ...base, action: 'ingest', input: raw }, false)).toMatchObject({
+        const result = await queue.run(
+          { selector: 'id:fixture', requestId: randomUUID(), action: 'ingest', input: raw },
+          async (input, review) => {
+            const op = { kind: 'structured', generation, input }
+            const preview = importPreview.parse(journal(op))
+            if (review) {
+              const changes = reviewedChanges(
+                input,
+                preview,
+                'viewer',
+                scope,
+                replay(scope, 'viewer', [])
+              )
+              generation = journal({ ...op, approval: { review, changes } })
+            }
+            return preview
+          },
+          () => true
+        )
+        expect(result).toMatchObject({
           status: 'committed',
           saved: rows.length
         })
@@ -366,30 +357,19 @@ it.skipIf(!binary)(
 )
 
 const selector = 'id:folder:synthetic'
-const auth = { signal: new AbortController().signal }
 const notify = () => {}
 it('commits price CSV and JSON once across retries with no World store', async () => {
   const directory = await mkdtemp(join(root, 'prices-'))
   const storage = open(directory)
   const published: string[] = []
-  const hub = knowledgeHub(storage, scope, scope, notify, scope, (notice) =>
-    published.push(notice.objectRef.id)
-  )
-  const run = (action: string, params: object) =>
-    hub.run(
-      KnowledgeParams.parse({ selector, requestId: randomUUID(), action, ...params }),
-      live,
-      auth.signal,
-      {
-        world: async () => 'setup-required',
-        process: async () => {
-          throw new Error('World unavailable')
-        },
-        list: async () => [],
-        pick: async () => undefined,
-        setup: async () => {},
-        builtin: async () => {}
-      }
+  const queue = importQueue(storage, scope, notify, (state) => published.push(state.objectRef.id))
+  const run = (input: string, requestId: string) =>
+    queue.run(
+      { selector, requestId, action: 'ingest', input },
+      async () => {
+        throw new Error('World unavailable')
+      },
+      live
     )
   try {
     for (const input of [
@@ -397,11 +377,11 @@ it('commits price CSV and JSON once across retries with no World store', async (
       '[{"symbol":"ABC","date":"2025-01-01","last":42}]'
     ]) {
       const requestId = randomUUID()
-      const ticket = await run('ingest', { input, requestId })
+      const ticket = await run(input, requestId)
       for (let retry = 0; retry < 9; retry++) {
-        expect(await run('ingest', { input, requestId })).toEqual(ticket)
+        expect(await run(input, requestId)).toEqual(ticket)
       }
-      await expect(run('ingest', { input: 'other', requestId })).rejects.toThrow('request_conflict')
+      await expect(run('other', requestId)).rejects.toThrow('request_conflict')
       expect(published.length).toBe(input.startsWith('[') ? 2 : 1)
       expect(ticket).toMatchObject({ status: 'committed', chartId: published.at(-1) })
       const saved = await storage.chart(
@@ -438,79 +418,6 @@ it('rejects a cancelled discard before writing the research queue', async () => 
     stop.abort()
     await expect(result).rejects.toThrow('denied')
     expect((await storage.read(row, live)).body).toEqual(raw)
-  } finally {
-    await retireStorage(directory)
-  }
-})
-
-it('keeps a disconnected mount denied across a failed settings write, rank conflict and restart', async () => {
-  const directory = await mkdtemp(join(root, 'disconnect-'))
-  const folder = await mkdtemp(join(root, 'folder-'))
-  const storage = open(directory)
-  const record = { family: 'sources' as const, scope }
-  const ports = {
-    world: async () => 'ready' as const,
-    list: async () => [],
-    process: async () => {
-      throw new Error('unexpected')
-    },
-    pick: async () => folder,
-    builtin: async () => {},
-    setup: async () => {}
-  }
-  const request = (action: string, params: object = {}) =>
-    KnowledgeParams.parse({ selector, requestId: randomUUID(), action, ...params })
-  try {
-    const hub = knowledgeHub(storage, scope, selector, notify, scope)
-    const result = await hub.run(
-      request('connect', { preset: 'markdown' }),
-      live,
-      auth.signal,
-      ports
-    )
-    if (!result || typeof result !== 'object' || !('sourceId' in result)) {
-      throw new Error('missing mount')
-    }
-    const disconnect = request('disconnect', { source: result.sourceId })
-    await rm(folder, { recursive: true })
-    const write = storage.write.bind(storage)
-    storage.write = async (row, ...args) => {
-      if (row.family === 'sources') {
-        throw new Error('unavailable')
-      }
-      return write(row, ...args)
-    }
-    await expect(hub.run(disconnect, live, auth.signal, ports)).rejects.toThrow('unavailable')
-    await retireStorage(directory)
-    const restarted = open(directory)
-    const fresh = knowledgeHub(restarted, scope, selector, notify, scope)
-    expect(await fresh.run(request('sources'), live, auth.signal, ports)).toMatchObject({
-      sources: [
-        { id: 'builtin', capabilities: ['browse', 'read', 'search', 'cite', 'world', 'lens'] }
-      ]
-    })
-    const commit = restarted.write.bind(restarted)
-    let competing = true
-    restarted.write = async (row, ...args) => {
-      if (row.family === 'sources' && competing) {
-        competing = false
-        const { version, body } = await restarted.read(record, live)
-        await commit(
-          record,
-          version,
-          Buffer.from(JSON.stringify({ ...JSON.parse(body!.toString()), ranks: { sample: 40 } })),
-          live
-        )
-      }
-      return commit(row, ...args)
-    }
-    expect(await fresh.run(disconnect, live, auth.signal, ports)).toEqual({
-      status: 'disconnected'
-    })
-    expect(JSON.parse((await restarted.read(record, live)).body!.toString())).toEqual({
-      mounts: [],
-      ranks: { sample: 40 }
-    })
   } finally {
     await retireStorage(directory)
   }

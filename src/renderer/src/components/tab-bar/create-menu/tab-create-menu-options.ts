@@ -186,7 +186,6 @@ export function buildTabCreateMenuOptions(
         t('investment.kw.world', 'world'),
         t('investment.kw.graph', 'graph'),
         t('investment.kw.notes', 'notes'),
-        t('investment.kw.obsidian', 'obsidian'),
         t('investment.kw.lens', 'lens')
       ]
     },

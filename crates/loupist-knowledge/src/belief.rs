@@ -55,14 +55,14 @@ impl Trust {
             rank: AuthorityTier::UnverifiedPaste,
         }
     }
-    pub(crate) fn stored(text: Option<&str>, rank: i64) -> Self {
+    pub(crate) fn stored_or_restricted(text: Option<&str>, rank: i64) -> Self {
+        Self::stored(text, rank).unwrap_or_else(Self::restricted)
+    }
+    pub(crate) fn stored(text: Option<&str>, rank: i64) -> Option<Self> {
         use AuthorityTier::*;
-        let Some(origins) = text
+        let origins = text
             .and_then(|s| serde_json::from_str::<BTreeSet<TaintClass>>(s).ok())
-            .filter(|set| !set.is_empty())
-        else {
-            return Self::restricted();
-        };
+            .filter(|set| !set.is_empty())?;
         let rank = match rank {
             10 => UnverifiedPaste,
             15 => LowSecondary,
@@ -70,9 +70,9 @@ impl Trust {
             30 => CustomConnector,
             40 => VerifiedDataset,
             50 => OfficialFiling,
-            _ => return Self::restricted(),
+            _ => return None,
         };
-        Self { origins, rank }
+        Some(Self { origins, rank })
     }
     pub fn include(&mut self, other: &Self) {
         self.origins.extend(&other.origins);
@@ -267,8 +267,11 @@ mod tests {
             trust.origins,
             BTreeSet::from([TaintClass::ThirdPartyText, TaintClass::CustomConnection])
         );
-        assert_eq!(Trust::stored(None, 50), Trust::restricted());
-        assert_eq!(Trust::stored(Some("null"), 50), Trust::restricted());
+        assert_eq!(Trust::stored_or_restricted(None, 50), Trust::restricted());
+        assert_eq!(
+            Trust::stored_or_restricted(Some("null"), 50),
+            Trust::restricted()
+        );
         let year = Publication {
             precision: Precision::Year,
             earliest_us: 0,

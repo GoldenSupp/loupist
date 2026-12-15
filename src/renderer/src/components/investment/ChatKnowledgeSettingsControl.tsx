@@ -4,11 +4,9 @@ import type { ChatKnowledgeState } from '../../../../shared/loupist/bridge'
 import { Switch } from '../ui/switch'
 
 export function ChatKnowledgeSettingsControl({
-  workspace,
-  compact = false
+  workspace
 }: {
   workspace: string
-  compact?: boolean
 }): React.JSX.Element | null {
   const t = useTranslate()
   const switchId = useId()
@@ -53,15 +51,10 @@ export function ChatKnowledgeSettingsControl({
   }
 
   const label = t('investment.knowledgeHub.chatKnowledgeLabel', 'Use Knowledge in chats')
-  const hint = state.hasSources
-    ? t(
-        'investment.knowledgeHub.chatKnowledgeHint',
-        'Chats can read and update World and Lens by default. Connected notes are read-only.'
-      )
-    : t(
-        'investment.knowledgeHub.chatKnowledgeEmptyHint',
-        'Chats can save findings directly to World and Lens. You can turn this off in each chat.'
-      )
+  const hint = t(
+    'investment.knowledgeHub.chatKnowledgeHint',
+    'Chats can read and update World and Lens. You can turn this off in each chat.'
+  )
 
   const handleCheckedChange = (checked: boolean) => {
     const update = api.chatKnowledge
@@ -90,20 +83,12 @@ export function ChatKnowledgeSettingsControl({
   return (
     <div data-chat-knowledge-settings="true" className="flex items-start justify-between gap-3">
       <label htmlFor={switchId} className="min-w-0 cursor-pointer space-y-0.5">
-        <span
-          className={
-            compact
-              ? 'block text-2xs font-medium text-foreground'
-              : 'block font-medium text-foreground'
-          }
-        >
-          {label}
-        </span>
+        <span className="block text-2xs font-medium text-foreground">{label}</span>
         <span className="block text-2xs text-muted-foreground">{hint}</span>
       </label>
       <Switch
         id={switchId}
-        size={compact ? 'compact' : 'default'}
+        size="compact"
         checked={state.workspaceDefault}
         disabled={busy}
         onCheckedChange={handleCheckedChange}

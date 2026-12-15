@@ -46,8 +46,6 @@ export function WorldExplorer({
   showRevisions: _showRevisions,
   controlledState,
   onDispatch,
-  onOpenSources,
-  onConnectSource,
   onCompareInLens
 }: {
   model: InvestmentModel
@@ -57,8 +55,6 @@ export function WorldExplorer({
   showRevisions: boolean
   controlledState?: WorldExplorerState
   onDispatch?: (action: WorldExplorerAction) => void
-  onOpenSources: () => void
-  onConnectSource: () => void
   onCompareInLens: (seed: LensComparisonSeed) => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -168,9 +164,6 @@ export function WorldExplorer({
           state={model.scope.host !== 'local' ? 'remote' : (queries.failure ?? 'unavailable')}
           retry={queries.refresh}
         />
-        <Button variant="outline" size="sm" onClick={onOpenSources}>
-          {t('investment.worldCanvas.importCsvJson', 'Import CSV or JSON')}
-        </Button>
       </section>
     )
   }
@@ -181,14 +174,7 @@ export function WorldExplorer({
     !hasActiveWorldFilters(queries.effectiveState)
 
   if (isTrulyEmpty) {
-    return (
-      <WorldEmptyState
-        model={model}
-        onRefresh={queries.refresh}
-        onOpenSources={onOpenSources}
-        onConnectSource={onConnectSource}
-      />
-    )
+    return <WorldEmptyState model={model} />
   }
 
   const resolvedPage = queries.displayPage ?? EMPTY_WORLD_PAGE

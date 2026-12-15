@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -26,7 +26,7 @@ import { hasAppEnvironment, setAppEnvironment } from '../../../shared/app-lifecy
 import { agentSessionConversationView } from '../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import type { FolderWorkspace } from '../../../shared/folder-workspaces/folder-workspace-types'
-import { KnowledgeParams, type KnowledgeRequest } from '../../../shared/rpc-contract/loupist-params'
+import type { KnowledgeRequest } from '../../../shared/rpc-contract/loupist-params'
 import { setStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { sealStructuredSessionChild } from '../../runtime/agent-session/environment/structured-session-child-env'
 import { revokeSessionCallerToken } from '../../runtime/agent-session/environment/session-caller-tokens'
@@ -39,8 +39,6 @@ import {
   resolveOrchestrationSessionCaller
 } from '../../runtime/rpc/orchestration/callers/orchestration-session-caller'
 import { bindChatKnowledge, type ChatKnowledgeRoom } from '../desktop-chat-knowledge'
-import { knowledgeHub } from '../knowledge/hub'
-import { mount } from '../knowledge/markdown'
 import { connect } from '../storage/database'
 import type { StorageClient } from '../storage/client'
 import { type Access, workspaceAccess } from '../workspace-access'
@@ -80,11 +78,6 @@ function sqliteStorageAdapter(
 }
 
 const READ_REQUESTS: KnowledgeRequest[] = [
-  { selector: 'id:ws-1', requestId: 'r1', action: 'sources' },
-  { selector: 'id:ws-1', requestId: 'r2', action: 'browse' },
-  { selector: 'id:ws-1', requestId: 'r3', action: 'search', query: 'NVDA' },
-  { selector: 'id:ws-1', requestId: 'r4', action: 'read', ref: 'doc-1' },
-  { selector: 'id:ws-1', requestId: 'r5', action: 'cite', ref: 'doc-1' },
   { selector: 'id:ws-1', requestId: 'r6', action: 'world', verb: 'list' },
   { selector: 'id:ws-1', requestId: 'r7', action: 'world', verb: 'search', query: 'HBM' },
   { selector: 'id:ws-1', requestId: 'r8', action: 'world', verb: 'graph', mode: 'neighborhood' },
@@ -96,9 +89,7 @@ const WRITE_REQUESTS: KnowledgeRequest[] = [
   { selector: 'id:ws-1', requestId: 'w2', action: 'world', verb: 'apply', ref: 'draft-1' },
   { selector: 'id:ws-1', requestId: 'w3', action: 'world', verb: 'withdraw', ref: 'rev-1' },
   { selector: 'id:ws-1', requestId: 'w4', action: 'world', verb: 'extract', input: 'fact' },
-  { selector: 'id:ws-1', requestId: 'w5', action: 'ingest', input: 'csv' },
-  { selector: 'id:ws-1', requestId: 'w6', action: 'connect', preset: 'obsidian' },
-  { selector: 'id:ws-1', requestId: 'w7', action: 'disconnect', source: 'md-1' }
+  { selector: 'id:ws-1', requestId: 'w5', action: 'ingest', input: 'csv' }
 ]
 
 describe('2-tier chat Knowledge persistence and RPC enforcement', () => {
@@ -297,7 +288,7 @@ describe('2-tier chat Knowledge persistence and RPC enforcement', () => {
         id: 'req-1',
         authToken: 'local',
         method: 'investment.knowledge',
-        params: { selector: 'id:ws-1', requestId: 'r1', action: 'sources' },
+        params: READ_REQUESTS[0]!,
         ...authEnvelope
       }
       expect(needsOrchestrationCallerResolution(authReq, undefined)).toBe(true)
@@ -437,7 +428,6 @@ describe('2-tier chat Knowledge persistence and RPC enforcement', () => {
                 ctx?.signal?.throwIfAborted()
               }
               return {
-                sources: ['ok-source'],
                 callerSession: callerAccess.session,
                 roomSession: roomAccess.session
               }
@@ -453,7 +443,6 @@ describe('2-tier chat Knowledge persistence and RPC enforcement', () => {
           SESSION_ON
         )
         expect(firstRead).toEqual({
-          sources: ['ok-source'],
           callerSession: SESSION_ON,
           roomSession: undefined
         })
@@ -557,85 +546,6 @@ describe('2-tier chat Knowledge persistence and RPC enforcement', () => {
       revokeSessionCallerToken(SESSION_OFF, SPAWN_OFF)
     } finally {
       publishHostDescriptor(runtime.getRuntimeId(), null)
-      db.close()
-    }
-  })
-
-  it('refuses unavailable Markdown mounts on read-only browse/read/search without disconnecting stored mounts', async () => {
-    const dir = await realpath(await mkdtemp(join(tmpdir(), 'loupist-hub-')))
-    const mdDir = join(dir, 'notes')
-    tempDirs.push(dir)
-    await mkdir(mdDir, { recursive: true })
-    await writeFile(join(mdDir, 'memo.md'), '# Note\nHBM3E\n', 'utf8')
-
-    const db = await connect(dir)
-    const storage = sqliteStorageAdapter(db)
-    const mountRecord = await mount(mdDir)
-    await storage.write(
-      { family: 'sources', scope: 'scope-1' },
-      0,
-      Buffer.from(JSON.stringify([mountRecord])),
-      () => true
-    )
-
-    const hub = knowledgeHub(
-      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test passes SQLite adapter implementing read/write used by knowledgeHub for sources/mount checks.
-      storage as unknown as StorageClient,
-      'scope-1',
-      'ws-1',
-      () => {},
-      'chart-1'
-    )
-    const ports = {
-      process: async () => {
-        throw new Error('unexpected')
-      },
-      list: async () => [],
-      world: async () => 'ready' as const,
-      setup: async () => ({ status: 'ok' }),
-      builtin: async () => []
-    }
-    try {
-      await expect(
-        hub.run(
-          KnowledgeParams.parse({ selector: 'id:ws-1', requestId: 's1', action: 'sources' }),
-          () => true,
-          new AbortController().signal,
-          ports
-        )
-      ).resolves.toMatchObject({
-        sources: expect.arrayContaining([expect.objectContaining({ id: mountRecord.id })])
-      })
-
-      // Remove mounted directory while read-only request runs -> refuses, leaving stored mount intact.
-      await rm(mdDir, { recursive: true, force: true })
-      await expect(
-        hub.run(
-          KnowledgeParams.parse({
-            selector: 'id:ws-1',
-            requestId: 'b1',
-            action: 'browse',
-            source: mountRecord.id
-          }),
-          () => true,
-          new AbortController().signal,
-          ports
-        )
-      ).rejects.toThrow('note_unavailable')
-
-      const persisted = await storage.read({ family: 'sources', scope: 'scope-1' }, () => true)
-      expect(JSON.parse(Buffer.from(persisted.body!).toString('utf8'))).toHaveLength(1)
-      await expect(
-        hub.run(
-          KnowledgeParams.parse({ selector: 'id:ws-1', requestId: 's2', action: 'sources' }),
-          () => true,
-          new AbortController().signal,
-          ports
-        )
-      ).resolves.toMatchObject({
-        sources: expect.arrayContaining([expect.objectContaining({ id: mountRecord.id })])
-      })
-    } finally {
       db.close()
     }
   })

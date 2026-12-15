@@ -104,7 +104,7 @@ function decodeRecord(body: Uint8Array | null): ChatKnowledgeWorkspaceRecord {
 function projectState(
   record: ChatKnowledgeWorkspaceRecord,
   sessionId?: string
-): Omit<ChatKnowledgeState, 'hasSources'> {
+): ChatKnowledgeState {
   if (sessionId !== undefined && !isValidSessionOverrideKey(sessionId)) {
     return {
       workspaceDefault: record.defaultEnabled,
@@ -176,7 +176,7 @@ export function createChatKnowledgeStore(
     update: (current: ChatKnowledgeWorkspaceRecord) => ChatKnowledgeWorkspaceRecord,
     sessionId?: string,
     current: () => boolean = () => true
-  ): Promise<Omit<ChatKnowledgeState, 'hasSources'>> {
+  ): Promise<ChatKnowledgeState> {
     for (let attempt = 0; attempt < MAX_WRITE_RETRIES; attempt++) {
       const loaded = await load(workspaceId, current)
       const next = update(loaded.record)
@@ -210,7 +210,7 @@ export function createChatKnowledgeStore(
       workspaceId: string,
       sessionId?: string,
       current: () => boolean = () => true
-    ): Promise<Omit<ChatKnowledgeState, 'hasSources'>> {
+    ): Promise<ChatKnowledgeState> {
       const { record } = await load(workspaceId, current)
       return projectState(record, sessionId)
     },
@@ -238,7 +238,7 @@ export function createChatKnowledgeStore(
       enabled: boolean,
       sessionId?: string,
       current: () => boolean = () => true
-    ): Promise<Omit<ChatKnowledgeState, 'hasSources'>> {
+    ): Promise<ChatKnowledgeState> {
       return mutate(
         workspaceId,
         (record) => ({ defaultEnabled: enabled, sessions: { ...record.sessions } }),
@@ -252,7 +252,7 @@ export function createChatKnowledgeStore(
       sessionId: string,
       enabled: boolean | null,
       current: () => boolean = () => true
-    ): Promise<Omit<ChatKnowledgeState, 'hasSources'>> {
+    ): Promise<ChatKnowledgeState> {
       if (!isValidSessionOverrideKey(sessionId)) {
         return Promise.reject(new Error('invalid_session_id'))
       }

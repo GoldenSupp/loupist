@@ -133,9 +133,7 @@ function handler(path: string[]): CommandHandler {
         result = await client.call('investment.portfolio', parsed.data)
       } else {
         const args = Object.fromEntries(
-          ['ref', 'agent', 'model', 'revision', 'lines', 'query', 'source', 'preset'].flatMap(
-            (key) => (flag(key) ? [[key, flag(key)]] : [])
-          )
+          ['ref', 'agent', 'model', 'query'].flatMap((key) => (flag(key) ? [[key, flag(key)]] : []))
         )
         const parsed = KnowledgeParams.safeParse({
           ...params,
@@ -155,11 +153,7 @@ function handler(path: string[]): CommandHandler {
                 hops: num('hops')
               }
             : {}),
-          ...(verb
-            ? { verb, input, expectedRevision: num('expected-revision') }
-            : flags.has('cursor')
-              ? { cursor: num('cursor') }
-              : {})
+          ...(verb ? { verb, input, expectedRevision: num('expected-revision') } : {})
         })
         if (!parsed.success) {
           invalid()

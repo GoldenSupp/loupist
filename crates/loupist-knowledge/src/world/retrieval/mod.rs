@@ -255,7 +255,10 @@ impl Cut {
             // An inaccessible successor must still shadow the old assertion.
             heads.remove(&root);
             restricted.remove(&root);
-            let mut trust = Trust::stored(row.get::<_, Option<String>>(6)?.as_deref(), row.get(7)?);
+            let mut trust = Trust::stored_or_restricted(
+                row.get::<_, Option<String>>(6)?.as_deref(),
+                row.get(7)?,
+            );
             let pin = parse_pin(&change["pin"])?;
             if pin.object.revision != revision
                 || pin.object.author_route(pin.selection)? != pin.route_id

@@ -247,14 +247,7 @@ function makeModel(overrides: Partial<InvestmentModel> = {}): InvestmentModel {
   }
 }
 
-function installMockLoupistApi(
-  worldQuery: WorkspaceApi['worldQuery'],
-  onKnowledge?: (request: {
-    action: string
-    verb?: string
-    [key: string]: unknown
-  }) => Promise<unknown>
-) {
+function installMockLoupistApi(worldQuery: WorkspaceApi['worldQuery']) {
   const existingApi = window.api
   const loupist: WorkspaceApi = {
     programWorkspaces: async () => [],
@@ -268,9 +261,6 @@ function installMockLoupistApi(
     },
     control: async () => ({ pending: [] }),
     subscribe: () => () => {}
-  }
-  if (onKnowledge) {
-    Reflect.set(loupist, 'knowledge', onKnowledge)
   }
   Object.defineProperty(window, 'api', {
     configurable: true,
@@ -321,132 +311,6 @@ describe('WorldExplorer & KnowledgeHub W3B integration', () => {
       expect(container.querySelector('[data-world-canvas-container="true"]')).not.toBeNull()
     })
     expect(screen.getByText('124 entities in World')).toBeInTheDocument()
-  })
-
-  it('shows crisp onboarding cards when World has 0 entities with zero fake sample injection', async () => {
-    const emptyPage: WorldPage = {
-      generation: 0,
-      entityCount: 0,
-      cursor: null,
-      truncated: false,
-      collapsed: false,
-      restrictedRefs: [],
-      hits: [],
-      nodes: [],
-      edges: [],
-      sharedNeighbors: [],
-      sharedRelations: [],
-      alignedMetrics: []
-    }
-    const worldQuery = vi.fn(async () => emptyPage)
-    installMockLoupistApi(worldQuery)
-    const returnTo = vi.fn()
-
-    const { container } = render(
-      <TooltipProvider>
-        <KnowledgeHub model={makeModel({ returnTo })} />
-      </TooltipProvider>
-    )
-
-    await waitFor(() => {
-      expect(container.querySelector('[data-world-empty="true"]')).not.toBeNull()
-    })
-    expect(screen.getByText('Start building your World graph')).toBeInTheDocument()
-    expect(screen.queryByText(/LUMA/)).toBeNull()
-    expect(container.querySelector('[data-world-starter="agent"]')).not.toBeNull()
-    expect(container.querySelector('[data-world-starter="folder"]')).not.toBeNull()
-    expect(container.querySelector('[data-world-starter="import"]')).not.toBeNull()
-
-    fireEvent.click(container.querySelector('[data-world-starter="agent"]')!)
-    expect(returnTo).toHaveBeenCalledWith('sess-1')
-  })
-
-  it('supports deleting a witness in the inspector and restoring it with 1-click Undo', async () => {
-    const page = makeOverviewPage()
-    page.nodes = [
-      {
-        id: N_NVDA,
-        kind: 'entity',
-        label: 'NVIDIA',
-        communityId: C_AI,
-        degree: 1,
-        contestedCount: 0,
-        evidenceCount: 1,
-        authorityRanks: [50],
-        originTaintJson: ['clean'],
-        citations: [{ revisionId: H1, byteStart: 0, byteEnd: 28, selectedDigest: H2 }]
-      }
-    ]
-    const worldQuery = vi.fn(async () => page)
-    const knowledgeCalls: unknown[] = []
-    installMockLoupistApi(worldQuery, async (req) => {
-      knowledgeCalls.push(req)
-      if (req.action === 'world' && req.verb === 'show') {
-        return {
-          revisionId: H1,
-          title: 'Supply Disclosure',
-          source: 'SK Hynix supplies HBM4 stacks to NVIDIA.',
-          start: 0,
-          end: 28,
-          from: 'NVIDIA',
-          relation: 'sources_hbm_from',
-          to: 'SK Hynix',
-          recordedAt: '2026-12-10T09:00:00Z',
-          current: true,
-          available: true
-        }
-      }
-      return { status: 'committed', revisionId: H1 }
-    })
-
-    const { container } = render(
-      <TooltipProvider>
-        <KnowledgeHub model={makeModel()} initialTab="world" />
-      </TooltipProvider>
-    )
-
-    await waitFor(() => {
-      expect(screen.getByText('124 entities in World')).toBeInTheDocument()
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'List view' }))
-    fireEvent.click(container.querySelector(`[data-world-list-node="${N_NVDA}"] button`)!)
-
-    await waitFor(() => {
-      expect(container.querySelector(`[data-world-delete-witness="${H1}"]`)).not.toBeNull()
-    })
-    fireEvent.click(container.querySelector(`[data-world-delete-witness="${H1}"]`)!)
-
-    await waitFor(() => {
-      expect(container.querySelector('[data-world-inspector-undo="true"]')).not.toBeNull()
-    })
-    expect(knowledgeCalls).toContainEqual(
-      expect.objectContaining({ action: 'world', verb: 'withdraw', ref: H1 })
-    )
-
-    const banner = container.querySelector('[data-world-inspector-undo="true"]')
-    if (!(banner instanceof HTMLElement)) {
-      throw new Error('Missing world inspector undo banner')
-    }
-    fireEvent.click(within(banner).getByRole('button', { name: 'Undo' }))
-
-    await waitFor(() => {
-      expect(container.querySelector('[data-world-inspector-undo="true"]')).toBeNull()
-    })
-    expect(knowledgeCalls).toContainEqual(
-      expect.objectContaining({
-        action: 'world',
-        verb: 'propose',
-        input: JSON.stringify({
-          title: 'Supply Disclosure',
-          source: 'SK Hynix supplies HBM4 stacks to NVIDIA.',
-          start: 0,
-          end: 28,
-          from: 'NVIDIA',
-          relation: 'sources_hbm_from',
-          to: 'SK Hynix'
-        })
-      })
-    )
   })
 
   it('supports Supernode drill-down, Esc return, contested witness comparison, Ask Agent draft, Open Chart, and Compare in Lens', async () => {

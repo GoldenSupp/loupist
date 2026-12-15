@@ -1,10 +1,9 @@
 import type { LensRequest, LensDesk } from './lens'
 import type { WorldPage, WorldQuery } from './world-query'
 export type { WorldPage, WorldQuery, WorldHit, WorldNode, WorldEdge } from './world-query'
-import type { ConnectorRank, ImportTicket, ImportPreview } from './import'
 import type { Program, ProgramRequest, ProgramControl } from '../rpc-contract/program-params'
 import type { WorldRevision } from '../world-editor'
-import type { WorldProcessingState, WorldStorageState } from '../world-processing'
+import type { WorldProcessingState } from '../world-processing'
 import type { KnowledgeRequest, PortfolioRequest } from '../rpc-contract/loupist-params'
 import type {
   PortfolioSnapshot,
@@ -13,15 +12,6 @@ import type {
   PortfolioSummaryResult
 } from './portfolio'
 export type Domain = 'knowledge' | 'portfolio'
-export type Source = {
-  capabilities?: string[]
-  desktopOnly?: string[]
-  rank?: ConnectorRank
-  id: string
-  kind: string
-  name: string
-  status: string
-}
 export type Notice = {
   workspace: string
   domain: Domain | 'programs'
@@ -39,7 +29,6 @@ export type ChatKnowledgeState = {
   workspaceDefault: boolean
   sessionOverride: boolean | null
   effective: boolean
-  hasSources: boolean
 }
 export type Control = {
   selector: string
@@ -48,7 +37,7 @@ export type Control = {
   id?: string
 }
 export type ResearchDraft = {
-  preset?: string
+  operation?: 'configure' | 'extract'
   blocked?: 'stale' | 'unavailable'
   id: string
   summary: string
@@ -64,18 +53,6 @@ export type ResearchDraft = {
 }
 export type Access = {
   pending: ResearchDraft[]
-}
-export type HubSnapshot = {
-  world?: WorldStorageState
-  imports?: ImportTicket[]
-  pendingDisconnects?: string[]
-  sources: Source[]
-  native: boolean
-}
-export type NotePage = {
-  hits: { objectId: string; location: string; revision: string; start: number; lineCount: number }[]
-  cursor: number | null
-  skipped: number
 }
 export type WorkspaceApi = {
   lensDesk?(request: LensRequest & { selector: string }): Promise<LensDesk>
@@ -94,17 +71,12 @@ export type WorkspaceApi = {
   knowledge(
     request: KnowledgeRequest & { action: 'world'; verb: 'graph' | 'search' | 'paths' | 'compare' }
   ): Promise<WorldPage>
-  knowledge(request: KnowledgeRequest & { action: 'previewImport' }): Promise<ImportPreview>
-  knowledge(request: KnowledgeRequest & { action: 'sources' }): Promise<HubSnapshot>
   knowledge(
     request: KnowledgeRequest & { action: 'world' | 'lens'; verb: 'list' }
   ): Promise<WorldRevision[]>
   knowledge(
     request: KnowledgeRequest & { action: 'world'; verb: 'models' }
   ): Promise<WorldProcessingState>
-  knowledge(
-    request: KnowledgeRequest & { action: 'search' | 'browse'; source: string }
-  ): Promise<NotePage | { status: string }>
   knowledge(request: KnowledgeRequest): Promise<unknown>
   control(request: Control): Promise<Access>
   chatKnowledge?(request: ChatKnowledgeRequest): Promise<ChatKnowledgeState>

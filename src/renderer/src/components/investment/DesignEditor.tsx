@@ -2,7 +2,6 @@ import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { Button } from '../ui/button'
 import { Checkbox } from '../ui/checkbox'
-import { ExternalSources } from './ExternalSources'
 import { Input } from '../ui/input'
 import { Textarea } from '../ui/textarea'
 import { canReview, knowledgeViews, type Configuration, type Design } from './investment-state'
@@ -278,7 +277,6 @@ export function DesignEditor({ model, draft }: { model: InvestmentModel; draft: 
               )
             })}
           </fieldset>
-          <ExternalSources />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Button size="sm" variant="ghost" onClick={() => actions.discard(id)}>
               {t('investment.discard', 'Discard draft')}

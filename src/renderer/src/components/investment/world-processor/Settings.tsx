@@ -25,12 +25,6 @@ export function routeKey(route: WorldProcessingPreference): string {
   return route ? JSON.stringify([route.agent ?? 'pi', route.provider, route.model]) : 'off'
 }
 
-export function routeName(route: WorldProcessingRoute): string {
-  const agent = formatAgentTypeLabel(route.agent ?? 'pi')
-  const model = route.label || unlistedModelLabel(route.agent ?? 'pi', route.model)
-  return `${agent} · ${model}`
-}
-
 function buildWorldModelPickerData(choices: readonly WorldProcessingRoute[]): {
   entries: AgentPickerEntry[]
   routeByKey: Map<string, WorldProcessingRoute>
@@ -98,19 +92,15 @@ function buildWorldModelPickerData(choices: readonly WorldProcessingRoute[]): {
 export function ModelChoice({
   labels,
   state,
-  value,
   change,
-  disabled,
-  compact = false
+  disabled
 }: {
   labels: ProcessingLabels
   state: WorldProcessingState
-  value: WorldProcessingPreference
   change: (value: WorldProcessingPreference) => void
   disabled: boolean
-  compact?: boolean
 }): React.JSX.Element {
-  const { choices, preference } = state
+  const { choices, preference: value } = state
   const [open, setOpen] = useState(false)
   const draftScope = useAgentPickerDraftScope(choices)
   const lost = Boolean(value && !choices.some((row) => routeKey(row) === routeKey(value)))
@@ -135,17 +125,12 @@ export function ModelChoice({
 
   return (
     <div className="min-w-0 space-y-2">
-      {!compact && (
-        <p className="min-w-0 truncate text-xs text-foreground">
-          {labels.current} · <bdi>{preference ? routeName(preference) : labels.off}</bdi>
-        </p>
-      )}
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
             type="button"
             variant="outline"
-            size={compact ? 'xs' : 'sm'}
+            size="xs"
             disabled={disabled || (entries.length === 0 && !value)}
             aria-label={labels.choice}
             data-world-model-trigger="true"
@@ -212,11 +197,6 @@ export function ModelChoice({
         </PopoverContent>
       </Popover>
       {lost ? <p className="text-2xs text-muted-foreground">{labels.model}</p> : null}
-      {!compact && value && routeKey(value) !== routeKey(preference) && (
-        <p className="text-xs text-muted-foreground">
-          {labels.target} · <bdi>{routeName(value)}</bdi>
-        </p>
-      )}
       {!choices.length && (
         <p className="text-2xs text-muted-foreground">
           {state.reason === 'account'

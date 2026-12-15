@@ -444,6 +444,78 @@ fn structured_approval_binds_input_rank_and_generation_and_rolls_back_every_pin(
 }
 
 #[test]
+fn restricted_edits_cannot_replace_or_withdraw_desktop_pastes() {
+    use crate::journal::{Capture, Journal, Operation};
+    use serde_json::json;
+    for view in ["world", "lens"] {
+        let (dir, mut store, ctx) = fixture();
+        let mut run = |operation| {
+            store.journal(
+                &ctx,
+                (1, 1),
+                Journal {
+                    destination: "d".repeat(64),
+                    view: view.into(),
+                    operation,
+                },
+                || true,
+            )
+        };
+        run(Operation::Import {
+            source: String::new(),
+            digest: digest(b""),
+        })
+        .unwrap();
+        let mut commit = |mut edit: serde_json::Value, capture: Option<Capture>| {
+            let head = run(Operation::Manifest {}).unwrap();
+            if view == "lens" && capture.is_some() {
+                edit["lens"] = json!({"requires":[]});
+            }
+            run(Operation::Commit {
+                generation: head["generation"].as_i64().unwrap(),
+                stamp: head["stamp"].as_str().unwrap().into(),
+                restricted: capture.is_none(),
+                fingerprint: digest(edit.to_string().as_bytes()),
+                change: json!({"author":"user","edit":edit}),
+                capture,
+            })
+        };
+        let paste = object();
+        let save = |object: ObjectRef, restricted, previous: Option<&str>| {
+            (
+                json!({"op":"save","requestId":object.revision,"reviewed":true,"source":TEXT,
+                    "from":"a","to":"b","relation":"c","previousRevisionId":previous}),
+                Some(Capture {
+                    object,
+                    selection: RANGE,
+                    restricted,
+                }),
+            )
+        };
+        let (edit, capture) = save(paste.clone(), false, None);
+        commit(edit, capture).unwrap();
+        let next = ObjectRef {
+            source_id: "e".repeat(64),
+            revision: "f".repeat(64),
+            ..object()
+        };
+        let (edit, capture) = save(next.clone(), true, Some(&paste.revision));
+        assert_eq!(commit(edit, capture), Err(Error::Denied));
+        let remove = |id: &str| json!({"op":"remove","requestId":"erase","revisionId":id});
+        assert_eq!(commit(remove(&paste.revision), None), Err(Error::Denied));
+        assert_eq!(counts(&dir), [1; 4]);
+        Connection::open(dir.path().join("author.db"))
+            .unwrap()
+            .execute("UPDATE world_revision SET origin_taint_json='null'", [])
+            .unwrap();
+        assert_eq!(commit(remove(&paste.revision), None), Err(Error::Denied));
+        let (edit, capture) = save(next.clone(), true, None);
+        commit(edit, capture).unwrap();
+        commit(remove(&next.revision), None).unwrap();
+    }
+}
+
+#[test]
 fn hidden_hubs_revocation_and_recorded_cuts_are_isolated_on_a_warm_handle() {
     use crate::journal::{Journal, Operation};
     use serde_json::json;

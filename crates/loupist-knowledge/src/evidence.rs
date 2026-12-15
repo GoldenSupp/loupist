@@ -306,7 +306,7 @@ impl Session<'_> {
             "SELECT origin_taint_json,authority_rank FROM passage WHERE object_key=?",
             [object.key(&self.ctx.scope.host_id)?],
             |r| {
-                Ok(crate::belief::Trust::stored(
+                Ok(crate::belief::Trust::stored_or_restricted(
                     r.get::<_, Option<String>>(0)?.as_deref(),
                     r.get(1)?,
                 ))

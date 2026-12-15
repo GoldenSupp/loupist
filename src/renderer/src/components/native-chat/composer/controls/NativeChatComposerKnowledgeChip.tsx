@@ -16,15 +16,10 @@ export function NativeChatComposerKnowledgeChip({
   const t = useTranslate()
   const label = t('components.native-chat.composer.knowledge', 'Knowledge')
   const tooltip = control.enabled
-    ? control.hasSources
-      ? t(
-          'components.native-chat.composer.knowledgeOnTooltip',
-          'Knowledge on — click to turn off for this chat'
-        )
-      : t(
-          'components.native-chat.composer.knowledgeEmptyTooltip',
-          'Knowledge on (no records or folders yet) — click to turn off for this chat'
-        )
+    ? t(
+        'components.native-chat.composer.knowledgeOnTooltip',
+        'Knowledge on — click to turn off for this chat'
+      )
     : t(
         'components.native-chat.composer.knowledgeOffTooltip',
         'Knowledge off — click to turn on for this chat'

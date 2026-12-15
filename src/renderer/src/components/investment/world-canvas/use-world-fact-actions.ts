@@ -91,7 +91,7 @@ export function useWorldFactActions({
           selector: `id:${workspace}`,
           action: item.restore.view,
           verb: 'propose',
-          input: JSON.stringify(item.restore.payload),
+          input: JSON.stringify({ ...item.restore.payload, previousRevisionId: item.revisionId }),
           requestId: createNonSecureContextUuid()
         })
         setLastDeleted((current) => (current?.revisionId === item.revisionId ? null : current))
@@ -102,10 +102,9 @@ export function useWorldFactActions({
         toast.error(
           t('investment.worldCanvas.factRestoreFailed', 'Could not restore fact to World.')
         )
-      } finally {
-        restoringRef.current = false
-        setRestoring(false)
       }
+      restoringRef.current = false
+      setRestoring(false)
     },
     [host, lastDeleted, onRefresh, t, workspace]
   )
@@ -169,9 +168,8 @@ export function useWorldFactActions({
         toast.error(
           t('investment.worldCanvas.factDeleteFailed', 'Could not remove fact from World.')
         )
-      } finally {
-        setDeletingId((current) => (current === hit.revisionId ? null : current))
       }
+      setDeletingId((current) => (current === hit.revisionId ? null : current))
     },
     [deletingId, host, onRefresh, t, undoLastDelete, workspace]
   )

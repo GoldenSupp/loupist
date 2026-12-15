@@ -69,7 +69,7 @@ export function LensCompareMatrix({ workspace, seed, onClose, onOpenWorld, submi
       return
     }
     return api.subscribe((n) => {
-      if (n.workspace === workspace && n.domain === 'knowledge') {
+      if (n.workspace === workspace && n.domain === 'knowledge' && !n.chatKnowledge) {
         if (n.revoked) {
           setCatalog([])
           setSelected('')
@@ -198,7 +198,7 @@ export function LensCompareMatrix({ workspace, seed, onClose, onOpenWorld, submi
           <p className="min-w-0 flex-1 text-muted-foreground">
             {t(
               'investment.lens.emptyWorldGuidance',
-              'No World entities to compare yet. Add research or import figures in World to compare peers side by side here.'
+              'Research companies with an agent in chat to compare them here.'
             )}
           </p>
           {onOpenWorld ? (

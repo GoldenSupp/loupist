@@ -1,27 +1,4 @@
 {
-  "investment": {
-    "import": {
-      "bytes": "{{size}} バイト",
-      "digest": "SHA-256 ハッシュ",
-      "scale": "{{value}} × 10",
-      "export": "MCP ファイルを取り込む",
-      "file": "CSV または JSON を取り込む",
-      "authority": "情報源の信頼度",
-      "low": "低い二次情報",
-      "standard": "標準コネクタ",
-      "verified": "検証済みデータ",
-      "restricted": "出所の制限を維持",
-      "chart": "新しいチャート",
-      "ambiguous": "発行体または上場銘柄を確認してください",
-      "incomplete": "プレビューのみです。対象、期間、数値、単位を確認してから再度取り込んでください。",
-      "conflict": "数値の不一致",
-      "review": "取り込みの確認",
-      "unverified": "未検証の入力",
-      "preview": "プレビュー",
-      "approveChart": "チャートを作成",
-      "approveWorld": "World への取り込みを承認"
-    }
-  },
   "agentLaunch": {
     "connectSsh": "このワークスペースのSSHホストに接続してから、もう一度お試しください。",
     "sshUnavailable": "この SSH ホストではターミナル起動を利用できません。ワークスペースでターミナルを開き、そこで Agent を起動してください。",

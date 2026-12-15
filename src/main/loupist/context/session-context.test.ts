@@ -35,7 +35,7 @@ const BASE = [
   'loupist-automation',
   'loupist-execution'
 ]
-const FULL = [...BASE, 'loupist-research', 'loupist-obsidian']
+const FULL = [...BASE, 'loupist-research']
 
 const USER_MESSAGE: AgentJournalMessageItem = {
   kind: 'message',
@@ -181,7 +181,6 @@ describe('Loupist session context & bundled skill delivery', () => {
     const instructions = await wired.resolveSessionInstructions!(record, '/tmp/ws', null, false)
     expect(instructions).toContain('## Loupist workspace')
     expect(instructions).toContain('loupist-research')
-    expect(instructions).toContain('loupist-obsidian')
     for (const forbidden of ['DCF', 'Black-Scholes', 'AIE1', 'TaintClass', 'Separate authority']) {
       expect(instructions).not.toContain(forbidden)
     }
@@ -207,9 +206,7 @@ describe('Loupist session context & bundled skill delivery', () => {
     )
     expect(instructionsOff).toContain('## Loupist workspace')
     expect(instructionsOff).not.toContain('World')
-    expect(instructionsOff).not.toContain('Obsidian')
     expect(instructionsOff).not.toContain('loupist-research')
-    expect(instructionsOff).not.toContain('loupist-obsidian')
 
     const ownOff = await wiredOff.resolveSessionOwnSkills!(record)
     expect(ownOff).toEqual(BASE.map((name) => join(BUNDLES, 'base', 'skills', name)))

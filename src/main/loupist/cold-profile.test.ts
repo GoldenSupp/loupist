@@ -280,25 +280,107 @@ test.skipIf(!existsSync(addonPath) || process.platform !== 'darwin')(
   }
 )
 
+async function openStorage(directory: string) {
+  const worker = join(directory, 'storage.cjs')
+  await build({
+    entryPoints: [join(__dirname, 'storage/loupist-worker-entry.ts')],
+    outfile: worker,
+    platform: 'node',
+    bundle: true,
+    format: 'cjs',
+    logLevel: 'silent'
+  })
+  return profileStorage(directory, () => new Worker(worker, { workerData: { directory } }))
+}
+
+for (const action of ['world', 'lens'] as const) {
+  nativeTest(
+    `rejects CLI overwrite and withdrawal of a desktop ${action} paste at the same rank`,
+    async () => {
+      const { directory, start, prepare, close } = fixture()
+      try {
+        await prepare()
+        const storage = await openStorage(directory)
+        const ctx = start()
+        const service = builtin(
+          storage,
+          'fixture',
+          () => true,
+          ctx.signal,
+          () => {}
+        )
+        const run = (request: Parameters<typeof service.run>[1], desktop = false) =>
+          service.run(
+            (view, fn) => fn({ ...ctx, scope: { ...ctx.scope, view } }),
+            request,
+            undefined,
+            desktop
+          )
+        const fact = {
+          title: 'Rate',
+          source: '2.00 %',
+          start: 0,
+          end: 4,
+          from: 'X',
+          relation: 'reports',
+          to: 'Rate',
+          ...(action === 'lens'
+            ? {
+                lens: {
+                  measurement: 'Rate',
+                  unit: '%',
+                  support: '>1',
+                  requires: [],
+                  when: 'supported'
+                }
+              }
+            : {})
+        }
+        const base = { selector: 'id:fixture', action }
+        const proposal = {
+          ...base,
+          requestId: 'paste',
+          verb: 'propose',
+          input: JSON.stringify(fact)
+        } as const
+        const saved = await run(proposal, true)
+        if (
+          !saved ||
+          typeof saved !== 'object' ||
+          !('revisionId' in saved) ||
+          typeof saved.revisionId !== 'string'
+        ) {
+          throw new Error('missing revision')
+        }
+        const ref = saved.revisionId
+        await expect(
+          run({
+            ...proposal,
+            requestId: 'replace',
+            input: JSON.stringify({ ...fact, source: '3.00 %', previousRevisionId: ref })
+          })
+        ).rejects.toThrow('denied')
+        await expect(run({ ...base, requestId: 'remove', verb: 'withdraw', ref })).rejects.toThrow(
+          'denied'
+        )
+        expect(await run({ ...base, requestId: 'list', verb: 'list' })).toEqual([
+          expect.objectContaining({ revisionId: ref, data: expect.stringContaining('2.00 %') })
+        ])
+      } finally {
+        await retireStorage(directory)
+        await close()
+      }
+    }
+  )
+}
+
 nativeTest(
   'replays direct CLI facts and imports once and restricts replacement or retraction by rank',
   async () => {
     const { directory, scope, start, prepare, close } = fixture()
     try {
       await prepare()
-      const worker = join(directory, 'storage.cjs')
-      await build({
-        entryPoints: [join(__dirname, 'storage/loupist-worker-entry.ts')],
-        outfile: worker,
-        platform: 'node',
-        bundle: true,
-        format: 'cjs',
-        logLevel: 'silent'
-      })
-      const storage = profileStorage(
-        directory,
-        () => new Worker(worker, { workerData: { directory } })
-      )
+      const storage = await openStorage(directory)
       let ctx = start()
       const service = builtin(
         storage,
@@ -350,8 +432,6 @@ nativeTest(
       const ingest = (input: string) =>
         importQueue(storage, 'fixture', () => {}).run(
           { selector, action: 'ingest', requestId: 'batch', input },
-          false,
-          async () => 30,
           (input, review, requestId) => importWorld(ctx, { input, review, requestId }),
           () => true
         )
@@ -379,6 +459,17 @@ nativeTest(
       })
       const history = await authorized(ctx, editor, ctx.signal)
       expect(history.revisions.map(({ available }) => available)).toEqual([true, true, false])
+      const previousRevisionId = result.revisions[2].revisionId
+      await run(
+        {
+          ...proposal,
+          requestId: 'restore',
+          input: JSON.stringify({ ...JSON.parse(proposal.input), previousRevisionId })
+        },
+        true
+      )
+      const restored = await authorized(ctx, editor, ctx.signal)
+      expect(restored.origins?.[restored.revisions[0].revisionId]).toContain('custom_connection')
       await expect(
         run({ selector, action: 'world', verb: 'withdraw', requestId: 'remove', ref }, true)
       ).resolves.toMatchObject({ status: 'committed', revisionId: ref })

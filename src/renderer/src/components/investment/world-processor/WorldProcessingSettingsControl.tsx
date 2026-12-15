@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import type {
   WorldProcessingPreference,
@@ -20,13 +20,9 @@ function isWorldProcessingState(value: unknown): value is WorldProcessingState {
 }
 
 export function WorldProcessingSettingsControl({
-  workspace,
-  compact = false,
-  onPreferenceChange
+  workspace
 }: {
   workspace: string
-  compact?: boolean
-  onPreferenceChange?: (preference: WorldProcessingPreference) => void
 }): React.JSX.Element | null {
   const labels = useProcessingLabels()
   const api = window.api?.loupist
@@ -34,10 +30,6 @@ export function WorldProcessingSettingsControl({
   const [state, setState] = useState<WorldProcessingState>()
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
-  const notifyPreferenceChange = useEffectEvent((preference: WorldProcessingPreference) => {
-    onPreferenceChange?.(preference)
-  })
-
   useEffect(() => {
     if (!api || !selector) {
       return
@@ -61,7 +53,6 @@ export function WorldProcessingSettingsControl({
           }
           setState(next)
           setNote('')
-          notifyPreferenceChange(next.preference)
         })
         .catch(() => {
           if (mounted && latest === request) {
@@ -77,7 +68,11 @@ export function WorldProcessingSettingsControl({
     }
     refresh()
     const unsubscribe = api.subscribe((notice) => {
-      if (notice.domain === 'knowledge' && notice.workspace === workspace) {
+      if (
+        notice.domain === 'knowledge' &&
+        !notice.chatKnowledge &&
+        notice.workspace === workspace
+      ) {
         refresh()
       }
     })
@@ -113,7 +108,6 @@ export function WorldProcessingSettingsControl({
       .then((updated) => {
         if (isWorldProcessingState(updated)) {
           setState(updated)
-          onPreferenceChange?.(updated.preference)
         }
       })
       .catch((error: unknown) => {
@@ -127,24 +121,8 @@ export function WorldProcessingSettingsControl({
 
   return (
     <div data-world-processing-settings="true" className="min-w-0 space-y-2">
-      <div className="space-y-0.5">
-        <p
-          className={
-            compact ? 'text-2xs font-medium text-muted-foreground' : 'font-medium text-foreground'
-          }
-        >
-          {labels.sectionTitle}
-        </p>
-        {!compact && <p className="text-2xs text-muted-foreground">{labels.sectionHint}</p>}
-      </div>
-      <ModelChoice
-        labels={labels}
-        state={state}
-        value={state.preference}
-        change={handleChange}
-        disabled={busy}
-        compact={compact}
-      />
+      <p className="text-2xs font-medium text-muted-foreground">{labels.sectionTitle}</p>
+      <ModelChoice labels={labels} state={state} change={handleChange} disabled={busy} />
       {note ? <p className="text-2xs text-muted-foreground">{note}</p> : null}
     </div>
   )

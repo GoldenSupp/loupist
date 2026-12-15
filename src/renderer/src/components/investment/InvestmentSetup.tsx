@@ -2,7 +2,6 @@ import { useRef, useState } from 'react'
 import { ChevronRight, MessagesSquare, PencilLine } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '../ui/button'
-import { ExternalSources } from './ExternalSources'
 import { Badge } from '../ui/badge'
 import { knowledgeViews } from './investment-state'
 import type { InvestmentModel } from './investment-context'
@@ -112,7 +111,6 @@ export function InvestmentSetup({ model }: SetupProps) {
           )}
         </p>
       )}
-      <ExternalSources />
     </div>
   )
 }

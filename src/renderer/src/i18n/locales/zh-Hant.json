@@ -1,27 +1,4 @@
 {
-  "investment": {
-    "import": {
-      "bytes": "{{size}} 位元組",
-      "digest": "SHA-256 摘要",
-      "scale": "{{value}} × 10",
-      "export": "匯入 MCP 檔案",
-      "file": "匯入 CSV 或 JSON",
-      "authority": "來源可信度",
-      "low": "低可信度次級來源",
-      "standard": "標準連接器",
-      "verified": "已驗證資料集",
-      "restricted": "保留來源限制",
-      "chart": "新圖表",
-      "ambiguous": "請檢查發行人或上市證券",
-      "incomplete": "僅供預覽。請檢查主體、期間、數值和單位後重新匯入。",
-      "conflict": "數值衝突",
-      "review": "審核匯入",
-      "unverified": "未經驗證的輸入",
-      "preview": "預覽",
-      "approveChart": "建立圖表",
-      "approveWorld": "核准匯入 World"
-    }
-  },
   "agentLaunch": {
     "connectSsh": "連線至此工作區的 SSH 主機，然後再試一次。",
     "sshUnavailable": "此 SSH 主機無法啟動終端工作階段。請在工作區中開啟終端，並在該處啟動代理程式。",

@@ -33,7 +33,7 @@ function getObjectEntries(t: Translate): readonly CatalogEntry[] {
     {
       id: 'loupist-knowledge',
       title: knowledgeLabel,
-      subtitle: t('investment.palette.knowledgeSubtitle', 'World Graph, Lens & Sources'),
+      subtitle: t('investment.palette.knowledgeSubtitle', 'World graph and Lens'),
       ref: { kind: 'knowledge', objectId: 'knowledge', label: knowledgeLabel }
     },
     {

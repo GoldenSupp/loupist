@@ -165,7 +165,7 @@ impl Store {
                     "SELECT origin_taint_json,authority_rank FROM observation
                      WHERE scope=? AND stream=? AND revision=?",
                     params![s.scope,stream,previous.revision],
-                    |r| Ok(crate::belief::Trust::stored(r.get::<_,Option<String>>(0)?.as_deref(),r.get(1)?))
+                    |r| Ok(crate::belief::Trust::stored_or_restricted(r.get::<_,Option<String>>(0)?.as_deref(),r.get(1)?))
                 )?;
                 trust.include(&prior);
             }

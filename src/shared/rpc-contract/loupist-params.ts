@@ -133,9 +133,7 @@ export const PortfolioParams = lazyZodSchema(() => {
 export type PortfolioRequest = z.infer<typeof PortfolioParams>
 export const KnowledgeParams = lazyZodSchema(() => {
   const base = { selector: z.string().min(1).max(4096), requestId: id }
-  const page = { cursor: z.int().nonnegative().optional(), source: id.optional() }
   return z.discriminatedUnion('action', [
-    z.strictObject({ ...base, action: z.literal('sources') }),
     z.strictObject({
       ...base,
       action: z.literal('ingest'),
@@ -143,40 +141,7 @@ export const KnowledgeParams = lazyZodSchema(() => {
         .string()
         .min(1)
         .max(1048576)
-        .refine((s) => s.isWellFormed() && new TextEncoder().encode(s).length <= 1048576),
-      source: id.optional()
-    }),
-    z.strictObject({
-      ...base,
-      action: z.literal('setRank'),
-      source: id,
-      rank: z.union([z.literal(15), z.literal(30), z.literal(40)])
-    }),
-    z.strictObject({ ...base, action: z.enum(['previewImport', 'discardImport']), ref: z.uuid() }),
-    z.strictObject({
-      ...base,
-      action: z.literal('approveImport'),
-      ref: z.uuid(),
-      review: z.string().regex(/^[0-9a-f]{64}$/)
-    }),
-    z.strictObject({
-      ...base,
-      action: z.literal('connect'),
-      preset: z.enum(['markdown', 'obsidian', 'obsidian-mcp', 'neo4j', 'rag', 'notion', 'mcp'])
-    }),
-    z.strictObject({ ...base, action: z.literal('disconnect'), source: id }),
-    z.strictObject({ ...base, action: z.literal('browse'), ...page }),
-    z.strictObject({ ...base, action: z.literal('search'), ...page, query: text }),
-    z.strictObject({
-      ...base,
-      action: z.enum(['read', 'cite']),
-      source: id.optional(),
-      ref: z.string().min(1).max(4096),
-      revision: id.optional(),
-      lines: z
-        .string()
-        .regex(/^[1-9]\d{0,7}-[1-9]\d{0,7}$/)
-        .optional()
+        .refine((s) => s.isWellFormed() && new TextEncoder().encode(s).length <= 1048576)
     }),
     z.strictObject({
       ...base,
@@ -215,7 +180,7 @@ export const KnowledgeParams = lazyZodSchema(() => {
         .optional(),
       asOf: z.iso.datetime({ offset: true }).optional(),
       validAt: z.iso.datetime({ offset: true }).optional(),
-      cursor: page.cursor,
+      cursor: z.int().nonnegative().optional(),
       generation: z.int().positive().optional(),
       limit: z.int().min(1).max(150).optional(),
       hops: z.int().min(1).max(8).optional()

@@ -179,7 +179,7 @@ function ledger(
       draft?: Proposal
     ) {
       const name = book.book
-      if (action === 'create' || !prior.revision) {
+      if (!book.deleted && (prior.deleted || !prior.revision)) {
         requireThat(
           Number(
             db
