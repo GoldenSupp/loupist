@@ -13,7 +13,7 @@ import {
   writeFile
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { isAbsolute, join, relative, resolve } from 'node:path'
 
 import { promisify } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -68,6 +68,11 @@ let worktreePath = ''
 async function git(args: string[], cwd: string): Promise<string> {
   const { stdout } = await execFileAsync('git', args, { cwd })
   return stdout
+}
+
+async function worktreeAdminPath(checkout: string): Promise<string> {
+  const marker = await readFile(join(checkout, '.git'), 'utf8')
+  return resolve(checkout, marker.trim().replace(/^gitdir: /, ''))
 }
 
 // Git prints forward slashes on Windows, so compare parsed paths.
@@ -412,9 +417,7 @@ describe('worktree removal against the real Git binary', () => {
   it('unregisters a missing worktree without pruning another unreachable worktree record', async () => {
     const otherWorktreePath = join(workspaceRoot, 'repo', 'other-feature')
     await git(['worktree', 'add', '-q', otherWorktreePath, '-b', 'other-feature'], repoPath)
-    const otherAdminPath = (await readFile(join(otherWorktreePath, '.git'), 'utf8'))
-      .trim()
-      .replace(/^gitdir: /, '')
+    const otherAdminPath = await worktreeAdminPath(otherWorktreePath)
 
     await removeTree(otherWorktreePath)
     await removeTree(worktreePath)
@@ -470,9 +473,7 @@ describe('worktree removal against the real Git binary', () => {
   })
 
   it('refuses to unregister a locked missing worktree', async () => {
-    const adminPath = (await readFile(join(worktreePath, '.git'), 'utf8'))
-      .trim()
-      .replace(/^gitdir: /, '')
+    const adminPath = await worktreeAdminPath(worktreePath)
     await git(['worktree', 'lock', '--reason', 'on external drive', worktreePath], repoPath)
     await removeTree(worktreePath)
 
@@ -499,9 +500,7 @@ describe('worktree removal against the real Git binary', () => {
 
   it('refuses and preserves metadata if git worktree repair moves the record during the missing check', async () => {
     const movedPath = join(workspaceRoot, 'repo', 'feature-moved')
-    const adminPath = (await readFile(join(worktreePath, '.git'), 'utf8'))
-      .trim()
-      .replace(/^gitdir: /, '')
+    const adminPath = await worktreeAdminPath(worktreePath)
     await rename(worktreePath, movedPath)
 
     const missingSpy = vi
@@ -523,9 +522,7 @@ describe('worktree removal against the real Git binary', () => {
   })
 
   it('matches and removes a missing worktree record under a custom WSL automount root', async () => {
-    const adminPath = (await readFile(join(worktreePath, '.git'), 'utf8'))
-      .trim()
-      .replace(/^gitdir: /, '')
+    const adminPath = await worktreeAdminPath(worktreePath)
     await removeTree(worktreePath)
     await writeFile(join(adminPath, 'gitdir'), '/c/feature/.git\n')
 
@@ -569,9 +566,7 @@ describe('worktree removal against the real Git binary', () => {
     async () => {
       const otherWorktreePath = join(workspaceRoot, 'repo', 'other-feature')
       await git(['worktree', 'add', '-q', otherWorktreePath, '-b', 'other-feature'], repoPath)
-      const otherAdminPath = (await readFile(join(otherWorktreePath, '.git'), 'utf8'))
-        .trim()
-        .replace(/^gitdir: /, '')
+      const otherAdminPath = await worktreeAdminPath(otherWorktreePath)
       await removeTree(otherWorktreePath)
 
       await removeTree(worktreePath)
@@ -617,9 +612,7 @@ describe('worktree removal against the real Git binary', () => {
   it.skipIf(process.platform === 'win32')(
     'still refuses a locked dead worktree whose directory lost its .git link',
     async () => {
-      const adminPath = (await readFile(join(worktreePath, '.git'), 'utf8'))
-        .trim()
-        .replace(/^gitdir: /, '')
+      const adminPath = await worktreeAdminPath(worktreePath)
       await git(['worktree', 'lock', '--reason', 'on external drive', worktreePath], repoPath)
       await unlink(join(worktreePath, '.git'))
 
@@ -663,9 +656,7 @@ describe('worktree removal against the real Git binary', () => {
       await git(['add', '-A'], otherRepoPath)
       await git(['commit', '-qm', 'other'], otherRepoPath)
 
-      const adminPath = (await readFile(join(worktreePath, '.git'), 'utf8'))
-        .trim()
-        .replace(/^gitdir: /, '')
+      const adminPath = await worktreeAdminPath(worktreePath)
       await removeTree(worktreePath)
       await git(['worktree', 'add', '-q', worktreePath, '-b', 'other-branch'], otherRepoPath)
 
@@ -679,9 +670,7 @@ describe('worktree removal against the real Git binary', () => {
   it.skipIf(process.platform === 'win32')(
     'preserves a dead worktree admin submodule store on non-force delete and removes it with force',
     async () => {
-      const adminPath = (await readFile(join(worktreePath, '.git'), 'utf8'))
-        .trim()
-        .replace(/^gitdir: /, '')
+      const adminPath = await worktreeAdminPath(worktreePath)
       await mkdir(join(adminPath, 'modules', 'vendor'), { recursive: true })
       await writeFile(join(adminPath, 'modules', 'vendor', 'HEAD'), 'ref: refs/heads/main\n')
       await unlink(join(worktreePath, '.git'))
@@ -738,18 +727,28 @@ describe('worktree removal against the real Git binary', () => {
       const relativeWorktree = join(workspaceRoot, 'repo', 'relative-feature')
       await git(['config', 'worktree.useRelativePaths', 'true'], repoPath)
       await git(['worktree', 'add', '-q', relativeWorktree, '-b', 'relative-feature'], repoPath)
-      const adminPath = (await readFile(join(relativeWorktree, '.git'), 'utf8'))
-        .trim()
-        .replace(/^gitdir: /, '')
-      const resolvedAdmin = join(relativeWorktree, adminPath)
-      const rawBacklink = (await readFile(join(resolvedAdmin, 'gitdir'), 'utf8')).trim()
+      const resolvedAdmin = await worktreeAdminPath(relativeWorktree)
+      const backlink = join(resolvedAdmin, 'gitdir')
+      // Git before 2.48 ignores useRelativePaths and lists relative backlinks verbatim.
+      const knownRemovedWorktree = isAbsolute((await readFile(backlink, 'utf8')).trim())
+        ? (await listWorktreesStrict(repoPath)).find((row) =>
+            areWorktreePathsEqual(row.path, relativeWorktree)
+          )
+        : undefined
+      if (knownRemovedWorktree) {
+        await writeFile(backlink, `${relative(resolvedAdmin, join(relativeWorktree, '.git'))}\n`)
+      }
+      const rawBacklink = (await readFile(backlink, 'utf8')).trim()
       expect(rawBacklink.startsWith('..')).toBe(true)
 
       await unlink(join(relativeWorktree, '.git'))
       await writeFile(join(relativeWorktree, 'keep.txt'), 'relative keep\n')
 
       await expect(
-        removeWorktree(repoPath, relativeWorktree, false, { forbidAnyMarker: true })
+        removeWorktree(repoPath, relativeWorktree, false, {
+          forbidAnyMarker: true,
+          knownRemovedWorktree
+        })
       ).resolves.toEqual({
         branchDeleted: true,
         branchDeleteOutcome: 'deleted'
@@ -763,9 +762,7 @@ describe('worktree removal against the real Git binary', () => {
   it.skipIf(process.platform === 'win32')(
     'preserves an admin submodule store on non-force removeMissingWorktreeRegistration and removes it with force',
     async () => {
-      const adminPath = (await readFile(join(worktreePath, '.git'), 'utf8'))
-        .trim()
-        .replace(/^gitdir: /, '')
+      const adminPath = await worktreeAdminPath(worktreePath)
       await mkdir(join(adminPath, 'modules', 'vendor'), { recursive: true })
       await writeFile(join(adminPath, 'modules', 'vendor', 'HEAD'), 'ref: refs/heads/main\n')
       await removeTree(worktreePath)

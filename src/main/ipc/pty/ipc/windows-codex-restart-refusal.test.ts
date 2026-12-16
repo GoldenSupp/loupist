@@ -2,6 +2,8 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
+import { installFakeAppEnvironment } from '../../../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
+import { initDataPath } from '../../../persistence/loading-store/user-data-path'
 import { runPtyIpcSpawn } from './spawn-run'
 import { makeRuntimePtySpawnTestDeps } from '../runtime/spawn-preflight-test-deps-fixture'
 import type { PtySpawnIpcDeps } from './spawn-types'
@@ -16,11 +18,16 @@ import {
 import * as writerLocks from '../../../codex/history/shared-store/codex-thread-writer-locks'
 import { resolveCodexPaneLaunchAccount } from '../../../codex/configuration/homes/codex-pane-launch-account'
 
+function useTestProfile(dataDir: string): void {
+  installFakeAppEnvironment({ getPath: () => dataDir })
+  initDataPath()
+}
+
 it.each(['original writer is unproven', 'destination lock folder is a file'])(
   'keeps a verified conversation running when the %s',
   async (failure) => {
     const dataDir = await mkdtemp(join(tmpdir(), 'orca-codex-unproven-writer-'))
-    vi.stubEnv('ORCA_USER_DATA_PATH', dataDir)
+    useTestProfile(dataDir)
     const probe = vi.spyOn(writerLocks, 'startCodexThreadLockProbe')
     try {
       const home = join(dataDir, 'codex')
@@ -61,7 +68,6 @@ it.each(['original writer is unproven', 'destination lock folder is a file'])(
       ).rejects.toThrow(CODEX_WINDOWS_RESTART_UNAVAILABLE)
     } finally {
       probe.mockRestore()
-      vi.unstubAllEnvs()
       await rm(dataDir, { recursive: true, force: true })
     }
   }
@@ -69,7 +75,7 @@ it.each(['original writer is unproven', 'destination lock folder is a file'])(
 
 it('restarts the old session in its original home when the post-stop lock wait fails', async () => {
   const dataDir = await mkdtemp(join(tmpdir(), 'orca-codex-post-stop-wait-'))
-  vi.stubEnv('ORCA_USER_DATA_PATH', dataDir)
+  useTestProfile(dataDir)
   const probe = vi
     .spyOn(writerLocks, 'startCodexThreadLockProbe')
     .mockResolvedValueOnce({ answer: 'held' })
@@ -203,7 +209,6 @@ it('restarts the old session in its original home when the post-stop lock wait f
     })
   } finally {
     probe.mockRestore()
-    vi.unstubAllEnvs()
     await rm(dataDir, { recursive: true, force: true })
   }
 })
@@ -211,7 +216,7 @@ it('restarts the old session in its original home when the post-stop lock wait f
 it('keeps the old native Windows Codex PTY when its resume cannot be verified', async () => {
   const dataDir = await mkdtemp(join(tmpdir(), 'orca-codex-restart-'))
   const realPlatform = process.platform
-  vi.stubEnv('ORCA_USER_DATA_PATH', dataDir)
+  useTestProfile(dataDir)
   const inventory = new DaemonPtyInventoryObservation(new Set(), new Map())
   const listing = inventory.begin()
   inventory.commit(
@@ -406,7 +411,6 @@ it('keeps the old native Windows Codex PTY when its resume cannot be verified', 
   } finally {
     Object.defineProperty(process, 'platform', { configurable: true, value: realPlatform })
     runtimeProof.mockRestore()
-    vi.unstubAllEnvs()
     await rm(dataDir, { recursive: true, force: true })
   }
 })

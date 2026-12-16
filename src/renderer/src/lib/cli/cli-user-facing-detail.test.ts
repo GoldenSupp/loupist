@@ -14,12 +14,14 @@ describe('formatCliUserFacingDetail', () => {
       formatCliUserFacingDetail(
         'CLI registration is managed on the Orca server, not in the web browser.'
       )
-    ).toBe('CLI 註冊由 Orca 伺服器管理，而非在網頁瀏覽器中進行。')
-    expect(
-      formatCliUserFacingDetail(
-        '/usr/local/bin/orca does not point to the current Orca AppImage payload.'
+    ).toContain('Loupist')
+    const path = '/opt/Orca Tools/bin/orca'
+    for (const product of ['Loupist', 'Orca']) {
+      const text = formatCliUserFacingDetail(
+        `${path} does not point to the current ${product} AppImage payload.`
       )
-    ).toBe('/usr/local/bin/orca 未指向目前的 Orca AppImage 內容。')
+      expect(text).toBe(`${path} 未指向目前的 Loupist AppImage 內容。`)
+    }
     expect(
       formatCliUserFacingDetail(
         'Ubuntu is no longer an installed WSL distro, so nothing is registered in it.'

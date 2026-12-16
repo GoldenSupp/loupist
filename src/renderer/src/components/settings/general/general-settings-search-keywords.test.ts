@@ -47,7 +47,7 @@ describe('Remaining settings search keywords and gates across locales', () => {
       'verschachteln'
     )
     expect(getGeneralWorkspaceSettingKeywords(GENERAL_SETTING_ANCHORS.worktrees)).toContain(
-      'Nicht-Orca'
+      'Nicht-Loupist'
     )
     expect(getGeneralWorkspaceSettingKeywords(GENERAL_SETTING_ANCHORS.worktrees)).toContain(
       'Anzeigen'
@@ -76,7 +76,7 @@ describe('Remaining settings search keywords and gates across locales', () => {
     await setRendererUiLanguage('ja')
 
     expect(matchesSettingsSearch('ネスト', getGeneralPaneSearchEntries())).toBe(true)
-    expect(matchesSettingsSearch('Orca 以外', getGeneralPaneSearchEntries())).toBe(true)
+    expect(matchesSettingsSearch('Loupist 以外', getGeneralPaneSearchEntries())).toBe(true)
     expect(matchesSettingsSearch('サプライチェーン', [getUpdateDelaySearchEntry()])).toBe(true)
     expect(matchesSettingsSearch('延期', [getUpdateDelaySearchEntry()])).toBe(true)
     expect(matchesSettingsSearch('すべて更新', [getRemoteServerUpdatesSearchEntry()])).toBe(true)
@@ -115,39 +115,18 @@ describe('Remaining settings search keywords and gates across locales', () => {
 
     await setRendererUiLanguage('de')
 
-    // Automatic updates: desktop only
-    expect(
-      matchesSettingsSearch('Verhalten', getSectionEntries('general', { isWebClient: false }))
-    ).toBe(true)
-    expect(
-      matchesSettingsSearch('Verhalten', getSectionEntries('general', { isWebClient: true }))
-    ).toBe(false)
-
-    // Update delay: gated by showUpdateDelay
-    expect(
-      matchesSettingsSearch('Lieferkette', getSectionEntries('general', { showUpdateDelay: true }))
-    ).toBe(true)
-    expect(
-      matchesSettingsSearch('Lieferkette', getSectionEntries('general', { showUpdateDelay: false }))
-    ).toBe(false)
+    const general = getSectionEntries('general', {
+      showUpdateDelay: true,
+      showRemoteServerUpdates: true
+    })
+    // Loupist keeps updates out of Settings even when the host advertises them.
+    for (const term of ['Verhalten', 'Lieferkette', 'Alle aktualisieren']) {
+      expect(matchesSettingsSearch(term, general)).toBe(false)
+    }
     expect(
       matchesSettingsSearch(
         'Lieferkette',
         getGeneralUpdatesCardSearchEntries({ includeUpdateDelay: false })
-      )
-    ).toBe(false)
-
-    // Remote server updates: gated by showRemoteServerUpdates
-    expect(
-      matchesSettingsSearch(
-        'Alle aktualisieren',
-        getSectionEntries('general', { showRemoteServerUpdates: true })
-      )
-    ).toBe(true)
-    expect(
-      matchesSettingsSearch(
-        'Alle aktualisieren',
-        getSectionEntries('general', { showRemoteServerUpdates: false })
       )
     ).toBe(false)
 

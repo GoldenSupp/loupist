@@ -65,8 +65,8 @@ function signedOutError(host: { server: OrcaSignInServer; botName: string }): Co
   return new ConnectorActError(
     'connector_not_connected',
     steps
-      ? `${hostNotSignedIn(host.server)}, so it can't reach Loupist Cloud. ${steps} Then try again.`
-      : `${hostNotSignedIn(host.server)}: sign in to Loupist Cloud on this computer, then try again.`
+      ? `${hostNotSignedIn(host.server)}. ${steps} Then try again.`
+      : `${hostNotSignedIn(host.server)}. Sign in on this computer and try again.`
   )
 }
 

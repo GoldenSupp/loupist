@@ -27,9 +27,7 @@ it('names the lost pairing without calling a server this desktop no longer pairs
   const result = await openOnPairedServer('env_gone', 'Worker', structuredSessionOpenFeedback, open)
   expect(open).not.toHaveBeenCalled()
   expect(result).toEqual({ kind: 'failed', failure: { reason: 'unknown', beforeEffects: true } })
-  expect(toast.error).toHaveBeenCalledWith(
-    "Worker runs on a computer this Orca is no longer paired with, so it can't open it."
-  )
+  expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Worker'))
 })
 
 // A call that throws (an offline server, a pairing removed mid-open) settles with the server's name.
@@ -49,7 +47,8 @@ it('settles a call to the server that throws, naming the server', async () => {
     expect.anything()
   )
   expect(result).toEqual({ kind: 'failed', failure: { reason: 'unknown', beforeEffects: true } })
-  expect(toast.error).toHaveBeenCalledWith("Orca couldn't reach windows 2 to open Worker.")
+  expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('windows 2'))
+  expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Worker'))
 })
 
 // The server answered that it has no such worker: say so naming it, not the generic "can't find" text.

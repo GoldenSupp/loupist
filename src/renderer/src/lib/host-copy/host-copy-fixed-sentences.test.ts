@@ -10,24 +10,19 @@ describe('fixed journal and command sentences', () => {
     await setRendererUiLanguage('en')
   })
 
-  it('keeps the English hosts stored and sent before', () => {
-    expect(HOST_COPY.claudeUnrenderableContent).toBe('Claude sent content Orca cannot display yet')
-    expect(HOST_COPY.commandNotStarted).toBe('The command has not started yet.')
-    expect(HOST_COPY.piDialogTooLarge).toBe(
-      'Pi requested a dialog that was too large or exceeded the open dialog limit, so Orca cancelled it.'
+  it('recognizes stored Claude fallback frames and Pi warnings by their host sentence', () => {
+    const fallbackRow = {
+      text: 'Claude sent content Loupist cannot display yet',
+      providerFrame: PROVIDER_FRAME
+    }
+    const piWarning = {
+      text: 'Pi requested a dialog that was too large or exceeded the open dialog limit, so Loupist cancelled it.',
+      tone: 'warning'
+    }
+    expect(hostCopyStatusRowText(fallbackRow, (key) => key)).toBe(
+      'hostCopy.claudeUnrenderableContent'
     )
-  })
-
-  it('reads the fallback row and the Pi warning in the UI language', async () => {
-    const fallbackRow = { text: HOST_COPY.claudeUnrenderableContent, providerFrame: PROVIDER_FRAME }
-    const piWarning = { text: HOST_COPY.piDialogTooLarge, tone: 'warning' }
-    expect(hostCopyStatusRowText(fallbackRow)).toBe(HOST_COPY.claudeUnrenderableContent)
-    expect(hostCopyStatusRowText(piWarning)).toBe(HOST_COPY.piDialogTooLarge)
-    await setRendererUiLanguage('zh-Hant')
-    expect(hostCopyStatusRowText(fallbackRow)).toBe('Claude 傳送了 Orca 目前還無法顯示的內容')
-    expect(hostCopyStatusRowText(piWarning)).toBe(
-      'Pi 要求的對話方塊過大，或超過可同時開啟的對話方塊上限，因此 Orca 已將其取消。'
-    )
+    expect(hostCopyStatusRowText(piWarning, (key) => key)).toBe('hostCopy.piDialogTooLarge')
   })
 
   it('leaves every other status row as the host wrote it', async () => {

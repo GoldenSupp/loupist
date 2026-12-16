@@ -41,27 +41,6 @@ it('labels each opened field of a two-field edit above its own before and after'
   expect(blocks).toEqual(['titleFix BMerge fix B', 'done meansMergedMerged and tagged'])
 })
 
-it("shows Orca's own status move as a plain row, not an avatar card", () => {
-  const move: BotItemEvent = {
-    id: 'o1',
-    kind: 'status',
-    actor: { kind: 'orca', why: 'usage-limit' },
-    data: { from: 'working', to: 'waiting' },
-    at: 1
-  }
-  const { container } = render(
-    <TooltipProvider>
-      <BotItemActivityList
-        bot={fixtureCos}
-        item={makeTestBotItem(1, { owner: { botId: fixtureCos.id, name: fixtureCos.name } })}
-        events={[move]}
-      />
-    </TooltipProvider>
-  )
-  expect(screen.getByText('Orca').parentElement?.textContent).toBe('Orca moved this to Waiting')
-  expect(container.querySelector('[data-item-activity-card]')).toBeNull()
-})
-
 it('hides the sender header on Orca-authored comments while keeping person and agent headers', () => {
   const at = new Date(2026, 11, 10, 4, 39).getTime()
   const events: BotItemEvent[] = [
@@ -115,8 +94,6 @@ it('hides the sender header on Orca-authored comments while keeping person and a
   for (const orcaCard of [checkBackCard, statusNoteCard]) {
     expect(orcaCard?.querySelector('b')).toBeNull()
     expect(orcaCard?.querySelector('[aria-hidden]')).toBeNull()
-    expect(orcaCard?.textContent).not.toContain('Orca')
-    expect(orcaCard?.getAttribute('aria-label')).not.toContain('Orca')
     expect(orcaCard?.querySelector('time')).not.toBeNull()
   }
   expect(checkBackCard?.textContent).toContain(

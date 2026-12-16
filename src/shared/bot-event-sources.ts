@@ -39,7 +39,7 @@ export type BotConnectors = Pick<Bot, 'name'> &
 
 type EventRule = Pick<AutomationEventTrigger, 'source' | 'event'>
 
-const WEBHOOKS_OFF = "Orca Cloud doesn't support webhooks yet"
+const WEBHOOKS_OFF = "This host doesn't support webhooks"
 
 /** The sources whose events can start this bot's automations. */
 export function botEventSources(bot: BotConnectors): AutomationEventSource[] {
@@ -103,8 +103,8 @@ function signedOutRefusal(bot: BotConnectors, rules: readonly EventRule[]): stri
   const offer = rules[0].source === 'webhook' ? 'webhook' : rules[0].source
   return withServerSignInSteps(
     [
-      `${hostNotSignedIn(bot.signInServer)}, and ${cloudEventNames(rules)} reach ${bot.name} through Orca Cloud, so nothing was saved.`,
-      `Run \`orca bot connectors --offer ${offer}\` to show your owner a Sign in line in this chat, then save it again once they say they're signed in.`,
+      `${hostNotSignedIn(bot.signInServer)}. It can't deliver ${cloudEventNames(rules)} to ${bot.name}, so nothing was saved.`,
+      `Run \`loupist bot connectors --offer ${offer}\` to show your owner a Sign in line in this chat, then save it again once they say they're signed in.`,
       unknownHostSignInHint(bot.signInServer)
     ]
       .filter(Boolean)
@@ -119,7 +119,7 @@ function signedOutRefusal(bot: BotConnectors, rules: readonly EventRule[]): stri
 export function signedOutTriggerOptionsNote(bot: BotConnectors): string {
   return withServerSignInSteps(
     [
-      `${hostNotSignedIn(bot.signInServer)}, and Slack, GitHub, Linear and webhook events reach ${bot.name} through Orca Cloud: before saving one, run \`orca bot connectors --offer <source>\` so your owner sees a Sign in line in this chat, and save it once they say they're signed in.`,
+      `${hostNotSignedIn(bot.signInServer)}. It can't deliver Slack, GitHub, Linear or webhook events to ${bot.name}. Before saving one, run \`loupist bot connectors --offer <source>\` so your owner sees a Sign in line in this chat, and save it once they say they're signed in.`,
       // An older host doesn't say whether it is a headless server: keep its terminal sign-in in view.
       unknownHostSignInHint(bot.signInServer)
     ]
@@ -167,7 +167,7 @@ export function botEventTriggerRefusal(
       'or'
     )} connector, so ${events.join(', ')} would never start it.`,
     heard.length > 0
-      ? `It can start on ${connectorNames(heard, 'and')} events, on a schedule, or once at a time (\`--once --by\`); \`orca automations trigger-options --bot ${quotePosixDoubleQuotedUnlessPlain(bot.name)}\` lists them.`
+      ? `It can start on ${connectorNames(heard, 'and')} events, on a schedule, or once at a time (\`--once --by\`); \`loupist automations trigger-options --bot ${quotePosixDoubleQuotedUnlessPlain(bot.name)}\` lists them.`
       : 'It has no connectors, so it can start only on a schedule or once at a time (`--once --by`).',
     "Its owner can add a connector in the bot's settings."
   ].join(' ')
@@ -177,7 +177,7 @@ export function botEventTriggerRefusal(
 export function wontFireNote(bot: BotConnectors, triggers: readonly EventRule[]): string | null {
   const cloud = bot.cloudSignedOut ? cloudEventRules(triggers) : []
   if (cloud.length > 0) {
-    return `won't fire until ${bot.signInServer ?? 'this computer'} signs in to Orca Cloud (${cloud.map(({ source, event }) => `${source}.${event}`).join(', ')})`
+    return `won't fire until ${bot.signInServer ?? 'this computer'} signs in to its event relay (${cloud.map(({ source, event }) => `${source}.${event}`).join(', ')})`
   }
   // Only a host that says its cloud stopped taking webhooks; an older one doesn't say.
   const unheard = unheardEventTriggers({ ...bot, webhooks: bot.webhooks ?? true }, triggers)

@@ -12,7 +12,7 @@ const KNOWN_CLI_DETAILS: {
     fallback: 'Development mode uses a generated launcher for validation only.'
   },
   {
-    test: 'The bundled CLI launcher is missing from this Orca build.',
+    test: /The bundled CLI launcher is missing from this (?:Loupist|Orca) build\./,
     key: 'auto.lib.cli.detail.launcherMissing',
     fallback: 'The bundled CLI launcher is missing from this Orca build.'
   },
@@ -88,7 +88,7 @@ const KNOWN_CLI_DETAILS: {
     key: 'auto.lib.cli.detail.readlinkPermissionDenied',
     fallback:
       'Orca does not have permission to inspect {{path}}. Check the path and its parent directory permissions, then try again.',
-    vars: (match) => ({ path: match?.[1] ?? 'orca' })
+    vars: (match) => ({ path: match?.[1] ?? 'loupist' })
   },
   {
     test: /Registered at (.+)\.?$/,
@@ -133,13 +133,13 @@ const KNOWN_CLI_DETAILS: {
     test: /^(.+) cannot be read\. Register again to repair it\.?$/i,
     key: 'auto.lib.cli.detail.unreadableSymlink',
     fallback: '{{path}} cannot be read. Register again to repair it.',
-    vars: (match) => ({ path: match?.[1] ?? 'orca' })
+    vars: (match) => ({ path: match?.[1] ?? 'loupist' })
   },
   {
-    test: /^(.+) does not point to the current Orca AppImage payload\.?$/,
+    test: /^(.+) does not point to the current (?:Loupist|Orca) AppImage payload\.?$/,
     key: 'auto.lib.cli.detail.appImagePayloadStale',
     fallback: '{{commandPath}} does not point to the current Orca AppImage payload.',
-    vars: (match) => ({ commandPath: match?.[1] ?? 'orca' })
+    vars: (match) => ({ commandPath: match?.[1] ?? 'loupist' })
   },
   {
     test: /^(.+) is no longer an installed WSL distro, so nothing is registered in it\.?$/,
@@ -170,7 +170,7 @@ function stripElectronInvokePrefix(raw: string): string {
 /** Path may be blank when status is still resolving — keep a usable command token. */
 function registerPathToken(raw: string | undefined): string {
   const trimmed = raw?.trim() ?? ''
-  return trimmed.length > 0 ? trimmed : 'orca'
+  return trimmed.length > 0 ? trimmed : 'loupist'
 }
 
 /** Map stable English "Register … to use Orca from …" status details. */
