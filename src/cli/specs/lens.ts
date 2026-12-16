@@ -97,6 +97,7 @@ const definitions: Record<string, WikiCommand> = {
 export const wikiCommands: CommandSpec[] = Object.entries(definitions).map(([path, spec]) => {
   const positionalArgs = spec.positional ? [spec.positional] : []
   const values = spec.values ?? []
+  const booleanFlags = spec.stdin ? ['stdin'] : []
   const valueFlags = [
     'workspace',
     ...positionalArgs,
@@ -108,7 +109,8 @@ export const wikiCommands: CommandSpec[] = Object.entries(definitions).map(([pat
     summary: spec.summary,
     positionalArgs,
     valueFlags,
-    allowedFlags: [...CLI_GLOBAL_FLAGS, ...valueFlags, ...(spec.stdin ? ['stdin'] : [])],
+    booleanFlags,
+    allowedFlags: [...CLI_GLOBAL_FLAGS, ...valueFlags, ...booleanFlags],
     destructive: !!spec.write,
     usage: [
       'loupist',

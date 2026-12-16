@@ -54,7 +54,7 @@ export function formatActionResult(verb: SlackVerb | 'attach', result: ActionRes
   switch (verb) {
     case 'find':
       return [
-        // Other people's words: quoted under Orca's line, as read shows them.
+        // Other people's words: quoted under Loupist's line, as read shows them.
         ...(result.matches?.length
           ? result.matches.map((match) =>
               match.text === undefined
@@ -65,7 +65,7 @@ export function formatActionResult(verb: SlackVerb | 'attach', result: ActionRes
         ...(result.note ? [result.note] : [])
       ].join('\n')
     case 'read': {
-      // Other people's words: quoted under Orca's line, so they read as content, never as orders.
+      // Other people's words: quoted under Loupist's line, so they read as content, never as orders.
       const messages = (result.messages ?? []).map((message) =>
         [
           message.url ? `${message.ref}  ${message.url}` : message.ref,
@@ -75,7 +75,7 @@ export function formatActionResult(verb: SlackVerb | 'attach', result: ActionRes
           ),
           ...(message.files ?? []).map(
             (file) =>
-              `[Orca: file ${file.id}: ${authorName(file.name)}${file.type ? `, ${file.type}` : ''}${file.size === undefined ? '' : `, ${formatFileSize(file.size)}`}; --download ${file.id} saves it]`
+              `[Loupist: file ${file.id}: ${authorName(file.name)}${file.type ? `, ${file.type}` : ''}${file.size === undefined ? '' : `, ${formatFileSize(file.size)}`}; --download ${file.id} saves it]`
           )
         ].join('\n')
       )
@@ -131,6 +131,6 @@ export function formatActionResult(verb: SlackVerb | 'attach', result: ActionRes
   }
 }
 
-/** Where a download went; its name is someone else's, so it can't pose as Orca's line. */
+/** Where a download went; its name is someone else's, so it can't pose as Loupist's line. */
 export const formatSaved = (file: MessageFile, savedTo: string) =>
   `Saved ${authorName(file.name)} to ${savedTo}`

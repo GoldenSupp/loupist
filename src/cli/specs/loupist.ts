@@ -82,6 +82,10 @@ function command(
     ...values,
     ...(position ? [position] : [])
   ]
+  const booleanFlags = [
+    ...(input ? ['stdin'] : []),
+    ...(path === 'portfolio list' ? ['pending'] : [])
+  ]
   const verb = path.split(' ').at(-1)!
   return {
     path: path.split(' '),
@@ -117,12 +121,8 @@ function command(
       : ['See loupist skills get loupist-research for World, Lens and structured imports.'],
     positionalArgs: position ? [position] : [],
     valueFlags: flags,
-    allowedFlags: [
-      ...CLI_GLOBAL_FLAGS,
-      ...flags,
-      ...(input ? ['stdin'] : []),
-      ...(path === 'portfolio list' ? ['pending'] : [])
-    ],
+    booleanFlags,
+    allowedFlags: [...CLI_GLOBAL_FLAGS, ...flags, ...booleanFlags],
     destructive: [
       'apply',
       'discard',

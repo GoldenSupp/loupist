@@ -55,7 +55,7 @@ export function formatDriveList(
   serverFlag?: string
 ): string {
   const incomplete = view.incompleteSearch
-    ? ['[Orca: Google did not search every drive; some files may be missing.]']
+    ? ['[Loupist: Google did not search every drive; some files may be missing.]']
     : []
   if (view.files.length === 0) {
     return [
@@ -79,7 +79,7 @@ export function formatDriveList(
 }
 
 const partLine = (part: { from: number; to: number; of: number } | undefined) =>
-  part ? [`[Orca: characters ${part.from}–${part.to} of ${part.of}]`] : []
+  part ? [`[Loupist: characters ${part.from}–${part.to} of ${part.of}]`] : []
 
 export function formatDriveRead(view: DriveReadView, serverFlag?: string): string {
   const about = [
@@ -133,12 +133,12 @@ export function formatDocsRead(view: DocsReadView, serverFlag?: string): string 
     view.part && view.part.from > 0
       ? []
       : view.openComments === 0 && !view.moreComments
-        ? ['[Orca: no open comments]']
+        ? ['[Loupist: no open comments]']
         : [
-            `[Orca: ${view.openComments}${atLeast} open comment${view.openComments === 1 && !atLeast ? '' : 's'}]`,
+            `[Loupist: ${view.openComments}${atLeast} open comment${view.openComments === 1 && !atLeast ? '' : 's'}]`,
             ...view.comments.map(commentBlock),
             ...(hidden > 0
-              ? [`[Orca: ${hidden}${atLeast} more not shown; they are in the doc]`]
+              ? [`[Loupist: ${hidden}${atLeast} more not shown; they are in the doc]`]
               : [])
           ]
   return [
@@ -150,8 +150,8 @@ export function formatDocsRead(view: DocsReadView, serverFlag?: string): string 
           [`Title: ${view.title}`, '', view.text || '(empty)'].join('\n')
         ),
         view.suggestions
-          ? `[Orca: ${view.suggestions} pending suggestion${view.suggestions === 1 ? '' : 's'}, shown as [+added+] and [-removed-]]`
-          : '[Orca: no pending suggestions]',
+          ? `[Loupist: ${view.suggestions} pending suggestion${view.suggestions === 1 ? '' : 's'}, shown as [+added+] and [-removed-]]`
+          : '[Loupist: no pending suggestions]',
         ...commentLines
       ].join('\n'),
       'Read on with --offset.'

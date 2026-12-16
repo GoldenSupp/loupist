@@ -216,8 +216,8 @@ describe.skipIf(process.platform === 'win32')('supervised standalone boot select
     const v1 = (active: string): string =>
       `{"schemaVersion":1,${active}"previous":"${PREVIOUS}","activatedAt":null,"snapshot":null}`
     const damage = ['', '  \n', v1(''), v1('"active":7,'), v1('"active":"",'), v1('"active":" ",')]
+    const profile = await createProfile()
     for (const damaged of damage) {
-      const profile = await createProfile()
       await writeFile(profile.recordPath, damaged)
       const boot = await profile.select()
       expect(boot, JSON.stringify(damaged)).toMatchObject({
@@ -249,7 +249,7 @@ describe.skipIf(process.platform === 'win32')('supervised standalone boot select
   it('does not roll back while another process owns the profile', async () => {
     const profile = await createProfile()
     await rm(join(profile.activeDir, 'orcad-server.js'))
-    await writeFile(join(profile.userDataPath, 'orcad.lock'), JSON.stringify({ pid: process.pid }))
+    await writeFile(profile.instanceLockPath, JSON.stringify({ pid: process.pid }))
     const recordBefore = await readFile(profile.recordPath, 'utf8')
     expect(await profile.select()).toMatchObject({
       kind: 'blocked',

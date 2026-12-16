@@ -166,7 +166,7 @@ export function formatGmailRead(view: GmailReadView, ref: string, serverFlag?: s
     ]
     const part = message.part
       ? [
-          `[Orca: characters ${message.part.from}–${message.part.to} of ${message.part.of} in this message]`
+          `[Loupist: characters ${message.part.from}–${message.part.to} of ${message.part.of} in this message]`
         ]
       : []
     return [
@@ -174,7 +174,7 @@ export function formatGmailRead(view: GmailReadView, ref: string, serverFlag?: s
       ...part,
       ...message.attachments.map(
         (file) =>
-          `[Orca: attachment ${file.ref}: ${inlineUntrusted(file.name, 120)}${file.type ? `, ${file.type}` : ''}${file.size === undefined ? '' : `, ${formatFileSize(file.size)}`}; --download ${file.ref} saves it]`
+          `[Loupist: attachment ${file.ref}: ${inlineUntrusted(file.name, 120)}${file.type ? `, ${file.type}` : ''}${file.size === undefined ? '' : `, ${formatFileSize(file.size)}`}; --download ${file.ref} saves it]`
       )
     ].join('\n')
   })
@@ -263,7 +263,7 @@ export function formatCalendars(view: CalendarsView): string {
 export function formatContacts(view: ContactsFindView): string {
   const skipped = view.skipped.map(
     (entry) =>
-      `[Orca: ${SOURCE_NAMES[entry.source]} not searched: ${inlineUntrusted(entry.reason)}]`
+      `[Loupist: ${SOURCE_NAMES[entry.source]} not searched: ${inlineUntrusted(entry.reason)}]`
   )
   if (view.people.length === 0) {
     return [`Nobody named ${JSON.stringify(view.query)} for ${view.account}.`, ...skipped].join(

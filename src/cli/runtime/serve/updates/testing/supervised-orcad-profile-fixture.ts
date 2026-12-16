@@ -14,6 +14,7 @@ import {
 import type { OrcadHostTransport } from '../../../../../main/managed-server/install/orcad-host-transport'
 import { createLocalOrcadHostTransport } from '../../../../../main/managed-server/install/orcad-local-host-transport'
 import { orcadRemoteBaseDir } from '../../../../../main/managed-server/install/orcad-remote-windows-node'
+import { ORCAD_LOCK_FILE_NAME } from '../../../../../main/orcad/instance-lock/orcad-instance-lock'
 import { getRemoteHostPlatform } from '../../../../../main/ssh/remote-host/ssh-remote-platform'
 import { ORCAD_TARBALL_CORE_ARTIFACTS } from '../../../../../shared/remote-runtime/serve-supervisor/orcad-supervised-update-handoff'
 import { selectSupervisedOrcadBoot } from '../serve-orcad-slot-selection'
@@ -165,6 +166,7 @@ export async function createProfile(
     previousDir,
     snapshotDir,
     recordPath,
+    instanceLockPath: join(userDataPath, ORCAD_LOCK_FILE_NAME),
     writeRecord,
     select: (transport: OrcadHostTransport = conn, log?: (line: string) => void) =>
       selectSupervisedOrcadBoot({ appRoot, userDataPath, conn: transport, host: HOST, log }),
@@ -211,7 +213,7 @@ export async function createCandidateProfile() {
     notice: join(remote, 'orcad-update-notice.json'),
     journal: join(remote, '.orcad-activation-transaction', 'transaction.json'),
     fence: join(remote, '.orcad-activation-transaction'),
-    lock: join(profile.userDataPath, 'orcad.lock')
+    lock: profile.instanceLockPath
   }
   const record = async () => JSON.parse(await readFile(profile.recordPath, 'utf8'))
   const notice = async () => JSON.parse(await readFile(paths.notice, 'utf8'))
@@ -229,7 +231,7 @@ export const FAKE_CANDIDATE_MESSAGE = 'fake-candidate'
 export const FAKE_SERVER = `
 const fs = require('node:fs'); const { join } = require('node:path');
 const txn = process.env.ORCA_SERVE_CANDIDATE_TXN, root = process.env.ORCA_USER_DATA;
-const mode = process.env.FAKE_CANDIDATE, lock = join(root, 'orcad.lock');
+const mode = process.env.FAKE_CANDIDATE, lock = join(root, ${JSON.stringify(ORCAD_LOCK_FILE_NAME)});
 const send = (body) => process.send({ type: 'orca:serve-supervisor', txn, ...body });
 let committed = false;
 const leave = () => { if (committed) { try { fs.rmSync(lock) } catch {} } process.exit(0) };

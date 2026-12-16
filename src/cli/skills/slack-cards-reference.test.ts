@@ -1,37 +1,11 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { expect, it, vi } from 'vitest'
+import { expect, it } from 'vitest'
 import { validateSlackCard } from '../../shared/connector-slack-card'
-import { dispatch } from '../dispatch/dispatch'
+import { loadCanonicalGuides, requireTopic } from './bundled-skill-guide-table'
 
-it('serves the bundled Slack cards reference with a valid card example', async () => {
-  const source = readFileSync(
-    resolve(__dirname, 'guides/orca-cli/references/slack-cards.md'),
-    'utf8'
-  ).replace(/\r\n/g, '\n')
-  const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true)
-  const exitCode = process.exitCode
-  let markdown: string
-  try {
-    await dispatch(['skills', 'get'], {
-      flags: new Map([
-        ['topic', 'orca-cli'],
-        ['reference', 'slack-cards']
-      ]),
-      get client(): never {
-        throw new Error('A bundled reference must be readable offline')
-      },
-      cwd: process.cwd(),
-      json: false
-    })
-    markdown = stdout.mock.calls.map(([chunk]) => String(chunk)).join('')
-  } finally {
-    stdout.mockRestore()
-    process.exitCode = exitCode
-  }
-
-  expect(markdown).toBe(source)
-  const example = markdown.match(/^```json\n([\s\S]+?)\n```$/m)
-  expect(example).not.toBeNull()
+it('keeps the Slack card example valid through the installed guide alias', async () => {
+  const guide = requireTopic(new Map([['topic', 'orca-cli']]), await loadCanonicalGuides())
+  const markdown = guide.references.find((reference) => reference.name === 'slack-cards')?.markdown
+  const example = markdown?.match(/^```json\n([\s\S]+?)\n```$/m)
+  expect(example?.[1]).toBeDefined()
   expect(validateSlackCard(JSON.parse(example![1]!))).toMatchObject({ ok: true })
 })

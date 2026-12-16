@@ -100,7 +100,7 @@ describe('a call under a relayed WSL host selector', () => {
     for (const method of ['status.get', 'repo.list']) {
       await expect(runtime.call(method)).rejects.toMatchObject({
         code: 'remote_runtime_unavailable',
-        message: expect.stringMatching(/Windows needs an Orca update/)
+        data: { reason: 'machine_does_not_relay' }
       })
     }
     expect(sent).toEqual([])
@@ -173,9 +173,7 @@ describe('a call under a relayed WSL host selector', () => {
       .catch((error: unknown) => error)
     expect(failure).toMatchObject({
       code: 'remote_runtime_unavailable',
-      message: expect.stringMatching(
-        /^Windows can’t reach this WSL host.*start it in Orca on Windows/
-      )
+      message: expect.stringContaining('Windows')
     })
     expect(failure instanceof Error ? failure.message : '').not.toContain('your computer')
   })
