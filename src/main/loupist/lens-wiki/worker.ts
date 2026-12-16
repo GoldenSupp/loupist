@@ -250,7 +250,9 @@ function runRequest(
     case 'import':
       requireThat(request.bundle, 'invalid')
       return importLens(lib, request.bundle, desktop)
-    default:
+    case 'world.export':
+    case 'world.import':
+    case 'world.imports':
       throw new Error('invalid_lens_request')
   }
 }

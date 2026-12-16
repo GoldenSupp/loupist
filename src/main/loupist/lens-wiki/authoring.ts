@@ -24,7 +24,8 @@ function stage(
   citations: CitationSnapshot[],
   summary: string
 ) {
-  const id = digest(JSON.stringify({ draft, baseRevision, headRevision, citations }))
+  const evidence = citations.map((c) => ({ ...c, capturedAt: undefined }))
+  const id = digest(JSON.stringify({ draft, baseRevision, headRevision, evidence, summary }))
   if (!library.suggestions.some((s) => s.id === id)) {
     library.suggestions.push(
       lensSuggestion.parse({

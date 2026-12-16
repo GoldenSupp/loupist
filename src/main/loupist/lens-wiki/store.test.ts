@@ -34,10 +34,28 @@ it('retains human edits across stale and current agent revisions and stages over
   withLens(root, (library) => savePage(library, draft, 0, [], 'agent'))
   const external = `${readFileSync(pageFile, 'utf8').replace('Early', 'Reviewed')}## My Notes\nprivate\n### Follow-up\nmore\n`
   writeFileSync(pageFile, external)
-  const staged = withLens(root, (library) =>
-    savePage(library, { ...draft, body: draft.body.replace('Early', 'Changed') }, 1, [], 'agent')
-  )
-  expect(staged.status).toBe('staged_conflict')
+  for (const capturedAt of ['2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z']) {
+    const staged = withLens(root, (library) =>
+      savePage(
+        library,
+        { ...draft, body: draft.body.replace('Early', 'Changed[^a]') },
+        1,
+        [
+          {
+            id: 'a',
+            pageIds: [draft.id],
+            title: 'Filing',
+            quote: 'Delivery moved',
+            sourceType: 'filing',
+            origin: 'external_source',
+            capturedAt
+          }
+        ],
+        'agent'
+      )
+    )
+    expect(staged.status).toBe('staged_conflict')
+  }
   expect(readFileSync(pageFile, 'utf8')).toBe(external)
   const revised = { ...draft, body: draft.body.replace('Initial', 'Later') }
   const receipt = withLens(root, (library) => savePage(library, revised, 1, [], 'agent'))

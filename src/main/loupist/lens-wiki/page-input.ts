@@ -91,36 +91,31 @@ export function author(
 
 export function handleRules(lib: LensLibrary, request: LensRequest, desktop: boolean) {
   const { action, input } = request
-  switch (action) {
-    case 'rules.get':
-      return desktop || lib.rules.enabled
-        ? lib.rules
-        : { enabled: false, revision: lib.rules.revision }
-    case 'rules.toggle':
-    case 'rules.set': {
-      const data = z
-        .strictObject({
-          markdown: z.string().optional(),
-          enabled: z.boolean().optional(),
-          expectedRevision: z.int().nonnegative(),
-          userInstructed: z.boolean().optional()
-        })
-        .parse(input)
-      requireThat(desktop || data.userInstructed === true, 'user_instruction_required')
-      requireThat(
-        action === 'rules.set'
-          ? data.markdown !== undefined
-          : data.enabled !== undefined && data.markdown === undefined,
-        'invalid'
-      )
-      return saveRules(
-        lib,
-        data.markdown ?? lib.rules.body,
-        data.enabled ?? lib.rules.enabled,
-        data.expectedRevision
-      )
-    }
-    default:
-      throw new Error('invalid')
+  if (action === 'rules.get') {
+    return desktop || lib.rules.enabled
+      ? lib.rules
+      : { enabled: false, revision: lib.rules.revision }
   }
+  requireThat(action === 'rules.toggle' || action === 'rules.set', 'invalid')
+  const data = z
+    .strictObject({
+      markdown: z.string().optional(),
+      enabled: z.boolean().optional(),
+      expectedRevision: z.int().nonnegative(),
+      userInstructed: z.boolean().optional()
+    })
+    .parse(input)
+  requireThat(desktop || data.userInstructed === true, 'user_instruction_required')
+  requireThat(
+    action === 'rules.set'
+      ? data.markdown !== undefined
+      : data.enabled !== undefined && data.markdown === undefined,
+    'invalid'
+  )
+  return saveRules(
+    lib,
+    data.markdown ?? lib.rules.body,
+    data.enabled ?? lib.rules.enabled,
+    data.expectedRevision
+  )
 }

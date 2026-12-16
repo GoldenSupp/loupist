@@ -177,6 +177,13 @@ it('preserves exact readings offline, redacts private dependencies and late bind
       { cells: [{ source: 'offline', values: [number] }] }
     ])
     expect(load({ action: 'list' }, undefined, 'agent')).toEqual([])
+    load({ action: 'check.upsert', id: page, input: { ...check, enabled: true } }, native('0'))
+    expect(load({ action: 'hasContent' })).toBe(false)
+    expect(load({ action: 'hasEnabledChecks' })).toBe(true)
+    expect(load({ action: 'worldCommit' }, native(number))).toBe(true)
+    expect(load({ action: 'check.list' })).toMatchObject([
+      { lastSnapshot: { state: 'triggered', values: [number] } }
+    ])
   }
   const modified = JSON.parse(bundle)
   modified.payload.checks[0].lastSnapshot.period = '2024'

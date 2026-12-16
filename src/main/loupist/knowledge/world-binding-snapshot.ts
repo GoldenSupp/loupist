@@ -21,7 +21,7 @@ export async function worldHits(access: Access, signal: AbortSignal, desktop: bo
   try {
     await lstat(join(access.directory, 'loupist', 'knowledge-v1.sqlite'))
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
       return []
     }
     throw error

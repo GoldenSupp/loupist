@@ -62,49 +62,49 @@ export function takeLensInstruction(sessionId: string | undefined, request: Lens
   }
   const only = (...fields: string[]) =>
     Object.keys(input).every((key) => key === 'userInstructed' || fields.includes(key))
-  switch (action) {
-    case 'rules.set':
-      return (
-        only('markdown', 'expectedRevision') &&
-        typeof input.markdown === 'string' &&
-        fingerprint(action, input.markdown) === digest
-      )
-    case 'rules.toggle':
-      return (
-        only('enabled', 'expectedRevision') &&
-        typeof input.enabled === 'boolean' &&
-        fingerprint(action, input.enabled) === digest
-      )
-    case 'page.create':
-      return (
-        only('kind', 'id', 'title', 'body') &&
-        input.kind === 'method' &&
-        typeof input.body === 'string' &&
-        fingerprint('method', input.body) === digest
-      )
-    case 'page.patch': {
-      if (
-        !request.id?.startsWith('method/') ||
-        !only('sections') ||
-        !Array.isArray(input.sections) ||
-        input.sections.length !== 1
-      ) {
-        return false
-      }
-      const step: unknown = input.sections[0]
-      return (
-        typeof step === 'object' &&
-        !!step &&
-        'op' in step &&
-        step.op === 'append' &&
-        'heading' in step &&
-        (step.heading === 'Principles' || step.heading === '원칙') &&
-        'markdown' in step &&
-        typeof step.markdown === 'string' &&
-        fingerprint('method', step.markdown) === digest
-      )
-    }
-    default:
-      return false
+  if (action === 'rules.set') {
+    return (
+      only('markdown', 'expectedRevision') &&
+      typeof input.markdown === 'string' &&
+      fingerprint(action, input.markdown) === digest
+    )
   }
+  if (action === 'rules.toggle') {
+    return (
+      only('enabled', 'expectedRevision') &&
+      typeof input.enabled === 'boolean' &&
+      fingerprint(action, input.enabled) === digest
+    )
+  }
+  if (action === 'page.create') {
+    return (
+      only('kind', 'id', 'title', 'body') &&
+      input.kind === 'method' &&
+      typeof input.body === 'string' &&
+      fingerprint('method', input.body) === digest
+    )
+  }
+  if (action === 'page.patch') {
+    if (
+      !request.id?.startsWith('method/') ||
+      !only('sections') ||
+      !Array.isArray(input.sections) ||
+      input.sections.length !== 1
+    ) {
+      return false
+    }
+    const step: unknown = input.sections[0]
+    return (
+      typeof step === 'object' &&
+      !!step &&
+      'op' in step &&
+      step.op === 'append' &&
+      'heading' in step &&
+      (step.heading === 'Principles' || step.heading === '원칙') &&
+      'markdown' in step &&
+      typeof step.markdown === 'string' &&
+      fingerprint('method', step.markdown) === digest
+    )
+  }
+  return false
 }
