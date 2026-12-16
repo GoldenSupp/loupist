@@ -52,11 +52,6 @@ export function LocalProgramRow({
   const [tail, setTail] = useState('')
   const article = useRef<HTMLElement>(null)
   useEffect(() => {
-    if (selected) {
-      showDetails(true)
-    }
-  }, [selected])
-  useEffect(() => {
     if (selected && details) {
       article.current?.scrollIntoView({ block: 'nearest' })
     }
@@ -180,17 +175,16 @@ export function LocalProgramRow({
         }}
       >
         <div className="flex min-h-11 items-center gap-3 pr-4">
-          <CollapsibleTrigger
-            variant="full-bleed-row"
-            className="min-w-0 flex-1 justify-start gap-2 px-4 py-3"
-          >
-            <ChevronRight className="size-3.5 shrink-0 text-muted-foreground group-data-[state=open]:rotate-90" />
-            <span className={details ? 'wrap-anywhere' : 'truncate'}>{p.name}</span>
-            {!details && p.mode && (
-              <span className="hidden shrink-0 text-xs font-normal text-muted-foreground @2xl:inline">
-                {words[p.mode]}
-              </span>
-            )}
+          <CollapsibleTrigger variant="full-bleed-row" className="min-w-0 flex-1 justify-start">
+            <span className="flex min-w-0 items-center gap-2 px-4 py-1">
+              <ChevronRight className="size-3.5 shrink-0 text-muted-foreground group-data-[state=open]:rotate-90" />
+              <span className={details ? 'wrap-anywhere' : 'truncate'}>{p.name}</span>
+              {!details && p.mode && (
+                <span className="hidden shrink-0 text-xs font-normal text-muted-foreground @2xl:inline">
+                  {words[p.mode]}
+                </span>
+              )}
+            </span>
           </CollapsibleTrigger>
           {!details && !!p.targets?.length && (
             <div className="hidden min-w-0 max-w-[36%] @2xl:block">
@@ -201,112 +195,115 @@ export function LocalProgramRow({
             <ProgramStatus p={p} />
           </div>
         </div>
-        <CollapsibleContent className="space-y-3 px-4 pb-4 @md:pl-10">
-          <ProgramCommand p={p} />
-          {p.next || p.last ? (
-            <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              {p.next && (
-                <span>
-                  {t('investment.programs.next', 'Next')} {time(p.next)}
-                </span>
-              )}
-              {p.last && (
-                <span>
-                  {t('investment.programs.last', 'Last start')} {time(p.last.started)}
-                </span>
-              )}
-              {p.last?.ended && (
-                <span>
-                  {t('investment.programs.exit', 'Exit')} {p.last.signal ?? p.last.exitCode ?? '—'}
-                </span>
-              )}
-            </p>
-          ) : null}
-          <div className="flex flex-wrap items-center gap-1">
-            <ProgramTargetChips
-              targets={p.targets}
-              disabled={busy}
-              open={(target, label) => void perform(() => openTarget(target, label))}
-            />
-            <ProgramTargets
-              selector={selector}
-              value={p.targets}
-              disabled={busy}
-              willStop={running || armed || p.autoStart}
-              onSave={(targets) =>
-                void perform(() =>
-                  window.api.loupist!.programs({
-                    selector,
-                    id,
-                    program: 'edit',
-                    expectedRevision: revision,
-                    changes: { targets }
-                  })
-                )
-              }
-            />
-          </div>
-          <ProgramActionBar p={p} actions={actions}>
-            {running && p.kind === 'daemon' && (
-              <Button size="xs" variant="outline" disabled={busy} onClick={control('restart')}>
-                {t('investment.programs.restart', 'Restart')}
-              </Button>
-            )}
-            {p.kind === 'scheduled' && (
-              <Button
-                size="xs"
-                variant="outline"
-                disabled={busy || running}
-                onClick={control('run')}
-              >
-                {t('investment.programs.run', 'Run now')}
-              </Button>
-            )}
-            <Button size="xs" variant="ghost" disabled={busy} onClick={() => void perform(ask)}>
-              {t('investment.programs.ask', 'Ask agent')}
-            </Button>
-            <Button
-              size="xs"
-              variant="ghost"
-              aria-expanded={expanded}
-              onClick={() => expand(!expanded)}
-            >
-              {t('investment.programs.logs', 'Logs')}
-            </Button>
-            {removing ? (
-              <div className="flex flex-wrap items-center gap-1">
-                <Button size="xs" variant="ghost" onClick={() => remove(false)}>
-                  {words.cancel}
+        <CollapsibleContent>
+          <div className="space-y-3 px-4 pb-4 @md:pl-10">
+            <ProgramCommand p={p} />
+            {p.next || p.last ? (
+              <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                {p.next && (
+                  <span>
+                    {t('investment.programs.next', 'Next')} {time(p.next)}
+                  </span>
+                )}
+                {p.last && (
+                  <span>
+                    {t('investment.programs.last', 'Last start')} {time(p.last.started)}
+                  </span>
+                )}
+                {p.last?.ended && (
+                  <span>
+                    {t('investment.programs.exit', 'Exit')}{' '}
+                    {p.last.signal ?? p.last.exitCode ?? '—'}
+                  </span>
+                )}
+              </p>
+            ) : null}
+            <div className="flex flex-wrap items-center gap-1">
+              <ProgramTargetChips
+                targets={p.targets}
+                disabled={busy}
+                open={(target, label) => void perform(() => openTarget(target, label))}
+              />
+              <ProgramTargets
+                selector={selector}
+                value={p.targets}
+                disabled={busy}
+                willStop={running || armed || p.autoStart}
+                onSave={(targets) =>
+                  void perform(() =>
+                    window.api.loupist!.programs({
+                      selector,
+                      id,
+                      program: 'edit',
+                      expectedRevision: revision,
+                      changes: { targets }
+                    })
+                  )
+                }
+              />
+            </div>
+            <ProgramActionBar p={p} actions={actions}>
+              {running && p.kind === 'daemon' && (
+                <Button size="xs" variant="outline" disabled={busy} onClick={control('restart')}>
+                  {t('investment.programs.restart', 'Restart')}
                 </Button>
+              )}
+              {p.kind === 'scheduled' && (
                 <Button
                   size="xs"
-                  variant="destructive"
-                  disabled={busy}
-                  onClick={() =>
-                    void perform(() =>
-                      window.api.loupist!.programs({
-                        selector,
-                        id,
-                        expectedRevision: revision,
-                        program: 'remove'
-                      })
-                    )
-                  }
+                  variant="outline"
+                  disabled={busy || running}
+                  onClick={control('run')}
                 >
-                  {t('investment.programs.confirm', 'Stop and remove')}
+                  {t('investment.programs.run', 'Run now')}
                 </Button>
-              </div>
-            ) : (
-              <Button size="xs" variant="ghost-muted-destructive" onClick={() => remove(true)}>
-                {t('investment.programs.remove', 'Remove')}
+              )}
+              <Button size="xs" variant="ghost" disabled={busy} onClick={() => void perform(ask)}>
+                {t('investment.programs.ask', 'Ask agent')}
               </Button>
+              <Button
+                size="xs"
+                variant="ghost"
+                aria-expanded={expanded}
+                onClick={() => expand(!expanded)}
+              >
+                {t('investment.programs.logs', 'Logs')}
+              </Button>
+              {removing ? (
+                <div className="flex flex-wrap items-center gap-1">
+                  <Button size="xs" variant="ghost" onClick={() => remove(false)}>
+                    {words.cancel}
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="destructive"
+                    disabled={busy}
+                    onClick={() =>
+                      void perform(() =>
+                        window.api.loupist!.programs({
+                          selector,
+                          id,
+                          expectedRevision: revision,
+                          program: 'remove'
+                        })
+                      )
+                    }
+                  >
+                    {t('investment.programs.confirm', 'Stop and remove')}
+                  </Button>
+                </div>
+              ) : (
+                <Button size="xs" variant="ghost-muted-destructive" onClick={() => remove(true)}>
+                  {t('investment.programs.remove', 'Remove')}
+                </Button>
+              )}
+            </ProgramActionBar>
+            {expanded && (
+              <pre className="scrollbar-sleek max-h-56 overflow-auto whitespace-pre-wrap rounded-md border border-border/60 bg-muted/50 p-2.5 font-mono text-xs [overflow-wrap:anywhere]">
+                {tail || t('investment.programs.emptyLog', 'No output yet')}
+              </pre>
             )}
-          </ProgramActionBar>
-          {expanded && (
-            <pre className="scrollbar-sleek max-h-56 overflow-auto whitespace-pre-wrap rounded-md border border-border/60 bg-muted/50 p-2.5 font-mono text-xs [overflow-wrap:anywhere]">
-              {tail || t('investment.programs.emptyLog', 'No output yet')}
-            </pre>
-          )}
+          </div>
         </CollapsibleContent>
       </Collapsible>
     </article>

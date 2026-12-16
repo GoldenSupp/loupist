@@ -278,13 +278,13 @@ function MoreTargets({ targets }: { targets: Targets }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button type="button" size="xs" variant="secondary" className="shrink-0 tabular-nums">
+        <Button type="button" size="xs" variant="secondary" className="shrink-0">
           {t('investment.programs.more', '+{{count}} more', { count: targets.length - limit })}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" wheelScroll className="w-72 p-2">
+      <PopoverContent align="start" wheelScroll className="w-72">
         <SecuritySurface>
-          <ul className="max-h-64 overflow-y-auto bg-popover text-popover-foreground text-xs scrollbar-sleek">
+          <ul className="max-h-64 p-2 overflow-y-auto bg-popover text-popover-foreground text-xs scrollbar-sleek">
             {targets.map((target, i) => {
               const Icon = target.kind === 'chart' ? ChartCandlestick : Wallet
               return (
