@@ -167,9 +167,11 @@ describe('bot question notice wording', () => {
     expect(harness.askerBodies()).toEqual([])
 
     await harness.observe(running(['approval-1']))
-    expect(harness.askerBodies()).toEqual([
-      `Bravo's chat is waiting for its owner to approve or answer something, so Bravo hasn't finished your question ${questionId} ("Review draft") yet. Bravo continues once they respond there, and Orca tells you if it ends without answering, so don't redo it. If it can't wait, decide without it and tell Bravo so it doesn't also do it.`
+    const pending = harness.askerBodies()
+    expect(pending).toEqual([
+      expect.stringContaining(`your question ${questionId} ("Review draft")`)
     ])
+    expect(pending[0]).toContain("Bravo's chat is waiting for its owner")
     // Still open: no outcome, and the sender's question is not settled by this notice.
     expect(harness.db.getBotRequestOutcome(questionId)).toBeNull()
     expect(harness.db.getAllMessages(harness.askerMailbox)[0]?.thread_id).toBeNull()

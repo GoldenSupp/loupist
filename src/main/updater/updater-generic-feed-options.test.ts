@@ -10,6 +10,16 @@ const { netRequestMock } = vi.hoisted(() => ({
   netRequestMock: vi.fn()
 }))
 
+vi.mock(
+  import('../../shared/app-lifecycle/identity/loupist-product.json'),
+  async (importOriginal) => {
+    const { default: product } = await importOriginal()
+    return { default: { ...product, updatesEnabled: true } }
+  }
+)
+vi.mock('../network/http-client', () => ({
+  getMainHttpClient: () => ({ proxySession: () => null })
+}))
 vi.mock('electron', () => ({ net: { fetch: vi.fn(), request: netRequestMock } }))
 
 const FEED_URL = 'https://github.com/stablyai/orca/releases/download/v1.4.306'

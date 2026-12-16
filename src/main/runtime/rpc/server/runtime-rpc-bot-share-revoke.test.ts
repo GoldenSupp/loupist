@@ -1,10 +1,11 @@
 // Removing a teammate from a shared bot must end every device of theirs on it at once.
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import nacl from 'tweetnacl'
 import { describe, expect, it, vi } from 'vitest'
 import { OrcaRuntimeService } from '../../orca-runtime'
+import { BOT_SHARE_DEVICES_FILENAME } from './pairing/mobile-pairing-files'
 import { OrcaRuntimeRpcServer } from './runtime-rpc'
 import { revokeDeletedBotShareDevices } from '../../../bots/team-share/bot-share-access'
 
@@ -13,6 +14,28 @@ const key = () => Buffer.from(nacl.sign.keyPair().publicKey).toString('base64')
 describe('revoking a teammate’s share devices', () => {
   it('removes their desktop and the phone under it, closes both, and keeps everyone else', async () => {
     const userDataPath = mkdtempSync(join(tmpdir(), 'orca-share-revoke-'))
+    // A previous build may have saved a phone under the desktop. New phone grants are disabled.
+    const grant = { botId: 'bot-1', accountId: 'acct-alice', name: 'Alice' }
+    const desktop = {
+      ...grant,
+      deviceId: 'desktop',
+      scope: 'runtime',
+      devicePublicKeyB64: key(),
+      pairedAt: 1
+    }
+    const phone = {
+      ...grant,
+      deviceId: 'phone',
+      scope: 'mobile',
+      devicePublicKeyB64: key(),
+      pairedAt: 2,
+      parentDeviceId: desktop.deviceId
+    }
+    writeFileSync(
+      join(userDataPath, BOT_SHARE_DEVICES_FILENAME),
+      JSON.stringify({ v: 1, devices: [desktop, phone] }),
+      { mode: 0o600 }
+    )
     const server = new OrcaRuntimeRpcServer({
       runtime: new OrcaRuntimeService(),
       userDataPath,
@@ -23,14 +46,7 @@ describe('revoking a teammate’s share devices', () => {
     try {
       const shares = server.getBotShareDevices()!
       const terminate = vi.spyOn(server.getMobileSocketWiring()!, 'terminateDeviceConnections')
-      const grant = { botId: 'bot-1', accountId: 'acct-alice', name: 'Alice' }
-      const desktop = await shares.add({ ...grant, scope: 'runtime', devicePublicKeyB64: key() })
-      const phone = await shares.add({
-        ...grant,
-        scope: 'mobile',
-        devicePublicKeyB64: key(),
-        parentDeviceId: desktop.deviceId
-      })
+      expect(shares.lookupDeviceKey(phone.deviceId)).toEqual({ kind: 'refused' })
       const binding = {
         relayHostId: 'AbCdEf0123_-xyZ9',
         relayDeviceId: desktop.deviceId,

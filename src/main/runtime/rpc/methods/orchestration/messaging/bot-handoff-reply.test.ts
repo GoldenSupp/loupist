@@ -114,7 +114,7 @@ it.each([
   const ids = [...banner.matchAll(/orchestration reply --id (\w+)/g)].map((match) => match[1])
   expect(ids).toEqual([handoff.id, handoff.id])
   expect(handoff.payload).toContain("Docs's conversation")
-  expect(handoff.payload).not.toMatch(/orca slack post|ifThePostIsRefused/)
+  expect(handoff.payload).not.toMatch(/slack post|ifThePostIsRefused/)
   expect(sent.next).toContain('answers you by mail')
   if (answer === 'after handoff') {
     await answerQuestion()
@@ -183,6 +183,6 @@ it('keeps thread posting for a cross-bot Slack handoff', async () => {
   journals[RANGER_THREAD] = [message('ask', askedBy('U_DANA', 'Dana', 'owner'))]
   const sent = await mail.sent(RANGER_THREAD, { to: 'bot:Docs', type: 'handoff', body: 'Review' })
   const handoff = mail.db.getMessageById(sent.message.id)!
-  expect(handoff.payload).toContain('orca slack post slack:T1:C1:1712.1')
-  expect(handoff.payload).toContain(`orchestration reply --id ${handoff.id}`)
+  expect(handoff.payload).toContain('loupist slack post slack:T1:C1:1712.1')
+  expect(handoff.payload).toContain(`loupist orchestration reply --id ${handoff.id}`)
 })

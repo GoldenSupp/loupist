@@ -6,6 +6,13 @@ const { requests, proxySession } = vi.hoisted(() => {
   const proxySession = { resolveProxy: async () => 'DIRECT', setProxy: async () => {} }
   return { requests, proxySession }
 })
+vi.mock(
+  import('../../../shared/app-lifecycle/identity/loupist-product.json'),
+  async (importOriginal) => {
+    const { default: product } = await importOriginal()
+    return { default: { ...product, updatesEnabled: true } }
+  }
+)
 vi.mock('electron', () => ({
   net: {
     request: (options: { url: string }) => {

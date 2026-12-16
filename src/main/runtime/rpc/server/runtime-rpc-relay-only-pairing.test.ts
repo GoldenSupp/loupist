@@ -1,5 +1,5 @@
 import '../dispatch/testing/unused-default-rpc-methods.test-fixture'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -8,40 +8,58 @@ import { parsePairingCode } from '../../../../shared/remote-runtime/pairing/pair
 import { sendRemoteRuntimeRequestOnSocket } from '../../../../shared/remote-runtime/requests/remote-runtime-request-socket'
 import { OrcaRuntimeService } from '../../orca-runtime'
 import { STATUS_METHODS } from '../methods/host-management/status'
-import { requestMobilePairingOffer } from './pairing/pairing-offer-requests'
+import { DEVICE_REGISTRY_FILENAME } from './pairing/mobile-pairing-files'
+import {
+  hasPendingMobileOfferRequiringRotation,
+  reusablePairingOffer
+} from './pairing/pairing-offer-expiry'
+import {
+  requestMobilePairingOffer,
+  requestRuntimePairingOffer
+} from './pairing/pairing-offer-requests'
 import { OrcaRuntimeRpcServer } from './runtime-rpc'
 
-function createRelayServer(userDataPath: string): OrcaRuntimeRpcServer {
-  const server = new OrcaRuntimeRpcServer({
+const relayHostId = 'AbCdEf0123_-xyZ9'
+const ownerIdentityKey = 'user\0profile\0org'
+
+// Prior versions could leave pending mobile invites in a profile. Never issue one in this build.
+function legacyInvite(
+  deviceId: string,
+  pairingReach: 'network' | 'relay',
+  createdByDeviceId?: string
+) {
+  return {
+    deviceId,
+    scope: 'mobile',
+    token: `synthetic-${deviceId}`,
+    name: 'Old phone',
+    pairedAt: Date.now(),
+    lastSeenAt: 0,
+    createdByDeviceId,
+    pairingReach,
+    relayBinding: { relayHostId, relayDeviceId: deviceId, ownerIdentityKey }
+  }
+}
+
+function createServer(userDataPath: string): OrcaRuntimeRpcServer {
+  return new OrcaRuntimeRpcServer({
     methods: STATUS_METHODS,
     runtime: new OrcaRuntimeService(),
     userDataPath,
     enableWebSocket: true,
     wsPort: 0
   })
-  server.setMobileRelayPairingProvider({
-    createPairingRelay: async (relayDeviceId) => ({
-      relay: {
-        v: 1,
-        directorUrl: 'https://relay.example.com',
-        cellUrl: 'https://cell.example.com',
-        assignmentEpoch: 7,
-        relayHostId: 'AbCdEf0123_-xyZ9',
-        inviteToken: 'A'.repeat(43),
-        inviteExpiresAt: Date.parse('2026-11-07T12:01:00Z'),
-        e2eeFraming: 2
-      },
-      binding: {
-        relayHostId: 'AbCdEf0123_-xyZ9',
-        relayDeviceId,
-        ownerIdentityKey: 'user\0profile\0org'
-      }
-    }),
-    onDeviceRevokeQueued: vi.fn(),
-    getEndpoints: vi.fn(),
-    provisionRelay: vi.fn()
-  })
-  return server
+}
+
+function profile(invites: ReturnType<typeof legacyInvite>[] = []) {
+  const userDataPath = mkdtempSync(join(tmpdir(), 'runtime-rpc-'))
+  onTestFinished(() => rmSync(userDataPath, { recursive: true, force: true }))
+  if (invites.length > 0) {
+    writeFileSync(join(userDataPath, DEVICE_REGISTRY_FILENAME), JSON.stringify(invites), {
+      mode: 0o600
+    })
+  }
+  return userDataPath
 }
 
 describe('Relay pairing without a direct address', () => {
@@ -53,26 +71,32 @@ describe('Relay pairing without a direct address', () => {
     })
   })
 
-  it('keeps the listener on loopback through pairing, authentication and relaunch', async () => {
-    const userDataPath = mkdtempSync(join(tmpdir(), 'orca-runtime-rpc-'))
-    onTestFinished(() => rmSync(userDataPath, { recursive: true, force: true }))
-    const server = createRelayServer(userDataPath)
+  it('keeps the listener on loopback through mobile denial, runtime authentication and relaunch', async () => {
+    const userDataPath = profile()
+    const server = createServer(userDataPath)
     await server.start()
     try {
-      const offer = await requestMobilePairingOffer(server, {
-        address: '192.168.1.24',
-        localPath: false,
+      await expect(
+        requestMobilePairingOffer(server, {
+          localPath: false,
+          offerTtlMs: 600_000
+        })
+      ).rejects.toThrow('Mobile companion access is disabled')
+      expect(server.getDeviceRegistry()!.listPendingDevices('mobile')).toEqual([])
+      const offer = await requestRuntimePairingOffer(server, {
+        address: '127.0.0.1',
+        reach: 'this-computer',
         offerTtlMs: 600_000
       })
       if (!offer.available) {
-        throw new Error('Relay pairing unavailable')
+        throw new Error('Loopback pairing unavailable')
       }
-      expect(offer.endpoint).toBeNull()
       expect(new URL(server.getWebSocketEndpoint()!).hostname).toBe('127.0.0.1')
       const code = parsePairingCode(offer.pairingUrl)
       if (!code) {
         throw new Error('Invalid pairing code')
       }
+      expect(new URL(code.endpoint).hostname).toBe('127.0.0.1')
       await expect(
         sendRemoteRuntimeRequestOnSocket(
           pairedRuntimeConnectionFromOffer(code),
@@ -83,13 +107,13 @@ describe('Relay pairing without a direct address', () => {
       ).resolves.toMatchObject({ ok: true })
       expect(server.getDeviceRegistry()?.getDevice(offer.deviceId)).toMatchObject({
         lastSeenAt: Date.now(),
-        pairingReach: 'relay'
+        pairingReach: 'this-computer'
       })
     } finally {
       await server.stop()
     }
 
-    const relaunched = createRelayServer(userDataPath)
+    const relaunched = createServer(userDataPath)
     await relaunched.start()
     try {
       expect(new URL(relaunched.getWebSocketEndpoint()!).hostname).toBe('127.0.0.1')
@@ -98,103 +122,90 @@ describe('Relay pairing without a direct address', () => {
     }
   })
 
-  it('revokes a network-reach code across expiry policies while preserving LAN-only pairing', async () => {
-    const userDataPath = mkdtempSync(join(tmpdir(), 'orca-runtime-rpc-'))
-    onTestFinished(() => rmSync(userDataPath, { recursive: true, force: true }))
-    const server = createRelayServer(userDataPath)
+  it('detects stale network reach across expiry policies and revokes the old invite locally', async () => {
+    const network = legacyInvite('old-network', 'network')
+    const expiring = { ...legacyInvite('expiring', 'relay'), offerExpiresAt: Date.now() + 600_000 }
+    const server = createServer(profile([network, expiring]))
     await server.start()
     try {
-      const withLocalPath = await server.createMobilePairingOffer({ address: '100.64.1.20' })
-      // A reusable offer for the new TTL must not hide a different reach on an older offer.
-      const expiringOffer = server.createPairingOffer({
-        scope: 'mobile',
-        reach: 'relay',
-        offerTtlMs: 600_000
-      })
-      expect(expiringOffer.available).toBe(true)
-      const relayOnly = await requestMobilePairingOffer(server, {
-        localPath: false,
-        offerTtlMs: 600_000
-      })
-      if (!withLocalPath.available || !relayOnly.available) {
-        throw new Error('Relay pairing unavailable')
-      }
-      const previousCode = parsePairingCode(withLocalPath.pairingUrl)
-      const currentCode = parsePairingCode(relayOnly.pairingUrl)
-      if (!previousCode || !currentCode) {
-        throw new Error('Invalid pairing code')
-      }
       const registry = server.getDeviceRegistry()!
-      expect(registry.validateToken(previousCode.deviceToken)?.deviceId ?? null).toBeNull()
-      expect(registry.validateToken(currentCode.deviceToken)?.deviceId).toBe(relayOnly.deviceId)
+      const pending = registry.listPendingDevices('mobile')
+      const reusable = reusablePairingOffer(pending, [], 600_000)
+      expect(reusable?.deviceId).toBe(expiring.deviceId)
+      expect(
+        hasPendingMobileOfferRequiringRotation(pending, {
+          connectionMode: 'automatic',
+          hasReusablePending: reusable !== null,
+          reach: 'relay'
+        })
+      ).toBe(true)
+      server.discardPendingMobilePairingDevice(network.deviceId)
+      expect(registry.getDevice(network.deviceId)).toBeNull()
+      expect(registry.validateToken(network.token)).toBeNull()
+      expect(registry.getDevice(expiring.deviceId)).not.toBeNull()
+      expect(registry.validateToken(expiring.token)).toBeNull()
       expect(
         server
           .getRelayRevokeOutbox()
-          .pendingFor('user\0profile\0org', 'AbCdEf0123_-xyZ9')
+          .pendingFor(ownerIdentityKey, relayHostId)
           .map((item) => item.relayDeviceId)
-      ).toEqual([withLocalPath.deviceId])
-
-      const lanOnly = await requestMobilePairingOffer(server, {
-        address: '100.64.1.20',
-        connectionMode: 'local-only',
-        localPath: false
-      })
-      if (!lanOnly.available) {
-        throw new Error('LAN pairing unavailable')
-      }
-      expect(lanOnly.connectionMode).toBe('local-only')
-      expect(new URL(lanOnly.endpoint!).hostname).toBe('100.64.1.20')
+      ).toEqual([network.deviceId])
+      await expect(
+        requestMobilePairingOffer(server, {
+          address: '127.0.0.1',
+          connectionMode: 'local-only',
+          localPath: false
+        })
+      ).rejects.toThrow('Mobile companion access is disabled')
+      expect(server.getBoundWebSocketHost()).toBe('127.0.0.1')
     } finally {
       await server.stop()
     }
   })
 
-  it('only revokes the delegated caller’s stale invite on a reach change', async () => {
-    const userDataPath = mkdtempSync(join(tmpdir(), 'orca-runtime-rpc-'))
-    onTestFinished(() => rmSync(userDataPath, { recursive: true, force: true }))
-    const server = createRelayServer(userDataPath)
+  it('isolates stale delegated reach from the owner’s pending invite', async () => {
+    const owner = legacyInvite('owner', 'relay')
+    const delegated = legacyInvite('delegated', 'network', 'old-parent')
+    const server = createServer(profile([owner, delegated]))
     await server.start()
     try {
       const registry = server.getDeviceRegistry()!
-      const desktop = registry.addDevice('Desktop', 'runtime')
-      registry.updateLastSeen(desktop.deviceId)
-      const [phone] = registry.upsertDelegatedMobileDevices(desktop, [
-        { phoneKey: 'phone', name: 'Phone' }
-      ])
-      const owner = await requestMobilePairingOffer(server, { localPath: false })
-      const delegatedArgs = {
-        createdByDeviceId: phone!.deviceId,
-        exposure: 'as-bound'
-      } as const
-      const delegated = await server.createMobilePairingOffer({
-        ...delegatedArgs,
-        reach: 'network'
-      })
-      if (!owner.available || !delegated.available) {
-        throw new Error('Relay pairing unavailable')
-      }
-      expect(server.getBoundWebSocketHost()).toBe('127.0.0.1')
-      expect(registry.getDevice(delegated.deviceId)?.pairingReach).toBe('network')
-      await expect(requestMobilePairingOffer(server, { localPath: false })).resolves.toMatchObject({
-        available: true,
-        deviceId: owner.deviceId
-      })
-
+      expect(
+        hasPendingMobileOfferRequiringRotation(registry.listPendingDevices('mobile'), {
+          connectionMode: 'automatic',
+          hasReusablePending: true,
+          reach: 'relay'
+        })
+      ).toBe(false)
+      const pending = registry.listPendingDevices('mobile', delegated.createdByDeviceId)
+      expect(pending.map((row) => row.deviceId)).toEqual([delegated.deviceId])
+      expect(
+        hasPendingMobileOfferRequiringRotation(pending, {
+          connectionMode: 'automatic',
+          hasReusablePending: true,
+          reach: 'this-computer',
+          createdByDeviceId: delegated.createdByDeviceId
+        })
+      ).toBe(true)
       await expect(
         server.createMobilePairingOffer({
-          ...delegatedArgs,
+          createdByDeviceId: delegated.createdByDeviceId,
+          exposure: 'as-bound',
           reach: 'this-computer',
           offerTtlMs: 600_000
         })
-      ).resolves.toMatchObject({ available: true })
+      ).rejects.toThrow('Mobile companion access is disabled')
+      server.discardPendingMobilePairingDevice(delegated.deviceId)
       expect(registry.getDevice(delegated.deviceId)).toBeNull()
       expect(registry.getDevice(owner.deviceId)).not.toBeNull()
+      expect(registry.validateToken(owner.token)).toBeNull()
       expect(
         server
           .getRelayRevokeOutbox()
-          .pendingFor('user\0profile\0org', 'AbCdEf0123_-xyZ9')
+          .pendingFor(ownerIdentityKey, relayHostId)
           .map((item) => item.relayDeviceId)
       ).toEqual([delegated.deviceId])
+      expect(server.getBoundWebSocketHost()).toBe('127.0.0.1')
     } finally {
       await server.stop()
     }

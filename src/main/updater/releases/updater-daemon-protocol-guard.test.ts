@@ -6,6 +6,13 @@ const { mainHttpFetchMock, netRequestMock } = vi.hoisted(() => ({
   netRequestMock: vi.fn()
 }))
 
+vi.mock(
+  import('../../../shared/app-lifecycle/identity/loupist-product.json'),
+  async (importOriginal) => {
+    const { default: product } = await importOriginal()
+    return { default: { ...product, updatesEnabled: true } }
+  }
+)
 vi.mock('electron', () => ({ net: { request: netRequestMock } }))
 vi.mock('../../network/http-client', () => ({
   getMainHttpClient: () => ({ fetch: mainHttpFetchMock, proxySession: () => null })

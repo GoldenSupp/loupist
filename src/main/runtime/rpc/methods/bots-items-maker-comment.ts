@@ -24,7 +24,7 @@ export async function requireMakerCommentChat(
     // Never another chat: the comment is about this one's work.
     throw new BotItemError(
       'item_closed',
-      `The chat item ${item.number} is in was closed, so nothing was sent. Ask ${target?.name ?? 'its bot'} with \`orca orchestration send --to bot:<name>\` instead.`
+      `The chat item ${item.number} is in was closed, so nothing was sent. Ask ${target?.name ?? 'its bot'} with \`loupist orchestration send --to bot:<name>\` instead.`
     )
   }
   return chat

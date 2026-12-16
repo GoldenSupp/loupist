@@ -325,9 +325,9 @@ describe('orchestration.dispatch Antigravity sandbox bypass preamble', () => {
     expect(receiptB.preamble).toContain('BypassSandbox: true')
   })
 
-  it('does not let the shared process basename `orca` override cached antigravity', async () => {
+  it('does not let the shared process basename `loupist` override cached antigravity', async () => {
     const { db, ctx, activeRunId } = setupReusedTerminal({
-      foregroundProcess: 'orca',
+      foregroundProcess: 'loupist',
       cachedLaunchAgent: 'antigravity'
     })
     const task = db.createTask({ spec: 'Reply with hello', runId: activeRunId })

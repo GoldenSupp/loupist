@@ -128,8 +128,8 @@ describe('pairing durability and async sighting flush invariants', () => {
 
       const subDir = mkdtempSync(join(dir, `compat-${code}-`))
       expect(loadOrCreateE2EEKeypair(subDir).publicKeyB64.length).toBeGreaterThan(0)
-      const offer = new DeviceRegistry(subDir).addDevice('Phone', 'mobile')
-      expect(new DeviceRegistry(subDir).getDevice(offer.deviceId)?.name).toBe('Phone')
+      const offer = new DeviceRegistry(subDir).addDevice('Peer', 'runtime')
+      expect(new DeviceRegistry(subDir).getDevice(offer.deviceId)?.name).toBe('Peer')
     }
     expect(warnSpy).toHaveBeenCalled()
     fsMocks.fsyncSync = () => {
@@ -140,12 +140,12 @@ describe('pairing durability and async sighting flush invariants', () => {
 
   it('propagates real pre-rename I/O errors without corrupting disk or leaving temp files', () => {
     const registry = new DeviceRegistry(dir)
-    const first = registry.addDevice('First', 'mobile')
+    const first = registry.addDevice('First', 'runtime')
     const beforeBytes = readFileSync(registryPath(), 'utf8')
     fsMocks.fsyncSync = () => {
       throw errnoError('EIO', 'disk io error')
     }
-    expect(() => registry.addDevice('Second', 'mobile')).toThrow('disk io error')
+    expect(() => registry.addDevice('Second', 'runtime')).toThrow('disk io error')
     expect(readFileSync(registryPath(), 'utf8')).toBe(beforeBytes)
     expect(registry.listDevices().map((d) => d.deviceId)).toEqual([first.deviceId])
     expect(readdirSync(dir).filter((name) => name.endsWith('.tmp'))).toEqual([])
@@ -162,7 +162,7 @@ describe('pairing durability and async sighting flush invariants', () => {
         throw errnoError('EACCES', 'dir sync denied')
       }
     }
-    const second = registry.addDevice('Phone', 'mobile')
+    const second = registry.addDevice('Peer', 'runtime')
     expect(readDiskIds()).toEqual([offer.deviceId, second.deviceId])
     expect(registry.getDevice(second.deviceId)).not.toBeNull()
     expect(warnSpy).toHaveBeenCalled()
@@ -187,12 +187,12 @@ describe('pairing durability and async sighting flush invariants', () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
       const registry = new DeviceRegistry(dir)
       const desktop = registry.addDevice('Desktop', 'runtime')
-      const phone = registry.addDevice('Phone', 'mobile')
+      const peer = registry.addDevice('Peer', 'runtime')
       registry.updateLastSeen(desktop.deviceId)
-      registry.updateLastSeen(phone.deviceId)
+      registry.updateLastSeen(peer.deviceId)
 
       const dirGate = gateAsyncSync((p) => p === dir)
-      registry.updateLastSeenDeferred(phone.deviceId, 'private')
+      registry.updateLastSeenDeferred(peer.deviceId, 'private')
       await vi.advanceTimersByTimeAsync(300)
       await dirGate.started
 
@@ -201,38 +201,38 @@ describe('pairing durability and async sighting flush invariants', () => {
         registryPath(),
         JSON.stringify(rows.filter((r) => r.deviceId !== desktop.deviceId))
       )
-      expect(registry.listDevices({ fresh: true }).map((d) => d.deviceId)).toEqual([phone.deviceId])
+      expect(registry.listDevices({ fresh: true }).map((d) => d.deviceId)).toEqual([peer.deviceId])
 
       dirGate.release()
       await vi.waitFor(() => expect(registry['inFlightLastSeenFlush']).toBeNull())
       expect(registry.getDevice(desktop.deviceId)).toBeNull()
-      expect(readDiskIds()).toEqual([phone.deviceId])
+      expect(readDiskIds()).toEqual([peer.deviceId])
     }
   )
 
   it('preserves newer sightings across an in-flight flush and drains dirty state on shutdown', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const registry = new DeviceRegistry(dir)
-    const phone = registry.addDevice('iPhone', 'mobile')
-    registry.updateLastSeen(phone.deviceId)
+    const peer = registry.addDevice('Peer', 'runtime')
+    registry.updateLastSeen(peer.deviceId)
 
     const fileGate = gateAsyncSync((p) => p.endsWith('.tmp'))
-    registry.updateLastSeenDeferred(phone.deviceId, 'private')
+    registry.updateLastSeenDeferred(peer.deviceId, 'private')
     await vi.advanceTimersByTimeAsync(300)
     await fileGate.started
 
     const laterTime = Date.now() + 5_000
     vi.spyOn(Date, 'now').mockReturnValue(laterTime)
-    registry.updateLastSeenDeferred(phone.deviceId, 'tailnet')
+    registry.updateLastSeenDeferred(peer.deviceId, 'tailnet')
     registry.flushPendingLastSeen()
 
-    expect(new DeviceRegistry(dir).getDevice(phone.deviceId)?.lastSourceClass).toBe('tailnet')
-    expect(new DeviceRegistry(dir).getDevice(phone.deviceId)?.lastSeenAt).toBe(laterTime)
+    expect(new DeviceRegistry(dir).getDevice(peer.deviceId)?.lastSourceClass).toBe('tailnet')
+    expect(new DeviceRegistry(dir).getDevice(peer.deviceId)?.lastSeenAt).toBe(laterTime)
 
     fileGate.release()
     await vi.waitFor(() => expect(registry['inFlightLastSeenFlush']).toBeNull())
-    expect(new DeviceRegistry(dir).getDevice(phone.deviceId)?.lastSourceClass).toBe('tailnet')
-    expect(new DeviceRegistry(dir).getDevice(phone.deviceId)?.lastSeenAt).toBe(laterTime)
+    expect(new DeviceRegistry(dir).getDevice(peer.deviceId)?.lastSourceClass).toBe('tailnet')
+    expect(new DeviceRegistry(dir).getDevice(peer.deviceId)?.lastSeenAt).toBe(laterTime)
   })
 
   it('spaces repeat lastSeenAt-only writes >=60s by publication time across intervals and during staging', async () => {
@@ -241,14 +241,14 @@ describe('pairing durability and async sighting flush invariants', () => {
     vi.spyOn(Date, 'now').mockImplementation(() => now)
 
     const registry = new DeviceRegistry(dir)
-    const phone = registry.addDevice('Phone', 'mobile')
-    registry.updateLastSeen(phone.deviceId)
-    const t0 = registry.getDevice(phone.deviceId)!.lastSeenAt
-    const diskLastSeen = () => new DeviceRegistry(dir).getDevice(phone.deviceId)?.lastSeenAt
+    const peer = registry.addDevice('Peer', 'runtime')
+    registry.updateLastSeen(peer.deviceId)
+    const t0 = registry.getDevice(peer.deviceId)!.lastSeenAt
+    const diskLastSeen = () => new DeviceRegistry(dir).getDevice(peer.deviceId)?.lastSeenAt
 
     now = t0 + 1_000
-    registry.updateLastSeenDeferred(phone.deviceId)
-    expect(registry.getDevice(phone.deviceId)?.lastSeenAt).toBe(t0 + 1_000)
+    registry.updateLastSeenDeferred(peer.deviceId)
+    expect(registry.getDevice(peer.deviceId)?.lastSeenAt).toBe(t0 + 1_000)
     await vi.advanceTimersByTimeAsync(1_000)
     expect(registry['inFlightLastSeenFlush']).toBeNull()
     expect(diskLastSeen()).toBe(t0)
@@ -262,7 +262,7 @@ describe('pairing durability and async sighting flush invariants', () => {
 
     // t=61s: reconnect 1s after publication must NOT flush at 61.25s (next due at t=120s).
     now = t0 + 61_000
-    registry.updateLastSeenDeferred(phone.deviceId)
+    registry.updateLastSeenDeferred(peer.deviceId)
     now = t0 + 66_000
     await vi.advanceTimersByTimeAsync(5_000)
     expect(registry['inFlightLastSeenFlush']).toBeNull()
@@ -275,7 +275,7 @@ describe('pairing durability and async sighting flush invariants', () => {
     await vi.advanceTimersByTimeAsync(54_000)
     await fileGate.started
     now = t0 + 120_500
-    registry.updateLastSeenDeferred(phone.deviceId)
+    registry.updateLastSeenDeferred(peer.deviceId)
     fileGate.release()
     await vi.waitFor(() => {
       expect(registry['inFlightLastSeenFlush']).toBeNull()
@@ -297,7 +297,7 @@ describe('pairing durability and async sighting flush invariants', () => {
     })
 
     now = t0 + 181_000
-    registry.updateLastSeenDeferred(phone.deviceId)
+    registry.updateLastSeenDeferred(peer.deviceId)
     registry.flushPendingLastSeen()
     expect(diskLastSeen()).toBe(t0 + 181_000)
   })
@@ -307,33 +307,33 @@ describe('pairing durability and async sighting flush invariants', () => {
     let now = 1_700_000_000_000
     vi.spyOn(Date, 'now').mockImplementation(() => now)
     const registry = new DeviceRegistry(dir)
-    const phone = registry.addDevice('Phone', 'mobile')
-    registry.updateLastSeen(phone.deviceId, 'private')
-    const diskPhone = () => new DeviceRegistry(dir).getDevice(phone.deviceId)
+    const peer = registry.addDevice('Peer', 'runtime')
+    registry.updateLastSeen(peer.deviceId, 'private')
+    const diskPeer = () => new DeviceRegistry(dir).getDevice(peer.deviceId)
 
     now += 120_000
     const fileGate = gateAsyncSync((p) => p.endsWith('.tmp'))
-    registry.updateLastSeenDeferred(phone.deviceId, 'private')
+    registry.updateLastSeenDeferred(peer.deviceId, 'private')
     await vi.advanceTimersByTimeAsync(60_000)
     await fileGate.started
     now += 1_000
-    registry.updateLastSeenDeferred(phone.deviceId, 'loopback')
+    registry.updateLastSeenDeferred(peer.deviceId, 'loopback')
     now += 1_000
-    registry.getOrCreatePendingDevice('Offer', 'mobile')
+    registry.getOrCreatePendingDevice('Offer', 'runtime')
     const publishedAt = now
-    expect(diskPhone()?.lastSourceClass).toBe('loopback')
+    expect(diskPeer()?.lastSourceClass).toBe('loopback')
     now += 1_000
-    registry.updateLastSeenDeferred(phone.deviceId, 'loopback')
+    registry.updateLastSeenDeferred(peer.deviceId, 'loopback')
     fileGate.release()
     await vi.waitFor(() => expect(registry['inFlightLastSeenFlush']).toBeNull())
     fsMocks.openAsync = null
     expect(registry['pendingLastSeenFlushDueAt']).toBe(publishedAt + 60_000)
 
     // Metadata arriving after that save still writes promptly.
-    registry.updateLastSeenDeferred(phone.deviceId, 'private')
+    registry.updateLastSeenDeferred(peer.deviceId, 'private')
     expect(registry['pendingLastSeenFlushDueAt']).toBe(now + 250)
     await vi.advanceTimersByTimeAsync(300)
-    await vi.waitFor(() => expect(diskPhone()?.lastSourceClass).toBe('private'))
+    await vi.waitFor(() => expect(diskPeer()?.lastSourceClass).toBe('private'))
   })
 
   it('keeps offer creation and first sighting inline on Windows and moves repeat sightings off-thread', async () => {
@@ -343,10 +343,10 @@ describe('pairing durability and async sighting flush invariants', () => {
       syncFsyncCount++
     }
     const registry = new DeviceRegistry(dir)
-    const phone = registry.getOrCreatePendingDevice('Phone', 'mobile')
+    const peer = registry.getOrCreatePendingDevice('Peer', 'runtime')
     const afterOffer = syncFsyncCount
     expect(afterOffer).toBeGreaterThan(0)
-    registry.updateLastSeen(phone.deviceId)
+    registry.updateLastSeen(peer.deviceId)
     const afterFirstSighting = syncFsyncCount
     expect(afterFirstSighting).toBeGreaterThan(afterOffer)
 
@@ -359,7 +359,7 @@ describe('pairing durability and async sighting flush invariants', () => {
       }
       actualRename(from, to)
     }
-    registry.updateLastSeenDeferred(phone.deviceId, 'private')
+    registry.updateLastSeenDeferred(peer.deviceId, 'private')
     await syncGate.started
     let heartbeatRan = false
     await new Promise<void>((r) =>
@@ -374,7 +374,7 @@ describe('pairing durability and async sighting flush invariants', () => {
     syncGate.release()
     await vi.waitFor(() => {
       expect(renameAttempts).toBe(2)
-      expect(new DeviceRegistry(dir).getDevice(phone.deviceId)?.lastSourceClass).toBe('private')
+      expect(new DeviceRegistry(dir).getDevice(peer.deviceId)?.lastSourceClass).toBe('private')
     })
     expect(syncFsyncCount).toBe(afterFirstSighting)
   })

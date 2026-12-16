@@ -17,6 +17,7 @@ vi.mock('../../shared/backend/desktop-core-owner-switch', async (importOriginal)
 }))
 
 afterEach(() => {
+  mainProcessState.isServeMode = false
   setInstalledBunAotRuntimePath(null)
   vi.unstubAllEnvs()
 })
@@ -27,10 +28,10 @@ it('keeps serve windows main-owned even with backend ownership requested', () =>
   expect(sharedPreloadWindowArguments()).not.toContain('--orca-desktop-core-owner=backend')
 })
 
-it('passes the Bun AOT active preload argument only when the session booted on Bun AOT', () => {
+it('does not activate a disabled Bun runtime from an inherited path or prior install', () => {
   vi.stubEnv(ORCA_DISABLE_BUN_AOT_RUNTIME_ENV, '')
-  vi.stubEnv(ORCA_DESKTOP_BUN_AOT_RUNTIME_ENV, '')
+  vi.stubEnv(ORCA_DESKTOP_BUN_AOT_RUNTIME_ENV, process.execPath)
   expect(sharedPreloadWindowArguments()).not.toContain(BUN_AOT_RUNTIME_ACTIVE_ARGUMENT)
-  setInstalledBunAotRuntimePath('/opt/orca/orca-runtime')
-  expect(sharedPreloadWindowArguments()).toContain(BUN_AOT_RUNTIME_ACTIVE_ARGUMENT)
+  setInstalledBunAotRuntimePath(process.execPath)
+  expect(sharedPreloadWindowArguments()).not.toContain(BUN_AOT_RUNTIME_ACTIVE_ARGUMENT)
 })
