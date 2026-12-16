@@ -84,7 +84,8 @@ export function WorkspaceObjectTree({
     let mounted = true
     let ticket = 0
     const refresh = () => {
-      const sequence = ++ticket
+      ticket += 1
+      const sequence = ticket
       void loupistApi
         .lens?.({ selector: `id:${workspaceId}`, lens: { action: 'status' } })
         .catch(() => undefined)
@@ -108,12 +109,12 @@ export function WorkspaceObjectTree({
           requestId: createNonSecureContextUuid()
         })
         .then((page) => {
-          if (mounted) {
+          if (mounted && sequence === ticket) {
             setKnowledgeEntityState({ workspace: workspaceId, count: page.entityCount })
           }
         })
         .catch(() => {
-          if (mounted) {
+          if (mounted && sequence === ticket) {
             setKnowledgeEntityState(undefined)
           }
         })

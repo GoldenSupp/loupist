@@ -516,7 +516,9 @@ nativeTest(
       expect(await show('user')).toEqual(migrated)
       await expect(show('agent')).rejects.toThrow('missing')
 
-      expect(readFileSync(path)).toEqual(original)
+      const unchanged = readFileSync(path)
+      expect(unchanged.length).toBe(original.length)
+      expect(unchanged.equals(original)).toBe(true)
       const db = new Database(path)
       try {
         db.exec('UPDATE route_access SET enabled=0')

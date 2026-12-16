@@ -168,6 +168,15 @@ function LensToolbar({ editor, showSource }: { editor: Editor | null; showSource
   )
 }
 
+function refreshWikiLinks(editor: Editor, isResolved: (target: string) => boolean) {
+  const links = editor.storage.markdownDocLink
+  if (links) {
+    links.atomic = true
+    links.isResolved = isResolved
+    editor.view.dispatch(editor.state.tr.setMeta('docLinksUpdated', true))
+  }
+}
+
 function LensRichMarkdownEditor({
   body,
   readOnly,
@@ -319,10 +328,8 @@ function LensRichMarkdownEditor({
     }
   }, [editor])
   useLayoutEffect(() => {
-    if (editor?.storage.markdownDocLink) {
-      editor.storage.markdownDocLink.atomic = true
-      editor.storage.markdownDocLink.isResolved = (target) => !!targetIds(target)
-      editor.view.dispatch(editor.state.tr.setMeta('docLinksUpdated', true))
+    if (editor) {
+      refreshWikiLinks(editor, (target) => !!targetIds(target))
     }
   }, [editor, targetIds])
   useLayoutEffect(() => {

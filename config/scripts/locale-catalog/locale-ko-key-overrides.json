@@ -5540,12 +5540,6 @@
   "landing.welcomeSubtitle": {
     "ko": "에이전트와 리서치를 시작하거나 로컬 CSV 또는 폴더를 열어보세요."
   },
-  "investment.lens.emptyWorldGuidance": {
-    "ko": "채팅에서 에이전트와 기업을 리서치하면 여기에서 비교할 수 있습니다."
-  },
-  "investment.lens.openWorld": {
-    "ko": "World로 이동"
-  },
   "investment.tree.resize": {
     "ko": "워크스페이스 목록 높이 조절"
   },
@@ -5776,9 +5770,6 @@
   },
   "investment.chart.local": {
     "ko": "로컬 프로젝트 또는 폴더 워크스페이스에서만 차트를 사용할 수 있습니다."
-  },
-  "investment.projectScope": {
-    "ko": "이 호스트의 {{name}} 프로젝트 전체 워크스페이스에 적용"
   },
   "investment.unavailable": {
     "ko": "현재 워크스페이스에서 이 보기를 열 수 없습니다."
@@ -6043,12 +6034,6 @@
   },
   "investment.worldCanvas.showRemaining": {
     "ko": "나머지 {{count}}개 보기"
-  },
-  "investment.lens.unavailableIdea": {
-    "ko": "이 워크스페이스에서는 링크된 아이디어를 열 수 없습니다."
-  },
-  "investment.lens.watchUnavailable": {
-    "ko": "출처를 찾을 수 없어 알림을 일시 중지했습니다."
   },
   "accounts.managedData.description": {
     "ko": "Loupist가 실행 중인 호스트의 터미널에서 아래 명령으로 계정을 추가하세요. 선택한 계정은 이 호스트에서 새로 실행하는 에이전트에 적용됩니다. 직접 SSH로 연결하거나 Windows의 WSL에서 실행하는 경우에는 해당 환경의 인증 정보를 사용합니다."
@@ -6433,9 +6418,6 @@
   },
   "investment.chart.emptyTitle": {
     "ko": "차트 열기"
-  },
-  "investment.lens.saveFailed": {
-    "ko": "렌즈 변경 사항을 저장하지 못했습니다. 로컬 지식 접근 권한을 확인하고 다시 시도하세요."
   },
   "investment.script.changed": {
     "ko": "스크립트가 변경되었거나 삭제되었습니다. 내 스크립트에서 최신 버전을 확인하거나 다른 이름으로 사본을 저장하세요."

@@ -171,9 +171,8 @@ function Transfer({
               'Could not prepare the file. Check project access, private content and the 8 MiB size limit.'
             )
       )
-    } finally {
-      setBusy(false)
     }
+    setBusy(false)
   }
   async function finish() {
     if (!preview || busy) {
@@ -190,6 +189,7 @@ function Transfer({
         refresh()
       } else {
         if (!(await exportFile(domain, preview, readExport, () => alive.current))) {
+          setBusy(false)
           return
         }
         toast.success(t('investment.exchange.saved', 'Export saved'))
@@ -208,9 +208,8 @@ function Transfer({
               'Could not save this preview. Check access and preview the latest data before retrying.'
             )
       )
-    } finally {
-      setBusy(false)
     }
+    setBusy(false)
   }
   return (
     <Dialog

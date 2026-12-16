@@ -68,9 +68,8 @@ export function LensCompareMatrix({ detail, request, refresh, readOnly }: Compar
       refresh()
     } catch {
       setFailure(true)
-    } finally {
-      setBusy(false)
     }
+    setBusy(false)
   }
   return (
     <section data-world-lens-compare="true" className="min-w-0 space-y-3 text-xs">

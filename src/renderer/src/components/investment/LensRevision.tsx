@@ -149,7 +149,7 @@ export function LensHistory({
             )}
           </p>
           <p>
-            v{page.revision} → v{target.revision} ·{' '}
+            {`v${page.revision}`} → {`v${target.revision}`} ·{' '}
             {new Date(target.updatedAt).toLocaleString(locale)}
           </p>
           <LensDiff before={diffText(page)} after={diffText(target)} />

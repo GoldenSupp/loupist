@@ -114,9 +114,8 @@ function CheckRow({
       refresh()
     } catch {
       setFailed(true)
-    } finally {
-      setBusy(false)
     }
+    setBusy(false)
   }
   return (
     <div className="space-y-1.5 py-2.5 text-xs wrap-anywhere">

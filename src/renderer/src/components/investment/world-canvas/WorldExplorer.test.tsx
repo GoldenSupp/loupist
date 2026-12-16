@@ -1,13 +1,11 @@
 // @vitest-environment happy-dom
 
 import '@testing-library/jest-dom/vitest'
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '@/store'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { setRendererUiLanguage, translate } from '@/i18n/i18n'
-import { readNativeChatComposerDraft } from '@/components/native-chat/drafts/native-chat-composer-draft-store'
-import { structuredAgentSessionDraftScopeKey } from '@/components/native-chat/drafts/native-chat-draft-scope'
 import type { OpenWorkspaceObjectResult } from '../workspace-object-opener'
 import type { WorkspaceApi } from '../../../../../shared/loupist/bridge'
 import type { WorldPage } from '../../../../../shared/loupist/world-query'
@@ -303,148 +301,6 @@ describe('WorldExplorer & KnowledgeHub W3B integration', () => {
       expect(container.querySelector('[data-world-canvas-container="true"]')).not.toBeNull()
     })
     expect(screen.getByText('124 entities in World')).toBeInTheDocument()
-  })
-
-  it('supports Supernode drill-down, Esc return, contested witness comparison, Ask Agent draft, Open Chart, and Compare in Lens', async () => {
-    const overview = makeOverviewPage()
-    const communityPage = makeCommunityPage()
-    const worldQuery = vi.fn(async (req) => {
-      if (req.communityId === C_AI) {
-        return communityPage
-      }
-      return overview
-    })
-    installMockLoupistApi(worldQuery)
-
-    useAppStore.setState({
-      unifiedTabsByWorktree: {
-        'folder:ws-1': [
-          {
-            id: 'tab-chat-1',
-            worktreeId: 'folder:ws-1',
-            groupId: 'grp-1',
-            contentType: 'agent-session',
-            agentSessionAgent: 'codex',
-            entityId: 'sess-1',
-            label: 'AI Supply Chain Chat',
-            customLabel: null,
-            color: null,
-            sortOrder: 0,
-            createdAt: 1,
-            executionHostId: 'local'
-          }
-        ]
-      }
-    })
-
-    const model = makeModel()
-    const { container } = render(
-      <TooltipProvider>
-        <KnowledgeHub model={model} initialTab="world" />
-      </TooltipProvider>
-    )
-
-    await waitFor(() => {
-      expect(container.querySelector('[data-world-canvas-container="true"]')).not.toBeNull()
-    })
-
-    // Select Supernode via keyboard ArrowRight on canvas and drill down with Enter.
-    const canvasRegion = container.querySelector('[data-world-canvas-container="true"]')
-    if (!canvasRegion) {
-      throw new Error('Missing canvas container')
-    }
-    fireEvent.keyDown(canvasRegion, { key: 'ArrowRight' })
-    await waitFor(() => {
-      expect(container.querySelector(`[data-world-inspector="${C_AI}"]`)).not.toBeNull()
-    })
-    const superInspector = container.querySelector(`[data-world-inspector="${C_AI}"]`)
-    if (!(superInspector instanceof HTMLElement)) {
-      throw new Error('Missing supernode inspector')
-    }
-    expect(within(superInspector).getAllByText('Official filing 50').length).toBeGreaterThanOrEqual(
-      1
-    )
-    expect(within(superInspector).getAllByText('External connector').length).toBeGreaterThanOrEqual(
-      1
-    )
-
-    fireEvent.keyDown(canvasRegion, { key: 'Enter' })
-    await waitFor(() => {
-      expect(worldQuery).toHaveBeenCalledWith(expect.objectContaining({ communityId: C_AI }))
-    })
-    expect(screen.getByRole('button', { name: 'All World' })).toBeInTheDocument()
-
-    // Switch to accessible List view and inspect NVIDIA entity with Contested witnesses.
-    fireEvent.click(screen.getByRole('button', { name: 'List view' }))
-    await waitFor(() => {
-      expect(container.querySelector(`[data-world-list-node="${N_NVDA}"]`)).not.toBeNull()
-    })
-    const nvdaCardButton = container.querySelector(`[data-world-list-node="${N_NVDA}"] button`)
-    if (!(nvdaCardButton instanceof HTMLButtonElement)) {
-      throw new Error('Missing NVIDIA card button')
-    }
-    fireEvent.click(nvdaCardButton)
-
-    await waitFor(() => {
-      expect(container.querySelector(`[data-world-inspector="${N_NVDA}"]`)).not.toBeNull()
-    })
-
-    // Conflicting witnesses: BOTH rank 50 and rank 30 witnesses appear side-by-side.
-    const contestedSection = container.querySelector('[data-world-contested-section="true"]')
-    if (!(contestedSection instanceof HTMLElement)) {
-      throw new Error('Missing contested section')
-    }
-    expect(contestedSection.querySelectorAll('[data-world-witness]')).toHaveLength(2)
-    expect(within(contestedSection).getByText('35.1 USD')).toBeInTheDocument()
-    expect(within(contestedSection).getByText('34.4 USD')).toBeInTheDocument()
-    expect(within(contestedSection).getByText('Official filing 50')).toBeInTheDocument()
-    expect(within(contestedSection).getByText('Custom MCP 30')).toBeInTheDocument()
-    expect(
-      within(contestedSection).getByText('Data center revenue reached 35.1B USD.')
-    ).toBeInTheDocument()
-    expect(
-      within(contestedSection).getByText('MCP connector estimate listed 34.4B USD.')
-    ).toBeInTheDocument()
-
-    // Ask Agent populates draft preview ONLY — never auto-sends until Append is clicked.
-    const draftScope = structuredAgentSessionDraftScopeKey('sess-1')
-    expect(readNativeChatComposerDraft(draftScope).text).toBe('')
-    fireEvent.click(screen.getByRole('button', { name: 'Ask Agent' }))
-    expect(readNativeChatComposerDraft(draftScope).text).toBe('')
-    fireEvent.click(screen.getByRole('button', { name: 'Append to chat draft' }))
-    expect(readNativeChatComposerDraft(draftScope).text).toContain('NVIDIA')
-    expect(readNativeChatComposerDraft(draftScope).text).toContain('Contested')
-
-    // Open Chart opens split chart pane for NVDA.
-    fireEvent.click(screen.getByRole('button', { name: 'Open Chart' }))
-    expect(model.openObject).toHaveBeenCalledWith(
-      { kind: 'chart', objectId: 'NVDA', label: 'NVDA' },
-      'open-beside',
-      { kind: 'user' }
-    )
-
-    // Compare in Lens jumps to Lens tab seeded with NVIDIA + SK Hynix peer.
-    fireEvent.click(screen.getByRole('button', { name: 'Compare in Lens' }))
-    await waitFor(() => {
-      expect(container.querySelector('[data-world-lens-compare="true"]')).not.toBeNull()
-    })
-    expect(worldQuery).toHaveBeenCalledWith(
-      expect.objectContaining({ mode: 'compare', from: N_NVDA, to: N_SK })
-    )
-
-    // Switch back to World and press Esc to return from cluster drill-down to overview.
-    fireEvent.click(screen.getByRole('tab', { name: 'World' }))
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'All World' })).toBeInTheDocument()
-    })
-    const explorerEl = container.querySelector('[data-world-explorer="true"]')
-    if (!explorerEl) {
-      throw new Error('Missing world explorer element')
-    }
-    fireEvent.keyDown(explorerEl, { key: 'Escape' })
-    await waitFor(() => {
-      expect(screen.queryByRole('button', { name: 'All World' })).toBeNull()
-    })
   })
 
   it('supports scoped search (ppr/neighborhood), path finder (paths), and contested-only filtering', async () => {

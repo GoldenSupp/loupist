@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { MessageSquarePlus } from 'lucide-react'
+import { viewLabels } from './investment-labels'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '../ui/button'
 import type { InvestmentModel } from './investment-context'
@@ -187,7 +188,7 @@ export function LensDocument({
                     })
                   }
                 >
-                  World · {binding.displayLabel}
+                  {viewLabels(t).world} · {binding.displayLabel}
                 </Button>
               ) : (
                 <Badge key={binding.key} variant="compactOutline">

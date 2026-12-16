@@ -154,10 +154,9 @@ function Wiki({
                 'Could not save. Check project access and the size of your text, then try again.'
               )
       )
-    } finally {
-      setPending(false)
-      refresh()
     }
+    setPending(false)
+    refresh()
   }
   const save = () =>
     draft &&

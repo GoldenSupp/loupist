@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CircleAlert, NotebookPen, Plus, SlidersHorizontal } from 'lucide-react'
+import { viewLabels } from './investment-labels'
 import { useTranslate } from '@/i18n/use-translate'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import { pageId } from '../../../../shared/loupist/lens-id'
@@ -51,7 +52,9 @@ export function NewLensPage({
       .slice(0, 72)
       .replace(/-$/, '') ||
       fallback)
-  const id = `${kind}/${path}`
+  const prefix = `${kind}/`
+  const address = `loupist:lens/${prefix}`
+  const id = prefix + path
   const valid = pageId.safeParse(id).success && !id.startsWith('thesis/migrated-')
   const entity = (name: string) => ({ key: name, name })
   return (
@@ -109,7 +112,7 @@ export function NewLensPage({
       <label className="grid gap-1">
         {t('investment.wiki.address', 'Page link')}
         <span className="flex items-center gap-1 text-muted-foreground">
-          loupist:lens/{kind}/
+          {address}
           <Input
             variant="code"
             value={path}
@@ -196,7 +199,7 @@ export function LensLibrary({
       aria-label={t('investment.wiki.pages', 'Lens pages')}
     >
       <div className="flex items-center justify-between gap-1">
-        <h2 className="font-semibold">Lens</h2>
+        <h2 className="font-semibold">{viewLabels(t).lens}</h2>
         <Button variant="outline" size="xs" onClick={() => select('new')}>
           <Plus />
           {t('investment.wiki.new', 'New page')}

@@ -166,9 +166,8 @@ export function PeerEntry({ detail, request, refresh }: Omit<CompareProps, 'read
       refresh()
     } catch {
       setFailed(true)
-    } finally {
-      setBusy(false)
     }
+    setBusy(false)
   }
   return (
     <Popover open={open} onOpenChange={setOpen}>
