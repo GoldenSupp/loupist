@@ -175,9 +175,7 @@ const rootPackageVersion = JSON.parse(
 ).version
 const extraMetadata = buildElectronBuilderExtraMetadata({
   versionOverride: devChannelBuildVersion ?? localBuildVersion,
-  packageVersion: rootPackageVersion,
-  isWindowsBuild,
-  windowsSigningProvider: process.env.ORCA_WINDOWS_SIGNING_PROVIDER
+  packageVersion: rootPackageVersion
 })
 const product = require('../src/shared/app-lifecycle/identity/loupist-product.json')
 const appId = product.id

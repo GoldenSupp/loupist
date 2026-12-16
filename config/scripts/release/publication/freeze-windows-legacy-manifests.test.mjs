@@ -244,7 +244,7 @@ describe('freeze-windows-legacy-manifests', () => {
       })
     ).toThrow(/stablyai\/orca/)
 
-    expect(() => assertBridgeClientRef(process.cwd())).not.toThrow()
+    expect(() => assertBridgeClientRef(process.cwd())).toThrow(/Lovecast Inc\. d\/b\/a Stably AI/)
 
     rootDir = mkdtempSync(join(tmpdir(), 'orca-old-ref-'))
     mkdirSync(join(rootDir, 'config'), { recursive: true })
@@ -258,5 +258,15 @@ describe('freeze-windows-legacy-manifests', () => {
       "export const WINDOWS_ARM64_UPDATE_CHANNEL = 'latest-arm64'\n"
     )
     expect(() => assertBridgeClientRef(rootDir)).toThrow(/Lovecast Inc\. d\/b\/a Stably AI/)
+    writeFileSync(
+      join(rootDir, 'config', 'electron-builder.config.cjs'),
+      "publisherName: 'Lovecast Inc. d/b/a Stably AI'\n"
+    )
+    expect(() => assertBridgeClientRef(rootDir)).toThrow(/stable/)
+    writeFileSync(
+      join(rootDir, 'src', 'shared', 'updater', 'release-channel.ts'),
+      "export const WINDOWS_X64_UPDATE_CHANNEL = 'stable'\nexport const WINDOWS_ARM64_UPDATE_CHANNEL = 'stable-arm64'\n"
+    )
+    expect(() => assertBridgeClientRef(rootDir)).not.toThrow()
   })
 })

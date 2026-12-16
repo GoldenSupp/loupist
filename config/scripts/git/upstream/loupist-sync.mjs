@@ -1,6 +1,7 @@
 import { deepStrictEqual } from 'node:assert'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 
@@ -56,6 +57,11 @@ function verify(base, upstream) {
       `Review changes to fork-owned files before continuing:\n${staged}\n${changed}\n${added}`
     )
   }
+  deepStrictEqual(
+    git('diff', '--name-only', '--', 'config/electron-builder.config.cjs'),
+    '',
+    'Stage the desktop builder configuration before verifying.'
+  )
   const previous = JSON.parse(git('show', `${base}:package.json`))
   const index = JSON.parse(git('show', ':package.json'))
   const current = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'))
@@ -71,8 +77,33 @@ function verify(base, upstream) {
     deepStrictEqual(index[field], previous[field], `Changed staged package.json field: ${field}`)
     deepStrictEqual(current[field], previous[field], `Changed package.json field: ${field}`)
   }
+  // Loading the config also catches references left dangling by an automatic merge.
+  const require = createRequire(import.meta.url)
+  const product = require(path.join(root, 'src/shared/app-lifecycle/identity/loupist-product.json'))
+  const builder = require(path.join(root, 'config/electron-builder.config.cjs'))
+  deepStrictEqual(builder.appId, product.id, 'Changed desktop app ID.')
+  deepStrictEqual(builder.productName, product.nativeName, 'Changed desktop product name.')
+  const macId = process.env.LOUPIST_MAC_SIGN === 'developer-id' ? product.id : `${product.id}.local`
+  deepStrictEqual(builder.mac.appId, macId, 'Changed macOS app ID.')
+  for (const platform of ['win', 'linux']) {
+    deepStrictEqual(
+      builder[platform].appId ?? builder.appId,
+      product.id,
+      `Changed ${platform} app ID.`
+    )
+  }
+  deepStrictEqual(builder.linux.executableName, product.slug, 'Changed Linux executable name.')
+  deepStrictEqual(
+    builder.win.executableName,
+    product.nativeName,
+    'Changed Windows executable name.'
+  )
+  deepStrictEqual(builder.publish, null, 'Desktop publishing must stay disabled.')
+  for (const [section, settings] of Object.entries(builder)) {
+    deepStrictEqual(settings?.publish ?? null, null, `Unexpected ${section} publisher.`)
+  }
   console.log(
-    `Verified ${current.productName} ${current.version} identity, icons, license, CLI names and workflows.`
+    `Verified ${current.productName} ${current.version} identity, icons, license, CLI names, workflows and desktop packaging.`
   )
 }
 
