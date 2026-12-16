@@ -1,7 +1,8 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
 import type { AssetDelivery, WatchTarget } from '../../shared/desktop-assets'
-import { getTrustedUIRendererWebContents, isTrustedUIRendererMainFrame } from '../ipc/ui'
+import { mainWindowWebContents } from '../window/app-window-registry'
+import { isFullTrustUIRendererMainFrame } from '../ipc/ui'
 import type { mainProcessState } from '../startup/main-process-state'
 import {
   currentWorkerEntryLayout,
@@ -26,8 +27,8 @@ type Lease = {
 function trusted({ sender, senderFrame }: IpcMainInvokeEvent) {
   return (
     !sender.isDestroyed() &&
-    getTrustedUIRendererWebContents() === sender &&
-    isTrustedUIRendererMainFrame({ sender, senderFrame })
+    mainWindowWebContents() === sender &&
+    isFullTrustUIRendererMainFrame({ sender, senderFrame })
   )
 }
 
@@ -51,7 +52,7 @@ export function registerDesktopAssets(state: typeof mainProcessState) {
     (change) => {
       if (connection?.session?.current() && connection.session.scope === change.objectRef.id) {
         try {
-          getTrustedUIRendererWebContents()?.send('assets:changed', change)
+          mainWindowWebContents()?.send('assets:changed', change)
         } catch {
           // Navigation can detach the frame after the commit.
         }
@@ -67,7 +68,7 @@ export function registerDesktopAssets(state: typeof mainProcessState) {
       const session = connection?.session
       const snapshot = session?.quotes()
       if (session && snapshot) {
-        getTrustedUIRendererWebContents()?.send('assets:quotes', {
+        mainWindowWebContents()?.send('assets:quotes', {
           ...snapshot,
           grantId: session.grantId
         })

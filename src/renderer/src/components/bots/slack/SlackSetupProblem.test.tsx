@@ -5,11 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BotHostOutage } from '../use-bot-host-outage'
 import type { BotSlackSetupStep } from './slack-setup-step'
-import {
-  SlackSetupProblemStep,
-  slackSetupProblem,
-  useResumeWhenHostReturns
-} from './SlackSetupProblem'
+import { slackSetupProblem, useResumeWhenHostReturns } from './SlackSetupProblem'
 
 let container: HTMLDivElement
 let root: ReturnType<typeof createRoot>
@@ -32,100 +28,40 @@ const reconnecting: BotHostOutage = {
 }
 const offline: BotHostOutage = { kind: 'offline', environmentId: 'build-box', reconnectable: true }
 
-function show(step: BotSlackSetupStep, outage: BotHostOutage | null = null) {
-  const problem = slackSetupProblem(step, outage)
-  if (!problem) {
-    throw new Error(`no problem for ${JSON.stringify(step)}`)
-  }
-  const onNewLink = vi.fn()
-  const onReplaceToken = vi.fn()
-  act(() =>
-    root.render(
-      <SlackSetupProblemStep
-        problem={problem}
-        botName="Release Helper"
-        hostName="build-box"
-        onClose={() => {}}
-        onNewLink={onNewLink}
-        onReplaceToken={onReplaceToken}
-      />
-    )
+describe('Slack setup recovery', () => {
+  it.each([reconnecting, offline])('routes a failed host request to the $kind server', (outage) => {
+    expect(
+      slackSetupProblem({ kind: 'failed', code: 'cloud_error', teamId: 'T1' }, outage)
+    ).toEqual({
+      kind: outage.kind,
+      code: 'cloud_error',
+      environmentId: 'build-box'
+    })
+  })
+
+  it.each(['other-user', 'expired'] as const)(
+    'keeps the workspace for a new link after %s',
+    (kind) => {
+      expect(slackSetupProblem({ kind, teamId: 'T1' }, reconnecting)).toEqual({
+        kind,
+        teamId: 'T1'
+      })
+    }
   )
-  const buttons = [...container.querySelectorAll('button')].map((b) => b.textContent?.trim())
-  const details = container.querySelector<HTMLButtonElement>('button[aria-expanded]')
-  const panel = details && document.getElementById(details.getAttribute('aria-controls') ?? '')
-  const click = (label: string) =>
-    act(() =>
-      [...container.querySelectorAll('button')]
-        .find((b) => b.textContent?.trim() === label)!
-        .click()
-    )
-  return {
-    text: container.textContent ?? '',
-    buttons,
-    details,
-    panel,
-    click,
-    onNewLink,
-    onReplaceToken
-  }
-}
 
-describe('Connect Slack error states', () => {
-  it('waits for a reconnecting server instead of offering Try again', () => {
-    const view = show({ kind: 'failed', code: 'cloud_error', teamId: 'T1' }, reconnecting)
-    expect(view.text).toContain('Waiting for build-box to reconnect…')
-    expect(view.buttons).toEqual(['Details', 'Close'])
-    expect(view.panel?.textContent).toContain('code: cloud_error')
-  })
-
-  it('offers Reconnect once the server stopped retrying', () => {
-    const view = show({ kind: 'failed', code: 'cloud_error' }, offline)
-    expect(view.text).toContain('Orca can’t reach build-box.')
-    expect(view.buttons).toEqual(['Details', 'Close', 'Reconnect'])
-  })
-
-  it('names a different Slack account and gets a new link for the same workspace', () => {
-    const view = show({ kind: 'other-user', teamId: 'T1' })
-    expect(view.text).toContain('A different Slack account approved the connection.')
-    view.click('Get a new link')
-    expect(view.onNewLink).toHaveBeenCalledWith('T1')
-    expect(view.panel?.textContent).toContain('code: other_user')
-  })
-
-  it('says Slack sign-in didn’t finish and gets a new link', () => {
-    const view = show({ kind: 'expired', teamId: 'T1' })
-    expect(view.text).toContain('Slack sign-in didn’t finish.')
-    expect(view.text).toContain('The Slack link expired before anyone approved the connection.')
-    expect(view.text).not.toMatch(/callback/)
-    expect(view.details?.getAttribute('aria-expanded')).toBe('false')
-    view.click('Get a new link')
-    expect(view.onNewLink).toHaveBeenCalledWith('T1')
-  })
-
-  it('sends a rejected token to the token step for its workspace, not Try again', () => {
-    const view = show({ kind: 'failed', code: 'grant_expired', teamId: 'T1' })
-    expect(view.text).toContain('Slack rejected this workspace’s token.')
-    expect(view.buttons).not.toContain('Try again')
-    view.click('Replace token')
-    expect(view.onReplaceToken).toHaveBeenCalledWith('T1', false)
-  })
-
-  it('keeps a token this desktop handed over on this desktop when Slack rejects it', () => {
-    const view = show({ kind: 'failed', code: 'grant_expired', teamId: 'T1', local: true })
-    view.click('Replace token')
-    expect(view.onReplaceToken).toHaveBeenCalledWith('T1', true)
-  })
-
-  it('keeps Details collapsed until opened, and keeps codes out of the main text', () => {
-    const view = show({ kind: 'failed', code: 'grant_expired', teamId: 'T1' })
-    expect(view.details?.getAttribute('aria-expanded')).toBe('false')
-    expect(view.panel?.hidden).toBe(true)
-    const mainText = view.text.replace(view.panel?.textContent ?? '', '')
-    expect(mainText).not.toMatch(/grant_expired|code:|callback/)
-    act(() => view.details!.click())
-    expect(view.panel?.hidden).toBe(false)
-    expect(view.panel?.textContent).toContain('computer: build-box')
+  it('keeps token replacement on the originating desktop and workspace even during an outage', () => {
+    const rejected = { kind: 'failed', code: 'grant_expired', teamId: 'T1' } as const
+    expect(slackSetupProblem(rejected, reconnecting)).toStrictEqual({
+      kind: 'token-rejected',
+      code: 'grant_expired',
+      teamId: 'T1'
+    })
+    expect(slackSetupProblem({ ...rejected, local: true }, reconnecting)).toStrictEqual({
+      kind: 'token-rejected',
+      code: 'grant_expired',
+      teamId: 'T1',
+      mine: true
+    })
   })
 
   it('leaves other failures, and this computer’s own sign-in, to the existing one-line message', () => {

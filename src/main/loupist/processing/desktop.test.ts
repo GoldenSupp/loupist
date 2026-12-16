@@ -49,6 +49,7 @@ function createCatalogService(): AgentModelCatalogService {
     captureSource: () => Object.assign(() => true, {}),
     retireContext: () => {},
     peek: () => null,
+    demandAndRead: async () => emptyListing,
     read: async () => emptyListing,
     recordLiveListing: () => {},
     prewarm: async () => {},

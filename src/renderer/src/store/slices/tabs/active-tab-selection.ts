@@ -1,4 +1,4 @@
-import { parseWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
+import { normalizeWorkspaceSessionKeyToWorkspaceId } from '../../../../../shared/workspace/identity/workspace-scope'
 import type { Tab, TabGroup } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
 
 /** The active group's active tab in a worktree. */
@@ -36,33 +36,33 @@ export function selectActiveTabBucket({
   if (!activeWorkspaceKey) {
     return activeWorktreeId
   }
-  const scope = parseWorkspaceKey(activeWorkspaceKey)
-  const bucket = scope?.type === 'worktree' ? scope.worktreeId : activeWorkspaceKey
+  const bucket = normalizeWorkspaceSessionKeyToWorkspaceId(activeWorkspaceKey)
   return activeWorktreeId && activeWorktreeId !== bucket ? null : bucket
 }
 
-/** The tab in front of the window while the workspace's tabs are the view. */
-export function selectFrontTab(
-  state: ActiveWorkspace &
-    Parameters<typeof selectActiveTabForWorktree>[0] & {
-      activeView: string
-      activeWorkspaceExecutionHostId?: string | null
-    }
-): Tab | null {
+type FrontTabState = ActiveWorkspace &
+  Parameters<typeof selectActiveTabForWorktree>[0] & {
+    activeView: string
+    activeWorkspaceExecutionHostId?: string | null
+  }
+
+// A chat can target a different machine from its workspace. The picker needs that host.
+export function selectFrontTabForHostResolution(state: FrontTabState): Tab | null {
   const bucket = selectActiveTabBucket(state)
   if (!bucket || state.activeView !== 'terminal') {
     return null
   }
   const tab = selectActiveTabForWorktree(state, bucket)
-  if (
-    !tab ||
-    tab.worktreeId !== bucket ||
-    tab.groupId !== state.activeGroupIdByWorktree[bucket] ||
-    (state.activeWorkspaceExecutionHostId &&
-      tab.executionHostId &&
-      state.activeWorkspaceExecutionHostId !== tab.executionHostId)
-  ) {
-    return null
-  }
-  return tab
+  return tab?.worktreeId === bucket && tab.groupId === state.activeGroupIdByWorktree[bucket]
+    ? tab
+    : null
+}
+
+export function selectFrontTab(state: FrontTabState): Tab | null {
+  const tab = selectFrontTabForHostResolution(state)
+  return state.activeWorkspaceExecutionHostId &&
+    tab?.executionHostId &&
+    state.activeWorkspaceExecutionHostId !== tab.executionHostId
+    ? null
+    : tab
 }

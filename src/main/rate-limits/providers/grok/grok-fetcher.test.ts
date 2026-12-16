@@ -116,9 +116,9 @@ it('reads Grok Build 2.0 usage from grok usage --json even when an expired xAI r
 
 it.each([
   // A monthly window weeks out names its date, not a weekday that reads as this week.
-  ['monthly', new Date(2026, 11, 29, 9), 'Dec 29, 9:00 AM'],
-  ['weekly', new Date(2026, 11, 4, 9), 'Fri 9:00 AM']
-])('says when a %s Grok window resets', async (period, resetsAt, description) => {
+  ['monthly', new Date(2026, 11, 29, 9)],
+  ['weekly', new Date(2026, 11, 4, 9)]
+] as const)('says when a %s Grok window resets', async (period, resetsAt) => {
   writeAuth({ 'cursor::session': cursorSession })
   const result = await fetchGrokRateLimits({
     resolveEnvironment: async () => ({}),
@@ -136,7 +136,13 @@ it.each([
     })
   })
 
-  expect((result.monthly ?? result.weekly)?.resetDescription).toBe(description)
+  const window = result[period]
+  expect(window?.resetsAt).toBe(resetsAt.getTime())
+  const date = new Intl.DateTimeFormat(
+    undefined,
+    period === 'monthly' ? { month: 'short', day: 'numeric' } : { weekday: 'short' }
+  )
+  expect(window?.resetDescription).toContain(date.format(resetsAt))
 })
 
 it('returns error instead of unsupported when grok usage --json fails transiently', async () => {

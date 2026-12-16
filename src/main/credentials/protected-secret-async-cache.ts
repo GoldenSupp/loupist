@@ -204,6 +204,7 @@ export function isSecretUnavailableError(error: unknown): boolean {
   }
   return (
     error.name === 'AbortError' ||
+    error.name === 'BackendDisconnectedError' ||
     error.message.startsWith('secrets_unavailable:') ||
     error.message.includes('Orca disconnected') ||
     error.message.startsWith('Too many ')

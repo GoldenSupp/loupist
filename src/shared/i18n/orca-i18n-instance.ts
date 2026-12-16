@@ -1,4 +1,4 @@
-import { brandCatalog, productCopy } from './product-copy'
+import { brandCatalog, productTranslationDefaults } from './product-copy'
 import i18next, {
   type BackendModule,
   type i18n as I18nInstance,
@@ -7,7 +7,6 @@ import i18next, {
   type ReadCallback,
   type TOptions
 } from 'i18next'
-import { withEnglishPluralDefault } from './i18n-plural-family'
 import { isPseudoLocalizationLocale, pseudoLocalizeString } from './pseudo-localization'
 import { DEFAULT_UI_LOCALE } from './ui-locale'
 import type { PluginLanguagePackRegistration } from '../plugins/artifacts/plugin-language-pack-artifact'
@@ -72,13 +71,7 @@ export function createOrcaI18n(options: {
   return {
     i18n,
     translate: (key, fallback, translateOptions) => {
-      const defaults = withEnglishPluralDefault(fallback, translateOptions)
-      for (const name of Object.keys(defaults)) {
-        if (name.startsWith('defaultValue') && typeof defaults[name] === 'string') {
-          defaults[name] = productCopy(defaults[name])
-        }
-      }
-      const value = i18n.t(key, defaults)
+      const value = i18n.t(key, productTranslationDefaults(fallback, translateOptions))
       return isPseudoLocalizationLocale(i18n.language) ? pseudoLocalizeString(value) : value
     },
     setPluginLanguagePacks: (packs) => {

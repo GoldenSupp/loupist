@@ -31,11 +31,11 @@ vi.mock('../../../native-chat/agent-session-wire/host/structured-agent-session-r
 }))
 vi.mock('../../../google/google-connect-slot', () => ({ resolveGoogleConnect: async () => null }))
 
-async function connectorsText(
+async function connectorsView(
   servesWithoutWindow: boolean,
   account: string | null = 'owner',
   linked = true
-): Promise<string> {
+) {
   const bots = [
     { name: 'Ada', folderWorkspaceId: 'ada', slack: null, linear: null, github: linked ? {} : null }
   ]
@@ -69,43 +69,32 @@ async function connectorsText(
       servesWithoutWindow: () => servesWithoutWindow
     }
   } as unknown as RpcContext
-  const view = await BOT_CONNECTORS_METHOD.handler({ callerSessionId: 'chat-1' }, context)
-  return formatBotConnectors(view)
+  return BOT_CONNECTORS_METHOD.handler({ callerSessionId: 'chat-1' }, context)
 }
 
 async function gitHubLine(servesWithoutWindow: boolean): Promise<string | undefined> {
-  return (await connectorsText(servesWithoutWindow)).split('\n')[0]
+  return formatBotConnectors(await connectorsView(servesWithoutWindow)).split('\n')[0]
 }
 
 afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('orca bot connectors', () => {
-  it.each([
-    {
-      state: 'a signed-in host with no linked bots',
-      account: 'owner',
-      linked: false,
-      note: 'No bot on this host is connected to Slack, Linear, or GitHub yet. Run `orca bot connectors --offer <slack|linear|github>` to link one.'
-    },
-    {
-      state: 'a signed-out host',
-      account: null,
-      linked: false,
-      note: "This computer isn't signed in to Orca Cloud: sign in to Orca Cloud on this computer, then try again."
-    },
-    {
-      state: 'a linked bot waiting for a connection',
-      account: 'owner',
-      linked: true,
-      note: "Orca isn't connected to Orca Cloud: sign in to Orca Cloud and connect a bot to Slack, Linear or GitHub, then try again."
+describe('loupist bot connectors', () => {
+  it('keeps signed-out, unlinked and disconnected workspace results distinct', async () => {
+    const views = [
+      await connectorsView(false, null, false),
+      await connectorsView(false, 'owner', false),
+      await connectorsView(false, 'owner', true)
+    ]
+    for (const view of views) {
+      expect(view.workspaces).toEqual([])
+      expect(view.workspacesNote).toBeTruthy()
     }
-  ])('explains missing workspace refs on $state', async ({ account, linked, note }) => {
-    expect((await connectorsText(false, account, linked)).split('\n').at(-1)).toBe(note)
+    expect(new Set(views.map((view) => view.workspacesNote)).size).toBe(3)
   })
 
-  it('names the computer gh is signed out on, unless it is the one with Orca open', async () => {
+  it('names the computer gh is signed out on, unless it is the one with Loupist open', async () => {
     expect(await gitHubLine(true)).toBe(
       'GitHub: `gh`, as your owner. gh is signed out on m4-air. Ask your owner to run `gh auth login` on m4-air.'
     )
@@ -123,7 +112,7 @@ describe('orca bot connectors', () => {
       stderr: ''
     })
     expect(await gitHubLine(false)).toBe(
-      "GitHub: `gh`, as your owner. Orca couldn't read gh's sign-in on this computer; `gh auth status` shows it."
+      "GitHub: `gh`, as your owner. Loupist couldn't read gh's sign-in on this computer; `gh auth status` shows it."
     )
   })
 })

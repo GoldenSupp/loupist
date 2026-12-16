@@ -170,9 +170,7 @@ it('closes the questions an answer skips, so the set is finished and its mail na
   expect(entry?.answers.map(Boolean)).toEqual([true, false, false])
   expect(view().replyingTo).toBeNull()
   const mail = botItemChangeMail([{ event: lastComment(), item: store.get(uid)! }])
-  expect(mail?.body).toContain(
-    `[Orca: they skipped the rest of that set, so these questions are closed unanswered: "${GO}", "${MERGE}". If one still matters, ask it again in a new set.]`
-  )
+  expect(mail?.body).toContain(`closed unanswered: "${GO}", "${MERGE}"`)
   // A later comment answers none of them.
   comment('Yes')
   expect(view().asks.get(botItemEventId(asked))?.answers.map(Boolean)).toEqual([true, false, false])

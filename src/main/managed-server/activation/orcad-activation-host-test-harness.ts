@@ -1,4 +1,5 @@
 /** Fake host with mutation-boundary crashes before or after applying each step. */
+import product from '../../../shared/app-lifecycle/identity/loupist-product.json'
 import {
   emptyOrcadActivationRecord,
   parseOrcadActivationRecord,
@@ -6,6 +7,7 @@ import {
   type OrcadActivationRecord
 } from './orcad-activation-record'
 import { isSnapshotCaptureCommand } from './testing/orcad-snapshot-capture-command'
+import { ORCAD_LAUNCH_SPAWNED_MARKER } from '../install/orcad-remote-pid-marker'
 import { sshCommandExitError } from '../../ssh/remote-exec/remote-exec-command'
 
 export const OLD = '0.1.0+aa01'
@@ -18,6 +20,10 @@ export type CrashMode = 'before' | 'after'
 
 export function isReadinessRead(command: string): boolean {
   return command.startsWith('head -c ') || command.includes('orcad_readiness_wait')
+}
+
+function recordResponse(value: string | null): string {
+  return value === null ? '__ORCAD_RECORD_ABSENT__\n' : `__ORCAD_RECORD_PRESENT__\n${value}`
 }
 
 const WAKE_OWNER = '.orca-fence-owner'
@@ -155,24 +161,19 @@ export class FakeOrcadHost {
     }
     // Fence release removes its owner token; mutation heartbeats only inspect it.
     if (command.includes(WAKE_OWNER) && !command.includes('orcad-state-mutation.lock')) {
-      return this.wakeOwner === null || !this.fence
-        ? '__ORCAD_RECORD_ABSENT__\n'
-        : `__ORCAD_RECORD_PRESENT__\n${this.wakeOwner}`
+      return recordResponse(this.fence ? this.wakeOwner : null)
     }
     const version = /\/orcad-(\d+\.\d+\.\d+\+[0-9a-f]+)/u.exec(command)?.[1] ?? null
     const snapshot = /orcad-state-snapshots\/([A-Za-z0-9][A-Za-z0-9.+-]*)/u.exec(command)?.[1]
-    if (command.includes('__ORCAD_RECORD_PRESENT__') && command.includes('orcad.lock')) {
+    if (command.includes('__ORCAD_RECORD_PRESENT__') && command.includes(product.profileLockFile)) {
       const owner = [...this.alive][0]
-      return owner
-        ? `__ORCAD_RECORD_PRESENT__\n${JSON.stringify(lockRecord(owner))}`
-        : '__ORCAD_RECORD_ABSENT__\n'
+      return recordResponse(owner ? JSON.stringify(lockRecord(owner)) : null)
     }
     if (command.includes('-managed-stop ') && version) {
       return this.runManagedStopCommand(command, version)
     }
     if (command.includes('__ORCAD_RECORD_PRESENT__')) {
-      const value = command.includes('transaction.json') ? this.journal : this.record
-      return value === null ? '__ORCAD_RECORD_ABSENT__\n' : `__ORCAD_RECORD_PRESENT__\n${value}`
+      return recordResponse(command.includes('transaction.json') ? this.journal : this.record)
     }
     if (command.includes('echo LOCKED || echo OPEN')) {
       return this.fence ? 'LOCKED' : 'OPEN'
@@ -187,8 +188,8 @@ export class FakeOrcadHost {
     if (command.includes('__ORCAD_BUILD_HASH__')) {
       return `__ORCAD_BUILD_HASH__ ${BUILD_HASH}\n`
     }
-    if (command.includes('orca-runtime.json')) {
-      return this.alive.size > 0 ? 'LIVE orcad.lock 1' : 'CLEAR'
+    if (command.includes(product.runtimeMetadataFile) && !command.includes('nohup')) {
+      return this.alive.size > 0 ? `LIVE ${product.profileLockFile} 1` : 'CLEAR'
     }
     if (command.includes('echo LIVE;') && version) {
       if (this.alive.has(version)) {
@@ -212,7 +213,7 @@ export class FakeOrcadHost {
             this.data += MIGRATION
           }
         }
-        return '9999'
+        return `${ORCAD_LAUNCH_SPAWNED_MARKER}\n9999`
       })
     }
     if (isReadinessRead(command) && version) {

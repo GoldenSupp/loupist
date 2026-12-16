@@ -7,7 +7,7 @@ import { actsForOwner, OWNER_ACTS_FOR, type BotRequestAsker } from '../../shared
 import { askedByLine } from './bot-owner-writes'
 import { journalSubmission } from './bot-journal-submission.test-fixture'
 import { requestAskersOf } from './bot-request-askers-of'
-import { botRequestAskerLabel, botRequestView } from './bot-request-view'
+import { botRequestView } from './bot-request-view'
 import { connectorAskerHeader } from '../../shared/connector-asker-prompt'
 import { ConnectorAsker } from '../../shared/connector-asker-contract'
 import { storedConnectorAsker } from '../../shared/connector-message-asker'
@@ -331,15 +331,11 @@ describe('a turn the owner typed in Orca', () => {
       { botRequestAskers: () => askers, conversationWorkspaceId: null }
     )
     expect(actsForOwner(receiving ?? [])).toBe(false)
-    // The receiving bot reads who asked as someone Orca can't name, never its owner; a mixed turn
-    // keeps the owner it knows.
+    // An unclaimed device stays unknown even when the owner also asks.
     const turn = readChat(OWNER_ACTS_FOR, typed, [[unclaimed, OWNER_SEND]])
-    expect(turn.askedBy.map(botRequestAskerLabel)).toEqual(['someone Orca cannot name'])
+    expect(turn.askedBy).toEqual([{ kind: 'unknown' }])
     const mixed = readChat(OWNER_ACTS_FOR, typed, [[typed, OWNER_SEND, [unclaimed]]])
-    expect(mixed.askedBy.map(botRequestAskerLabel)).toEqual([
-      'your owner',
-      'someone Orca cannot name'
-    ])
+    expect(mixed.askedBy).toEqual([{ kind: 'owner' }, { kind: 'unknown' }])
     // The owner's own turn sends the owner's request, as before.
     expect(requestAskersOf(readChat(OWNER_ACTS_FOR, typed, [[typed, OWNER_SEND]]))).toEqual([
       { kind: 'owner' }
@@ -350,15 +346,12 @@ describe('a turn the owner typed in Orca', () => {
     // The owner's question, with the device's message steered in: both asked.
     const asked = requestTurn({ askers: [...OWNER_ACTS_FOR] }, true)
     expect(turnActsForOwner(asked)).toBe(false)
-    expect(asked.askedBy.map(botRequestAskerLabel)).toEqual([
-      'your owner',
-      'someone Orca cannot name'
-    ])
+    expect(asked.askedBy).toEqual([{ kind: 'owner' }, { kind: 'unknown' }])
     // The owner's status asks for nothing: beside the device, only the device asked for work.
     const status = { askers: [...OWNER_ACTS_FOR], wantsNothing: true as const }
     const informed = requestTurn(status, true)
     expect(turnActsForOwner(informed)).toBe(false)
-    expect(informed.askedBy.map(botRequestAskerLabel)).toEqual(['someone Orca cannot name'])
+    expect(informed.askedBy).toEqual([{ kind: 'unknown' }])
     // So a question that turn sends tells the bot it asks that the device asked, never the owner.
     const view = botRequestView(
       {
@@ -376,22 +369,19 @@ describe('a turn the owner typed in Orca', () => {
       'm1',
       'orca_session_id:scout'
     )
-    expect(view.for).toBe('someone Orca cannot name')
+    expect(view.for).toBe('someone Loupist cannot name')
     // The status alone still reads as the owner's, and acts for them.
     const statusAlone = requestTurn(status, false)
-    expect(statusAlone.askedBy.map(botRequestAskerLabel)).toEqual(['your owner'])
+    expect(statusAlone.askedBy).toEqual([{ kind: 'owner' }])
     expect(turnActsForOwner(statusAlone)).toBe(true)
     // The owner typed the turn's own opener: they asked for its work, beside the device, though the
     // status that joined it asked for none.
     const ownerAndDevice = requestTurn(status, true, true)
     expect(turnActsForOwner(ownerAndDevice)).toBe(false)
-    expect(ownerAndDevice.askedBy.map(botRequestAskerLabel)).toEqual([
-      'your owner',
-      'someone Orca cannot name'
-    ])
+    expect(ownerAndDevice.askedBy).toEqual([{ kind: 'owner' }, { kind: 'unknown' }])
     // The owner's own message with the status, no device: the owner asked, and it acts for them.
     const ownerAlone = requestTurn(status, false, true)
-    expect(ownerAlone.askedBy.map(botRequestAskerLabel)).toEqual(['your owner'])
+    expect(ownerAlone.askedBy).toEqual([{ kind: 'owner' }])
     expect(turnActsForOwner(ownerAlone)).toBe(true)
   })
 

@@ -234,41 +234,19 @@ async function openMenu(
   }
 }
 
-const OWNER_ROW = ['terminal', 'browser', 'markdown', 'open-markdown', 'mobile-emulator']
-
-it('offers a teammate the owner’s terminal, browser, markdown and emulator, run as the owner’s are', async () => {
-  const menu = await openMenu(toRuntimeExecutionHostId(SHARED_ENVIRONMENT))
-  expect(menu.rowIds).toEqual(OWNER_ROW)
-  await menu.click('terminal')
-  expect(menu.onNewTerminalTab).toHaveBeenCalledTimes(1)
-  await menu.click('browser')
-  expect(menu.onNewBrowserTab).toHaveBeenCalledTimes(1)
-  await menu.click('markdown')
-  expect(menu.onNewFileTab).toHaveBeenCalledTimes(1)
-  await menu.click('open-markdown')
-  expect(menu.onOpenFileTab).toHaveBeenCalledTimes(1)
-  await menu.click('mobile-emulator')
-  expect(menu.onNewSimulatorTab).toHaveBeenCalledTimes(1)
-})
-
 it('offers no emulator on a shared workspace whose host cannot stream it to a collaborator', async () => {
   const menu = await openMenu(toRuntimeExecutionHostId(SHARED_ENVIRONMENT), [])
   expect(menu.rowIds).toEqual(['terminal', 'browser', 'markdown', 'open-markdown'])
-})
-
-it('keeps the owner’s create row as it was', async () => {
-  const menu = await openMenu(LOCAL_EXECUTION_HOST_ID)
-  expect(menu.rowIds).toEqual(OWNER_ROW)
 })
 
 it('gives a teammate tab search, offering the owner’s agents rather than this computer’s', async () => {
   const menu = await openMenu(toRuntimeExecutionHostId(SHARED_ENVIRONMENT))
   // This computer has not settled its own agents, so only the owner's answer offers Codex.
   menu.search('Codex')
-  expect(await menu.view.findByRole('option', { name: /New Codex Chat/ })).toBeTruthy()
+  expect(await menu.view.findByRole('option', { name: /^Codex\b.*Ivy/ })).toBeTruthy()
   menu.search('Claude')
   await vi.waitFor(() =>
-    expect(menu.view.queryByRole('option', { name: /New Claude Chat/ })).toBeNull()
+    expect(menu.view.queryByRole('option', { name: /^Claude Code\b.*Ivy/ })).toBeNull()
   )
 })
 

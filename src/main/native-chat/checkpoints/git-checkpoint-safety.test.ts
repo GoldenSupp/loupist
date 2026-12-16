@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { captureGitCheckpoint } from './git-checkpoint-capture'
 import { selectCleanDirectoryTargets } from './git-checkpoint-clean-discovery'
 import { resolveContainedHostTarget } from './git-checkpoint-file-identity'
@@ -15,7 +15,14 @@ import { installRealWorkerThreadChildProcesses } from '../../worker-thread-child
 const execFileAsync = promisify(execFile)
 const cleanupDirs: string[] = []
 
+beforeEach(() => {
+  // A host filter.lfs.process takes precedence over the fixture's clean and smudge commands.
+  vi.stubEnv('GIT_CONFIG_GLOBAL', process.platform === 'win32' ? 'NUL' : '/dev/null')
+  vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1')
+})
+
 afterEach(async () => {
+  vi.unstubAllEnvs()
   await Promise.all(
     cleanupDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true }).catch(() => {}))
   )

@@ -15,6 +15,7 @@ import { createCompatibleRuntimeStatusResponse } from '@/runtime/rpc/testing/run
 import type { RemoteServerUpdateCheck } from '@/store/slices/runtime-host-updates/remote-server-updates'
 import type { UpdateCheckOptions } from '../../../../../../shared/updater/update-status-types'
 import { RemoteServerUpdateDialog, openRemoteServerUpdateDialog } from './RemoteServerUpdateDialog'
+import { isOldOrcadManualUpdate } from './RemoteServerUpdateStatus'
 
 afterEach(() => {
   cleanup()
@@ -207,4 +208,31 @@ it('checks on the release track its opening was started with', async () => {
   await act(async () => pending[0]({ revision: 0 }))
   act(() => useAppStore.setState({ remoteServerUpdatesCheckRevision: 1 }))
   expect(calls).toEqual([{ includePrerelease: true }, { includePrerelease: true }])
+})
+
+it('distinguishes legacy Linux servers from hosts restricted to manual updates', () => {
+  const support: RemoteServerUpdateSupport = {
+    installMode: 'unsupported-headless-serve',
+    automatic: false,
+    reason: 'updater-unavailable'
+  }
+  const legacy: RemoteServerUpdateEntry = {
+    ...server,
+    phase: 'manual',
+    isLinuxOrcad: true,
+    support
+  }
+
+  expect(isOldOrcadManualUpdate(legacy)).toBe(true)
+  expect(isOldOrcadManualUpdate({ ...legacy, isLinuxOrcad: false })).toBe(false)
+  expect(isOldOrcadManualUpdate({ ...legacy, support: { ...support, manualOnly: true } })).toBe(
+    false
+  )
+  expect(
+    isOldOrcadManualUpdate({
+      ...legacy,
+      support: { ...support, reason: 'manual-service-update-required' }
+    })
+  ).toBe(false)
+  expect(isOldOrcadManualUpdate({ ...legacy, support: null })).toBe(false)
 })

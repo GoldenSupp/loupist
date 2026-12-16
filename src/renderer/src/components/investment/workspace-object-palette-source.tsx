@@ -1,3 +1,4 @@
+import { useAppStoreKeyWhen } from '@/store/use-app-store-keys'
 import { useMemo } from 'react'
 import { useAppStore } from '@/store'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
@@ -60,7 +61,7 @@ export function useWorkspaceObjectPaletteSource({
   visible: boolean
 }): PaletteExtraSource | null {
   const t = useTranslate()
-  const activeWorktreeId = useAppStore((s) => (visible ? s.activeWorktreeId : null))
+  const activeWorktreeId = useAppStoreKeyWhen(visible, 'activeWorktreeId', (id) => id, null)
   const trimmed = query.trim()
 
   return useMemo(() => {

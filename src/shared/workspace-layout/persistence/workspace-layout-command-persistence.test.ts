@@ -3,12 +3,64 @@
 import { describe, expect, it } from 'vitest'
 import '../../execution-host/execution-host'
 import { applyLayoutCommand } from '../workspace-layout-commands'
-import { build, testContext, WS } from '../commands/workspace-layout-command.test-fixture'
-import './workspace-layout-load'
+import { asLoaded, build, testContext, WS } from '../commands/workspace-layout-command.test-fixture'
+import { loadWorkspaceLayout } from './workspace-layout-load'
 import type { WorkspaceLayoutModel } from '../workspace-layout-model'
 import './workspace-layout-profile.test-fixture'
-import './workspace-layout-save'
+import { saveWorkspaceLayout } from './workspace-layout-save'
 import './workspace-layout-session.test-fixture'
+
+it('keeps a chart in its split through a layout save and reload', () => {
+  const context = testContext()
+  const { model } = build(context, [
+    { type: 'createTerminalTab', workspace: WS, groupId: 'chat' },
+    {
+      type: 'openInvestmentTab',
+      workspace: WS,
+      tabId: 'chart-tab',
+      entityId: '["investment-v2","local","project","project-1",null,"chart","NVDA","","",""]',
+      groupId: 'chart-group',
+      split: { besideGroupId: 'chat', direction: 'right' }
+    }
+  ])
+  const saved = saveWorkspaceLayout(asLoaded(model))
+  const restored = loadWorkspaceLayout('local', saved, context).layout.workspaces[WS]
+  expect(restored?.tabs.find((tab) => tab.id === 'chart-tab')).toMatchObject({
+    kind: 'investment',
+    entityId: '["investment-v2","local","project","project-1",null,"chart","NVDA","","",""]'
+  })
+  expect(restored?.groups.find((group) => group.id === 'chart-group')?.tabOrder).toEqual([
+    'chart-tab'
+  ])
+})
+
+it('persists a portfolio book change in the same tab and refuses a stale selection', () => {
+  const context = testContext()
+  const portfolio = {
+    type: 'openInvestmentTab',
+    workspace: WS,
+    tabId: 'portfolio-tab',
+    entityId: '["investment","local","project","project-1",null,"portfolio"]'
+  } as const
+  const book = {
+    ...portfolio,
+    previousEntityId: portfolio.entityId,
+    entityId:
+      '["investment-v2","local","project","project-1",null,"portfolio","retirement","","selection",""]'
+  }
+  const { model } = build(context, [portfolio, book])
+  const restored = loadWorkspaceLayout(
+    'local',
+    saveWorkspaceLayout(asLoaded(model)),
+    context
+  ).layout
+  expect(restored.workspaces[WS]?.tabs).toMatchObject([
+    { id: 'portfolio-tab', kind: 'investment', entityId: book.entityId }
+  ])
+  expect(applyLayoutCommand(restored, { ...book, entityId: portfolio.entityId }, context).ok).toBe(
+    false
+  )
+})
 
 describe('the legacy persistence record through commands', () => {
   it('advances the revision only for commands that change terminal panes', () => {

@@ -36,7 +36,7 @@ export async function checkedWorkerOrigin(
     throw new BotItemError(
       'item_closed',
       item.ownerBotId === writer.bot.id
-        ? `Item ${item.number} is ${closed}; reopen it with \`orca bot item set ${item.number} --status in-progress\`, or add a new one.`
+        ? `Item ${item.number} is ${closed}; reopen it with \`loupist bot item set ${item.number} --status in-progress\`, or add a new one.`
         : `Item ${item.number} is ${closed}. Ask its bot.`
     )
   }
@@ -56,5 +56,23 @@ export async function checkedWorkerOrigin(
       title: item.title,
       chatTitle: context.runtime.botItems.owningChat(item).title
     }
+  }
+}
+
+/** Stamps the checked origin onto worker-start params and defaults a new task's title to the item's title. */
+export function withCheckedWorkerOrigin<
+  T extends { task?: string; retryOf?: string; taskTitle?: string; origin?: string }
+>(params: T, checked: { origin: string; linkedItem: LinkedBotItem } | undefined): T {
+  if (!checked) {
+    return params
+  }
+  const itemTaskTitle =
+    !params.task && !params.retryOf && !params.taskTitle?.trim()
+      ? checked.linkedItem.title.trim() || undefined
+      : undefined
+  return {
+    ...params,
+    origin: checked.origin,
+    ...(itemTaskTitle ? { taskTitle: itemTaskTitle } : {})
   }
 }

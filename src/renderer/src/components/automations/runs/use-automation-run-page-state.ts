@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useEffect } from 'react'
 import { inWorkspace } from '../workspace-automation-scope'
 import { useTranslate } from '@/i18n/use-translate'
@@ -55,7 +56,7 @@ export function useAutomationRunPageState({
   >
 }) {
   const t = useTranslate()
-  const workspaceOnly = useAppStore((s) => s.automationsWorkspaceOnly)
+  const workspaceOnly = useAppStoreKey('automationsWorkspaceOnly')
   const activeScope = list.scope
   const {
     pendingAutomationRunNavigation,

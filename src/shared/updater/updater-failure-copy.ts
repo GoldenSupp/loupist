@@ -5,6 +5,16 @@ export const UPDATER_FAILURE_COPY = {
   macStagingTimeout: 'macOS is still preparing the update. If this persists, quit and reopen Orca.',
   automaticInstallCheckpointFailed:
     'Orca could not save the current window before restarting. Try installing the update again.',
+  restartToInstallFailedMac:
+    'Could not restart to install the update. Quit and reopen Loupist, then try again.',
+  installerStartFailed: 'Could not start the update installer. Loupist remains open.',
+  runningInstancesCheckFailed:
+    'Could not check for other running Loupist instances. Loupist remains open. Try again. If the check keeps failing, close the other Loupist instances and background loupist serve servers, then quit Loupist to let the update install on exit. Reopen Loupist afterwards.',
+  serveRestartPrepareFailed:
+    'Could not prepare the supervised server restart. Loupist remains running.',
+  serveNotSupervised:
+    'This loupist serve process was not started by an update-capable supervisor. Keep it running and update Loupist through its service manager.',
+  serveUpdateIncomplete: 'The server update did not complete: {{reason}}',
   releaseNotReady: "A newer release isn't available for this device yet. Check again later.",
   updateServerUnreachable: "Couldn't reach the update server. Try again in a few minutes.",
   daemonProtocolDowngrade:

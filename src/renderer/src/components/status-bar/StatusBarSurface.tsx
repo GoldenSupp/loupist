@@ -1,11 +1,10 @@
 import { withShortcutHint } from '@/lib/keyboard/with-shortcut-hint'
 import { PanelsTopLeft } from 'lucide-react'
 import React from 'react'
-import { useTranslation } from 'react-i18next'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store'
+import { useAppStoreFields } from '@/store/use-app-store-keys'
 import { selectAppRailWidth } from '../app-rail/app-rail-layout'
 import { shouldOpenStatusBarContextMenu } from './composition/status-bar-context-menu-policy'
 import { CaffeinateStatusSegment } from './CaffeinateStatusSegment'
@@ -49,9 +48,10 @@ export function StatusBarSurface({
   floatingTerminalOpen
 }: StatusBarProps): React.JSX.Element | null {
   const t = useTranslate()
-  // Memoized labels still need to follow language changes.
-  useTranslation()
-  const railWidth = useAppStore(selectAppRailWidth)
+  const railWidth = useAppStoreFields(
+    ['settings', 'appRailPreview', 'appRailIntroStage'],
+    selectAppRailWidth
+  )
   const controller = useStatusBarController(floatingTerminalOpen)
   if (!controller) {
     return null

@@ -51,10 +51,10 @@ describe('recordRendererBreadcrumbFromRenderer', () => {
         (breadcrumb) => breadcrumb.name === name && breadcrumb.origin === origin
       )
       expect(stored.map((breadcrumb) => breadcrumb.data)).toEqual([
-        { ...viewedRepeat, suppressedSinceLast: 1 },
-        muted,
-        anomalyFirst,
-        anomalySecond
+        { ...viewedRepeat, workspaceId: '[redacted-path]', suppressedSinceLast: 1 },
+        { ...muted, workspaceId: '[redacted-path]' },
+        { ...anomalyFirst, workspaceId: '[redacted-path]' },
+        { ...anomalySecond, workspaceId: '[redacted-path]' }
       ])
     } finally {
       vi.useRealTimers()

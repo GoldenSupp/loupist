@@ -40,6 +40,7 @@ export function usePluginPageNavigation(
 ): PluginPageNavigation {
   const [history, setHistory] = useState<{ pluginKey: string; fromInstallLink: boolean }[]>([])
   const historyRef = useRef(history)
+  const originGroup = useRef<string | undefined>(undefined)
   const current = history.at(-1)
   const openKey = current?.pluginKey ?? null
   const [returnKey, setReturnKey] = useState<string | null>(null)
@@ -48,10 +49,18 @@ export function usePluginPageNavigation(
     if (openKey || !returnKey) {
       return
     }
-    const name = document.querySelector<HTMLButtonElement>(
+    // A responsive highlight may hide the first copy of a visible catalog row.
+    const names = document.querySelectorAll<HTMLButtonElement>(
       `[data-plugin-key="${CSS.escape(returnKey)}"] [data-plugin-row-name]`
     )
-    name?.focus()
+    const visible = Array.from(names).filter((name) => name.getClientRects().length > 0)
+    const original = visible.find(
+      (name) =>
+        name.closest<HTMLElement>('[data-plugin-group]')?.dataset.pluginGroup ===
+        originGroup.current
+    )
+    const target = original ?? visible[0]
+    target?.focus()
     setReturnKey(null)
   }, [openKey, returnKey])
 
@@ -59,6 +68,10 @@ export function usePluginPageNavigation(
     (pluginKey, options) => {
       if (historyRef.current.at(-1)?.pluginKey === pluginKey) {
         return
+      }
+      if (historyRef.current.length === 0) {
+        originGroup.current =
+          document.activeElement?.closest<HTMLElement>('[data-plugin-group]')?.dataset.pluginGroup
       }
       onNavigate?.(pluginKey)
       historyRef.current = [
@@ -124,6 +137,20 @@ export function usePluginPageNavigation(
   }
 }
 
+// Share the running app's version across a held-update toast and its Details dialog.
+let versionRequest: Promise<string> | undefined
+
+export function readOrcaVersion(): Promise<string> {
+  versionRequest ??= window.api.updater
+    .getVersion()
+    .then(pluginHostVersion)
+    .catch((error: unknown) => {
+      versionRequest = undefined
+      throw error
+    })
+  return versionRequest
+}
+
 /** The version plugins are gated against, for "Needs Orca X" checks; null until known. Why not
  *  the raw app version: main gates on pluginHostVersion, and a development build's package version
  *  lags the fields it already reads, so the two must agree. */
@@ -131,11 +158,10 @@ export function useOrcaVersion(): string | null {
   const [version, setVersion] = useState<string | null>(null)
   useEffect(() => {
     let stale = false
-    void window.api.updater
-      .getVersion()
+    void readOrcaVersion()
       .then((value) => {
         if (!stale) {
-          setVersion(pluginHostVersion(value))
+          setVersion(value)
         }
       })
       .catch(() => undefined)

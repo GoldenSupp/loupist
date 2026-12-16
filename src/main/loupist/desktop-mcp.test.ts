@@ -18,7 +18,7 @@ const desktop = vi.hoisted(() => ({
   isVisible: () => true,
   isMinimized: () => false
 }))
-vi.mock('../ipc/ui', () => ({ getTrustedUIRendererWindow: () => desktop }))
+vi.mock('../window/app-window-registry', () => ({ mainWindow: () => desktop }))
 vi.mock('electron', () => ({
   dialog: { showMessageBox: () => desktop.answer() }
 }))

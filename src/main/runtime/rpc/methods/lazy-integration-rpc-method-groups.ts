@@ -12,16 +12,37 @@ const localMcpMethods = new Set([
   'mcpServers.setWorkspaces',
   'mcpServers.connect'
 ])
+// The sidebar reads these inventories before any bot, connector or webhook is used.
+const inventory = prefixRpcMethodGroup(
+  ['bots.groups.', 'bots.access.'],
+  async () => {
+    const [bots, groups, access, sessions] = await Promise.all([
+      import('./bots-list'),
+      import('./bot-groups'),
+      import('./bots-access'),
+      import('./mcp-stale-sessions')
+    ])
+    return [
+      bots.BOT_LIST_METHOD,
+      ...groups.BOT_GROUP_METHODS,
+      ...access.BOT_ACCESS_METHODS,
+      ...(macLocalQa ? [] : [sessions.MCP_STALE_SESSIONS_METHOD])
+    ]
+  },
+  { exactNames: ['bots.list', 'mcpServers.sessions.stale'] }
+)
 
 export const LAZY_INTEGRATION_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
+  inventory,
   prefixRpcMethodGroup(
     ['bots.', 'botShare.', 'sharedBots.', 'mcpServers.', 'webhooks.'],
     async () => {
       const { BOT_RPC_METHODS } = await import('./bot-rpc-methods')
+      const methods = BOT_RPC_METHODS.filter((method) => !inventory.matches(method.name))
       if (!isolatedDesktop) {
-        return BOT_RPC_METHODS
+        return methods
       }
-      return BOT_RPC_METHODS.filter(({ name }) =>
+      return methods.filter(({ name }) =>
         name.startsWith('mcpServers.')
           ? !macLocalQa || localMcpMethods.has(name)
           : !(macLocalQa && name.startsWith('bots.tools.')) &&

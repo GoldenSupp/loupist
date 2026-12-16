@@ -1,4 +1,5 @@
 // Per-app encrypted credential store for local Feishu/Lark Custom Apps.
+import { randomUUID } from 'node:crypto'
 import { chmod, mkdir, readFile, unlink } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import * as z from 'zod'
@@ -11,6 +12,7 @@ import {
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { checkLoupistDirectory } from '../../shared/app-lifecycle/identity/loupist-profile'
 import { connectorStateFolder } from '../bots/profile-state-root'
+import { writeSealedConnectorCredentials } from '../connector-cloud/local-connector-host-lifecycle'
 import { credentialFileExists, inCredentialFileOrder } from '../credentials/credential-file-io'
 import {
   CredentialDecryptionError,
@@ -31,6 +33,8 @@ const LarkAppCredentialSchema = lazyZodSchema(() =>
     botOpenId: z.string().min(1).optional(),
     botName: z.string().optional(),
     groupMsgStatus: LarkGroupMsgStatusSchema.optional(),
+    appEnabled: z.boolean().optional(),
+    installationId: z.string().min(1).optional(),
     updatedAt: z.string().min(1)
   })
 )
@@ -53,14 +57,17 @@ export type LarkAppCredential = {
   botOpenId?: string
   botName?: string
   groupMsgStatus?: LarkGroupMsgStatus
+  appEnabled?: boolean
+  installationId?: string
   updatedAt: string
 }
 
-export type LarkAppCredentialInput = Omit<LarkAppCredential, 'updatedAt'> & {
+export type LarkAppCredentialInput = Omit<LarkAppCredential, 'updatedAt' | 'installationId'> & {
+  installationId?: string
   updatedAt?: string
 }
 
-export type LarkAppCredentialPatch = Partial<Omit<LarkAppCredential, 'appId'>>
+export type LarkAppCredentialPatch = Partial<Omit<LarkAppCredential, 'appId' | 'installationId'>>
 
 export function defaultLarkCredentialStorePath(userDataPath?: string): string {
   return join(connectorStateFolder('lark', userDataPath), 'apps.enc')
@@ -100,6 +107,7 @@ export class LarkCredentialStore {
       const map = await this.readMap()
       const saved: LarkAppCredential = LarkAppCredentialSchema.parse({
         ...input,
+        installationId: input.installationId ?? randomUUID(),
         updatedAt: input.updatedAt ?? new Date().toISOString()
       })
       map[saved.appId] = saved
@@ -108,17 +116,39 @@ export class LarkCredentialStore {
     })
   }
 
-  updateApp(appId: string, patch: LarkAppCredentialPatch): Promise<LarkAppCredential | null> {
+  /** Atomically overwrites an unreadable store with a single validated app entry. */
+  overwriteWithApp(input: LarkAppCredentialInput): Promise<LarkAppCredential> {
+    return this.serialized(async () => {
+      const saved: LarkAppCredential = LarkAppCredentialSchema.parse({
+        ...input,
+        installationId: input.installationId ?? randomUUID(),
+        updatedAt: input.updatedAt ?? new Date().toISOString()
+      })
+      await writeSealedConnectorCredentials(
+        'Lark',
+        this.filePath,
+        JSON.stringify({ version: 1, apps: { [saved.appId]: saved } })
+      )
+      return saved
+    })
+  }
+
+  updateApp(
+    appId: string,
+    patch: LarkAppCredentialPatch,
+    expected?: (existing: LarkAppCredential) => boolean
+  ): Promise<LarkAppCredential | null> {
     return this.serialized(async () => {
       const map = await this.readMap()
       const existing = map[appId]
-      if (!existing) {
+      if (!existing || (expected && !expected(existing))) {
         return null
       }
       const next: LarkAppCredential = LarkAppCredentialSchema.parse({
         ...existing,
         ...patch,
         appId,
+        installationId: existing.installationId,
         updatedAt: patch.updatedAt ?? new Date().toISOString()
       })
       map[appId] = next

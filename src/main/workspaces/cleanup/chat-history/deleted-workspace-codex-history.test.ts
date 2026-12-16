@@ -16,7 +16,9 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { zstdCompressSync } from 'node:zlib'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { installFakeAppEnvironment } from '../../../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
+import { initDataPath } from '../../../persistence/loading-store/user-data-path'
 import type { AiVaultSession } from '../../../../shared/ai-vault/contracts/ai-vault-types'
 import type { RuntimeStore } from '../../../runtime/construction/runtime-store-contract'
 import {
@@ -48,11 +50,16 @@ const DATED = ['sessions', '2026', '11', '01']
 let root: string | undefined
 const children: ChildProcess[] = []
 
+function useTestProfile(testRoot: string): void {
+  const userData = join(testRoot, 'user-data')
+  installFakeAppEnvironment({ getPath: () => userData })
+  initDataPath()
+}
+
 afterEach(() => {
   for (const child of children.splice(0)) {
     child.kill()
   }
-  vi.unstubAllEnvs()
   if (root) {
     rmSync(root, { recursive: true, force: true })
     root = undefined
@@ -189,7 +196,7 @@ describe('sweepDeletedWorkspaceChatHistory with Codex rollouts', () => {
     'deletes every name across Codex homes, sweeps stale locks, keeps actively locked or resumed copies, and handles lockless homes',
     async () => {
       root = mkdtempSync(join(tmpdir(), 'orca-codex-history-'))
-      vi.stubEnv('ORCA_USER_DATA_PATH', join(root, 'user-data'))
+      useTestProfile(root)
       const appWorkspaces = join(root, 'workspaces', 'app')
       mkdirSync(join(appWorkspaces, 'live'), { recursive: true })
       const gone = join(appWorkspaces, 'gone')
@@ -351,7 +358,7 @@ describe('Brennan shape: thousands of old rollouts + fresh, vanishing, stale-loc
     'deletes all 2,499 eligible old rollouts in one pass and reports exact per-rule kept counts',
     async () => {
       root = mkdtempSync(join(tmpdir(), 'orca-codex-brennan-'))
-      vi.stubEnv('ORCA_USER_DATA_PATH', join(root, 'user-data'))
+      useTestProfile(root)
       const appWorkspaces = join(root, 'workspaces', 'app')
       const liveFolder = join(appWorkspaces, 'live-workspace')
       mkdirSync(liveFolder, { recursive: true })
@@ -505,7 +512,7 @@ describe('Brennan shape: thousands of old rollouts + fresh, vanishing, stale-loc
 describe('fork parents (backfill and per-workspace callers)', () => {
   it('backfill keeps live-referenced parents and attached children, deletes gone chains in one pass', async () => {
     root = mkdtempSync(join(tmpdir(), 'orca-codex-forks-'))
-    vi.stubEnv('ORCA_USER_DATA_PATH', join(root, 'user-data'))
+    useTestProfile(root)
     const home = join(root, 'codex')
     mkdirSync(join(home, 'thread-writer-locks'), { recursive: true })
 
@@ -583,7 +590,7 @@ describe('fork parents (backfill and per-workspace callers)', () => {
   it('rescans stale v2 caches so attached children still protect their parents on upgrade', async () => {
     root = mkdtempSync(join(tmpdir(), 'orca-codex-v2-cache-'))
     const userData = join(root, 'user-data')
-    vi.stubEnv('ORCA_USER_DATA_PATH', userData)
+    useTestProfile(root)
     const home = join(root, 'codex')
     mkdirSync(join(home, 'thread-writer-locks'), { recursive: true })
     mkdirSync(userData, { recursive: true })
@@ -633,7 +640,7 @@ describe('fork parents (backfill and per-workspace callers)', () => {
 
   it('per-workspace delete protects kept same-workspace children, deletes local chains, and skips global walks for legacy rollouts', async () => {
     root = mkdtempSync(join(tmpdir(), 'orca-codex-ws-delete-'))
-    vi.stubEnv('ORCA_USER_DATA_PATH', join(root, 'user-data'))
+    useTestProfile(root)
     const home = join(root, 'codex')
     mkdirSync(join(home, 'thread-writer-locks'), { recursive: true })
 
@@ -678,7 +685,7 @@ describe('fork parents (backfill and per-workspace callers)', () => {
 describe('archive and compression races', () => {
   it('catches a live fork archived from sessions/ to archived_sessions/ after sessions/ starts scanning', async () => {
     root = mkdtempSync(join(tmpdir(), 'orca-codex-archive-race-'))
-    vi.stubEnv('ORCA_USER_DATA_PATH', join(root, 'user-data'))
+    useTestProfile(root)
     const home = join(root, 'codex')
     mkdirSync(join(home, 'thread-writer-locks'), { recursive: true })
     mkdirSync(join(home, 'archived_sessions'), { recursive: true })
@@ -724,7 +731,7 @@ describe('archive and compression races', () => {
 
   it('removes all representations when a target is archived or compressed between discovery and unlink', async () => {
     root = mkdtempSync(join(tmpdir(), 'orca-codex-compress-race-'))
-    vi.stubEnv('ORCA_USER_DATA_PATH', join(root, 'user-data'))
+    useTestProfile(root)
     const home = join(root, 'codex')
     mkdirSync(join(home, 'thread-writer-locks'), { recursive: true })
     mkdirSync(join(home, 'archived_sessions'), { recursive: true })

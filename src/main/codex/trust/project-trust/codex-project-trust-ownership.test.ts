@@ -16,6 +16,8 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { installFakeAppEnvironment } from '../../../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
+import { initDataPath } from '../../../persistence/loading-store/user-data-path'
 import { markCodexProjectTrusted } from '../../../agent-launch/trust/agent-trust-presets'
 import { removeOrcaCreatedProjectTrustEntries } from './codex-project-trust-worker-client'
 import type * as TomlAtomicWrite from '../../configuration/toml/config-toml-atomic-write'
@@ -50,12 +52,11 @@ describe('Orca-created project trust lifecycle', () => {
   let accountConfigPath: string
   let systemConfigPath: string
   let ledgerPath: string
-  let previousUserDataPath: string | undefined
 
   beforeEach(() => {
     userDataDir = mkdtempSync(join(tmpdir(), 'orca-pretrust-ownership-'))
-    previousUserDataPath = process.env.ORCA_USER_DATA_PATH
-    process.env.ORCA_USER_DATA_PATH = userDataDir
+    installFakeAppEnvironment({ getPath: () => userDataDir })
+    initDataPath()
     const managedHome = join(userDataDir, 'codex-runtime-home', 'home')
     const accountHome = join(userDataDir, 'codex-accounts', 'acct-1', 'home')
     const systemHome = join(userDataDir, 'system-home', '.codex')
@@ -71,11 +72,6 @@ describe('Orca-created project trust lifecycle', () => {
   afterEach(() => {
     beforePublish.run = null
     rmSync(userDataDir, { recursive: true, force: true })
-    if (previousUserDataPath === undefined) {
-      delete process.env.ORCA_USER_DATA_PATH
-    } else {
-      process.env.ORCA_USER_DATA_PATH = previousUserDataPath
-    }
   })
 
   function readLedger(): Record<string, { path: string; written: string }[]> {

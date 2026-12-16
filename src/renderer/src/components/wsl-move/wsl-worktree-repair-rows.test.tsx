@@ -22,9 +22,6 @@ const REASONS = [
   'mapped-drive-unverifiable'
 ]
 
-const buttons = (container: HTMLElement): string[] =>
-  [...container.querySelectorAll('button')].map((button) => button.textContent ?? '')
-
 describe('the move dialog’s Not moving list', () => {
   const preview: WslMovePreview = {
     outcome: 'refused',
@@ -43,41 +40,24 @@ describe('the move dialog’s Not moving list', () => {
     ]
   }
 
-  it('offers Repair only on a repo refused for Windows-Git worktree records', () => {
-    const onRepair = vi.fn(async () => {})
-    const lines = wslMoveNotMovingLines(preview, (ref) => ref.id, 'Ubuntu')
-    const { container } = render(
-      <WslMoveNotMovingList lines={lines} distro="Ubuntu" onRepair={onRepair} />
-    )
-    expect(lines.filter((line) => line.repairRepoId).map((line) => line.name)).toEqual([
-      'windows-git-worktrees'
-    ])
-    expect(buttons(container)).toEqual(['Repair'])
+  it('targets only the repo refused for Windows Git worktree records', () => {
+    const lines = wslMoveNotMovingLines(preview, () => 'same display name', 'Ubuntu')
+    expect(lines.flatMap((line) => line.repairRepoId ?? [])).toEqual(['windows-git-worktrees'])
   })
 
-  it('asks before repairing, saying the worktrees stop working from Windows until the move', () => {
+  it('never repairs on cancel or before explicit confirmation', () => {
     const onRepair = vi.fn(async () => {})
     const lines = wslMoveNotMovingLines(preview, (ref) => ref.id, 'Ubuntu')
-    const { container, getByRole } = render(
+    const { getByRole } = render(
       <WslMoveNotMovingList lines={lines} distro="Ubuntu" onRepair={onRepair} />
     )
+    fireEvent.click(getByRole('button', { name: 'Repair' }))
+    fireEvent.click(getByRole('button', { name: 'Cancel' }))
+    expect(onRepair).not.toHaveBeenCalled()
     fireEvent.click(getByRole('button', { name: 'Repair' }))
     expect(onRepair).not.toHaveBeenCalled()
-    expect(getByRole('alert').textContent).toContain(
-      'Git for Windows and Orca on this computer can’t use them'
-    )
-    fireEvent.click(getByRole('button', { name: 'Cancel' }))
-    expect(buttons(container)).toEqual(['Repair'])
-    fireEvent.click(getByRole('button', { name: 'Repair' }))
     fireEvent.click(getByRole('button', { name: 'Repair for the move' }))
-    expect(onRepair).toHaveBeenCalledWith('windows-git-worktrees')
-  })
-
-  it('gives the text-only refusals a next step', () => {
-    const lines = wslMoveNotMovingLines(preview, (ref) => ref.id, 'Ubuntu')
-    const why = (name: string): string => lines.find((line) => line.name === name)?.why ?? ''
-    expect(why('windows-git-dir')).toContain('git worktree repair')
-    expect(why('mapped-drive-unverifiable')).toContain('File Explorer')
+    expect(onRepair).toHaveBeenCalledExactlyOnceWith('windows-git-worktrees')
   })
 })
 
@@ -97,12 +77,11 @@ describe('a C:\\ project’s Git blockers', () => {
 
   it('offers Repair only for worktrees WSL Git made', () => {
     const onRepair = vi.fn(async () => {})
-    const { container, getByRole } = render(
+    const { getByRole } = render(
       <WslDriveProjectBlockers blockers={blockers} onRepair={onRepair} />
     )
-    expect(buttons(container)).toEqual(['Repair'])
     fireEvent.click(getByRole('button', { name: 'Repair' }))
-    expect(onRepair).toHaveBeenCalledWith('b')
+    expect(onRepair).toHaveBeenCalledExactlyOnceWith('b')
   })
 })
 
@@ -128,8 +107,9 @@ describe('when Repair can’t fix every record', () => {
       createdBy: 'wsl-git',
       records: [{ path: '/mnt/c/src/locked', reason: 'unreadable' }]
     })
-    expect(message).toContain('/mnt/c/src/locked (Orca can’t access its folder)')
+    expect(message).toContain('/mnt/c/src/locked')
     expect(message).not.toContain('/mnt/c/src/locked (its folder is gone)')
+    expect(message).not.toContain('prune')
   })
 
   it('drops the prune advice from the move dialog’s refusal', () => {

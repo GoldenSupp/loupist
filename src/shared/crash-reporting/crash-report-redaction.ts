@@ -3,6 +3,10 @@ import type {
   CrashReportBreadcrumbInput,
   CrashReportDetailValue
 } from './crash-reporting'
+import {
+  QUOTED_FORWARD_SLASH_WSL_PATH_SOURCE,
+  UNQUOTED_FORWARD_SLASH_WSL_PATH_SOURCE
+} from '../observability/server-path-redaction'
 import { sliceAtCodeUnitLimit } from '../text/surrogate-safe-text-slice'
 
 const MAX_STRING_DETAIL_LENGTH = 240
@@ -33,8 +37,12 @@ const SECRET_ASSIGNMENT_PATTERN = new RegExp(
 
 // Quoted paths retain spaces; unquoted paths stop at whitespace to preserve prose.
 const PATH_PATTERNS = [
-  /\bfile:\/[^\r\n]+?(?=:\d+:\d+\)?(?:\s|$)|[\r\n]|$)/gi,
   /::(?:[\\/]|[A-Za-z]:[\\/]|\[redacted-path\])[^\r\n]*/g,
+  // Redact file:// URLs before generic path rules; quoted first so spaces stay intact.
+  /(["'`])file:\/\/(?:(?!\1)[^<>\n\r])+\1/gi,
+  /\bfile:\/\/[^\s"'`<>)]+/gi,
+  new RegExp(QUOTED_FORWARD_SLASH_WSL_PATH_SOURCE, 'gi'),
+  new RegExp(UNQUOTED_FORWARD_SLASH_WSL_PATH_SOURCE, 'gi'),
   /(["'`])\/[A-Za-z0-9._-]+\/(?:(?!\1)[^<>\n\r])+\1/g,
   /(["'`])[A-Za-z]:\\(?:(?!\1)[^<>\n\r])+\1/gi,
   /(["'`])\\\\[^\\\s"'`<>\n\r)]+\\(?:(?!\1)[^<>\n\r])+\1/gi,

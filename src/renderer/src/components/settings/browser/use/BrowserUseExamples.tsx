@@ -54,11 +54,12 @@ export function BrowserUseExamples(): React.JSX.Element {
             key={prompt}
             className="flex items-start gap-2 rounded-lg border border-border/50 bg-background/60 px-3 py-2"
           >
-            <p className="flex-1 text-2xs leading-relaxed text-foreground/90">
+            <p className="min-w-0 flex-1 wrap-anywhere text-2xs leading-relaxed text-foreground/90">
               {t('auto.components.settings.BrowserUseExamples.59722f31b4', '"')}
               {prompt}
               {t('auto.components.settings.BrowserUseExamples.b84807f228', '"')}
             </p>
+
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button

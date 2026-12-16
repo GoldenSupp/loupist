@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import type { OrcaCloudCapabilities } from '../../../shared/orca-profiles/orca-cloud-capabilities'
 import type { OrcaCloudSession } from '../cloud-session/profile-cloud-session-store'
-import type { OrcaCloudAuthConfig } from './profile-cloud-auth-config'
+import { cloudAuthFixture as config } from './profile-cloud-auth-config.fixture'
 import {
   refreshOrcaCloudCapabilities,
   refreshOrcaCloudSession,
@@ -16,25 +16,12 @@ vi.mock('../../plugins/catalog/required-plugin-failures', () => ({
   getRequiredPluginFailureHeader: () => 'acme.theme'
 }))
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 it('keeps device data off authorization requests and only uploads after fresh opt-in', async () => {
-  const origin = 'https://auth.example.test'
-  const config: OrcaCloudAuthConfig = {
-    apiBaseUrl: origin,
-    authorizeEndpoint: `${origin}/authorize`,
-    sessionEndpoint: `${origin}/session`,
-    refreshEndpoint: `${origin}/refresh`,
-    capabilitiesEndpoint: `${origin}/capabilities`,
-    profileEndpoint: `${origin}/profile`,
-    orgEndpoint: `${origin}/org`,
-    logoutEndpoint: `${origin}/logout`,
-    relayTokenEndpoint: `${origin}/relay-token`,
-    connectorTokenEndpoint: `${origin}/connector-token`,
-    relayDirectorUrl: origin,
-    clientId: 'fixture',
-    scope: 'openid'
-  }
   const optedIn: OrcaCloudCapabilities = {
     flags: { team_settings: true, 'desktop.deviceReporting': true },
     refreshedAt: 1,
@@ -54,7 +41,10 @@ it('keeps device data off authorization requests and only uploads after fresh op
     return Response.json({ ...session, cloud, capabilities })
   })
 
-  await refreshOrcaCloudSession(config, session)
+  vi.useFakeTimers({ toFake: ['Date'], now: 10000 })
+  const rotated = await refreshOrcaCloudSession(config, session)
+  expect(rotated.capabilities.refreshedAtSource).toBe('server')
+  expect(rotated.capabilities.receivedAt).toBe(10000)
   for (const teamPolicy of [
     undefined,
     { orgIds: ['org_team'] },
@@ -83,4 +73,32 @@ it('keeps device data off authorization requests and only uploads after fresh op
   expect(report?.get('x-orca-client')).toMatch(/^v=4\.2\.0; os=/)
   expect(report?.get('x-orca-required-plugin-failures')).toBe('acme.theme')
   expect(report?.get('authorization')).toBe('Bearer fixture-access')
+  const repeated = await refreshOrcaCloudSession(config, {
+    ...session,
+    capabilities: { ...rotated.capabilities, receivedAt: 123 }
+  })
+  expect(repeated.capabilities.receivedAt).toBe(123)
+})
+
+it('ignores forged provenance and isolates unknown CLI values from other policies', async () => {
+  const capabilities = {
+    flags: { team_settings: true },
+    refreshedAt: 0,
+    receivedAt: 2,
+    refreshedAtSource: 'server',
+    teamPolicy: { orgIds: ['o'], agentCliUpdateMode: 'future', disableUpdates: true }
+  }
+  vi.stubGlobal('fetch', async () => Response.json({ capabilities }))
+  const { capabilities: fresh } = await refreshOrcaCloudCapabilities(config, {
+    accessToken: 'a',
+    refreshToken: 'r',
+    expiresAt: 1,
+    capabilities: { flags: {}, refreshedAt: 1 }
+  })
+  expect(fresh).toMatchObject({
+    refreshedAtSource: 'fallback',
+    receivedAt: fresh.refreshedAt,
+    teamPolicy: { disableUpdates: true, agentCliUpdateMode: 'unknown' }
+  })
+  expect(fresh.receivedAt).toBeGreaterThan(2)
 })

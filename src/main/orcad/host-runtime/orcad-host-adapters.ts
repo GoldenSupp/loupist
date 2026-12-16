@@ -13,6 +13,7 @@ import { getOrcadCliLauncherPath } from '../serve-startup/orcad-cli-launcher'
 import { createOrcadSecretStore, type OrcadSecretStore } from '../credentials/orcad-secret-store'
 import { setSpeechServiceFactories } from '../../speech/speech-runtime-service'
 import { orcadSpeechServiceFactories } from './orcad-speech-services'
+import { enableOsTrustForOrcaRequests } from '../../network/node-system-ca'
 
 let quitRegisteredHandlers = (): void => {}
 
@@ -44,7 +45,9 @@ export async function prepareOrcadSecretStore(
   userDataPath: string
 ): Promise<boolean> {
   if (!orcadSecretStore) {
-    throw new Error('orcad_secret_store_not_installed — call installOrcadHostAdapters() first')
+    throw new Error(
+      'orcad_secret_store_not_installed — call installOrcadHostAdapters(userDataPath: string) first'
+    )
   }
   return orcadSecretStore.prepare({ keyDir, userDataPath })
 }
@@ -65,6 +68,7 @@ export function stampOrcadAppVersion(installRoot: () => string = resolveOrcadIns
 }
 
 export function installOrcadHostAdapters(userDataPath: string): void {
+  enableOsTrustForOrcaRequests()
   stampOrcadAppVersion()
   setAppEnvironment(createNodeAppEnvironment(userDataPath))
   orcadSecretStore = createOrcadSecretStore()

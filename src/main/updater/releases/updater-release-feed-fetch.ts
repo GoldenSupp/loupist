@@ -1,5 +1,5 @@
 import product from '../../../shared/app-lifecycle/identity/loupist-product.json'
-import { net } from 'electron'
+import { getMainHttpClient } from '../../network/http-client'
 import { normalizeTagToVersion } from '../../../shared/updater/release-channel'
 import { compareVersions, isValidVersion } from './updater-fallback'
 import { raceWithAbort, type DatedReleaseTag } from './updater-release-delay'
@@ -62,7 +62,7 @@ async function fetchReleaseFeedOnce(deadline: AbortSignal): Promise<DatedRelease
   }
   try {
     // Headers wait on the total deadline only; the stall timer starts with the body.
-    const res = await net.fetch(ATOM_FEED_URL, {
+    const res = await getMainHttpClient().fetch(ATOM_FEED_URL, {
       signal: AbortSignal.any([stalled.signal, deadline])
     })
     if (!res.ok || !res.body) {

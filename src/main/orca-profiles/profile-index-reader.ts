@@ -1,3 +1,7 @@
+import {
+  restoreAgentCliLocks,
+  clearPendingAgentCliLocks
+} from './cloud-auth/profile-agent-cli-lock'
 import { readFile } from 'node:fs/promises'
 import type { OrcaProfileIndex } from '../../shared/orca-profiles/orca-profiles'
 import { strictLocalProfile } from '../startup/desktop-runtime-policy'
@@ -12,6 +16,7 @@ export function observeProfileIndex(path?: string): void {
 }
 
 export function recordIndexWrite(path: string, index: OrcaProfileIndex, rotated: boolean): void {
+  clearPendingAgentCliLocks(path)
   if (observed?.path === path && observed.copies) {
     const [primary, backup]: unknown[] = JSON.parse(observed.copies)
     observed.copies = JSON.stringify([index, rotated ? primary : backup])
@@ -36,6 +41,7 @@ export function checkProfileIndexCopies(
   const strict = strictLocalProfile()
   const backup = strict || !primary ? normalizeProfileIndex(copies[1]) : null
   const index = primary ?? backup
+  restoreAgentCliLocks(path, index)
   if (strict) {
     if (!allowDamaged && !index && copies.some((copy) => copy !== undefined)) {
       throw new Error(`Could not read active profile index ${path}`)

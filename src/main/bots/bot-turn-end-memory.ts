@@ -10,7 +10,6 @@ import {
   botMemoryKnown,
   botTurnFingerprint as fingerprint
 } from './bot-turn-memory-update'
-import type { BotFirstRun } from './bot-turn-context-types'
 import type { BotTurnGiven as Given } from './bot-turn-given'
 import { writesHomeFile } from './bot-turn-source'
 import { besideTurn, type BotChatJournal, turnOpenedAt, turnRows } from './bot-turn-rows'
@@ -22,7 +21,6 @@ import { writeBotTurnMemoryReceipt } from './bot-turn-memory-receipt'
 export type BotTurnEndMemory = {
   fs: Pick<BotHomeFilesystem, 'readText' | 'replaceText' | 'writeText'> &
     Partial<Pick<BotHomeFilesystem, 'listNames' | 'statFile' | 'makeDirectory'>>
-  firstRun: BotFirstRun
   chats: BotChatJournal
   record: Pick<
     BotMemoryRecord,
@@ -42,7 +40,7 @@ export type BotTurnEndMemory = {
 // the turn's edit rows.
 /** The turn end's work, for the chat's next read to wait on; null when the session isn't a bot's. */
 export function endBotTurnMemory(
-  { fs, firstRun, chats, record, given, update, readTopics }: BotTurnEndMemory,
+  { fs, chats, record, given, update, readTopics }: BotTurnEndMemory,
   sessionId: string,
   turnId: string,
   readItems: (since: number | null) => Promise<TurnEndedRows>,
@@ -63,8 +61,6 @@ export function endBotTurnMemory(
         const journal = await readItems(since)
         const { items } = journal
         const turn = since === null ? items : items.filter((item) => item.sequence > since)
-        // That turn's own opener: rows written since, such as a next turn's, are not this end's.
-        firstRun.turnEnded(entry.botId, sessionId, journal, turnId)
         // The other conversations, read only when this end can take a fact into the shared
         // baseline: their outside turns may have written it.
         const own = { sessionId, scannedThrough: since, turn }
@@ -73,9 +69,8 @@ export function endBotTurnMemory(
             .filter(([id, other]) => id !== sessionId && other.botId === entry.botId)
             .map(([id, other]) => ({ sessionId: id, scannedThrough: other.scannedThrough }))
         )
-        const edited = turnRows(journal, turnId, turn).some(
-          ({ body }) => body.kind === 'tool-call' || body.kind === 'diff'
-        )
+        const rows = turnRows(journal, turnId, turn)
+        const edited = rows.some(({ body }) => body.kind === 'tool-call' || body.kind === 'diff')
         const topics = edited ? await readTopics(entry.folder) : new Map()
         // memory/ by the MEMORY.md rule, with no record: the turn's own when it ran alone, from
         // the files the agent had at its start.
@@ -116,8 +111,8 @@ export function endBotTurnMemory(
         // Read through the head: an empty window (a refused send's end names no turn row) must
         // not leave the mark at 0, which would make the next end's window the whole chat.
         const scanned = journal.head ?? items.reduce((max, item) => Math.max(max, item.sequence), 0)
-        const botWrote = (name: 'SOUL.md' | 'MEMORY.md'): boolean =>
-          since !== null && turn.some((item) => writesHomeFile(item.body, name))
+        const wroteSoul =
+          since !== null && rows.some(({ body }) => writesHomeFile(body, entry.folder, 'SOUL.md'))
         const memory = fingerprint(tagged.text)
         // Only a file the turn changed has anything to take; an unchanged one is already had.
         const changed =
@@ -137,7 +132,7 @@ export function endBotTurnMemory(
           !record.changedBesides(entry.botId, sessionId, now.memoryRecord)
         update(sessionId, {
           scannedThrough: scanned,
-          ...(botWrote('SOUL.md') ? { soul: fingerprint(soul) } : {}),
+          ...(wroteSoul ? { soul: fingerprint(soul) } : {}),
           ...(ownMemory
             ? {
                 memory,

@@ -203,6 +203,7 @@ export function AgentLaunchSetupSelectFooter({
   installed,
   searching,
   disabled,
+  optionWriteInFlight,
   density = 'model',
   hideUnavailableEffort = false,
   effortSlot,
@@ -216,6 +217,7 @@ export function AgentLaunchSetupSelectFooter({
   installed: boolean
   searching: boolean
   disabled?: boolean
+  optionWriteInFlight?: boolean
   density?: 'model' | 'switcher'
   hideUnavailableEffort?: boolean
   /** The column beside the models; effort and speed go there, so the tray holds only the rest. */
@@ -230,7 +232,7 @@ export function AgentLaunchSetupSelectFooter({
     return (
       <div className="flex h-[38px] shrink-0 flex-col justify-center border-t border-border px-2.5">
         <AgentLaunchSetupOptionBar
-          {...{ entry, currentModel, onEdit }}
+          {...{ entry, currentModel, optionWriteInFlight, onEdit }}
           optionRows={installed ? optionRows : []}
           alwaysShow
         />
@@ -289,18 +291,22 @@ export function AgentLaunchSetupSelectFooter({
   )
 }
 
+const NO_HELD_OPTIONS: ReadonlySet<string> = new Set()
+
 /** Inline effort and speed toggles for the active agent inside the setup panel. */
 export function AgentLaunchSetupOptionBar({
   entry,
   optionRows,
   currentModel,
   alwaysShow,
+  optionWriteInFlight,
   onEdit
 }: {
   entry: AgentPickerEntry
   optionRows: readonly SessionOptionDescriptor[]
   currentModel: string | undefined
   alwaysShow?: boolean
+  optionWriteInFlight?: boolean
   onEdit: (edit: AgentPickerEdit) => void
 }): React.JSX.Element | null {
   if (!optionRows.length && !alwaysShow) {
@@ -312,10 +318,15 @@ export function AgentLaunchSetupOptionBar({
         <NativeChatSessionOptionRows
           options={optionRows}
           shownReason={null}
-          pendingIds={new Set()}
+          pendingIds={
+            optionWriteInFlight ? new Set(optionRows.map((row) => row.id)) : NO_HELD_OPTIONS
+          }
           divided={false}
           layout="inline"
           onSet={(option, value) => {
+            if (optionWriteInFlight) {
+              return
+            }
             const edit = optionEdit(entry, option, value, currentModel)
             if (edit) {
               onEdit(edit)

@@ -9,6 +9,7 @@ import {
   QUEUED_RIG_CALLER,
   type QueuedMessageTestRig
 } from '../../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig.test-fixture'
+import { eventually } from '../../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig-provider.test-fixture'
 import { setStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { agentSessionMessagePayload } from '../../../shared/agent-session/requests/structured-agent-session-send-mutation'
@@ -53,6 +54,7 @@ async function sendRunPrompt(chat: QueuedMessageTestRig): Promise<void> {
 async function quitBeforeTheAgentGotIt(): Promise<QueuedMessageTestRig> {
   const chat = await createQueuedMessageTestRig({
     starting: true,
+    restartable: true,
     probeOwner: async () => ({ outcome: 'pid-absent' })
   })
   rig = chat
@@ -86,6 +88,8 @@ it('sends a run prompt kept at restart once, straight from a cold start', async 
     sendRunPromptKeptAtRestart(runtime, run, live)
   ])
   await sendRunPromptKeptAtRestart(runtime, run, live)
+  await chat.proveStart()
+  await eventually(async () => expect((await sendsOf(chat))[0]?.handedOverAt).toBeDefined())
   expect(await chat.submission(messageId)).toMatchObject({ rejection: { kind: 'hostRestarted' } })
   expect(await sendsOf(chat)).toHaveLength(1)
   expect(await chat.drafts()).toEqual([])

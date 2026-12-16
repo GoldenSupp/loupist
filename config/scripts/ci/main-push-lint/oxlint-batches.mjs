@@ -18,13 +18,14 @@ export function batchPaths(files, maxChars = MAX_PATH_CHARS_PER_RUN) {
   let current = []
   let chars = 0
   for (const file of files) {
-    if (current.length > 0 && chars + file.length + 1 > maxChars) {
+    const size = (process.platform === 'win32' ? file.length : Buffer.byteLength(file)) + 1
+    if (current.length > 0 && chars + size > maxChars) {
       batches.push(current)
       current = []
       chars = 0
     }
     current.push(file)
-    chars += file.length + 1
+    chars += size
   }
   if (current.length > 0) {
     batches.push(current)

@@ -5,6 +5,7 @@ import { availableParallelism } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
+import { resolveMergeBase } from './check-changed-diff.mjs'
 import {
   collectChangedFiles,
   computePassHash,
@@ -48,6 +49,9 @@ function parseArgs(argv) {
     } else if (argument === '--related') {
       options.related = true
     } else if (argument.startsWith('--base=')) {
+      if (options.base !== null) {
+        throw new Error('Pass --base only once.')
+      }
       options.base = argument.slice('--base='.length)
     } else if (/^--max-?workers=\d+$/i.test(argument)) {
       options.maxWorkers = argument.split('=')[1]
@@ -62,10 +66,6 @@ function parseArgs(argv) {
   return options
 }
 
-function git(root, args) {
-  return execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
-}
-
 function gitShow(root, spec) {
   const result = spawnSync('git', ['show', spec], {
     cwd: root,
@@ -74,26 +74,6 @@ function gitShow(root, spec) {
     stdio: ['ignore', 'pipe', 'ignore']
   })
   return result.status === 0 ? result.stdout : null
-}
-
-function resolveMergeBase(root, requested) {
-  for (const candidate of [requested, process.env.ORCA_CODE_QUALITY_BASE, 'origin/main', 'main']) {
-    if (!candidate) {
-      continue
-    }
-    const verified = spawnSync(
-      'git',
-      ['rev-parse', '--verify', '--quiet', `${candidate}^{commit}`],
-      {
-        cwd: root,
-        stdio: 'ignore'
-      }
-    )
-    if (verified.status === 0) {
-      return { ref: candidate, mergeBase: git(root, ['merge-base', candidate, 'HEAD']) }
-    }
-  }
-  throw new Error('No base: fetch origin/main or pass --base=<ref>.')
 }
 
 function seconds(startedAt) {
@@ -153,6 +133,7 @@ function selectDirectTests(root, related, mobileOnly) {
   if (sources.length === 0) {
     return { files: [...direct], error: null }
   }
+  const pattern = importerPattern(sources)
   const grep = spawnSync(
     'git',
     [
@@ -161,7 +142,8 @@ function selectDirectTests(root, related, mobileOnly) {
       '-z',
       '-E',
       '-e',
-      importerPattern(sources),
+      // Huge alternations can exceed argv limits. The exact import matcher runs in both cases.
+      pattern.length > MAX_PATH_ARGUMENT_CHARS ? `['"]` : pattern,
       '--',
       ...(mobileOnly
         ? [':(glob)mobile/**/*.test.*']
@@ -185,11 +167,14 @@ function selectDirectTests(root, related, mobileOnly) {
       error: (grep.stderr || grep.error?.message || `git grep exited ${grep.status}`).trim()
     }
   }
-  const candidates = (grep.stdout ?? '')
-    .split('\0')
-    .filter((file) => isUnitTestFile(file))
-    .map((file) => [file, readFileSync(path.join(root, file), 'utf8')])
-  for (const file of selectImportingTests(sources, candidates)) {
+  function* candidates() {
+    for (const file of grep.stdout.split('\0')) {
+      if (isUnitTestFile(file) && !direct.has(file)) {
+        yield [file, readFileSync(path.join(root, file), 'utf8')]
+      }
+    }
+  }
+  for (const file of selectImportingTests(sources, candidates())) {
     direct.add(file)
   }
   return { files: [...direct], error: null }
@@ -210,6 +195,19 @@ function buildWorkspacePackages(root, env) {
     throw new Error('pnpm run build:packages failed.')
   }
 }
+
+const MAIN_BLOCKING_RATCHET_NAMES = new Set([
+  'main-blocking-api-ratchet',
+  'main-blocking-helper-ratchet',
+  'main-sync-fs-ratchet'
+])
+const BUN_PREFERRED_RATCHETS = new Set([
+  ...MAIN_BLOCKING_RATCHET_NAMES,
+  'mobile-react-compiler-hazard-ratchet',
+  'legacy-relay-fence-ratchet',
+  'bot-card-field-reader-ratchet',
+  'layout-writer-ratchets'
+])
 
 export function buildTasks(root, plan, { files, mergeBase, maxWorkers, bun, transitive }) {
   const node = process.execPath
@@ -246,7 +244,9 @@ export function buildTasks(root, plan, { files, mergeBase, maxWorkers, bun, tran
   const mobileFiles = explicit.filter(isMobile).map((file) => file.slice('mobile/'.length))
   if (useRelated || rootFiles.length > 0 || mobileFiles.length > 0) {
     const workers = `--maxWorkers=${maxWorkers ?? DEFAULT_VITEST_MAX_WORKERS}`
-    const vitest = (selection) => ({
+    const batchLabel = (runtime, files, index, batches) =>
+      `${runtime} Vitest ${index + 1}/${batches.length} (${files.length} files, starting with ${files[0]})`
+    const vitest = (selection, label) => ({
       ...step(node, [
         'config/scripts/test-runtime/execution-policy/run-vitest.mjs',
         ...selection,
@@ -255,7 +255,7 @@ export function buildTasks(root, plan, { files, mergeBase, maxWorkers, bun, tran
         '--passWithNoTests',
         workers
       ]),
-      label: `root Vitest (${selection[0]})`,
+      label: label ?? `root Vitest (${selection[0]})`,
       independent: true
     })
     const groups = []
@@ -274,14 +274,16 @@ export function buildTasks(root, plan, { files, mergeBase, maxWorkers, bun, tran
               )
             ]
           : []),
-        ...chunkForCommandLine(rootFiles).map((chunk) => vitest(['run', ...chunk]))
+        ...chunkForCommandLine(rootFiles).map((chunk, index, batches) =>
+          vitest(['run', ...chunk], batchLabel('root', chunk, index, batches))
+        )
       ])
     }
     // Keep root and mobile Vitest runs serial so the worker cap applies across both.
     if (mobileFiles.length > 0) {
       groups.push(
-        chunkMobileTestFiles(mobileFiles).map((chunk) => ({
-          label: 'mobile Vitest',
+        chunkMobileTestFiles(mobileFiles).map((chunk, index, batches) => ({
+          label: batchLabel('mobile', chunk, index, batches),
           independent: true,
           run: (context) => runMobileTests(context, chunk, workers)
         }))
@@ -343,20 +345,38 @@ export function buildTasks(root, plan, { files, mergeBase, maxWorkers, bun, tran
       })
     }
   }
+  const checkNames = new Set(plan.checks.map((check) => check.name))
+  const coalesceMainBlocking = [...MAIN_BLOCKING_RATCHET_NAMES].every((name) =>
+    checkNames.has(name)
+  )
+  if (coalesceMainBlocking) {
+    tasks.push({
+      name: 'main-blocking ratchets (sync-fs, api, helper)',
+      steps: [
+        step(bun(), [
+          'config/scripts/static-analysis/ratchet-runner/run-main-blocking-ratchets.mjs'
+        ])
+      ]
+    })
+  }
   for (const check of plan.checks) {
+    if (coalesceMainBlocking && MAIN_BLOCKING_RATCHET_NAMES.has(check.name)) {
+      continue
+    }
+    const useBun = check.runtime === 'bun' || BUN_PREFERRED_RATCHETS.has(check.name)
     tasks.push({
       name: check.name,
       steps: [
         check.oxlint
           ? step(oxlint.command, [...oxlint.prefixArgs, ...check.oxlint])
-          : step(check.runtime === 'bun' ? bun() : node, check.args)
+          : step(useBun ? bun() : node, check.args)
       ]
     })
   }
   return tasks
 }
 
-export async function runTask(task, { root, env, runProcess, stepTimeoutMs }) {
+export async function runTask(task, { root, env, runProcess, stepTimeoutMs, onFailure }) {
   const startedAt = performance.now()
   const failures = []
   const timeoutMs = stepTimeoutMs || null
@@ -378,7 +398,9 @@ export async function runTask(task, { root, env, runProcess, stepTimeoutMs }) {
       } catch (error) {
         output = error.message ?? String(error)
       }
-      failures.push([label, tail(output)].filter(Boolean).join('\n'))
+      const failure = [label, tail(output)].filter(Boolean).join('\n')
+      failures.push(failure)
+      onFailure?.(failure)
       if (!independent) {
         break
       }
@@ -414,7 +436,7 @@ export async function main(root, argv) {
     console.log(`check:changed: no changes against ${ref}.`)
     return 0
   }
-  const hash = computePassHash(root, mergeBase)
+  const hash = computePassHash(root, mergeBase, files)
   if (!options.force && !options.related && readPassHash(root) === hash) {
     console.log('Nothing changed since last passing run.')
     return 0
@@ -456,7 +478,8 @@ export async function main(root, argv) {
   const { runProcess, runProcessSync } = await import('@orca/process-host')
   const { resolvePinnedBunExecutable } =
     await import('../../tool-invocation/pinned-bun-executable.mjs')
-  const bun = () => resolvePinnedBunExecutable(root, runProcessSync) ?? 'bun'
+  let resolvedBun
+  const bun = () => (resolvedBun ??= resolvePinnedBunExecutable(root, runProcessSync) ?? 'bun')
   const tasks = buildTasks(root, plan, {
     files,
     mergeBase,
@@ -483,13 +506,14 @@ export async function main(root, argv) {
       root,
       env,
       runProcess,
-      stepTimeoutMs: options.stepTimeoutMs
+      stepTimeoutMs: options.stepTimeoutMs,
+      // A later test batch can take half an hour. Surface each failure while it is actionable.
+      onFailure: (failure) =>
+        console.error(`\n✗ ${task.name} (${seconds(running.get(task.name))})\n${failure}`)
     })
     running.delete(task.name)
     if (result.ok) {
       console.log(`✓ ${task.name} (${result.elapsed})`)
-    } else {
-      console.error(`\n✗ ${task.name} (${result.elapsed})\n${result.output}`)
     }
     return result
   }).finally(() => clearInterval(heartbeat))

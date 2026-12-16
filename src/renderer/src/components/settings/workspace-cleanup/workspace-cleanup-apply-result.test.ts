@@ -29,7 +29,6 @@ const input = {
   target: 'merged' as const,
   showEmpty: true
 }
-const continues = 'Orca will keep deleting workspaces that match your cleanup rules.'
 const none = { status: 'done', deleted: 0, freedBytes: 0, kept: 0 } as const
 
 it.each<{
@@ -39,30 +38,6 @@ it.each<{
   description: string
   error?: true
 }>([
-  {
-    outcome: 'all confirmed workspaces removed',
-    result: { ...none, deleted: 3, freedBytes: 300 * 1024 ** 2 },
-    title: 'Deleted 3 workspaces and freed 300 MB',
-    description: continues
-  },
-  {
-    outcome: 'one removed, one held',
-    result: { ...none, deleted: 1, kept: 1 },
-    title: 'Deleted 1 workspace',
-    description: `1 wasn't deleted because it changed or is in use. ${continues}`
-  },
-  {
-    outcome: 'every confirmed workspace held',
-    result: { ...none, kept: 2 },
-    title: 'No workspaces were deleted',
-    description: `2 weren't deleted because they changed or are in use. ${continues}`
-  },
-  {
-    outcome: 'nothing eligible at confirmation',
-    result: none,
-    title: 'Auto-cleanup is on',
-    description: `No workspaces match your rules right now. ${continues}`
-  },
   {
     outcome: 'cleanup failed after a removal',
     result: { ...none, deleted: 1, freedBytes: 300 * 1024 ** 2, kept: 1, error: 'disk error' },

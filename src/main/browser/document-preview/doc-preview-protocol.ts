@@ -1,11 +1,10 @@
 import { protocol, session } from 'electron'
-import { macLocalQa } from '../../startup/mac-local-build'
 import {
   DOC_PREVIEW_PARTITION,
   DOC_PREVIEW_SCHEME,
   parseDocPreviewUrl
 } from '../../../shared/document-preview/doc-preview-scheme'
-import { installBrowserSessionPartitionPolicies } from '../sessions/partition-policies/browser-session-partition-policies'
+import { installBrowserSessionPartitionPoliciesSync } from '../sessions/partition-policies/browser-session-partition-policies'
 import { holdBrowserSessionWebRequest } from '../sessions/requests/browser-session-web-request-owner'
 import { MAX_FILE_RANGE_READ_BYTES } from '../../../shared/file-content/file-range-read'
 
@@ -42,18 +41,23 @@ export function isDocPreviewSession(candidate: Electron.Session): boolean {
 }
 
 // Block outbound requests that could exfiltrate grant-readable files.
-// Electron 43 DNS-prefetch bypasses these request hooks.
-const DOC_PREVIEW_CONTENT_SECURITY_POLICY = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
-  "font-src 'self' data:",
-  "connect-src 'self'",
-  "frame-src 'self'",
-  "object-src 'none'"
-  // Electron 43 ignores WebRTC CSP; installDocPreviewGuestPolicy enforces IP handling.
-].join('; ')
+// DNS prefetch bypasses these hooks; the guest renderer disables it.
+function docPreviewContentSecurityPolicy(embeddedImagesOnly: boolean): string {
+  return [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline'",
+    embeddedImagesOnly ? 'img-src data:' : "img-src 'self' data:",
+    "font-src 'self' data:",
+    "connect-src 'self'",
+    "frame-src 'self'",
+    "object-src 'none'"
+    // Electron 43 ignores WebRTC CSP; installDocPreviewGuestPolicy enforces IP handling.
+  ].join('; ')
+}
+
+const DOC_PREVIEW_CONTENT_SECURITY_POLICY = docPreviewContentSecurityPolicy(false)
+const VISUAL_PREVIEW_CONTENT_SECURITY_POLICY = docPreviewContentSecurityPolicy(true)
 
 function notFound(message: string): Response {
   return new Response(message, {
@@ -114,20 +118,36 @@ export async function handleDocPreviewRequest(request: Request): Promise<Respons
     const { createMediaRangeResponse } = await import('../../media/media-range-response')
     return createMediaRangeResponse(request, outcome.contentType, outcome.media)
   }
+  const headers = {
+    'Content-Type': outcome.contentType,
+    'Content-Security-Policy': DOC_PREVIEW_CONTENT_SECURITY_POLICY,
+    'Cache-Control': 'no-store'
+  }
+  if ('html' in outcome) {
+    const { streamDocPreviewHtml } = await import('./doc-preview-ranged-read')
+    const body = streamDocPreviewHtml(grant, outcome.html, request.signal, () => {
+      publishDocPreviewFailure({ grantId: grant.id, relativePath, reason: 'unreadable' })
+    })
+    return new Response(body, {
+      headers: { ...headers, 'Content-Length': String(outcome.html.size) }
+    })
+  }
+  if (relativePath === grant.entryRelativePath && outcome.contentType.startsWith('text/html')) {
+    const { nativeChatVisualPreviewResponse } = await import('./doc-preview-visual')
+    const visual = await nativeChatVisualPreviewResponse(grant, outcome.bytes, request.signal, {
+      ...headers,
+      'Content-Security-Policy': VISUAL_PREVIEW_CONTENT_SECURITY_POLICY
+    })
+    if (visual) {
+      return visual
+    }
+  }
   const bytes = outcome.bytes
   const body =
     bytes.buffer instanceof ArrayBuffer
       ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
       : new Uint8Array(bytes)
-  return new Response(body, {
-    status: 200,
-    headers: {
-      'Content-Type': outcome.contentType,
-      'Content-Security-Policy': DOC_PREVIEW_CONTENT_SECURITY_POLICY,
-      // Reload must re-read workspace files.
-      'Cache-Control': 'no-store'
-    }
-  })
+  return new Response(body, { headers })
 }
 
 export function isAllowedDocPreviewRequestUrl(url: string): boolean {
@@ -139,17 +159,28 @@ export function isAllowedDocPreviewRequestUrl(url: string): boolean {
   )
 }
 
-export async function installDocPreviewProtocolHandler(): Promise<void> {
+let docPreviewNetworkBlockedSession: Electron.Session | null = null
+let docPreviewProtocolInstalled = false
+
+export function installDocPreviewProtocolHandler(): void {
   const previewSession = getDocPreviewSession()
-  if (previewSession.protocol.isProtocolHandled(DOC_PREVIEW_SCHEME)) {
+  if (
+    docPreviewProtocolInstalled &&
+    docPreviewNetworkBlockedSession === previewSession &&
+    previewSession.protocol.isProtocolHandled(DOC_PREVIEW_SCHEME)
+  ) {
     return
   }
-  // Block network requests beyond CSP; explicit DNS-prefetch bypasses this hook.
+  // Block network requests beyond CSP.
   // Why first: if the block can't be held, previews never get their scheme and stay closed.
-  holdBrowserSessionWebRequest(previewSession, 'onBeforeRequest', (details, callback) => {
-    callback({ cancel: !isAllowedDocPreviewRequestUrl(details.url) })
-  })
-  const policies = installBrowserSessionPartitionPolicies(
+  if (docPreviewNetworkBlockedSession !== previewSession) {
+    holdBrowserSessionWebRequest(previewSession, 'onBeforeRequest', (details, callback) => {
+      callback({ cancel: !isAllowedDocPreviewRequestUrl(details.url) })
+    })
+    docPreviewNetworkBlockedSession = previewSession
+  }
+  // Install deny-all permissions/downloads synchronously before exposing the scheme handler.
+  installBrowserSessionPartitionPoliciesSync(
     {
       id: DOC_PREVIEW_PARTITION,
       scope: 'isolated',
@@ -162,17 +193,11 @@ export async function installDocPreviewProtocolHandler(): Promise<void> {
     {
       downloads: 'deny',
       permissions: 'deny',
-      certificateRequestGuard: false,
-      applyAppWideProxy: !macLocalQa
+      certificateRequestGuard: false
     }
   )
-  if (macLocalQa) {
-    await policies
-  } else {
-    // Never delay ordinary window creation on system proxy discovery.
-    void policies.catch((error: unknown) => {
-      console.error('[preview] Failed to apply document preview session policies', error)
-    })
+  if (!previewSession.protocol.isProtocolHandled(DOC_PREVIEW_SCHEME)) {
+    previewSession.protocol.handle(DOC_PREVIEW_SCHEME, handleDocPreviewRequest)
   }
-  previewSession.protocol.handle(DOC_PREVIEW_SCHEME, handleDocPreviewRequest)
+  docPreviewProtocolInstalled = true
 }

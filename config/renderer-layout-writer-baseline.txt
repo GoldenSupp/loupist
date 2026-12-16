@@ -7,7 +7,6 @@
 4 src/renderer/src/components/floating-terminal/workspace/floating-workspace-terminal-actions.ts
 1 src/renderer/src/components/sidebar/workspace-card/activity/use-worktree-activity-status.ts
 4 src/renderer/src/components/sidebar/workspace-card/activity/worktree-card-send-target-inputs.ts
-4 src/renderer/src/components/sidebar/worktree-list/listing/use-agent-send-target.ts
 1 src/renderer/src/components/status-bar/workspace-storage/decisions/workspace-space-decision-inputs.ts
 2 src/renderer/src/components/tab-bar/terminal-tabs/terminal-tab-activity-status.ts
 1 src/renderer/src/components/tab-group/workspace-model/useTabGroupWorkspaceModel.ts
@@ -82,7 +81,7 @@
 11 src/renderer/src/store/slices/tabs/tabs-drop-actions.ts
 8 src/renderer/src/store/slices/tabs/tabs-empty-workspace.ts
 4 src/renderer/src/store/slices/tabs/tabs-focus-actions.ts
-12 src/renderer/src/store/slices/tabs/tabs-group-actions.ts
+11 src/renderer/src/store/slices/tabs/tabs-group-actions.ts
 1 src/renderer/src/store/slices/tabs/tabs-host-mirroring.ts
 1 src/renderer/src/store/slices/tabs/tabs-hydration.ts
 2 src/renderer/src/store/slices/tabs/tabs-label-actions.ts

@@ -31,7 +31,7 @@ export function createChartSignals(state: typeof mainProcessState) {
     })
     starts.push(now)
     // runNow writes the pending row before its first await, closing concurrent admission.
-    await core.automations.runNow(id, 'event')
+    await core.automations.runNow(id, undefined, 'event')
   }
 
   return {

@@ -7,7 +7,7 @@ import {
 } from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import { PAIRED_REQUEST_PARAMS_MAX_BYTES } from '../../shared/remote-runtime/paired-request-budget'
 import type { HandlerContext } from '../dispatch/dispatch'
-import { getPresentStringFlag } from '../arguments/flags'
+import { getPresentNonBlankStringFlag, getPresentStringFlag } from '../arguments/flags'
 import { RuntimeClientError } from '../runtime/connection/types'
 
 /** The bot run's token, the chat it runs from and the account named; every Google command sends them. */
@@ -23,6 +23,12 @@ export function googleCallParams(flags: HandlerContext['flags']) {
   }
 }
 
+/** A blank --calendar must fail: the host reads a missing one as the owner's primary calendar. */
+export function calendarTarget(flags: HandlerContext['flags']): { calendar?: string } {
+  const calendar = getPresentNonBlankStringFlag(flags, 'calendar')
+  return calendar === undefined ? {} : { calendar }
+}
+
 export async function callGoogle<T>(
   client: HandlerContext['client'],
   method: string,
@@ -32,7 +38,7 @@ export async function callGoogle<T>(
   if (size > PAIRED_REQUEST_PARAMS_MAX_BYTES) {
     throw new RuntimeClientError(
       'invalid_argument',
-      `That is ${Math.ceil(size / 1024)} KB to send; Orca sends up to ${Math.floor(PAIRED_REQUEST_PARAMS_MAX_BYTES / 1024)} KB at once. Split it into smaller parts.`
+      `That is ${Math.ceil(size / 1024)} KB to send. Loupist sends up to ${Math.floor(PAIRED_REQUEST_PARAMS_MAX_BYTES / 1024)} KB at once. Split it into smaller parts.`
     )
   }
   return client.call<T>(method, params)

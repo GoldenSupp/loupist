@@ -50,6 +50,7 @@ import {
   resolveAutomationListEmptyState
 } from './automation-list-empty-state'
 import type { AutomationListSearchCounts } from './use-automation-list-search'
+import { automationHostFilterMenu } from '../hosts/automation-host-filter-entries'
 import type { AutomationHostCatalogView } from '../hosts/use-automation-host-catalog'
 import type { AutomationHostRecoveryAction } from '../hosts/automation-host-status-descriptors'
 import type { AutomationHostCatalogEntry } from '../hosts/automation-host-catalog-types'
@@ -227,19 +228,18 @@ export function AutomationsListPanel(props: AutomationsListPanelProps): React.JS
   const listFilterActive = isAutomationListFilterActive(listFilter)
   // A leftover single-host query scope from before hosts moved into the Filters menu.
   const legacyScopeStableKey = automationHostFilterStableKey(hostCatalog.resolution.effective)
-  const menuHostKeys = listFilter.hostStableKeys ?? []
-  const selectedHostLabel =
-    menuHostKeys.length > 0
-      ? menuHostKeys
-          .map(
-            (stableKey) =>
-              hostCatalog.entries.find((entry) => entry.stableKey === stableKey)?.label ?? stableKey
-          )
-          .join(', ')
-      : legacyScopeStableKey === null
-        ? null
-        : (hostCatalog.resolution.entry?.label ??
-          t('auto.components.automations.hostPicker.loadingHost', 'Loading host…'))
+  const { entries: hostEntries, hostKeysWithRows } = hostCatalog
+  const hostFilterMenu = React.useMemo(
+    () =>
+      automationHostFilterMenu({
+        entries: hostEntries,
+        hostKeysWithRows,
+        selectedKeys: listFilter.hostStableKeys,
+        legacyScopeKey: legacyScopeStableKey,
+        t
+      }),
+    [hostEntries, hostKeysWithRows, listFilter.hostStableKeys, legacyScopeStableKey, t]
+  )
   const emptyStateInput = {
     resolution: hostCatalog.resolution,
     ...searchCounts,
@@ -248,10 +248,25 @@ export function AutomationsListPanel(props: AutomationsListPanelProps): React.JS
   const emptyState = resolveAutomationListEmptyState(emptyStateInput, t)
   const showTemplateWorkspace =
     !hasFilteredListItems && offersAutomationTemplates(emptyState, hasListItems)
+  const selectLocalRow = React.useCallback(
+    (rowKey: string) => {
+      selectExternalKey(null)
+      selectAutomationRow(rowKey)
+      onOpenDetail()
+    },
+    [onOpenDetail, selectAutomationRow, selectExternalKey]
+  )
+  const selectExternalRow = React.useCallback(
+    (entryKey: string) => {
+      selectAutomationRow(null)
+      selectExternalKey(entryKey)
+      setActivePaneTab('overview')
+      onOpenDetail()
+    },
+    [onOpenDetail, selectAutomationRow, selectExternalKey, setActivePaneTab]
+  )
   const rowProps = {
     capturedOwners: hostCatalog.rows.capturedOwners,
-    selectedRowKey: props.selectedRowKey,
-    isSelectedLocal: props.selectedExternalKey === null,
     lastRunByAutomationId: EMPTY_AUTOMATION_RUNS,
     relativeNow: props.relativeNow,
     repoMap: props.repoMap,
@@ -267,11 +282,7 @@ export function AutomationsListPanel(props: AutomationsListPanelProps): React.JS
     isActionEnabled: props.isActionEnabled,
     needsMigration: props.needsMigration,
     showHost,
-    onSelect: (rowKey: string) => {
-      selectExternalKey(null)
-      selectAutomationRow(rowKey)
-      onOpenDetail()
-    },
+    onSelect: selectLocalRow,
     onRunNow: props.runNow,
     onEdit: props.openEditDialog,
     onToggle: props.toggleAutomation,
@@ -294,7 +305,7 @@ export function AutomationsListPanel(props: AutomationsListPanelProps): React.JS
             onSearchEnter={handleSearchEnter}
             listFilter={listFilter}
             onListFilterChange={onListFilterChange}
-            hostEntries={hostCatalog.entries}
+            hostEntries={hostFilterMenu.hosts}
           />
         }
       />
@@ -305,7 +316,7 @@ export function AutomationsListPanel(props: AutomationsListPanelProps): React.JS
             <AutomationListFilterPills
               filter={listFilter}
               onChange={onListFilterChange}
-              hostLabel={selectedHostLabel}
+              hostLabel={hostFilterMenu.selectedLabel}
               onClearHost={() => {
                 onListFilterChange({ ...listFilter, hostStableKeys: [] })
                 onSelectHost({ kind: 'all' })
@@ -371,10 +382,8 @@ export function AutomationsListPanel(props: AutomationsListPanelProps): React.JS
                 relativeNow={props.relativeNow}
                 sshConnectionStates={props.sshConnectionStates}
                 externalActionKey={props.externalActionKey}
-                selectAutomationRow={selectAutomationRow}
-                selectExternalKey={selectExternalKey}
-                setActivePaneTab={setActivePaneTab}
-                onOpenDetail={onOpenDetail}
+                selectedRowKey={props.selectedRowKey}
+                selectExternalRow={selectExternalRow}
                 requestExternalAction={props.requestExternalAction}
                 onRecoverHost={(action) => onRecoverHost(action)}
               />

@@ -1,11 +1,11 @@
 // A shell prompt can look complete even after command-not-found; require fresh agent completion.
 // Status-free panes may finish after startup grace if the shell did not refuse the command.
 import type { AgentStatusIpcPayload } from '../../../shared/agent-status/contracts/agent-status-ipc-payload'
-import { STAGED_STARTUP_COMMAND_PREFIX } from '../../../shared/shell/launch/startup-command-staging'
 import {
   isLeadDoneUnderMonitoring,
   mainAgentTurnInterrupted
 } from '../../../shared/agent-status/lifecycle/agent-lead-status-fold'
+import { STAGED_STARTUP_COMMAND_PREFIX } from '../../../shared/shell/launch/startup-command-staging'
 
 /** Covers agent spin-up over SSH before an idle pane without agent status is believed. */
 export const AGENT_START_GRACE_MS = 2 * 60 * 1000
@@ -20,13 +20,17 @@ const MISSING_COMMAND_PATTERNS = [
   /unknown command/i,
   /is not recognized as (?:the name of a cmdlet|an internal or external command)/i
 ]
-// Windows refusals that quote the refused command, so it must be the agent's exactly. Windows PowerShell 5.1's message
-// row sits above the tail window, so match the start of its CategoryInfo row, which a narrow pane does not wrap away.
+// Windows and localized POSIX shell refusals that quote the refused command, so it must be the agent's exactly. Windows
+// PowerShell 5.1's message row sits above the tail window, so match the start of its CategoryInfo row, which a narrow
+// pane does not wrap away.
 const NAMED_MISSING_COMMAND_PATTERNS = [
   /'([^']+)' is not recognized as a name of a cmdlet/i,
   // The empty activity list is command resolution's; a cmdlet's own ObjectNotFound row names the cmdlet there.
   /^\+ CategoryInfo +: [^(]*\(([^()]+?) ?:String\) \[\], /,
-  /^'([^']+)' \u4e0d\u662f[\u5185\u5167]\u90e8\u6216\u5916\u90e8\u547d\u4ee4/
+  /^'([^']+)' \u4e0d\u662f[\u5185\u5167]\u90e8\u6216\u5916\u90e8\u547d\u4ee4/,
+  // Interactive bash, sh, ksh and mksh in any locale: `<shell>: <command>: <reason>` (bash 5.2 fr puts NBSP
+  // before the colon, zh_TW a fullwidth colon).
+  /^-?(?:ba|k|mk)?sh: ([^\s:\uff1a]+)\s?[:\uff1a]/
 ]
 
 // An rc file's startup `read` can eat the `.` of `. '<staged script>'`, so the shell runs the 0600 script and refuses it.
@@ -93,7 +97,9 @@ export function turnDoneAt(row: AgentTurnStatusRow): number | undefined {
   if (row.providerSessionOnly || row.sessionBoundary || !isTurnFinishedRow(row)) {
     return undefined
   }
-  return row.state === 'done' ? row.stateStartedAt : row.mainAgent?.stateStartedAt
+  // Prefer mainAgent.stateStartedAt on done rows too so a background shell exiting later cannot
+  // advance row.stateStartedAt past a new run's sentAt and falsely complete it.
+  return row.mainAgent?.state === 'done' ? row.mainAgent.stateStartedAt : row.stateStartedAt
 }
 
 /** A held row keeps the lead's cancellation only on its outcome; `interrupted` rides done rows alone. */

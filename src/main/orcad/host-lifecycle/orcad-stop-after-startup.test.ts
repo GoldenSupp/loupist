@@ -10,6 +10,7 @@ import { stopOrcadAfterStartup } from './orcad-stop-after-startup'
 const roots: string[] = []
 afterEach(async () => {
   vi.restoreAllMocks()
+  remoteUpdater.resetRemoteServerUpdaterForTests()
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
 })
 

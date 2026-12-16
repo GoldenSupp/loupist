@@ -6,6 +6,7 @@ import type { MobilePairingConnectionMode } from '../../../../shared/remote-runt
 import { withTestRelayInvite } from './pairing/runtime-relay-test-invite'
 import { NETWORK_EXPOSURE_FAILED_GUIDANCE } from './pairing/network/network-exposure-guidance'
 import { createOwnerPairingAdminContext } from './pairing/pairing-offer-requests'
+import { hasPendingMobileOfferRequiringRotation } from './pairing/pairing-offer-expiry'
 import {
   createDelegatedPhoneServerOffer,
   createPairedDesktopMobileOffer,
@@ -13,7 +14,10 @@ import {
   revokePairedDesktopMobileDevice
 } from './pairing/delegated-phone-server-offers'
 import { mayMintDelegatedDevices } from './pairing/delegated-mobile-devices'
-import { mintAutomaticMobilePairingOffer } from './pairing/mobile-pairing-offer-mint'
+import {
+  mintAutomaticMobilePairingOffer,
+  type AutomaticMobilePairingArgs
+} from './pairing/mobile-pairing-offer-mint'
 import type { AuthenticatedMobileSocket } from '../mobile/mobile-socket-wiring'
 import type { DeviceEntry } from './pairing/device-entry'
 import type { RuntimePairingReach } from '../../../../shared/remote-runtime/pairing/runtime-pairing-reach'
@@ -25,6 +29,7 @@ import {
   RELAY_PAIRING_REQUEST_SUPERSEDED,
   pairingUnavailable,
   type MobilePairingOffer,
+  type MobilePairingOfferArgs,
   type PairingOfferUnavailable
 } from './runtime-rpc-pairing-types'
 
@@ -76,19 +81,9 @@ export class RuntimeRpcMobilePairing extends RuntimeRpcBotShareOffers {
     }
   }
 
-  async createMobilePairingOffer(args: {
-    address?: string | null
-    connectionMode?: MobilePairingConnectionMode
-    name?: string
-    rotate?: boolean
-    offerTtlMs?: number
-    createdByDeviceId?: string
-    reach?: RuntimePairingReach
-    // 'as-bound': advertise only what the listener answers now and never widen it.
-    exposure?: 'widen' | 'as-bound'
-  }): Promise<MobilePairingOffer> {
+  async createMobilePairingOffer(args: MobilePairingOfferArgs): Promise<MobilePairingOffer> {
     requirePairingScope('mobile')
-    // Network pairing opts into LAN exposure: widen before advertising QR endpoints; failed widening stays unavailable on loopback (STA-2370).
+    // Network pairing opts into LAN exposure before advertising a direct endpoint.
     try {
       if (args.exposure !== 'as-bound') {
         await this.ensureNetworkExposure()
@@ -100,9 +95,11 @@ export class RuntimeRpcMobilePairing extends RuntimeRpcBotShareOffers {
       )
       return pairingUnavailable('network_exposure_failed', NETWORK_EXPOSURE_FAILED_GUIDANCE)
     }
+    const reach = args.reach ?? 'network'
+    const offerArgs = { ...args, reach }
     if (args.connectionMode === 'local-only') {
       this.mobilePairingOfferGeneration += 1
-      return this.createMobilePairingOfferSerial(args, this.mobilePairingOfferGeneration)
+      return this.createMobilePairingOfferSerial(offerArgs, this.mobilePairingOfferGeneration)
     }
     const address = args.address ?? null
     const rotate = args.rotate === true
@@ -110,6 +107,7 @@ export class RuntimeRpcMobilePairing extends RuntimeRpcBotShareOffers {
     if (
       inFlight?.generation === this.mobilePairingOfferGeneration &&
       inFlight.address === address &&
+      inFlight.reach === reach &&
       inFlight.createdByDeviceId === args.createdByDeviceId &&
       (inFlight.rotate || !rotate)
     ) {
@@ -119,7 +117,7 @@ export class RuntimeRpcMobilePairing extends RuntimeRpcBotShareOffers {
     const generation = ++this.mobilePairingOfferGeneration
     const request = this.mobileRelayPairingOfferQueue.then(() =>
       generation === this.mobilePairingOfferGeneration
-        ? this.createMobilePairingOfferSerial(args, generation)
+        ? this.createMobilePairingOfferSerial(offerArgs, generation)
         : this.relayPairingRequestSuperseded()
     )
     this.mobileRelayPairingOfferQueue = request.then(
@@ -129,6 +127,7 @@ export class RuntimeRpcMobilePairing extends RuntimeRpcBotShareOffers {
     this.mobileRelayPairingOfferInFlight = {
       generation,
       address,
+      reach,
       rotate,
       createdByDeviceId: args.createdByDeviceId,
       request
@@ -149,15 +148,7 @@ export class RuntimeRpcMobilePairing extends RuntimeRpcBotShareOffers {
   }
 
   protected async createMobilePairingOfferSerial(
-    args: {
-      address?: string | null
-      connectionMode?: MobilePairingConnectionMode
-      name?: string
-      rotate?: boolean
-      offerTtlMs?: number
-      createdByDeviceId?: string
-      reach?: RuntimePairingReach
-    },
+    args: MobilePairingOfferArgs & { reach: RuntimePairingReach },
     generation: number
   ): Promise<MobilePairingOffer> {
     // Renderer input is untrusted; only explicit local-only may suppress Relay provisioning.
@@ -183,14 +174,9 @@ export class RuntimeRpcMobilePairing extends RuntimeRpcBotShareOffers {
     return true
   }
 
-  private createLocalMobilePairingOffer(args: {
-    address?: string | null
-    name?: string
-    rotate?: boolean
-    offerTtlMs?: number
-    createdByDeviceId?: string
-    reach?: RuntimePairingReach
-  }): MobilePairingOffer {
+  private createLocalMobilePairingOffer(
+    args: MobilePairingOfferArgs & { reach: RuntimePairingReach }
+  ): MobilePairingOffer {
     const registry = this.deviceRegistry
     const pending = registry?.getPendingDevice(
       'mobile',
@@ -198,14 +184,15 @@ export class RuntimeRpcMobilePairing extends RuntimeRpcBotShareOffers {
       [],
       args.createdByDeviceId
     )
-    const switchingPendingMode =
-      registry?.hasPendingMobileOfferRequiringRotation(
-        'local-only',
-        pending != null,
-        args.createdByDeviceId
-      ) ?? false
+    const pendingOffers = registry?.listPendingDevices('mobile', args.createdByDeviceId) ?? []
+    const switchingPendingPolicy = hasPendingMobileOfferRequiringRotation(pendingOffers, {
+      connectionMode: 'local-only',
+      hasReusablePending: pending != null,
+      reach: args.reach,
+      createdByDeviceId: args.createdByDeviceId
+    })
     if (
-      (args.rotate || switchingPendingMode) &&
+      (args.rotate || switchingPendingPolicy) &&
       !this.queuePendingMobileRelayRevokes(args.createdByDeviceId)
     ) {
       return pairingUnavailable(
@@ -215,7 +202,7 @@ export class RuntimeRpcMobilePairing extends RuntimeRpcBotShareOffers {
     }
     const direct = this.createPairingOffer({
       ...args,
-      rotate: args.rotate || switchingPendingMode,
+      rotate: args.rotate || switchingPendingPolicy,
       scope: 'mobile'
     })
     if (!direct.available) {
@@ -232,14 +219,7 @@ export class RuntimeRpcMobilePairing extends RuntimeRpcBotShareOffers {
   }
 
   private createAutomaticMobilePairingOffer(
-    args: {
-      address?: string | null
-      name?: string
-      rotate?: boolean
-      offerTtlMs?: number
-      createdByDeviceId?: string
-      reach?: RuntimePairingReach
-    },
+    args: AutomaticMobilePairingArgs,
     generation: number
   ): Promise<MobilePairingOffer> {
     return mintAutomaticMobilePairingOffer(

@@ -14,7 +14,7 @@ import { reviewOrcaYamlApproval } from '@/runtime/repo-hooks/ensure-hooks-confir
 import {
   hasEffectiveLocalArchiveScript,
   prepareWorktreeArchiveHookRemoval,
-  resolveArchiveHookWarningCopy,
+  warnIfArchiveHookDidNotRun,
   type ArchiveHookWarningInput
 } from './archive-hook-warning-toast'
 
@@ -39,17 +39,17 @@ vi.mock('@/runtime/rpc/compatibility/runtime-capability-proof', () => ({
   runtimeEnvironmentSupportsCapability: supportsCapabilityMock
 }))
 
-const warnMsg = (
+const warn = (
   archiveApproval: ArchiveHookWarningInput['archiveApproval'],
   removalResult: ArchiveHookWarningInput['removalResult'],
   extra?: Partial<Omit<ArchiveHookWarningInput, 'onOpenProjectHooks'>>
 ) =>
-  resolveArchiveHookWarningCopy({
+  warnIfArchiveHookDidNotRun({
     forgetLocalOnly: false,
     archiveApproval,
     removalResult,
     ...extra
-  })?.message ?? null
+  })
 
 describe('archive hook warning state machine', () => {
   beforeEach(() => {
@@ -59,7 +59,7 @@ describe('archive hook warning state machine', () => {
     supportsCapabilityMock.mockReset().mockResolvedValue(true)
   })
 
-  it('resolves warning copy and suppression invariants across all archive-hook outcomes', () => {
+  it('warns only for known archive scripts that failed or were skipped during deletion', () => {
     const scripts = { setup: '', archive: 'echo ok' }
     const sharedOnly = { mode: 'auto', commandSourcePolicy: 'shared-only', scripts } as const
     expect(hasEffectiveLocalArchiveScript(sharedOnly)).toBe(false)
@@ -74,31 +74,18 @@ describe('archive hook warning state machine', () => {
     const baseOv = { worktreePath: '/tmp/wt', output: 'err', overridden: true as const }
     const unv = { archiveHookOverride: { ...baseOv, outcome: 'unverifiable' as const } }
     const exit7 = { archiveHookOverride: { ...baseOv, outcome: 'exited' as const, exitCode: 7 } }
-    expect([
-      warnMsg(declined, skip('skipped'), { forgetLocalOnly: true }),
-      warnMsg(declined, { archiveHookRan: true }),
-      warnMsg(inspectErr, {}),
-      warnMsg(declined, skip('skipped')),
-      warnMsg(run, unv),
-      warnMsg(run, exit7),
-      warnMsg(run, skip('checkout-missing')),
-      warnMsg(inspectErr, skip('skipped')),
-      warnMsg(cancelled, skip('skipped')),
-      warnMsg(run, skip('not-attempted')),
-      warnMsg(run, skip('skipped'), { hostUnsupported: true })
-    ]).toEqual([
-      null,
-      null,
-      null,
-      "Archive script didn't run: orca.yaml hasn't been approved.",
-      "Archive script didn't run: it failed to start or finish before deletion.",
-      'Archive script failed (exit 7) before deletion.',
-      "Archive script didn't run: the worktree checkout was already missing.",
-      "Archive script didn't run: Orca couldn't verify orca.yaml trust before deletion.",
-      "Archive script didn't run: hook approval wasn't finished before deletion.",
-      "Archive script didn't run: it wasn't attempted during deletion.",
-      "Archive script didn't run: the workspace host needs an update to run archive scripts."
-    ])
+    expect(warn(declined, skip('skipped'), { forgetLocalOnly: true })).toBe(false)
+    expect(warn(declined, { archiveHookRan: true })).toBe(false)
+    expect(warn(inspectErr, {})).toBe(false)
+    expect(warn(inspectErr, {}, { hasLocalArchiveScript: true })).toBe(true)
+    expect(warn(declined, skip('skipped'))).toBe(true)
+    expect(warn(run, unv)).toBe(true)
+    expect(warn(run, exit7)).toBe(true)
+    expect(warn(run, skip('checkout-missing'))).toBe(true)
+    expect(warn(inspectErr, skip('skipped'))).toBe(true)
+    expect(warn(cancelled, skip('skipped'))).toBe(true)
+    expect(warn(run, skip('not-attempted'))).toBe(true)
+    expect(warn(run, skip('skipped'), { hostUnsupported: true })).toBe(true)
   })
 
   it('completes folder deletion cleanup before detached older-host checkHooks probe warns', async () => {

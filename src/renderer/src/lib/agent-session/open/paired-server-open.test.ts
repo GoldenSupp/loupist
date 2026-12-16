@@ -2,8 +2,9 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store/index'
 import type { PublicKnownRuntimeEnvironment } from '../../../../../shared/remote-runtime/host-catalog/runtime-environments'
-import { openOnPairedServer } from './paired-server-open'
+import { openOnPairedServer, pairedServerToAsk } from './paired-server-open'
 import { structuredSessionOpenFeedback } from './activate-ai-vault-structured-session'
+import type { StructuredSessionOpenResult } from '../../../../../shared/agent-session/view/open-structured-agent-session'
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), info: vi.fn() } }))
 
@@ -26,9 +27,7 @@ it('names the lost pairing without calling a server this desktop no longer pairs
   const result = await openOnPairedServer('env_gone', 'Worker', structuredSessionOpenFeedback, open)
   expect(open).not.toHaveBeenCalled()
   expect(result).toEqual({ kind: 'failed', failure: { reason: 'unknown', beforeEffects: true } })
-  expect(toast.error).toHaveBeenCalledWith(
-    "Worker runs on a computer this Orca is no longer paired with, so it can't open it."
-  )
+  expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Worker'))
 })
 
 // A call that throws (an offline server, a pairing removed mid-open) settles with the server's name.
@@ -48,7 +47,8 @@ it('settles a call to the server that throws, naming the server', async () => {
     expect.anything()
   )
   expect(result).toEqual({ kind: 'failed', failure: { reason: 'unknown', beforeEffects: true } })
-  expect(toast.error).toHaveBeenCalledWith("Orca couldn't reach windows 2 to open Worker.")
+  expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('windows 2'))
+  expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Worker'))
 })
 
 // The server answered that it has no such worker: say so naming it, not the generic "can't find" text.
@@ -90,4 +90,33 @@ it('refuses a terminal the server places on another computer instead of addressi
     })
   )
   expect(own).toEqual({ kind: 'terminal', handle: 'term_here', environmentId: 'env_server' })
+})
+
+it('uses recorded server authority only on a local unknown lookup without a conflicting host', () => {
+  const unknown = { kind: 'failed', failure: { reason: 'unknown', beforeEffects: true } } as const
+  expect(pairedServerToAsk(unknown, { kind: 'local' }, 'env_exact')).toBe('env_exact')
+  expect(
+    pairedServerToAsk(
+      { ...unknown, failure: { ...unknown.failure, pairedServer: 'env_exact' } },
+      { kind: 'local' },
+      'env_exact'
+    )
+  ).toBe('env_exact')
+  expect(
+    pairedServerToAsk(unknown, { kind: 'environment', environmentId: 'env_bot' }, 'env_exact')
+  ).toBeUndefined()
+  expect(
+    pairedServerToAsk(
+      { ...unknown, failure: { ...unknown.failure, pairedServer: 'env_other' } },
+      { kind: 'local' },
+      'env_exact'
+    )
+  ).toBeUndefined()
+  for (const reason of ['gone', 'unsupported', 'unreachable'] as const) {
+    const failure: StructuredSessionOpenResult = {
+      kind: 'failed',
+      failure: { reason, beforeEffects: true }
+    }
+    expect(pairedServerToAsk(failure, { kind: 'local' }, 'env_exact')).toBeUndefined()
+  }
 })

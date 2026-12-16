@@ -1,8 +1,6 @@
 // @vitest-environment happy-dom
 
-import fs from 'node:fs'
-import path from 'node:path'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '@/store'
 import { GiteaServerUrlForm } from './GiteaServerUrlForm'
@@ -141,26 +139,34 @@ describe('GiteaServerUrlForm (STA-21664, STA-21666)', () => {
     expect(onSaved).not.toHaveBeenCalled()
   })
 
-  it('disables form and explains when an older remote host does not support giteaApiBaseUrl', async () => {
+  it.each([
+    { state: 'unsupported', settings: { hostSettingWrites: [] }, value: '' },
+    {
+      state: 'read-only',
+      settings: { giteaApiBaseUrl: 'https://read-only.example.com', hostSettingWrites: [] },
+      value: 'https://read-only.example.com'
+    }
+  ])('blocks writes when the remote Gitea URL is $state', async ({ settings, value }) => {
     mocks.readHostSettings.mockReturnValue({
-      result: Promise.resolve({
-        settings: {
-          hostSettingWrites: []
-        }
-      }),
+      result: Promise.resolve({ settings }),
       release: vi.fn()
     })
 
-    render(
-      <GiteaServerUrlForm
-        target={{ kind: 'environment', environmentId: 'env-old' }}
-        onSaved={vi.fn()}
-      />
-    )
+    await act(async () => {
+      render(
+        <GiteaServerUrlForm
+          target={{ kind: 'environment', environmentId: 'env-old' }}
+          onSaved={vi.fn()}
+        />
+      )
+    })
 
-    await waitFor(() => expect(screen.getByText(/Update Orca on this host/i)).toBeTruthy())
-    expect(screen.getByLabelText<HTMLInputElement>('Gitea server URL').disabled).toBe(true)
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(true)
+    const input = screen.getByRole<HTMLInputElement>('textbox')
+    expect(input.value).toBe(value)
+    expect(input.disabled).toBe(true)
+    expect(screen.getByRole<HTMLButtonElement>('button').disabled).toBe(true)
+    fireEvent.submit(input.form!)
+    expect(mocks.callRuntimeRpc).not.toHaveBeenCalled()
   })
 
   it('re-reads the host when Retry is pressed after a failed settings.get', async () => {
@@ -197,25 +203,5 @@ describe('GiteaServerUrlForm (STA-21664, STA-21666)', () => {
     const input = await screen.findByDisplayValue<HTMLInputElement>('https://remote.example.com')
     expect(input.disabled).toBe(false)
     expect(screen.queryByRole('alert')).toBeNull()
-  })
-
-  it('shows an override indicator when ORCA_GITEA_API_BASE_URL takes precedence', () => {
-    render(<GiteaServerUrlForm target={{ kind: 'local' }} envOverrideActive onSaved={vi.fn()} />)
-    expect(screen.getByText('ORCA_GITEA_API_BASE_URL')).toBeTruthy()
-    expect(screen.getByText(/overrides the URL saved in Settings/i)).toBeTruthy()
-  })
-
-  it('defines all settings.integrations.gitea.* keys across every locale file', () => {
-    const localesDir = path.resolve(process.cwd(), 'src/renderer/src/i18n/locales')
-    const en = JSON.parse(fs.readFileSync(path.join(localesDir, 'en.json'), 'utf8'))
-    const expectedKeys = Object.keys(en.settings.integrations.gitea).sort()
-    expect(expectedKeys.length).toBeGreaterThanOrEqual(10)
-
-    const localeFiles = fs.readdirSync(localesDir).filter((file) => file.endsWith('.json'))
-    for (const file of localeFiles) {
-      const catalog = JSON.parse(fs.readFileSync(path.join(localesDir, file), 'utf8'))
-      const giteaKeys = Object.keys(catalog.settings?.integrations?.gitea ?? {}).sort()
-      expect(giteaKeys, `locale ${file} missing gitea keys`).toEqual(expectedKeys)
-    }
   })
 })

@@ -43,7 +43,7 @@ git status --short
 pnpm check:changed --base="${base:?}"
 ```
 
-The gate includes commits since the merge base, staged and unstaged changes and non-ignored untracked files. Check the reported base and file count. An unresolved ref falls through to `ORCA_CODE_QUALITY_BASE`, `origin/main`, then `main`. Using `HEAD` misses committed work.
+The gate includes commits since the merge base, staged and unstaged changes and non-ignored untracked files. Check the reported base and file count. An empty or invalid `--base` stops the gate. If omitted, the gate uses `ORCA_CODE_QUALITY_BASE` and rejects an invalid value there too. Only when neither is set does it try `origin/main`, then `main`. Using `HEAD` misses committed work.
 
 For iteration, choose `pnpm tc:node` (including shared tests), `pnpm tc:web` or `pnpm tc:cli`. Full CI coverage still includes `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build`. Report any checks that could not run.
 
@@ -80,6 +80,10 @@ Include the base, head, checks and outstanding gaps.
 Fill in every section of [`.github/pull_request_template.md`](pull_request_template.md): an ELI5, what changed and why, a linked issue (required for outside contributors), a before and after (screenshots or videos) for any UI or behavior change (only if there is truly no visual or interaction change, write exactly `N/A` and briefly say why), how you tested it, the risk, its performance impact (one line such as `None, because …` is fine when nothing gets slower or heavier), and under Review a short summary from your AI coding agent covering cross-platform, SSH/remote, agent and integration compatibility, performance, UI quality, and security. Keep each PR small and focused on one topic.
 
 Version bumps, tags, and releases are maintainer-managed. Do not include release version changes unless a maintainer asks.
+
+### Community PRs
+
+We genuinely appreciate every contribution and will always credit you (with co-authorship where appropriate and a link back to your PR)—even when we don't merge your PR directly. To keep AI-assisted shipping fast, maintainers often take your idea or fix and adapt or re-implement it in a fresh PR rather than going back and forth on the original PR first.
 
 ## Getting Help
 

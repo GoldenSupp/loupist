@@ -10,6 +10,7 @@ import {
   type BotConnectors
 } from '../../shared/bot-event-sources'
 import { CONNECTOR_SOURCE_NAMES } from '../../shared/connectors/external-conversation-link'
+import { quoteCliCommandArgument } from '../arguments/shell-command-quote'
 import { RuntimeClientError } from '../runtime/connection/types'
 import * as own from './automation-own-trigger-spec'
 import { offeredEvents } from './automation-offered-events'
@@ -58,13 +59,13 @@ export function formatAutomationTriggerOptions(
     }
     if (source === 'gmail' || source === 'calendar') {
       return bot && !heard?.includes(source)
-        ? `${source}: none of these start ${bot.name}: Google is off for it. Its owner can turn it on with \`orca google bot "${bot.name}" --on\`.`
+        ? `${source}: none of these start ${bot.name}: Google is off for it. Its owner can turn it on with \`loupist google bot ${quoteCliCommandArgument(bot.name)} --on\`.`
         : GOOGLE_TRIGGER_OPTIONS[source]
     }
     const words: Record<string, string> = EVENT_WORDS[source]
     if (bot && !heard?.includes(source)) {
       const name = CONNECTOR_SOURCE_NAMES[source]
-      return `${source}: none of these start ${bot.name}, which has no ${name} connector (\`orca bot connectors --offer ${source}\` shows its owner a Connect card): ${AUTOMATION_EVENT_KINDS[source].map((event) => `${source}.${event}`).join(', ')}`
+      return `${source}: none of these start ${bot.name}, which has no ${name} connector (\`loupist bot connectors --offer ${source}\` requests setup where supported): ${AUTOMATION_EVENT_KINDS[source].map((event) => `${source}.${event}`).join(', ')}`
     }
     // GitHub's newer events and label=, and finished workflow runs, only where this bot's Orca Cloud
     // sends them.
@@ -76,7 +77,9 @@ export function formatAutomationTriggerOptions(
       `  in=<places>  only in these ${PLACE_WORDS[source]}, comma-separated`,
       `  subject=<one>  only ${SUBJECT_WORDS[source]}`,
       '  contains="<text>"  only when the text contains this (any case)',
-      '  from=<people>  only these people: @name or their id, comma-separated; anyone by default',
+      source === 'slack'
+        ? "  from=<people>  only these people, bots or apps: @name or their id, comma-separated; any person by default (another bot's or app's posts start a rule only when from= names it)"
+        : '  from=<people>  only these people: @name or their id, comma-separated; anyone by default',
       '  except=<people>  never these people (a shared service account, say): @name or their id, comma-separated; with from=, those from= names but these',
       ...(source === 'github'
         ? [
@@ -97,7 +100,7 @@ export function formatAutomationTriggerOptions(
       ...(workflows ? [`  ${WORKFLOW_WAIT_RECIPE}`] : []),
       ...(older
         ? [
-            `  ${bot?.name ?? 'This bot'}'s Orca Cloud doesn't send ${GITHUB2_EVENT_KINDS.map((event) => `github.${event}`).join(', ')} or label= yet: to follow a pull request, wait on github.ci_failed, pr_merged, review, review_comment and comment until it updates.`
+            `  ${bot?.name ?? 'This bot'}'s event relay doesn't send ${GITHUB2_EVENT_KINDS.map((event) => `github.${event}`).join(', ')} or label= yet: to follow a pull request, wait on github.ci_failed, pr_merged, review, review_comment and comment until it updates.`
           ]
         : [])
     ].join('\n')
@@ -107,13 +110,13 @@ export function formatAutomationTriggerOptions(
     '"You" below is the bot\'s owner.',
     ...(bot
       ? [
-          "First run `orca bot connectors`: it lists each workspace the bot is in (and each Linear workspace's teams) as refs for in=, and `orca slack find <name>` finds one Slack channel by name. A workspace ref listens anywhere in that workspace; when the bot is in more than one, ask which."
+          "First run `loupist bot connectors`: it lists each workspace the bot is in (and each Linear workspace's teams) as refs for in=, and `loupist slack find <name>` finds one Slack channel by name. A workspace ref listens anywhere in that workspace; when the bot is in more than one, ask which."
         ]
       : []),
     ...(bot?.cloudSignedOut ? [signedOutTriggerOptionsNote(bot)] : []),
     ...sources,
     'Besides these, only a time starts one: `--trigger` for a schedule, or `--once --by <ISO time>` alone for a one-time reminder ("in 10 minutes"). For an event that isn\'t listed, tell your owner instead of polling for it on a schedule. This list grows as connectors and Loupist update: run this again before saying an event can\'t start one.',
-    "A run gets your prompt, then the event: its source, kind and time; for Slack, the channel id and message ts (and thread ts in a thread); then, quoted, who did it, where, a link and the text. With --results-to thread (the default when only these events start it), the run answers in the event's thread: `orca bot reply` posts there, and so does its final message. `orca skills get orca-cli --reference automations` has each source's fields."
+    "A run gets your prompt, then the event: its source, kind and time; for Slack, the channel id and message ts (and thread ts in a thread); then, quoted, who did it, where, a link and the text. With --results-to thread (the default when only these events start it), the run answers in the event's thread: `loupist bot reply` posts there, and so does its final message. `loupist skills get loupist-cli --reference automations` has each source's fields."
   ].join('\n\n')
 }
 

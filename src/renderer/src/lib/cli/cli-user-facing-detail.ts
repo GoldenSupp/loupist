@@ -12,7 +12,7 @@ const KNOWN_CLI_DETAILS: {
     fallback: 'Development mode uses a generated launcher for validation only.'
   },
   {
-    test: 'The bundled CLI launcher is missing from this Orca build.',
+    test: /The bundled CLI launcher is missing from this (?:Loupist|Orca) build\./,
     key: 'auto.lib.cli.detail.launcherMissing',
     fallback: 'The bundled CLI launcher is missing from this Orca build.'
   },
@@ -25,6 +25,11 @@ const KNOWN_CLI_DETAILS: {
     test: 'CLI registration is unavailable on this build.',
     key: 'auto.lib.cli.detail.registrationUnavailable',
     fallback: 'CLI registration is unavailable on this build.'
+  },
+  {
+    test: 'CLI registration is managed on the Orca server, not in the web browser.',
+    key: 'auto.web.preloadApi.cliManagedOnServer',
+    fallback: 'CLI registration is managed on the Orca server, not in the web browser.'
   },
   {
     test: 'WSL CLI registration is unavailable.',
@@ -83,7 +88,7 @@ const KNOWN_CLI_DETAILS: {
     key: 'auto.lib.cli.detail.readlinkPermissionDenied',
     fallback:
       'Orca does not have permission to inspect {{path}}. Check the path and its parent directory permissions, then try again.',
-    vars: (match) => ({ path: match?.[1] ?? 'orca' })
+    vars: (match) => ({ path: match?.[1] ?? 'loupist' })
   },
   {
     test: /Registered at (.+)\.?$/,
@@ -128,19 +133,44 @@ const KNOWN_CLI_DETAILS: {
     test: /^(.+) cannot be read\. Register again to repair it\.?$/i,
     key: 'auto.lib.cli.detail.unreadableSymlink',
     fallback: '{{path}} cannot be read. Register again to repair it.',
-    vars: (match) => ({ path: match?.[1] ?? 'orca' })
+    vars: (match) => ({ path: match?.[1] ?? 'loupist' })
+  },
+  {
+    test: /^(.+) does not point to the current (?:Loupist|Orca) AppImage payload\.?$/,
+    key: 'auto.lib.cli.detail.appImagePayloadStale',
+    fallback: '{{commandPath}} does not point to the current Orca AppImage payload.',
+    vars: (match) => ({ commandPath: match?.[1] ?? 'loupist' })
+  },
+  {
+    test: /^(.+) is no longer an installed WSL distro, so nothing is registered in it\.?$/,
+    key: 'auto.lib.cli.detail.wslDistroRemoved',
+    fallback: '{{distro}} is no longer an installed WSL distro, so nothing is registered in it.',
+    vars: (match) => ({ distro: match?.[1] ?? '' })
+  },
+  {
+    test: /^WSL \((.+)\) did not respond in time\. It may still be starting; refresh to try again\.?$/,
+    key: 'auto.lib.cli.detail.wslNotResponding',
+    fallback:
+      'WSL ({{distro}}) did not respond in time. It may still be starting; refresh to try again.',
+    vars: (match) => ({ distro: match?.[1] ?? '' })
+  },
+  {
+    test: /^WSL \((.+)\) did not respond in time\. It may still be starting; try again\.?$/,
+    key: 'auto.lib.cli.detail.wslNotRespondingRetry',
+    fallback: 'WSL ({{distro}}) did not respond in time. It may still be starting; try again.',
+    vars: (match) => ({ distro: match?.[1] ?? '' })
   }
 ]
 
 function stripElectronInvokePrefix(raw: string): string {
-  const match = raw.match(/Error invoking remote method '[^']+': Error:\s*(.+)$/s)
+  const match = raw.match(/Error invoking remote method '[^']+': [A-Za-z_$][\w$]*:\s*(.+)$/s)
   return match?.[1]?.trim() || raw
 }
 
 /** Path may be blank when status is still resolving — keep a usable command token. */
 function registerPathToken(raw: string | undefined): string {
   const trimmed = raw?.trim() ?? ''
-  return trimmed.length > 0 ? trimmed : 'orca'
+  return trimmed.length > 0 ? trimmed : 'loupist'
 }
 
 /** Map stable English "Register … to use Orca from …" status details. */

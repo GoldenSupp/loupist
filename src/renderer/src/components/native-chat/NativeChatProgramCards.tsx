@@ -2,7 +2,8 @@ import { useContext, useMemo } from 'react'
 import { Terminal } from 'lucide-react'
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store'
+import { useAppStoreFields } from '@/store/use-app-store-keys'
+import { workspaceOwnerKeys } from '@/lib/workspace/ownership/worktree-runtime-owner-state'
 import { Button } from '../ui/button'
 import { SecuritySurface } from '../ui/security-surface'
 import { ProgramCommand, ProgramControls, ProgramStatus } from '../automations/ProgramControls'
@@ -21,30 +22,33 @@ export default function NativeChatProgramCards({ markdown }: { markdown: string 
   const owner = useContext(NativeChatMarkdownImageOwnerContext)
   const source = owner?.fileLinkContext
   const scope = useInvestmentContext()
-  const workspace = useAppStore((state) => {
-    if (
-      !ids.length ||
-      !owner?.isVisible ||
-      !source?.sourceTabId ||
-      source.runtimeEnvironmentId ||
-      owner.runtimeContext?.expectedExecutionHostId !== 'local' ||
-      owner.runtimeContext.target.kind !== 'local' ||
-      owner.runtimeContext.worktreeId !== source.worktreeId ||
-      scope?.host !== 'local' ||
-      scope.kind !== 'project' ||
-      scope.workspace !== source.worktreeId
-    ) {
-      return
+  const workspace = useAppStoreFields(
+    [...workspaceOwnerKeys, 'unifiedTabsByWorktree', 'groupsByWorktree'],
+    (state) => {
+      if (
+        !ids.length ||
+        !owner?.isVisible ||
+        !source?.sourceTabId ||
+        source.runtimeEnvironmentId ||
+        owner.runtimeContext?.expectedExecutionHostId !== 'local' ||
+        owner.runtimeContext.target.kind !== 'local' ||
+        owner.runtimeContext.worktreeId !== source.worktreeId ||
+        scope?.host !== 'local' ||
+        scope.kind !== 'project' ||
+        scope.workspace !== source.worktreeId
+      ) {
+        return
+      }
+      const active = investmentSessionTabs(state, scope).some(
+        (tab) =>
+          (tab.id === source.sourceTabId || tab.entityId === source.sourceTabId) &&
+          state.groupsByWorktree[scope.workspace]?.some(
+            (group) => group.id === tab.groupId && group.activeTabId === tab.id
+          )
+      )
+      return active ? scope.workspace : undefined
     }
-    const active = investmentSessionTabs(state, scope).some(
-      (tab) =>
-        (tab.id === source.sourceTabId || tab.entityId === source.sourceTabId) &&
-        state.groupsByWorktree[scope.workspace]?.some(
-          (group) => group.id === tab.groupId && group.activeTabId === tab.id
-        )
-    )
-    return active ? scope.workspace : undefined
-  })
+  )
   const group = usePrograms(workspace)?.[0]
   if (!workspace || !scope || !source || !group?.items) {
     return null

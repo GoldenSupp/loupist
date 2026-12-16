@@ -116,7 +116,7 @@ const openFilePathMock = vi.fn(async () => true)
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X) Orca' })
+  vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X)' })
   vi.stubGlobal('window', {
     ...globalThis.window,
     api: { shell: { openFilePath: openFilePathMock } }
@@ -156,7 +156,8 @@ describe('handleBotItemFileLinkClick invariants', () => {
     expect(toast.error).toHaveBeenCalledTimes(2)
   })
 
-  it('produces standard local HTML, remote paired HTML, and non-HTML popover actions', () => {
+  it('keeps file actions on their source host and only defaults local HTML to an external browser', async () => {
+    vi.mocked(statUserOpenedPath).mockResolvedValue({ isDirectory: false, escapesWorktree: false })
     const requests: LinkActionRequest[] = []
     const host = {
       request: (req: LinkActionRequest) => requests.push(req),
@@ -168,24 +169,51 @@ describe('handleBotItemFileLinkClick invariants', () => {
     handleBotItemFileLinkClick('notes.md', LOCAL_CTX, makeClickEvent(), host)
     handleBotItemFileLinkClick('notes.md', REMOTE_CTX, makeClickEvent(), host)
 
+    expect(requests.map(({ destination }) => destination)).toEqual([
+      '/bots/cos/report.html',
+      '/srv/bots/cos/report.html',
+      '/bots/cos/notes.md',
+      '/srv/bots/cos/notes.md'
+    ])
     const [localHtml, remoteHtml, localMd, remoteMd] = requests
-
-    expect(localHtml.primary.label).toBe('System Browser')
-    expect(localHtml.alternate?.label).toBe('Orca Browser')
-    expect((localHtml.secondaryActions ?? []).map((a) => a.label)).toEqual(['Reveal in Finder'])
-
-    expect(remoteHtml.primary.label).toBe('Orca Browser')
+    expect(localHtml.primary.external).toBe(true)
+    expect(localHtml.alternate?.external).toBe(false)
     expect(remoteHtml.primary.external).toBe(false)
-    expect(remoteHtml.alternate?.label).toBe('Download & open with default app')
-    expect((remoteHtml.secondaryActions ?? []).map((a) => a.label)).toEqual(['Download…'])
+    await remoteHtml.primary.run()
+    await flush()
+    expect(openTerminalHtmlFileInBrowser).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filePath: '/srv/bots/cos/report.html',
+        worktreeId: 'folder:fw-remote',
+        canOpenWithSystemDefault: false
+      })
+    )
+    expect(downloadAndOpenRemoteTerminalFile).not.toHaveBeenCalled()
+    expect(downloadRemoteTerminalFile).not.toHaveBeenCalled()
+    await remoteMd.alternate?.run()
+    await flush()
+    await remoteMd.secondaryActions?.[0].run()
+    await flush()
+    const remoteOwner = expect.objectContaining({
+      worktreeId: 'folder:fw-remote',
+      target: { kind: 'environment', environmentId: 'paired-studio' }
+    })
+    expect(downloadAndOpenRemoteTerminalFile).toHaveBeenCalledWith(
+      remoteOwner,
+      '/srv/bots/cos/notes.md',
+      expect.anything()
+    )
+    expect(downloadRemoteTerminalFile).toHaveBeenCalledWith(
+      remoteOwner,
+      '/srv/bots/cos/notes.md',
+      null
+    )
+    expect(openFilePathMock).not.toHaveBeenCalled()
+    expect(revealInFileManager).not.toHaveBeenCalled()
 
-    expect(localMd.primary.label).toBe('Open file')
-    expect(localMd.alternate?.label).toBe('Open with default app')
-    expect((localMd.secondaryActions ?? []).map((a) => a.label)).toEqual(['Reveal in Finder'])
-
-    expect(remoteMd.primary.label).toBe('Open file')
-    expect(remoteMd.alternate?.label).toBe('Download & open with default app')
-    expect((remoteMd.secondaryActions ?? []).map((a) => a.label)).toEqual(['Download…'])
+    await localMd.secondaryActions?.[0].run()
+    await flush()
+    expect(revealInFileManager).toHaveBeenCalledWith('/bots/cos/notes.md', expect.anything())
   })
 
   it('refuses local symlink escapes and directories on every popover action and modifier click', async () => {

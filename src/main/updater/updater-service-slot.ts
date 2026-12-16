@@ -13,11 +13,16 @@ export type RegisteredUpdaterService = {
 const unavailable = `Updates are unavailable in this local ${product.name} build.`
 
 let registered: RegisteredUpdaterService | null = null
+let startupUpdateInstallInProgress = false
 
 export function registerUpdaterService(service: RegisteredUpdaterService): void {
   if (product.updatesEnabled) {
     registered = service
   }
+}
+
+export function setStartupUpdateInstallInProgress(active: boolean): void {
+  startupUpdateInstallInProgress = product.updatesEnabled && active
 }
 
 export const loadUpdaterService = memoizeSuccessfulLoad(async () => {
@@ -35,11 +40,11 @@ export function getLoadedUpdateStatus(): UpdateStatus {
 }
 
 export function isQuittingForUpdate(): boolean {
-  return registered?.isQuittingForUpdate() ?? false
+  return startupUpdateInstallInProgress || (registered?.isQuittingForUpdate() ?? false)
 }
 
 export function isNativeUpdateInstallUnderWay(): boolean {
-  return registered?.isNativeUpdateInstallUnderWay() ?? false
+  return startupUpdateInstallInProgress || (registered?.isNativeUpdateInstallUnderWay() ?? false)
 }
 
 export function applyTeamPolicyBeforeQuit(): void {

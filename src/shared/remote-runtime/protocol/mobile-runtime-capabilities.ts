@@ -24,6 +24,7 @@ export const MOBILE_CLONE_CANCEL_RUNTIME_CAPABILITY = 'mobile.clone-cancel.v1' a
 export const MOBILE_RUNTIME_CAPABILITIES = mobileCompanionEnabled
   ? ([
       'mobile.tasks.v1',
+      'mobile.task-folders.v1',
       MOBILE_PROJECT_ADMISSION_RUNTIME_CAPABILITY,
       MOBILE_CLONE_CANCEL_RUNTIME_CAPABILITY,
       NOTIFICATIONS_REMOTE_PUSH_RUNTIME_CAPABILITY,

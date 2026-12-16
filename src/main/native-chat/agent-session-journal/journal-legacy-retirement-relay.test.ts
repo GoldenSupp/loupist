@@ -1,249 +1,141 @@
-import { expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { setAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import {
   CLAIM_LEGACY_JOURNAL_RETIREMENT,
   LEGACY_JOURNAL_DELETE_DIAGNOSTICS_CAPABILITY,
+  LEGACY_JOURNAL_HOST_VERSION_CAPABILITY,
   LEGACY_JOURNAL_RETIREMENT_AVAILABLE,
-  LEGACY_JOURNAL_RETIREMENT_CLIENT_CAPABILITY
+  LEGACY_JOURNAL_RETIREMENT_CLIENT_CAPABILITY,
+  type LegacyJournalRetirementClaimParams
 } from '../../../shared/remote-runtime/protocol/legacy-journal-retirement-relay'
-import { legacyJournalRetirementSchema } from '../../../shared/telemetry/schemas/telemetry-legacy-journal-retirement-schema'
+import {
+  legacyJournalRetirementHostVersionSchema,
+  legacyJournalRetirementSchema
+} from '../../../shared/telemetry/schemas/telemetry-legacy-journal-retirement-schema'
 import { observeRemoteLegacyJournalRetirement } from '../../ipc/runtime-environments/subscriptions/remote-legacy-journal-retirement'
 import { decodeRuntimeEnvironmentSubscriptionEvents } from '../../ipc/runtime-environments/subscriptions/runtime-environment-subscription-events'
-import type { Store } from '../../persistence/loading-store/store'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { RpcDispatcher } from '../../runtime/rpc/dispatcher'
 import { CLIENT_EVENT_METHODS } from '../../runtime/rpc/methods/client-events/client-events'
-import { consumeBurstToken } from '../../telemetry/burst-cap'
+import { resolveConsent } from '../../telemetry/consent'
 import {
-  initTelemetry,
-  persistBannerAcknowledgeWithoutEmitting,
-  setOptIn,
-  shutdownTelemetry
-} from '../../telemetry/client'
-import { LegacyJournalRetirementReporter } from './journal-legacy-retirement-outcome'
+  LegacyJournalRetirementReporter,
+  setLegacyJournalRetirementHost
+} from './journal-legacy-retirement-outcome'
+import { installLegacyJournalRetirementReporting } from './journal-legacy-retirement-reporting'
 import {
   getLegacyJournalRetirementRelay,
   installLegacyJournalRetirementRelay
 } from './journal-legacy-retirement-relay'
 
-const capture = vi.hoisted(() => {
-  vi.stubGlobal('ORCA_BUILD_IDENTITY', 'stable')
-  vi.stubGlobal('ORCA_POSTHOG_WRITE_KEY', 'test-only')
-  return vi.fn<(event: { event: string; properties: Record<string, unknown> }) => void>()
+beforeEach(() => {
+  vi.stubEnv('DO_NOT_TRACK', '')
+  vi.stubEnv('ORCA_TELEMETRY_DISABLED', '')
 })
 
-vi.mock('posthog-node', () => ({
-  PostHog: class {
-    optedOut = false
-    capture = capture
-    on = () => () => {}
-    optIn = () => {
-      this.optedOut = false
-    }
-    optOut = () => {
-      this.optedOut = true
-    }
-    shutdown = async () => {}
-  }
-}))
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
 
-function initTestTelemetry(optedIn: boolean) {
-  for (const variable of ['CI', 'GITHUB_ACTIONS', 'ORCA_TELEMETRY_DISABLED', 'DO_NOT_TRACK']) {
-    vi.stubEnv(variable, '')
-  }
-  setAppEnvironment({
-    getVersion: () => '1.2.3',
-    getPath: () => '',
-    getAppPath: () => '',
-    isPackaged: () => false,
-    onWillQuit: () => {},
-    exit: () => {},
-    getAppMetrics: () => []
-  })
-  const settings = {
+it('keeps local retirement unreported even with a saved opt-in', async () => {
+  const consent = resolveConsent({
     telemetry: {
       installId: 'f7e1e00c-de2a-40b7-9c0f-0116fbf142ee',
       existedBeforeTelemetryRelease: true,
-      optedIn
+      optedIn: true
     }
-  }
-  const store = {
-    getSettings: () => settings,
-    updateSettings: (changes: Partial<typeof settings>) => Object.assign(settings, changes)
-  }
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: this flow only reads and updates the desktop telemetry settings.
-  initTelemetry(store as unknown as Store, (start) => start())
-  return settings
-}
-
-it('relays a headless outcome through paired client events only with consent, once across desktops and restarts', async () => {
-  const settings = initTestTelemetry(false)
-  const subscriptions = new Map<string, () => void>()
-  const runtime = {
-    getRuntimeId: () => 'host',
-    onClientEvent: () => () => {},
-    registerSubscriptionCleanup: (id: string, cleanup: () => void) =>
-      subscriptions.set(id, cleanup),
-    getClientSettings: () => ({})
-  }
-  const dispatcher = new RpcDispatcher({
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the client-events dispatcher uses only the runtime identity, settings and subscription callbacks here.
-    runtime: runtime as unknown as OrcaRuntimeService,
-    methods: CLIENT_EVENT_METHODS
   })
-  const stops: (() => void)[] = []
-  let claims = 0
-  let declines = 0
-  let available = 0
-  let rejectBeforeSend = true
-  function pairDesktop(deviceId: string) {
-    const context = {
-      clientKind: 'runtime' as const,
-      connectionId: deviceId,
-      pairedDeviceId: deviceId,
-      clientCapabilities: [LEGACY_JOURNAL_RETIREMENT_CLIENT_CAPABILITY]
-    }
-    const observer = observeRemoteLegacyJournalRetirement(
-      async (_runtimeId, params) => {
-        if (params.notAccepting) {
-          declines++
-        } else if (!params.result) {
-          claims++
-          if (rejectBeforeSend) {
-            rejectBeforeSend = false
-            settings.telemetry.optedIn = false
-            throw new Error('Consent withdrawn during request preparation')
-          }
-        }
-        const response = await dispatcher.dispatch(
-          {
-            id: 'claim',
-            authToken: '',
-            method: CLAIM_LEGACY_JOURNAL_RETIREMENT,
-            params
-          },
-          context
-        )
-        if (!response.ok) {
-          throw new Error(response.error.message)
-        }
-        return response.result
-      },
-      () => true
-    )
-    stops.push(observer.close)
-    const decode = decodeRuntimeEnvironmentSubscriptionEvents(
-      'runtime.clientEvents.subscribe',
-      () => {},
-      () => true,
-      (runtimeId) => {
-        available++
-        observer.available(runtimeId)
-      }
-    )
-    void dispatcher.dispatchStreaming(
-      {
-        id: 'subscribe',
-        authToken: '',
-        method: 'runtime.clientEvents.subscribe',
-        params: {}
-      },
-      (wire) => decode({ type: 'response', response: JSON.parse(wire) }),
-      context
-    )
-  }
-
-  let stopRelay = installLegacyJournalRetirementRelay()
-  let saved: string | null = null
+  expect(consent).toEqual({ effective: 'disabled', reason: 'orca_disabled' })
+  const saved: string[] = []
   const writer = {
-    maintain: vi.fn(async ({ value }: { value: string }) => {
-      saved = value
+    maintain: async ({ value }: { value: string }) => {
+      saved.push(value)
       return true
-    })
+    }
   }
-  const retirementEvents = () =>
-    capture.mock.calls
-      .map(([event]) => event)
-      .filter(({ event }) => event === 'legacy_journal_retirement')
+  installLegacyJournalRetirementReporting()
   try {
     const reporter = new LegacyJournalRetirementReporter(writer, '1.2.3', () => false)
-    await reporter.report({ outcome: 'absent' })
-    pairDesktop('first')
-    pairDesktop('second')
-    await reporter.report({ outcome: 'absent' })
-    expect(available).toBe(2)
-    expect(claims).toBe(0)
-    expect(declines).toBe(2)
-    expect(retirementEvents()).toEqual([])
-    expect(saved).toBeNull()
-
-    await persistBannerAcknowledgeWithoutEmitting()
-    await vi.waitFor(() => {
-      expect(claims).toBe(1)
-      expect(declines).toBe(3)
-    })
-    expect(retirementEvents()).toEqual([])
-    expect(saved).toBeNull()
-
-    await persistBannerAcknowledgeWithoutEmitting()
-    await vi.waitFor(() => {
-      expect(retirementEvents()).toHaveLength(1)
-      expect(writer.maintain).toHaveBeenCalledTimes(1)
-    })
-    expect(retirementEvents()[0]?.properties).toMatchObject({
-      outcome: 'absent',
-      deletes: false,
-      chats_bucket: 'unknown'
-    })
-
-    stopRelay()
-    stopRelay = installLegacyJournalRetirementRelay()
-    const restarted = new LegacyJournalRetirementReporter(writer, '1.2.3', () => false)
-    restarted.saved(saved)
-    await restarted.report({ outcome: 'absent' })
-    pairDesktop('after-restart')
-    expect(available).toBe(2)
-    expect(retirementEvents()).toHaveLength(1)
-
-    const clock = vi.spyOn(performance, 'now').mockReturnValue(0)
-    try {
-      stopRelay()
-      stopRelay = installLegacyJournalRetirementRelay()
-      const leasedRelay = getLegacyJournalRetirementRelay()!
-      const disconnect = leasedRelay.subscribe('vanished', () => {})
-      const leased = new LegacyJournalRetirementReporter(writer, '1.2.4', () => false)
-      await leased.report({ outcome: 'proving' })
-      const abandoned = leasedRelay.claim('vanished', 'vanished')!
-      disconnect()
-      const before = claims
-      pairDesktop('replacement')
-      await vi.waitFor(() => expect(claims).toBeGreaterThan(before))
-      clock.mockReturnValue(599_999)
-      await leased.resendUnsent()
-      expect(leasedRelay.claim('replacement', 'replacement')).toBeNull()
-      clock.mockReturnValue(600_000)
-      await leased.resendUnsent()
-      await vi.waitFor(() => {
-        expect(retirementEvents()).toHaveLength(2)
-        expect(writer.maintain).toHaveBeenCalledTimes(2)
-      })
-      await leasedRelay.settle('vanished', { receipt: abandoned.receipt, accepted: true })
-      expect(writer.maintain).toHaveBeenCalledTimes(2)
-    } finally {
-      clock.mockRestore()
-    }
+    await reporter.report({ outcome: 'proof_complete', completeness: 'complete' })
+    await reporter.resendUnsent()
+    expect(saved).toEqual([])
   } finally {
-    for (const stop of stops) {
-      stop()
+    setLegacyJournalRetirementHost(undefined)
+  }
+})
+
+it('declines repeated remote offers without requesting an outcome or acknowledging it', async () => {
+  const requests: LegacyJournalRetirementClaimParams[] = []
+  const observer = observeRemoteLegacyJournalRetirement(
+    async (_runtimeId, params) => {
+      requests.push(params)
+      return null
+    },
+    () => true
+  )
+  const decode = decodeRuntimeEnvironmentSubscriptionEvents(
+    'runtime.clientEvents.subscribe',
+    () => {},
+    () => true,
+    observer.available
+  )
+  const announce = () =>
+    decode({
+      type: 'response',
+      response: {
+        id: 'subscribe',
+        ok: true,
+        result: { type: LEGACY_JOURNAL_RETIREMENT_AVAILABLE },
+        _meta: { runtimeId: 'host' }
+      }
+    })
+  try {
+    announce()
+    await Promise.resolve()
+    announce()
+    expect(requests).toEqual([{ consumer: expect.any(String), notAccepting: true }])
+  } finally {
+    observer.close()
+  }
+})
+
+it('rejects an expired receipt and remembers the replacement acceptance after restart', async () => {
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(0)
+  let stop = installLegacyJournalRetirementRelay()
+  const saved: string[] = []
+  const writer = {
+    maintain: async ({ value }: { value: string }) => {
+      saved.push(value)
+      return true
     }
-    for (const cleanup of subscriptions.values()) {
-      cleanup()
-    }
-    stopRelay()
-    await shutdownTelemetry()
-    vi.unstubAllEnvs()
-    vi.unstubAllGlobals()
+  }
+  try {
+    const relay = getLegacyJournalRetirementRelay()!
+    const reporter = new LegacyJournalRetirementReporter(writer, '1.2.3', () => false)
+    await reporter.report({ outcome: 'proving' })
+    const abandoned = relay.claim('vanished', 'vanished')!
+    clock.mockReturnValue(599_999)
+    await reporter.resendUnsent()
+    expect(relay.claim('replacement', 'replacement')).toBeNull()
+
+    clock.mockReturnValue(600_000)
+    await reporter.resendUnsent()
+    const replacement = relay.claim('replacement', 'replacement')!
+    expect(replacement.receipt).not.toBe(abandoned.receipt)
+    await relay.settle('vanished', { receipt: abandoned.receipt, accepted: true })
+    expect(saved).toEqual([])
+    await relay.settle('replacement', { receipt: replacement.receipt, accepted: true })
+    expect(saved).toHaveLength(1)
+
+    stop()
+    stop = installLegacyJournalRetirementRelay()
+    const restarted = new LegacyJournalRetirementReporter(writer, '1.2.3', () => false)
+    restarted.saved(saved[0]!)
+    await restarted.report({ outcome: 'proving' })
+    expect(getLegacyJournalRetirementRelay()!.claim('third', 'third')).toBeNull()
+  } finally {
+    stop()
+    clock.mockRestore()
   }
 })
 
@@ -298,9 +190,14 @@ it('retains a lost reply for the claiming desktop and retries a failed write aft
   }
 })
 
-it.each([true, false])(
-  'relays a delete failure to a desktop with diagnostics support=%s',
-  async (supportsDiagnostics) => {
+it.each([
+  { diagnostics: false, version: false },
+  { diagnostics: true, version: false },
+  { diagnostics: false, version: true },
+  { diagnostics: true, version: true }
+])(
+  'exposes only negotiated delete failure fields (diagnostics=$diagnostics, version=$version)',
+  async ({ diagnostics, version }) => {
     const stop = installLegacyJournalRetirementRelay()
     try {
       const dispatcher = new RpcDispatcher({
@@ -329,16 +226,22 @@ it.each([true, false])(
           clientKind: 'runtime',
           connectionId: 'desktop',
           pairedDeviceId: 'desktop',
-          clientCapabilities: supportsDiagnostics
-            ? [
-                LEGACY_JOURNAL_RETIREMENT_CLIENT_CAPABILITY,
-                LEGACY_JOURNAL_DELETE_DIAGNOSTICS_CAPABILITY
-              ]
-            : [LEGACY_JOURNAL_RETIREMENT_CLIENT_CAPABILITY]
+          clientCapabilities: [
+            LEGACY_JOURNAL_RETIREMENT_CLIENT_CAPABILITY,
+            ...(diagnostics ? [LEGACY_JOURNAL_DELETE_DIAGNOSTICS_CAPABILITY] : []),
+            ...(version ? [LEGACY_JOURNAL_HOST_VERSION_CAPABILITY] : [])
+          ]
         }
       )
-      const { event } = z.object({ event: z.unknown() }).parse(response.ok ? response.result : null)
-      if (supportsDiagnostics) {
+      const { event, hostAppVersion } = z
+        .strictObject({
+          receipt: z.uuid(),
+          event: z.unknown(),
+          hostAppVersion: legacyJournalRetirementHostVersionSchema.optional()
+        })
+        .parse(response.ok ? response.result : null)
+      expect(hostAppVersion).toBe(version ? '1.2.3' : undefined)
+      if (diagnostics) {
         expect(legacyJournalRetirementSchema.parse(event)).toMatchObject({
           delete_step: 'unlink',
           delete_errno: 'EBUSY'
@@ -380,93 +283,6 @@ it('publishes one availability notice when a timed admission refusal expires', a
     disconnect()
     stop()
     clock.mockRestore()
-  }
-})
-
-it.each([
-  { name: 'captures after two lost timed refusals', failClaim: false, closeBeforeRecovery: false },
-  { name: 'cancels a timed-refusal retry on close', failClaim: false, closeBeforeRecovery: true },
-  {
-    name: 'captures after an initial claim fails before delivery',
-    failClaim: true,
-    closeBeforeRecovery: false
-  },
-  { name: 'cancels a failed-claim retry on close', failClaim: true, closeBeforeRecovery: true }
-])('$name', async ({ failClaim, closeBeforeRecovery }) => {
-  initTestTelemetry(true)
-  await setOptIn('settings', true)
-  capture.mockClear()
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-  const clock = vi.spyOn(performance, 'now').mockReturnValue(0)
-  const stop = installLegacyJournalRetirementRelay()
-  const relay = getLegacyJournalRetirementRelay()!
-  const writer = { maintain: vi.fn(async () => true) }
-  const reporter = new LegacyJournalRetirementReporter(writer, '1.2.3', () => false)
-  let failedRefusals = 0
-  let claims = 0
-  const observer = observeRemoteLegacyJournalRetirement(
-    async (_runtimeId, params) => {
-      const owner = `desktop:${params.consumer}`
-      if (params.result) {
-        await relay.settle(owner, params.result)
-        return null
-      }
-      if (typeof params.notAccepting === 'number') {
-        failedRefusals++
-        throw new Error('Timed refusal failed before reaching the host')
-      }
-      claims++
-      if (failClaim && claims === 1) {
-        throw new Error('Claim failed before reaching the host')
-      }
-      return relay.claim('desktop', owner)
-    },
-    () => true
-  )
-  const disconnect = relay.subscribe('desktop', () => observer.available('host'))
-  try {
-    if (!failClaim) {
-      for (let i = 0; i < 30; i++) {
-        expect(consumeBurstToken('legacy_journal_retirement')).toBe(true)
-      }
-    }
-    await reporter.report({ outcome: 'absent' })
-    expect(failedRefusals).toBe(failClaim ? 0 : 1)
-    expect(claims).toBe(failClaim ? 1 : 0)
-    expect(vi.getTimerCount()).toBe(1)
-
-    if (!failClaim) {
-      clock.mockReturnValue(2_000)
-      expect(consumeBurstToken('legacy_journal_retirement')).toBe(true)
-      await vi.advanceTimersToNextTimerAsync()
-      expect(failedRefusals).toBe(2)
-      expect(vi.getTimerCount()).toBe(1)
-    }
-    expect(capture).not.toHaveBeenCalled()
-
-    if (closeBeforeRecovery) {
-      observer.close()
-      expect(vi.getTimerCount()).toBe(0)
-    }
-    for (let tick = 1; tick <= 60; tick++) {
-      clock.mockReturnValue(tick * 60_000)
-      await reporter.resendUnsent()
-      await vi.advanceTimersByTimeAsync(60_000)
-    }
-    expect(capture).toHaveBeenCalledTimes(closeBeforeRecovery ? 0 : 1)
-    expect(writer.maintain).toHaveBeenCalledTimes(closeBeforeRecovery ? 0 : 1)
-    expect(failedRefusals).toBe(failClaim ? 0 : 2)
-    expect(claims).toBe(Number(failClaim) + Number(!closeBeforeRecovery))
-    expect(vi.getTimerCount()).toBe(0)
-  } finally {
-    observer.close()
-    disconnect()
-    stop()
-    clock.mockRestore()
-    vi.useRealTimers()
-    await shutdownTelemetry()
-    vi.unstubAllEnvs()
-    vi.unstubAllGlobals()
   }
 })
 
@@ -561,3 +377,43 @@ it('does not offer legacy-journal retirement to a bot-share teammate desktop', a
     stopRelay()
   }
 })
+
+it.each(['DO_NOT_TRACK', 'ORCA_TELEMETRY_DISABLED'])(
+  'does not forward or settle remote outcomes when %s is set on the host',
+  async (envVar) => {
+    const stop = installLegacyJournalRetirementRelay()
+    const relay = getLegacyJournalRetirementRelay()!
+    const maintain = vi.fn(async () => true)
+    const notify = vi.fn()
+    try {
+      vi.stubEnv(envVar, ' True ')
+      const reporter = new LegacyJournalRetirementReporter({ maintain }, '2.4.0', () => false)
+      await reporter.report({ outcome: 'proving' })
+      const disconnect = relay.subscribe('desktop', notify)
+      expect(notify).not.toHaveBeenCalled()
+      expect(relay.claim('desktop', 'desktop:consumer')).toBeNull()
+
+      await reporter.report({ outcome: 'proof_complete', completeness: 'complete' })
+      expect(notify).not.toHaveBeenCalled()
+      expect(relay.claim('desktop', 'desktop:consumer')).toBeNull()
+
+      vi.stubEnv(envVar, '')
+      const claimed = relay.claim('desktop', 'desktop:consumer')
+      expect(claimed?.event.outcome).toBe('proof_complete')
+
+      vi.stubEnv(envVar, '1')
+      await relay.settle('desktop:consumer', { receipt: claimed!.receipt, accepted: true })
+      expect(maintain).not.toHaveBeenCalled()
+      expect(relay.claim('desktop', 'desktop:consumer')).toBeNull()
+
+      vi.stubEnv(envVar, '')
+      const allowed = relay.claim('desktop', 'desktop:consumer')
+      expect(allowed?.event.outcome).toBe('proof_complete')
+      await relay.settle('desktop:consumer', { receipt: allowed!.receipt, accepted: true })
+      expect(maintain).toHaveBeenCalledTimes(1)
+      disconnect()
+    } finally {
+      stop()
+    }
+  }
+)

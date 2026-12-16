@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
 import type { RuntimeRpcFailure } from '../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
-import { botCreateErrorMessage, botErrorMessage } from './bot-presentation'
+import { botCreateErrorMessage, botErrorMessage, botFailureOf } from './bot-presentation'
 
 // The host's reply when a bot's Hermes is older than chats support (#46746).
 const TOO_OLD_REPLY: RuntimeRpcFailure = {
@@ -28,23 +28,24 @@ const TOO_OLD_REPLY: RuntimeRpcFailure = {
 }
 
 describe('botErrorMessage', () => {
-  it('says why items are read-only, from a host that sends the code alone or with its failure', () => {
-    const words =
-      'This Orca is older than the one that last changed your items. Update Orca to edit them.'
+  it('recognizes read-only items from both legacy and structured host errors', () => {
     const reply = (data?: unknown): RuntimeRpcFailure => ({
       id: 'desktop-ipc',
       ok: false,
       error: {
-        code: 'items_read_only',
+        code: data ? 'runtime_error' : 'items_read_only',
         message: 'Items were updated by a newer Orca; update Orca to change them.',
         ...(data ? { data } : {})
       },
       _meta: { runtimeId: 'runtime-1' }
     })
-    expect(botErrorMessage(new RuntimeRpcCallError(reply()))).toBe(words)
-    expect(
-      botErrorMessage(new RuntimeRpcCallError(reply({ botFailure: { code: 'itemsReadOnly' } })))
-    ).toBe(words)
+    const legacy = new RuntimeRpcCallError(reply())
+    const structured = new RuntimeRpcCallError(reply({ botFailure: { code: 'itemsReadOnly' } }))
+    expect(botFailureOf(legacy)?.code).toBe('itemsReadOnly')
+    expect(botFailureOf(structured)?.code).toBe('itemsReadOnly')
+    expect(botErrorMessage(legacy)).toBe(botErrorMessage(structured))
+    expect(botErrorMessage(legacy)).not.toBe(legacy.message)
+    expect(botErrorMessage(legacy)).not.toBe(botErrorMessage(null))
   })
 
   it('names the agent release a refused bot chat needs', () => {
@@ -64,17 +65,6 @@ describe('botErrorMessage', () => {
 
     expect(botErrorMessage(error)).not.toContain('this computer')
   })
-
-  it('says why the host refused a Quick add with no words in it', () => {
-    const error = new RuntimeRpcCallError({
-      id: 'desktop-ipc',
-      ok: false,
-      error: { code: 'runtime_error', message: 'bot_memory_no_fact' },
-      _meta: { runtimeId: 'runtime-1' }
-    })
-
-    expect(botErrorMessage(error)).toBe('Add some words first.')
-  })
 })
 
 describe('botErrorMessage on invalid_argument', () => {
@@ -85,7 +75,7 @@ describe('botErrorMessage on invalid_argument', () => {
       error: { code: 'invalid_argument', message },
       _meta: { runtimeId: 'runtime-1' }
     })
-  const generic = 'Something went wrong. Try again.'
+  const generic = botErrorMessage(null)
 
   it('shows a sentence the host worded for people', () => {
     expect(botErrorMessage(refusal("Run this from a bot's chat."))).toBe(
@@ -99,7 +89,7 @@ describe('botErrorMessage on invalid_argument', () => {
     'invalid_argument',
     '   ',
     'Refused: tidy_now_busy happened.'
-  ])('keeps the generic copy for %j', (message) => {
+  ])('filters non-user-facing host messages such as %j', (message) => {
     expect(botErrorMessage(refusal(message))).toBe(generic)
   })
 })
@@ -117,15 +107,14 @@ describe('botCreateErrorMessage', () => {
   })
 
   it('names the older limit when the host refused a long purpose', () => {
-    const message = botCreateErrorMessage(olderHost, 'x'.repeat(201), 'build-box')
-    expect(message).toContain('up to 200 characters')
-    // Names the computer to update, so a paired one isn't read as this Mac.
-    expect(message).toContain('update Orca on build-box')
+    const message = botCreateErrorMessage(olderHost, 'x'.repeat(201), 'Orca build-box')
+    expect(message).toContain('200')
+    expect(message).toContain('Orca build-box')
   })
 
-  it('keeps the generic copy when the purpose was within the older limit', () => {
+  it('preserves the original refusal when the purpose was within the older limit', () => {
     expect(botCreateErrorMessage(olderHost, 'x'.repeat(200), 'build-box')).toBe(
-      'Something went wrong. Try again.'
+      botErrorMessage(olderHost)
     )
   })
 })

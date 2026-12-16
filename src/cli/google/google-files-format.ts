@@ -18,7 +18,7 @@ import { formatFileSize } from '../../shared/text/format-bytes'
 import { capToolOutput } from '../../shared/tool-output-limits'
 import { quoteCliCommandArgument } from '../arguments/shell-command-quote'
 import { resolveInvokedCliCommand } from '../orchestration/recovery/runtime-compatibility'
-import { accountFlag, formatWhenWithYear } from './google-read-format'
+import { accountFlag, formatWhenWithYear, pageFlags } from './google-read-format'
 
 const KINDS: Record<string, string> = {
   'application/vnd.google-apps.document': 'Doc',
@@ -48,9 +48,14 @@ const orcaFileLine = (file: DriveFileSummary) =>
 /** Names as Google has them, fenced: a file name or title is anyone's text. */
 const names = (lines: string[]) => untrustedContent('names as Google has them', lines.join('\n'))
 
-export function formatDriveList(view: DriveListView, more: string): string {
+export function formatDriveList(
+  view: DriveListView,
+  more: string,
+  limit?: number,
+  serverFlag?: string
+): string {
   const incomplete = view.incompleteSearch
-    ? ['[Orca: Google did not search every drive; some files may be missing.]']
+    ? ['[Loupist: Google did not search every drive; some files may be missing.]']
     : []
   if (view.files.length === 0) {
     return [
@@ -68,17 +73,15 @@ export function formatDriveList(view: DriveListView, more: string): string {
     ),
     ...incomplete,
     ...(view.nextPageToken
-      ? [
-          `Next page: ${more} --page ${quoteCliCommandArgument(view.nextPageToken)}${accountFlag(view.account)}`
-        ]
+      ? [`Next page: ${more} ${pageFlags(view.nextPageToken, view.account, limit, serverFlag)}`]
       : [])
   ].join('\n')
 }
 
 const partLine = (part: { from: number; to: number; of: number } | undefined) =>
-  part ? [`[Orca: characters ${part.from}–${part.to} of ${part.of}]`] : []
+  part ? [`[Loupist: characters ${part.from}–${part.to} of ${part.of}]`] : []
 
-export function formatDriveRead(view: DriveReadView): string {
+export function formatDriveRead(view: DriveReadView, serverFlag?: string): string {
   const about = [
     `Name: ${view.file.name}`,
     ...(view.file.owner ? [`Owner: ${view.file.owner}`] : []),
@@ -97,7 +100,7 @@ export function formatDriveRead(view: DriveReadView): string {
     ...partLine(view.part),
     ...(view.nextOffset !== undefined
       ? [
-          `More: ${resolveInvokedCliCommand()} drive read ${quoteCliCommandArgument(view.ref || view.file.id)} --offset ${view.nextOffset}${accountFlag(view.account)}`
+          `More: ${resolveInvokedCliCommand()} drive read ${quoteCliCommandArgument(view.ref || view.file.id)} --offset ${view.nextOffset}${accountFlag(view.account, serverFlag)}`
         ]
       : [])
   ].join('\n')
@@ -123,19 +126,19 @@ function commentBlock(comment: DocsComment, index: number): string {
   )
 }
 
-export function formatDocsRead(view: DocsReadView): string {
+export function formatDocsRead(view: DocsReadView, serverFlag?: string): string {
   const hidden = view.part && view.part.from > 0 ? 0 : view.openComments - view.comments.length
   const atLeast = view.moreComments ? '+' : ''
   const commentLines =
     view.part && view.part.from > 0
       ? []
       : view.openComments === 0 && !view.moreComments
-        ? ['[Orca: no open comments]']
+        ? ['[Loupist: no open comments]']
         : [
-            `[Orca: ${view.openComments}${atLeast} open comment${view.openComments === 1 && !atLeast ? '' : 's'}]`,
+            `[Loupist: ${view.openComments}${atLeast} open comment${view.openComments === 1 && !atLeast ? '' : 's'}]`,
             ...view.comments.map(commentBlock),
             ...(hidden > 0
-              ? [`[Orca: ${hidden}${atLeast} more not shown; they are in the doc]`]
+              ? [`[Loupist: ${hidden}${atLeast} more not shown; they are in the doc]`]
               : [])
           ]
   return [
@@ -147,8 +150,8 @@ export function formatDocsRead(view: DocsReadView): string {
           [`Title: ${view.title}`, '', view.text || '(empty)'].join('\n')
         ),
         view.suggestions
-          ? `[Orca: ${view.suggestions} pending suggestion${view.suggestions === 1 ? '' : 's'}, shown as [+added+] and [-removed-]]`
-          : '[Orca: no pending suggestions]',
+          ? `[Loupist: ${view.suggestions} pending suggestion${view.suggestions === 1 ? '' : 's'}, shown as [+added+] and [-removed-]]`
+          : '[Loupist: no pending suggestions]',
         ...commentLines
       ].join('\n'),
       'Read on with --offset.'
@@ -156,7 +159,7 @@ export function formatDocsRead(view: DocsReadView): string {
     ...partLine(view.part),
     ...(view.nextOffset !== undefined
       ? [
-          `More: ${resolveInvokedCliCommand()} docs read ${quoteCliCommandArgument(view.id)} --offset ${view.nextOffset}${accountFlag(view.account)}`
+          `More: ${resolveInvokedCliCommand()} docs read ${quoteCliCommandArgument(view.id)} --offset ${view.nextOffset}${accountFlag(view.account, serverFlag)}`
         ]
       : [])
   ].join('\n')
@@ -169,7 +172,7 @@ export function formatDocsWrite(view: DocsWriteView): string {
   ].join('\n')
 }
 
-export function formatSheetsRead(view: SheetsReadView): string {
+export function formatSheetsRead(view: SheetsReadView, serverFlag?: string): string {
   const about = [
     `Title: ${view.title}`,
     `Tabs: ${view.tabs.map((entry) => `${entry.title} (${entry.rows}×${entry.columns})`).join(', ')}`,
@@ -190,11 +193,11 @@ export function formatSheetsRead(view: SheetsReadView): string {
       ].join('\n'),
       'Read a smaller --range.'
     ),
-    ...moreRowsLines(view)
+    ...moreRowsLines(view, serverFlag)
   ].join('\n')
 }
 
-function moreRowsLines(view: SheetsReadView): string[] {
+function moreRowsLines(view: SheetsReadView, serverFlag?: string): string[] {
   if (!view.nextRange) {
     return []
   }
@@ -207,7 +210,7 @@ function moreRowsLines(view: SheetsReadView): string[] {
     ]
   }
   return [
-    `More rows: ${resolveInvokedCliCommand()} sheets read ${quoteCliCommandArgument(view.id)}${tab ? ` --tab ${quoteCliCommandArgument(tab)}` : ''} --range ${quoteCliCommandArgument(view.nextRange)}${accountFlag(view.account)}`
+    `More rows: ${resolveInvokedCliCommand()} sheets read ${quoteCliCommandArgument(view.id)}${tab ? ` --tab ${quoteCliCommandArgument(tab)}` : ''} --range ${quoteCliCommandArgument(view.nextRange)}${accountFlag(view.account, serverFlag)}`
   ]
 }
 

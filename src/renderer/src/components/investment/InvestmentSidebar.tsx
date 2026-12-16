@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useAppStore } from '@/store'
 import { BOTS_GROUP_KEY } from '../../../../shared/sidebar-list/sections/group-keys'
 import { useInvestmentContext, type Context } from './investment-context'
@@ -8,7 +9,10 @@ type Props = { kind: Context['kind']; onOpen: () => void }
 
 export default function InvestmentSidebar({ kind, onOpen }: Props) {
   const scope = useInvestmentContext(true)
-  const hidden = useAppStore((state) => kind === 'bot' && state.collapsedGroups.has(BOTS_GROUP_KEY))
+  const hidden = useAppStoreKey(
+    'collapsedGroups',
+    (groups) => kind === 'bot' && groups.has(BOTS_GROUP_KEY)
+  )
   return !hidden && scope?.kind === kind ? (
     <WorkspaceObjectTree
       key={workspaceKey(scope)}

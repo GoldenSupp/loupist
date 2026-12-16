@@ -3,6 +3,8 @@ import type * as NodeFs from 'node:fs'
 import type * as NodeOs from 'node:os'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { installFakeAppEnvironment } from '../../../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
+import { initDataPath } from '../../../persistence/loading-store/user-data-path'
 import { syncSystemConfigIntoManagedCodexHome } from '../settings/codex-config-mirror'
 import { listStaleCodexPanes } from './codex-stale-pane-accounts'
 import type { CodexTrustEntry } from '../../trust/toml/config-toml-trust'
@@ -99,12 +101,7 @@ vi.mock('node:fs', async (importOriginal) => {
   return { ...patched, default: patched }
 })
 
-const { getPathMock, homedirMock } = vi.hoisted(() => ({
-  getPathMock: vi.fn<(name: string) => string>(),
-  homedirMock: vi.fn<() => string>()
-}))
-
-vi.mock('electron', () => ({ app: { getPath: getPathMock } }))
+const { homedirMock } = vi.hoisted(() => ({ homedirMock: vi.fn<() => string>() }))
 
 vi.mock('node:os', async () => {
   const actual = await vi.importActual<typeof NodeOs>('node:os')
@@ -128,7 +125,6 @@ const paneRegistry = await import('./codex-pane-account-registry')
 let fakeHomeDir: string
 let userDataDir: string
 let runtimeHomePath: string
-let previousUserDataPath: string | undefined
 
 const systemHome = (): string => join(fakeHomeDir, '.codex')
 const baselinePath = (): string => join(runtimeHomePath, '.orca-config-settings-baseline.json')
@@ -138,15 +134,16 @@ beforeEach(() => {
   fakeHomeDir = realFs.mkdtempSync(join(tmpdir(), 'orca-sta4823-home-'))
   userDataDir = realFs.mkdtempSync(join(tmpdir(), 'orca-sta4823-data-'))
   runtimeHomePath = join(userDataDir, 'codex-runtime-home', 'home')
-  previousUserDataPath = process.env.ORCA_USER_DATA_PATH
-  process.env.ORCA_USER_DATA_PATH = userDataDir
   homedirMock.mockReturnValue(fakeHomeDir)
-  getPathMock.mockImplementation((name: string) => {
-    if (name === 'userData') {
-      return userDataDir
+  installFakeAppEnvironment({
+    getPath(name) {
+      if (name === 'userData') {
+        return userDataDir
+      }
+      throw new Error(`unexpected app.getPath(${name})`)
     }
-    throw new Error(`unexpected app.getPath(${name})`)
   })
+  initDataPath()
   realFs.mkdirSync(runtimeHomePath, { recursive: true })
   realFs.mkdirSync(systemHome(), { recursive: true })
   paneRegistry._internals.resetCache()
@@ -157,11 +154,6 @@ afterEach(() => {
   paneRegistry._internals.resetCache()
   realFs.rmSync(fakeHomeDir, { recursive: true, force: true })
   realFs.rmSync(userDataDir, { recursive: true, force: true })
-  if (previousUserDataPath === undefined) {
-    delete process.env.ORCA_USER_DATA_PATH
-  } else {
-    process.env.ORCA_USER_DATA_PATH = previousUserDataPath
-  }
   vi.clearAllMocks()
 })
 

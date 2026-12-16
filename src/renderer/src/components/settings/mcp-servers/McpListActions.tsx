@@ -9,15 +9,12 @@ import type { McpServersState } from './use-mcp-servers'
 
 export function McpListActions({
   servers,
-  busy,
-  checking,
-  refresh,
-  checkProblems
-}: Pick<McpServersState, 'refresh' | 'checkProblems'> & {
+  state: { refreshing, checkingProblems: checking, refresh, checkProblems }
+}: {
+  state: McpServersState
   servers: readonly McpServerView[]
-  busy: boolean
-  checking: boolean
 }): React.JSX.Element {
+  const busy = refreshing || checking
   const t = useTranslate()
   const mounted = useMountedRef()
   const check = async () => {

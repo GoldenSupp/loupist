@@ -7,7 +7,7 @@ import { useOrcaProfileAuthStatusRefresh } from '@/components/orca-profiles/use-
 import { cn } from '@/lib/class-names'
 import { translate } from '@/i18n/i18n'
 import { useIntlLocale, useTranslate, type Translate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { OrcaProfileSignOutConfirmDialog } from '../../../orca-profiles/OrcaProfileSignOutConfirmDialog'
 import { OrcaSignInButton, OrcaSignInWaitNotice } from '../../../orca-profiles/OrcaSignInProgress'
 import { isOrcaCloudConsoleAvailable } from '../../../../../../shared/orca-cloud-console'
@@ -18,6 +18,7 @@ import {
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
 import { LinkedAccountsSettings } from './LinkedAccountsSettings'
 import { OrcaConsoleRow } from './OrcaConsoleRow'
+import { appStoreActions } from '@/store/actions'
 
 export function accountStatusCopy(
   state: 'local' | 'unconfigured' | 'connected' | 'reconnect-required' | undefined,
@@ -36,7 +37,7 @@ export function accountStatusCopy(
   if (state === 'unconfigured') {
     return t(
       'auto.components.settings.orcaAccount.unavailable',
-      'Orca sign-in is unavailable in this build.'
+      'Loupist sign-in is unavailable in this build.'
     )
   }
   if (state === 'local') {
@@ -67,7 +68,7 @@ function AccountBenefit({
   )
 }
 
-/** An Orca account's row: who it is, Connected, its status line, then the row's actions. */
+/** An Loupist account's row: who it is, Connected, its status line, then the row's actions. */
 export function OrcaAccountHeader({
   name,
   connected,
@@ -85,10 +86,10 @@ export function OrcaAccountHeader({
       <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
         <CircleUserRound className="size-5" />
       </div>
-      <div className="min-w-0 flex-1 space-y-1">
+      <div className="min-w-0 grow basis-48 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-sm font-medium">
-            {name?.trim() || t('auto.components.settings.orcaAccount.account', 'Orca account')}
+            {name?.trim() || t('auto.components.settings.orcaAccount.account', 'Loupist account')}
           </p>
           {connected ? (
             <Badge variant="outline" className="text-[11px] text-muted-foreground">
@@ -107,8 +108,8 @@ export function OrcaAccountHeader({
 export function OrcaAccountSettingsPane(): React.JSX.Element {
   const t = useTranslate()
   const locale = useIntlLocale()
-  const authStatus = useAppStore((state) => state.orcaProfileAuthStatus)
-  const signOut = useAppStore((state) => state.signOutCurrentOrcaProfile)
+  const authStatus = useAppStoreKey('orcaProfileAuthStatus')
+  const signOut = appStoreActions.signOutCurrentOrcaProfile
   const [signOutOpen, setSignOutOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const connected = authStatus?.state === 'connected'
@@ -162,7 +163,7 @@ export function OrcaAccountSettingsPane(): React.JSX.Element {
             <OrcaSignInButton size="sm" disabled={!canConnect}>
               {authStatus?.state === 'reconnect-required'
                 ? t('auto.components.settings.orcaAccount.signInAgain', 'Sign in again')
-                : t('auto.components.settings.orcaAccount.signIn', 'Sign in to Orca')}
+                : t('auto.components.settings.orcaAccount.signIn', 'Sign in to Loupist')}
             </OrcaSignInButton>
           )}
           {connected ? null : <OrcaSignInWaitNotice className="basis-full" />}
@@ -182,7 +183,7 @@ export function OrcaAccountSettingsPane(): React.JSX.Element {
             <p>
               {t(
                 'auto.components.settings.orcaAccount.managed',
-                'Your team manages some Orca settings.'
+                'Your team manages some Loupist settings.'
               )}
             </p>
             {showReporting && (
@@ -218,7 +219,7 @@ export function OrcaAccountSettingsPane(): React.JSX.Element {
                     <p>
                       {t(
                         'auto.components.settings.orcaAccount.reportingDisclosure',
-                        'The Devices view shows your Orca version, release channel, device name, platform, update status, required plugins Orca couldn’t install, and when the device last reported.'
+                        'The Devices view shows your Loupist version, release channel, device name, platform, update status, required plugins Loupist couldn’t install, and when the device last reported.'
                       )}
                     </p>
                   </div>
@@ -232,7 +233,7 @@ export function OrcaAccountSettingsPane(): React.JSX.Element {
           <LinkedAccountsSettings hostId={LOCAL_EXECUTION_HOST_ID} hostName={null} />
         ) : null}
 
-        <div className="space-y-4 border-t border-border/60 pt-5">
+        <div className="@container/benefits space-y-4 border-t border-border/60 pt-5">
           <p className="text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
             {t('auto.components.settings.orcaAccount.benefitsTitle', 'Included with your account')}
           </p>
@@ -242,7 +243,7 @@ export function OrcaAccountSettingsPane(): React.JSX.Element {
               title={t('auto.components.settings.orcaAccount.artifactsTitle', 'Artifact sharing')}
               description={t(
                 'auto.components.settings.orcaAccount.artifactsDescription',
-                'Publish HTML and Markdown files, then manage every shared link from Orca.'
+                'Publish HTML and Markdown files, then manage every shared link from Loupist.'
               )}
             />
             <AccountBenefit
@@ -251,7 +252,7 @@ export function OrcaAccountSettingsPane(): React.JSX.Element {
               title={t('auto.components.settings.orcaAccount.skillsTitle', 'Skill sharing')}
               description={t(
                 'auto.components.settings.orcaAccount.skillsDescription',
-                'Share one skill or a whole set behind an unlisted link, and install them on any machine you use.'
+                'Share skills through an unlisted link and install them on other devices.'
               )}
             />
           </div>

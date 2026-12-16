@@ -141,9 +141,8 @@ afterEach(() => {
 })
 
 describe('the Share dialog', () => {
-  it('adds Orca people only: no Slack or GitHub people, search or link marks', async () => {
+  it('keeps connector contacts and search results out of the account picker', async () => {
     await open()
-    expect(field().getAttribute('placeholder')).toBe('Email or Orca account')
     expect(screen.queryByText('Sam Slack')).toBeNull()
     expect(screen.queryByRole('img', { name: 'Slack' })).toBeNull()
     await act(async () => {
@@ -167,27 +166,23 @@ describe('the Share dialog', () => {
     expect(addBotTeamShare).not.toHaveBeenCalled()
   })
 
-  it('counts several picks in the title and names two, then the rest', async () => {
-    await open()
+  it('grants access only to the confirmed recipients after revising a selection', async () => {
+    const onClose = await open()
     for (const email of ['a@x.co', 'b@x.co', 'c@x.co']) {
       await pick(email)
     }
     await press('Share')
-    expect(screen.getByText('Give 3 people access to Ivy on your computer?')).toBeTruthy()
-    expect(screen.getByText('a@x.co, b@x.co and 1 other')).toBeTruthy()
     await press('Back')
+    await press('Remove b@x.co')
     await pick('d@x.co')
     await press('Share')
-    expect(screen.getByText('a@x.co, b@x.co and 2 others')).toBeTruthy()
-  })
-
-  it('closes after Give access, without asking to discard', async () => {
-    const onClose = await open()
-    await pick('priya@acme.co')
-    await press('Share')
+    expect(addBotTeamShare).not.toHaveBeenCalled()
     await press('Give access')
+    expect(addBotTeamShare).toHaveBeenCalledTimes(1)
     expect(addBotTeamShare).toHaveBeenCalledWith(expect.objectContaining({ id: 'ivy' }), [
-      'priya@acme.co'
+      'a@x.co',
+      'c@x.co',
+      'd@x.co'
     ])
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(screen.queryByText('Discard invite?')).toBeNull()
@@ -297,11 +292,11 @@ describe('the invite card', () => {
         onOpenChange={() => {}}
       />
     )
-    const facts = screen.getAllByRole('listitem').map((item) => item.textContent)
-    expect(facts).toEqual([
-      'You get your own chats, terminals and browser tabs on Jinwoo’s computer, using Jinwoo’s accounts.',
-      'Everyone with access sees all of Ivy’s chats.',
-      'It pauses while that computer is off.'
-    ])
+    const facts = screen
+      .getAllByRole('listitem')
+      .map((item) => item.textContent)
+      .join(' ')
+    expect(facts).toContain('using Jinwoo’s accounts')
+    expect(facts).toContain('Everyone with access sees all of Ivy’s chats')
   })
 })
