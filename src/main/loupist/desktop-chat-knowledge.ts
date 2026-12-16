@@ -79,7 +79,7 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
         has = await desktopReader(a, liveSignal)('world', async (context) => {
           const { revisions } = await authorized(
             context,
-            { scope: context.scope, purpose: 'editor' },
+            { scope: context.scope, purpose: 'editor', passive: true },
             context.signal
           )
           return revisions.some((row) => row.available && row.current)

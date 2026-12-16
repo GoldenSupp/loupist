@@ -25,7 +25,13 @@ import { builtin } from './knowledge/builtin'
 import { importQueue } from './knowledge/ingest'
 import { authorizedWorldHits, projectWorld } from './knowledge/world-binding-snapshot'
 import { WorldBindingAdapter } from './knowledge/world-binding-adapter'
-import { encodeWorldHits, decodeWorldBundle } from './knowledge/world-exchange'
+import {
+  encodeWorldHits,
+  decodeWorldBundle,
+  encodeWorldBundle,
+  importWorldBundle,
+  listWorldImports
+} from './knowledge/world-exchange'
 import { profileStorage, retireStorage } from './storage/client'
 import { Worker } from 'node:worker_threads'
 
@@ -185,6 +191,10 @@ nativeTest(
       const status = () => worldStorageState((_view, run) => run(ctx))
       expect(existsSync(join(directory, 'loupist', 'knowledge-v1.sqlite'))).toBe(false)
       const editor = { purpose: 'editor', scope } as const
+      await expect(authorized(ctx, { ...editor, passive: true }, ctx.signal)).rejects.toThrow(
+        'setup-required'
+      )
+      expect(existsSync(join(directory, 'loupist', 'knowledge-v1.sqlite'))).toBe(false)
       await expect(
         initializeWorld(ctx, () => {
           throw new Error('denied')
@@ -360,6 +370,42 @@ async function openStorage(directory: string) {
   })
   return profileStorage(directory, () => new Worker(worker, { workerData: { directory } }))
 }
+
+test('reopens imported World evidence at reduced trust without creating the native or Lens stores', async () => {
+  const { directory, close } = fixture()
+  const owner = { directory, project: 'a'.repeat(64), current: () => true }
+  const signal = new AbortController().signal
+  const bundle = encodeWorldBundle({
+    entities: [{ key: 'a', name: 'Aster' }],
+    facts: [
+      {
+        from: 'a',
+        relation: 'supplies',
+        object: 'Beryl',
+        title: 'Report',
+        excerpt: 'Aster supplies Beryl',
+        recordedAt: '2026-01-01T00:00:00Z'
+      }
+    ],
+    observations: []
+  })
+  try {
+    await openStorage(directory)
+    expect(await importWorldBundle(owner, signal, bundle)).toEqual({ imported: true })
+    await retireStorage(directory)
+    await openStorage(directory)
+    expect(await importWorldBundle(owner, signal, bundle)).toEqual({ imported: false })
+    expect(await listWorldImports(owner, signal)).toMatchObject([
+      { authorityRank: 10, origin: 'imported_bundle', facts: [{ excerpt: 'Aster supplies Beryl' }] }
+    ])
+    expect(await listWorldImports({ ...owner, project: 'b'.repeat(64) }, signal)).toEqual([])
+    expect(existsSync(join(directory, 'loupist', 'knowledge-v1.sqlite'))).toBe(false)
+    expect(existsSync(join(directory, 'loupist', 'lens'))).toBe(false)
+  } finally {
+    await retireStorage(directory)
+    await close()
+  }
+})
 
 for (const action of ['world', 'lens'] as const) {
   nativeTest(

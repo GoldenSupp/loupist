@@ -127,6 +127,7 @@ it('rejects disguised wiki excerpts and duplicate cases or primary sources witho
   const b = source('b', 'Two', 'Second filing text')
   withLens(root, (library) => {
     savePage(library, draft, 0, [], 'agent')
+    savePage(library, { ...draft, body: 'Updated schedule' }, 1, [], 'agent')
     expect(() =>
       savePage(library, method, 0, [a, { ...b, quote: 'Schedule Early' }], 'agent')
     ).toThrow('wiki_is_not_primary_evidence')

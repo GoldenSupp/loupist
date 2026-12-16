@@ -44,12 +44,7 @@ export function invalidateWorldConfiguration(heads: Set<string>) {
   }
 }
 
-export async function authorized(
-  context: WorldContext,
-  input: AuthorCommand,
-  signal: AbortSignal,
-  options?: { passive: true }
-) {
+export async function authorized(context: WorldContext, input: AuthorCommand, signal: AbortSignal) {
   const { identity, scope, profileId, client, check } = context
   if (input.purpose === 'graph' && input.retrieval) {
     signal = AbortSignal.any([signal, visibility[scope.view].signal, configuration.signal])
@@ -80,11 +75,11 @@ export async function authorized(
     answer = await bound.author(value)
   } catch (error) {
     if (
-      options?.passive ||
       !(error instanceof Error) ||
       error.message !== 'setup-required' ||
       scope.kind !== 'project' ||
       value.purpose === 'processing' ||
+      value.passive ||
       value.initialize ||
       value.transition
     ) {

@@ -56,6 +56,7 @@ export type AuthorNativeCommand = { op: 'author'; version: 1; identity: Identity
 export type AuthorCommand = { scope: GraphDestination } & (
   | {
       purpose: 'editor' | 'graph'
+      passive?: true
       initialize?: true
       transition?: 'inspect' | { review: string }
       retrieval?: { request: WorldQuery; desktop: boolean }

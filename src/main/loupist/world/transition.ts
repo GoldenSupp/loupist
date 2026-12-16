@@ -20,6 +20,9 @@ export function journalManifest(
   config: { scopeEpoch: string; configRevision: string }
 ): AuthorResult | Manifest | null {
   const manifest = journal({ kind: 'manifest' })
+  if (manifest === null && value.passive) {
+    throw new KnowledgeFailure('setup-required')
+  }
   const transition = value.purpose === 'editor' && value.transition
   if (transition && transition !== 'inspect') {
     requireThat(!value.edit && !value.structured && !value.review, 'denied')

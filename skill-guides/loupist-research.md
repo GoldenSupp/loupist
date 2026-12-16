@@ -116,6 +116,7 @@ Use only the user’s stated conditions. For example, pipe this hypothetical che
       "metric": "gross_margin",
       "unit": "percent",
       "basis": "reported",
+      "measurementScope": "group",
       "periodSelector": { "mode": "exact", "period": "2025-Q1" }
     }
   },
@@ -123,7 +124,7 @@ Use only the user’s stated conditions. For example, pipe this hypothetical che
 }
 ```
 
-Run `loupist lens check evaluate --json` without a model. Preserve signed decimal strings, units and currency. Use `loupist lens compare --page <id> --json` for the page’s saved peers and checks. For `loupist lens compare --mode exact --stdin --json`, pass `peers` as entity objects and `dimensions` as an array of dimensions like the one above. Use `--mode latest` only when requested. Identify differing periods, stale data, conflicting readings, missing matches and offline snapshots. For a backtest or parameter search, read `loupist skills get rule-test`.
+Run `loupist lens check evaluate --json` without a model. Preserve signed decimal strings. Match the World measurement’s metric, unit, currency, basis, measurement scope and share class exactly. Use `loupist lens compare --page <id> --json` for the page’s saved peers and checks. For `loupist lens compare --mode exact --stdin --json`, pass `peers` as entity objects and `dimensions` as an array of dimensions like the one above. Use `--mode latest` only when requested. Identify differing periods, stale data, conflicting readings, missing matches and offline snapshots. For a backtest or parameter search, read `loupist skills get rule-test`.
 
 ## Independent transfer
 

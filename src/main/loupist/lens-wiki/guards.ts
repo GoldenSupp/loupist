@@ -101,17 +101,9 @@ export function guardEvidence(
   const evidence = [...available.values()].filter(
     (item) => refs.includes(item.id) || incoming.includes(item)
   )
-  const hasGeneratedContent = new Set(
-    library.revisions.filter((p) => p.updatedBy === 'agent').map((p) => p.id)
-  )
   const generated = incoming.length
-    ? library.pages
-        .filter(
-          (page) =>
-            !page.restricted &&
-            !page.archived &&
-            (hasGeneratedContent.has(page.id) || page.kind === 'method')
-        )
+    ? library.revisions
+        .filter((p) => !p.restricted && (p.updatedBy === 'agent' || p.kind === 'method'))
         .map((page) => key(omitUserSections(page.body)))
     : []
   for (const item of evidence) {

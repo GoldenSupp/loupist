@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
 import issuers from '../../../../crates/loupist-knowledge/data/global_issuers.v1.json'
 import { entityRef, type BoundObservation, type EntityRef } from '../../../shared/loupist/lens-wiki'
@@ -18,8 +18,13 @@ export type WorldSubject = {
 
 export async function worldHits(access: Access, signal: AbortSignal, desktop: boolean) {
   requireThat(access.current() && !signal.aborted, 'denied')
-  if (!existsSync(join(access.directory, 'loupist', 'knowledge-v1.sqlite'))) {
-    return []
+  try {
+    await lstat(join(access.directory, 'loupist', 'knowledge-v1.sqlite'))
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return []
+    }
+    throw error
   }
   const workspace = await import('../workspace-access')
   return authorizedWorldHits(workspace.desktopReader(access, signal), signal, desktop)
@@ -38,9 +43,8 @@ export async function authorizedWorldHits(
       const request = { mode: 'neighborhood' as const, limit: 150, cursor, generation }
       const { page } = await authorized(
         ctx,
-        { scope: ctx.scope, purpose: 'graph', retrieval: { request, desktop } },
-        signal,
-        { passive: true }
+        { scope: ctx.scope, purpose: 'graph', passive: true, retrieval: { request, desktop } },
+        signal
       )
       ctx.check()
       requireThat(page && (generation === undefined || page.generation === generation), 'stale')
