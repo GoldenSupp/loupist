@@ -6,7 +6,7 @@ import type { createAssetProfile } from './asset-session'
 import { requireThat } from './contract'
 
 type Session = NonNullable<ReturnType<ReturnType<typeof createAssetProfile>['connect']>>
-type Control = (request: InvestmentRequest) => Promise<unknown>
+type Control = (request: InvestmentRequest) => ReturnType<typeof runWatchCommand>
 let control: Control | undefined
 
 export function registerInvestmentControl(handler: Control) {

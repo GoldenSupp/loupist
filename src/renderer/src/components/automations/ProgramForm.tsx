@@ -236,7 +236,7 @@ export function AddProgramDialog({
     >
       <DialogContent size="form" surface="security" scrollable busy={busy}>
         <DialogHeader>
-          <DialogTitle size="compact">{t('investment.programs.add', 'Add program')}</DialogTitle>
+          <DialogTitle size="compact">{t('investment.programs.add', 'Add code')}</DialogTitle>
           <DialogDescription size="compact">
             {t(
               'investment.programs.hint',

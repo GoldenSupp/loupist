@@ -38,7 +38,9 @@ loupist automations program logs "$program_id" --json
 
 Use `--kind daemon` for a continuous process or `--kind scheduled --schedule "*/5 * * * *"` for a short recurring script. Schedules accept local cron or an interval such as `15m` while Loupist is open. Paper, live, data and research are labels only. Keep secrets out of arguments and logs. Local execution uses no model tokens unless the code invokes a model.
 
-Registration and edits leave a stopped draft. Read the returned array in `result`, verify the exact command and status, and link `[Quote collector](loupist:programs/<id>)` using the program UUID. Ask the user to review and press Start in Automations → My code. Never start it for them. File changes may require approval again. Commands resolved through PATH and indirect dependencies need separate approval.
+Registration and edits leave a stopped draft. Verify the command, working folder, linked targets and status in the returned `result` array. After each registration or edit, include a normal Markdown link like `[Quote collector](loupist:programs/<id>)` in your reply. Use the verified program UUID and keep the link outside code blocks and quotes.
+
+In local project chats Loupist shows the current My code card under your reply. Ask the user to review the command and **Open code** before clicking **Start**. The link also opens Automations → My code. Never start code for the user. **Auto-start on launch** needs separate approval. File changes may require approval again. Commands resolved through PATH and indirect dependencies need separate approval.
 
 Check `show` first. An edit or removal interrupts a running program, so confirm the interruption is intended. Use that program’s current revision UUID. On conflict, reread before deciding whether to retry.
 
