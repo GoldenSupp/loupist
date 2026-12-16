@@ -18,16 +18,8 @@ const BotActivityPanel = lazy(rightSidebarPanelLoaders.botActivity)
 const BotConnectorsPanel = lazy(rightSidebarPanelLoaders.botConnectors)
 const BotChatsPanel = lazy(rightSidebarPanelLoaders.botChats)
 const BotPeoplePanel = lazy(rightSidebarPanelLoaders.botPeople)
-const SourceDetailsPanel = lazy(() =>
-  import('./investment/SourceDetailsPanel').then((module) => ({
-    default: module.SourceDetailsPanel
-  }))
-)
-const WatchlistQuickStripPanel = lazy(() =>
-  import('./investment/WatchlistQuickStripPanel').then((module) => ({
-    default: module.WatchlistQuickStripPanel
-  }))
-)
+const SourceDetailsPanel = lazy(rightSidebarPanelLoaders.sourceDetails)
+const WatchlistQuickStripPanel = lazy(rightSidebarPanelLoaders.watchlist)
 
 type RightSidebarPanelContentProps = {
   effectiveTab: ActiveRightSidebarTab

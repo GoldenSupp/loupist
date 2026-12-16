@@ -5,11 +5,8 @@ import { useShallow } from '@/store/shallow'
 import { useStore } from 'zustand'
 import { useAppStore } from '@/store'
 import type { AppState } from '@/store/types'
-import {
-  frontTabKeys,
-  selectActiveTabBucket,
-  selectFrontTab
-} from '@/store/slices/tabs/active-tab-selection'
+import { useFrontTab } from '@/hooks/use-front-tab'
+import { selectActiveTabBucket } from '@/store/slices/tabs/active-tab-selection'
 import { getProjectHostSetupForRepoHost } from '@/store/slices/worktrees/listing/worktree-host-ownership'
 import { readBots, readBotsEnabled } from '@/lib/bot-catalog'
 import { resolveWorkspaceAgent } from '../../../../shared/bots/workspace-agent-resolution'
@@ -213,7 +210,7 @@ export function useInvestment(scope: Context, tabId?: string) {
   const key = workspaceKey(scope)
   const workspace = useStore(book, (s) => s.workspaces.get(key) ?? emptyWorkspace)
   const assets = useStore(book, (s) => s.assets)
-  const active = useAppStoreFields(frontTabKeys, selectFrontTab)
+  const active = useFrontTab()
   const tabs = useAppStoreFields(
     [...workspaceOwnerKeys, 'unifiedTabsByWorktree'],
     useShallow((state) => investmentSessionTabs(state, scope))

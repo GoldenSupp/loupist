@@ -7,7 +7,7 @@ git fetch upstream
 pnpm upstream:plan
 ```
 
-Save the printed `--base` and `--upstream` hashes. The common ancestor identifies the last shared history. Review `git log --oneline <base>..<upstream>` and the listed paths. The list includes automatic merges, even those with no textual conflicts. New upstream files also need review, particularly launchers, startup tasks, networking and release workflows.
+Save the printed `--base` and `--upstream` hashes. Set `ORCA_CODE_QUALITY_BASE` to the saved Loupist base for standalone ratchets and skill checks, especially when this checkout has no `origin/main`. The common ancestor identifies the last shared history. Review `git log --oneline <base>..<upstream>` and the listed paths. The list includes automatic merges, even those with no textual conflicts. New upstream files also need review, particularly launchers, startup tasks, networking and release workflows.
 
 Merge the pinned commit with `git merge --no-ff --no-commit <upstream>`. To abandon the merge before committing, use `git merge --abort` in that clean worktree.
 

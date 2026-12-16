@@ -244,7 +244,9 @@ export function buildTasks(root, plan, { files, mergeBase, maxWorkers, bun, tran
   const mobileFiles = explicit.filter(isMobile).map((file) => file.slice('mobile/'.length))
   if (useRelated || rootFiles.length > 0 || mobileFiles.length > 0) {
     const workers = `--maxWorkers=${maxWorkers ?? DEFAULT_VITEST_MAX_WORKERS}`
-    const vitest = (selection) => ({
+    const batchLabel = (runtime, files, index, batches) =>
+      `${runtime} Vitest ${index + 1}/${batches.length} (${files.length} files, starting with ${files[0]})`
+    const vitest = (selection, label) => ({
       ...step(node, [
         'config/scripts/test-runtime/execution-policy/run-vitest.mjs',
         ...selection,
@@ -253,7 +255,7 @@ export function buildTasks(root, plan, { files, mergeBase, maxWorkers, bun, tran
         '--passWithNoTests',
         workers
       ]),
-      label: `root Vitest (${selection[0]})`,
+      label: label ?? `root Vitest (${selection[0]})`,
       independent: true
     })
     const groups = []
@@ -272,14 +274,16 @@ export function buildTasks(root, plan, { files, mergeBase, maxWorkers, bun, tran
               )
             ]
           : []),
-        ...chunkForCommandLine(rootFiles).map((chunk) => vitest(['run', ...chunk]))
+        ...chunkForCommandLine(rootFiles).map((chunk, index, batches) =>
+          vitest(['run', ...chunk], batchLabel('root', chunk, index, batches))
+        )
       ])
     }
     // Keep root and mobile Vitest runs serial so the worker cap applies across both.
     if (mobileFiles.length > 0) {
       groups.push(
-        chunkMobileTestFiles(mobileFiles).map((chunk) => ({
-          label: 'mobile Vitest',
+        chunkMobileTestFiles(mobileFiles).map((chunk, index, batches) => ({
+          label: batchLabel('mobile', chunk, index, batches),
           independent: true,
           run: (context) => runMobileTests(context, chunk, workers)
         }))
@@ -372,7 +376,7 @@ export function buildTasks(root, plan, { files, mergeBase, maxWorkers, bun, tran
   return tasks
 }
 
-export async function runTask(task, { root, env, runProcess, stepTimeoutMs }) {
+export async function runTask(task, { root, env, runProcess, stepTimeoutMs, onFailure }) {
   const startedAt = performance.now()
   const failures = []
   const timeoutMs = stepTimeoutMs || null
@@ -394,7 +398,9 @@ export async function runTask(task, { root, env, runProcess, stepTimeoutMs }) {
       } catch (error) {
         output = error.message ?? String(error)
       }
-      failures.push([label, tail(output)].filter(Boolean).join('\n'))
+      const failure = [label, tail(output)].filter(Boolean).join('\n')
+      failures.push(failure)
+      onFailure?.(failure)
       if (!independent) {
         break
       }
@@ -500,13 +506,14 @@ export async function main(root, argv) {
       root,
       env,
       runProcess,
-      stepTimeoutMs: options.stepTimeoutMs
+      stepTimeoutMs: options.stepTimeoutMs,
+      // A later test batch can take half an hour. Surface each failure while it is actionable.
+      onFailure: (failure) =>
+        console.error(`\n✗ ${task.name} (${seconds(running.get(task.name))})\n${failure}`)
     })
     running.delete(task.name)
     if (result.ok) {
       console.log(`✓ ${task.name} (${result.elapsed})`)
-    } else {
-      console.error(`\n✗ ${task.name} (${result.elapsed})\n${result.output}`)
     }
     return result
   }).finally(() => clearInterval(heartbeat))

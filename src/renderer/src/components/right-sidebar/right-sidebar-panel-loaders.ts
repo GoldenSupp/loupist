@@ -1,6 +1,14 @@
 import type { ActiveRightSidebarTab } from '../../../../shared/ui-chrome/ui-chrome-types'
 
 export const rightSidebarPanelLoaders = {
+  sourceDetails: () =>
+    import('./investment/SourceDetailsPanel').then(({ SourceDetailsPanel }) => ({
+      default: SourceDetailsPanel
+    })),
+  watchlist: () =>
+    import('./investment/WatchlistQuickStripPanel').then(({ WatchlistQuickStripPanel }) => ({
+      default: WatchlistQuickStripPanel
+    })),
   explorer: () => import('./file-explorer/panel/FileExplorer'),
   folderSourceControl: () => import('./folder-workspaces/FolderWorkspaceSourceControlPanel'),
   sourceControl: () => import('./source-control/panel/SourceControl'),
@@ -22,6 +30,12 @@ export function preloadRightSidebarPanel(
 ): void {
   const ignore = (): void => undefined
   switch (tab) {
+    case 'source-details':
+      void rightSidebarPanelLoaders.sourceDetails().catch(ignore)
+      break
+    case 'watchlist':
+      void rightSidebarPanelLoaders.watchlist().catch(ignore)
+      break
     case 'explorer':
       void rightSidebarPanelLoaders.explorer().catch(ignore)
       break

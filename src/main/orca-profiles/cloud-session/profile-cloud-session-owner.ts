@@ -51,15 +51,11 @@ function ownerOf(profileId: string, userDataPath: string): SessionOwnerState {
   return owner
 }
 
-function isSameOrgAsLink(
-  profileId: string,
-  userDataPath: string,
-  cloud: OrcaProfileCloudSummary
+function changesOrg(
+  linked: OrcaProfileCloudSummary | undefined,
+  cloud: OrcaProfileCloudSummary | undefined
 ): boolean {
-  const linked = loadOrCreateProfileIndex(userDataPath).profiles.find(
-    (profile) => profile.id === profileId
-  )?.cloud
-  return (linked?.activeOrgId ?? '') === (cloud.activeOrgId ?? '')
+  return cloud !== undefined && (linked?.activeOrgId ?? '') !== (cloud.activeOrgId ?? '')
 }
 
 function relink(
@@ -67,9 +63,9 @@ function relink(
   profileId: string,
   userDataPath: string,
   cloud: OrcaProfileCloudSummary | undefined,
-  capabilities: OrcaCloudCapabilities
+  capabilities: OrcaCloudCapabilities,
+  orgChanged: boolean
 ): OrcaProfileListState {
-  const orgChanged = cloud && !isSameOrgAsLink(profileId, userDataPath, cloud)
   const list = linkOrcaProfileToCloud(profileId, cloud, userDataPath, capabilities)
   if (orgChanged) {
     owner.linkVersion++
@@ -222,7 +218,17 @@ export function commitCloudSessionRotation(
       owner.committed = ticket.sequence
     }
     try {
-      relink(owner, profileId, userDataPath, rotated.cloud, capabilities)
+      const linked = loadOrCreateProfileIndex(userDataPath).profiles.find(
+        (profile) => profile.id === profileId
+      )?.cloud
+      relink(
+        owner,
+        profileId,
+        userDataPath,
+        rotated.cloud,
+        capabilities,
+        changesOrg(linked, rotated.cloud)
+      )
     } catch {
       // The tokens are saved; the link is retried by the next refresh or org change.
     }
@@ -248,21 +254,25 @@ function commitServerReply(
 ): OrcaProfileListState | null {
   const owner = ownerOf(profileId, userDataPath)
   const current = readCloudSession(profileId, userDataPath)
-  const linkMoved =
-    owner.linkVersion !== ticket.linkVersion &&
-    !(acceptsSameOrg && reply.cloud && isSameOrgAsLink(profileId, userDataPath, reply.cloud))
+  const linkMoved = owner.linkVersion !== ticket.linkVersion
   if (
     owner.generation !== ticket.generation ||
     current.status !== 'found' ||
-    linkMoved ||
-    ticket.sequence <= owner.committed
+    ticket.sequence <= owner.committed ||
+    (linkMoved && (!acceptsSameOrg || !reply.cloud))
   ) {
     return null
   }
   const strict = strictLocalProfile()
-  const list = strict || !reply.cloud ? getOrcaProfileListState(userDataPath) : null
-  if (strict && list) {
-    const linked = list.profiles.find((profile) => profile.id === profileId)?.cloud
+  const list = strict
+    ? getOrcaProfileListState(userDataPath)
+    : loadOrCreateProfileIndex(userDataPath)
+  const linked = list.profiles.find((profile) => profile.id === profileId)?.cloud
+  const orgChanged = changesOrg(linked, reply.cloud)
+  if (linkMoved && orgChanged) {
+    return null
+  }
+  if (strict) {
     if (
       list.activeProfileId !== profileId ||
       !linked ||
@@ -282,9 +292,7 @@ function commitServerReply(
     capabilities: reply.capabilities
   })
   owner.committed = ticket.sequence
-  return reply.cloud
-    ? relink(owner, profileId, userDataPath, reply.cloud, reply.capabilities)
-    : list
+  return relink(owner, profileId, userDataPath, reply.cloud, reply.capabilities, orgChanged)
 }
 
 /** Leave tokens untouched; an already-selected org still counts as committed. */

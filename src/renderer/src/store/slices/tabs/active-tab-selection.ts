@@ -40,16 +40,6 @@ export function selectActiveTabBucket({
   return activeWorktreeId && activeWorktreeId !== bucket ? null : bucket
 }
 
-export const frontTabKeys = [
-  'activeWorkspaceKey',
-  'activeWorktreeId',
-  'activeWorkspaceExecutionHostId',
-  'activeView',
-  'activeGroupIdByWorktree',
-  'groupsByWorktree',
-  'unifiedTabsByWorktree'
-] as const
-
 /** The tab in front of the window while the workspace's tabs are the view. */
 export function selectFrontTab(
   state: ActiveWorkspace &

@@ -230,61 +230,7 @@ export function OnboardingInlineCommandTerminal({
     if (!tabId || !cwd) {
       return
     }
-    let canceled = false
-    let insertionTimer: number | null = null
-    let retryTimer: number | null = null
-    let ptyFirstSeenAt: number | null = null
-
-    const scheduleInsert = (): void => {
-      if (insertionTimer !== null) {
-        return
-      }
-      insertionTimer = window.setTimeout(() => {
-        if (!canceled) {
-          insertCommand()
-        }
-      }, AUTO_INSERT_DELAY_MS)
-    }
-
-    const waitForTerminal = (attempt: number): void => {
-      if (canceled) {
-        return
-      }
-      const terminal =
-        terminalSectionRef.current?.querySelector<HTMLElement>('[data-terminal-tab-id]')
-      if (terminal?.dataset.terminalTabId === tabId && terminal.querySelector('[data-pty-id]')) {
-        // Wait for prompt text to avoid double-echoing pasted drafts before the login shell is ready.
-        if (terminal.querySelector('.xterm-rows')?.textContent?.trim()) {
-          scheduleInsert()
-          return
-        }
-        if (ptyFirstSeenAt == null) {
-          ptyFirstSeenAt = Date.now()
-        }
-        // GPU/canvas renderers may expose no DOM prompt text; settled PTY presence provides a bounded fallback.
-        if (Date.now() - ptyFirstSeenAt >= PTY_TEXT_FALLBACK_MS) {
-          scheduleInsert()
-          return
-        }
-      } else {
-        ptyFirstSeenAt = null
-      }
-      const nextAttempt = getNextTerminalReadyRetryAttempt(attempt)
-      if (nextAttempt !== null) {
-        retryTimer = window.setTimeout(() => waitForTerminal(nextAttempt), READY_RETRY_MS)
-      }
-    }
-
-    waitForTerminal(0)
-    return () => {
-      canceled = true
-      if (retryTimer !== null) {
-        window.clearTimeout(retryTimer)
-      }
-      if (insertionTimer !== null) {
-        window.clearTimeout(insertionTimer)
-      }
-    }
+    return scheduleTerminalInsertion(terminalSectionRef, tabId, insertCommand)
   }, [cwd, insertCommand, tabId])
 
   // Animate grid 0fr→1fr to natural height without max-height gaps, preserving xterm’s measurable mount container.
@@ -341,6 +287,60 @@ export function OnboardingInlineCommandTerminal({
       </section>
     </div>
   )
+}
+
+function scheduleTerminalInsertion(
+  terminalSectionRef: React.RefObject<HTMLElement | null>,
+  tabId: string,
+  insertCommand: () => void
+): () => void {
+  let canceled = false
+  // Readiness retries stop as soon as the delayed insertion takes over.
+  let timer: number | undefined
+  let ptyFirstSeenAt: number | null = null
+
+  const scheduleInsert = (): void => {
+    timer = window.setTimeout(() => {
+      if (!canceled) {
+        insertCommand()
+      }
+    }, AUTO_INSERT_DELAY_MS)
+  }
+
+  const waitForTerminal = (attempt: number): void => {
+    if (canceled) {
+      return
+    }
+    const terminal =
+      terminalSectionRef.current?.querySelector<HTMLElement>('[data-terminal-tab-id]')
+    if (terminal?.dataset.terminalTabId === tabId && terminal.querySelector('[data-pty-id]')) {
+      // Wait for prompt text to avoid double-echoing pasted drafts before the login shell is ready.
+      if (terminal.querySelector('.xterm-rows')?.textContent?.trim()) {
+        scheduleInsert()
+        return
+      }
+      if (ptyFirstSeenAt == null) {
+        ptyFirstSeenAt = Date.now()
+      }
+      // GPU/canvas renderers may expose no DOM prompt text; settled PTY presence provides a bounded fallback.
+      if (Date.now() - ptyFirstSeenAt >= PTY_TEXT_FALLBACK_MS) {
+        scheduleInsert()
+        return
+      }
+    } else {
+      ptyFirstSeenAt = null
+    }
+    const nextAttempt = getNextTerminalReadyRetryAttempt(attempt)
+    if (nextAttempt !== null) {
+      timer = window.setTimeout(() => waitForTerminal(nextAttempt), READY_RETRY_MS)
+    }
+  }
+
+  waitForTerminal(0)
+  return () => {
+    canceled = true
+    window.clearTimeout(timer)
+  }
 }
 
 export function getNextTerminalReadyRetryAttempt(attempt: number): number | null {
