@@ -31,6 +31,7 @@ export type LensWork = {
     | LensRequest
     | { action: 'worldCommit' }
     | { action: 'hasContent' }
+    | { action: 'hasEnabledChecks' }
     | { action: 'activeRules' }
   instructed?: boolean
   legacy: LegacyScope
@@ -62,7 +63,11 @@ function runRequest(
       true
     ).some((r) => r.fresh)
   }
-  if (request.action === 'activeRules' || request.action === 'hasContent') {
+  if (
+    request.action === 'activeRules' ||
+    request.action === 'hasContent' ||
+    request.action === 'hasEnabledChecks'
+  ) {
     throw new Error('invalid')
   }
   const { action, input, id: requested, expectedRevision, limit = 50 } = request
@@ -259,11 +264,8 @@ export function runLens(directory: string, work: LensWork, live: () => void) {
     const rules = readRules(root)
     return rules?.enabled ? rules.body : undefined
   }
-  if (action === 'hasContent') {
-    return lensExists(root)
-  }
-  if (action === 'worldCommit' && !lensExists(root)) {
-    return false
+  if (action === 'hasContent' || action === 'hasEnabledChecks') {
+    return lensExists(root, action)
   }
   const world = new WorldBindingAdapter(...(work.world ?? [[]]))
   try {

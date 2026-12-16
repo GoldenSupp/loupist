@@ -117,7 +117,9 @@ it('preserves exact readings offline, redacts private dependencies and late bind
   const agent = JSON.stringify(run(show, undefined, 'agent'))
   expect(agent).not.toContain('PRIVATE')
   expect(agent.match(/<<<END_UNTRUSTED_EVIDENCE>>>/g)).toHaveLength(1)
+  expect(run({ action: 'hasEnabledChecks' })).toBe(false)
   run({ action: 'check.upsert', id: page, input: check }, native('0'))
+  expect(run({ action: 'hasEnabledChecks' })).toBe(true)
   expect(run({ action: 'worldCommit' }, native(number))).toBe(true)
   expect(run({ action: 'worldCommit' }, native(number))).toBe(false)
   const exported = run({ action: 'export' })
@@ -165,6 +167,7 @@ it('preserves exact readings offline, redacts private dependencies and late bind
         }
       }
     }
+    expect(load({ action: 'hasEnabledChecks' })).toBe(false)
     expect(load(show, world)).toMatchObject({
       bindings: [{ status: 'bound' }],
       checks: [{ enabled: false }],

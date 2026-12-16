@@ -81,11 +81,24 @@ export function readRules(root: string) {
   )
 }
 
-export function lensExists(root: string) {
+export function lensExists(root: string, action: 'hasContent' | 'hasEnabledChecks') {
   if (!lensRoot(root, false)) {
     return false
   }
-  return readManifest(readFile(join(root, manifestFile))).hasContent
+  if (action === 'hasContent') {
+    return readManifest(readFile(join(root, manifestFile))).hasContent
+  }
+  if (!directory(join(root, 'meta'), false)) {
+    return false
+  }
+  const text = readFile(join(root, 'meta/checks.json'))
+  return (
+    !!text &&
+    lensCheck
+      .array()
+      .parse(JSON.parse(text))
+      .some((check) => check.enabled)
+  )
 }
 
 function readTree(root: string) {
@@ -268,14 +281,8 @@ export function withLens<T>(
   beforeCommit?: () => void
 ): T {
   lensRoot(root)
-  for (const path of [
-    '.local',
-    'pages',
-    'meta',
-    'meta/revisions',
-    'meta/suggestions',
-    ...pageKinds.map((kind) => `pages/${kind}`)
-  ]) {
+  const directories = ['.local', 'pages', 'meta', 'meta/revisions', 'meta/suggestions']
+  for (const path of [...directories, ...pageKinds.map((kind) => `pages/${kind}`)]) {
     directory(join(root, path))
   }
   const path = join(root, '.local', 'index.sqlite')

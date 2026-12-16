@@ -72,6 +72,9 @@ export async function hasLensContent(host: LensHost) {
   return (await dispatch(host, { action: 'hasContent' })) === true
 }
 export async function onWorldCommit(host: LensHost) {
+  if (!(await dispatch(host, { action: 'hasEnabledChecks' }))) {
+    return false
+  }
   return (await dispatch(host, { action: 'worldCommit' })) === true
 }
 
