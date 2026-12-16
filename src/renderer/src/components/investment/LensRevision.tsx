@@ -1,8 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { MultiFileDiff } from '@pierre/diffs/react'
 import { useTranslate, useIntlLocale } from '@/i18n/use-translate'
 import type { LensPage, LensSuggestion, PageDraft } from '../../../../shared/loupist/lens-page'
 import { restoreUserSections } from '../../../../shared/loupist/lens-sections'
+import {
+  NATIVE_CHAT_DIFF_RENDER_OPTIONS,
+  useNativeChatDiffHighlighterFailed,
+  useNativeChatDiffHighlighterReady,
+  warmNativeChatDiffHighlighter
+} from '../native-chat/tools/diffs/native-chat-diff-worker-pool'
 import { Button } from '../ui/button'
 import type { LensDetail } from './lens-api'
 
@@ -15,6 +21,9 @@ function diffText(page: PageDraft) {
 }
 export function LensDiff({ before, after }: { before: string; after: string }) {
   const t = useTranslate()
+  const ready = useNativeChatDiffHighlighterReady()
+  const failed = useNativeChatDiffHighlighterFailed()
+  useEffect(() => warmNativeChatDiffHighlighter('Lens.md'), [])
   if (before === after) {
     return (
       <p className="text-xs text-muted-foreground">
@@ -24,16 +33,27 @@ export function LensDiff({ before, after }: { before: string; after: string }) {
   }
   return (
     <div className="scrollbar-sleek max-h-96 overflow-auto rounded-md border" tabIndex={0}>
-      <MultiFileDiff
-        oldFile={{ name: 'Lens.md', contents: before }}
-        newFile={{ name: 'Lens.md', contents: after }}
-        options={{
-          diffStyle: 'unified',
-          overflow: 'wrap',
-          disableFileHeader: true,
-          disableLineNumbers: true
-        }}
-      />
+      {!ready || failed ? (
+        <pre className="whitespace-pre-wrap break-words p-2 text-xs">
+          {before.replace(/^/gm, '− ')}
+          {'\n'}
+          {after.replace(/^/gm, '+ ')}
+        </pre>
+      ) : (
+        <MultiFileDiff
+          style={{ colorScheme: 'inherit' }}
+          oldFile={{ name: 'Lens.md', contents: before }}
+          newFile={{ name: 'Lens.md', contents: after }}
+          options={{
+            ...NATIVE_CHAT_DIFF_RENDER_OPTIONS,
+            parseDiffOptions: { preferredDiffLib: '@pierre/patches' },
+            diffStyle: 'unified',
+            overflow: 'wrap',
+            disableFileHeader: true,
+            disableLineNumbers: true
+          }}
+        />
+      )}
     </div>
   )
 }
