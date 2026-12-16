@@ -262,7 +262,7 @@
       "importFailed": "Could not import this chart. Check the file and try again.",
       "importChanged": "The chart changed. Open the file again to review it.",
       "importConflict": "A chart named “{{name}}” already exists",
-      "replaceWarning": "Replacing the chart clears its drawings and current selection. Saved citations remain available.",
+      "replaceWarning": "Replacing this chart turns it into a Fixed snapshot. It removes other resolutions, drawings, the selection and signal links. Saved citations remain available.",
       "replace": "Replace chart",
       "keepBoth": "Keep both",
       "restart": "Restart replay",

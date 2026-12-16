@@ -30,14 +30,24 @@ export function programRuntime(
     watchers.get(name)?.()
     watchers.delete(name)
   }
-  function watch(owner: Owner, item: StoredProgram) {
-    const { file, id, approvedDigest, revision } = item
-    if (closed || !file || !approvedDigest) {
+  function disarm(entry: Active) {
+    entry.next = undefined
+    if (!entry.child) {
+      forget(entry)
+    }
+  }
+  function watch(owner: Owner, item: StoredProgram, files: Set<string>) {
+    const { id, approvedDigest, revision } = item
+    if (closed || !files.size || !approvedDigest) {
       return
     }
     unwatch(owner, id)
     const name = key(owner, id)
-    const dispose = () => unwatchFile(file, check)
+    const entry = active.get(name)
+    if (entry && entry.digest !== approvedDigest) {
+      disarm(entry)
+    }
+    const dispose = () => files.forEach((file) => unwatchFile(file, check))
     const check = () => {
       void enqueue(owner.scope, async () => {
         if (closed || watchers.get(name) !== dispose || !owner.current()) {
@@ -54,18 +64,15 @@ export function programRuntime(
         }
         delete p.approvedDigest
         p.status = 'modified'
-        const entry = active.get(name)
-        if (entry) {
-          entry.next = undefined
-          if (!entry.child) {
-            forget(entry)
-          }
+        const current = active.get(name)
+        if (current) {
+          disarm(current)
         }
         await save()
         unwatch(owner, id)
       }).catch(() => {})
     }
-    watchFile(file, { persistent: false }, check)
+    files.forEach((file) => watchFile(file, { persistent: false }, check))
     watchers.set(name, dispose)
   }
   function forget(entry: Active) {
@@ -93,7 +100,7 @@ export function programRuntime(
     if (p.status !== 'modified') {
       p.status = entry.item.status
     }
-    if (p.status === 'modified' && p.approvedDigest === entry.digest) {
+    if (p.status === 'modified') {
       delete p.approvedDigest
       unwatch(entry.owner, p.id)
     }
@@ -180,13 +187,13 @@ export function programRuntime(
       }
       requireThat(!closed && owner.current(), 'denied')
       const target = await programTarget(owner.cwd, p, true).catch(() => null)
-      if (!target?.canAutoStart || target.digest !== p.approvedDigest) {
+      if (p.status === 'modified' || !target?.canAutoStart || target.digest !== p.approvedDigest) {
         delete p.approvedDigest
         p.status = 'modified'
         dirty = true
         continue
       }
-      watch(owner, p)
+      watch(owner, p, target.files)
       const previous = p.status
       try {
         p.status = 'stopped'

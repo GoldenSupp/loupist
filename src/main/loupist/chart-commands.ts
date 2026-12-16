@@ -48,6 +48,18 @@ export function view(stored: StoredChart, tf: Timeframe, author?: Actor): ChartS
   return { ...state, tf, bars: aggregate(bars, tf) }
 }
 
+function selectFeed(state: StoredChart, tf?: Timeframe): StoredChart {
+  if (!tf || state.resolution === tf) {
+    return state
+  }
+  const series = { ...state.series }
+  const selected = series[tf]
+  requireThat(!state.feed && selected, 'Stream resolution changed')
+  series[state.resolution] = { bars: state.bars, source: state.source, events: state.events }
+  delete series[tf]
+  return { ...state, ...selected, resolution: tf, series }
+}
+
 export function update(
   state: StoredChart,
   c: Exclude<ChartCommand, ScriptCommand | { action: 'delete' }>,
@@ -76,14 +88,15 @@ export function update(
         ),
         'Bars must be aligned and strictly ascending'
       )
-      const mode = c.mode ?? state.mode
-      const series = { ...state.series }
+      const replace = author === 'user' && c.expectedCursor !== undefined
+      const mode = replace ? 'fixed' : (c.mode ?? state.mode)
+      const series: NonNullable<StoredChart['series']> = replace ? {} : { ...state.series }
       const keepFeed = state.feed && state.resolution !== c.tf && (!mode || mode === 'live')
       const incoming = { bars: c.bars, source: c.source, events: c.events ?? [] }
       if (keepFeed) {
         series[c.tf] = incoming
       } else {
-        if (!state.sample && state.bars.length && state.resolution !== c.tf) {
+        if (!replace && !state.sample && state.bars.length && state.resolution !== c.tf) {
           series[state.resolution] = {
             bars: state.bars,
             source: state.source,
@@ -94,8 +107,13 @@ export function update(
       }
       return {
         ...state,
-        ...(author === 'user' && c.expectedCursor !== undefined
-          ? { selection: undefined, drawings: [], drawingHistory: undefined }
+        ...(replace
+          ? {
+              selection: undefined,
+              drawings: [],
+              drawingHistory: undefined,
+              signalLinks: undefined
+            }
           : {}),
         sample: false,
         mode,
@@ -123,9 +141,8 @@ export function update(
     }
     case 'stream':
       requireThat(!state.mode || state.mode === 'live', 'Switch the chart to Live before streaming')
-      requireThat(!c.tf || c.tf === state.resolution, 'Stream resolution changed')
       requireThat(state.source !== sampleSource, 'Load a provider series before streaming')
-      return applyFrames(state, c, Date.now())
+      return applyFrames(selectFeed(state, c.tf), c, Date.now())
     case 'select': {
       requireThat(
         author === 'user' && state.tf === c.tf && state.revision === c.revision,

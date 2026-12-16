@@ -239,7 +239,9 @@ it('preserves independent native series, active feed and aggregate fallback acro
       seq: 1,
       frames: [{ type: 'bar', bar: { timestamp: 60000, close: 3 } }]
     } satisfies ChartCommand
-    run(batch)
+    run({ ...daily, bars: [...daily.bars] })
+    expect(run(batch).state?.feedResolution).toBe('1m')
+    expect(() => run({ ...batch, tf: '1D' })).toThrow('Stream resolution changed')
     run({ ...daily, bars: [...daily.bars] })
     run({ ...batch, seq: 2, frames: [{ type: 'bar', bar: { timestamp: 60000, close: 4 } }] })
     store.close()
@@ -322,6 +324,9 @@ it('keeps a Watchlist ID and immutable citation through rename and deletion, fen
     ).toThrow('detached')
     expect(run({ action: 'list' }).objects).toEqual(['watch:abc'])
     run(remove)
+    expect(run({ action: 'open', revision }).state?.bars[0].close).toBe(41)
+    expect(() => run({ action: 'open' })).toThrow('Unknown chart')
+    expect(() => run({ action: 'timeframe', tf: '1D' })).toThrow('Unknown chart')
     expect(run({ action: 'list' }).objects).toEqual([])
     expect(run({ action: 'read-selection', revision }).state?.bars).toEqual([
       { timestamp: 0, close: 41 }

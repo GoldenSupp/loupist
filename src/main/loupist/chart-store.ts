@@ -140,6 +140,15 @@ export class ChartStore {
           ...(c.action === 'study-values' ? { page: studyPage(display, c) } : {})
         }
       }
+      if (
+        isNew &&
+        state.cursor > 0 &&
+        c.action !== 'load' &&
+        c.action !== 'template-delete' &&
+        !(isScriptCommand(c) && c.action !== 'script-attach' && c.action !== 'script-revise')
+      ) {
+        throw new Error('Unknown chart')
+      }
       if (c.action === 'delete' || c.action === 'mode' || c.action === 'rename') {
         requireThat(!isNew, 'Unknown chart')
       }
@@ -211,6 +220,7 @@ export class ChartStore {
           summary,
           !isNew &&
             c.action === 'stream' &&
+            state.resolution === next.resolution &&
             state.bars.at(-1)?.timestamp === next.bars.at(-1)?.timestamp &&
             !c.frames.some((f) => f.type === 'correct')
         )
@@ -233,7 +243,10 @@ export class ChartStore {
           selection
         } = result
         const coverage = chartCoverage(bars)
-        const tail = chartTail(view(state, tf), result, c, coverage)
+        const tail =
+          state.resolution === next.resolution
+            ? chartTail(view(state, tf), result, c, coverage)
+            : undefined
         return {
           objects: [],
           state: result,

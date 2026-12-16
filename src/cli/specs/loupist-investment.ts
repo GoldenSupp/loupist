@@ -230,7 +230,7 @@ function chart(action: string, extra: string[]): CommandSpec {
     notes: [
       ...(action === 'stream'
         ? [
-            'Pass --tf to guard the feed resolution. Start at 1. Backfill missing bars and resume at feed.seq + 1 after chart read-selection. Use exponential backoff on disconnect.'
+            'Pass --tf to choose a stored resolution on the first frame and guard it on later frames. Start at 1. Backfill missing bars and resume at feed.seq + 1 after chart read-selection. Use exponential backoff on disconnect.'
           ]
         : []),
       'See loupist skills get loupist-chart for data formats, examples and in-chat links.'

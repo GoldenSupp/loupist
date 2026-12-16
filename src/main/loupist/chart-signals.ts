@@ -68,7 +68,7 @@ export function advanceChartSignals(
   if (
     next.sample ||
     (streaming
-      ? previous.bars.at(-1)?.timestamp === next.bars.at(-1)?.timestamp
+      ? view(previous, next.resolution).bars.at(-1)?.timestamp === next.bars.at(-1)?.timestamp
       : command.action !== 'load' || next.mode !== 'batch')
   ) {
     return

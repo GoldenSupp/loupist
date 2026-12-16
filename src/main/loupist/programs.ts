@@ -160,7 +160,7 @@ export function localPrograms(
             p.status = 'stopped'
           }
           await save()
-          runtime.watch(owner, p)
+          runtime.watch(owner, p, target.files)
           return [view(p)]
         }
         if (p.approvedDigest !== target.digest) {

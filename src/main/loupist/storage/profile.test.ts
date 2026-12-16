@@ -717,6 +717,39 @@ it('pins local module and package inputs but never treats indirect execution as 
   }
 })
 
+it('drops an old schedule when the user approves changed code for the next launch', async () => {
+  const cwd = await mkdtemp(join(root, 'approve-scheduled-'))
+  const owner = { scope, cwd, current: live, workspace: selector }
+  const programs = localPrograms(open(cwd), notify, async () => true)
+  const file = join(cwd, 'collector.cjs')
+  try {
+    await writeFile(file, 'console.log(1)')
+    const [{ id, revision }] = await programs.request(owner, {
+      selector,
+      program: 'register',
+      definition: {
+        name: 'scheduled',
+        command: process.execPath,
+        args: ['collector.cjs'],
+        kind: 'scheduled',
+        schedule: '1h',
+        cwd: '.'
+      }
+    })
+    const control = { selector, id, revision }
+    await programs.control(owner, { ...control, program: 'start' }, notify)
+    await writeFile(file, 'console.log(2)')
+    await programs.control(owner, { ...control, program: 'enable-auto-start' }, notify)
+    await programs.tick(Date.UTC(2100, 0, 1))
+    const [row] = await programs.request(owner, { selector, id, program: 'show' })
+    expect(row).toMatchObject({ status: 'stopped', autoStart: true, next: undefined })
+    expect(row.last).toBeUndefined()
+  } finally {
+    await programs.close()
+    await retireStorage(cwd)
+  }
+})
+
 it('only restores desktop-approved code and latches a one-byte change until re-approval', async () => {
   const cwd = await mkdtemp(join(root, 'auto-start-'))
   const owner = { scope, cwd, current: live, workspace: selector }

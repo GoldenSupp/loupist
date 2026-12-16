@@ -123,6 +123,7 @@ export async function programTarget(workspace: string, p: Definition, approve: b
   const cwd = await realpath(resolve(workspace, p.cwd))
   requireThat(within(root, cwd) && (await stat(cwd)).isDirectory(), 'invalid_directory')
   const hash = createHash('sha256').update(JSON.stringify([cwd, p.command, p.args]))
+  const files = new Set<string>()
   let file: string | undefined
   const commandPath =
     p.command.includes('/') || (process.platform === 'win32' && /[\\:]/.test(p.command))
@@ -166,6 +167,7 @@ export async function programTarget(workspace: string, p: Definition, approve: b
       continue
     }
     requireThat(within(root, target), 'invalid_script')
+    files.add(path)
     file ??= target
     if (!approve) {
       continue
@@ -201,6 +203,7 @@ export async function programTarget(workspace: string, p: Definition, approve: b
   return {
     cwd,
     file,
+    files,
     mutable: !commandPath || !canAutoStart,
     canAutoStart,
     digest: hash.digest('hex')
