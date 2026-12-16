@@ -27,6 +27,10 @@ export function configurationLifetime() {
   return configuration.signal
 }
 
+export function worldReadLifetime(signal: AbortSignal) {
+  return AbortSignal.any([signal, visibility.world.signal, configuration.signal])
+}
+
 export function invalidateWorldConfiguration(heads: Set<string>) {
   return (scope: Scope, revision: number) => {
     if (revision > 0) {
@@ -40,7 +44,12 @@ export function invalidateWorldConfiguration(heads: Set<string>) {
   }
 }
 
-export async function authorized(context: WorldContext, input: AuthorCommand, signal: AbortSignal) {
+export async function authorized(
+  context: WorldContext,
+  input: AuthorCommand,
+  signal: AbortSignal,
+  options?: { passive: true }
+) {
   const { identity, scope, profileId, client, check } = context
   if (input.purpose === 'graph' && input.retrieval) {
     signal = AbortSignal.any([signal, visibility[scope.view].signal, configuration.signal])
@@ -71,6 +80,7 @@ export async function authorized(context: WorldContext, input: AuthorCommand, si
     answer = await bound.author(value)
   } catch (error) {
     if (
+      options?.passive ||
       !(error instanceof Error) ||
       error.message !== 'setup-required' ||
       scope.kind !== 'project' ||

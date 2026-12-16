@@ -1,0 +1,181 @@
+import { createHash } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import issuers from '../../../../crates/loupist-knowledge/data/global_issuers.v1.json'
+import { entityRef, type BoundObservation, type EntityRef } from '../../../shared/loupist/lens-wiki'
+import type { WorldHit } from '../../../shared/loupist/world-query'
+import { restricted } from '../../../shared/loupist/world-disclosure'
+import { requireThat } from '../contract'
+import type { Access, desktopReader } from '../workspace-access'
+import { authorized } from '../world/publisher'
+import type { ImportedWorld } from './world-exchange'
+
+export type WorldSubject = {
+  localWorldId: string
+  ref: EntityRef
+  observations: BoundObservation[]
+}
+
+export async function worldHits(access: Access, signal: AbortSignal, desktop: boolean) {
+  requireThat(access.current() && !signal.aborted, 'denied')
+  if (!existsSync(join(access.directory, 'loupist', 'knowledge-v1.sqlite'))) {
+    return []
+  }
+  const workspace = await import('../workspace-access')
+  return authorizedWorldHits(workspace.desktopReader(access, signal), signal, desktop)
+}
+
+export async function authorizedWorldHits(
+  reader: ReturnType<typeof desktopReader>,
+  signal: AbortSignal,
+  desktop: boolean
+) {
+  return reader('world', async (ctx) => {
+    const rows: WorldHit[] = []
+    let generation: number | undefined
+    let cursor: number | undefined
+    do {
+      const request = { mode: 'neighborhood' as const, limit: 150, cursor, generation }
+      const { page } = await authorized(
+        ctx,
+        { scope: ctx.scope, purpose: 'graph', retrieval: { request, desktop } },
+        signal,
+        { passive: true }
+      )
+      ctx.check()
+      requireThat(page && (generation === undefined || page.generation === generation), 'stale')
+      generation = page.generation
+      rows.push(...page.hits)
+      const next = page.cursor
+      requireThat(next === null || next > (cursor ?? 0), 'stale')
+      cursor = next ?? undefined
+      requireThat(rows.length <= 32768 && (cursor ?? 0) <= 65536, 'too_many_figures')
+    } while (cursor !== undefined)
+    return rows
+  })
+}
+
+// Reconstruct only the public starter pack IDs used by ingest/resolve.rs, never private asset aliases.
+function assetId(level: string, ...parts: string[]) {
+  return createHash('sha256')
+    .update(JSON.stringify(['aie.knowledge.v1', level, parts]))
+    .digest('hex')
+    .slice(0, 32)
+}
+
+const venues: Record<string, string> = {
+  Q495372: 'XKRX',
+  Q82059: 'XNAS',
+  Q13677: 'XNYS',
+  Q217475: 'XTKS',
+  Q548621: 'XTAI',
+  Q496672: 'XHKG',
+  Q151139: 'XFRA'
+}
+
+const catalog = new Map<string, Omit<EntityRef, 'key'>>()
+for (const issuer of issuers) {
+  const id = assetId('issuer', issuer.lei)
+  const name = issuer.aliases[0].name
+  const aliases = [...new Set(issuer.aliases.map((a) => a.name))]
+  catalog.set(id, { name, aliases, identifiers: { lei: issuer.lei } })
+  for (const listing of issuer.listings) {
+    const { venue, ticker, currency, terms, symbol } = listing
+    const security = assetId('security', id, terms)
+    catalog.set(assetId('listing', security, venue, ticker, currency), {
+      name: symbol,
+      aliases,
+      identifiers: { listing: { mic: venues[venue], ticker, currency, shareClass: terms } }
+    })
+  }
+}
+
+function periodOf(startUs: number, endUs: number) {
+  const date = new Date(startUs / 1000)
+  const iso = date.toISOString().slice(0, 10)
+  requireThat(Date.parse(iso) * 1000 === startUs, 'invalid_period')
+  if (endUs === startUs + 86_400_000_000) {
+    return iso
+  }
+  const year = date.getUTCFullYear()
+  const month = date.getUTCMonth()
+  if (date.getUTCDate() === 1) {
+    for (const length of [1, 3, 12]) {
+      if (month % length === 0 && Date.UTC(year, month + length, 1) * 1000 === endUs) {
+        return length === 12
+          ? String(year)
+          : length === 3
+            ? `${year}-Q${1 + month / 3}`
+            : iso.slice(0, 7)
+      }
+    }
+  }
+  throw new Error('invalid_period')
+}
+
+export function projectWorld(hits: readonly WorldHit[], desktop: boolean) {
+  const subjects = new Map<string, WorldSubject>()
+  const facts: ImportedWorld['facts'] = []
+  function enroll(localWorldId: string, name: string) {
+    const prior = subjects.get(localWorldId)
+    if (prior) {
+      return prior
+    }
+    const row: WorldSubject = {
+      localWorldId,
+      ref: { key: `e${subjects.size + 1}`, name },
+      observations: []
+    }
+    subjects.set(localWorldId, row)
+    return row
+  }
+  for (const hit of hits) {
+    const hidden = restricted(hit.originTaintJson)
+    if (!desktop && hidden) {
+      continue
+    }
+    const { excerpt, title, recordedAt, relation, observation } = hit
+    requireThat(
+      createHash('sha256').update(excerpt).digest('hex') === hit.citation.selectedDigest,
+      'invalid_witness'
+    )
+    const subject = enroll(hit.fromId, hit.from)
+    if (!observation) {
+      const target = hit.toId ? { to: enroll(hit.toId, hit.to).ref.key } : { object: hit.to }
+      facts.push({ from: subject.ref.key, relation, ...target, title, excerpt, recordedAt })
+      continue
+    }
+    requireThat(observation.complete, 'incomplete_figure')
+    const m = observation.measurement
+    const known = catalog.get(m.assetId)
+    if (known) {
+      subject.ref = { key: subject.ref.key, ...known }
+    } else if (hit.citation.cell?.instrument) {
+      const instrument = { category: hit.citation.cell.instrument, symbol: hit.from }
+      const parsed = entityRef.safeParse({ ...subject.ref, identifiers: { instrument } })
+      if (parsed.success) {
+        subject.ref = parsed.data
+      }
+    }
+    const period = periodOf(m.startUs, m.endUs)
+    subject.observations.push({
+      observedAt: recordedAt,
+      period,
+      value: observation.value.value,
+      dimension: {
+        metric: m.metric,
+        unit: m.unit,
+        basis: m.basis,
+        measurementScope: m.measurementScope,
+        ...(typeof m.denomination === 'object' ? { currency: m.denomination.currency } : {}),
+        shareClass: hit.citation.cell?.shareClass ?? null,
+        periodSelector: { mode: 'exact', period }
+      },
+      contested: hit.contested,
+      sourceTitle: title,
+      excerpt,
+      restricted: hidden
+    })
+  }
+  return { subjects: [...subjects.values()], facts }
+}

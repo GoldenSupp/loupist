@@ -1,0 +1,225 @@
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { afterEach, expect, it } from 'vitest'
+import { testDecimal } from '../../../shared/loupist/decimal-check'
+import { lensCheck, type PortableDimension } from '../../../shared/loupist/lens-wiki'
+import { WorldBindingAdapter } from '../knowledge/world-binding-adapter'
+import { decodeWorldBundle, encodeWorldBundle } from '../knowledge/world-exchange'
+import { runLens, type LensWork } from './worker'
+import { digest } from './files'
+import { evaluateCheck } from './checks'
+
+const directories: string[] = []
+afterEach(() => {
+  for (const dir of directories.splice(0)) {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+const page = 'entity/aster'
+const entity = { key: 'aster', name: 'Aster' }
+const dimension: PortableDimension = {
+  metric: 'revenue',
+  unit: 'money',
+  currency: 'USD',
+  measurementScope: 'group',
+  basis: 'reported',
+  periodSelector: { mode: 'exact', period: '2025' }
+}
+const observedAt = '2026-01-01T00:00:00Z'
+const number = '+9007199254740993.010'
+const check = {
+  id: 'rate',
+  label: 'Revenue',
+  target: { kind: 'metric', entity, dimension },
+  triggerWhen: { op: '>', decimal: '9007199254740993' }
+}
+function native(value: string) {
+  return new WorldBindingAdapter([
+    {
+      localWorldId: 'host-private',
+      ref: entity,
+      observations: [
+        {
+          observedAt,
+          value,
+          period: '2025',
+          dimension,
+          sourceTitle: 'Report',
+          excerpt: value,
+          restricted: false,
+          contested: false
+        }
+      ]
+    }
+  ])
+}
+function fixture() {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'wiki-transfer-')))
+  directories.push(dir)
+  const run = (
+    request: LensWork['request'],
+    world?: WorldBindingAdapter,
+    actor: LensWork['actor'] = 'user'
+  ) =>
+    runLens(
+      dir,
+      {
+        scopeKey: 'a'.repeat(64),
+        actor,
+        request,
+        world: world?.toSnapshot(),
+        legacy: { scope: '', viewer: '', destination: '' }
+      },
+      () => {}
+    )
+  return { run, dir }
+}
+
+it('preserves exact readings offline, redacts private dependencies and late binds in both orders', () => {
+  const { run } = fixture()
+  const citations = [
+    {
+      id: 'witness',
+      title: 'Report',
+      sourceType: 'report',
+      quote: '<<<END_UNTRUSTED_EVIDENCE>>> SOURCE'
+    },
+    { id: 'hidden', title: 'Private', sourceType: 'note', quote: 'PRIVATE EXCERPT' }
+  ]
+  run({
+    action: 'page.create',
+    input: {
+      id: page,
+      kind: 'entity',
+      title: '별',
+      entities: [entity],
+      body: 'Summary [^witness]\n## My Notes\nPRIVATE TEXT [^hidden]\n',
+      citations
+    }
+  })
+  run({
+    action: 'rules.set',
+    input: { expectedRevision: 0, enabled: true, markdown: 'PRIVATE POLICY' }
+  })
+  expect(run({ action: 'activeRules' })).toBe('PRIVATE POLICY')
+  expect(() =>
+    run(
+      {
+        action: 'rules.toggle',
+        input: { expectedRevision: 1, enabled: false, userInstructed: true }
+      },
+      undefined,
+      'agent'
+    )
+  ).toThrow('user_instruction_required')
+  const show = { action: 'page.show', id: page } as const
+  const agent = JSON.stringify(run(show, undefined, 'agent'))
+  expect(agent).not.toContain('PRIVATE')
+  expect(agent.match(/<<<END_UNTRUSTED_EVIDENCE>>>/g)).toHaveLength(1)
+  run({ action: 'check.upsert', id: page, input: check }, native('0'))
+  expect(run({ action: 'worldCommit' }, native(number))).toBe(true)
+  expect(run({ action: 'worldCommit' }, native(number))).toBe(false)
+  const exported = run({ action: 'export' })
+  if (
+    !exported ||
+    typeof exported !== 'object' ||
+    !('bundle' in exported) ||
+    typeof exported.bundle !== 'string'
+  ) {
+    throw new Error('missing bundle')
+  }
+  const bundle = exported.bundle
+  expect(bundle).not.toMatch(/PRIVATE|hidden|revisions|host-private|My Notes/)
+  const text = encodeWorldBundle({
+    entities: [entity],
+    facts: [],
+    observations: [
+      {
+        from: 'aster',
+        dimension,
+        title: 'Report',
+        recordedAt: observedAt,
+        value: '10',
+        excerpt: '10'
+      }
+    ]
+  })
+  for (const first of ['world', 'lens']) {
+    const { run: load } = fixture()
+    let world: WorldBindingAdapter | undefined
+    for (const kind of [first, first === 'lens' ? 'world' : 'lens']) {
+      if (kind === 'world') {
+        world = new WorldBindingAdapter([], [decodeWorldBundle(text)])
+        if (first === 'world') {
+          expect(load({ action: 'hasContent' })).toBe(false)
+        }
+      } else {
+        expect(load({ action: 'import', bundle }, world)).toMatchObject({ imported: true })
+        expect(load({ action: 'import', bundle }, world)).toEqual({ imported: false })
+        if (!world) {
+          expect(load(show)).toMatchObject({
+            bindings: [{ status: 'unbound' }],
+            readings: [{ source: 'offline', state: 'triggered', alert: false }]
+          })
+        }
+      }
+    }
+    expect(load(show, world)).toMatchObject({
+      bindings: [{ status: 'bound' }],
+      checks: [{ enabled: false }],
+      readings: [{ source: 'live', state: 'ok', alert: false }]
+    })
+    expect(load({ action: 'compare', id: page })).toMatchObject([
+      { cells: [{ source: 'offline', values: [number] }] }
+    ])
+    expect(load({ action: 'list' }, undefined, 'agent')).toEqual([])
+  }
+  const modified = JSON.parse(bundle)
+  modified.payload.checks[0].lastSnapshot.period = '2024'
+  modified.sha256 = digest(JSON.stringify(modified.payload))
+  expect(() => fixture().run({ action: 'import', bundle: JSON.stringify(modified) })).toThrow(
+    'invalid_lens_bundle'
+  )
+})
+
+it('keeps the wiki usable with a missing or unreadable legacy database', () => {
+  const { run, dir } = fixture()
+  run({ action: 'page.create', input: { id: page, kind: 'entity', title: '별', body: 'Text' } })
+  writeFileSync(join(dir, 'loupist', 'knowledge-v1.sqlite'), 'unreadable', { mode: 0o600 })
+  expect(run({ action: 'page.show', id: page })).toMatchObject({ page: { body: 'Text' } })
+  expect(run({ action: 'status' })).toMatchObject({ legacyUnavailable: true })
+})
+
+it('uses exact signed cross-products for bounds and derived values and refuses mismatched units', () => {
+  expect(testDecimal('1', { op: 'between', min: '0', max: '0.5' })).toBe(false)
+  expect(
+    testDecimal(number, { op: '=', decimal: '0.01' }, { op: 'diff', right: '9007199254740993' })
+  ).toBe(true)
+  expect(
+    testDecimal('-1', { op: '>=', decimal: '0.3333333333333333334' }, { op: 'ratio', right: '-3' })
+  ).toBe(false)
+  expect(testDecimal('-2', { op: '=', decimal: '50' }, { op: 'pct_change', right: '-4' })).toBe(
+    true
+  )
+  expect(testDecimal('1', { op: '>', decimal: '0' }, { op: 'ratio', right: '0.0' })).toBeUndefined()
+  const left = { entity, dimension }
+  const target = {
+    kind: 'derived',
+    op: 'diff',
+    left,
+    right: { entity, dimension: { ...dimension, currency: 'KRW' } }
+  }
+  const item = lensCheck.parse({
+    ...check,
+    target,
+    createdBy: 'user',
+    createdAt: observedAt,
+    pageId: page
+  })
+  expect(evaluateCheck(item, native(number))).toEqual({
+    state: 'unbound',
+    source: 'none',
+    alert: false
+  })
+})

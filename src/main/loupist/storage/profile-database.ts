@@ -197,7 +197,7 @@ class ProfileDatabase {
     )
   }
   run(
-    request: Exclude<Request, { op: 'close' }>,
+    request: Exclude<Request, { op: 'close' | 'lens' }>,
     live?: () => void,
     archive?: ReadonlyMap<string, Buffer>
   ): Reply {

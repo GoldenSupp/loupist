@@ -3,6 +3,8 @@ import { createRequire } from 'node:module'
 import { createHash } from 'node:crypto'
 import Database from '../../sqlite/sync-database'
 import { importQueue } from '../knowledge/ingest'
+import { WorldBindingAdapter } from '../knowledge/world-binding-adapter'
+import { encodeWorldBundle, importWorldBundle, listWorldImports } from '../knowledge/world-exchange'
 import { importPreview } from '../../../shared/loupist/import'
 import { worldPage, type WorldQuery } from '../../../shared/loupist/world-query'
 import { compareFigures, readFigures } from '../../../shared/loupist/lens'
@@ -46,6 +48,90 @@ function open(directory: string) {
     () => new Worker(join(root, 'worker.cjs'), { workerData: { directory } })
   )
 }
+
+it('keeps imported World collections private, untrusted and isolated across retries and project switches', async () => {
+  const directory = await mkdtemp(join(root, 'import-'))
+  const owner = { directory, project: scope, current: live }
+  const signal = new AbortController().signal
+  const issuer = {
+    key: 'a',
+    name: 'Aster',
+    aliases: ['별'],
+    identifiers: {
+      listing: { mic: 'XKRX', ticker: '001234' },
+      figi: { level: 'trading_venue' as const, value: 'BBG000BCY388' }
+    }
+  }
+  const value = '+9007199254740993.0200'
+  const witness = {
+    from: 'a',
+    title: '별',
+    recordedAt: '2026-01-01T00:00:00Z',
+    excerpt: value,
+    value,
+    dimension: {
+      metric: 'units',
+      unit: 'shares',
+      basis: 'reported',
+      measurementScope: 'group',
+      periodSelector: { mode: 'exact', period: '2025-Q4' } as const
+    }
+  }
+  const payload = {
+    entities: [issuer, { key: 'b', name: 'Beryl', aliases: ['별'] }],
+    facts: [],
+    observations: [witness]
+  }
+  const bundle = encodeWorldBundle(payload)
+  try {
+    open(directory)
+    const attempts = await Promise.all([
+      importWorldBundle(owner, signal, bundle),
+      importWorldBundle(owner, signal, bundle)
+    ])
+    expect(attempts.map((a) => a.imported).sort()).toEqual([false, true])
+    await retireStorage(directory)
+    open(directory)
+    await expect(importWorldBundle(owner, signal, bundle)).resolves.toEqual({ imported: false })
+    for (const invalid of [
+      bundle.replace('"from":"a"', '"from":"b"'),
+      bundle.replace('"name":"Aster"', '"name":"other","name":"Aster"'),
+      bundle.replace('"name":"Aster"', '"name":"Aster","authorityRank":50')
+    ]) {
+      await expect(importWorldBundle(owner, signal, invalid)).rejects.toThrow()
+    }
+    expect(() =>
+      encodeWorldBundle({ ...payload, observations: [{ ...witness, from: 'missing' }] })
+    ).toThrow('unknown_entity')
+    expect(() =>
+      encodeWorldBundle({ ...payload, entities: [{ ...issuer, name: '/Users/private/profile' }] })
+    ).toThrow('private_world_content')
+    expect(await listWorldImports({ ...owner, project: 'other' }, signal)).toEqual([])
+    const worlds = await listWorldImports(owner, signal)
+    expect(worlds).toMatchObject([{ origin: 'imported_bundle', authorityRank: 10 }])
+    const adapter = new WorldBindingAdapter([], worlds)
+    expect(adapter.resolveEntity({ key: 'x', name: '별' }).status).toBe('ambiguous')
+    expect(
+      adapter.resolveEntity({
+        ...issuer,
+        identifiers: { listing: { mic: 'XKRX', ticker: '1234' } }
+      }).status
+    ).toBe('unbound')
+    const binding = adapter.resolveEntity(issuer)
+    expect(binding).toMatchObject({ status: 'bound', matchedBy: 'figi' })
+    if (binding.status !== 'bound') {
+      throw new Error('unbound')
+    }
+    expect(adapter.getObservations(binding.localWorldId)).toMatchObject([
+      { value, imported: true, restricted: true }
+    ])
+    await expect(listWorldImports({ ...owner, current: () => false }, signal)).rejects.toThrow(
+      'denied'
+    )
+  } finally {
+    await retireStorage(directory)
+  }
+})
 
 it('meters UTC days across profile restarts and excludes edited ideas and their dependents', async () => {
   const directory = await mkdtemp(join(root, 'sleep-'))

@@ -1,3 +1,4 @@
+import type { LensWork } from '../lens-wiki/worker'
 import type { PortfolioRequest } from '../../../shared/rpc-contract/loupist-params'
 import type {
   PortfolioHistory,
@@ -17,6 +18,7 @@ export type Family =
   | 'saved'
   | 'views'
   | 'journal'
+  | 'world_imports'
   | 'research'
   | 'programs'
   | 'sleep_budget_ledger'
@@ -39,6 +41,7 @@ export type BooksResult = {
   change?: PortfolioReceipt
 }
 export type Operation =
+  | { op: 'lens'; work: LensWork }
   | { op: 'programWorkspaces' }
   | BooksOperation
   | { op: 'close' }
@@ -59,6 +62,7 @@ export type Operation =
     })
 export type Request = { id: number; cancelled?: Int32Array } & Operation
 export type Reply = {
+  lens?: unknown
   id: number
   verdict?: Int32Array
   error?: string

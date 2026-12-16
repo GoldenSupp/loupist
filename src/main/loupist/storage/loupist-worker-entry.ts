@@ -15,15 +15,24 @@ port?.on('message', (request: Request) => {
         db?.close()
         db = undefined
       } else {
-        db ??= await connect(workerData.directory)
-        reply = db.run(request, () => {
+        const authorize = () => {
+          if (request.cancelled && Atomics.load(request.cancelled, 0)) {
+            throw new Error('denied')
+          }
           const verdict = new Int32Array(new SharedArrayBuffer(4))
           port.postMessage({ id: request.id, verdict })
           Atomics.wait(verdict, 0, 0, 2000)
           if (Atomics.load(verdict, 0) !== 1) {
             throw new Error('denied')
           }
-        })
+        }
+        if (request.op === 'lens') {
+          const { runLens } = await import('../lens-wiki/worker')
+          reply.lens = runLens(workerData.directory, request.work, authorize)
+        } else {
+          db ??= await connect(workerData.directory)
+          reply = db.run(request, authorize)
+        }
       }
     } catch (error) {
       reply.error =
@@ -52,6 +61,23 @@ port?.on('message', (request: Request) => {
             'Select a shorter range',
             'Indicator values were not saved',
             'conflict',
+            'invalid_lens_request',
+            'invalid_lens_bundle',
+            'private_lens_content',
+            'lens_revision_conflict',
+            'legacy_history_changed',
+            'exact_period_required',
+            'missing',
+            'invalid',
+            'invalid_range',
+            'section_not_unique',
+            'user_owned_section_protected',
+            'wiki_is_not_primary_evidence',
+            'insufficient_independent_evidence',
+            'invalid_citation',
+            'missing_citation',
+            'user_instruction_required',
+            'lens_file_changed',
             'unknown_proposal',
             'unknown_position',
             'sequence_conflict',

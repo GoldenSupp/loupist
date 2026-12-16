@@ -1,0 +1,122 @@
+import { z } from 'zod'
+import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { pageId, citationId } from './lens-id'
+import { entityRef } from './lens-wiki'
+export { pageId, citationId } from './lens-id'
+
+const kinds = ['entity', 'theme', 'thesis', 'method', 'comparison', 'note'] as const
+const authors = ['user', 'agent', 'legacy', 'import'] as const
+
+function label(limit: number) {
+  return z
+    .string()
+    .trim()
+    .min(1)
+    .max(limit)
+    .refine((s) => s.isWellFormed() && !/\p{Cc}/u.test(s))
+}
+
+function utf8(limit: number) {
+  return z
+    .string()
+    .max(limit)
+    .refine(
+      (s) => !s.includes('\0') && s.isWellFormed() && new TextEncoder().encode(s).length <= limit
+    )
+}
+
+export const pageDraft = lazyZodSchema(() => {
+  const names = z.array(label(256)).max(64).default([])
+  return z
+    .strictObject({
+      id: pageId,
+      kind: z.enum(kinds),
+      title: label(512),
+      body: utf8(128 * 1024),
+      aliases: names,
+      tags: names,
+      entities: z.array(entityRef).max(128).default([]),
+      peers: z.array(entityRef).max(128).default([])
+    })
+    .refine((page) => page.id.startsWith(`${page.kind}/`))
+})
+
+export const lensPage = lazyZodSchema(() =>
+  pageDraft.safeExtend({
+    revision: z.int().positive(),
+    updatedAt: z.iso.datetime(),
+    updatedBy: z.enum(authors),
+    archived: z.boolean(),
+    restricted: z.boolean()
+  })
+)
+
+export const citationSnapshot = lazyZodSchema(() =>
+  z.strictObject({
+    id: citationId,
+    pageIds: z.array(pageId).min(1).max(128),
+    title: label(512),
+    sourceType: z.enum([
+      'filing',
+      'report',
+      'transcript',
+      'dataset',
+      'article',
+      'note',
+      'chat',
+      'other',
+      'wiki',
+      'method'
+    ]),
+    publisher: label(256).optional(),
+    url: z
+      .url({ protocol: /^https?$/ })
+      .max(2048)
+      .optional(),
+    publishedAt: z.union([z.iso.date(), z.iso.datetime({ offset: true })]).optional(),
+    capturedAt: z.iso.datetime(),
+    quote: utf8(4096).refine((s) => s.trim().length > 0),
+    origin: z.enum(['user', 'external_source', 'imported_bundle', 'legacy'])
+  })
+)
+
+export const evolutionEntry = lazyZodSchema(() =>
+  z.strictObject({
+    id: citationId,
+    pageId,
+    recordedAt: z.iso.datetime(),
+    author: z.enum(authors),
+    summary: utf8(2048),
+    citationIds: z.array(citationId).max(128),
+    revision: z.int().positive(),
+    merged: z.boolean().optional()
+  })
+)
+
+export const lensSuggestion = lazyZodSchema(() =>
+  z.strictObject({
+    id: citationId,
+    pageId,
+    baseRevision: z.int().positive(),
+    headRevision: z.int().positive(),
+    createdAt: z.iso.datetime(),
+    draft: pageDraft,
+    citations: z.array(citationSnapshot).max(128),
+    summary: utf8(2048)
+  })
+)
+
+export const lensRules = lazyZodSchema(() =>
+  z.strictObject({
+    body: utf8(16 * 1024),
+    enabled: z.boolean(),
+    revision: z.int().nonnegative()
+  })
+)
+
+export type PageDraft = z.infer<typeof pageDraft>
+export type LensPage = z.infer<typeof lensPage>
+export type CitationSnapshot = z.infer<typeof citationSnapshot>
+export type EvolutionEntry = z.infer<typeof evolutionEntry>
+export type LensSuggestion = z.infer<typeof lensSuggestion>
+export type LensRules = z.infer<typeof lensRules>

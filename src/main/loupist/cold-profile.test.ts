@@ -23,6 +23,9 @@ import type { WorldContext } from './graph/context'
 import { worldStorageState } from './knowledge/builtin-processing'
 import { builtin } from './knowledge/builtin'
 import { importQueue } from './knowledge/ingest'
+import { authorizedWorldHits, projectWorld } from './knowledge/world-binding-snapshot'
+import { WorldBindingAdapter } from './knowledge/world-binding-adapter'
+import { encodeWorldHits, decodeWorldBundle } from './knowledge/world-exchange'
 import { profileStorage, retireStorage } from './storage/client'
 import { Worker } from 'node:worker_threads'
 
@@ -103,6 +106,71 @@ function fixture() {
   }
   return { directory, scope, start, prepare, close }
 }
+
+nativeTest(
+  'binds verified World witnesses locally without exporting restricted rows or local identities',
+  async () => {
+    const { start, prepare, close, scope } = fixture()
+    try {
+      await prepare()
+      const ctx = start()
+      const edit = {
+        op: 'save',
+        requestId: randomUUID(),
+        available: true,
+        reviewed: true,
+        title: 'Supply',
+        from: 'Aster',
+        relation: 'supplies',
+        to: 'Beryl',
+        source: 'Private preface. Aster supplies Beryl',
+        start: 17,
+        end: 37
+      } as const
+      await authorized(ctx, { scope, purpose: 'editor', edit }, ctx.signal)
+      const input = {
+        raw: 'symbol,period,metric,unit,currency,basis,scope,lang,scale,value\r\n005930,2024-Q1,매출액,통화,KRW,reported,group,ko,억,7.010\r\n'
+      }
+      const preview = await importWorld(ctx, { input })
+      await importWorld(ctx, { input, review: preview.review })
+      const read = (desktop: boolean) =>
+        authorizedWorldHits((_view, run) => run(ctx), ctx.signal, desktop)
+      const hits = await read(true)
+      const adapter = new WorldBindingAdapter(projectWorld(hits, true).subjects)
+      const resolved = adapter.resolveEntity({
+        key: 'stock',
+        name: '삼성전자',
+        identifiers: { listing: { mic: 'XKRX', ticker: '005930' } }
+      })
+      expect(resolved).toMatchObject({ status: 'bound', matchedBy: 'listing' })
+      if (resolved.status !== 'bound') {
+        throw new Error('unbound')
+      }
+      expect(adapter.getObservations(resolved.localWorldId)).toMatchObject([
+        {
+          period: '2024-Q1',
+          value: '701000000',
+          restricted: true,
+          dimension: { currency: 'KRW', shareClass: 'ordinary' }
+        }
+      ])
+      const encoded = encodeWorldHits(await read(false))
+      expect(encodeWorldHits(hits)).toEqual(encoded)
+      expect(encoded).not.toMatch(/005930|7\.010|Private preface/)
+      for (const hit of hits) {
+        expect(encoded).not.toContain(hit.revisionId)
+        expect(encoded).not.toContain(hit.fromId)
+      }
+      const imported = decodeWorldBundle(encoded)
+      expect(imported.facts).toMatchObject([
+        { excerpt: 'Aster supplies Beryl', relation: 'supplies' }
+      ])
+      expect(imported.observations).toEqual([])
+    } finally {
+      await close()
+    }
+  }
+)
 
 nativeTest(
   'initializes an empty profile on first use without restoring revoked or changed access',
@@ -353,6 +421,41 @@ for (const action of ['world', 'lens'] as const) {
           throw new Error('missing revision')
         }
         const ref = saved.revisionId
+        if (action === 'lens') {
+          const legacy = {
+            scope: JSON.stringify({ hostId: 'local', owner: { project: 'project' } }),
+            viewer: 'a'.repeat(64),
+            destination: worldDestination('local', 'test', 'a'.repeat(64), {
+              ...ctx.scope,
+              view: 'lens'
+            })
+          }
+          const show = (actor: 'user' | 'agent') =>
+            storage.lens(
+              {
+                scopeKey: 'f'.repeat(64),
+                actor,
+                legacy,
+                request: { action: 'page.show', id: ref }
+              },
+              () => true,
+              ctx.signal
+            )
+          const migrated = await show('user')
+          expect(migrated).toMatchObject({
+            page: { revision: 1, restricted: true, body: expect.stringContaining('2.00 %') },
+            citations: [{ quote: '2.00 %' }],
+            checks: [
+              {
+                enabled: false,
+                triggerWhen: { op: '>', decimal: '1' },
+                lastSnapshot: { values: ['2.00'] }
+              }
+            ]
+          })
+          expect(await show('user')).toEqual(migrated)
+          await expect(show('agent')).rejects.toThrow('missing')
+        }
         await expect(
           run({
             ...proposal,

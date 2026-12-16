@@ -1,3 +1,4 @@
+import type { LensWork } from '../lens-wiki/worker'
 import { captureActiveRpcCall } from '../../runtime/rpc/callers/active-call'
 import { WorkerThreadRequestQueue } from '../../worker-threads/worker-thread-request-queue'
 import {
@@ -108,6 +109,9 @@ export class StorageClient {
       cancel()
       stop.removeEventListener('abort', cancel)
     }
+  }
+  async lens(work: LensWork, current: () => boolean, signal: AbortSignal) {
+    return (await this.call({ op: 'lens', work }, current, signal)).lens
   }
   async programWorkspaces(current: () => boolean) {
     return (await this.call({ op: 'programWorkspaces' }, current)).workspaces ?? []
