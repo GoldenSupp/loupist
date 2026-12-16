@@ -1,7 +1,7 @@
+import { appStoreActions } from '@/store/actions'
 import { useState } from 'react'
 import { Plus, Settings2 } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store'
 import { Button } from '../ui/button'
 import {
   DropdownMenu,
@@ -28,7 +28,7 @@ export function PortfolioHeaderControls({
   onCancelRoute: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const openAutomationsPage = useAppStore((s) => s.openAutomationsPage)
+  const openAutomationsPage = appStoreActions.openAutomationsPage
   const [optionsOpen, setOptionsOpen] = useState(false)
 
   return (

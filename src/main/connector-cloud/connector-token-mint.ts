@@ -4,6 +4,8 @@ import { getOrcaProfileIndexPath } from '../orca-profiles/profile-storage-paths'
 // Connector tokens for the desktop's signed-in Orca account, fetched the way relay tokens are.
 import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { mainSessionFetch } from '../network/main-session-fetch'
+import { isBackgroundRefreshSuspended } from '../power/system-power-lifecycle'
 import type { OrcaCloudAuthConfig } from '../orca-profiles/cloud-auth/profile-cloud-auth-config'
 import type { OrcaCloudSession } from '../orca-profiles/cloud-session/profile-cloud-session-store'
 import {
@@ -177,9 +179,12 @@ export function desktopConnectorTokenMint(
   authConfig: OrcaCloudAuthConfig,
   userDataPath: string,
   account: string,
-  fetchImpl: typeof globalThis.fetch = globalThis.fetch
+  fetchImpl: typeof globalThis.fetch = mainSessionFetch
 ): ConnectorTokenMint {
-  return async () => {
+  return async (options) => {
+    if ((options?.background ?? true) && isBackgroundRefreshSuspended()) {
+      return UNREADABLE_ANSWER
+    }
     const active = ensureActiveOrcaProfile(userDataPath)
     if (active.profile.cloud?.userId !== account) {
       return SIGNED_OUT

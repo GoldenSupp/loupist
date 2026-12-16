@@ -98,6 +98,8 @@ const RATCHET_INPUTS = {
   'check-whole-hot-map-selector-ratchet.mjs': [
     'src/renderer/src/',
     'config/oxlint-plugins/app-store-performance.mjs',
+    'config/oxlint-plugins/app-store-hot-map-rule.mjs',
+    'config/oxlint-plugins/app-store-key-hooks-rules.mjs',
     'config/oxlint-whole-hot-map-ratchet.json'
   ],
   'check-zod-prefer-lazy-ratchet.mjs': [
@@ -139,10 +141,10 @@ export const VERIFY_CHECKS = [
     args: ['config/scripts/skills/bundle-generation/generate-bundled-skill-guides.mjs', '--check'],
     inputs: [
       'skills/',
-      'skill-guides/',
-      'skill-stubs/',
+      'src/cli/skills/guides/',
+      'src/cli/skills/stubs/',
       'resources/skills/session-bundles/',
-      'src/shared/skills/bundled/loupist-session-skills.ts',
+      'src/shared/skills/bundled/',
       'config/scripts/skill-stub-composition',
       'config/scripts/skills/bundle-generation/skill-stub-composition'
     ]
@@ -185,6 +187,7 @@ export const VERIFY_CHECKS = [
   },
   {
     name: 'startup and worktree localization coverage',
+    runtime: 'bun',
     args: [
       'config/scripts/localization/source-extraction/audit-localization-coverage.mjs',
       '--check',
@@ -208,6 +211,7 @@ export const VERIFY_CHECKS = [
   },
   {
     name: 'mobile localization',
+    runtime: 'bun',
     args: ['config/scripts/localization/catalog-validation/verify-mobile-localization.mjs'],
     inputs: [
       'mobile/app/',
@@ -229,6 +233,7 @@ export const VERIFY_CHECKS = [
   },
   {
     name: 'mobile localization coverage',
+    runtime: 'bun',
     args: [
       'config/scripts/localization/source-extraction/audit-localization-coverage.mjs',
       '--check',

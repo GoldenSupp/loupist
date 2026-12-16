@@ -5,7 +5,6 @@ import type {
   ExternalAutomationManager
 } from '../../../../../shared/automations/external/external-automation'
 import type { SshConnectionState } from '../../../../../shared/remote-runtime/ssh/ssh-types'
-import type { AutomationPaneTab } from '../automation-page-state'
 import type { AutomationHostRecoveryAction } from '../hosts/automation-host-status-descriptors'
 import type { ExternalAutomationScope } from '../external/external-automation-scope-client'
 import { AutomationListLocalRow, type AutomationListLocalRowProps } from './AutomationListLocalRow'
@@ -34,10 +33,8 @@ export function AutomationsListTableContent({
   relativeNow,
   sshConnectionStates,
   externalActionKey,
-  selectAutomationRow,
-  selectExternalKey,
-  setActivePaneTab,
-  onOpenDetail,
+  selectedRowKey,
+  selectExternalRow,
   requestExternalAction,
   onRecoverHost
 }: {
@@ -51,15 +48,13 @@ export function AutomationsListTableContent({
   showHost: boolean
   scrolledUnder: boolean
   groups: readonly AutomationListGroup[]
-  rowProps: Omit<AutomationListLocalRowProps, 'row'>
+  rowProps: Omit<AutomationListLocalRowProps, 'row' | 'isSelected'>
   selectedExternalKey: string | null
   relativeNow: number
   sshConnectionStates: ReadonlyMap<string, Pick<SshConnectionState, 'status'>>
   externalActionKey: string | null
-  selectAutomationRow: (rowKey: string | null) => void
-  selectExternalKey: (externalKey: string | null) => void
-  setActivePaneTab: (tab: AutomationPaneTab) => void
-  onOpenDetail: () => void
+  selectedRowKey: string | null
+  selectExternalRow: (key: string) => void
   requestExternalAction: (
     manager: ExternalAutomationManager,
     job: ExternalAutomationJob,
@@ -86,22 +81,22 @@ export function AutomationsListTableContent({
               isFirst={groupIndex === 0}
               renderItem={(item) =>
                 item.kind === 'local' ? (
-                  <AutomationListLocalRow key={item.id} {...rowProps} row={item.row} />
+                  <AutomationListLocalRow
+                    key={item.id}
+                    {...rowProps}
+                    row={item.row}
+                    isSelected={selectedExternalKey === null && selectedRowKey === item.row.key}
+                  />
                 ) : (
                   <AutomationListExternalRow
                     key={item.id}
                     entry={item.entry}
                     showHost={showHost}
-                    selectedExternalKey={selectedExternalKey}
+                    isSelected={selectedExternalKey === item.entry.key}
                     relativeNow={relativeNow}
                     sshConnectionStates={sshConnectionStates}
                     externalActionKey={externalActionKey}
-                    onSelect={(entryKey) => {
-                      selectAutomationRow(null)
-                      selectExternalKey(entryKey)
-                      setActivePaneTab('overview')
-                      onOpenDetail()
-                    }}
+                    onSelect={selectExternalRow}
                     onRequestAction={requestExternalAction}
                   />
                 )

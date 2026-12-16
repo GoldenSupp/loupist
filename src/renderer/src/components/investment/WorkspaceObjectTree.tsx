@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
@@ -42,7 +43,7 @@ export function WorkspaceObjectTree({
   })
 
   const count = useWorkspaceAutomationCount(scope)
-  const automationsActive = useAppStore((s) => s.activeView === 'automations')
+  const automationsActive = useAppStoreKey('activeView', (view) => view === 'automations')
   const { containerRef, isResizing, startResize, normalizedSaved } = useWorkspaceTreeResize({
     treeOpen,
     savedHeight: treePrefs.treeHeight,

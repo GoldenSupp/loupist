@@ -24,27 +24,47 @@ export type AgentCliModelRequirementList = z.infer<typeof listSchema>
 
 const BUNDLED_LIST = listSchema.parse(bundled)
 
-/** Models `installed` is too old for that `latest` brings, in list order (newest first). */
-export function modelsNeedingCliUpdate(
+export async function refreshModelRequirementsOnDemand() {
+  return { list: BUNDLED_LIST, changed: false }
+}
+
+export const splitModelsNeedingCliUpdate = (
   list: AgentCliModelRequirementList,
   agent: AgentCliUpdateAgent,
   installed: string,
   latest: string
-): AgentCliModelRequirement[] {
-  return list.models
-    .filter(
-      (model) =>
-        model.agent === agent &&
-        compareAppVersions(installed, model.minVersion) < 0 &&
-        compareAppVersions(latest, model.minVersion) >= 0
-    )
-    .map(({ id, name, minVersion }) => ({ id, name, minVersion }))
+): { reachable: AgentCliModelRequirement[]; channelLagged: AgentCliModelRequirement[] } => {
+  const reachable: AgentCliModelRequirement[] = []
+  const channelLagged: AgentCliModelRequirement[] = []
+  for (const { agent: a, id, name, minVersion } of list.models) {
+    if (a === agent && compareAppVersions(installed, minVersion) < 0) {
+      ;(compareAppVersions(latest, minVersion) >= 0 ? reachable : channelLagged).push({
+        id,
+        name,
+        minVersion
+      })
+    }
+  }
+  return { reachable, channelLagged }
 }
 
-export async function readModelsNeedingCliUpdate(
+export const modelsNeedingCliUpdate = (
+  list: AgentCliModelRequirementList,
   agent: AgentCliUpdateAgent,
   installed: string,
   latest: string
-): Promise<AgentCliModelRequirement[]> {
-  return modelsNeedingCliUpdate(BUNDLED_LIST, agent, installed, latest)
-}
+): AgentCliModelRequirement[] =>
+  splitModelsNeedingCliUpdate(list, agent, installed, latest).reachable
+
+export const readModelsNeedingCliUpdate = async (
+  agent: AgentCliUpdateAgent,
+  installed: string,
+  latest: string
+) => modelsNeedingCliUpdate(BUNDLED_LIST, agent, installed, latest)
+
+export const readSplitModelsNeedingCliUpdate = async (
+  agent: AgentCliUpdateAgent,
+  installed: string,
+  latest: string,
+  list?: AgentCliModelRequirementList
+) => splitModelsNeedingCliUpdate(list ?? BUNDLED_LIST, agent, installed, latest)

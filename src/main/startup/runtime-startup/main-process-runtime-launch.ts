@@ -1,6 +1,6 @@
 import { isolatedDesktop } from '../mac-local-build'
-import { app, type BrowserWindow, ipcMain } from 'electron'
-import { PR_REFRESH_BACKEND_INCARNATION } from '../../../shared/github/pull-requests/refresh/pull-request-refresh-types'
+import { app, type BrowserWindow } from 'electron'
+import { launchIsolatedDesktop } from './launch-isolated-desktop'
 import { findBundledWebClientRoot } from '../../../shared/web-client/bundled-web-client-root'
 import {
   getCanonicalUserDataPath,
@@ -27,6 +27,11 @@ import {
   installMainProcessConnectorCloud
 } from '../cloud-startup/main-process-connector-startup'
 import { mainProcessState as state } from '../main-process-state'
+import { abortMainProcessQuit } from '../quit/main-process-quit'
+import { mainWindowWebContents } from '../../window/app-window-registry'
+import { sendToAllFullWindows, sendToMainWindow } from '../../window/app-window-routing'
+import { appWindowList } from '../../window/window-list/app-window-list-coordinator'
+import { installDesktopWindowOwnershipAdapter } from '../../window/ownership/desktop-window-ownership-adapter'
 import { logStartupMilestone } from '../diagnostics/startup-diagnostics'
 import { scheduleAgentLaunchRecordWarmup } from '../agent-accounts/agent-launch-record-warmup'
 import { beginChatJournalStartup, chatJournalHostServing } from './chat-journal-startup'
@@ -43,15 +48,6 @@ function installRuntimeRpc(
   runtime: RuntimeService,
   serveOptions: ServeOptions | null
 ): OrcaRuntimeRpcServer {
-  if (isolatedDesktop) {
-    const server = new OrcaRuntimeRpcServer({
-      runtime,
-      userDataPath: getCanonicalUserDataPath(),
-      enableWebSocket: false
-    })
-    state.core.runtimeRpc = server
-    return server
-  }
   // Migrate pairing credentials from late-resolved userData before switching to the canonical path.
   migrateMobilePairingDataToCanonicalUserDataPath(app.getPath('userData'))
   // Use OS-assigned ports for concurrent E2E Electron instances to avoid EADDRINUSE.
@@ -111,9 +107,7 @@ function installRuntimeRpc(
     getRelayStatus: getDesktopRelayStatus,
     consumePendingUnpairedDeviceAuthFailure: (webContentsId) => {
       if (
-        !state.mainWindow ||
-        state.mainWindow.isDestroyed() ||
-        state.mainWindow.webContents.id !== webContentsId ||
+        mainWindowWebContents()?.id !== webContentsId ||
         !state.core.pendingUnpairedDeviceAuthFailure
       ) {
         return false
@@ -123,9 +117,7 @@ function installRuntimeRpc(
     },
     consumePendingPairingNotifications: (webContentsId) => {
       if (
-        !state.mainWindow ||
-        state.mainWindow.isDestroyed() ||
-        state.mainWindow.webContents.id !== webContentsId ||
+        mainWindowWebContents()?.id !== webContentsId ||
         state.core.pendingDesktopPairingNotifications.length === 0
       ) {
         return []
@@ -135,9 +127,7 @@ function installRuntimeRpc(
   })
   // Pairing and revocation complete in main with no renderer call, so push them to open lists.
   runtimeRpc.setOnPairedDevicesChanged(() => {
-    if (state.mainWindow && !state.mainWindow.isDestroyed()) {
-      state.mainWindow.webContents.send('mobile:devicesChanged')
-    }
+    sendToAllFullWindows('mobile:devicesChanged')
   })
   // Surface CLI-minted pairing offers and first-time device connections on desktop.
   if (!serveOptions) {
@@ -151,18 +141,14 @@ function installRuntimeRpc(
       if (queue.length > 8) {
         queue.splice(0, queue.length - 8)
       }
-      if (state.mainWindow && !state.mainWindow.isDestroyed()) {
-        state.mainWindow.webContents.send('mobile:pairingNotification')
-      }
+      sendToMainWindow('mobile:pairingNotification')
     })
   }
   // Repeated direct-auth failures need a re-pairing explanation rather than silent nonconnection.
   runtimeRpc.setOnUnpairedDeviceAuthFailure(() => {
     // Retain the one-shot across the runtime-start/renderer-mount race.
     state.core.pendingUnpairedDeviceAuthFailure = true
-    if (state.mainWindow && !state.mainWindow.isDestroyed()) {
-      state.mainWindow.webContents.send('mobile:unpairedDeviceAuthFailure')
-    }
+    sendToMainWindow('mobile:unpairedDeviceAuthFailure')
   })
   return runtimeRpc
 }
@@ -193,6 +179,17 @@ async function launchDesktopMode(
       )
   ])
   scheduleAgentLaunchRecordWarmup(win)
+  // Restore filters and secondary openers were registered before launch; drop claims for any window that did not open.
+  void appWindowList
+    .restoreSecondaryWindowsAfterPrimary(win, {
+      onComplete: async () => {
+        await state.core.runtime?.windowOwnership.finishRestore()
+      }
+    })
+    .catch((error) => {
+      console.warn('[window-list] Secondary window restore failed:', error)
+      void state.core.runtime?.windowOwnership.finishRestore()
+    })
   chatJournalHostServing()
   if (!runtimeRpcStartResult.ok) {
     // Await i18n only for the failure dialog; parallel launch must not show English fallback to non-English users.
@@ -215,7 +212,12 @@ async function launchDesktopMode(
     void state.mainProcessI18nReady.then(() => {
       // Initialization failure can leave no Store; do not throw inside Electron listeners.
       const store = state.store
-      if (store && store.getOnboarding().closedAt !== null) {
+      // Wizard finishers already set notificationPermissionRequested; skippers register once onboarding settles.
+      if (
+        store &&
+        store.getOnboarding().closedAt !== null &&
+        store.getOnboardingProgress().onboardingSettled !== false
+      ) {
         triggerStartupNotificationRegistration(store)
       }
     })
@@ -245,25 +247,11 @@ export async function initializeMainProcessRuntimeLaunch(
     }
   }
   state.serveOptions = serveOptions
-  if (!isolatedDesktop) {
-    installCloudSessionShutdownFlush()
-  }
-  const runtimeRpc = installRuntimeRpc(runtime, serveOptions)
   if (isolatedDesktop) {
-    // Answer renderer startup queries without starting services absent from the local desktop.
-    ipcMain.handle('sharedBotHosts:list', () => ({ hosts: [], sharing: false }))
-    ipcMain.handle(PR_REFRESH_BACKEND_INCARNATION, () => null)
-    ipcMain.handle('mobile:consumePendingUnpairedDeviceAuthFailure', () => false)
-    ipcMain.handle('mobile:consumePendingPairingNotifications', () => [])
-    ipcMain.handle('star-nag:onboardingCompleted', () => undefined)
-    // Only the authenticated profile socket is available to the local CLI.
-    beginChatJournalStartup(runtime, false)
-    app.on('activate', options.handleMacAppActivation)
-    await runtimeRpc.start()
-    await options.openMainWindow()
-    chatJournalHostServing()
-    return
+    return launchIsolatedDesktop(runtime, options)
   }
+  installCloudSessionShutdownFlush()
+  const runtimeRpc = installRuntimeRpc(runtime, serveOptions)
   installMainProcessConnectorCloud(serveOptions !== null)
   const shellPathReady = shellPathHydration ? shellPathHydration.whenReady() : Promise.resolve()
   // Publish the same shell-PATH generation to renderer Git and terminal startup barriers.
@@ -280,6 +268,18 @@ export async function initializeMainProcessRuntimeLaunch(
     if (aclGate !== 'not-marked' && aclGate !== 'skipped') {
       logStartupMilestone('install-dir-acl-repair-blocking-done', { mode: aclGate })
     }
+  }
+  if (!serveOptions && state.activeOrcaProfile) {
+    installDesktopWindowOwnershipAdapter({
+      runtime,
+      nativeSettings: state.nativeSettings,
+      isQuitting: () => state.isQuitting,
+      onQuitAborted: abortMainProcessQuit,
+      getKeybindings: () => state.core.keybindings?.getOverrides()
+    })
+    // Subscribe synchronously and start the async read off the primary window's critical path.
+    const windowListReady = appWindowList.initialize(state.activeOrcaProfile.profileDirectory)
+    void runtime.windowOwnership.beginRestore(windowListReady)
   }
   let desktopWindow: BrowserWindow | null = null
   if (process.platform === 'win32' && app.isPackaged && !serveOptions) {

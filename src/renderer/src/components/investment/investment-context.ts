@@ -1,8 +1,15 @@
-import { useShallow } from 'zustand/react/shallow'
+import { useAppStoreFields } from '@/store/use-app-store-keys'
+import { workspaceOwnerKeys } from '@/lib/workspace/ownership/worktree-runtime-owner-state'
+import { isMainWindow } from '@/lib/workspace/ownership/window-ownership-identity'
+import { useShallow } from '@/store/shallow'
 import { useStore } from 'zustand'
 import { useAppStore } from '@/store'
 import type { AppState } from '@/store/types'
-import { selectActiveTabBucket, selectFrontTab } from '@/store/slices/tabs/active-tab-selection'
+import {
+  frontTabKeys,
+  selectActiveTabBucket,
+  selectFrontTab
+} from '@/store/slices/tabs/active-tab-selection'
 import { getProjectHostSetupForRepoHost } from '@/store/slices/worktrees/listing/worktree-host-ownership'
 import { readBots, readBotsEnabled } from '@/lib/bot-catalog'
 import { resolveWorkspaceAgent } from '../../../../shared/bots/workspace-agent-resolution'
@@ -21,7 +28,6 @@ import {
 } from '@/store/workspaces/catalog/workspace-record-fields'
 import { parseWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { investmentSessionTabs, type SessionScope } from './investment-sessions'
-import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
 import {
   openWorkspaceObject,
   type OpenWorkspaceObjectResult,
@@ -58,7 +64,22 @@ export type Context = SessionScope & {
   hostName: string
 }
 
-function activeHost(state: AppState) {
+const activeHostKeys = [...workspaceOwnerKeys, 'activeWorkspaceKey'] as const
+const contextKeys = [
+  ...activeHostKeys,
+  'activeOrcaProfileId',
+  'orcaProfileAuthStatus',
+  'activeView',
+  'orcaProfileSwitching',
+  'projectHostSetups',
+  'projects',
+  'runtimeStatusByEnvironmentId',
+  'sshTargetLabels',
+  'removedSshTargetLabels',
+  'sshStateByEnvironment'
+] as const
+
+function activeHost(state: Pick<AppState, (typeof activeHostKeys)[number]>) {
   const id = selectActiveTabBucket(state)
   return id && isOwnWorkspaceKey(id)
     ? (state.activeWorkspaceExecutionHostId ?? recordedWorkspaceOwner(state, id))
@@ -76,11 +97,12 @@ export function resolveInvestmentContextSnapshot(state: AppState): Context | nul
 }
 
 export function useInvestmentContext(includeAutomations = false): Context | null {
-  const id = useAppStore(selectActiveTabBucket)
-  const host = useAppStore(activeHost)
+  const id = useAppStoreFields(['activeWorkspaceKey', 'activeWorktreeId'], selectActiveTabBucket)
+  const host = useAppStoreFields(activeHostKeys, activeHost)
   const bot = useWorkspaceAgent(id, host ?? undefined)
   const group = useBotGroupForWorkspace(id)
-  return useAppStore(
+  return useAppStoreFields(
+    contextKeys,
     useShallow((state) =>
       group || selectActiveTabBucket(state) !== id || activeHost(state) !== host
         ? null
@@ -90,7 +112,7 @@ export function useInvestmentContext(includeAutomations = false): Context | null
 }
 
 function resolveContext(
-  state: AppState,
+  state: Pick<AppState, (typeof contextKeys)[number]>,
   bot: ReturnType<typeof useWorkspaceAgent>,
   includeAutomations = false
 ): Context | null {
@@ -102,7 +124,7 @@ function resolveContext(
     !id ||
     !host ||
     !profile ||
-    ORCA_LAYOUT_OWNER_IS_MAIN ||
+    !isMainWindow() ||
     (state.activeView !== 'terminal' &&
       !(includeAutomations && state.activeView === 'automations')) ||
     state.orcaProfileSwitching ||
@@ -191,8 +213,11 @@ export function useInvestment(scope: Context, tabId?: string) {
   const key = workspaceKey(scope)
   const workspace = useStore(book, (s) => s.workspaces.get(key) ?? emptyWorkspace)
   const assets = useStore(book, (s) => s.assets)
-  const active = useAppStore(selectFrontTab)
-  const tabs = useAppStore(useShallow((state) => investmentSessionTabs(state, scope)))
+  const active = useAppStoreFields(frontTabKeys, selectFrontTab)
+  const tabs = useAppStoreFields(
+    [...workspaceOwnerKeys, 'unifiedTabsByWorktree'],
+    useShallow((state) => investmentSessionTabs(state, scope))
+  )
   const sessions: Session[] = tabs.map((tab) => ({
     id: tab.entityId,
     label: [tab.customLabel ?? tab.label, tab.agentSessionAgent, tab.entityId.slice(-8)]

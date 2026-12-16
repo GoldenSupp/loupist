@@ -148,20 +148,28 @@ async function readOrcaYamlAtRef(
   ref: string,
   gitOptions: LocalGitExecOptions
 ): Promise<{ hooks: OrcaHooks | null } | undefined> {
-  const { stdout: entry } = await gitExecFileAsync(['ls-tree', ref, '--', ...workspaceConfigs], {
-    cwd: repo.path,
-    ...gitOptions
-  })
-  if (!entry.trim()) {
+  const { stdout: entry } = await gitExecFileAsync(
+    ['ls-tree', '--end-of-options', ref, '--', ...workspaceConfigs],
+    {
+      cwd: repo.path,
+      ...gitOptions
+    }
+  )
+  const rows = entry.trim().split('\n')
+  const name = workspaceConfigs.find((file) => rows.some((row) => row.endsWith(`\t${file}`)))
+  const trimmed = rows.find((row) => row.endsWith(`\t${name}`))
+  if (!trimmed) {
     return { hooks: null }
   }
   // A symlink's blob is its target path; the checkout follows it, so read the checkout instead.
-  const rows = entry.trim().split('\n')
-  const name = workspaceConfigs.find((file) => rows.some((row) => row.endsWith(`\t${file}`)))
-  if (!name || !rows.find((row) => row.endsWith(`\t${name}`))?.startsWith('100')) {
+  if (!trimmed.startsWith('100')) {
     return undefined
   }
-  const { stdout } = await gitExecFileAsync(['show', `${ref}:${name}`], {
+  const match = /^100\d{3}\s+blob\s+([0-9a-f]{40,64})\t/.exec(trimmed)
+  if (!match) {
+    return undefined
+  }
+  const { stdout } = await gitExecFileAsync(['cat-file', 'blob', '--', match[1]], {
     cwd: repo.path,
     ...gitOptions
   })

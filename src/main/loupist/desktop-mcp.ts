@@ -5,7 +5,7 @@ import {
   mcpServerWorkspaceKeyOf
 } from '../../shared/mcp-servers/mcp-servers'
 import type { McpServerAddRequest } from '../../shared/rpc-contract/mcp-servers-params'
-import { getTrustedUIRendererWindow } from '../ipc/ui'
+import { mainWindow } from '../window/app-window-registry'
 import { requireMacLocalTools } from '../mcp-servers/mac-local-tools'
 import { addMcpServers } from '../mcp-servers/mcp-host-list-add'
 import { mcpHostListFolder } from '../mcp-servers/mcp-host-list-folder'
@@ -48,7 +48,7 @@ export async function addWorkspaceMcpServer(
     requireThat(!blockedUpstream(server.url), 'This MCP address is blocked in Loupist.')
   }
   check()
-  const window = getTrustedUIRendererWindow()
+  const window = mainWindow()
   requireThat(
     window &&
       !window.isDestroyed() &&
@@ -91,10 +91,7 @@ export async function addWorkspaceMcpServer(
       signal
     })
     requireThat(response === 1, 'MCP server addition cancelled.')
-    requireThat(
-      !window.isDestroyed() && getTrustedUIRendererWindow() === window,
-      'Desktop window changed.'
-    )
+    requireThat(!window.isDestroyed() && mainWindow() === window, 'Desktop window changed.')
     check()
     const [{ id, name, transport }] = await addMcpServers(
       [server],

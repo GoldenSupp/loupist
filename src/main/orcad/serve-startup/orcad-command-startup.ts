@@ -1,6 +1,11 @@
+import product from '../../../shared/app-lifecycle/identity/loupist-product.json'
 import { startOrcad } from '../host-runtime/orcad-entry'
 import process from 'node:process'
-import { resolveOrcadInstallRoot } from '../host-runtime/orcad-app-paths'
+import { ORCAD_MANAGED_ACTIVATION_ROOT_ENV } from '../../../shared/remote-runtime/serve-supervisor/orcad-managed-launch-env'
+import { ORCA_SERVE_APPIMAGE_ENV } from '../../../shared/remote-runtime/serve-supervisor/orcad-server-launch-env'
+import { ORCA_SERVE_SUPERVISED_ENV } from '../../../shared/remote-runtime/serve-supervisor/serve-supervised-terminal-durability'
+import { resolveOrcadInstallRoot, resolveUserDataPath } from '../host-runtime/orcad-app-paths'
+import { configureOrcadRemoteUpdaterForLaunch } from '../updates/orcad-remote-updater-eligibility'
 import { ORCAD_USAGE, parseArgs } from './orcad-command-arguments'
 import {
   installOrcadShutdownSignals,
@@ -21,12 +26,30 @@ export type OrcadLaunch = {
   getShutdownTrigger: () => OrcadShutdownTrigger | null
 }
 
-let beforeStart: ((launch: OrcadLaunch) => Promise<unknown>) | null = null
+const defaultBeforeStart = async (launch: OrcadLaunch): Promise<unknown> => {
+  if (!product.updatesEnabled) {
+    return false
+  }
+  return configureOrcadRemoteUpdaterForLaunch(
+    {
+      platform: process.platform,
+      arch: process.arch,
+      supervisorOwned: launch.supervisorOwned,
+      supervised: process.env[ORCA_SERVE_SUPERVISED_ENV] === '1',
+      managed: Boolean(process.env[ORCAD_MANAGED_ACTIVATION_ROOT_ENV]),
+      appImage: Boolean(process.env[ORCA_SERVE_APPIMAGE_ENV])
+    },
+    {
+      userDataPath: await resolveUserDataPath(),
+      installRoot: launch.installRoot,
+      getShutdownTrigger: launch.getShutdownTrigger
+    }
+  )
+}
 
-/**
- * Runs once before the runtime starts, so RPC never serves without it. Nothing registers one in
- * production: the server entry must not reach the updater's code until it is enabled.
- */
+let beforeStart: ((launch: OrcadLaunch) => Promise<unknown>) | null = defaultBeforeStart
+
+/** Runs once before the runtime starts, so RPC never serves without it. */
 export function setOrcadBeforeStartHook(hook: typeof beforeStart): void {
   beforeStart = hook
 }

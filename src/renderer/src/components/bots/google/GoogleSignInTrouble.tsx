@@ -2,6 +2,7 @@ import React from 'react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { productCopy } from '../../../../../shared/i18n/product-copy'
+import { hostCopyCodeText } from '@/lib/host-copy/host-copy-text'
 import { GOOGLE_SIGN_IN_EXPIRED } from '../../../../../shared/google/google-connect-types'
 
 /** Google's Access blocked page never returns to Orca, so the way out is offered up front. */
@@ -17,21 +18,26 @@ export function GoogleAccessBlockedLine({ onNewApp }: { onNewApp: () => void }):
   )
 }
 
-/** A failed sign-in's error; an expired one (often Access blocked) also offers a new app. */
+/** A failed sign-in's error in the UI language; an expired one (often Access blocked) also offers
+ *  a new app. Expiry is read from the host's code or English, never from the translated text. */
 export function GoogleSignInFailed({
   error,
+  errorCode,
   onNewApp,
   className
 }: {
   error: string
+  errorCode?: string
   onNewApp?: () => void
   className?: string
 }): React.JSX.Element {
-  const expired = productCopy(error) === GOOGLE_SIGN_IN_EXPIRED
+  const t = useTranslate()
+  const expired =
+    errorCode === 'googleSignInExpired' || productCopy(error) === GOOGLE_SIGN_IN_EXPIRED
   return (
     <div className={className}>
       <p role="alert" className="text-sm text-destructive">
-        {expired ? GOOGLE_SIGN_IN_EXPIRED : error}
+        {hostCopyCodeText(errorCode, t) ?? productCopy(error)}
       </p>
       {onNewApp && expired ? <GoogleAccessBlockedLine onNewApp={onNewApp} /> : null}
     </div>

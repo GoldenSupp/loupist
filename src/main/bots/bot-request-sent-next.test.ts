@@ -1,5 +1,10 @@
 import { expect, it } from 'vitest'
-import { botRequestSentNext, type BotRequestRecord } from './bot-request-view'
+import {
+  botRequestSentNext,
+  botRequestUnansweredText,
+  botRequestView,
+  type BotRequestRecord
+} from './bot-request-view'
 import {
   BOT_REQUEST_UNREAD_NOTE,
   botRequestNotStartedText,
@@ -24,6 +29,16 @@ it('marks question and handoff receipts as unread', () => {
     const next = botRequestSentNext(record({ purpose }))
     expect(next).toContain(BOT_REQUEST_UNREAD_NOTE)
   }
+})
+
+it('has a cross-machine sender with no card pass on the answer and say the recipient has an ended handoff', () => {
+  const sent = record({ fromPairedComputer: 'Laptop', cardless: true, askers: [{ kind: 'owner' }] })
+  expect(botRequestView(sent, 'm1', 'Asker').answerAppears).toContain(
+    'which passes it on to your owner'
+  )
+  expect(botRequestUnansweredText(sent, 'ended')).toBe(
+    "Helper read your handoff and ended its turn without a reply; the job is still Helper's, so don't redo it or call it dropped. Tell your owner in one line that Helper has it."
+  )
 })
 
 it('status and room receipts promise nothing more', () => {

@@ -123,7 +123,7 @@ describe('orca bot connectors', () => {
       stderr: ''
     })
     expect(await gitHubLine(false)).toBe(
-      "GitHub: `gh`, as your owner. Orca couldn't read gh's sign-in on this computer; `gh auth status` shows it."
+      "GitHub: `gh`, as your owner. Loupist couldn't read gh's sign-in on this computer; `gh auth status` shows it."
     )
   })
 })

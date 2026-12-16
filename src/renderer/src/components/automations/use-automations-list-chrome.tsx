@@ -1,4 +1,4 @@
-import { useAppStore } from '@/store'
+import { appStoreActions } from '@/store/actions'
 import { RailPageNav } from '@/components/rail-page/RailPageToolbar'
 import { useTranslate } from '@/i18n/use-translate'
 import { AutomationsScopeBar } from './AutomationsScopeBar'
@@ -11,7 +11,7 @@ export const AUTOMATIONS_FLUSH_TABS_CLASS = 'border-b border-border/70'
 
 export function useAutomationsListChrome(controller: AutomationsPageController) {
   const t = useTranslate()
-  const setAutomationsWorkspaceOnly = useAppStore((s) => s.setAutomationsWorkspaceOnly)
+  const setAutomationsWorkspaceOnly = appStoreActions.setAutomationsWorkspaceOnly
   const { local, list, navigation } = controller
   const { hostCatalog } = list
   const { isLoading } = local

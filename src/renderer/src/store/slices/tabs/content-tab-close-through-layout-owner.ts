@@ -18,6 +18,8 @@ export function closesThroughLayoutOwner(contentType: Tab['contentType']): boole
     isEditorTabContentType(contentType) ||
     contentType === 'browser' ||
     contentType === 'agent-session' ||
+    contentType === 'room' ||
+    contentType === 'investment' ||
     contentType === 'simulator'
   )
 }
@@ -71,9 +73,12 @@ export type ContentTabClose = {
 /** Return false for kinds/layouts main does not own, allowing caller-local close. */
 export function closeContentTabThroughLayoutOwner(
   get: () => AppState,
-  tab: Pick<Tab, 'id' | 'entityId' | 'worktreeId' | 'groupId' | 'contentType'>,
+  tab: Pick<Tab, 'id' | 'entityId' | 'worktreeId' | 'groupId' | 'contentType' | 'executionHostId'>,
   close: ContentTabClose
 ): boolean {
+  if (tab.contentType === 'investment' && tab.executionHostId?.startsWith('runtime:')) {
+    return false
+  }
   // Today's close of a twin's tab closes its tab-bar entry as today too.
   if (!closesThroughLayoutOwner(tab.contentType) || closingAsToday.has(tab.id)) {
     return false

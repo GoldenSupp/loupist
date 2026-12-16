@@ -1,7 +1,8 @@
+import { appStoreActions } from '@/store/actions'
 import { FolderOpen } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store'
-import { selectFrontTab } from '@/store/slices/tabs/active-tab-selection'
+import { useAppStoreFields } from '@/store/use-app-store-keys'
+import { frontTabKeys, selectFrontTab } from '@/store/slices/tabs/active-tab-selection'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useInvestmentContext } from '@/components/investment/investment-context'
@@ -18,11 +19,11 @@ import { useWorldInspectorSnapshot } from '@/components/investment/world-canvas/
 
 export function SourceDetailsPanel(): React.JSX.Element {
   const t = useTranslate()
-  const frontTab = useAppStore(selectFrontTab)
+  const frontTab = useAppStoreFields(frontTabKeys, selectFrontTab)
   const scope = useInvestmentContext()
   const parsed =
     frontTab?.contentType === 'investment' ? parseInvestmentEntityId(frontTab.entityId) : null
-  const showRightSidebarFiles = useAppStore((s) => s.showRightSidebarFiles)
+  const showRightSidebarFiles = appStoreActions.showRightSidebarFiles
   const worldSnapshot = useWorldInspectorSnapshot(scope ? workspaceKey(scope) : null)
 
   const objectTitle =

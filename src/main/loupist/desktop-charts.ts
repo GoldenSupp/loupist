@@ -10,13 +10,13 @@ import { resolveWatchOwner } from './watchlist-owner'
 import { requireThat, key } from './contract'
 import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { chartScope, watchlistScope } from './investment-storage'
-import { getTrustedUIRendererWindow, getTrustedUIRendererWebContents } from '../ipc/ui'
+import { mainWindow, mainWindowWebContents } from '../window/app-window-registry'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
 import { readStoreInstallationId } from '../runtime/hosts/platform-probe/host-descriptor'
 import type { mainProcessState } from '../startup/main-process-state'
 
 export function publishChart(notice: ChartNotice) {
-  const sender = getTrustedUIRendererWebContents()
+  const sender = mainWindowWebContents()
   if (sender && !sender.isDestroyed()) {
     try {
       sender.send('assets:chartChanged', notice)
@@ -62,7 +62,7 @@ export function bindDesktopCharts(
         ? key('chart', project, binding.workspace)
         : undefined
     if (request.command.action === 'list' && request.command.recoverLegacy) {
-      const window = getTrustedUIRendererWindow()
+      const window = mainWindow()
       requireThat(legacy && window && window.isFocused(), 'denied')
       const result = await dialog.showMessageBox(window, {
         type: 'warning',

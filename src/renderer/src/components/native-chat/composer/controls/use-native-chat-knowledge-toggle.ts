@@ -1,5 +1,6 @@
+import { isMainWindow } from '@/lib/workspace/ownership/window-ownership-identity'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useAppStore } from '@/store'
+import { useAppStoreFields } from '@/store/use-app-store-keys'
 import { useWorkspaceAgent } from '@/components/bots/bot-workspace'
 import { findIndexedFolderWorkspaceOwner } from '@/lib/workspace/ownership/worktree-runtime-owner-index'
 import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
@@ -22,7 +23,7 @@ export function useNativeChatKnowledgeToggle(
   const worktreeId = isLocal ? (structuredTransport.worktreeId ?? null) : null
   const sessionId = isLocal ? (structuredTransport.sessionId ?? null) : null
   const botAgent = useWorkspaceAgent(worktreeId, LOCAL_EXECUTION_HOST_ID)
-  const folderBotOwned = useAppStore((state) => {
+  const folderBotOwned = useAppStoreFields(['folderWorkspaces'], (state) => {
     const scope = worktreeId ? parseWorkspaceKey(worktreeId) : null
     if (scope?.type !== 'folder') {
       return false
@@ -37,6 +38,7 @@ export function useNativeChatKnowledgeToggle(
 
   const eligible =
     !disabled &&
+    isMainWindow() &&
     isLocal &&
     Boolean(worktreeId) &&
     Boolean(sessionId) &&

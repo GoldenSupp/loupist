@@ -2,6 +2,7 @@ import product from '../../../../shared/app-lifecycle/identity/loupist-product.j
 import React from 'react'
 import { Loader2, LogIn, LogOut, Settings } from 'lucide-react'
 import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { useOptionalShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
@@ -43,13 +44,19 @@ export function AppRailAccountMenuContent({
   viewAtOpenRef
 }: AppRailAccountMenuContentProps): React.JSX.Element {
   const t = useTranslate()
-  const canSignIn = useAppStore(
-    (s) => product.hostedServicesEnabled && s.orcaProfileAuthStatus?.configured === true
+  const canSignIn = useAppStoreKey(
+    'orcaProfileAuthStatus',
+    (orcaProfileAuthStatus) =>
+      product.hostedServicesEnabled && orcaProfileAuthStatus?.configured === true
   )
-  const reconnect = useAppStore(
-    (s) => product.hostedServicesEnabled && s.orcaProfileAuthStatus?.state === 'reconnect-required'
+  const reconnect = useAppStoreKey(
+    'orcaProfileAuthStatus',
+    (orcaProfileAuthStatus) =>
+      product.hostedServicesEnabled && orcaProfileAuthStatus?.state === 'reconnect-required'
   )
-  const signingIn = useAppStore((s) => Boolean(s.orcaProfileSignInProgress))
+  const signingIn = useAppStoreKey('orcaProfileSignInProgress', (orcaProfileSignInProgress) =>
+    Boolean(orcaProfileSignInProgress)
+  )
   const settingsShortcut = useOptionalShortcutLabel('app.settings')
 
   return (

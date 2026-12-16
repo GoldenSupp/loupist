@@ -1,3 +1,5 @@
+import { useAppStoreKey, useAppStoreFields } from '@/store/use-app-store-keys'
+import { appStoreActions } from '@/store/actions'
 import { toast } from 'sonner'
 import product from '../../../../shared/app-lifecycle/identity/loupist-product.json'
 import { LoupistAppIcon } from '@/components/icons/LoupistLogo'
@@ -44,10 +46,13 @@ export function LoupistWelcomeFlow({
   onOnboardingChange: (state: OnboardingState) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const settings = useAppStore((s) => s.settings)
-  const updateSettings = useAppStore((s) => s.updateSettings)
-  const detectedAgentIds = useAppStore((s) => s.detectedAgentIds)
-  const isDetectingAgents = useAppStore((s) => s.isDetectingAgents || s.isRefreshingAgents)
+  const settings = useAppStoreKey('settings')
+  const updateSettings = appStoreActions.updateSettings
+  const detectedAgentIds = useAppStoreKey('detectedAgentIds')
+  const isDetectingAgents = useAppStoreFields(
+    ['isDetectingAgents', 'isRefreshingAgents'],
+    (s) => s.isDetectingAgents || s.isRefreshingAgents
+  )
   const [selectedAgent, setSelectedAgent] = useState<TuiAgent | null>(
     settings?.defaultTuiAgent && settings.defaultTuiAgent !== 'blank'
       ? settings.defaultTuiAgent

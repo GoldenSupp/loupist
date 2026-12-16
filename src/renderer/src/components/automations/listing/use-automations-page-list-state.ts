@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useCallback, useMemo } from 'react'
 import { useAppStore } from '@/store/index'
 import {
@@ -83,7 +84,7 @@ export function useAutomationsPageListState({
   })
   const unscopedRows = useMemo(() => unscopedAutomationListRows(automations), [automations])
   const scope = useInvestmentContext(true)
-  const workspaceOnly = useAppStore((s) => s.automationsWorkspaceOnly)
+  const workspaceOnly = useAppStoreKey('automationsWorkspaceOnly')
   const scoped = workspaceOnly ? scope : null
   const rows = hostCatalog.rows.answered ? hostCatalog.rows.rows : unscopedRows
   const visibleRows = useMemo(() => {

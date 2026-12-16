@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   resolveCompatibilityCliCommand,
-  resolvePackagedWindowsCompatibilityCommand
+  resolvePackagedWindowsCompatibilityCommand,
+  withInvokedCliCommandInNextStep
 } from './runtime-compatibility'
 
 afterEach(() => {
@@ -44,4 +45,11 @@ describe('resolveCompatibilityCliCommand', () => {
     vi.stubEnv('ORCA_CLI_COMMAND', '/home/alice/orca/out/orca-dev')
     expect(resolveCompatibilityCliCommand()).toBe('loupist-dev')
   })
+})
+
+it('rewrites the executable while preserving command-like text in quoted selectors', () => {
+  vi.stubEnv('ORCA_DEV_CLI_INVOCATION', '1')
+  expect(withInvokedCliCommandInNextStep("Run `orca status --environment 'run orca dev'`")).toBe(
+    "Run `loupist-dev status --environment 'run orca dev'`"
+  )
 })

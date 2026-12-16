@@ -1,3 +1,5 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { appStoreActions } from '@/store/actions'
 import {
   BookOpen,
   ChevronRight,
@@ -9,7 +11,6 @@ import {
   Wallet
 } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store'
 import { cn } from '@/lib/class-names'
 import { Button } from '../ui/button'
 import { Checkbox } from '../ui/checkbox'
@@ -42,9 +43,9 @@ export function WorkspaceObjectTreeHeader({
   onOpenRef: (ref: WorkspaceObjectRef) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const rightSidebarOpen = useAppStore((s) => s.rightSidebarOpen)
-  const setRightSidebarOpen = useAppStore((s) => s.setRightSidebarOpen)
-  const setRightSidebarTab = useAppStore((s) => s.setRightSidebarTab)
+  const rightSidebarOpen = useAppStoreKey('rightSidebarOpen')
+  const setRightSidebarOpen = appStoreActions.setRightSidebarOpen
+  const setRightSidebarTab = appStoreActions.setRightSidebarTab
 
   return (
     <div className="mb-1 flex items-center justify-between gap-1 px-1">

@@ -24,7 +24,8 @@ export function isKeychainNotFoundError(error: unknown): boolean {
 
 export function execSecurityCommand(
   args: string[],
-  connect?: (child: ReturnType<typeof execFile>) => void
+  connect?: (child: ReturnType<typeof execFile>) => void,
+  keychainCommandTimeoutMs = KEYCHAIN_COMMAND_TIMEOUT_MS
 ): Promise<SecurityCommandResult> {
   if (isolatedDesktop) {
     return Promise.reject(
@@ -41,12 +42,12 @@ export function execSecurityCommand(
       settled = true
       child?.kill()
       reject(
-        Object.assign(new Error(`security timed out after ${KEYCHAIN_COMMAND_TIMEOUT_MS}ms`), {
+        Object.assign(new Error(`security timed out after ${keychainCommandTimeoutMs}ms`), {
           code: 'ETIMEDOUT',
           stderr: ''
         })
       )
-    }, KEYCHAIN_COMMAND_TIMEOUT_MS)
+    }, keychainCommandTimeoutMs)
 
     const settle = (callback: () => void): void => {
       if (settled) {
@@ -62,7 +63,7 @@ export function execSecurityCommand(
       child = execFile(
         'security',
         args,
-        { timeout: KEYCHAIN_COMMAND_TIMEOUT_MS },
+        { timeout: keychainCommandTimeoutMs },
         (error, stdout, stderr) => {
           if (error) {
             settle(() =>

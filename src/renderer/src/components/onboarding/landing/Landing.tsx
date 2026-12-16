@@ -1,3 +1,5 @@
+import { appStoreActions } from '@/store/actions'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { AlertTriangle, ExternalLink, FileSpreadsheet, FolderPlus, Sparkles, X } from 'lucide-react'
 import { useAppStore } from '../../../store/index'
@@ -104,10 +106,10 @@ function PreflightBanner({
 
 export default function Landing(): React.JSX.Element {
   const t = useTranslate()
-  const repos = useAppStore((s) => s.repos)
-  const folderWorkspaces = useAppStore(selectFolderWorkspaces)
-  const openModal = useAppStore((s) => s.openModal)
-  const setActiveWorktree = useAppStore((s) => s.setActiveWorktree)
+  const repos = useAppStoreKey('repos')
+  const folderWorkspaces = useAppStoreKey('folderWorkspaces')
+  const openModal = appStoreActions.openModal
+  const setActiveWorktree = appStoreActions.setActiveWorktree
 
   const moveUpLabel = t('auto.components.Landing.moveUpWorkspace', 'Move up workspace')
   const moveDownLabel = t('auto.components.Landing.moveDownWorkspace', 'Move down workspace')

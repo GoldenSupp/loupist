@@ -81,6 +81,10 @@ Fill in every section of [`.github/pull_request_template.md`](pull_request_templ
 
 Version bumps, tags, and releases are maintainer-managed. Do not include release version changes unless a maintainer asks.
 
+### Community PRs
+
+We genuinely appreciate every contribution and will always credit you (with co-authorship where appropriate and a link back to your PR)—even when we don't merge your PR directly. To keep AI-assisted shipping fast, maintainers often take your idea or fix and adapt or re-implement it in a fresh PR rather than going back and forth on the original PR first.
+
 ## Getting Help
 
 Bring fork questions and bug reports to the fork maintainer. Keep private details out of upstream channels.

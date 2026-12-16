@@ -216,7 +216,7 @@ describe('workspace object placement and focusless agent reveal', () => {
     // Pinning the revealed neighbor prevents overwriting it with a second different reveal.
     if (revealResult.status === 'opened') {
       const rightGroupId = revealResult.groupId
-      useAppStore.getState().pinTab(revealResult.tabId)
+      useAppStore.getState().pinTab(revealResult.tabId, { layoutOwnerHandled: true })
       const secondReveal = openWorkspaceObject(
         TEST_SCOPE,
         { kind: 'knowledge', objectId: 'briefing-note', label: 'Briefing' },

@@ -1,4 +1,8 @@
-import { relayedWslHostOf } from '../../../../../shared/remote-runtime/relay/relayed-wsl-hosts'
+import {
+  formatRelayedWslHostLabel,
+  relayedWslHostOf
+} from '../../../../../shared/remote-runtime/relay/relayed-wsl-hosts'
+import { parseRelayedWslHostEnvironmentId } from '../../../../../shared/remote-runtime/relay/relayed-wsl-host-id'
 import {
   isUnresolvedOwnerHostId,
   parseExecutionHostId,
@@ -19,7 +23,15 @@ import type { SharedBotHostView } from '../../../../../shared/bots/shared-bot-ho
 
 /** Prefer the user rename, then published machine/SSH label, then raw host ID. */
 export function selectExecutionHostDisplayLabel(
-  state: AppState,
+  state: Pick<
+    AppState,
+    | 'settings'
+    | 'runtimeEnvironments'
+    | 'runtimeStatusByEnvironmentId'
+    | 'sshTargetLabels'
+    | 'removedSshTargetLabels'
+    | 'sshStateByEnvironment'
+  >,
   hostId: ExecutionHostId,
   // SSH labels are published per runtime environment when the target is reached through one.
   options: {
@@ -49,10 +61,21 @@ export function selectExecutionHostDisplayLabel(
           state.runtimeEnvironments,
           relayed.pairedEnvironmentId
         )?.name.trim() || relayed.pairedName
-      return (options.t ?? translate)('hosts.relayedWsl.label', '{{distro}} on {{machine}}', {
-        distro: relayed.distro,
-        machine
-      })
+      return formatRelayedWslHostLabel(relayed.distro, machine, options.t ?? translate)
+    }
+    const relayedTarget = parseRelayedWslHostEnvironmentId(parsed.environmentId)
+    if (relayedTarget) {
+      const machine = runtimeEnvironmentById(
+        state.runtimeEnvironments,
+        relayedTarget.pairedEnvironmentId
+      )?.name.trim()
+      const distro = relayedTarget.hostEnvironmentId.replace(/^wsl:/, '')
+      if (distro && machine) {
+        return (options.t ?? translate)('hosts.relayedWsl.label', '{{distro}} on {{machine}}', {
+          distro,
+          machine
+        })
+      }
     }
     const shared =
       options.sharedHost === undefined

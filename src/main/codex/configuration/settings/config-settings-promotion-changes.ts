@@ -46,6 +46,21 @@ export function collectPromotionChanges(context: PromotionCollectionContext): vo
   }
 }
 
+// Keep local edits in the Loupist mirror without publishing them to the user's Codex config.
+export function preserveProfileEdits(
+  {
+    updates,
+    conflicts,
+    runtimeValuesToPreserve
+  }: Pick<PromotionCollectionContext, 'updates' | 'conflicts' | 'runtimeValuesToPreserve'>,
+  baseline: CodexSettingsBaseline | null
+) {
+  for (const [key, runtime] of updates) {
+    conflicts.set(key, { runtime, system: baseline?.settings.get(key) ?? null })
+    runtimeValuesToPreserve.set(key, runtime)
+  }
+}
+
 function getComparableRaw(value: TopLevelSettingValue | undefined): string | null | undefined {
   if (!value) {
     return null

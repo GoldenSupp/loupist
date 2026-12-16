@@ -1,4 +1,4 @@
-import { parseWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
+import { normalizeWorkspaceSessionKeyToWorkspaceId } from '../../../../../shared/workspace/identity/workspace-scope'
 import type { Tab, TabGroup } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
 
 /** The active group's active tab in a worktree. */
@@ -36,10 +36,19 @@ export function selectActiveTabBucket({
   if (!activeWorkspaceKey) {
     return activeWorktreeId
   }
-  const scope = parseWorkspaceKey(activeWorkspaceKey)
-  const bucket = scope?.type === 'worktree' ? scope.worktreeId : activeWorkspaceKey
+  const bucket = normalizeWorkspaceSessionKeyToWorkspaceId(activeWorkspaceKey)
   return activeWorktreeId && activeWorktreeId !== bucket ? null : bucket
 }
+
+export const frontTabKeys = [
+  'activeWorkspaceKey',
+  'activeWorktreeId',
+  'activeWorkspaceExecutionHostId',
+  'activeView',
+  'activeGroupIdByWorktree',
+  'groupsByWorktree',
+  'unifiedTabsByWorktree'
+] as const
 
 /** The tab in front of the window while the workspace's tabs are the view. */
 export function selectFrontTab(

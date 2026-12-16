@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useEffect, useState, type ReactNode } from 'react'
 import Editor from '@monaco-editor/react'
 import type { editor } from 'monaco-editor'
@@ -10,7 +11,6 @@ import { useEditorTypography } from '@/lib/editor/appearance/use-editor-typograp
 import { useMonacoTheme } from '@/lib/editor/appearance/use-monaco-theme'
 import { MAX_TOKENIZATION_LINE_LENGTH } from '@/lib/monaco-languages/monarch-embed-entry-budget'
 import { useLatestHandler } from '@/lib/use-latest-handler'
-import { useAppStore } from '@/store'
 import type { ScriptDiagnostic } from '../../../../shared/chart-script/contracts'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import { installMonacoEditorFindShortcut } from '../editor/commands/editor-shortcuts'
@@ -55,7 +55,10 @@ export function ChartScriptSource({
   const t = useTranslate()
   const theme = useMonacoTheme()
   const typography = useEditorTypography()
-  const selectionClipboard = useAppStore((s) => s.settings?.primarySelectionMiddleClickPaste)
+  const selectionClipboard = useAppStoreKey(
+    'settings',
+    (settings) => settings?.primarySelectionMiddleClickPaste
+  )
   const [modelPath] = useState(() => `inmemory://loupist-study/${createNonSecureContextUuid()}`)
   const change = useLatestHandler((value?: string) => onChange(value ?? ''))
   const [mounted, setMounted] = useState<editor.IStandaloneCodeEditor>()

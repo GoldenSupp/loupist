@@ -4,7 +4,7 @@ import { translateSearchKeyword } from '../../search/settings-search-keywords'
 
 export const getOrcaAccountSettingsSearchEntries = createLocalizedCatalog(() => [
   {
-    title: translate('auto.components.settings.orcaAccount.account', 'Orca account'),
+    title: translate('auto.components.settings.orcaAccount.account', 'Loupist account'),
     description: translate('loupist.account.searchDescription', 'Sign in or out of your account.'),
     keywords: [
       ...translateSearchKeyword('auto.components.settings.orcaAccount.keywordAccount', 'account'),

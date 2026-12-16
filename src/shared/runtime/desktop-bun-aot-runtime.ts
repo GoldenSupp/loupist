@@ -1,3 +1,4 @@
+import product from '../app-lifecycle/identity/loupist-product.json'
 import { isAbsolute } from 'node:path'
 import { getAppEnvironment, hasAppEnvironment } from '../app-lifecycle/app-environment'
 
@@ -30,7 +31,7 @@ export function getInstalledBunAotRuntimePath(): string | null {
 export function resolveDesktopBunAotRuntimePath(
   env: NodeJS.ProcessEnv = process.env
 ): string | null {
-  if (env[ORCA_DISABLE_BUN_AOT_RUNTIME_ENV] === '1') {
+  if (!product.hostedServicesEnabled || env[ORCA_DISABLE_BUN_AOT_RUNTIME_ENV] === '1') {
     return null
   }
   const installed = getInstalledBunAotRuntimePath()

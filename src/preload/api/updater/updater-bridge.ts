@@ -1,6 +1,10 @@
 import { ipcRenderer } from 'electron'
 import product from '../../../shared/app-lifecycle/identity/loupist-product.json'
-import type { UpdateStatus } from '../../../shared/updater/update-status-types'
+import { subscribeToIpc } from '../subscribe-to-ipc'
+import type {
+  QuitAndInstallAdmission,
+  UpdateStatus
+} from '../../../shared/updater/update-status-types'
 import { prepareAndInvokeUpdaterInstall } from '../../renderer/restart/renderer-restart-wiring'
 import { awaitBeforeUnloadCheckpoint, updaterQuitAbortRelay } from '../../renderer/renderer-runtime'
 import type { PreloadApi } from '../../api-types'
@@ -17,7 +21,7 @@ export const updaterApi = {
     ipcRenderer.invoke('updater:getLinuxPackageInstallInstructions'),
   showLinuxPackage: () => ipcRenderer.invoke('updater:showLinuxPackage'),
   listBuilds: (channel, options) => ipcRenderer.invoke('updater:listBuilds', channel, options),
-  quitAndInstall: (): Promise<void> =>
+  quitAndInstall: (): Promise<QuitAndInstallAdmission> =>
     product.updatesEnabled
       ? prepareAndInvokeUpdaterInstall(
           window,
@@ -25,16 +29,18 @@ export const updaterApi = {
           () => ipcRenderer.invoke('updater:quitAndInstall'),
           awaitBeforeUnloadCheckpoint
         )
-      : Promise.resolve(),
+      : Promise.resolve({ accepted: false, reason: 'unsupported-install' }),
+  getInstallReadiness: (expectedVersion) =>
+    product.updatesEnabled
+      ? ipcRenderer.invoke('updater:getInstallReadiness', expectedVersion)
+      : Promise.resolve({ ok: false, reason: 'unsupported-install' }),
 
   onStatus: (callback) => {
     const listener = (_event: Electron.IpcRendererEvent, status: UpdateStatus) => callback(status)
-    ipcRenderer.on('updater:status', listener)
-    return () => ipcRenderer.removeListener('updater:status', listener)
+    return subscribeToIpc('updater:status', listener)
   },
   onClearDismissal: (callback) => {
     const listener = (_event: Electron.IpcRendererEvent) => callback()
-    ipcRenderer.on('updater:clearDismissal', listener)
-    return () => ipcRenderer.removeListener('updater:clearDismissal', listener)
+    return subscribeToIpc('updater:clearDismissal', listener)
   }
 } satisfies PreloadApi['updater']

@@ -32,6 +32,14 @@ export function drawnTabHolds(worktreeId: string, command: WindowLayoutCommand):
   switch (command.type) {
     case 'closeTabs':
       return [{ workspace: worktreeId, ids: command.tabIds }]
+    case 'openInvestmentTab':
+      return [
+        {
+          workspace: worktreeId,
+          ids: [command.tabId],
+          ...(command.split ? { groupLayout: true as const } : {})
+        }
+      ]
     case 'setTabProps':
     case 'createTerminalTab':
       return [{ workspace: worktreeId, ids: [command.tabId] }]
@@ -57,6 +65,7 @@ export function drawnTabHolds(worktreeId: string, command: WindowLayoutCommand):
     case 'openRoomTab':
     case 'openEditorTab':
     case 'promotePreviewTab':
+    case 'clearEditorFileUntitled':
     case 'moveTabToWorkspace':
     case 'renameEditorFiles':
     case 'splitPane':

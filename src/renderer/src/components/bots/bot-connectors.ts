@@ -8,14 +8,21 @@ import {
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
 import type { ComponentType } from 'react'
-import { Webhook } from 'lucide-react'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import type { BotWhoCanAskService } from './BotWhoCanAskList'
+import { useSyncExternalStore } from 'react'
+import {
+  readLocalRuntimeCapabilitiesOrUnknown,
+  subscribeLocalRuntimeCapabilityObservation
+} from '@/runtime/hosts/capabilities/local-runtime-capabilities'
+import { IMESSAGE_HOST_CAPABILITY } from '../../../../shared/connector-imessage-contract'
+import { MessageCircle, Webhook } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import { useBotDiscord } from '@/lib/bot-discord-state'
 import { useBotGitHub } from '@/lib/bot-github-state'
 import { useBotLark } from '@/lib/bot-lark-state'
 import { useBotLinear } from '@/lib/bot-linear-state'
+import { imessageState } from '@/lib/bot-imessage-state'
 import { useBotTelegram } from '@/lib/bot-telegram-state'
 import {
   botDiscordServers,
@@ -25,6 +32,7 @@ import {
   botTelegramBots,
   type Bot
 } from '../../../../shared/bot-types'
+import { localConnectorStartupError } from './bot-connector-status'
 import { DiscordIcon } from '../icons/DiscordIcon'
 import { GitHubIcon } from '../icons/GitHubIcon'
 import { GoogleIcon } from '../icons/GoogleIcon'
@@ -35,7 +43,16 @@ import { TelegramIcon } from '../icons/TelegramIcon'
 import { useWebhooksConnector } from './webhooks/use-webhooks-connector'
 
 export type BotConnector = {
-  id: 'slack' | 'discord' | 'telegram' | 'lark' | 'google' | 'linear' | 'github' | 'webhooks'
+  id:
+    | 'imessage'
+    | 'slack'
+    | 'discord'
+    | 'telegram'
+    | 'lark'
+    | 'google'
+    | 'linear'
+    | 'github'
+    | 'webhooks'
   label: string
   Icon: ComponentType<{ className?: string }>
   /** Host readiness can further narrow the connectors supported by this build. */
@@ -132,8 +149,8 @@ export function useBotConnectorAvailability(hostId: ExecutionHostId): {
     linear: cloudHasIt(linear.status),
     github: cloudHasIt(github.status),
     discord: discord.status === 'ready' && discord.discord.allowed,
-    telegram: telegram.status === 'ready',
-    lark: lark.status === 'ready'
+    telegram: localConnectorAvailable(telegram),
+    lark: localConnectorAvailable(lark)
   }
   const available = (connector: BotConnector): boolean =>
     !botEventRelayUnavailable(connector.id, relayConfigured) &&
@@ -150,8 +167,13 @@ export function useBotConnectorAvailability(hostId: ExecutionHostId): {
 }
 
 /** The same test the bot's Connectors settings use, for connectors a bot's own record shows. */
-export function connectorAdded(bot: Bot, id: BotConnector['id']): boolean {
+export function connectorAdded(
+  bot: Bot,
+  id: BotConnector['id'],
+  linkedId = imessageState.read(bot.hostId)?.botId ?? null
+): boolean {
   return (
+    (id === 'imessage' && linkedId === bot.id) ||
     (id === 'slack' && botSlackApps(bot).length > 0) ||
     (id === 'discord' && botDiscordServers(bot).length > 0) ||
     (id === 'telegram' && botTelegramBots(bot).length > 0) ||
@@ -186,6 +208,7 @@ export function botsLinkSummary(
       return translate('settings.bots.googleNotConnected', 'Not connected yet')
     case 'slack':
       return translate('settings.bots.noSlackWorkspaces', 'No Slack workspaces yet')
+    case 'imessage':
     case 'webhooks':
       // Webhooks have no account link. Their status comes from the bot's host.
       return null
@@ -203,16 +226,33 @@ export function useBotConnectorState(bot: Bot): {
   added: (connector: BotConnector) => boolean
 } {
   const { available: accountAvailable, relayConfigured } = useBotConnectorAvailability(bot.hostId)
+  const t = useTranslate()
+  const supported = useIMessageSupported(bot.hostId)
+  const linkedId = imessageState.useView(bot.hostId, supported)?.botId ?? null
+  const catalog: readonly BotConnector[] = supported
+    ? [
+        ...BOT_CONNECTORS,
+        {
+          id: 'imessage',
+          label: t('bots.imessage.name', 'iMessage'),
+          Icon: MessageCircle,
+          available: true,
+          add: 'link'
+        }
+      ]
+    : BOT_CONNECTORS
   const webhooks = useWebhooksConnector(bot)
   const setUpHere = useBotHostHas(bot.hostId, BOTS_CONNECTORS_RUNTIME_CAPABILITY)
   const added = (connector: BotConnector): boolean =>
-    connector.id === 'webhooks' ? webhooks === 'added' : connectorAdded(bot, connector.id)
+    connector.id === 'webhooks'
+      ? webhooks === 'added'
+      : connectorAdded(bot, connector.id, supported ? linkedId : null)
   const available = (connector: BotConnector): boolean =>
     connector.id === 'webhooks'
       ? relayConfigured && webhooks !== null
       : accountAvailable(connector) && (setUpHere || connector.id === 'google')
   return {
-    catalog: BOT_CONNECTORS.filter((connector) => added(connector) || available(connector)),
+    catalog: catalog.filter((connector) => added(connector) || available(connector)),
     relayConfigured,
     available,
     added
@@ -221,6 +261,10 @@ export function useBotConnectorState(bot: Bot): {
 
 function cloudHasIt(status: 'loading' | 'off' | 'ready' | 'failed'): boolean {
   return status === 'ready' || status === 'failed'
+}
+
+export function localConnectorAvailable(view: { status: string; error?: string }): boolean {
+  return view.status === 'ready' || localConnectorStartupError(view) !== undefined
 }
 
 /** The action that adds access to a connected account connector, on its chat card and its row: GitHub's
@@ -233,4 +277,15 @@ export function connectorAddAccessLabel(id: 'slack' | 'linear' | 'github' | 'dis
     return translate('bots.connectors.addAnotherServer', 'Add another server')
   }
   return translate('bots.connectors.addAnotherWorkspace', 'Add another workspace')
+}
+
+export function useIMessageSupported(hostId: ExecutionHostId) {
+  const local = useSyncExternalStore(
+    subscribeLocalRuntimeCapabilityObservation,
+    readLocalRuntimeCapabilitiesOrUnknown
+  )
+  const server = useBotHostHas(hostId, IMESSAGE_HOST_CAPABILITY)
+  const supported =
+    hostId === LOCAL_EXECUTION_HOST_ID ? local?.includes(IMESSAGE_HOST_CAPABILITY) : server
+  return Boolean(supported)
 }

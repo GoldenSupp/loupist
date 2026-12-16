@@ -113,13 +113,8 @@ function refresh(session: Session): void {
 /** A teammate's page asking for 0.0.0.0/[::] means the host's dev server (as the host's own
  *  browser reads it), not this machine: it goes to loopback, which the proxy sends to the host. */
 export function redirectUnspecifiedToLoopback(url: string): Electron.CallbackResponse | null {
-  let parsed: URL
-  try {
-    parsed = new URL(url)
-  } catch {
-    return null
-  }
-  if (parsed.hostname !== '0.0.0.0' && parsed.hostname !== '[::]') {
+  const parsed = URL.parse(url)
+  if (!parsed || (parsed.hostname !== '0.0.0.0' && parsed.hostname !== '[::]')) {
     return null
   }
   // A WebSocket handshake can't be redirected.
@@ -244,8 +239,18 @@ export function removeBrowserSessionRequestGate(session: Session): void {
 
 /** Listens until released. */
 export function holdBrowserSessionRequestGate(session: Session): () => void {
-  gateHoldsBySession.set(session, (gateHoldsBySession.get(session) ?? 0) + 1)
-  refresh(session)
+  const previous = gateHoldsBySession.get(session) ?? 0
+  gateHoldsBySession.set(session, previous + 1)
+  try {
+    refresh(session)
+  } catch (error) {
+    if (previous > 0) {
+      gateHoldsBySession.set(session, previous)
+    } else {
+      gateHoldsBySession.delete(session)
+    }
+    throw error
+  }
   let released = false
   return () => {
     if (released) {

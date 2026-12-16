@@ -17,7 +17,7 @@ export function useSidebarViewport(
 ) {
   const viewport = useWindowWidth()
   const available = viewport === null ? null : viewport - (capture ? 0 : leftWidth)
-  const wasOpen = useRef(rightOpen)
+  const wasOpen = useRef(false)
   useLayoutEffect(() => {
     const opening = rightOpen && !wasOpen.current
     wasOpen.current = rightOpen
@@ -41,7 +41,7 @@ export function useSidebarViewport(
   }, [activityBarWidth, available, capture, leftWidth, rightOpen])
   return {
     maxWidth: computeMaxRightSidebarPanelWidth(available, activityBarWidth),
-    renderedRightSidebarWidth: clampRightSidebarPanelWidth(rightWidth, available, activityBarWidth)
+    renderedWidth: clampRightSidebarPanelWidth(rightWidth, available, activityBarWidth)
   }
 }
 

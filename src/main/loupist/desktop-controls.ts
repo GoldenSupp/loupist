@@ -6,7 +6,7 @@ import { dialog } from 'electron'
 import type { KnowledgeRequest, PortfolioRequest } from '../../shared/rpc-contract/loupist-params'
 import type { Notice } from '../../shared/loupist/bridge'
 import { z } from 'zod'
-import { getTrustedUIRendererWindow, getTrustedUIRendererWebContents } from '../ipc/ui'
+import { mainWindow, mainWindowWebContents } from '../window/app-window-registry'
 import { requireThat } from './contract'
 
 export const control = lazyZodSchema(() =>
@@ -19,7 +19,7 @@ export const control = lazyZodSchema(() =>
 )
 
 export function focused() {
-  const window = getTrustedUIRendererWindow()
+  const window = mainWindow()
   requireThat(
     window && !window.isDestroyed() && window.isFocused(),
     'trusted_confirmation_required'
@@ -57,7 +57,7 @@ export const chatKnowledgeControl = lazyZodSchema(() => {
 })
 
 export const notify = (notice: Notice) => {
-  const sender = getTrustedUIRendererWebContents()
+  const sender = mainWindowWebContents()
   if (sender && !sender.isDestroyed()) {
     try {
       sender.send('loupist:changed', notice)

@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { BookOpen, LineChart, ListChecks, Wallet } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
@@ -16,7 +17,7 @@ export function TabBarWorkspaceObjectMenuItems({
   groupId: string
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const activeBucket = useAppStore((s) => s.activeWorktreeId)
+  const activeBucket = useAppStoreKey('activeWorktreeId')
   if (!activeBucket) {
     return null
   }

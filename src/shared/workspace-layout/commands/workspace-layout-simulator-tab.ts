@@ -1,19 +1,25 @@
-// Main records window-owned emulator tabs under the window’s IDs; the emulator itself remains in the window.
+// Main records the window's IDs. The emulator and investment views stay on the desktop.
 
 import { applied, refuse, type Applied } from './workspace-layout-command-steps'
 import type { CommandOf, LayoutContext } from '../workspace-layout-command-types'
 import { drawnTabOpen, withSendersGroup } from './workspace-layout-content-commands'
-import type { WorkspaceLayoutModel } from '../workspace-layout-model'
+import type { LayoutContentTab, WorkspaceLayoutModel } from '../workspace-layout-model'
 import { placeContentTab } from './workspace-layout-tab-commands'
 
-export function openSimulatorTab(
+export function openDesktopTab(
   model: WorkspaceLayoutModel,
-  command: CommandOf<'openSimulatorTab'>,
+  command: CommandOf<'openSimulatorTab' | 'openInvestmentTab'>,
   context: LayoutContext
 ): Applied {
   const key = command.workspace
-  // Only a layout-owner window sends this command, so a taken id is always refused.
-  const drawn = drawnTabOpen(model, key, command.tabId, (tab) => tab.kind === 'simulator', true)
+  const kind = command.type === 'openInvestmentTab' ? 'investment' : 'simulator'
+  const entityId = command.type === 'openInvestmentTab' ? command.entityId : command.tabId
+  const drawn = drawnTabOpen(
+    model,
+    key,
+    command.tabId,
+    (tab) => tab.kind === kind && tab.entityId === entityId
+  )
   if (drawn) {
     return drawn
   }
@@ -25,10 +31,10 @@ export function openSimulatorTab(
   ) {
     return refuse('group_not_found')
   }
-  const tab = {
+  const tab: LayoutContentTab = {
     id: command.tabId,
-    entityId: command.tabId,
-    kind: 'simulator' as const,
+    entityId,
+    kind,
     createdAt: command.createdAt ?? context.now(),
     customTitle: null,
     color: null

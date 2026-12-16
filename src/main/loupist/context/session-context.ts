@@ -204,9 +204,9 @@ export function withLoupistSessionContext<T extends LoupistSessionWiringSurface>
                 rememberLensInstruction(sessionId, message)
               }
             },
-            turnReplied: (sessionId, turnId) => {
-              clearLensInstruction(sessionId)
-              base.turnContext?.turnReplied?.(sessionId, turnId)
+            turnReplied: (...args) => {
+              clearLensInstruction(args[0])
+              base.turnContext?.turnReplied?.(...args)
             },
             turnEnded: (...args) => {
               clearLensInstruction(args[0])

@@ -1,7 +1,10 @@
 import { currentListingLabel } from './use-project-watch'
-import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import { useAppStore } from '@/store'
+import { recordLayoutApply } from '@/runtime/workspace-layout/commands/layout-apply-send'
+import { noteDesktopCreatedServerTab } from '@/store/workspace-layout/frames/desktop-created-server-tabs'
+import { parseExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import type { TabsSlice } from '@/store/slices/tabs/tabs-slice-contract'
 import {
   findNeighbor,
   resolveLinkOpenSidePlacement
@@ -33,7 +36,7 @@ export type OpenWorkspaceObjectResult =
     }
   | {
       status: 'rejected'
-      reason: 'scope-mismatch' | 'invalid-origin' | 'layout-owner-main'
+      reason: 'scope-mismatch' | 'invalid-origin'
     }
 
 // Window-local set of tabs created purely as focusless agent reveals; avoids cross-kind `isPreview` collisions.
@@ -71,6 +74,32 @@ export function onLensReopen(tabId: string, open: () => void) {
   return () => lensDestinations.removeEventListener(tabId, open)
 }
 
+function createInvestmentTab(
+  worktreeId: string,
+  init: NonNullable<Parameters<TabsSlice['createUnifiedTab']>[2]>
+) {
+  const state = useAppStore.getState()
+  const tab = state.createUnifiedTab(worktreeId, 'investment', init)
+  const host = parseExecutionHostId(tab.executionHostId)
+  // The paired host does not own this desktop's research objects.
+  if (host?.kind === 'runtime') {
+    noteDesktopCreatedServerTab(host.environmentId, worktreeId, tab.id)
+  } else {
+    recordLayoutApply(state, worktreeId, {
+      type: 'openInvestmentTab',
+      tabId: tab.id,
+      entityId: tab.entityId,
+      groupId: tab.groupId,
+      createdAt: tab.createdAt,
+      index: tab.sortOrder,
+      ...(init.split && {
+        split: { besideGroupId: init.split.sourceGroupId, direction: init.split.splitDirection }
+      })
+    })
+  }
+  return tab
+}
+
 export function openWorkspaceObject(
   scope: Context,
   ref: WorkspaceObjectRef,
@@ -79,9 +108,6 @@ export function openWorkspaceObject(
   assertLiveScope?: (state: ReturnType<typeof useAppStore.getState>) => boolean
 ): OpenWorkspaceObjectResult {
   const state = useAppStore.getState()
-  if (ORCA_LAYOUT_OWNER_IS_MAIN) {
-    return { status: 'rejected', reason: 'layout-owner-main' }
-  }
   if (assertLiveScope && !assertLiveScope(state)) {
     return { status: 'rejected', reason: 'scope-mismatch' }
   }
@@ -158,7 +184,7 @@ export function openWorkspaceObject(
       return { status: 'offer-link', reason: 'no-safe-target' }
     }
 
-    const created = state.createUnifiedTab(worktreeId, 'investment', {
+    const created = createInvestmentTab(worktreeId, {
       entityId,
       executionHostId: scope.host,
       label,
@@ -219,7 +245,7 @@ export function openWorkspaceObject(
 
   const tab =
     existing ??
-    state.createUnifiedTab(worktreeId, 'investment', {
+    createInvestmentTab(worktreeId, {
       entityId,
       label,
       executionHostId: scope.host,

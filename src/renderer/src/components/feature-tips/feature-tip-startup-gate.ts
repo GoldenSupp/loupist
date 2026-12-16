@@ -18,6 +18,8 @@ import { shouldShowOnboarding } from '../onboarding/should-show-onboarding'
 export type FeatureTipsAppOpenDecision =
   | { kind: 'open'; tipId: FeatureTipId }
   | { kind: 'skip' }
+  // Everything is known and no tip is due: this launch is free for another one-time surface.
+  | { kind: 'idle' }
   | { kind: 'suppress-for-onboarding' }
 
 export function isCliFeatureTipCompleted(status: CliInstallStatus): boolean {
@@ -47,7 +49,7 @@ export function botsTipAudience(
   webClient: boolean,
   botsEnabled?: boolean
 ): boolean {
-  return !webClient && (botsEnabled ?? isBotsEnabled(settings))
+  return product.hostedServicesEnabled && !webClient && (botsEnabled ?? isBotsEnabled(settings))
 }
 
 /** Unseen tips whose feature the user has not already set up, in display order. */
@@ -90,6 +92,9 @@ export function getFeatureTipsAppOpenDecision(args: {
   /** Null until main answers. */
   chatUiLaunchTipVariant: ChatUiLaunchTipVariant | null
   onboarding: OnboardingState | null
+  /** Main marks onboarding settled at launch; launch tips wait for it. */
+  onboardingSettled: boolean
+  contextualTourActive: boolean
   persistedUIReady: boolean
   promptedThisSession: boolean
   settings: FeatureTipSettings | null | undefined
@@ -104,6 +109,8 @@ export function getFeatureTipsAppOpenDecision(args: {
   if (
     args.promptedThisSession ||
     args.suppressedByOnboardingThisSession ||
+    !args.onboardingSettled ||
+    args.contextualTourActive ||
     !args.persistedUIReady ||
     !args.settings ||
     args.onboarding === null ||
@@ -128,8 +135,5 @@ export function getFeatureTipsAppOpenDecision(args: {
     webClient: args.webClient,
     botsEnabled: args.botsEnabled
   })[0]
-  if (nextTip?.id === 'bots-teammate' && !product.hostedServicesEnabled) {
-    return { kind: 'skip' }
-  }
-  return nextTip ? { kind: 'open', tipId: nextTip.id } : { kind: 'skip' }
+  return nextTip ? { kind: 'open', tipId: nextTip.id } : { kind: 'idle' }
 }

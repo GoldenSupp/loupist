@@ -1,3 +1,5 @@
+import { readCallerPaneKey } from '../agent-hook-listener/transport/agent-hook-scrub-safe-env'
+
 // A chat must send its full launch identity for these local workspace operations.
 export const WORKSPACE_SESSION_METHODS: ReadonlySet<string> = new Set([
   'investment.knowledge',
@@ -65,7 +67,7 @@ export function readOrchestrationCompatibilityEvidence(
   env: Readonly<Record<string, string | undefined>>
 ): OrchestrationCompatibilityEvidence | undefined {
   const terminalHandle = boundedValue(env.ORCA_TERMINAL_HANDLE)
-  const paneKey = boundedValue(env.ORCA_PANE_KEY)
+  const paneKey = boundedValue(readCallerPaneKey(env))
   const launchToken = boundedValue(env.ORCA_AGENT_LAUNCH_TOKEN)
   const host = readHostStamp(env)
   if (!terminalHandle && !paneKey && !launchToken && !host) {

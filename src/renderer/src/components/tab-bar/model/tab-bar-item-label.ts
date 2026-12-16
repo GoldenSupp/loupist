@@ -152,3 +152,21 @@ export function buildTabStripLayoutKey(
     )
     .join('\u001f')
 }
+
+export function withLiveTabLabel(
+  item: TabBarItem,
+  liveTerminalTitle: string,
+  chatLabel: string,
+  liveTabLabel: string
+): TabBarItem {
+  return item.type === 'terminal' && liveTerminalTitle !== item.data.title
+    ? { ...item, data: { ...item.data, title: liveTerminalTitle } }
+    : item.type === 'agent-session' && chatLabel !== item.data.label
+      ? { ...item, data: { ...item.data, label: chatLabel } }
+      : item.type === 'room' && liveTabLabel !== item.data.label
+        ? { ...item, data: { ...item.data, label: liveTabLabel } }
+        : (item.type === 'simulator' || item.type === 'investment') &&
+            liveTabLabel !== item.data.label
+          ? { ...item, data: { ...item.data, label: liveTabLabel } }
+          : item
+}

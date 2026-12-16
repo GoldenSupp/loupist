@@ -1,11 +1,11 @@
 import { mobileCompanionEnabled } from '../../../shared/app-lifecycle/identity/loupist-mobile-companion'
-import { app, powerMonitor } from 'electron'
+import { app } from 'electron'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 import type { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'
 import { installRelayHost } from '../../runtime/mobile-cloud-relay/relay-host-install'
 import { publishDesktopRelayStatus } from './main-process-relay-status'
 import { mainProcessState as state } from '../main-process-state'
-import { isMainProcessCloudFenced } from './main-process-connector-startup'
+import { isMainProcessCloudFenced } from './cloud-lifecycle'
 
 /**
  * The desktop's or Electron `orca serve`'s relay, as this process's own Orca account, so phones
@@ -23,5 +23,4 @@ export function startMainProcessRelayService(runtimeRpc: OrcaRuntimeRpcServer): 
     isFenced: isMainProcessCloudFenced,
     onStatus: publishDesktopRelayStatus
   })
-  powerMonitor.on('resume', () => state.core.relayHost?.ensureLive())
 }
