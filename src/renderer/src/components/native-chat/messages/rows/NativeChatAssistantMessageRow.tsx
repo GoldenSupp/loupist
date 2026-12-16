@@ -1,4 +1,4 @@
-import { useContext } from 'react'
+import { lazy, Suspense, useContext } from 'react'
 import { NativeChatInSubagentSheet } from '../../subagents/native-chat-subagent-sheet-context'
 import { cn } from '@/lib/class-names'
 import { quietBotAnswer } from '../../../../../../shared/bot-quiet-result'
@@ -23,6 +23,8 @@ import { NativeChatForkAction } from '../actions/NativeChatForkAction'
 import type { useNativeChatWorkRun } from '../../tools/runs/use-native-chat-work-run'
 import { useTranslate } from '@/i18n/use-translate'
 import { NativeChatGalleryMessageContext } from '../../media/images/gallery/native-chat-image-gallery-context'
+
+const NativeChatProgramCards = lazy(() => import('../../NativeChatProgramCards'))
 
 function messageIsStreaming(
   message: NativeChatMessage,
@@ -126,6 +128,15 @@ export function NativeChatAssistantMessageRow({
           // Only the live turn’s prose frontier can be mid-sentence; structured rows have no per-row streaming flag.
           streaming={streaming}
         />
+      ) : null}
+      {message.role === 'assistant' &&
+      !inSheet &&
+      !inBotChat &&
+      !streaming &&
+      shownWords.includes('loupist:') ? (
+        <Suspense fallback={null}>
+          <NativeChatProgramCards markdown={shownWords} />
+        </Suspense>
       ) : null}
       {quiet.nothingToReport ? (
         <p className="text-xs text-chat-foreground-faint">

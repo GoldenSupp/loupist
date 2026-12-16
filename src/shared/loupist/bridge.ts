@@ -1,3 +1,4 @@
+import type { WatchEntry } from '../desktop-assets'
 import type { WorldPage, WorldQuery } from './world-query'
 export type { WorldPage, WorldQuery, WorldHit, WorldNode, WorldEdge } from './world-query'
 import type { Program, ProgramRequest, ProgramControl } from '../rpc-contract/program-params'
@@ -59,6 +60,7 @@ export type Access = {
 }
 export type WorkspaceApi = {
   lens?(request: LensWorkspaceRequest): Promise<unknown>
+  programListings?(selector: string): Promise<{ chartId: string; asset: WatchEntry['asset'] }[]>
   programWorkspaces(): Promise<string[]>
   programs(request: ProgramRequest | ProgramControl): Promise<Program[]>
   portfolio(request: PortfolioRequest & { action: 'list' }): Promise<PortfolioSnapshot>

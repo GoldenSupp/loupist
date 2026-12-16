@@ -13,6 +13,7 @@ import { desktopKnowledgeSignal } from './lifetime'
 import type { StorageClient } from './storage/client'
 import { workspaceAccess } from './workspace-access'
 import { chartScope } from './investment-storage'
+import { runInvestmentRequest } from './watchlist-control'
 import { localPrograms } from './programs'
 
 export function desktopPrograms(
@@ -115,6 +116,14 @@ export function desktopPrograms(
     requireThat(valid(), 'denied')
     return visible
   })
+  // Reading another workspace's labels must not replace the renderer's active watchlist lease.
+  ipcMain.handle('loupist:programListings', async (event, selector: unknown) => {
+    const request = ProgramParams.parse({ program: 'list', selector })
+    const owner = await programOwner(request.selector, event)
+    const result = await runInvestmentRequest({ action: 'list', selector: `id:${owner.workspace}` })
+    requireThat(owner.current() && result.entries, 'denied')
+    return result.entries.map(({ chartId, asset }) => ({ chartId, asset }))
+  })
   ipcMain.handle('loupist:programs', async (event, input) => {
     const draft = ProgramParams.safeParse(input)
     if (draft.success) {
@@ -157,6 +166,7 @@ export function desktopPrograms(
     },
     async retire() {
       desktopKnowledgeSignal.removeEventListener('abort', reset)
+      ipcMain.removeHandler('loupist:programListings')
       ipcMain.removeHandler('loupist:programs')
       ipcMain.removeHandler('loupist:programWorkspaces')
       await Promise.all(retiring)

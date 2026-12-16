@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { ChartCandlestick, Link2, Wallet } from 'lucide-react'
-import { useTranslate } from '@/i18n/use-translate'
+import { isRawFigi, resolveWatchDisplay } from '../investment/watch-display'
+import { useTranslate, useIntlLocale, type Translate } from '@/i18n/use-translate'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
-import type { Definition } from '../../../../shared/rpc-contract/program-params'
+import type { Definition, Program } from '../../../../shared/rpc-contract/program-params'
 import { Button } from '../ui/button'
 import { Checkbox } from '../ui/checkbox'
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover'
@@ -13,25 +14,119 @@ export type ProgramTarget = Targets[number]
 const empty: Targets = []
 const key = (target: ProgramTarget) => `${target.kind}:${target.id}`
 
-async function choices(selector: string) {
-  const [charts, portfolio] = await Promise.all([
-    window.api.assets!.chart({ selector, objectId: 'list', command: { action: 'list' } }),
-    window.api.loupist!.portfolio({
-      selector,
-      action: 'list',
-      requestId: createNonSecureContextUuid()
-    })
+const emptyNames = new Map<string, string>()
+const Names = createContext<ReadonlyMap<string, string>>(emptyNames)
+
+function readable(value?: string) {
+  return value &&
+    !/^(?:watch:|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$)/i.test(value) &&
+    !isRawFigi(value)
+    ? value
+    : undefined
+}
+
+async function choices(selector: string, locale: string) {
+  const [charts, portfolio, watch] = await Promise.all([
+    window.api.assets
+      ?.chart({ selector, objectId: 'list', command: { action: 'list' } })
+      .catch(() => null),
+    window.api.loupist
+      ?.portfolio({
+        selector,
+        action: 'list',
+        requestId: createNonSecureContextUuid()
+      })
+      .catch(() => null),
+    window.api.loupist?.programListings?.(selector).catch(() => [])
   ])
-  return [
-    ...(charts.summaries ?? []).map(({ id, name }) => ({
-      target: { kind: 'chart', id } as const,
-      name
-    })),
-    ...portfolio.books.map(({ book, name }) => ({
-      target: { kind: 'portfolio', id: book } as const,
-      name
-    }))
-  ]
+  const names = new Map<string, string>()
+  const options: Targets = []
+  const qualifiers = new Map<string, string>()
+  for (const { chartId, asset } of watch ?? []) {
+    const { primaryName, exchange, currency } = resolveWatchDisplay(asset, locale)
+    const label = readable(primaryName)
+    const id = key({ kind: 'chart', id: chartId })
+    if (label) {
+      names.set(id, label)
+    }
+    qualifiers.set(id, [exchange, currency].filter(Boolean).join(' · '))
+  }
+  for (const { id, name, symbol } of charts?.summaries ?? []) {
+    const target = { kind: 'chart', id } as const
+    const label =
+      (name !== id && readable(name)) ||
+      names.get(key(target)) ||
+      readable(symbol) ||
+      readable(name)
+    if (label) {
+      names.set(key(target), label)
+    }
+    options.push(target)
+  }
+  for (const { book, name } of portfolio?.books ?? []) {
+    const target = { kind: 'portfolio', id: book } as const
+    const label = readable(name)
+    if (label) {
+      names.set(key(target), label)
+    }
+    options.push(target)
+  }
+  const counts = new Map<string, number>()
+  for (const name of names.values()) {
+    counts.set(name, (counts.get(name) ?? 0) + 1)
+  }
+  for (const [id, name] of names) {
+    if (counts.get(name) === 1) {
+      continue
+    }
+    const qualifier = qualifiers.get(id) || id.slice(id.indexOf(':') + 1).slice(-6)
+    names.set(id, `${name} · ${qualifier}`)
+  }
+  return { names, options: charts && portfolio ? options : null }
+}
+
+export function ProgramTargetNames({
+  selector,
+  programs,
+  children
+}: {
+  selector: string
+  programs: Program[]
+  children: ReactNode
+}) {
+  const locale = useIntlLocale()
+  const revisions = programs
+    .filter((p) => p.targets?.length)
+    .map((p) => p.revision)
+    .join(',')
+  const [snapshot, set] = useState<{ selector: string; names: Map<string, string> }>()
+  useEffect(() => {
+    if (!revisions) {
+      return
+    }
+    let cancelled = false
+    void choices(selector, locale).then(({ names }) => {
+      if (!cancelled) {
+        set({ selector, names })
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [selector, revisions, locale])
+  return (
+    <Names.Provider value={snapshot?.selector === selector ? snapshot.names : emptyNames}>
+      {children}
+    </Names.Provider>
+  )
+}
+
+function fallback(t: Translate, target: ProgramTarget, index: number) {
+  const kind =
+    target.kind === 'chart'
+      ? t('investment.kind.chart', 'Chart')
+      : t('investment.portfolio', 'Portfolio')
+  return `${kind} ${index + 1}`
 }
 
 export function ProgramTargets({
@@ -48,6 +143,7 @@ export function ProgramTargets({
   onSave: (targets: Targets) => void
 }) {
   const t = useTranslate()
+  const locale = useIntlLocale()
   const [open, setOpen] = useState(false)
   const [available, setAvailable] = useState<Awaited<ReturnType<typeof choices>> | null>()
   const [draft, setDraft] = useState<Targets>([])
@@ -56,10 +152,10 @@ export function ProgramTargets({
       return
     }
     let cancelled = false
-    void choices(selector).then(
-      (options) => {
+    void choices(selector, locale).then(
+      (result) => {
         if (!cancelled) {
-          setAvailable(options)
+          setAvailable(result.options ? result : null)
         }
       },
       () => {
@@ -71,10 +167,10 @@ export function ProgramTargets({
     return () => {
       cancelled = true
     }
-  }, [selector, open])
-  const options = new Map(value.map((target) => [key(target), { target, name: target.id }]))
-  for (const choice of available ?? []) {
-    options.set(key(choice.target), choice)
+  }, [selector, open, locale])
+  const options = new Map(value.map((target) => [key(target), target]))
+  for (const target of available?.options ?? []) {
+    options.set(key(target), target)
   }
   return (
     <Popover
@@ -112,7 +208,7 @@ export function ProgramTargets({
               </p>
             ) : (
               <div className="max-h-56 overflow-y-auto scrollbar-sleek">
-                {[...options.values()].map(({ target, name }) => {
+                {[...options.values()].map((target, index) => {
                   const checked = draft.some((item) => key(item) === key(target))
                   const Icon = target.kind === 'chart' ? ChartCandlestick : Wallet
                   return (
@@ -134,10 +230,7 @@ export function ProgramTargets({
                       />
                       <Icon className="size-3.5 shrink-0 text-muted-foreground" />
                       <span className="break-all">
-                        {name}
-                        {name !== target.id && (
-                          <span className="ml-1 text-muted-foreground">{target.id}</span>
-                        )}
+                        {available.names.get(key(target)) ?? fallback(t, target, index)}
                       </span>
                     </label>
                   )
@@ -175,18 +268,75 @@ export function ProgramTargets({
   )
 }
 
+const limit = 3
+function MoreTargets({ targets }: { targets: Targets }) {
+  const t = useTranslate()
+  const names = useContext(Names)
+  if (targets.length <= limit) {
+    return null
+  }
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button type="button" size="xs" variant="secondary" className="shrink-0 tabular-nums">
+          {t('investment.programs.more', '+{{count}} more', { count: targets.length - limit })}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" wheelScroll className="w-72 p-2">
+        <SecuritySurface>
+          <ul className="max-h-64 overflow-y-auto bg-popover text-popover-foreground text-xs scrollbar-sleek">
+            {targets.map((target, i) => {
+              const Icon = target.kind === 'chart' ? ChartCandlestick : Wallet
+              return (
+                <li key={key(target)} className="flex items-center gap-2 px-2 py-1.5">
+                  <Icon className="size-3.5 shrink-0 text-muted-foreground" />
+                  <span className="[overflow-wrap:anywhere]">
+                    {names.get(key(target)) ?? fallback(t, target, i)}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        </SecuritySurface>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+export function ProgramTargetSummary({ targets = empty }: { targets?: Targets }) {
+  const names = useContext(Names)
+  const t = useTranslate()
+  if (!targets.length) {
+    return null
+  }
+  return (
+    <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+      <span className="truncate">
+        {targets
+          .slice(0, limit)
+          .map((target, i) => names.get(key(target)) ?? fallback(t, target, i))
+          .join(' · ')}
+      </span>
+      <MoreTargets targets={targets} />
+    </div>
+  )
+}
+
 export function ProgramTargetChips({
-  targets,
+  targets = empty,
   disabled,
   open
 }: {
   targets?: Targets
   disabled: boolean
-  open: (target: ProgramTarget) => void
+  open: (target: ProgramTarget, name: string) => void
 }) {
+  const t = useTranslate()
+  const names = useContext(Names)
+  const [expanded, setExpanded] = useState(false)
   return (
     <>
-      {targets?.map((target) => {
+      {targets.slice(0, expanded ? undefined : limit).map((target, i) => {
         const Icon = target.kind === 'chart' ? ChartCandlestick : Wallet
         return (
           <Button
@@ -196,13 +346,26 @@ export function ProgramTargetChips({
             variant="outline"
             disabled={disabled}
             className="max-w-full"
-            onClick={() => open(target)}
+            onClick={() => open(target, names.get(key(target)) ?? fallback(t, target, i))}
           >
             <Icon className="size-3.5" />
-            <span className="truncate">{target.id}</span>
+            <span className="truncate">{names.get(key(target)) ?? fallback(t, target, i)}</span>
           </Button>
         )
       })}
+      {targets.length > limit && (
+        <Button
+          type="button"
+          size="xs"
+          variant="secondary"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded
+            ? t('investment.programs.less', 'Show less')
+            : t('investment.programs.more', '+{{count}} more', { count: targets.length - limit })}
+        </Button>
+      )}
     </>
   )
 }

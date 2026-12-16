@@ -148,14 +148,12 @@ export function AutomationsPageListPanel({
           tabs={tabs}
           scopeControl={scopeControl}
           notice={notice}
-          hasRegisteredPrograms={Boolean(groups?.some((group) => (group.items?.length ?? 0) > 0))}
           programs={
             !!groups?.length && (
               <LocalPrograms
                 scope={list.scope}
                 link={local.linkedPrograms}
                 groups={groups}
-                hasAgentAutomations={hasFilteredListItems}
                 agent={store.defaultAgent}
                 query={listSearchQuery}
               />

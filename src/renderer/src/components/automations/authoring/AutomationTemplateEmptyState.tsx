@@ -1,6 +1,5 @@
 import React from 'react'
-import { Clock, Plus } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Clock } from 'lucide-react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import {
   formatAutomationTemplateSchedule,
@@ -21,32 +20,19 @@ export function AutomationTemplateEmptyState({
   const templates = getAutomationTemplates()
 
   return (
-    <section data-automations-templates="" className="@container space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 space-y-0.5">
-          <h3 className="text-sm font-semibold text-foreground">
-            {t('auto.components.automations.AutomationsPage.d207ab4c25', 'Start from a template')}
-          </h3>
-          <p className="text-xs text-muted-foreground">
-            {t(
-              'investment.automations.templatesSubtitle',
-              'Schedule recurring research briefs and monitoring with an agent.'
-            )}
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onPointerEnter={preloadAutomationsEditorDialog}
-          onFocus={preloadAutomationsEditorDialog}
-          onClick={() => onOpenCreate()}
-        >
-          <Plus className="size-3.5" />
-          {t('auto.components.automations.AutomationsPage.25060635c6', 'Add new')}
-        </Button>
+    <section data-automations-templates="" className="@container space-y-4">
+      <div className="space-y-1">
+        <h3 className="text-base font-semibold text-foreground">
+          {t('investment.programs.native', 'Agent automations')}
+        </h3>
+        <p className="text-sm text-muted-foreground">
+          {t(
+            'investment.automations.templatesSubtitle',
+            'Choose a template to schedule recurring research briefs or monitoring.'
+          )}
+        </p>
       </div>
-      <div className="grid grid-cols-1 gap-3 @2xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 @2xl:grid-cols-2 @[76rem]:grid-cols-4">
         {templates.map((template) => {
           const scheduleLabel = formatAutomationTemplateSchedule(template, t, intlLocale)
           return (
@@ -57,7 +43,7 @@ export function AutomationTemplateEmptyState({
               onPointerEnter={preloadAutomationsEditorDialog}
               onFocus={preloadAutomationsEditorDialog}
               onClick={() => onOpenCreate(template)}
-              className="group flex flex-col rounded-xl border border-border bg-card p-4 text-left text-card-foreground shadow-xs transition-colors hover:border-ring/50 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className="flex min-w-0 flex-col rounded-xl border border-border bg-card p-4 text-left text-card-foreground shadow-xs transition-colors hover:border-ring/50 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
               <div className="flex w-full flex-wrap items-center justify-between gap-2">
                 <span className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -70,8 +56,8 @@ export function AutomationTemplateEmptyState({
                   </span>
                 ) : null}
               </div>
-              <div className="mt-2 text-sm font-semibold text-foreground">{template.label}</div>
-              <div className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              <div className="mt-4 text-sm font-semibold text-foreground">{template.label}</div>
+              <div className="mt-1 max-w-prose text-xs leading-relaxed text-muted-foreground">
                 {template.description}
               </div>
             </button>

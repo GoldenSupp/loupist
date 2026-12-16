@@ -11,6 +11,9 @@
       "send": "Send once"
     },
     "programs": {
+      "view": "View in Automations",
+      "more": "+{{count}} more",
+      "less": "Show less",
       "autoStart": "Auto-start on launch",
       "links": "Link charts and portfolios",
       "confirmAutoStart": "Allow this code to start whenever Loupist launches?",
@@ -66,7 +69,7 @@
       "confirm": "Stop and remove",
       "remove": "Remove",
       "emptyLog": "No output yet",
-      "add": "Add program",
+      "add": "Add code",
       "title": "My code",
       "hint": "Runs locally while the app is open. Review code before starting.",
       "here": "This workspace",
@@ -686,7 +689,7 @@
         "promptPlaceholder": "Summarize overnight price moves, filings, and key news for this watchlist.",
         "precheckPlaceholder": "python3 scripts/check_updates.py"
       },
-      "templatesSubtitle": "Schedule recurring research briefs and monitoring with an agent.",
+      "templatesSubtitle": "Choose a template to schedule recurring research briefs or monitoring.",
       "templates": {
         "watchlistBrief": {
           "category": "Watchlist",

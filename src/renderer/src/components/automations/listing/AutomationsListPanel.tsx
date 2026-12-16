@@ -65,7 +65,6 @@ const EMPTY_AUTOMATION_RUNS: ReadonlyMap<string, AutomationRun> = new Map()
 export type AutomationsListPanelProps = {
   scopeControl?: React.ReactNode
   programs?: React.ReactNode
-  hasRegisteredPrograms?: boolean
   tabs: React.ReactNode
   notice: React.ReactNode
   hasListItems: boolean
@@ -329,7 +328,7 @@ export function AutomationsListPanel(props: AutomationsListPanelProps): React.JS
           className="scrollbar-sleek min-h-0 flex-1 overflow-auto"
         >
           {showTemplateWorkspace ? (
-            <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-(--rail-page-gutter) py-6">
+            <div className="flex w-full flex-col gap-6 px-(--rail-page-gutter) pt-3 pb-6">
               {props.scopeControl}
               {emptyState.kind === 'all-hosts-empty' ? null : (
                 <AutomationListEmptyView
@@ -338,29 +337,17 @@ export function AutomationsListPanel(props: AutomationsListPanelProps): React.JS
                   onRecover={(action) => onRecoverHost(action)}
                 />
               )}
-              {props.hasRegisteredPrograms ? (
-                <>
-                  {props.programs}
-                  <AutomationTemplateEmptyState onOpenCreate={openCreateDialog} />
-                </>
-              ) : (
-                <>
-                  <AutomationTemplateEmptyState onOpenCreate={openCreateDialog} />
-                  {props.programs}
-                </>
-              )}
+              <AutomationTemplateEmptyState onOpenCreate={openCreateDialog} />
+              {props.programs}
             </div>
           ) : (
             <>
               {props.scopeControl ? (
                 <div className={cn(RAIL_PAGE_GUTTER_X, 'pt-3 pb-2')}>{props.scopeControl}</div>
               ) : null}
-              {props.programs ? (
-                <div className={cn(RAIL_PAGE_GUTTER_X, 'pt-2 pb-4')}>{props.programs}</div>
-              ) : null}
               {hasFilteredListItems && props.programs ? (
-                <div className={cn(RAIL_PAGE_GUTTER_X, 'flex items-center gap-2 pb-1 pt-1')}>
-                  <h3 className="text-sm font-semibold text-foreground">
+                <div className={cn(RAIL_PAGE_GUTTER_X, 'flex items-center gap-2 pb-2 pt-3')}>
+                  <h3 className="text-base font-semibold text-foreground">
                     {t('investment.programs.native', 'Agent automations')}
                   </h3>
                   <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-muted px-1.5 text-2xs font-medium tabular-nums text-muted-foreground">
@@ -391,6 +378,9 @@ export function AutomationsListPanel(props: AutomationsListPanelProps): React.JS
                 requestExternalAction={props.requestExternalAction}
                 onRecoverHost={(action) => onRecoverHost(action)}
               />
+              {props.programs ? (
+                <div className={cn(RAIL_PAGE_GUTTER_X, 'py-6')}>{props.programs}</div>
+              ) : null}
             </>
           )}
         </RailPageScroll>
