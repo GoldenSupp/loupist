@@ -93,7 +93,8 @@ function Surface({
     objectRef.kind === 'portfolio' ||
     objectRef.kind === 'knowledge' ||
     objectRef.kind === 'world' ||
-    objectRef.kind === 'lens'
+    objectRef.kind === 'lens' ||
+    objectRef.kind === 'setup'
   const headerSubtitle = [
     scope.host !== 'local' ? scope.hostName : null,
     scope.title,
@@ -140,8 +141,9 @@ function Surface({
             ? 'flex h-full min-h-[480px] flex-col'
             : objectRef.kind === 'knowledge' ||
                 objectRef.kind === 'world' ||
-                objectRef.kind === 'lens'
-              ? 'mx-auto flex w-full max-w-[1440px] flex-col gap-5 p-4 wrap-anywhere @md:p-5'
+                objectRef.kind === 'lens' ||
+                objectRef.kind === 'setup'
+              ? 'flex h-full min-h-0 w-full flex-col wrap-anywhere'
               : 'mx-auto flex max-w-4xl flex-col gap-5 p-4 wrap-anywhere @md:p-6'
         }
       >

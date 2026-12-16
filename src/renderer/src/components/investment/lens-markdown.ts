@@ -1,4 +1,4 @@
-import { Editor, Node, nodeInputRule, nodePasteRule } from '@tiptap/core'
+import { Editor, Node, nodeInputRule, nodePasteRule, type NodeViewRenderer } from '@tiptap/core'
 import Image from '@tiptap/extension-image'
 import { parseLoupistObjectLink } from '../../../../shared/loupist/object-link'
 import { citationId } from '../../../../shared/loupist/lens-id'
@@ -80,11 +80,19 @@ const PageLink = RichMarkdownLink.extend({
   }
 }).configure({ openOnClick: false, autolink: false, linkOnPaste: false })
 
-export function lensMarkdownOptions(source: string, citation = LensCitation) {
+export function lensMarkdownOptions(
+  source: string,
+  citation = LensCitation,
+  wikiLink?: NodeViewRenderer
+) {
   const codec = createRichMarkdownEditorCodec()
-  const extensions = createRichMarkdownExtensions({ codec }).filter(
-    (extension) => !['image', 'link', 'codeBlock'].includes(extension.name)
-  )
+  const extensions = createRichMarkdownExtensions({ codec })
+    .filter((extension) => !['image', 'link', 'codeBlock'].includes(extension.name))
+    .map((extension) =>
+      wikiLink && extension.name === 'markdownDocLink' && extension instanceof Node
+        ? extension.extend({ addNodeView: () => wikiLink })
+        : extension
+    )
   return {
     content: encodeRawMarkdownHtmlForRichEditor(source, codec),
     contentType: 'markdown' as const,

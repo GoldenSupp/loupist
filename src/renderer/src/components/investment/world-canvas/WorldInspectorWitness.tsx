@@ -1,7 +1,18 @@
-import { AlertTriangle, FileText, Trash2, Undo2, X } from 'lucide-react'
+import { toast } from 'sonner'
+import { AlertTriangle, ChevronRight, FileText, Trash2, Undo2, X } from 'lucide-react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { adjusted } from '../../../../../shared/loupist/lens'
-import type { WorldHit, WorldPage } from '../../../../../shared/loupist/world-query'
+import { useAppStore } from '@/store'
+import { statRuntimePath } from '@/runtime/files/metadata/runtime-file-metadata-client'
+import {
+  relativePathInsideRoot,
+  resolveRuntimePath
+} from '../../../../../shared/file-access/cross-platform-path'
+import { detectLanguage } from '../../../../../shared/editor-language/editor-language-detect'
+import { resolveInvestmentContextSnapshot, type InvestmentModel } from '../investment-context'
+import { workspaceKey } from '../investment-state'
+import { SourceLink } from '../SourceLink'
+import type { WorldHit } from '../../../../../shared/loupist/world-query'
 import { Badge } from '../../ui/badge'
 import { Button } from '../../ui/button'
 import type { LastDeletedWorldFact } from './use-world-fact-actions'
@@ -56,12 +67,14 @@ export function WorldInspectorUndoBanner({
 export type WorldEvidenceDisplay = { showDates: boolean; showRevisions: boolean }
 
 export function WorldInspectorWitness({
+  scope,
   display,
   hit,
   contested = false,
   onDelete,
   deleting = false
 }: {
+  scope: InvestmentModel['scope']
   display: WorldEvidenceDisplay
   hit: WorldHit
   contested?: boolean
@@ -98,6 +111,15 @@ export function WorldInspectorWitness({
           : 'space-y-1.5 rounded-md border border-border bg-background p-2.5 text-xs'
       }
     >
+      <div className="flex min-w-0 items-center gap-1.5">
+        <FileText className="size-3.5 shrink-0 text-muted-foreground" />
+        <WitnessTitle hit={hit} scope={scope} />
+      </div>
+      {hit.url && (
+        <SourceLink url={hit.url} className="min-w-0 shrink">
+          <span className="text-theme-accent">{hit.url}</span>
+        </SourceLink>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-1.5">
         <div className="flex flex-wrap items-center gap-1">
           <Badge variant={authorityBadgeVariant(hit.authorityRank)}>
@@ -160,21 +182,48 @@ export function WorldInspectorWitness({
           ) : null}
         </div>
       ) : (
-        <p className="font-medium text-foreground break-words">
-          {hit.from} · <span className="text-muted-foreground">{hit.relation}</span> · {hit.to}
+        <p className="font-medium text-foreground select-text wrap-anywhere">
+          <bdi>{hit.from}</bdi> ·{' '}
+          <bdi className="text-muted-foreground">{hit.relation.replaceAll('_', ' ')}</bdi> ·{' '}
+          <bdi>{hit.to}</bdi>
         </p>
       )}
 
-      <blockquote className="border-l-2 border-border pl-2.5 text-foreground/90 whitespace-pre-wrap break-words">
-        {hit.excerpt}
+      <blockquote
+        dir="auto"
+        className="border-l-2 border-callout-note/50 pl-2.5 leading-relaxed select-text whitespace-pre-wrap wrap-anywhere"
+      >
+        <mark className="bg-callout-note/10 text-foreground">{hit.excerpt}</mark>
       </blockquote>
+      {cell && hit.rawRow?.length ? (
+        <details className="group/row">
+          <summary className="flex cursor-pointer list-none items-center gap-1 text-2xs font-medium">
+            <ChevronRight className="size-3.5 group-open/row:rotate-90" />
+            {t('investment.worldCanvas.sourceRow', 'Source row {{row}}', { row: cell.row })}
+          </summary>
+          <div className="scrollbar-sleek mt-2 max-h-52 overflow-auto rounded-md border select-text">
+            <table className="w-full table-fixed text-left font-mono text-2xs whitespace-pre-wrap wrap-anywhere">
+              <tbody className="divide-y">
+                {hit.rawRow.map(({ name, value }) => (
+                  <tr key={name}>
+                    <th scope="row" className="w-1/3 bg-muted px-2 py-1 font-medium">
+                      <bdi>{name}</bdi>
+                    </th>
+                    <td className="px-2 py-1">
+                      <bdi>{value}</bdi>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-1.5 text-2xs text-muted-foreground">
-        <FileText className="size-3 shrink-0" />
-        <span className="truncate font-medium text-foreground/80">{hit.title}</span>
         {cell ? (
-          <span className="font-mono">
-            #{cell.row} {cell.pointer}
+          <span className="font-mono select-text wrap-anywhere">
+            #{cell.row} {cell.pointer || cell.label}
           </span>
         ) : (
           <span className="font-mono">
@@ -194,88 +243,79 @@ export function WorldInspectorWitness({
   )
 }
 
-export function WorldInspectorIdle({
-  page,
-  lastDeleted,
-  restoring,
-  onUndo,
-  onDismissUndo,
-  onSelectContested
-}: {
-  page: WorldPage
-  lastDeleted: LastDeletedWorldFact | null
-  restoring: boolean
-  onUndo: () => void
-  onDismissUndo: () => void
-  onSelectContested: () => void
-}): React.JSX.Element {
+function WitnessTitle({ hit, scope }: { hit: WorldHit; scope: InvestmentModel['scope'] }) {
   const t = useTranslate()
-  const contestedNodes = page.nodes.filter((node) => node.contestedCount > 0).length
-  const supernodeCount = page.nodes.filter((node) => node.kind === 'supernode').length
-
+  const root = scope.host === 'local' ? scope.chartDirectory : undefined
+  const title = <bdi className="min-w-0 font-medium select-text wrap-anywhere">{hit.title}</bdi>
+  if (!root || hit.url || !/\.(csv|tsv|jsonl?|md|txt|pdf|xlsx?)$/i.test(hit.title)) {
+    return title
+  }
+  const candidate = hit.title.replaceAll('\\', '/').replace(/^\.\//, '')
+  if (
+    candidate
+      .split('/')
+      .some(
+        (part) =>
+          !part || part.startsWith('.') || part.trim() !== part || /[:?#%\p{Cc}\p{Cf}]/u.test(part)
+      )
+  ) {
+    return title
+  }
+  const filePath = resolveRuntimePath(root, candidate)
+  const relativePath = relativePathInsideRoot(root, filePath)
+  if (!relativePath || relativePath !== candidate) {
+    return title
+  }
+  const unavailable = t(
+    'investment.worldCanvas.fileUnavailable',
+    'Could not open this workspace file.'
+  )
+  async function openFile() {
+    const worktreeId = scope.workspace
+    try {
+      const stats = await statRuntimePath(
+        { target: { kind: 'local' }, worktreeId, worktreePath: root },
+        filePath
+      )
+      const state = useAppStore.getState()
+      const current = resolveInvestmentContextSnapshot(state)
+      if (
+        !current ||
+        workspaceKey(current) !== workspaceKey(scope) ||
+        current.chartDirectory !== root
+      ) {
+        return
+      }
+      if (stats.isDirectory) {
+        toast.error(unavailable)
+        return
+      }
+      state.openFile(
+        {
+          worktreeId,
+          filePath,
+          relativePath: candidate,
+          language: detectLanguage(filePath),
+          mode: 'edit',
+          runtimeEnvironmentId: null
+        },
+        { preview: true }
+      )
+    } catch {
+      toast.error(unavailable)
+    }
+  }
   return (
-    <aside
-      aria-label={t('investment.worldCanvas.inspectorTitle', 'Citation & authority inspector')}
-      className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3.5 text-xs"
+    <Button
+      size="inlineText"
+      variant="link-underlined"
+      className="min-w-0 shrink text-left whitespace-normal"
+      onClick={() => void openFile()}
     >
-      <WorldInspectorUndoBanner
-        item={lastDeleted}
-        restoring={restoring}
-        onUndo={onUndo}
-        onDismiss={onDismissUndo}
-      />
-      <div className="space-y-1 border-b border-border pb-2.5">
-        <p className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
-          {t('investment.worldCanvas.inspectorShortTitle', 'Inspector')}
-        </p>
-        <p className="font-medium text-foreground">
-          {t(
-            'investment.worldCanvas.inspectorIdleHeading',
-            'Select a node or link to inspect sources'
-          )}
-        </p>
-        <p className="text-muted-foreground">
-          {supernodeCount > 0
-            ? t(
-                'investment.worldCanvas.inspectorClusterHint',
-                'Click any cluster to preview its summary, or press Enter / double-click to drill into members.'
-              )
-            : t(
-                'investment.worldCanvas.inspectorEntityHint',
-                'Click an entity or connection to verify authority tiers, conflicting witnesses, and citations.'
-              )}
-        </p>
-      </div>
-      <dl className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <dt className="text-muted-foreground">
-            {t('investment.worldCanvas.visibleCardsLabel', 'Visible nodes')}
-          </dt>
-          <dd className="font-mono font-medium text-foreground tabular-nums">
-            {page.nodes.length}
-          </dd>
-        </div>
-        <div className="flex items-center justify-between gap-2">
-          <dt className="text-muted-foreground">
-            {t('investment.worldCanvas.visibleLinksLabel', 'Visible connections')}
-          </dt>
-          <dd className="font-mono font-medium text-foreground tabular-nums">
-            {page.edges.length}
-          </dd>
-        </div>
-        <div className="flex items-center justify-between gap-2">
-          <dt className="text-muted-foreground">
-            {t('investment.worldCanvas.contestedItemsLabel', 'Contested items')}
-          </dt>
-          <dd className="font-mono font-medium text-foreground tabular-nums">{contestedNodes}</dd>
-        </div>
-      </dl>
-      {contestedNodes > 0 ? (
-        <Button type="button" size="xs" variant="outline" onClick={onSelectContested}>
-          <AlertTriangle className="size-3.5" />
-          {t('investment.worldCanvas.inspectFirstContested', 'Inspect contested item')}
-        </Button>
-      ) : null}
-    </aside>
+      <span className="text-muted-foreground">
+        {t('investment.worldCanvas.matchFile', 'Find workspace file')}
+      </span>
+      <span className="min-w-0 font-mono">{title}</span>
+    </Button>
   )
 }

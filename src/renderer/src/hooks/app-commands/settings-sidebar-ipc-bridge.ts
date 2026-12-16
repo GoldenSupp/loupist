@@ -221,6 +221,13 @@ export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): voi
         }
         return
       }
+      if (
+        !options?.openOnly &&
+        store.activeModal === 'none' &&
+        !window.dispatchEvent(new Event('loupist:toggle-lens-switcher', { cancelable: true }))
+      ) {
+        return
+      }
       store.openModal('worktree-palette')
     })
   )

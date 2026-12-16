@@ -204,6 +204,7 @@ export function replay(destination: string, author: string, changes: Change[]) {
       available,
       source,
       title,
+      ...(edit.url && { url: edit.url }),
       start,
       end,
       from,

@@ -1,9 +1,33 @@
 import { useState, useEffect, useRef } from 'react'
+import { BookMarked, ChevronRight, History, ListChecks, ListTree, Network } from 'lucide-react'
 import { useTranslate, useIntlLocale } from '@/i18n/use-translate'
-import { openOwnedHttpLink } from '@/lib/browser/navigation/http-link-routing'
+import { split } from '../../../../shared/loupist/lens-sections'
 import { Button } from '../ui/button'
-import type { LensDetail, LensRow, LensCall } from './lens-api'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs'
+import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip'
+import { citedSources, type LensDetail, type LensRow, type LensCall } from './lens-api'
 import { LensChecks } from './LensChecks'
+import { LensLinkGraph } from './LensLinkGraph'
+import { SourceLink } from './SourceLink'
+
+export type LensInspectorTab = 'outline' | 'sources' | 'links' | 'checks' | 'history'
+
+type Props = {
+  detail: LensDetail
+  request: LensCall
+  refresh: () => void
+  readOnly: boolean
+  onCompare: () => void
+  backlinks: LensRow[]
+  select: (id: string) => void
+  citation?: { id: string }
+  history: (revision?: number) => void
+  onHeading: (index: number) => void
+  body: string
+  pages: LensRow[]
+  tab: LensInspectorTab
+  setTab: (tab: LensInspectorTab) => void
+}
 
 export function LensSources({
   detail,
@@ -11,26 +35,150 @@ export function LensSources({
   refresh,
   readOnly,
   onCompare,
-  workspace,
   backlinks,
   select,
   citation,
-  history
-}: {
-  detail: LensDetail
-  request: LensCall
-  refresh: () => void
-  readOnly: boolean
-  onCompare: () => void
-  workspace: string
-  backlinks: LensRow[]
-  select: (id: string) => void
-  citation?: { id: string }
-  history: (revision: number) => void
-}) {
+  history,
+  body,
+  pages,
+  tab,
+  setTab,
+  onHeading
+}: Props) {
   const locale = useIntlLocale()
   const t = useTranslate()
-  const [expanded, setExpanded] = useState<string>()
+  const tabs = [
+    ['outline', ListTree, t('investment.wiki.outline', 'Outline')],
+    ['sources', BookMarked, t('investment.wiki.citations', 'Sources')],
+    ['links', Network, t('investment.wiki.connections', 'Backlinks & local graph')],
+    ['checks', ListChecks, t('investment.lens.checks', 'Checks')],
+    ['history', History, t('investment.wiki.timeline', 'Evolution & history')]
+  ] as const
+  const occurrences = new Map<string, number>()
+  const headings = split(body)
+    .filter((section) => section.depth)
+    .map((section) => {
+      const label = `${section.depth}:${section.heading}`
+      const count = (occurrences.get(label) ?? 0) + 1
+      occurrences.set(label, count)
+      return { ...section, key: `${label}:${count}` }
+    })
+  const base = Math.min(...headings.map((section) => section.depth))
+  return (
+    <Tabs
+      value={tab}
+      onValueChange={(value) => {
+        const selected = tabs.find(([id]) => id === value)
+        if (selected) {
+          setTab(selected[0])
+        }
+      }}
+      className="h-full min-h-0"
+    >
+      <div className="flex h-11 shrink-0 items-center justify-center border-b px-3">
+        <TabsList
+          variant="line"
+          className="w-full justify-between"
+          aria-label={t('investment.wiki.inspector', 'Page details')}
+        >
+          {tabs.map(([id, Icon, label]) => (
+            <Tooltip key={id}>
+              <TabsTrigger asChild value={id} aria-label={label}>
+                <TooltipTrigger>
+                  <Icon />
+                  {id === 'checks' && detail.readings.some((r) => r.alert) && (
+                    <span className="absolute right-1 top-1 size-1.5 rounded-full bg-status-warning-text" />
+                  )}
+                </TooltipTrigger>
+              </TabsTrigger>
+              <TooltipContent side="top" sideOffset={4}>
+                {label}
+              </TooltipContent>
+            </Tooltip>
+          ))}
+        </TabsList>
+      </div>
+      {tabs.map(([id, , label]) => (
+        <TabsContent key={id} value={id} className="min-h-0">
+          <div className="scrollbar-sleek h-full space-y-3 overflow-y-auto px-4 pt-3 pb-5 text-xs wrap-anywhere">
+            {id !== 'checks' && <h3 className="font-semibold">{label}</h3>}
+            {id === 'outline' && (
+              <nav className="-mx-1">
+                {headings.map((section, index) => (
+                  <div
+                    key={section.key}
+                    style={{ paddingInlineStart: (section.depth - base) * 12 }}
+                  >
+                    <Button
+                      size="menu"
+                      variant="ghost-inset"
+                      className="h-auto w-full justify-start whitespace-normal text-left"
+                      onClick={() => onHeading(index)}
+                    >
+                      <span className="border-l-2 pl-2 font-normal">
+                        {section.text
+                          .split(/\r?\n/, 1)[0]
+                          .replace(/^\s*#+\s*|\s+#+$/g, '')
+                          .replace(/\[\[(?:[^\]|]*\|)?([^\]]+)\]\]/g, '$1')}
+                      </span>
+                    </Button>
+                  </div>
+                ))}
+                {!headings.length && (
+                  <p className="px-1 text-muted-foreground">
+                    {t('investment.wiki.noHeadings', 'Add headings to navigate this page.')}
+                  </p>
+                )}
+              </nav>
+            )}
+            {id === 'sources' && <Citations {...{ body, detail, citation }} />}
+            {id === 'links' && (
+              <LensLinkGraph page={detail.page} {...{ body, pages, backlinks, select }} />
+            )}
+            {id === 'checks' && (
+              <LensChecks {...{ detail, request, refresh, readOnly, onCompare }} />
+            )}
+            {id === 'history' && (
+              <>
+                <Button size="xs" variant="outline" onClick={() => history()}>
+                  <History />
+                  {t('investment.wiki.history', 'History')}
+                </Button>
+                <ol className="space-y-3 border-l pl-2">
+                  {detail.evolution.toReversed().map((e) => (
+                    <li key={e.id}>
+                      <button
+                        type="button"
+                        className="w-full space-y-1 rounded-md p-1 text-left hover:bg-accent"
+                        onClick={() => history(e.revision)}
+                      >
+                        <span className="block text-2xs text-muted-foreground">
+                          v{e.revision} · {new Date(e.recordedAt).toLocaleDateString(locale)} ·{' '}
+                          {e.author === 'agent'
+                            ? t('investment.wiki.agent', 'Agent')
+                            : e.author === 'user'
+                              ? t('investment.wiki.you', 'You')
+                              : t('investment.wiki.import', 'Imported')}
+                        </span>
+                        {e.summary && <bdi className="block">{e.summary}</bdi>}
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
+          </div>
+        </TabsContent>
+      ))}
+    </Tabs>
+  )
+}
+
+function Citations({ body, detail, citation }: Pick<Props, 'body' | 'detail' | 'citation'>) {
+  const locale = useIntlLocale()
+  const t = useTranslate()
+  const sources = citedSources(body, detail.citations)
+  const [expanded, setExpanded] = useState<string | undefined>(citation?.id ?? sources[0]?.id)
   const active = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (citation) {
@@ -38,95 +186,49 @@ export function LensSources({
       active.current?.scrollIntoView({ block: 'nearest' })
     }
   }, [citation])
-  const sources = detail.citations.filter((c) => detail.page.body.includes(`[^${c.id}]`))
   return (
-    <div className="space-y-4 text-xs">
-      <LensChecks {...{ detail, request, refresh, readOnly, onCompare }} />
-      <section className="space-y-2 border-t pt-3">
-        <h3 className="font-semibold">{t('investment.wiki.sources', 'Sources & backlinks')}</h3>
-        {sources.map((c) => (
-          <div key={c.id}>
-            <button
-              type="button"
-              ref={c.id === citation?.id ? active : undefined}
-              className="w-full rounded-md px-1 py-1 text-left hover:bg-accent aria-expanded:bg-accent"
-              aria-expanded={expanded === c.id}
-              onClick={() => setExpanded(expanded === c.id ? undefined : c.id)}
-            >
-              <bdi className="mr-1 text-muted-foreground">[{c.id}]</bdi>
-              <bdi>{c.title}</bdi>
-            </button>
-            {expanded === c.id && (
-              <div className="space-y-2 py-2">
-                <blockquote dir="auto" className="whitespace-pre-wrap border-l-2 pl-2">
-                  {c.quote}
-                </blockquote>
-                <p className="text-muted-foreground">
-                  <bdi>{c.publisher ?? c.title}</bdi> ·{' '}
-                  {c.publishedAt ?? new Date(c.capturedAt).toLocaleDateString(locale)}
-                </p>
-                {c.url && (
-                  <Button
-                    variant="link"
-                    size="inlineText"
-                    className="max-w-full"
-                    onClick={() => {
-                      if (c.url) {
-                        openOwnedHttpLink(c.url, {
-                          worktreeId: workspace,
-                          sourceOwner: { kind: 'local' }
-                        })
-                      }
-                    }}
-                  >
-                    <span className="truncate">{new URL(c.url).hostname}</span>
-                  </Button>
-                )}
-              </div>
-            )}
-          </div>
-        ))}
-        {backlinks.map((p) => (
-          <Button
-            size="xs"
-            variant="ghost"
-            key={p.id}
-            className="max-w-full"
-            onClick={() => select(p.id)}
+    <div className="divide-y">
+      {sources.map((c, index) => (
+        <section key={c.id} className="space-y-2 py-3 first:pt-0">
+          <button
+            type="button"
+            ref={c.id === citation?.id ? active : undefined}
+            className="group flex w-full items-start gap-1 rounded-md p-1 text-left font-medium hover:bg-accent"
+            aria-expanded={expanded === c.id}
+            onClick={() => setExpanded(expanded === c.id ? undefined : c.id)}
           >
-            <span className="truncate">↗ {p.title}</span>
-          </Button>
-        ))}
-        {!sources.length && !backlinks.length && (
-          <p className="text-muted-foreground">
-            {t('investment.wiki.noSources', 'No citations or incoming links yet.')}
-          </p>
-        )}
-      </section>
-      <section className="space-y-2 border-t pt-3">
-        <h3 className="font-semibold">{t('investment.wiki.evolution', 'Evolution')}</h3>
-        <ol className="space-y-1 border-l pl-2">
-          {detail.evolution.toReversed().map((e) => (
-            <li key={e.id}>
-              <button
-                type="button"
-                className="w-full space-y-1 rounded-md p-1 text-left hover:bg-accent"
-                onClick={() => history(e.revision)}
+            <ChevronRight className="mt-0.5 size-3 shrink-0 text-muted-foreground group-aria-expanded:rotate-90" />
+            <span>
+              <bdi className="mr-1 text-muted-foreground">[{index + 1}]</bdi>
+              <bdi>{c.title}</bdi>
+            </span>
+          </button>
+          <div className="space-y-2 pl-5">
+            {expanded === c.id && (
+              <blockquote
+                dir="auto"
+                className="select-text whitespace-pre-wrap border-l-2 pl-2 leading-5"
               >
-                <span className="block text-2xs text-muted-foreground">
-                  v{e.revision} · {new Date(e.recordedAt).toLocaleDateString(locale)} ·{' '}
-                  {e.author === 'agent'
-                    ? t('investment.wiki.agent', 'Agent')
-                    : e.author === 'user'
-                      ? t('investment.wiki.you', 'You')
-                      : t('investment.wiki.import', 'Imported')}
-                </span>
-                {e.summary && <bdi className="block">{e.summary}</bdi>}
-              </button>
-            </li>
-          ))}
-        </ol>
-      </section>
+                {c.quote}
+              </blockquote>
+            )}
+            <p className="text-2xs text-muted-foreground">
+              {c.publisher && (
+                <>
+                  <bdi>{c.publisher}</bdi> ·{' '}
+                </>
+              )}
+              {c.publishedAt?.slice(0, 10) ?? new Date(c.capturedAt).toLocaleDateString(locale)}
+            </p>
+            {c.url && <SourceLink url={c.url} />}
+          </div>
+        </section>
+      ))}
+      {!sources.length && (
+        <p className="text-muted-foreground">
+          {t('investment.wiki.noCitations', 'No sources cited on this page.')}
+        </p>
+      )}
     </div>
   )
 }

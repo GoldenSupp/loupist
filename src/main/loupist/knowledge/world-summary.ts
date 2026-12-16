@@ -29,6 +29,7 @@ export function worldSummary(raw: string, id: string) {
       relation,
       to,
       title,
+      ...(result.data.url && { url: result.data.url }),
       excerpt: source.slice(start, end),
       revision: previousRevisionId ?? sourceRevision(result.data),
       raw

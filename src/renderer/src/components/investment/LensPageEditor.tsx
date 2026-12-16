@@ -12,7 +12,8 @@ import {
 } from '@tiptap/react'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import type { Node } from '@tiptap/pm/model'
-import { Bold, Heading2, Italic, List, Lock, Quote } from 'lucide-react'
+import { LensToolbar } from './LensToolbar'
+import { Lock } from 'lucide-react'
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
 import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
@@ -26,6 +27,8 @@ import {
   syncDocLinkMenu
 } from '../editor/rich-markdown/doc-links/rich-markdown-commands'
 import { commitRichMarkdownSerialization } from '../editor/rich-markdown/document/rich-markdown-serialization-commit'
+import { citedSources, lensLinkResolver, type LensLibraryPage } from './lens-api'
+import { LensWikiLink, WikiLinks } from './LensWikiLink'
 import { Badge } from '../ui/badge'
 import { Button } from '../ui/button'
 import { Textarea } from '../ui/textarea'
@@ -40,21 +43,20 @@ import {
 type LensPageEditorProps = {
   body: string
   readOnly: boolean
-  pages?: { id: string; title: string; aliases?: string[] }[]
+  pages: LensLibraryPage[]
   citations?: CitationSnapshot[]
   onChange: (body: string) => void
   onCitation: (id: string) => void
   onLink: (url: string) => void
 }
 
-const wikiKey = (value: string) => value.normalize('NFKC').trim().toLowerCase()
-
 const Sources = createContext<Pick<LensPageEditorProps, 'citations' | 'onCitation'> | null>(null)
 
 function CitationChip({ node }: NodeViewProps) {
   const sources = useContext(Sources)
   const id = String(node.attrs.ref)
-  const source = sources?.citations?.find((item) => item.id === id)
+  const index = sources?.citations?.findIndex((item) => item.id === id) ?? -1
+  const source = sources?.citations?.[index]
   return (
     <NodeViewWrapper as="sup" contentEditable={false}>
       <Tooltip>
@@ -71,7 +73,7 @@ function CitationChip({ node }: NodeViewProps) {
               sources?.onCitation(id)
             }}
           >
-            <span className="truncate text-2xs">{id}</span>
+            <span className="truncate text-2xs">{source ? index + 1 : id}</span>
           </Button>
         </TooltipTrigger>
         <TooltipContent side="top" sideOffset={4}>
@@ -111,61 +113,26 @@ function noteBadges(doc: Node, template: HTMLElement | null, sections: ReturnTyp
   return heading === sections.length ? DecorationSet.create(doc, decorations) : DecorationSet.empty
 }
 
-function LensToolbar({ editor, showSource }: { editor: Editor | null; showSource: () => void }) {
-  const t = useTranslate()
-  const tools = [
-    {
-      label: t('auto.components.editor.RichMarkdownToolbar.d34a2021c8', 'Heading 2'),
-      icon: Heading2,
-      run: () => editor?.chain().focus().toggleHeading({ level: 2 }).run()
-    },
-    {
-      label: t('auto.components.editor.RichMarkdownToolbar.4f9e789fe0', 'Bold'),
-      icon: Bold,
-      run: () => editor?.chain().focus().toggleBold().run()
-    },
-    {
-      label: t('auto.components.editor.RichMarkdownToolbar.6b4ccf9493', 'Italic'),
-      icon: Italic,
-      run: () => editor?.chain().focus().toggleItalic().run()
-    },
-    {
-      label: t('auto.components.editor.RichMarkdownToolbar.5d1539e5a9', 'Bullet list'),
-      icon: List,
-      run: () => editor?.chain().focus().toggleBulletList().run()
-    },
-    {
-      label: t('auto.components.editor.RichMarkdownToolbar.f6a51cb9af', 'Quote'),
-      icon: Quote,
-      run: () => editor?.chain().focus().toggleBlockquote().run()
+export function scrollToLensHeading(article: HTMLElement | null, index: number) {
+  if (!article) {
+    return
+  }
+  const source = article.querySelector<HTMLTextAreaElement>('textarea[data-lens-markdown]')
+  if (!source) {
+    article
+      .querySelectorAll('.rich-markdown-editor > :is(h1,h2,h3,h4,h5,h6)')
+      [index]?.scrollIntoView({ block: 'start' })
+    return
+  }
+  let offset = 0
+  for (const section of split(source.value)) {
+    if (section.depth && index-- === 0) {
+      source.focus()
+      source.setSelectionRange(offset, offset + section.text.split('\n', 1)[0].length)
+      return
     }
-  ]
-  return (
-    <div className="flex flex-wrap items-center gap-0.5 text-muted-foreground">
-      {tools.map(({ label, icon: Icon, run }) => (
-        <Tooltip key={label}>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              aria-label={label}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={run}
-            >
-              <Icon className="size-3.5" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top" sideOffset={4}>
-            {label}
-          </TooltipContent>
-        </Tooltip>
-      ))}
-      <Button className="ml-auto" variant="ghost" size="xs" type="button" onClick={showSource}>
-        {t('investment.lens.markdown', 'Markdown')}
-      </Button>
-    </div>
-  )
+    offset += section.text.length
+  }
 }
 
 function refreshWikiLinks(editor: Editor, isResolved: (target: string) => boolean) {
@@ -191,16 +158,25 @@ function LensRichMarkdownEditor({
   const root = useRef<HTMLDivElement>(null)
   const badge = useRef<HTMLSpanElement>(null)
   const ownedSections = useMemo(() => split(body).filter((section) => section.depth > 0), [body])
-  const sources = useMemo(() => ({ citations, onCitation }), [citations, onCitation])
-  const [options] = useState(() => lensMarkdownOptions(body, citationChip))
+  const sources = useMemo(
+    () => ({ citations: citedSources(body, citations ?? []), onCitation }),
+    [body, citations, onCitation]
+  )
+  const [options] = useState(() =>
+    lensMarkdownOptions(
+      body,
+      citationChip,
+      ReactNodeViewRenderer(LensWikiLink, { stopEvent: () => false })
+    )
+  )
   const originalSourceRef = useRef(body)
   const baseCanonicalRef = useRef('')
   const lastCommittedMarkdownRef = useRef(body)
   const active = useRef<Editor | null>(null)
   const markdownDocuments = useMemo(
     () =>
-      (pages ?? []).flatMap((page) =>
-        [...new Set([page.title, ...(page.aliases ?? [])])].map((name) => ({
+      pages.flatMap((page) =>
+        [...new Set([page.title, ...page.aliases])].map((name) => ({
           filePath: `${page.id}#${name}`,
           relativePath: page.id,
           basename: page.id,
@@ -210,20 +186,10 @@ function LensRichMarkdownEditor({
     [pages]
   )
   const menu = useRichMarkdownMenuController({ markdownDocuments })
-  const targetIds = useMemo(() => {
-    const ids = new Map<string, string | null>()
-    for (const page of pages ?? []) {
-      for (const label of [page.id, page.title, ...(page.aliases ?? [])]) {
-        const key = wikiKey(label)
-        const existing = ids.get(key)
-        ids.set(key, existing === undefined || existing === page.id ? page.id : null)
-      }
-    }
-    return (target: string) => ids.get(wikiKey(target.split('#')[0]))
-  }, [pages])
+  const links = useMemo(() => ({ resolve: lensLinkResolver(pages) }), [pages])
   function openPage(target: string) {
-    const resolved = targetIds(target)
-    const url = `loupist:lens/${resolved ?? wikiKey(target.split('#')[0])}`
+    const resolved = links.resolve(target)
+    const url = `loupist:lens/${resolved?.id ?? target.split('#')[0].trim().toLowerCase()}`
     if (resolved === null) {
       toast.warning(
         t('investment.lens.ambiguousLink', 'Several pages match this link. Use the page ID.')
@@ -246,16 +212,22 @@ function LensRichMarkdownEditor({
       decorations: ({ doc }) => noteBadges(doc, badge.current, ownedSections),
       handleDOMEvents: {
         keydown: (_view, event) => {
+          const target = event.target
           if (
             event.key !== 'Enter' ||
-            !(event.target instanceof HTMLElement) ||
-            !event.target.dataset.docLinkTarget ||
+            !(target instanceof HTMLElement) ||
+            !target.hasAttribute('data-doc-link-resolved') ||
             isImeOwnedKeyboardEvent(event)
           ) {
             return false
           }
+          const link =
+            target.querySelector<HTMLElement>('[data-doc-link-target]')?.dataset.docLinkTarget
+          if (!link) {
+            return false
+          }
           event.preventDefault()
-          openPage(event.target.dataset.docLinkTarget)
+          openPage(link)
           return true
         },
         click: (_view, event) => {
@@ -329,15 +301,14 @@ function LensRichMarkdownEditor({
   }, [editor])
   useLayoutEffect(() => {
     if (editor) {
-      refreshWikiLinks(editor, (target) => !!targetIds(target))
+      refreshWikiLinks(editor, (target) => !!links.resolve(target))
     }
-  }, [editor, targetIds])
+  }, [editor, links])
   useLayoutEffect(() => {
     editor?.setEditable(!readOnly, false)
   }, [editor, readOnly])
   return (
-    <div ref={root} className="min-w-0 [&_[data-doc-link-target]]:cursor-pointer">
-      {!readOnly && <LensToolbar editor={editor} showSource={showSource} />}
+    <div ref={root} className="group/editor min-w-0 [&_[data-doc-link-target]]:cursor-pointer">
       <div hidden>
         <Badge ref={badge} variant="compactMuted" className="ml-2 select-none align-middle">
           <Lock />
@@ -345,8 +316,15 @@ function LensRichMarkdownEditor({
         </Badge>
       </div>
       <Sources value={sources}>
-        <EditorContent editor={editor} />
+        <WikiLinks value={links}>
+          <EditorContent editor={editor} />
+        </WikiLinks>
       </Sources>
+      {!readOnly && (
+        <div className="sticky bottom-4 z-10 mx-auto hidden w-fit max-w-full rounded-md border bg-popover p-1 shadow-floating group-focus-within/editor:block">
+          <LensToolbar editor={editor} showSource={showSource} />
+        </div>
+      )}
       {menu.docLinkMenu && !readOnly && (
         <RichMarkdownDocLinkMenu
           editor={editor}
@@ -393,6 +371,7 @@ export function LensPageEditor(props: LensPageEditorProps) {
       <Textarea
         aria-label={t('investment.lens.documentBody', 'Page text')}
         variant="code"
+        data-lens-markdown=""
         className="field-sizing-content min-h-64 resize-y"
         value={props.body}
         readOnly={props.readOnly}

@@ -13,7 +13,7 @@ export const label = lazyZodSchema(() =>
         value.isWellFormed() &&
         !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value) &&
         Buffer.byteLength(value) <= WORLD_LABEL_BYTES,
-      `Keep the title and each label on one trimmed line of 1–${WORLD_LABEL_BYTES} UTF-8 bytes. Use a short source title and cite long URLs in the reply.`
+      `Keep the title and each label on one trimmed line of 1–${WORLD_LABEL_BYTES} UTF-8 bytes. Put the public source URL in the optional url field.`
     )
 )
 export const labels = lazyZodSchema(() =>

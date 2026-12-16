@@ -123,7 +123,7 @@ export function buildAskAgentDraft(args: {
   }
   const prompt = t(
     'investment.worldCanvas.askPromptFooter',
-    'Review the citations above, highlight any unresolved discrepancies, and summarize key investment implications.'
+    'Review the cited sources and highlight any unresolved discrepancies.'
   )
   const budget = 1200 - prompt.length - 1
   while (lines.length && fence(lines.join('\n')).length > budget) {

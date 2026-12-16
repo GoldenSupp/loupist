@@ -3,6 +3,7 @@ export const WORLD_LABEL_BYTES = 96
 
 export type WorldFact = {
   title: string
+  url?: string
   source: string
   /** UTF-16 offsets into the unchanged source, end exclusive. */
   start: number

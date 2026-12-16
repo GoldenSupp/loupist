@@ -36,7 +36,7 @@ export function WorldListView({
     <div
       role="region"
       aria-label={t('investment.worldCanvas.listView', 'List view')}
-      className="scrollbar-sleek max-h-[520px] space-y-3 overflow-y-auto rounded-lg border border-border bg-card p-3"
+      className="scrollbar-sleek h-full space-y-3 overflow-y-auto p-3"
     >
       <div className="grid min-w-0 grid-cols-1 gap-2 @md:grid-cols-2">
         {page.nodes.map((node) => {

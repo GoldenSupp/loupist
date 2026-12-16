@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { build } from 'esbuild'
+import { automaticTrial } from './automatic.mjs'
+import { researchTrial } from './research.mjs'
 import challenge from './challenge.json' with { type: 'json' }
 import { entities, literals, passages, screen, variants } from './cases.mjs'
 
@@ -13,6 +15,8 @@ const { values } = parseArgs({
   options: {
     prompts: { type: 'boolean' },
     responses: { type: 'string' },
+    auto: { type: 'boolean' },
+    research: { type: 'string' },
     plan: { type: 'string' }
   }
 })
@@ -47,6 +51,7 @@ async function bundle() {
     stdin: {
       resolveDir: base,
       contents: `
+        ${values.auto ? "export { automaticRoute } from './processing/automatic'" : ''}
         export { key } from './contract'
         export { reviewedQuantity } from './lens-wiki/legacy-quantity'
         export { registerProfileKnowledge, closeProfileReceipts } from './receipt-client'
@@ -498,6 +503,16 @@ try {
   } else {
     if (values.plan) {
       await profile(api, 'plan', agentPlan)
+    }
+    if (values.auto) {
+      await profile(api, 'automatic', ({ ctx }) => automaticTrial(api, ctx, grade))
+    }
+    if (values.research) {
+      const plans = JSON.parse(await readFile(values.research, 'utf8'))
+      assert.equal(plans.length, 3)
+      for (const [i, plan] of plans.entries()) {
+        await profile(api, `research-${i}`, (p) => researchTrial(p, grade, plan, i))
+      }
     }
     await profile(api, 'history', history)
     await profile(api, 'replay', (p) => replay(api, p))

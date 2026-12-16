@@ -1,5 +1,14 @@
-import { useEffect, useState } from 'react'
-import { CircleAlert, NotebookPen, Plus, SlidersHorizontal } from 'lucide-react'
+import { useState } from 'react'
+import {
+  BookOpen,
+  ChevronRight,
+  CircleAlert,
+  FileText,
+  Folder,
+  NotebookPen,
+  Plus,
+  SlidersHorizontal
+} from 'lucide-react'
 import { viewLabels } from './investment-labels'
 import { useTranslate } from '@/i18n/use-translate'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
@@ -7,14 +16,16 @@ import { pageId } from '../../../../shared/loupist/lens-id'
 import { Button } from '../ui/button'
 import { Textarea } from '../ui/textarea'
 import { Input } from '../ui/input'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible'
+import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip'
 import { Badge } from '../ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select'
-import { pageList, useLensRead, type LensCall, type loadLibrary } from './lens-api'
+import type { LensCall, loadLibrary } from './lens-api'
 import { LensExchange } from './LensExchange'
 import type { LensComparisonSeed } from './world-canvas/WorldInspectorPanel'
 import type { LensRequest } from '../../../../shared/loupist/lens-request'
 
-function useKindNames() {
+export function useKindNames() {
   const t = useTranslate()
   return {
     entity: t('investment.wiki.entity', 'Entity'),
@@ -154,7 +165,6 @@ export function LensLibrary({
   refresh,
   select,
   current,
-  version,
   drafts
 }: {
   workspace: string
@@ -163,71 +173,64 @@ export function LensLibrary({
   refresh: () => void
   select: (id: string) => void
   current: string
-  version: number
   drafts: ReadonlyMap<string, unknown>
 }) {
   const t = useTranslate()
   const names = useKindNames()
-  const [query, setQuery] = useState('')
-  const [debounced, setDebounced] = useState('')
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(query.trim()), 180)
-    return () => clearTimeout(timer)
-  }, [query])
-  const results = useLensRead(debounced, version, () =>
-    pageList(request, { action: 'search', query: debounced })
-  )
-  const pages = debounced ? (results?.data ?? []) : library.pages
+  const { pages } = library
   const attention = pages.filter((p) => library.attention.has(p.id))
   function rows(list: typeof pages) {
     return list.map((p) => (
-      <button
-        type="button"
+      <div
         key={p.id}
-        title={p.title}
         data-current={p.id === current}
-        aria-current={p.id === current ? 'page' : undefined}
-        className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent data-[current=true]:bg-accent data-[current=true]:font-medium"
-        onClick={() => select(p.id)}
+        className="rounded-md data-[current=true]:bg-accent"
       >
-        <bdi className="truncate">{p.title}</bdi>
-        {drafts.has(p.id) && <NotebookPen className="size-3 shrink-0" />}
-      </button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost-inset"
+              size="toolbar"
+              data-current={p.id === current}
+              aria-current={p.id === current ? 'page' : undefined}
+              className="w-full justify-start"
+              onClick={() => select(p.id)}
+            >
+              {drafts.has(p.id) ? (
+                <NotebookPen className="size-3.5" />
+              ) : (
+                <FileText className="size-3.5 text-muted-foreground" />
+              )}
+              <bdi className={p.id === current ? 'truncate' : 'truncate font-normal'}>
+                {p.title}
+              </bdi>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="right" sideOffset={4} className="max-w-72 wrap-anywhere">
+            <bdi>{p.title}</bdi>
+            {p.ambiguous && <span className="block font-mono">{p.id}</span>}
+          </TooltipContent>
+        </Tooltip>
+      </div>
     ))
   }
   return (
     <nav
-      className="flex h-full min-h-0 flex-col gap-3 text-xs"
+      className="flex h-full min-h-0 flex-col text-xs"
       aria-label={t('investment.wiki.pages', 'Lens pages')}
     >
-      <div className="flex items-center justify-between gap-1">
-        <h2 className="font-semibold">{viewLabels(t).lens}</h2>
-        <Button variant="outline" size="xs" onClick={() => select('new')}>
+      <div className="flex h-11 shrink-0 items-center justify-between gap-1 border-b pl-4 pr-2">
+        <h2 className="flex items-center gap-2 font-semibold">
+          <BookOpen className="size-4" />
+          {viewLabels(t).lens}
+        </h2>
+        <Button variant="ghost-muted" size="xs" onClick={() => select('new')}>
           <Plus />
           {t('investment.wiki.new', 'New page')}
         </Button>
       </div>
-      <Input
-        value={query}
-        maxLength={512}
-        placeholder={t('investment.wiki.search', 'Find pages')}
-        aria-label={t('investment.wiki.search', 'Find pages')}
-        className="h-8"
-        onChange={(e) => setQuery(e.target.value)}
-      />
-      <button
-        type="button"
-        className="flex w-full items-center gap-2 rounded-md px-2 py-1 hover:bg-accent aria-current:bg-accent"
-        aria-current={current === 'rules' ? 'page' : undefined}
-        onClick={() => select('rules')}
-      >
-        <SlidersHorizontal className="size-3.5" />
-        {t('investment.wiki.rules', 'My Rules')}
-        <Badge variant="compactOutline" className="ml-auto">
-          {library.rulesEnabled ? t('investment.wiki.on', 'On') : t('investment.wiki.off', 'Off')}
-        </Badge>
-      </button>
-      <div className="scrollbar-sleek min-h-0 flex-1 space-y-3 overflow-y-auto">
+      <div className="scrollbar-sleek min-h-0 flex-1 space-y-1 overflow-y-auto px-2 py-3">
         {library.alertsUnavailable && (
           <p>{t('investment.wiki.alertsUnavailable', 'Check alerts are unavailable.')}</p>
         )}
@@ -251,24 +254,46 @@ export function LensLibrary({
         {Object.entries(names).map(([kind, label]) => {
           const list = pages.filter((p) => p.kind === kind)
           return list.length ? (
-            <section key={kind}>
-              <h3 className="mb-1 flex items-center justify-between px-2 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-                {label}
-                <span className="tabular-nums">{list.length}</span>
-              </h3>
-              {rows(list)}
-            </section>
+            <Collapsible key={kind} defaultOpen>
+              <CollapsibleTrigger asChild>
+                <Button variant="ghost-inset" size="toolbar" className="group w-full justify-start">
+                  <ChevronRight className="size-3 text-muted-foreground group-data-[state=open]:rotate-90" />
+                  <Folder className="size-3.5 text-muted-foreground" />
+                  {label}
+                  <span className="ml-auto pr-1 text-2xs font-normal tabular-nums text-muted-foreground">
+                    {list.length}
+                  </span>
+                </Button>
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <div className="ml-3 border-l pl-1">{rows(list)}</div>
+              </CollapsibleContent>
+            </Collapsible>
           ) : null
         })}
-        {results?.error ? (
-          <p role="alert">{t('investment.wiki.searchFailed', 'Search unavailable. Try again.')}</p>
-        ) : (
-          results?.data?.length === 0 && (
-            <p>{t('investment.wiki.noResults', 'No matching pages.')}</p>
-          )
-        )}
       </div>
-      <div className="border-t pt-2">
+      <div className="space-y-1 border-t p-2">
+        <div
+          data-current={current === 'rules'}
+          className="rounded-md data-[current=true]:bg-accent"
+        >
+          <Button
+            variant="ghost-inset"
+            size="xs"
+            className="w-full justify-start"
+            aria-current={current === 'rules' ? 'page' : undefined}
+            data-current={current === 'rules'}
+            onClick={() => select('rules')}
+          >
+            <SlidersHorizontal className="size-3.5" />
+            {t('investment.wiki.rules', 'My Rules')}
+            <Badge variant="compactSubtle" className="ml-auto">
+              {library.rulesEnabled
+                ? t('investment.wiki.on', 'On')
+                : t('investment.wiki.off', 'Off')}
+            </Badge>
+          </Button>
+        </div>
         <LensExchange workspace={workspace} domain="lens" request={request} refresh={refresh} />
       </div>
     </nav>

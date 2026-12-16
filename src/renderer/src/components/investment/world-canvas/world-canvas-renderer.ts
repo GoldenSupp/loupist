@@ -1,6 +1,7 @@
 import type { Translate } from '@/i18n/use-translate'
 import type { WorldEdge, WorldNode } from '../../../../../shared/loupist/world-query'
-import { drawWorldNodeCard } from './world-canvas-card-painter'
+import type { WorldRole } from './world-canvas-roles'
+import { collides, drawWorldNodeCard, type LabelBounds } from './world-canvas-card-painter'
 import type { WorldLayoutPositions } from './world-canvas-layout-protocol'
 import {
   roundedRectPath,
@@ -13,6 +14,8 @@ import {
   computeWorldLod,
   edgeControlPoint,
   measureWorldCard,
+  nodeOrbRadius,
+  quadPoint,
   type WorldCamera,
   type WorldCardSize
 } from './world-canvas-viewport'
@@ -27,6 +30,7 @@ export type WorldCanvasDrawInput = {
   edges: readonly WorldEdge[]
   displayLabels: ReadonlyMap<string, string>
   positions: WorldLayoutPositions
+  roles: ReadonlyMap<string, WorldRole>
   sizes: ReadonlyMap<string, WorldCardSize>
   curveOffsets: ReadonlyMap<string, number>
   selectedItem: { kind: 'node' | 'edge'; id: string } | null
@@ -34,19 +38,17 @@ export type WorldCanvasDrawInput = {
   t: Translate
 }
 
-/** Renders the complete 2D World topology, edges, and CJK-capable financial cards. */
-export function drawWorldCanvas(ctx: WorldCanvasContext, input: WorldCanvasDrawInput): void {
-  const { width, height, dpr, camera, theme, nodes, edges, positions, sizes } = input
+export type WorldLabelHit = LabelBounds & { kind: 'node' | 'edge'; id: string }
+
+export function drawWorldCanvas(
+  ctx: WorldCanvasContext,
+  input: WorldCanvasDrawInput
+): WorldLabelHit[] {
+  const { width, height, dpr, camera, nodes, edges, positions, sizes } = input
   ctx.save()
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-  ctx.fillStyle = theme.background
-  ctx.fillRect(0, 0, width, height)
-
+  ctx.clearRect(0, 0, width, height)
   const lod = computeWorldLod(camera.zoom, edges.length)
-  if (lod.showGrid) {
-    drawDotGrid(ctx, width, height, camera, theme)
-  }
-
   ctx.translate(width / 2, height / 2)
   ctx.scale(camera.zoom, camera.zoom)
   ctx.translate(-camera.x, -camera.y)
@@ -55,16 +57,28 @@ export function drawWorldCanvas(ctx: WorldCanvasContext, input: WorldCanvasDrawI
   const edgePills: EdgePillDescriptor[] = []
   for (const edge of edges) {
     const pill = drawWorldEdge(ctx, edge, input, focusNodeId, focusEdgeId)
-    if (pill) {
+    if (pill && (pill.active || (lod.showAllEdgeLabels && !connectedNodes.size))) {
       edgePills.push(pill)
     }
   }
+  const hits: WorldLabelHit[] = []
+  const placed: LabelBounds[] = []
   for (const node of nodes) {
+    const pos = positions[node.id]
+    if (pos) {
+      const r = nodeOrbRadius(sizes.get(node.id) ?? measureWorldCard(node))
+      placed.push({ x: pos.x - r, y: pos.y - r, w: r * 2, h: r * 2 })
+    }
+  }
+  const priority = (n: WorldNode) =>
+    n.id === focusNodeId ? 3 : connectedNodes.has(n.id) ? 2 : n.evidenceCount > 2 ? 1 : 0
+  for (const node of [...nodes].sort((a, b) => priority(b) - priority(a))) {
     const pos = positions[node.id]
     if (!pos) {
       continue
     }
     const dimmed = connectedNodes.size > 0 && !connectedNodes.has(node.id)
+    const index = placed.length
     drawWorldNodeCard(
       ctx,
       node,
@@ -72,11 +86,16 @@ export function drawWorldCanvas(ctx: WorldCanvasContext, input: WorldCanvasDrawI
       sizes.get(node.id) ?? measureWorldCard(node),
       input,
       lod,
-      dimmed
+      dimmed,
+      placed
     )
+    if (placed[index]) {
+      hits.push({ ...placed[index], kind: 'node', id: node.id })
+    }
   }
-  drawFocusedEdgePills(ctx, edgePills, input.theme)
+  drawEdgePills(ctx, edgePills, input, placed, hits)
   ctx.restore()
+  return hits
 }
 
 type EdgePillDescriptor = {
@@ -85,7 +104,8 @@ type EdgePillDescriptor = {
   ctrl: { x: number; y: number }
   end: { x: number; y: number }
   contested: boolean
-  hovered: boolean
+  active: boolean
+  direct: boolean
 }
 
 function collectFocusNeighborhood(input: WorldCanvasDrawInput): {
@@ -115,29 +135,6 @@ function collectFocusNeighborhood(input: WorldCanvasDrawInput): {
     }
   }
   return { focusNodeId, focusEdgeId, connectedNodes }
-}
-
-function drawDotGrid(
-  ctx: WorldCanvasContext,
-  width: number,
-  height: number,
-  camera: WorldCamera,
-  theme: WorldCanvasTheme
-): void {
-  const step = 36 * camera.zoom
-  if (step < 14) {
-    return
-  }
-  const offsetX = (((width / 2 - camera.x * camera.zoom) % step) + step) % step
-  const offsetY = (((height / 2 - camera.y * camera.zoom) % step) + step) % step
-  ctx.save()
-  ctx.fillStyle = theme.border
-  for (let x = offsetX; x < width; x += step) {
-    for (let y = offsetY; y < height; y += step) {
-      ctx.fillRect(x, y, 1.5, 1.5)
-    }
-  }
-  ctx.restore()
 }
 
 function drawWorldEdge(
@@ -203,52 +200,59 @@ function drawWorldEdge(
   ctx.fill()
 
   ctx.restore()
-  return selected || hovered ? { edge, start, ctrl, end, contested, hovered } : null
+  return dimmed ? null : { edge, start, ctrl, end, contested, active, direct: selected || hovered }
 }
 
-function drawFocusedEdgePills(
+function drawEdgePills(
   ctx: WorldCanvasContext,
-  pills: readonly EdgePillDescriptor[],
-  theme: WorldCanvasTheme
+  pills: EdgePillDescriptor[],
+  input: WorldCanvasDrawInput,
+  placed: LabelBounds[],
+  hits: WorldLabelHit[]
 ): void {
-  if (pills.length === 0) {
-    return
-  }
-  const ordered =
-    pills.length > 1 ? [...pills].sort((a, b) => Number(b.hovered) - Number(a.hovered)) : pills
-  const placed: { x1: number; y1: number; x2: number; y2: number }[] = []
+  const { theme, camera } = input
+  const scale = 1 / camera.zoom
   ctx.save()
-  for (const pill of ordered) {
-    const { edge, start, ctrl, end, contested } = pill
-    const midX = 0.25 * start.x + 0.5 * ctrl.x + 0.25 * end.x
-    const midY = 0.25 * start.y + 0.5 * ctrl.y + 0.25 * end.y
-    const labelText = edge.kind === 'meta' ? `${edge.label} · ${edge.evidenceCount}` : edge.label
-    ctx.font = `500 10px ${theme.fontSans}`
-    const pillW = Math.min(150, ctx.measureText(labelText).width) + 12
-    const rect = { x1: midX - pillW / 2, y1: midY - 9, x2: midX + pillW / 2, y2: midY + 9 }
-    const overlaps = placed.some(
-      (prev) =>
-        !(
-          rect.x2 + 4 < prev.x1 ||
-          rect.x1 - 4 > prev.x2 ||
-          rect.y2 + 4 < prev.y1 ||
-          rect.y1 - 4 > prev.y2
-        )
-    )
-    if (overlaps) {
-      continue
+  ctx.scale(scale, scale)
+  ctx.font = `500 11px ${theme.fontSans}`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  for (const pill of pills.sort((a, b) => Number(b.direct) - Number(a.direct))) {
+    const { edge, start, ctrl, end, contested, active, direct } = pill
+    const relation = edge.label.replaceAll('_', ' ')
+    const title = edge.kind === 'meta' ? `${relation} · ${edge.evidenceCount}` : relation
+    const label = truncateCanvasText(ctx, title, direct ? 210 : 120)
+    const w = Math.ceil(ctx.measureText(label).width) + 14
+    const h = 20
+    for (const t of [0.5, 0.38, 0.62, 0.26, 0.74]) {
+      const point = quadPoint(start, ctrl, end, t)
+      const rect = {
+        x: point.x - (w * scale) / 2,
+        y: point.y - (h * scale) / 2,
+        w: w * scale,
+        h: h * scale
+      }
+      if (collides(rect, placed)) {
+        continue
+      }
+      placed.push(rect)
+      hits.push({ ...rect, kind: 'edge', id: edge.id })
+      const x = Math.round(rect.x / scale) + 0.5
+      const y = Math.round(rect.y / scale) + 0.5
+      roundedRectPath(ctx, x, y, w, h, h / 2)
+      ctx.fillStyle = active ? theme.card : theme.background
+      ctx.fill()
+      ctx.strokeStyle = contested ? theme.warningBorder : active ? theme.borderStrong : theme.border
+      ctx.lineWidth = 1
+      ctx.stroke()
+      ctx.fillStyle = contested
+        ? theme.warningText
+        : active
+          ? theme.foreground
+          : theme.mutedForeground
+      ctx.fillText(label, x + w / 2, y + h / 2 + 0.5)
+      break
     }
-    placed.push(rect)
-    roundedRectPath(ctx, rect.x1, rect.y1, pillW, 18, 9)
-    ctx.fillStyle = theme.card
-    ctx.fill()
-    ctx.strokeStyle = contested ? theme.warningBorder : theme.border
-    ctx.lineWidth = 1
-    ctx.stroke()
-    ctx.fillStyle = contested ? theme.warningText : theme.mutedForeground
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText(truncateCanvasText(ctx, labelText, pillW - 10), midX, midY + 0.5)
   }
   ctx.restore()
 }

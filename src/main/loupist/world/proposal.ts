@@ -1,3 +1,4 @@
+import { worldSourceUrl } from '../../../shared/loupist/public-source-url'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import type { WorldFact, WorldProposal } from '../../../shared/world-editor'
@@ -19,6 +20,7 @@ export const processingBody = lazyZodSchema(() =>
     z.strictObject({
       op: z.literal('run'),
       title: label,
+      url: worldSourceUrl.optional(),
       previousRevisionId: digest.optional(),
       request: z
         .strictObject({
@@ -52,12 +54,13 @@ export const review = lazyZodSchema(() =>
 export type Review = z.infer<typeof review>
 export type Trace = z.infer<typeof proposalTrace>
 
-type Source = Pick<WorldFact, 'title' | 'source' | 'start' | 'end'> & {
+type Source = Pick<WorldFact, 'title' | 'url' | 'source' | 'start' | 'end'> & {
   previousRevisionId?: string
 }
 
-export function sourceRevision({ title, source, start, end, previousRevisionId }: Source) {
-  return key('world.input', title, source, start, end, previousRevisionId ?? null)
+export function sourceRevision({ title, url, source, start, end, previousRevisionId }: Source) {
+  const base = key('world.input', title, source, start, end, previousRevisionId ?? null)
+  return url ? key('world.input.url', base, url) : base
 }
 
 export function parseProposal(text: string) {

@@ -4,7 +4,6 @@ import type {
   WorldProcessingPreference,
   WorldProcessingRequest,
   WorldProcessingResult,
-  WorldProcessingRoute,
   WorldProcessingState
 } from '../../../shared/world-processing'
 import { key, requireThat } from '../contract'
@@ -17,29 +16,13 @@ import {
   processingRevision,
   proposal,
   route,
-  routeMatchesChoice,
   runRequest,
   stripRouteCatalog
 } from './contract'
 import type { ProcessingSnapshot } from './settings'
 
-const hasChoice = (choices: readonly WorldProcessingRoute[], target: WorldProcessingPreference) =>
-  choices.some((choice) => routeMatchesChoice(target, choice))
-
-export type Execution = {
-  route: WorldProcessingRoute
-  prompt: string
-  signal: AbortSignal
-  beforeSend(): Promise<void>
-}
-export type Capability = {
-  choices: WorldProcessingRoute[]
-  stamp: string
-  reason?: WorldProcessingState['reason']
-  signal?: AbortSignal
-  check?(): void
-  execute(input: Execution): Promise<string>
-}
+import { hasChoice, selection, type Capability } from './automatic'
+export type { Capability, Execution } from './automatic'
 
 type Active = {
   caller: string
@@ -64,10 +47,10 @@ export function createWorldProcessor(
     reviewing = false
   ): WorldProcessingState {
     bound.check()
-    const { preference } = snapshot
+    const { preference, stamp, choices } = selection(snapshot, capability)
     const receipt = reviewing ? snapshot.selected : snapshot.last
-    const { stamp, choices } = capability
     const state = {
+      automatic: snapshot.automatic,
       preference: preference?.route ?? null,
       choices,
       revision: processingRevision(snapshot, stamp)
@@ -77,7 +60,9 @@ export function createWorldProcessor(
       return { ...state, status: 'running', requestId: running.requestId, runId: running.runId }
     }
     if (!preference) {
-      return { ...state, status: 'disabled', reason: capability.reason }
+      return snapshot.automatic
+        ? { ...state, status: 'unavailable', reason: capability.reason ?? 'model' }
+        : { ...state, status: 'disabled', reason: capability.reason }
     }
     const reason =
       capability.reason ??
@@ -122,10 +107,10 @@ export function createWorldProcessor(
 
   async function configure(
     context: WorldContext,
-    input: WorldProcessingPreference,
+    input: WorldProcessingPreference | 'auto',
     expected: string
   ) {
-    const parsed = route.nullable().parse(input)
+    const parsed = input === 'auto' ? null : route.nullable().parse(input)
     const preference = parsed ? stripRouteCatalog(parsed) : null
     const bound = bind(context)
     const { owner } = bound
@@ -134,7 +119,7 @@ export function createWorldProcessor(
     try {
       const previous = await bound.access()
       const capability = await resolve(context)
-      const { stamp, choices } = capability
+      const { stamp, choices } = selection(previous, capability)
       requireThat(expected === processingRevision(previous, stamp), 'stale')
       requireThat(
         !preference || (!capability.reason && hasChoice(choices, preference)),
@@ -148,9 +133,16 @@ export function createWorldProcessor(
       const snapshot = await bound.access({
         op: 'configure',
         revision: previous.revision,
-        preference: preference
-          ? { route: preference, stamp, configuration: previous.configuration }
-          : null
+        preference:
+          input === 'auto'
+            ? 'auto'
+            : preference
+              ? {
+                  route: preference,
+                  stamp: capability.stamp,
+                  configuration: previous.configuration
+                }
+              : null
       })
       return present(bound, snapshot, await resolve(context))
     } finally {
@@ -194,8 +186,8 @@ export function createWorldProcessor(
     try {
       const snapshot = await bound.access()
       const capability = await resolve(context)
-      const { preference, revision } = snapshot
-      const { stamp } = capability
+      const { revision } = snapshot
+      const { preference, stamp } = selection(snapshot, capability)
       const signal = AbortSignal.any([
         bound.signal,
         stop.signal,
@@ -216,7 +208,7 @@ export function createWorldProcessor(
         requireThat(
           latest.revision === revision &&
             latest.selected?.runId === runId &&
-            now.stamp === stamp &&
+            selection(latest, now).stamp === stamp &&
             !now.reason &&
             hasChoice(now.choices, preference?.route ?? null),
           'stale'
@@ -233,7 +225,14 @@ export function createWorldProcessor(
         'unavailable'
       )
       const digest = processingDigest(context.identity, request, preference.route, runId)
-      await bound.access({ op: 'reserve', requestId, runId, digest, revision })
+      await bound.access({
+        op: 'reserve',
+        requestId,
+        runId,
+        digest,
+        revision,
+        ...(snapshot.automatic ? { automatic: preference } : {})
+      })
       let sent = false
       let received = false
       let draft: T

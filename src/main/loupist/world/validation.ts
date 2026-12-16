@@ -1,3 +1,4 @@
+import { worldSourceUrl } from '../../../shared/loupist/public-source-url'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { label, source, exactPassage } from './fields'
@@ -17,6 +18,7 @@ export const editSchema = lazyZodSchema(() => {
         start: z.int().nonnegative(),
         end: z.int().positive(),
         title: label,
+        url: worldSourceUrl.optional(),
         from: label,
         relation: label,
         to: label

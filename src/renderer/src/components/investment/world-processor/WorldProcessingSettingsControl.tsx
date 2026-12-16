@@ -90,8 +90,16 @@ export function WorldProcessingSettingsControl({
     return <WorldSetup key={workspace} workspace={workspace} state={state.world} />
   }
 
-  const handleChange = (next: WorldProcessingPreference) => {
-    if (state.status !== 'unavailable' && preferenceKey(next) === preferenceKey(state.preference)) {
+  const handleChange = (choice: WorldProcessingPreference | 'auto') => {
+    const automatic = choice === 'auto'
+    const next = automatic ? null : choice
+    if (
+      automatic
+        ? state.automatic
+        : !state.automatic &&
+          state.status !== 'unavailable' &&
+          preferenceKey(next) === preferenceKey(state.preference)
+    ) {
       return
     }
     setBusy(true)
@@ -101,8 +109,8 @@ export function WorldProcessingSettingsControl({
         selector,
         action: 'world',
         verb: 'configure',
-        agent: next?.agent ?? 'off',
-        model: next?.option ?? next?.model ?? 'off',
+        agent: automatic ? 'auto' : (next?.agent ?? 'off'),
+        model: automatic ? 'auto' : (next?.option ?? next?.model ?? 'off'),
         ...(next?.effort ? { effort: next.effort } : {}),
         requestId: createNonSecureContextUuid()
       })

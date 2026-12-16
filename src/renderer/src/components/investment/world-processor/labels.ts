@@ -9,6 +9,15 @@ export function useProcessingLabels() {
     ),
     sectionTitle: t('investment.processor.sectionTitle', 'AI extraction model'),
     choice: t('investment.processor.choice', 'World model'),
+    auto: t('investment.processor.auto', 'Auto'),
+    automaticHint: t(
+      'investment.processor.automaticHint',
+      'Use a lightweight model from a connected account. You approve each passage before sending.'
+    ),
+    noLightweight: t(
+      'investment.processor.noLightweight',
+      'No lightweight model is available from a connected account. You can still add records directly.'
+    ),
     off: t('investment.processor.off', 'Off'),
     unavailable: t(
       'investment.processor.unavailable',

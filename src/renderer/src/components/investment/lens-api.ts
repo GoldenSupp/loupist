@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useReducer, useState } from 'react'
 import { z } from 'zod'
 import {
   citationSnapshot,
@@ -62,6 +62,10 @@ const detailSchema = z.object({
 })
 export type LensDetail = z.infer<typeof detailSchema>
 export type LensRow = z.infer<typeof summary>
+export type LensLibraryPage = LensRow & {
+  ambiguous: boolean
+  preview: () => Promise<string>
+}
 
 export async function pageList(request: LensCall, query: LensRequest) {
   const rows: LensRow[] = []
@@ -91,7 +95,23 @@ export async function loadLibrary(request: LensCall) {
     ...pages.filter((p) => p.suggested).map((p) => p.id)
   ])
   pages.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-  return { pages, attention, alertsUnavailable: !alerts, ...status }
+  const labels = indexLensPages(pages)
+  const library = pages.map((page): LensLibraryPage => {
+    // Each library refresh or revocation discards the rows and their in-flight previews.
+    let pending: Promise<string> | undefined
+    return {
+      ...page,
+      ambiguous: [page.title, ...page.aliases].some((name) => labels.get(wikiKey(name)) === null),
+      preview: () => {
+        pending ??= loadLensPreview(request, page.id).catch((error) => {
+          pending = undefined
+          throw error
+        })
+        return pending
+      }
+    }
+  })
+  return { pages: library, attention, alertsUnavailable: !alerts, ...status }
 }
 
 export async function loadPage(request: LensCall, id: string, includeHistory: boolean) {
@@ -133,4 +153,57 @@ export function useLensRead<T>(key: string, version: number, load: () => Promise
     }
   }, [key, version])
   return key && key === result?.key ? result : undefined
+}
+
+const wikiKey = (value: string) => value.normalize('NFKC').trim().toLowerCase()
+
+function indexLensPages<T extends LensRow>(pages: T[]) {
+  const index = new Map<string, T | null>()
+  for (const page of pages) {
+    for (const label of [page.id, page.title, ...page.aliases]) {
+      const key = wikiKey(label)
+      const existing = index.get(key)
+      index.set(key, existing === undefined || existing === page ? page : null)
+    }
+  }
+  return index
+}
+
+export function lensLinkResolver<T extends LensRow>(pages: T[]) {
+  const index = indexLensPages(pages)
+  return (target: string) => index.get(wikiKey(target.split('#')[0]))
+}
+
+async function loadLensPreview(request: LensCall, id: string) {
+  const { page } = detailSchema.parse(await request({ action: 'page.show', id }))
+  return page.body
+    .slice(0, 1024)
+    .replace(/^#+\s*/gm, '')
+    .replace(/\[\^[-\w]+\]/g, '')
+    .replace(/\[\[(?:[^\]|]*\|)?([^\]]+)\]\]/g, '$1')
+}
+
+export function useLensVersion(workspace: string) {
+  const [version, refresh] = useReducer((n) => n + 1, 0)
+  const [epoch, reset] = useReducer((n) => n + 1, 0)
+  useEffect(
+    () =>
+      window.api.loupist?.subscribe((notice) => {
+        if (notice.workspace !== workspace || notice.domain !== 'knowledge') {
+          return
+        }
+        if (notice.revoked) {
+          reset()
+        }
+        refresh()
+      }),
+    [workspace]
+  )
+  return { epoch, version, refresh }
+}
+
+export function citedSources(body: string, citations: LensDetail['citations']) {
+  const refs = new Set([...body.matchAll(/\[\^([a-zA-Z0-9_-]{1,96})\]/g)].map((m) => m[1]))
+  const byId = new Map(citations.map((item) => [item.id, item]))
+  return Array.from(refs).flatMap((id) => byId.get(id) ?? [])
 }

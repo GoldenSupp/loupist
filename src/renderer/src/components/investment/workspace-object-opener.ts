@@ -1,3 +1,4 @@
+import { rememberKnowledgeTab } from './knowledge-tab'
 import { currentListingLabel } from './use-project-watch'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
@@ -65,10 +66,10 @@ function defaultLabelForRef(ref: WorkspaceObjectRef): string {
   }
 }
 
-const lensDestinations = new EventTarget()
-export function onLensReopen(tabId: string, open: () => void) {
-  lensDestinations.addEventListener(tabId, open)
-  return () => lensDestinations.removeEventListener(tabId, open)
+const knowledgeDestinations = new EventTarget()
+export function onKnowledgeReopen(tabId: string, open: () => void) {
+  knowledgeDestinations.addEventListener(tabId, open)
+  return () => knowledgeDestinations.removeEventListener(tabId, open)
 }
 
 export function openWorkspaceObject(
@@ -236,8 +237,15 @@ export function openWorkspaceObject(
   ) {
     state.setTabLabel(existing.id, label)
   }
-  if (existing && (effectiveRef.kind === 'lens' || effectiveRef.kind === 'setup')) {
-    lensDestinations.dispatchEvent(new Event(tab.id))
+  if (existing) {
+    const entity = effectiveRef.kind === 'world' && effectiveRef.viewId === 'entity'
+    const page =
+      effectiveRef.kind === 'setup' ||
+      (effectiveRef.kind === 'lens' && effectiveRef.viewId === 'selection')
+    if (entity || page) {
+      rememberKnowledgeTab(scope, tab.id, entity ? { world: undefined } : { lens: undefined })
+      knowledgeDestinations.dispatchEvent(new Event(tab.id))
+    }
   }
   markWorkspaceObjectTabUserOwned(tab.id)
   state.activateTab(tab.id, { worktreeId })

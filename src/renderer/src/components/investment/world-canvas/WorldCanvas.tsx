@@ -11,6 +11,7 @@ import {
   worldToScreen,
   zoomAtPoint
 } from './world-canvas-viewport'
+import { WorldLegend } from './WorldLegend'
 import type { WorldSelection } from './world-explorer-state'
 
 export function WorldCanvas({
@@ -54,17 +55,27 @@ export function WorldCanvas({
   } | null>(null)
   const [hovered, setHovered] = useState<WorldSelection | null>(null)
 
-  const { viewport, cardSizes, positions, curveOffsets, camera, fitCamera, applyCamera, moveNode } =
-    useWorldCanvasController({
-      containerRef,
-      canvasRef,
-      page,
-      mode,
-      displayLabels,
-      selection,
-      hovered,
-      t
-    })
+  const {
+    viewport,
+    roles,
+    labelHits,
+    cardSizes,
+    positions,
+    curveOffsets,
+    camera,
+    fitCamera,
+    applyCamera,
+    moveNode
+  } = useWorldCanvasController({
+    containerRef,
+    canvasRef,
+    page,
+    mode,
+    displayLabels,
+    selection,
+    hovered,
+    t
+  })
   const zoomPct = Math.round(camera.zoom * 100)
   const zoomCentered = (factor: number) =>
     applyCamera(
@@ -94,6 +105,12 @@ export function WorldCanvas({
   }
 
   const pickAt = (wx: number, wy: number): WorldSelection | null => {
+    const label = labelHits.current.find(
+      ({ x, y, w, h }) => wx >= x && wx <= x + w && wy >= y && wy <= y + h
+    )
+    if (label) {
+      return { kind: label.kind, id: label.id }
+    }
     const hitNode = hitTestWorldNode(wx, wy, page.nodes, positions, cardSizes)
     if (hitNode) {
       return { kind: 'node', id: hitNode.id }
@@ -130,7 +147,7 @@ export function WorldCanvas({
   }, [applyCamera, camera, viewport.height, viewport.width])
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (isImeOwnedKeyboardEvent(event)) {
+    if (event.target !== event.currentTarget || isImeOwnedKeyboardEvent(event)) {
       return
     }
     if (event.key === 'Escape') {
@@ -215,12 +232,13 @@ export function WorldCanvas({
       )}
       onKeyDown={handleKeyDown}
       data-world-canvas-container="true"
-      className="relative h-[440px] max-h-[65vh] w-full min-w-0 overflow-hidden rounded-lg border border-border bg-background outline-none focus-visible:ring-2 focus-visible:ring-ring @lg:h-[520px]"
+      className="relative size-full min-w-0 overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
     >
       <canvas
         ref={canvasRef}
         width={Math.round(viewport.width * viewport.dpr)}
         height={Math.round(viewport.height * viewport.dpr)}
+        style={{ touchAction: 'none' }}
         className={
           !page.nodes.length
             ? 'invisible size-full'
@@ -232,7 +250,7 @@ export function WorldCanvas({
           if (event.button !== 0) {
             return
           }
-          event.currentTarget.focus({ preventScroll: true })
+          containerRef.current?.focus({ preventScroll: true })
           const coords = pointerWorldCoords(event.clientX, event.clientY)
           const hit = coords
             ? hitTestWorldNode(coords.wx, coords.wy, page.nodes, positions, cardSizes)
@@ -274,7 +292,10 @@ export function WorldCanvas({
           }
           const coords = pointerWorldCoords(event.clientX, event.clientY)
           if (coords) {
-            setHovered(pickAt(coords.wx, coords.wy))
+            const next = pickAt(coords.wx, coords.wy)
+            if (next?.id !== hovered?.id || next?.kind !== hovered?.kind) {
+              setHovered(next)
+            }
           }
         }}
         onPointerUp={(event) => {
@@ -287,6 +308,7 @@ export function WorldCanvas({
             if (!drag.moved) {
               const coords = pointerWorldCoords(event.clientX, event.clientY)
               if (coords) {
+                setHovered(null)
                 onSelect(pickAt(coords.wx, coords.wy))
               }
             }
@@ -313,65 +335,72 @@ export function WorldCanvas({
         }}
       />
 
-      {page.truncated || page.cursor !== null ? (
-        <div className="pointer-events-auto absolute bottom-3 left-3 flex items-center gap-2 rounded-md border border-border bg-card/90 px-2.5 py-1 text-2xs text-muted-foreground shadow-xs backdrop-blur-xs">
-          <span>
-            {t(
-              'investment.worldCanvas.showingBounded',
-              'Showing {{nodes}} nodes · {{edges}} links',
-              {
-                nodes: page.nodes.length,
-                edges: page.edges.length
-              }
-            )}
-          </span>
-          {page.cursor !== null && onLoadMore ? (
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              disabled={loadingMore}
-              onClick={onLoadMore}
-            >
-              {loadingMore
-                ? t('investment.worldCanvas.loadingMore', 'Loading…')
-                : t('investment.worldCanvas.loadMore', 'Load next page')}
-            </Button>
+      <div className="pointer-events-none absolute inset-x-3 bottom-3 flex flex-wrap items-end justify-between gap-2">
+        <div className="pointer-events-auto flex flex-col items-start gap-1.5">
+          <WorldLegend
+            roles={roles}
+            contested={page.nodes.some((node) => node.contestedCount > 0)}
+          />
+          {page.truncated || page.cursor !== null ? (
+            <div className="flex flex-wrap items-center gap-2 rounded-md border bg-card/95 px-2.5 py-1 text-2xs text-muted-foreground shadow-xs">
+              <span>
+                {t(
+                  'investment.worldCanvas.showingBounded',
+                  'Showing {{nodes}} nodes · {{edges}} links',
+                  {
+                    nodes: page.nodes.length,
+                    edges: page.edges.length
+                  }
+                )}
+              </span>
+              {page.cursor !== null && onLoadMore ? (
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  disabled={loadingMore}
+                  onClick={onLoadMore}
+                >
+                  {loadingMore
+                    ? t('investment.worldCanvas.loadingMore', 'Loading…')
+                    : t('investment.worldCanvas.loadMore', 'Load next page')}
+                </Button>
+              ) : null}
+            </div>
           ) : null}
         </div>
-      ) : null}
-
-      <div className="pointer-events-auto absolute right-3 bottom-3 flex items-center gap-1 rounded-md border border-border bg-card/90 p-1 shadow-xs backdrop-blur-xs">
-        <Button
-          type="button"
-          size="icon-xs"
-          variant="ghost"
-          aria-label={t('investment.worldCanvas.zoomOut', 'Zoom out')}
-          onClick={() => zoomCentered(0.85)}
-        >
-          <Minus className="size-3.5" />
-        </Button>
-        <span className="min-w-10 text-center font-mono text-2xs text-muted-foreground tabular-nums">
-          {zoomPct}%
-        </span>
-        <Button
-          type="button"
-          size="icon-xs"
-          variant="ghost"
-          aria-label={t('investment.worldCanvas.zoomIn', 'Zoom in')}
-          onClick={() => zoomCentered(1.18)}
-        >
-          <Plus className="size-3.5" />
-        </Button>
-        <Button
-          type="button"
-          size="icon-xs"
-          variant="ghost"
-          aria-label={t('investment.worldCanvas.fitView', 'Fit graph to view')}
-          onClick={() => applyCamera(fitCamera)}
-        >
-          <Maximize2 className="size-3.5" />
-        </Button>
+        <div className="pointer-events-auto ml-auto flex items-center gap-1 rounded-xl border bg-card/95 p-1 shadow-xs">
+          <Button
+            type="button"
+            size="icon-xs"
+            variant="ghost"
+            aria-label={t('investment.worldCanvas.zoomOut', 'Zoom out')}
+            onClick={() => zoomCentered(0.85)}
+          >
+            <Minus className="size-3.5" />
+          </Button>
+          <span className="min-w-10 text-center font-mono text-2xs text-muted-foreground tabular-nums">
+            {zoomPct}%
+          </span>
+          <Button
+            type="button"
+            size="icon-xs"
+            variant="ghost"
+            aria-label={t('investment.worldCanvas.zoomIn', 'Zoom in')}
+            onClick={() => zoomCentered(1.18)}
+          >
+            <Plus className="size-3.5" />
+          </Button>
+          <Button
+            type="button"
+            size="icon-xs"
+            variant="ghost"
+            aria-label={t('investment.worldCanvas.fitView', 'Fit graph to view')}
+            onClick={() => applyCamera(fitCamera)}
+          >
+            <Maximize2 className="size-3.5" />
+          </Button>
+        </div>
       </div>
     </div>
   )

@@ -1,3 +1,4 @@
+import { publicSourceUrl } from '../../../shared/loupist/public-source-url'
 import { z } from 'zod'
 import { citationSnapshot, pageDraft, type LensPage } from '../../../shared/loupist/lens-page'
 import type { LensRequest } from '../../../shared/loupist/lens-request'
@@ -67,6 +68,7 @@ export function author(
   requireThat(!draft.id.startsWith('thesis/migrated-'), 'denied')
   const input = citationSnapshot
     .omit({ pageIds: true, capturedAt: true, origin: true })
+    .extend({ url: publicSourceUrl.optional() })
     .array()
     .max(128)
     .parse(citations)

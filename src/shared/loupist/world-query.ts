@@ -1,3 +1,4 @@
+import { worldSourceUrl } from './public-source-url'
 import { z } from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import type { KnowledgeRequest } from '../rpc-contract/loupist-params'
@@ -88,6 +89,11 @@ export const worldPage = lazyZodSchema(() => {
     relation: z.string(),
     to: z.string(),
     title: z.string(),
+    url: worldSourceUrl.optional(),
+    rawRow: z
+      .array(z.strictObject({ name: z.string(), value: z.string() }))
+      .max(128)
+      .optional(),
     excerpt: z.string(),
     contested: z.boolean(),
     historical: z.boolean(),

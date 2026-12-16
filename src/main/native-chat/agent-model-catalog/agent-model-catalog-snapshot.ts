@@ -203,8 +203,10 @@ export function projectAgentModelCatalogSnapshot(
   const listed = deps.store.observation(bound.fingerprint)
   const independent = independentAgentModelCatalog(params.agent)
   if (
-    params.verifiedOnly &&
-    (!listed || (independent && (!bound.exact || !deps.store.verified(listed))))
+    (params.verifiedOnly || params.requireFreshListing) &&
+    (!listed ||
+      (independent && !bound.exact) ||
+      ((independent || params.requireFreshListing) && !deps.store.verified(listed)))
   ) {
     return { origin: 'unknown' }
   }

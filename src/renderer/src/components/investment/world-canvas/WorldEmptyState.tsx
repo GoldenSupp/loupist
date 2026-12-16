@@ -91,14 +91,14 @@ export function WorldEmptyState({ model }: { model: InvestmentModel }): React.JS
   return (
     <div
       data-world-empty="true"
-      className="relative flex min-h-[360px] flex-col items-center justify-center overflow-hidden rounded-lg border border-border bg-card p-6 text-center text-xs"
+      className="relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden bg-background p-6 text-center text-xs"
     >
       <AmbientGraphBackdrop />
-      <div className="relative flex flex-col items-center gap-4 rounded-xl bg-card/90 p-4">
+      <div className="relative flex max-w-sm flex-col items-center gap-4 rounded-xl bg-background/90 p-4">
         <p className="text-balance break-keep text-xs leading-relaxed text-card-foreground">
           {t(
             'investment.worldCanvas.emptySummary',
-            'Research with an agent in chat or share files and notes. World automatically adds companies, supply chains, and figures to your graph for comparison in Lens.'
+            'Research with an agent to connect entities, sources, and figures in World.'
           )}
         </p>
         <Button

@@ -8,7 +8,18 @@ import {
 import type { WorldCanvasDrawInput } from './world-canvas-renderer'
 import { nodeOrbRadius, type computeWorldLod, type WorldCardSize } from './world-canvas-viewport'
 
-/** Draws an interactive circular entity orb or ringed Supernode cluster orb with floating CJK label. */
+export type LabelBounds = { x: number; y: number; w: number; h: number }
+
+export function collides(rect: LabelBounds, placed: LabelBounds[]): boolean {
+  return placed.some(
+    (box) =>
+      rect.x < box.x + box.w + 3 &&
+      rect.x + rect.w + 3 > box.x &&
+      rect.y < box.y + box.h + 3 &&
+      rect.y + rect.h + 3 > box.y
+  )
+}
+
 export function drawWorldNodeCard(
   ctx: WorldCanvasContext,
   node: WorldNode,
@@ -16,90 +27,90 @@ export function drawWorldNodeCard(
   size: WorldCardSize,
   input: WorldCanvasDrawInput,
   lod: ReturnType<typeof computeWorldLod>,
-  dimmed: boolean
+  dimmed: boolean,
+  placed: LabelBounds[]
 ): void {
-  const { theme } = input
+  const { theme, camera } = input
   const r = nodeOrbRadius(size)
   const selected = input.selectedItem?.kind === 'node' && input.selectedItem.id === node.id
   const hovered = input.hoveredItem?.kind === 'node' && input.hoveredItem.id === node.id
+  const active = selected || hovered
   const contested = node.contestedCount > 0
-  const isSupernode = node.kind === 'supernode'
+  const isCluster = node.kind === 'supernode'
   const title = input.displayLabels.get(node.id) ?? node.label
+  const role = input.roles.get(node.id) ?? 'subject'
+  const color = theme.roles[role]
+  const alpha = dimmed ? 0.23 : 1
+  const hub = r >= 21
 
   ctx.save()
-  ctx.globalAlpha = dimmed ? 0.24 : 1
-
-  if (selected || hovered) {
-    ctx.save()
+  ctx.translate(pos.x, pos.y)
+  if (active || hub) {
     ctx.beginPath()
-    ctx.arc(pos.x, pos.y, r + 7, 0, Math.PI * 2)
-    ctx.fillStyle = theme.ring
-    ctx.globalAlpha = dimmed ? 0.1 : selected ? 0.26 : 0.16
+    ctx.arc(0, 0, r + (active ? 9 : 6), 0, Math.PI * 2)
+    ctx.fillStyle = color
+    ctx.globalAlpha = alpha * (active ? 0.19 : 0.09)
     ctx.fill()
-    ctx.restore()
   }
-
-  if (contested) {
-    ctx.save()
+  if (active || contested || isCluster) {
     ctx.beginPath()
-    ctx.arc(pos.x, pos.y, r + 5, 0, Math.PI * 2)
-    ctx.fillStyle = theme.warning
-    ctx.globalAlpha = dimmed ? 0.1 : 0.2
-    ctx.fill()
-    ctx.restore()
-  }
-
-  if (isSupernode) {
-    ctx.save()
-    ctx.beginPath()
-    ctx.arc(pos.x, pos.y, r + 6, 0, Math.PI * 2)
-    ctx.strokeStyle = selected ? theme.ring : contested ? theme.warning : theme.borderStrong
-    ctx.lineWidth = selected ? 1.8 : 1.2
-    ctx.setLineDash([4, 4])
+    ctx.arc(0, 0, r + 5, 0, Math.PI * 2)
+    ctx.strokeStyle = contested ? theme.warning : active ? theme.foreground : color
+    ctx.lineWidth = (active ? 1.6 : 1.2) / camera.zoom
+    ctx.globalAlpha = alpha
+    if (isCluster || contested) {
+      ctx.setLineDash([4, 4])
+    }
     ctx.stroke()
-    ctx.restore()
+    ctx.setLineDash([])
   }
-
   ctx.beginPath()
-  ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2)
-  ctx.fillStyle = isSupernode
-    ? theme.orbSupernodeFill
-    : r >= 20 || node.evidenceCount >= 4
-      ? theme.orbHubFill
-      : theme.orbFill
+  ctx.arc(0, 0, r, 0, Math.PI * 2)
+  ctx.globalAlpha = alpha
+  ctx.fillStyle = theme.background
   ctx.fill()
-  ctx.strokeStyle = selected
-    ? theme.ring
-    : contested
-      ? theme.warning
-      : hovered
-        ? theme.foreground
-        : theme.orbRing
-  ctx.lineWidth = selected ? 2.2 : hovered || contested ? 1.8 : 1.35
+  ctx.fillStyle = color
+  ctx.globalAlpha = alpha * (active ? 0.35 : hub ? 0.26 : 0.16)
+  ctx.fill()
+  ctx.globalAlpha = alpha
+  ctx.strokeStyle = color
+  ctx.lineWidth = (active || hub ? 1.8 : 1.25) / camera.zoom
   ctx.stroke()
-
-  if (isSupernode) {
-    ctx.font = `600 ${r >= 36 ? 13 : 12}px ${theme.fontMono}`
+  if (isCluster) {
+    ctx.font = `600 13px ${theme.fontMono}`
     ctx.fillStyle = theme.foreground
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText(String(node.memberCount), pos.x, pos.y + 0.5)
+    ctx.fillText(String(node.memberCount), 0, 0.5)
+  } else if (role === 'figures') {
+    const w = r / 5
+    for (let i = 0; i < 3; i++) {
+      const h = w * (i + 2)
+      ctx.fillRect((i - 1) * w * 1.5 - w / 2, w * 2 - h, w, h)
+    }
+  } else if (role === 'connector') {
+    const d = r * 0.48
+    ctx.beginPath()
+    ctx.moveTo(0, -d)
+    ctx.lineTo(d, 0)
+    ctx.lineTo(0, d)
+    ctx.lineTo(-d, 0)
+    ctx.closePath()
+    ctx.fill()
   } else {
     ctx.beginPath()
-    ctx.arc(pos.x, pos.y, Math.max(3, Math.round(r * 0.26)), 0, Math.PI * 2)
-    ctx.fillStyle = contested
-      ? theme.warning
-      : selected || hovered
-        ? theme.foreground
-        : theme.mutedForeground
-    ctx.fill()
+    ctx.arc(0, 0, r * 0.4, 0, Math.PI * 2)
+    if (role === 'counterpart') {
+      ctx.stroke()
+    } else {
+      ctx.fill()
+    }
   }
-
   if (contested) {
     drawInlinePill(
       ctx,
-      pos.x + r * 0.78,
-      pos.y - r - 6,
+      r * 0.78,
+      -r - 6,
       `!${node.contestedCount}`,
       theme.warningBg,
       theme.warningText,
@@ -108,49 +119,32 @@ export function drawWorldNodeCard(
     )
   }
 
-  const showLabel = selected || hovered || isSupernode || contested || r >= 20 || lod.showCardMeta
-  if (showLabel) {
-    drawFloatingOrbLabel(ctx, pos, r, title, selected, hovered, node, input)
+  if (active || isCluster || contested || hub || lod.showCardMeta) {
+    const scale = 1 / camera.zoom
+    const labelWidth = Math.min(180, Math.max(96, 155 * camera.zoom))
+    const strong = active || hub
+    ctx.scale(scale, scale)
+    ctx.font = `${strong ? 600 : 500} ${strong ? 14 : 13}px ${theme.fontSans}`
+    const text = truncateCanvasText(ctx, title, labelWidth)
+    const w = Math.ceil(ctx.measureText(text).width) + 12
+    const h = 22
+    const y = r * camera.zoom + 7
+    const rect = { x: pos.x - (w * scale) / 2, y: pos.y + y * scale, w: w * scale, h: h * scale }
+    if (active || !collides(rect, placed)) {
+      placed.push(rect)
+      roundedRectPath(ctx, -w / 2, y, w, h, 5)
+      ctx.fillStyle = active ? theme.card : theme.labelBackdrop
+      ctx.fill()
+      if (active) {
+        ctx.strokeStyle = color
+        ctx.lineWidth = 1
+        ctx.stroke()
+      }
+      ctx.fillStyle = theme.foreground
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(text, 0, y + h / 2 + 0.5)
+    }
   }
-
   ctx.restore()
-}
-
-function drawFloatingOrbLabel(
-  ctx: WorldCanvasContext,
-  pos: { x: number; y: number },
-  r: number,
-  title: string,
-  selected: boolean,
-  hovered: boolean,
-  node: WorldNode,
-  input: WorldCanvasDrawInput
-): void {
-  const { theme } = input
-  const fontWeight = selected || hovered || node.kind === 'supernode' || r >= 20 ? '600' : '500'
-  const labelScale =
-    input.camera.zoom < 0.78 ? Math.min(1.45, 0.78 / Math.max(0.35, input.camera.zoom)) : 1
-  const fontPx = Number((11.5 * labelScale).toFixed(1))
-  ctx.font = `${fontWeight} ${fontPx}px ${theme.fontSans}`
-  const maxTextW = 152 * labelScale
-  const text = truncateCanvasText(ctx, title, maxTextW)
-  const textW = Math.ceil(ctx.measureText(text).width)
-  const pillW = Math.max(36, textW + 14 * labelScale)
-  const pillH = Math.round(20 * labelScale)
-  const pillX = pos.x - pillW / 2
-  const pillY = pos.y + r + 6
-
-  roundedRectPath(ctx, pillX, pillY, pillW, pillH, 6)
-  ctx.fillStyle = theme.labelBackdrop
-  ctx.fill()
-  if (selected || hovered) {
-    ctx.strokeStyle = selected ? theme.ring : theme.borderStrong
-    ctx.lineWidth = 1
-    ctx.stroke()
-  }
-
-  ctx.fillStyle = theme.foreground
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.fillText(text, pos.x, pillY + pillH / 2 + 0.5)
 }

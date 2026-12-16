@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { worldSourceUrl } from '../../../shared/loupist/public-source-url'
 import { z } from 'zod'
 import { decimalLiteral, entityRef, portableDimension } from '../../../shared/loupist/lens-wiki'
 import type { WorldHit } from '../../../shared/loupist/world-query'
@@ -24,6 +25,7 @@ const bundlePayload = lazyZodSchema(() => {
   const evidence = {
     from: ref,
     title: label,
+    url: worldSourceUrl.optional(),
     excerpt: source.refine((s) => !!s.trim()),
     recordedAt: z.iso.datetime({ offset: true })
   }
@@ -78,7 +80,7 @@ function validate(payload: WorldPayload) {
     requireThat(
       typeof value !== 'string' ||
         amount ||
-        (portableText(value) && !/(?:[a-f\d]{64}|loupist:)/i.test(value)),
+        ((name === 'url' || portableText(value)) && !/(?:[a-f\d]{64}|loupist:)/i.test(value)),
       'private_world_content'
     )
     return value
@@ -122,6 +124,7 @@ export function encodeWorldHits(hits: readonly WorldHit[]) {
       observations.map((o) => ({
         from: ref.key,
         title: o.sourceTitle,
+        url: o.url,
         recordedAt: o.observedAt,
         excerpt: o.excerpt,
         value: o.value,

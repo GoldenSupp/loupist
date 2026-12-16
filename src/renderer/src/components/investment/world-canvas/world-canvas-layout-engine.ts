@@ -102,7 +102,7 @@ function runForceAtlas2Layout(
       scalingRatio: nodes.length <= 24 ? 8.5 : Math.max(inferred.scalingRatio ?? 10, 14),
       strongGravityMode: false,
       barnesHutOptimize: nodes.length > 48,
-      adjustSizes: true
+      adjustSizes: false
     }
   })
 
@@ -117,10 +117,26 @@ function runForceAtlas2Layout(
     }
   }
 
-  const scaleFactor = nodes.length <= 24 ? 1 : 1.08
-  for (const node of nodes) {
-    positions[node.id].x *= scaleFactor
-    positions[node.id].y *= scaleFactor
+  // Preserve spring geometry before separating labels. A fixed scale can crush whole clusters.
+  const lengths = validEdges
+    .flatMap(({ from, to }) => {
+      const a = positions[from]
+      const b = positions[to]
+      return a && b ? [Math.hypot(a.x - b.x, a.y - b.y)] : []
+    })
+    .sort((a, b) => a - b)
+  const typical = lengths[Math.floor(lengths.length / 2)]
+  const scaleFactor = typical ? (nodes.length <= 24 ? 135 : 95) / typical : 1
+  const extent = (axis: 'x' | 'y') => {
+    const values = nodes.map(({ id }) => positions[id][axis])
+    return Math.max(...values) - Math.min(...values)
+  }
+  const rotate = extent('y') > extent('x') * 1.25
+  for (const { id } of nodes) {
+    const { x, y } = positions[id]
+    positions[id] = rotate
+      ? { x: y * scaleFactor * 1.15, y: -x * scaleFactor * 1.75 }
+      : { x: x * scaleFactor * 1.4, y: y * scaleFactor }
   }
   resolveOrbOverlaps(nodes, positions)
   return positions
@@ -132,7 +148,8 @@ function resolveOrbOverlaps(
   positions: WorldLayoutPositions
 ): void {
   const sorted = [...nodes].sort((a, b) => a.id.localeCompare(b.id))
-  for (let pass = 0; pass < 16; pass += 1) {
+  const gap = nodes.length <= 16 ? 135 : nodes.length <= 32 ? 100 : 68
+  for (let pass = 0; pass < 24; pass += 1) {
     let moved = false
     for (let i = 0; i < sorted.length; i += 1) {
       const a = sorted[i]
@@ -142,11 +159,11 @@ function resolveOrbOverlaps(
         const b = sorted[j]
         const posB = positions[b.id]
         const rB = Math.max(b.width, b.height) / 2
-        const padding = a.kind === 'supernode' || b.kind === 'supernode' ? 96 : 56
+        const padding = a.kind === 'supernode' || b.kind === 'supernode' ? Math.max(96, gap) : gap
         const dx = posB.x - posA.x
         const dy = posB.y - posA.y
         const dist = Math.hypot(dx, dy)
-        const minDist = rA + rB + padding
+        const minDist = rA + rB + padding * (1 + (0.3 * Math.abs(dx)) / (dist || 1))
         if (dist < minDist) {
           moved = true
           const angle = dist > 0.001 ? Math.atan2(dy, dx) : (i + j) * 1.618

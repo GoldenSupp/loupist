@@ -5,6 +5,7 @@ import { unlistedModelLabel } from '../../../shared/agent-session/options/model-
 import { structuredModelEfforts } from '../../../shared/agent-session/options/model-catalog/structured-agent-session-discovered-model'
 import { getCommitMessageAgentCapability } from '../../../shared/source-control/ai/generation/commit-message-agent-spec'
 import { GROK_TEXT_TASK_ENV } from '../../grok/grok-text-task'
+import { automaticRoute } from './automatic'
 import { executeClaude } from './claude'
 import { agentModelCatalogInputStamp } from '../../native-chat/agent-model-catalog/agent-model-catalog-input-stamp'
 import { agentModelCatalogStore } from '../../native-chat/agent-model-catalog/agent-model-catalog-store'
@@ -86,13 +87,23 @@ async function resolveAgent(
       return unavailable(launchTarget.reason)
     }
 
+    const recommend = (choices: Capability['choices']) => {
+      const listing = catalog.snapshot({ ...query, operation, requireFreshListing: true })
+      if (listing.unavailable || listing.origin === 'unknown') {
+        return
+      }
+      const ids = new Set(listing.models.map((row) => row.id))
+      return automaticRoute(choices.filter((choice) => ids.has(choice.option ?? choice.model)))
+    }
+
     if (agent === 'pi') {
       await access(resolveProviderExecPath(), constants.X_OK)
       const accounts = availableAccounts(binary.env)
       if (!accounts.size) {
         return unavailable('account')
       }
-      const listing = catalog.snapshot({ ...query, operation })
+      const listing = await catalog.prepareSaved({ ...query, operation })
+      check()
       if (listing.unavailable) {
         return unavailable(listing.unavailable.reason === 'notSignedIn' ? 'account' : 'host')
       }
@@ -144,6 +155,7 @@ async function resolveAgent(
       check()
       return {
         choices,
+        recommended: recommend(choices),
         stamp,
         check,
         signal,
@@ -151,7 +163,8 @@ async function resolveAgent(
       }
     }
 
-    const strictListing = catalog.snapshot({ ...query, operation })
+    const strictListing = await catalog.prepareSaved({ ...query, operation })
+    check()
     const strictModels = 'models' in strictListing ? strictListing.models : []
     const anyListing =
       strictModels.length > 0
@@ -238,7 +251,14 @@ async function resolveAgent(
       return executeOrcaCliExtraction(agent, binary.env, input, launchTarget.executableOverride)
     }
 
-    return { choices, stamp, check, signal, execute }
+    return {
+      choices,
+      recommended: recommend(choices),
+      stamp,
+      check,
+      signal,
+      execute
+    }
   } catch {
     context.check()
     return unavailable('host')
@@ -258,6 +278,9 @@ export async function processingCapabilities(
   }
   return {
     choices: eligible.flatMap((row) => row.choices),
+    recommended: automaticRoute(
+      eligible.flatMap((row) => (row.recommended ? [row.recommended] : []))
+    ),
     stamp: key(
       'processing.routes',
       eligible.map((row) => row.stamp)

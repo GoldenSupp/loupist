@@ -114,6 +114,37 @@ fn figure_dimension(key: &str) -> bool {
     )
 }
 
+pub(crate) struct SourceRows(Vec<Row>);
+
+impl SourceRows {
+    pub(crate) fn read(raw: &str) -> Option<Self> {
+        parse::parse(raw).ok().map(Self)
+    }
+
+    pub(crate) fn witness(&self, record: &Value) -> Option<Value> {
+        let number = record["row"].as_u64()? as usize;
+        let row = self.0.get(number.checked_sub(self.0.first()?.number)?)?;
+        let start = record["start"].as_u64()? as usize;
+        let end = record["end"].as_u64()? as usize;
+        let mut ordered: Vec<_> = row.cells.iter().collect();
+        ordered.sort_unstable_by_key(|(_, c)| c.start);
+        let mut found = false;
+        let mut budget = 4096usize;
+        let mut fields = vec![];
+        for (name, cell) in ordered {
+            // Other measures on the same row may have been withdrawn independently.
+            if cell.start == start && cell.end == end {
+                found = true;
+            } else if !figure_dimension(name) && name != "metric" {
+                continue;
+            }
+            budget = budget.checked_sub(name.len() + cell.text.len())?;
+            fields.push(json!({"name":name, "value":cell.text}));
+        }
+        found.then_some(Value::Array(fields))
+    }
+}
+
 fn chart(rows: &[Row]) -> Option<Value> {
     let first = rows.first()?;
     let symbol = first.get("symbol")?;

@@ -23,8 +23,13 @@ export async function execute(turn: AuthorTurn): Promise<AuthorResult> {
   const scope = graphScope.parse(value.scope)
   const { purpose } = value
   const edit = value.edit === undefined ? undefined : editSchema.parse(value.edit)
-  if (edit?.op === 'save' && edit.previousRevisionId === undefined) {
-    delete edit.previousRevisionId
+  if (edit?.op === 'save') {
+    if (edit.previousRevisionId === undefined) {
+      delete edit.previousRevisionId
+    }
+    if (edit.url === undefined) {
+      delete edit.url
+    }
   }
   const author = actor.principal.viewerId
   const base = { op: 'author' as const, version: 1 as const, identity: actor }

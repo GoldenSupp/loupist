@@ -1,23 +1,24 @@
-import { useState } from 'react'
-import { MessageSquarePlus } from 'lucide-react'
-import { viewLabels } from './investment-labels'
-import { useTranslate } from '@/i18n/use-translate'
+import { ChevronRight, Clock3, Folder, Link2, Network, Tag } from 'lucide-react'
+import { useKindNames } from './LensLibrary'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { Button } from '../ui/button'
 import type { InvestmentModel } from './investment-context'
 import type { LensPage, LensRules, LensSuggestion } from '../../../../shared/loupist/lens-page'
 import type { LensRequest } from '../../../../shared/loupist/lens-request'
 import type { LensDraft } from './investment-state'
-import type { LensDetail, LensRow, LensCall } from './lens-api'
+import type { LensDetail, LensLibraryPage, LensCall } from './lens-api'
 import { Badge } from '../ui/badge'
 import { Switch } from '../ui/switch'
 import { Textarea } from '../ui/textarea'
-import { Tabs, TabsList, TabsTrigger } from '../ui/tabs'
+import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '../ui/collapsible'
 import { WorldAskAgentBox } from './world-canvas/WorldAskAgentBox'
 import { LensHistory, LensDiff, LensSuggestionBanner } from './LensRevision'
 import { LensPageEditor } from './LensPageEditor'
 import { LensCompareMatrix } from './LensCompareMatrix'
 export function LensDocument({
   model,
+  asking,
+  setAsking,
   head,
   page,
   rules,
@@ -44,6 +45,8 @@ export function LensDocument({
   onCitation
 }: {
   model: InvestmentModel
+  asking: boolean
+  setAsking: (value: boolean) => void
   head: LensPage | LensRules
   page?: LensPage
   rules?: LensRules
@@ -65,19 +68,18 @@ export function LensDocument({
   request: LensCall
   refresh: () => void
   follow: (url: string) => void
-  pages: LensRow[]
+  pages: LensLibraryPage[]
   suggestions: LensSuggestion[]
   onCitation: (id: string) => void
 }) {
-  const [asking, setAsking] = useState(false)
   const t = useTranslate()
   const key = page?.id ?? 'rules'
   return (
     <>
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <h2 dir="auto" className="text-xl font-semibold">
+        <h1 dir="auto" className="text-2xl font-semibold text-balance wrap-anywhere @4xl:text-3xl">
           {page?.title ?? t('investment.wiki.rules', 'My Rules')}
-        </h2>
+        </h1>
         {rules && (
           <label className="flex items-center gap-2 text-xs">
             {rules.enabled ? t('investment.wiki.on', 'On') : t('investment.wiki.off', 'Off')}
@@ -94,16 +96,14 @@ export function LensDocument({
             />
           </label>
         )}
-        {page && !page.restricted && !readOnly && (
-          <Button
-            size="xs"
-            variant="outline"
-            onClick={() => setAsking(!asking)}
-            aria-expanded={asking}
-          >
-            <MessageSquarePlus />
-            {t('investment.wiki.ask', 'Ask Agent')}
-          </Button>
+        {readOnly ? (
+          <Badge variant="compactOutline">{t('investment.wiki.readonly', 'Read only')}</Badge>
+        ) : (
+          page?.restricted && (
+            <Badge variant="compactOutline">
+              {t('investment.wiki.private', 'Hidden from agents')}
+            </Badge>
+          )
         )}
       </header>
       {draft && (
@@ -158,48 +158,11 @@ export function LensDocument({
       )}
       {page && detail && (
         <>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <bdi>{page.id}</bdi>
-            <span>v{page.revision}</span>
-            {readOnly ? (
-              <Badge variant="compactOutline">{t('investment.wiki.readonly', 'Read only')}</Badge>
-            ) : (
-              page.restricted && (
-                <Badge variant="compactOutline">
-                  {t('investment.wiki.private', 'Hidden from agents')}
-                </Badge>
-              )
-            )}
-            {[...new Map(detail.bindings.map((b) => [b.key, b])).values()].map((binding) =>
-              binding.localWorldId?.startsWith('import:') ? (
-                <Badge key={binding.key} variant="compactOutline">
-                  {binding.displayLabel} · {t('investment.wiki.import', 'Imported')}
-                </Badge>
-              ) : binding.status === 'bound' && binding.localWorldId ? (
-                <Button
-                  key={binding.key}
-                  size="inlineText"
-                  variant="link"
-                  onClick={() =>
-                    model.openObject({
-                      kind: 'world',
-                      viewId: 'entity',
-                      objectId: binding.localWorldId ?? ''
-                    })
-                  }
-                >
-                  {viewLabels(t).world} · {binding.displayLabel}
-                </Button>
-              ) : (
-                <Badge key={binding.key} variant="compactOutline">
-                  {binding.key} ·{' '}
-                  {binding.status === 'ambiguous'
-                    ? t('investment.wiki.ambiguous', 'Ambiguous')
-                    : t('investment.wiki.unbound', 'Unbound')}
-                </Badge>
-              )
-            )}
-          </div>
+          <LensProperties
+            detail={detail}
+            model={model}
+            ambiguous={pages.some((row) => row.id === page.id && row.ambiguous)}
+          />
           {asking && (
             <WorldAskAgentBox
               model={model}
@@ -211,15 +174,11 @@ export function LensDocument({
               onClose={() => setAsking(false)}
             />
           )}
-          <Tabs value={mode} onValueChange={setMode}>
-            <TabsList size="segmented">
-              <TabsTrigger value="document">
-                {t('investment.wiki.document', 'Document')}
-              </TabsTrigger>
-              <TabsTrigger value="compare">{t('investment.wiki.compare', 'Compare')}</TabsTrigger>
-              <TabsTrigger value="history">{t('investment.wiki.history', 'History')}</TabsTrigger>
-            </TabsList>
-          </Tabs>
+          {mode !== 'document' && (
+            <Button variant="outline" size="xs" onClick={() => setMode('document')}>
+              {t('investment.wiki.document', 'Document')}
+            </Button>
+          )}
           {mode === 'document' ? (
             <>
               {suggestions
@@ -275,5 +234,117 @@ export function LensDocument({
         </>
       )}
     </>
+  )
+}
+
+function LensProperties({
+  detail,
+  model,
+  ambiguous
+}: {
+  detail: LensDetail
+  model: InvestmentModel
+  ambiguous: boolean
+}) {
+  const t = useTranslate()
+  const locale = useIntlLocale()
+  const names = useKindNames()
+  const { page } = detail
+  const entities = new Map(
+    [...page.entities, ...page.peers].map((entity) => [entity.key, entity.name])
+  )
+  const bindings = new Map(detail.bindings.map((binding) => [binding.key, binding]))
+  return (
+    <div className="border-b pb-3 text-xs">
+      <Collapsible defaultOpen>
+        <CollapsibleTrigger asChild>
+          <Button size="xs" variant="ghost-muted" className="group -ml-2">
+            <ChevronRight className="size-3.5 group-data-[state=open]:rotate-90" />
+            {t('investment.wiki.properties', 'Properties')}
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-6 gap-y-2 [&>dt]:flex [&>dt]:items-center [&>dt]:gap-2 [&>dt]:text-muted-foreground">
+            <dt>
+              <Folder className="size-3.5" />
+              {t('investment.wiki.kind', 'Page type')}
+            </dt>
+            <dd>{names[page.kind]}</dd>
+            {ambiguous && (
+              <>
+                <dt>
+                  <Link2 className="size-3.5" />
+                  {t('investment.wiki.address', 'Page link')}
+                </dt>
+                <dd className="select-all font-mono wrap-anywhere">{page.id}</dd>
+              </>
+            )}
+            {entities.size > 0 && (
+              <>
+                <dt className="mt-0.5">
+                  <Network className="size-3.5" />
+                  {t('investment.wiki.entities', 'Entities')}
+                </dt>
+                <dd className="flex flex-wrap gap-1">
+                  {[...entities].map(([key, name]) => {
+                    const binding = bindings.get(key)
+                    const worldId = binding?.localWorldId
+                    const label = binding?.displayLabel || name
+                    const imported = worldId?.startsWith('import:')
+                    return binding?.status === 'bound' && worldId && !imported ? (
+                      <Button
+                        key={key}
+                        size="inlineChip"
+                        variant="secondary-pill"
+                        className="max-w-full"
+                        onClick={() =>
+                          model.openObject({ kind: 'world', viewId: 'entity', objectId: worldId })
+                        }
+                      >
+                        <Network className="size-3" />
+                        <bdi className="truncate">{label}</bdi>
+                      </Button>
+                    ) : (
+                      <Badge key={key} variant="compactOutline" className="max-w-full">
+                        <bdi className="truncate">{label}</bdi>
+                        {imported
+                          ? t('investment.wiki.import', 'Imported')
+                          : binding?.status === 'ambiguous' &&
+                            t('investment.wiki.ambiguous', 'Ambiguous')}
+                      </Badge>
+                    )
+                  })}
+                </dd>
+              </>
+            )}
+            {page.tags.length > 0 && (
+              <>
+                <dt>
+                  <Tag className="size-3.5" />
+                  {t('investment.wiki.tags', 'Tags')}
+                </dt>
+                <dd className="flex flex-wrap gap-x-3 gap-y-1">
+                  {[...new Set(page.tags)].map((tag) => (
+                    <bdi key={tag}>#{tag.replace(/^#/, '')}</bdi>
+                  ))}
+                </dd>
+              </>
+            )}
+            <dt>
+              <Clock3 className="size-3.5" />
+              {t('investment.wiki.updated', 'Updated')}
+            </dt>
+            <dd>
+              <time dateTime={page.updatedAt}>
+                {new Date(page.updatedAt).toLocaleString(locale, {
+                  dateStyle: 'medium',
+                  timeStyle: 'short'
+                })}
+              </time>
+            </dd>
+          </dl>
+        </CollapsibleContent>
+      </Collapsible>
+    </div>
   )
 }
