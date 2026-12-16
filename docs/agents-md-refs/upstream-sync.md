@@ -24,4 +24,15 @@ pnpm sync:localization-catalogs
 pnpm sync:mobile-localization
 ```
 
+## Prepare the checks
+
+Set `ORCA_BACKGROUND_LAUNCH=1` before running tests or launching the app. On macOS, check the actual binaries on `PATH`. Node 24.22.1, Git 2.56.1 and Bash 5.3 passed the concatenated Zstandard, sparse checkout and WSL shell tests respectively. Older system versions can fail these cases.
+
+A main-only fetch can omit releases referenced by the [cross-version tests](../../tests/e2e/cross-version-wire). Check the literal release names in the incoming tests. The baseline override only selects a dynamic release. To test fixed releases without mixing their tags into the fork, use a disposable clone with its own dependencies. For a shallow source, clone with `--no-local --no-tags` so Git transfers the shallow boundary. In that disposable clone, fetch only the required releases. For example, the identity and layout checks use the following pair.
+
+```sh
+git fetch --no-tags --depth=1 https://github.com/stablyai/orca.git \
+  refs/tags/v1.4.199:refs/tags/v1.4.199 refs/tags/v1.4.304:refs/tags/v1.4.304
+```
+
 Run `pnpm upstream:plan --verify --base=<base> --upstream=<upstream>` after staging. It checks the merge target and compares both the index and working copies of product metadata, artwork, license and workflows against the original fork tip. It also loads the staged desktop build configuration from the clean working copy and checks the app ID, product name, Windows executable and publishing settings. It does not validate runtime behavior. Build the CLI, check version, help and skill discovery in a temporary home, and run [local checks](../../.github/CONTRIBUTING.md#local-checks) against the **original Loupist base**. Include native Rust checks if affected. Commit locally with `git commit -s`.
