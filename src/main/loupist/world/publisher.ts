@@ -3,12 +3,12 @@ import type { WorldEdit } from '../../../shared/world-editor'
 import { key, requireThat } from '../contract'
 import type { WorldContext } from '../desktop-knowledge-graph'
 import { runDesktopKnowledge } from '../lifetime'
-import { freeze } from '../graph/publication'
+import { freeze } from '../graph/desktop'
 import type { KnowledgeSession, Scope } from '../knowledge-operations'
 import type { AuthorCommand, AuthorResult } from './operation'
 import type { Review, Trace } from './proposal'
 
-const visibility = { world: new AbortController(), lens: new AbortController() }
+let visibility = new AbortController()
 let configuration = new AbortController()
 const committed = new Set<(scope: WorldContext['scope']) => void>()
 
@@ -17,9 +17,9 @@ export function onKnowledgeCommit(listener: (scope: WorldContext['scope']) => vo
   return () => committed.delete(listener)
 }
 
-function withdraw(view: 'world' | 'lens') {
-  const previous = visibility[view]
-  visibility[view] = new AbortController()
+function withdraw() {
+  const previous = visibility
+  visibility = new AbortController()
   previous.abort()
 }
 
@@ -28,7 +28,7 @@ export function configurationLifetime() {
 }
 
 export function worldReadLifetime(signal: AbortSignal) {
-  return AbortSignal.any([signal, visibility.world.signal, configuration.signal])
+  return AbortSignal.any([signal, visibility.signal, configuration.signal])
 }
 
 export function invalidateWorldConfiguration(heads: Set<string>) {
@@ -38,8 +38,7 @@ export function invalidateWorldConfiguration(heads: Set<string>) {
     }
     const previous = configuration
     configuration = new AbortController()
-    withdraw('world')
-    withdraw('lens')
+    withdraw()
     previous.abort()
   }
 }
@@ -47,7 +46,7 @@ export function invalidateWorldConfiguration(heads: Set<string>) {
 export async function authorized(context: WorldContext, input: AuthorCommand, signal: AbortSignal) {
   const { identity, scope, profileId, client, check } = context
   if (input.purpose === 'graph' && input.retrieval) {
-    signal = AbortSignal.any([signal, visibility[scope.view].signal, configuration.signal])
+    signal = worldReadLifetime(signal)
   }
   const value = freeze(structuredClone(input))
   const writing =
@@ -86,13 +85,8 @@ export async function authorized(context: WorldContext, input: AuthorCommand, si
       throw error
     }
     requireThat(current(), 'denied')
-    const world = { ...scope, view: 'world' as const }
     try {
-      await authorized(
-        { ...context, scope: world },
-        { scope: world, purpose: 'editor', initialize: true },
-        signal
-      )
+      await authorized(context, { scope, purpose: 'editor', initialize: true }, signal)
     } catch (setup) {
       // A concurrent first use can win creation. Never auto-restore prior permissions.
       if (!(setup instanceof Error) || setup.message !== 'conflict') {
@@ -117,9 +111,7 @@ export async function authorized(context: WorldContext, input: AuthorCommand, si
 export type HistorySummary = Pick<
   NonNullable<AuthorResult['transition']>,
   'seq' | 'configRevision' | 'scopeEpoch'
-> & {
-  view: WorldContext['scope']['view']
-}
+>
 
 export async function initializeWorld(
   context: WorldContext,
@@ -146,36 +138,16 @@ export async function initializeWorld(
         throw error
       }
     }
-    const pending: { target: WorldContext; transition: NonNullable<AuthorResult['transition']> }[] =
-      []
-    for (const view of ['lens', 'world'] as const) {
-      const scope = { ...context.scope, view }
-      const target = { ...checked, scope }
-      const { transition } = await authorized(
-        target,
-        { purpose: 'editor', scope, transition: 'inspect' },
-        context.signal
-      )
-      if (transition) {
-        pending.push({ target, transition })
-      }
-    }
-    requireThat(pending.length, 'conflict')
-    const detail = pending.map(({ target, transition: { seq, configRevision, scopeEpoch } }) => ({
-      view: target.scope.view,
-      seq,
-      configRevision,
-      scopeEpoch
-    }))
-    if (!(await confirm(detail))) {
-      return
-    }
-    for (const { target, transition } of pending) {
-      await authorized(
-        target,
-        { purpose: 'editor', scope: target.scope, transition: { review: transition.review } },
-        context.signal
-      )
+    const { scope, signal } = context
+    const { transition } = await authorized(
+      checked,
+      { purpose: 'editor', scope, transition: 'inspect' },
+      signal
+    )
+    requireThat(transition, 'conflict')
+    const { seq, configRevision, scopeEpoch, review } = transition
+    if (await confirm([{ seq, configRevision, scopeEpoch }])) {
+      await authorized(checked, { purpose: 'editor', scope, transition: { review } }, signal)
     }
   })
 }
@@ -186,7 +158,7 @@ export async function importWorld(
 ) {
   return runDesktopKnowledge(async () => {
     if (structured.review) {
-      withdraw('world')
+      withdraw()
     }
     try {
       const answer = await authorized(
@@ -198,7 +170,7 @@ export async function importWorld(
       return answer.preview
     } finally {
       if (structured.review) {
-        withdraw('world')
+        withdraw()
       }
     }
   })
@@ -229,7 +201,7 @@ export function editWorld(
     }
     const affectsView = edit.op === 'remove' || edit.available
     if (affectsView) {
-      withdraw(context.scope.view)
+      withdraw()
     }
     try {
       const signal = AbortSignal.any([context.signal, configuration.signal])
@@ -252,7 +224,7 @@ export function editWorld(
       return receipt
     } finally {
       if (affectsView) {
-        withdraw(context.scope.view)
+        withdraw()
       }
     }
   })

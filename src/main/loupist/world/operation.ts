@@ -1,9 +1,8 @@
 import type { WorldPage, WorldQuery } from '../../../shared/loupist/world-query'
 import type { StructuredInput, ImportPreview } from '../../../shared/loupist/import'
-import type { Change } from './history'
+import type { Change, PassagePin } from './history'
 import type { WorldEdit, WorldRevision } from '../../../shared/world-editor'
 import type { GraphDestination } from '../graph/desktop'
-import type { Reviewed } from '../graph/publication'
 import type { Identity } from '../knowledge-boundary'
 import type { ProcessingCommand, ProcessingSnapshot } from '../processing/settings'
 import type { Review } from './proposal'
@@ -38,19 +37,17 @@ export type JournalOperation =
       fingerprint: string
       capture?: {
         restricted: boolean
-        object: Citation['object']
-        selection: Citation['selection']
+        object: PassagePin['object']
+        selection: PassagePin['selection']
       }
     }
 
 type Header = { scopeEpoch: string; configRevision: string }
-type Citation = NonNullable<Reviewed['citations'][number]['value']>['pin']
-export type PassagePin = Citation & { binding: string; grantEpoch: string }
 export type AuthorNativeCommand = { op: 'author'; version: 1; identity: Identity } & (
   | { action: 'inspect' }
   | (Header & {
       action: 'journal'
-      request: { destination: string; view: 'world' | 'lens'; operation: JournalOperation }
+      request: { destination: string; view: 'world'; operation: JournalOperation }
     })
 )
 export type AuthorCommand = { scope: GraphDestination } & (
@@ -76,8 +73,6 @@ export type AuthorResult = {
   reviewHead?: string
   revisions: WorldRevision[]
   receipt?: { requestId: string; revisionId: string }
-  publication?: Reviewed
-  verified?: Header & { sequence: string }
 }
 export type AuthorTurn = {
   directory: string

@@ -1,3 +1,5 @@
+import { handleMarkdownLoupistLink } from '../../markdown/link-routing/markdown-loupist-link'
+import { LOUPIST_CHAT_HREF_PREFIX } from '../../../../../../shared/loupist/object-link'
 import { toast } from 'sonner'
 import { getConnectionIdForFile } from '@/lib/workspace/ownership/connection-context'
 import {
@@ -45,7 +47,7 @@ export type MarkdownPreviewLinkContext = Pick<
   | 'openMarkdownPreview'
   | 'setMarkdownViewMode'
 > &
-  Pick<MarkdownPreviewViewport, 'scrollToAnchor'>
+  Pick<MarkdownPreviewViewport, 'scrollToAnchor'> & { sourceFileId?: string | null }
 
 export function isMarkdownPreviewExternalHttpHref(
   href: string | undefined,
@@ -112,6 +114,18 @@ export async function handleMarkdownPreviewLinkClick({
     activateMarkdownLink,
     scrollToAnchor
   } = context
+
+  if (
+    href.startsWith(LOUPIST_CHAT_HREF_PREFIX) &&
+    handleMarkdownLoupistLink(
+      href.slice(1),
+      context.sourceFileId,
+      sourceRoutingWorktreeId,
+      sourceOwner
+    )
+  ) {
+    return
+  }
 
   if (href.startsWith('#')) {
     void scrollToAnchor(href.slice(1))

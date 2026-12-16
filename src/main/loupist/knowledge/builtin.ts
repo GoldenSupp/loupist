@@ -1,4 +1,4 @@
-import { disclose, discloseProjection, discloseWorldPage } from './disclosure'
+import { disclose, discloseWorldPage } from './disclosure'
 import {
   pendingDrafts,
   type Draft,
@@ -9,7 +9,6 @@ import { randomUUID } from 'node:crypto'
 import type { BrowserWindow } from 'electron'
 import { requireThat } from '../contract'
 import { journalRequestId } from '../world/structured'
-import { evaluateLens } from '../lens/lens'
 import { authorized, editWorld, inspectWorld } from '../world/publisher'
 import { validRelationship } from '../world/relationship'
 import { editSchema } from '../world/validation'
@@ -32,7 +31,10 @@ export function builtin(
     const { body, version } = await storage.read(record, current)
     requireThat(current() && !signal.aborted, 'denied')
     const drafts: Draft[] = body ? JSON.parse(body.toString()) : []
-    return { version, drafts: drafts.filter((d) => d.expires > Date.now()) }
+    return {
+      version,
+      drafts: drafts.filter((d) => d.request.action === 'world' && d.expires > Date.now())
+    }
   }
   const save = async (version: number, drafts: Draft[]) => {
     requireThat(drafts.length <= 16, 'too_many_pending')
@@ -51,11 +53,6 @@ export function builtin(
     window?: BrowserWindow,
     desktop = false
   ) {
-    const worldOnly = ['configure', 'extract', 'models', 'status', 'cancel']
-    requireThat(
-      request.action === 'world' ? request.verb !== 'evaluate' : !worldOnly.includes(request.verb),
-      'invalid_request'
-    )
     const { verb: operation } = request
     if (
       operation === 'graph' ||
@@ -67,8 +64,7 @@ export function builtin(
         request
       const mode = operation === 'graph' ? (request.mode ?? 'neighborhood') : operation
       requireThat(
-        request.action === 'world' &&
-          (mode !== 'search' || query) &&
+        (mode !== 'search' || query) &&
           (mode !== 'ppr' || query || from) &&
           (!['paths', 'compare'].includes(mode) || (from && to)),
         'invalid_request'
@@ -121,22 +117,6 @@ export function builtin(
     const { verb, action: view } = req
     return reader(view, async (context): Promise<unknown> => {
       const { check, scope, signal: live } = context
-      if (verb === 'evaluate') {
-        const { publication, verified, origins } = await authorized(
-          context,
-          { scope, purpose: 'graph' },
-          live
-        )
-        check()
-        const input = publication?.lens?.input
-        const cut = input && evaluateLens({ signal: live, current: () => input }, input.head)
-        return discloseProjection(
-          { revision: verified?.sequence, findings: cut ? [...cut.findings] : [] },
-          origins,
-          desktop,
-          verified?.sequence
-        )
-      }
       const { revisions, reviewHead, origins } = await authorized(
         context,
         { scope, purpose: 'editor' },
@@ -263,7 +243,6 @@ export function builtin(
           ? body
           : { ...body, op: 'save', requestId: id, reviewed: true, available: true }
       )
-      requireThat(edit.op === 'remove' || (view === 'lens') === !!edit.lens, 'invalid_proposal')
       const agent = !item.desktop || !!trace
       if (edit.op === 'save' && agent) {
         requireThat(validRelationship(edit), 'invalid_relationship')

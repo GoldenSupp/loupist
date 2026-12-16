@@ -13,7 +13,7 @@ type WikiCommand = {
 const definitions: Record<string, WikiCommand> = {
   'lens status': { summary: 'Check this project’s research wiki.' },
   'lens list': {
-    summary: 'List research pages. Use knowledge lens list for legacy ideas.',
+    summary: 'List research pages in this project.',
     values: ['kind', 'tag', 'limit']
   },
   'lens search': {

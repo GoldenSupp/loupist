@@ -7,13 +7,9 @@ import { WorldBindingAdapter } from '../knowledge/world-binding-adapter'
 import { encodeWorldBundle, importWorldBundle, listWorldImports } from '../knowledge/world-exchange'
 import { importPreview } from '../../../shared/loupist/import'
 import { worldPage, type WorldQuery } from '../../../shared/loupist/world-query'
-import { compareFigures, readFigures } from '../../../shared/loupist/lens'
-import { sleepBudget } from '../lens/sleep-budget'
-import { fixture } from '../lens/fixture.test-support'
-import { evaluatedIdeas } from '../lens/idea-watch'
+import { projectWorld } from '../knowledge/world-binding-snapshot'
 import { replay } from '../world/history'
 import { reviewedChanges } from '../world/structured'
-import { lensDesk } from '../knowledge/lens-desk'
 import { randomUUID } from 'node:crypto'
 import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -133,150 +129,9 @@ it('keeps imported World collections private, untrusted and isolated across retr
   }
 })
 
-it('meters UTC days across profile restarts and excludes edited ideas and their dependents', async () => {
-  const directory = await mkdtemp(join(root, 'sleep-'))
-  const { input, grant } = fixture()
-  const findings = evaluatedIdeas(input, grant.signal)
-  const now = () => 86400000
-  const edit = { revision: 1, text: 'my checkpoint' }
-  input.computations[1].userEdit = edit
-  try {
-    const first = open(directory)
-    await sleepBudget(first, live, { allocation: 19 }, now)
-    const edited = evaluatedIdeas(input, grant.signal)
-    expect((await sleepBudget(first, live, { scope, findings: edited }, now)).runs).toBe(0)
-    expect(input.computations[1].userEdit).toEqual(edit)
-    expect((await sleepBudget(first, live, { scope, findings }, now)).draft).toEqual(findings)
-    await retireStorage(directory)
-    const second = open(directory)
-    const run = (scope: string) => sleepBudget(second, live, { scope, findings }, now)
-    expect((await run('other')).draft).toBeUndefined()
-    await sleepBudget(second, live, { allocation: 100 }, now)
-    expect((await run(scope)).draft).toBeUndefined()
-    for (const name of ['a', 'b', 'c']) {
-      expect((await run(name)).draft).toBeDefined()
-    }
-    await retireStorage(directory)
-    const third = open(directory)
-    expect(await sleepBudget(third, live, { scope: 'fifth', findings }, now)).toMatchObject({
-      runs: 4,
-      draft: undefined
-    })
-    expect(
-      (await sleepBudget(third, live, { scope: 'fifth', findings }, () => 172800000)).runs
-    ).toBe(1)
-    await expect(sleepBudget(third, live, { scope: 'old', findings }, now)).rejects.toThrow('stale')
-  } finally {
-    await retireStorage(directory)
-  }
-})
-
-it('keeps a failed watch refresh visible until a background retry succeeds', async () => {
-  const directory = await mkdtemp(join(root, 'retry-'))
-  const { input, grant } = fixture()
-  const findings = evaluatedIdeas(input, grant.signal)
-  let unavailable = false
-  const desk = lensDesk(open(directory), scope, {
-    current: live,
-    ideas: async () => {
-      if (unavailable) {
-        throw new Error('unavailable')
-      }
-      return { seq: 1, findings }
-    },
-    query: async () => {
-      throw new Error('unexpected query')
-    },
-    changed: () => {}
-  })
-  try {
-    await desk.run({ action: 'watch', computation: findings[0].id })
-    unavailable = true
-    await desk.refresh('tick')
-    unavailable = false
-    expect((await desk.run({ action: 'read' })).refreshFailed).toBe(true)
-    await desk.refresh('tick')
-    expect((await desk.run({ action: 'read' })).refreshFailed).toBe(false)
-  } finally {
-    await retireStorage(directory)
-  }
-})
-
-it('recovers unread Lens references only for freshly authorized matching watches without charging again', async () => {
-  const directory = await mkdtemp(join(root, 'unread-'))
-  const { input, grant } = fixture()
-  input.readings[1].value = true
-  const findings = evaluatedIdeas(input, grant.signal)
-  const idea = findings.find((f) => f.state === 'contradicted')!
-  const watch = { action: 'watch' as const, computation: idea.id }
-  let allowed = true
-  const start = () =>
-    lensDesk(open(directory), scope, {
-      current: live,
-      ideas: async () => {
-        if (!allowed) {
-          throw new Error('denied')
-        }
-        return { seq: 1, findings }
-      },
-      query: async () => {
-        throw new Error('unexpected query')
-      },
-      changed: () => {}
-    })
-  try {
-    const first = start()
-    await first.run(watch)
-    await first.run({ action: 'sleep', armed: true, allocation: 40 })
-    await first.refresh('tick')
-    await retireStorage(directory)
-    const second = start()
-    expect(await second.run({ action: 'read' })).toMatchObject({
-      armed: false,
-      watches: [],
-      alerts: [],
-      drafts: [],
-      hiddenUpdates: true,
-      runs: 1
-    })
-    allowed = false
-    await expect(second.run(watch)).rejects.toThrow('denied')
-    allowed = true
-    const revisions = idea.revisions
-    idea.revisions = ['changed']
-    expect(await second.run(watch)).toMatchObject({ alerts: [], drafts: [], hiddenUpdates: true })
-    idea.revisions = revisions
-    const recovered = await second.run(watch)
-    expect(recovered).toMatchObject({
-      armed: false,
-      alerts: [{ revisions }],
-      drafts: [[{ revisions }]],
-      hiddenUpdates: false,
-      runs: 1
-    })
-    await sleepBudget(open(directory), live, { allocation: 50 })
-    await expect(second.run({ action: 'dismiss', delivery: recovered.delivery! })).rejects.toThrow(
-      'conflict'
-    )
-    const retry = await second.run({ action: 'read' })
-    expect(retry).toMatchObject({ alerts: [{ revisions }], drafts: [[{ revisions }]] })
-    await second.run({ action: 'dismiss', delivery: retry.delivery! })
-    await second.run({ action: 'sleep', armed: true })
-    await second.refresh('tick')
-    expect(await second.run({ action: 'read' })).toMatchObject({
-      alerts: [],
-      drafts: [],
-      hiddenUpdates: false,
-      runs: 1
-    })
-  } finally {
-    await retireStorage(directory)
-  }
-})
-
 const binary = process.env.LOUPIST_TEST_KNOWLEDGE_ADDON
 it.skipIf(!binary)(
-  'follows an offline CSV through contested witnesses, Lens, a free alert and a cited draft',
+  'retains contested witnesses in an exact Lens comparison from a multilingual CSV',
   async () => {
     const directory = await mkdtemp(join(root, 'offline-'))
     const storage = open(directory)
@@ -296,9 +151,20 @@ it.skipIf(!binary)(
       }
       return result.Ok
     }
-    const identity = fixture().input.head.scope
-    identity.principal.hostId = 'local'
-    identity.principal.projectId = 'fixture'
+    const identity = {
+      ownerKind: 'project',
+      storeWorkspaceId: 'store',
+      principal: {
+        hostId: 'local',
+        projectId: 'fixture',
+        workspaceId: 'folder:one',
+        viewerId: 'viewer',
+        callerKey: 'caller'
+      },
+      sessionId: 'session',
+      epoch: 'epoch',
+      actor: 'user'
+    }
     const owner = JSON.stringify({ hostId: 'local', owner: { project: 'fixture' } })
     try {
       invoke({ op: 'open', path })
@@ -375,66 +241,37 @@ it.skipIf(!binary)(
       )
       const query = async (request: WorldQuery) =>
         worldPage.parse(journal({ kind: 'query', desktop: true, request }))
-      const { hits } = await query({ mode: 'neighborhood' })
-      const left = hits.find((h) => h.excerpt === '12.50')!
-      const right = hits.find((h) => h.excerpt === '10')!
-      let live = true
-      const events: boolean[] = []
-      const desk = lensDesk(storage, scope, {
-        current: () => live,
-        query,
-        ideas: async () => ({ seq: 0, findings: [] }),
-        changed: (alert) => events.push(alert)
-      })
-      const initial = await desk.run({
-        action: 'follow',
-        entity: left.fromId,
-        revision: left.revisionId,
-        counter: '<11'
-      })
-      expect(initial).toMatchObject({ alerts: [], armed: false, runs: 0, allocation: 0 })
       await csv('005930,2024,Revenue,USD,USD,GAAP,group,en,9.25')
-      const ids = [left.fromId, right.fromId]
-      const matrix = compareFigures(ids, (await readFigures(query, ids)).hits)
-      expect(matrix).toHaveLength(2)
-      const witnesses = matrix.find((r) => !r.adjusted)!.cells[0]
-      expect(witnesses.map((h) => h.excerpt).sort()).toEqual(['12.50', '9.25'])
-      expect(
-        witnesses.every(
-          (h) => h.contested && h.citation.revisionId === h.revisionId && h.authorityRank === 10
-        )
-      ).toBe(true)
-      expect(left.citation.cell).toMatchObject({
-        label: '매출액',
-        shareClass: 'ordinary',
-        row: expect.any(Number)
-      })
-      expect(
-        matrix.find((r) => r.adjusted)?.cells.map((c) => c.map((h) => h.citation.cell?.label))
-      ).toEqual([['조정 매출액'], ['Adjusted Revenue']])
-      await desk.refresh('commit')
-      await desk.refresh('commit')
-      expect(events.filter(Boolean)).toHaveLength(1)
-      const alert = await desk.run({ action: 'read' })
-      expect(alert.alerts[0].revisions.sort()).toEqual(witnesses.map((h) => h.revisionId).sort())
-      expect(alert.runs).toBe(0)
-      await desk.run({ action: 'sleep', armed: true, allocation: 40 })
-      await desk.refresh('tick')
-      await desk.refresh('tick')
-      const result = await desk.run({ action: 'read' })
-      expect(result.runs).toBe(1)
-      expect(result.drafts[0][0].revisions.sort()).toEqual(
-        witnesses.map((h) => h.revisionId).sort()
+      const { hits } = await query({ mode: 'neighborhood' })
+      const original = hits.find((hit) => hit.excerpt === '12.50')!
+      const peer = hits.find((hit) => hit.excerpt === '10')!
+      const { subjects } = projectWorld(hits, true)
+      const left = subjects.find((row) => row.localWorldId === original.fromId)!
+      const right = subjects.find((row) => row.localWorldId === peer.fromId)!
+      const dimension = left.observations.find((row) => row.excerpt === '12.50')!.dimension
+      const matrix = await storage.lens(
+        {
+          scopeKey: scope,
+          actor: 'user',
+          legacy: { scope: owner, viewer: 'viewer', destination: scope },
+          world: [subjects],
+          request: {
+            action: 'compare',
+            input: { peers: [left.ref, right.ref], dimensions: [dimension] }
+          }
+        },
+        live,
+        new AbortController().signal
       )
-      live = false
-      await desk.refresh('tick')
-      live = true
-      expect(await desk.run({ action: 'read' })).toMatchObject({
-        armed: false,
-        watches: [],
-        alerts: [],
-        drafts: []
-      })
+      expect(matrix).toMatchObject([
+        {
+          cells: [
+            { source: 'live', contested: true, values: ['9.25', '12.50'] },
+            { source: 'live', contested: false, values: ['10'] }
+          ]
+        }
+      ])
+      expect(original.citation.cell).toMatchObject({ label: '매출액', shareClass: 'ordinary' })
     } finally {
       invoke({ op: 'close' })
       await retireStorage(directory)

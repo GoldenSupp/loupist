@@ -293,6 +293,7 @@ export default function TabGroupPanel({
             <Suspense fallback={null}>
               <InvestmentPane
                 key={activeTabId}
+                tabId={activeTabId ?? activeTabEntityId}
                 workspaceId={worktreeId}
                 entityId={activeTabEntityId}
                 isFocused={isFocused}

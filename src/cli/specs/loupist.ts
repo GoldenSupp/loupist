@@ -28,9 +28,7 @@ function summary(path: string, verb: string) {
     return 'Save eligible CSV or JSON findings to World. Price series create a separate chart.'
   }
   if (verb === 'propose') {
-    return path.includes('lens')
-      ? 'Save a user-defined condition. Select only the signed decimal with UTF-16 offsets. End the selection before the unit.'
-      : 'Save a sourced relationship between two named entities. Use knowledge ingest for structured figures.'
+    return 'Save a sourced relationship between two named entities. Use knowledge ingest for structured figures.'
   }
   if (verb === 'models') {
     return 'List available extraction agents, model options and supported reasoning efforts.'
@@ -40,9 +38,6 @@ function summary(path: string, verb: string) {
   }
   if (verb === 'graph') {
     return 'Read the World graph. Use --from with a visible entity ID to inspect its neighborhood.'
-  }
-  if (verb === 'evaluate') {
-    return 'Evaluate the user’s saved Lens conditions with currently visible evidence.'
   }
   if (verb === 'extract') {
     return 'Request approval to send a selected passage to the extraction model for one World relationship.'
@@ -146,7 +141,7 @@ function command(
 const worldPageFlags = ['cursor', 'limit', 'generation', 'as-of', 'valid-at']
 const worldGraphFlags = ['from', 'to', 'hops', 'community', ...worldPageFlags]
 
-function engine(view: string, verbs: string[]) {
+function worldCommands(verbs: string[]) {
   const flags: Record<string, string[]> = {
     graph: ['mode', 'query', ...worldGraphFlags],
     search: worldPageFlags,
@@ -158,7 +153,7 @@ function engine(view: string, verbs: string[]) {
     apply: ['expected-revision']
   }
   return verbs.flatMap((verb) =>
-    [`knowledge ${view}`, view].map((prefix) =>
+    ['knowledge world', 'world'].map((prefix) =>
       command(
         `${prefix} ${verb}`,
         flags[verb] ?? [],
@@ -172,7 +167,6 @@ function engine(view: string, verbs: string[]) {
     )
   )
 }
-const shared = ['list', 'show', 'history', 'propose', 'apply', 'discard', 'withdraw']
 function programCommands(group: string) {
   const values = ['name', 'command', 'args', 'kind', 'mode', 'cwd', 'schedule']
   return ['list', 'show', 'register', 'edit', 'logs', 'remove'].map((action) => {
@@ -218,8 +212,14 @@ export const workspaceCommands = [
   command('portfolio discard', [], 'proposal-id'),
   command('portfolio undo', ['book', 'expected-revision']),
   command('knowledge ingest', [], undefined, true),
-  ...engine('world', [
-    ...shared,
+  ...worldCommands([
+    'list',
+    'show',
+    'history',
+    'propose',
+    'apply',
+    'discard',
+    'withdraw',
     'graph',
     'search',
     'paths',
@@ -230,6 +230,5 @@ export const workspaceCommands = [
     'status',
     'cancel'
   ]),
-  ...engine('lens', [...shared, 'evaluate']).filter((spec) => spec.path.join(' ') !== 'lens list'),
   ...wikiCommands
 ]

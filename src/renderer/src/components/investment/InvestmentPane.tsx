@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
-import { PinOff } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
-import { Button } from '../ui/button'
+
 import { useInvestment, useInvestmentContext, type Context } from './investment-context'
 import { workspaceKey, type InvestmentView } from './investment-state'
 import { viewLabels } from './investment-labels'
@@ -11,17 +10,18 @@ import {
   type WorkspaceObjectRef
 } from './workspace-object-ref'
 import { ChartSurface } from './ChartSurface'
-import { InvestmentSetup } from './InvestmentSetup'
+
 import { KnowledgeHub } from './KnowledgeHub'
 import { PortfolioSurface } from './PortfolioSurface'
 import { Watchlist } from './Watchlist'
-import { Cite, CitationText } from './SessionChoices'
 
 export default function InvestmentPane({
+  tabId,
   workspaceId,
   entityId,
   isFocused
 }: {
+  tabId: string
   workspaceId: string
   entityId: string
   isFocused: boolean
@@ -47,6 +47,7 @@ export default function InvestmentPane({
   return (
     <Surface
       key={JSON.stringify([workspaceKey(scope), entityId])}
+      tabId={tabId}
       scope={scope}
       objectRef={parsed.ref}
       isFocused={isFocused}
@@ -55,19 +56,20 @@ export default function InvestmentPane({
 }
 
 function Surface({
+  tabId,
   scope,
   objectRef,
   isFocused
 }: {
+  tabId: string
   scope: Context
   objectRef: WorkspaceObjectRef
   isFocused: boolean
 }) {
   const t = useTranslate()
-  const model = useInvestment(scope)
+  const model = useInvestment(scope, tabId)
   const section = useRef<HTMLElement>(null)
-  const wasReviewing = useRef(false)
-  const { workspace, actions, current } = model
+
   const labels = viewLabels(t)
   const selection = objectRef.viewId === 'selection' ? objectRef.objectId : undefined
   const view: InvestmentView =
@@ -83,9 +85,7 @@ function Surface({
         : t('investment.chart.paneTitle', '{{symbol}} · Chart', { symbol: objectRef.objectId })
       : objectRef.kind === 'knowledge'
         ? t('investment.knowledge', 'Knowledge')
-        : view === 'custom' && current?.custom.enabled && current.customName
-          ? current.customName
-          : labels[view]
+        : labels[view]
   const workspaceName = scope.workspaceName === scope.title ? null : scope.workspaceName
   const hasOwnHeader =
     objectRef.kind === 'chart' ||
@@ -101,29 +101,11 @@ function Surface({
   ]
     .filter(Boolean)
     .join(' · ')
-  const pin = workspace.pinned
-  const stage =
-    objectRef.kind === 'setup' && workspace.editing
-      ? workspace.drafts.get(workspace.selected)?.review
-        ? 'review'
-        : 'editing'
-      : 'read'
   useLayoutEffect(() => {
-    const node = section.current
-    const reviewing = stage === 'review'
-    const reviewChanged = stage !== 'read' && reviewing !== wasReviewing.current
-    wasReviewing.current = reviewing
-    if (!isFocused || !node || (!reviewChanged && node.contains(document.activeElement))) {
-      return
+    if (isFocused && section.current && !section.current.contains(document.activeElement)) {
+      section.current.focus({ preventScroll: true })
     }
-    const target =
-      reviewing || reviewChanged ? node.querySelector<HTMLElement>('[data-review-focus]') : null
-    if (target) {
-      target.focus()
-    } else {
-      node.focus({ preventScroll: true })
-    }
-  }, [isFocused, stage])
+  }, [isFocused])
   return (
     <section
       tabIndex={-1}
@@ -169,20 +151,6 @@ function Surface({
           ) : null}
           <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
         </header>
-        {pin && !pin.grantId && isFocused && (
-          <aside className="space-y-2 rounded-lg border p-3">
-            <CitationText citation={pin.citation} />
-            <Button
-              variant="ghost"
-              size="toolbar"
-              onClick={() => actions.update({ pinned: undefined })}
-            >
-              <PinOff />
-              {t('investment.unpin', 'Unpin revision')}
-            </Button>
-            <Cite model={model} citation={pin.citation} />
-          </aside>
-        )}
         {objectRef.kind === 'chart' ? (
           <ChartSurface
             key={JSON.stringify([objectRef, scope.chartDirectory])}
@@ -194,7 +162,7 @@ function Surface({
         ) : objectRef.kind === 'knowledge' ? (
           <KnowledgeHub key="knowledge" model={model} initialTab="world" />
         ) : objectRef.kind === 'setup' ? (
-          <InvestmentSetup model={model} />
+          <KnowledgeHub model={model} initialTab="lens" initialPageId="rules" />
         ) : objectRef.kind === 'watchlist' ? (
           <Watchlist model={model} initialEntryId={selection} />
         ) : objectRef.kind === 'portfolio' ? (
@@ -202,12 +170,10 @@ function Surface({
         ) : (
           <KnowledgeHub
             model={model}
-            initialIdeaId={objectRef.kind === 'lens' ? selection : undefined}
+            initialPageId={objectRef.kind === 'lens' ? selection : undefined}
             initialEntityId={objectRef.viewId === 'entity' ? objectRef.objectId : undefined}
             initialGraph={objectRef.viewId === 'graph' || objectRef.viewId === 'entity'}
-            initialTab={
-              objectRef.kind === 'lens' || objectRef.kind === 'custom' ? objectRef.kind : 'world'
-            }
+            initialTab={objectRef.kind === 'lens' ? objectRef.kind : 'world'}
           />
         )}
       </div>

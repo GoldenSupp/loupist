@@ -1,5 +1,12 @@
-import { exactDecimal } from '../lens-perspective'
 import type { DecimalPredicate } from './lens-wiki'
+
+const decimalPattern = /^[+-]?\d+(?:\.\d+)?$/
+
+export function exactDecimal(value: string) {
+  return (
+    value.length <= 130 && decimalPattern.test(value) && value.replace(/[+.-]/g, '').length <= 128
+  )
+}
 
 type Fraction = { n: bigint; d: bigint }
 function parse(value: string): Fraction {

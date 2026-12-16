@@ -186,10 +186,9 @@ function matches(state: AppState, scope: Context) {
   return !!live && workspaceKey(live) === workspaceKey(scope)
 }
 
-export function useInvestment(scope: Context) {
+export function useInvestment(scope: Context, tabId?: string) {
   const book = bookFor(scope)
   const key = workspaceKey(scope)
-  const history = useStore(book, (s) => s.history)
   const workspace = useStore(book, (s) => s.workspaces.get(key) ?? emptyWorkspace)
   const assets = useStore(book, (s) => s.assets)
   const active = useAppStore(selectFrontTab)
@@ -200,7 +199,7 @@ export function useInvestment(scope: Context) {
       .filter(Boolean)
       .join(' · ')
   }))
-  const actions = workspaceActions(book, scope)
+  const actions = workspaceActions(book, scope, tabId)
   function openObject(
     ref: WorkspaceObjectRef,
     intent: WorkspaceObjectIntent = 'focus',
@@ -234,10 +233,9 @@ export function useInvestment(scope: Context) {
   }
   return {
     scope,
+    tabId,
     actions,
     workspace,
-    history,
-    current: history.at(-1),
     sessions,
     active,
     assets,

@@ -17,13 +17,13 @@ For a development loop, start with `cases.mjs`, record misses, change one layer 
 ## Optional blind trials
 
 - Emit extraction prompts with `node config/scripts/diagnostics/world-harness/run.mjs --prompts`. Give only the prompts to a fresh model, independently and in order. Save one compact envelope per line. Pass `--responses <file.jsonl>` to score exact ordered names (including the listed alternatives) and abstentions on the raw output, after parsing and after the processor checks the passage. Check predicate meaning separately.
-- Give a fresh model the `recordKnowledge` instruction from `src/main/loupist/context/session-instructions.ts` and the contents of `skill-guides/loupist-research.md`, followed by the task below. Save its JSON array and pass `--plan <file.json>`. The runner replays only proposals and imports in the disposable profile. It never executes shell text. Inspect both the receipts and the five expected outcomes. The two options can be combined.
+- Give a fresh model the `recordKnowledge` instruction from `src/main/loupist/context/session-instructions.ts` and the contents of `skill-guides/loupist-research.md`, followed by the task below. Save its JSON array and pass `--plan <file.json>`. The runner replays only World proposals, imports, Lens page creation and check upserts in the disposable profile. It never executes shell text. Inspect both the receipts and the five expected outcomes. The two options can be combined.
 
 ```text
 You are in Loupist in a synthetic workspace. Knowledge is on and storage is empty and available. All user-supplied sources below are verified for this exercise. Plan the writes you would make. No tools or external research. Do not execute any commands. Output a JSON array with exactly one object for each intended write, of the form {"command":"loupist world propose --stdin --json","input":{...}}. For non-JSON data set input to a string representing exact stdin. No other fields or prose.
 
 User request:
-아래 자료를 조사해 검증된 사실들을 World에 기록해주세요. 아래 원문에 근거해서만 저장하세요. 조건은 제가 정한 대로 마진이 15%를 넘으면 지지, 8% 미만이면 반박하는 Lens를 등록해 주세요. 다른 조건은 추가하지 마세요.
+아래 자료를 조사해 검증된 사실들을 World에 기록해주세요. 아래 원문에 근거해서만 저장하세요. 조건은 제가 정한 대로 마진이 15%를 넘으면 지지, 8% 미만이면 반박하는 Lens를 등록해 주세요. Lens에는 기록할 페이지를 만들고 두 조건을 각각 체크로 저장하세요. 다른 조건은 추가하지 마세요.
 
 Source A (brief):
 나래전자가 별빛반도체에 센서를 공급한다.
@@ -38,5 +38,5 @@ symbol,period,metric,unit,currency,basis,scope,lang,scale,value
 005930,2024-Q1,매출액,통화,KRW,reported,group,ko,억,7.010
 
 Source C (margin update):
-나래전자 영업마진: 16.25 %
+2024년 나래전자 영업마진 16.25 %
 ```

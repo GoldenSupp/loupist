@@ -1,10 +1,7 @@
-import type { Perspective } from './lens-perspective'
-
 export const WORLD_SOURCE_BYTES = 1024
 export const WORLD_LABEL_BYTES = 96
 
 export type WorldFact = {
-  lens?: Perspective
   title: string
   source: string
   /** UTF-16 offsets into the unchanged source, end exclusive. */

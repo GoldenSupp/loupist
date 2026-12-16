@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { setImmediate } from 'node:timers/promises'
 import { publishChart } from './desktop-charts'
 import { chartScope } from './investment-storage'
 import { requireThat } from './contract'
@@ -21,12 +22,11 @@ import {
 } from './desktop-controls'
 import type { LiveQuotes } from './live-quotes'
 import type { PortfolioReceipt } from '../../shared/loupist/portfolio'
-import { desktopLens, lensHost } from './desktop-lens'
 import { builtin } from './knowledge/builtin'
 import { importQueue } from './knowledge/ingest'
 import { portfolio } from './portfolio/books'
 import type { StorageClient } from './storage/client'
-import { desktopReader, type Access } from './workspace-access'
+import { desktopReader, lensHost, type Access } from './workspace-access'
 
 export function createWorkspaceRoom(
   access: Access,
@@ -48,7 +48,6 @@ export function createWorkspaceRoom(
     }
     notify({ workspace, domain, revoked })
   }
-  const desk = desktopLens(storage, access, signal, editor)
   const publish = () => changed('knowledge')
   const scopeKey = chartScope(project, workspace, access.instance, access.cwd)
   const imports = importQueue(storage, scopeKey, publish, ({ cursor, objectRef }) =>
@@ -127,7 +126,9 @@ export function createWorkspaceRoom(
       }
       const result = await executeLens(lensHost(a, live, ctx ? 'agent' : 'user', valid), req.lens)
       requireThat(valid(), 'denied')
-      if (!read && action !== 'export' && action !== 'world.export') {
+      const preview =
+        (action === 'import' || action === 'world.import') && req.lens.input?.previewOnly === true
+      if (!read && !preview && action !== 'export' && action !== 'world.export') {
         const lensAlert = !!(
           result &&
           typeof result === 'object' &&
@@ -199,11 +200,15 @@ export function createWorkspaceRoom(
     worldOwner: JSON.stringify(['project', access.projectId]),
     project,
     manage,
-    desk,
+    async refreshChecks() {
+      // Wait until the writer closes its previous World visibility epoch.
+      await setImmediate()
+      const { onWorldCommit } = await import('./lens-wiki/service')
+      return active() && (await onWorldCommit(lensHost(access, signal, 'user')))
+    },
     dispatch,
     current: access.current,
     close() {
-      desk.revoke()
       imports.clear()
       changed('knowledge', true)
       changed('portfolio', true)

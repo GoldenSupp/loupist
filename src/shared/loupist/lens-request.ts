@@ -35,6 +35,7 @@ export const lensRequest = lazyZodSchema(() =>
     query: z.string().trim().min(1).max(512).optional(),
     kind: z.enum(['entity', 'theme', 'thesis', 'method', 'comparison', 'note']).optional(),
     tag: z.string().max(256).optional(),
+    offset: z.int().nonnegative().max(1000000).optional(),
     limit: z.int().min(1).max(50).optional(),
     mode: z.enum(['exact', 'latest']).optional(),
     includeHistory: z.boolean().optional(),

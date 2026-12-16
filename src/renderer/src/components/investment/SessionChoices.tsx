@@ -3,8 +3,7 @@ import { useRef, useState, useLayoutEffect } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '../ui/button'
 import type { InvestmentModel } from './investment-context'
-import { viewLabels } from './investment-labels'
-import type { Citation, Session } from './investment-state'
+import type { Session } from './investment-state'
 
 export function SessionChoices({
   sessions,
@@ -58,17 +57,6 @@ export function SessionChoices({
         {t('investment.close', 'Close')}
       </Button>
     </section>
-  )
-}
-
-export function CitationText({ citation }: { citation: Citation }) {
-  return (
-    <blockquote className="border-l-2 pl-3">
-      <p className="whitespace-pre-wrap">{citation.excerpt}</p>
-      <p className="mt-1 text-xs text-muted-foreground">
-        {[citation.source, citation.object, citation.revision, citation.location].join(' · ')}
-      </p>
-    </blockquote>
   )
 }
 
@@ -149,80 +137,6 @@ export function ChatDraft({
             </Button>
           </div>
         </div>
-      )}
-    </div>
-  )
-}
-
-export function Cite({ model, citation }: { model: InvestmentModel; citation: Citation }) {
-  const t = useTranslate()
-  const [captured, setCaptured] = useState<Citation | null>(null)
-  const [target, setTarget] = useState<string | null>(null)
-  const trigger = useRef<HTMLButtonElement>(null)
-  const session = model.sessions.find((item) => item.id === target)
-  const close = () => {
-    setCaptured(null)
-    setTarget(null)
-    trigger.current?.focus()
-  }
-  return (
-    <div
-      className="space-y-2"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && captured) {
-          event.preventDefault()
-          event.stopPropagation()
-          close()
-        }
-      }}
-    >
-      <Button
-        ref={trigger}
-        size="toolbar"
-        variant="outline"
-        aria-expanded={!!captured}
-        onClick={() => (captured ? close() : setCaptured(citation))}
-      >
-        {t('investment.cite', 'Cite this revision')}
-      </Button>
-      {captured && (
-        <>
-          <CitationText citation={captured} />
-          {!session ? (
-            <SessionChoices sessions={model.sessions} choose={setTarget} cancel={close} />
-          ) : (
-            <div className="space-y-2">
-              <p>{session.label}</p>
-              <Button
-                size="toolbar"
-                variant="outline"
-                onClick={() => {
-                  if (!model.canUseSession(session.id)) {
-                    return
-                  }
-                  model.actions.cite(session.id, { citation: captured })
-                  model.actions.begin(session.id)
-                  model.open('setup', viewLabels(t).setup)
-                }}
-              >
-                {t('investment.toDesign', 'Add to design draft')}
-              </Button>
-              <ChatDraft
-                model={model}
-                session={session}
-                text={`${[
-                  captured.source,
-                  captured.object,
-                  captured.revision,
-                  captured.location
-                ].join(' · ')}\n${captured.excerpt}`}
-              />
-              <Button size="toolbar" variant="ghost" onClick={close}>
-                {t('investment.close', 'Close')}
-              </Button>
-            </div>
-          )}
-        </>
       )}
     </div>
   )

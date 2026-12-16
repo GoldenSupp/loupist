@@ -12,7 +12,7 @@ it('keeps journals across chat changes and separates owners, profiles, installat
     sessionId: 'chat-a',
     view: 'world'
   }
-  const world = (route: GraphDestination) =>
+  const world = (route: Parameters<typeof worldDestination>[3]) =>
     worldDestination('installation', 'profile', 'viewer', route)
   const next = { ...scope, sessionId: 'chat-b', workspace: 'two', epoch: 'new' }
   expect(world(next)).toBe(world(scope))

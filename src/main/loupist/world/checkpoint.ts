@@ -23,7 +23,7 @@ export function checkedHistory(
   const session = turn.session ?? turn.native
   const cache = checkpoints.get(session) ?? new Map<string, Checkpoint>()
   checkpoints.set(session, cache)
-  const { identity, value } = turn
+  const { identity } = turn
   const id = key('world.checkpoint', destination, identity)
   const prior = cache.get(id)
   cache.delete(id)
@@ -34,7 +34,7 @@ export function checkedHistory(
           manifest: head,
           ids: [],
           origins: {},
-          history: replay(destination, identity.principal.viewerId, [], value.scope.view)
+          history: replay(destination, identity.principal.viewerId, [])
         }
   const { ids, history, origins } = state
   function verify() {
@@ -55,7 +55,7 @@ export function checkedHistory(
         'conflict'
       )
       for (const [index, change] of page.changes.entries()) {
-        history.apply(change, ids.length + 1)
+        history.apply(change)
         if (change.pin) {
           origins[change.pin.object.revision] = page.origins[index]
         }

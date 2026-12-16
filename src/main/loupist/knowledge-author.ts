@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual as same } from 'node:util'
 import { key, requireThat } from './contract'
-import { approval } from './graph/publication'
+import { graphScope } from './graph/desktop'
 import { identity } from './knowledge-boundary'
 import type { DispatchKnowledge, KnowledgeSession, Permission } from './knowledge-operations'
 import type { AuthorCommand } from './world/operation'
@@ -15,7 +15,7 @@ export function bindAuthor(
 ) {
   return async function author(input: AuthorCommand) {
     const value = structuredClone(input)
-    const scope = approval.shape.scope.parse(value.scope)
+    const scope = graphScope.parse(value.scope)
     const initial = resolve()
     requireThat(initial && !lifetime.aborted, 'denied')
     const actor = identity.parse(initial.identity)
@@ -23,7 +23,6 @@ export function bindAuthor(
     const { principal } = actor
     requireThat(
       actor.actor === 'user' &&
-        (scope.view === 'world' || scope.view === 'lens') &&
         (scope.kind === 'project') === project &&
         scope.owner ===
           (project ? JSON.stringify(['project', principal.projectId]) : principal.projectId) &&
@@ -32,7 +31,7 @@ export function bindAuthor(
         actor.storeWorkspaceId === key('knowledge.workspace', scope.workspace, scope.instance) &&
         (value.purpose === 'editor' ||
           (value.purpose === 'graph' && value.edit === undefined) ||
-          (value.purpose === 'processing' && scope.view === 'world' && value.edit === undefined)),
+          (value.purpose === 'processing' && value.edit === undefined)),
       'denied'
     )
     const revoke = new AbortController()

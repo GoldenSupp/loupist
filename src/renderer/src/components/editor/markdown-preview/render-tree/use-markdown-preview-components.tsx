@@ -201,6 +201,7 @@ export function useMarkdownPreviewComponents({
 }): { components: Components; previewImageContext: MarkdownPreviewImageContextValue } {
   const {
     markdownDocumentIndex,
+    sourceFileId,
     activateMarkdownLink,
     isMac,
     imageRuntimeContext,
@@ -250,6 +251,7 @@ export function useMarkdownPreviewComponents({
 
   const components = useMemo<Components>(() => {
     const linkContext = {
+      sourceFileId,
       isMac,
       sourceOwner,
       sourceRoutingWorktreeId,
@@ -379,6 +381,7 @@ export function useMarkdownPreviewComponents({
     sourceOwner,
     resolvedSourceRuntimeEnvironmentId,
     sourceRoutingWorktreeId,
+    sourceFileId,
     t,
     worktreeRoot
   ])

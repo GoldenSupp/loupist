@@ -1,7 +1,11 @@
+import { parseLoupistObjectLink } from '../../../../../../shared/loupist/object-link'
 import { defaultUrlTransform } from 'react-markdown'
 import { isWindowsAbsolutePathLike } from '../../../../../../shared/file-access/cross-platform-path'
 
 export function markdownPreviewUrlTransform(value: string, key: string): string {
+  if (key === 'href' && parseLoupistObjectLink(value)) {
+    return `#${value}`
+  }
   if (
     (key === 'href' || key === 'src') &&
     (value.toLowerCase().startsWith('file:') || isWindowsAbsolutePathLike(value))

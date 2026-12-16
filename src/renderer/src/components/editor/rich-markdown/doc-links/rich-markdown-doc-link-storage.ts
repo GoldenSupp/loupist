@@ -6,6 +6,9 @@ import {
 
 export type DocLinkStorage = {
   documents: MarkdownDocument[]
+  /** Keep complete links as atoms when edits must serialize at the cursor. */
+  atomic?: boolean
+  isResolved?: (target: string) => boolean
 }
 
 declare module '@tiptap/core' {

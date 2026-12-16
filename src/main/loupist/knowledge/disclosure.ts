@@ -17,25 +17,6 @@ export function disclose(
   return restricted(origins) ? ref : { ...ref, data: fence(JSON.stringify(row)) }
 }
 
-export function projectionAllowed(origins: Record<string, string[]> | undefined) {
-  const values = Object.values(origins ?? {})
-  return values.length > 0 && !values.some(restricted)
-}
-
-export function discloseProjection(
-  projection: object,
-  origins: Record<string, string[]> | undefined,
-  desktop: boolean,
-  revision?: string
-) {
-  if (desktop) {
-    return projection
-  }
-  return projectionAllowed(origins)
-    ? { revision, data: fence(JSON.stringify(projection)) }
-    : { revision, restricted: true }
-}
-
 export function discloseWorldPage(page: WorldPage, desktop: boolean) {
   if (desktop) {
     return page

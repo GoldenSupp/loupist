@@ -75,8 +75,7 @@ async function withdrawFact(
         shown.revisionId === hit.revisionId &&
         shown.current &&
         shown.available &&
-        !shown.proposal &&
-        !shown.lens
+        !shown.proposal
       ) {
         const { title, source, start, end, from, relation, to } = shown
         restore = { title, source, start, end, from, relation, to }

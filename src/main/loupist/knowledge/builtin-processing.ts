@@ -11,7 +11,7 @@ import { requireThat } from '../contract'
 import { stripRouteCatalog } from '../processing/contract'
 import type { desktopReader } from '../workspace-access'
 
-type Engine = Extract<KnowledgeRequest, { action: 'world' | 'lens' }>
+type Engine = Extract<KnowledgeRequest, { action: 'world' }>
 export type Draft = {
   desktop?: boolean
   id: string
@@ -44,10 +44,7 @@ export async function pendingDrafts(drafts: Draft[], reader?: ReturnType<typeof 
       return {
         id,
         view: r.action,
-        fact:
-          r.action === 'world' && r.verb === 'propose' && r.input
-            ? worldSummary(r.input, id)
-            : undefined,
+        fact: r.verb === 'propose' && r.input ? worldSummary(r.input, id) : undefined,
         summary: [r.action, r.verb, r.agent, r.model, r.ref, r.input].filter(Boolean).join(' ')
       }
     })

@@ -151,6 +151,7 @@ export function createRichMarkdownEditorConfig(params: EditorConfigParams): UseE
         activateMarkdownLink,
         editorRef,
         event,
+        fileId: params.fileId,
         filePath,
         htmlSuperscriptLinkContext,
         isMac,

@@ -87,8 +87,12 @@ export async function executeLens(host: LensHost, input: unknown): Promise<unkno
     check(host)
     requireThat(takeLensInstruction(access.session, request), 'user_instruction_required')
   }
-  if (request.action.startsWith('world.')) {
-    const { exportWorld, importWorldBundle, listWorldImports } =
+  if (
+    request.action === 'world.import' ||
+    request.action === 'world.export' ||
+    request.action === 'world.imports'
+  ) {
+    const { exportWorld, importWorldBundle, listWorldImports, decodeWorldBundle } =
       await import('../knowledge/world-exchange')
     check(host)
     switch (request.action) {
@@ -99,6 +103,12 @@ export async function executeLens(host: LensHost, input: unknown): Promise<unkno
         return listWorldImports(access, signal)
       case 'world.import': {
         requireThat(request.bundle, 'invalid')
+        if (request.input?.previewOnly === true) {
+          requireThat(host.actor === 'user', 'denied')
+          const { sha256 } = decodeWorldBundle(request.bundle)
+          const worlds = await listWorldImports(access, signal)
+          return worlds.some((w) => w.sha256 === sha256) ? { imported: false } : { preview: true }
+        }
         const result = await importWorldBundle(access, signal, request.bundle)
         const lensAlert =
           result.imported && host.actor === 'user' && (await onWorldCommit(host).catch(() => false))

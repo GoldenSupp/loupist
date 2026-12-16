@@ -40,7 +40,7 @@ export function WorkspaceObjectTree({
   const locale = useIntlLocale()
   const model = useInvestment(scope)
   const watch = useProjectWatch(scope)
-  const { current, active, sessions, assets, workspace } = model
+  const { active, sessions, assets, workspace } = model
   const labels = viewLabels(t)
   const treeRef = useRef<HTMLDivElement>(null)
   const [treeOpen, setTreeOpen] = useState(true)
@@ -71,6 +71,7 @@ export function WorkspaceObjectTree({
   const revealChart = useEffectEvent(model.openObject)
   const [recover, setRecover] = useState<() => void>()
   const [saved, setSaved] = useState<string[]>([])
+  const [lensCount, setLensCount] = useState<number>()
   const [knowledgeEntityState, setKnowledgeEntityState] = useState<
     { workspace: string; count: number } | undefined
   >(undefined)
@@ -81,7 +82,24 @@ export function WorkspaceObjectTree({
     }
     const workspaceId = scope.workspace
     let mounted = true
+    let ticket = 0
     const refresh = () => {
+      const sequence = ++ticket
+      void loupistApi
+        .lens?.({ selector: `id:${workspaceId}`, lens: { action: 'status' } })
+        .catch(() => undefined)
+        .then((result) => {
+          if (mounted && sequence === ticket) {
+            setLensCount(
+              result &&
+                typeof result === 'object' &&
+                'pages' in result &&
+                typeof result.pages === 'number'
+                ? result.pages
+                : undefined
+            )
+          }
+        })
       void loupistApi
         .worldQuery({
           selector: `id:${workspaceId}`,
@@ -249,7 +267,7 @@ export function WorkspaceObjectTree({
   const rows = buildWorkspaceTreeRows({
     t,
     scope,
-    current,
+    lensCount,
     active: automationsActive ? null : active,
     sessions,
     chartItems,

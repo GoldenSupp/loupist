@@ -93,7 +93,7 @@ const markdownPreviewSanitizeSchema = {
   protocols: {
     ...defaultSchema.protocols,
     // Why: keep file:// through sanitize so the click handler can open the target.
-    href: [...(defaultSchema.protocols?.href ?? []), 'file'],
+    href: [...(defaultSchema.protocols?.href ?? []), 'file', 'loupist'],
     // attachment: is inert in a browser; notebook cells map it to the cell's own image data.
     src: [...(defaultSchema.protocols?.src ?? []), 'file', 'attachment']
   },

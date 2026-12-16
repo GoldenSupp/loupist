@@ -1,4 +1,3 @@
-import type { LensRequest, LensDesk } from './lens'
 import type { WorldPage, WorldQuery } from './world-query'
 export type { WorldPage, WorldQuery, WorldHit, WorldNode, WorldEdge } from './world-query'
 import type { Program, ProgramRequest, ProgramControl } from '../rpc-contract/program-params'
@@ -60,7 +59,6 @@ export type Access = {
 }
 export type WorkspaceApi = {
   lens?(request: LensWorkspaceRequest): Promise<unknown>
-  lensDesk?(request: LensRequest & { selector: string }): Promise<LensDesk>
   programWorkspaces(): Promise<string[]>
   programs(request: ProgramRequest | ProgramControl): Promise<Program[]>
   portfolio(request: PortfolioRequest & { action: 'list' }): Promise<PortfolioSnapshot>
@@ -76,9 +74,7 @@ export type WorkspaceApi = {
   knowledge(
     request: KnowledgeRequest & { action: 'world'; verb: 'graph' | 'search' | 'paths' | 'compare' }
   ): Promise<WorldPage>
-  knowledge(
-    request: KnowledgeRequest & { action: 'world' | 'lens'; verb: 'list' }
-  ): Promise<WorldRevision[]>
+  knowledge(request: KnowledgeRequest & { action: 'world'; verb: 'list' }): Promise<WorldRevision[]>
   knowledge(
     request: KnowledgeRequest & { action: 'world'; verb: 'models' }
   ): Promise<WorldProcessingState>

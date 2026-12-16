@@ -149,7 +149,7 @@ export function exportLens(
   return text
 }
 
-export function importLens(lib: LensLibrary, text: string, desktop: boolean) {
+export function importLens(lib: LensLibrary, text: string, desktop: boolean, previewOnly = false) {
   requireThat(Buffer.byteLength(text) <= maxBytes, 'frame_too_large')
   const parsed = envelope.safeParse(parseBundleJson(text))
   requireThat(parsed.success && JSON.stringify(parsed.data) === text.trim(), invalid)
@@ -169,6 +169,11 @@ export function importLens(lib: LensLibrary, text: string, desktop: boolean) {
   fresh(lib.evolution, evolution ?? [])
   if (rules) {
     requireThat(desktop && !lib.rules.body && !lib.rules.revision, 'denied')
+  }
+  if (previewOnly) {
+    return { preview: true }
+  }
+  if (rules) {
     lib.rules = { body: rules.body, enabled: false, revision: 1 }
   }
   const foreign = (p: LensPage): LensPage => ({ ...p, restricted: true, updatedBy: 'import' })

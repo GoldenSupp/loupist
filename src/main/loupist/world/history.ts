@@ -4,23 +4,26 @@ import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import type { WorldEdit, WorldRevision } from '../../../shared/world-editor'
 import { key, requireThat } from '../contract'
-import { approval, pin, type Reviewed } from '../graph/publication'
+import { resolution } from '../knowledge-boundary'
 import { proposalTrace, describeProposal, sourceRevision, type Trace } from './proposal'
-import type { AuthorTurn, PassagePin } from './operation'
-import { decimalOrigin, lensPublication, checkParents } from './perspective'
-import { storedEditSchema } from './validation'
+import { editSchema } from './validation'
 
-export const header = lazyZodSchema(() =>
-  approval.shape.head.pick({ scopeEpoch: true, configRevision: true })
-)
-export const captured = lazyZodSchema(() =>
-  header.extend({
-    pin: pin.safeExtend({
+export const header = lazyZodSchema(() => {
+  const revision = z
+    .string()
+    .regex(/^[1-9][0-9]{0,19}$/)
+    .refine((v) => /^[0-9]{1,20}$/.test(v) && BigInt(v) <= 9223372036854775807n)
+  return z.strictObject({ scopeEpoch: revision, configRevision: revision })
+})
+const captured = lazyZodSchema(() =>
+  resolution.shape.document.options[1].shape.pins.element
+    .extend({
       binding: z.string().regex(/^[a-f0-9]{64}$/),
       grantEpoch: header.shape.scopeEpoch
     })
-  })
+    .refine(({ selection }) => selection.start < selection.end && selection.end <= 256 * 1024)
 )
+export type PassagePin = z.infer<typeof captured>
 
 type Head = z.infer<typeof header>
 type Save = Extract<WorldEdit, { op: 'save' }>
@@ -39,14 +42,8 @@ const format = lazyZodSchema(() => {
         z.strictObject({
           author: hash,
           recordedAt: z.iso.datetime(),
-          edit: storedEditSchema,
-          pin: captured.shape.pin.optional(),
-          provenance: z
-            .strictObject({
-              origin: z.literal(decimalOrigin.origin),
-              unitBasis: z.literal(decimalOrigin.unitBasis)
-            })
-            .optional(),
+          edit: editSchema,
+          pin: captured.optional(),
           importDigest: hash.optional(),
           trace: proposalTrace.optional()
         })
@@ -131,42 +128,28 @@ export function evidence(destination: string, edit: Save, trace?: Trace) {
   }
 }
 
-export type RecordHead = {
+type RecordHead = {
   root: string
   revision: WorldRevision
-  pin: PassagePin
   importDigest?: string
-  provenance?: typeof decimalOrigin
 }
-export type Visible = { seq: number; row?: RecordHead }
-
-export function replay(
-  destination: string,
-  author: string,
-  changes: Change[],
-  view: 'world' | 'lens' = 'world'
-) {
+export function replay(destination: string, author: string, changes: Change[]) {
   const records = new Map<string, RecordHead>()
   const latest = new Map<string, RecordHead>()
-  const visible = new Map<string, Visible>()
+  const visible = new Map<string, RecordHead>()
   const receipts = new Map<
     string,
     { edit: WorldEdit; revisionId: string; proposalId?: string; importDigest?: string }
   >()
   const proposals = new Set<string>()
   const runs = new Set<string>()
-  let generation = 0
 
-  function check(edit: WorldEdit, historical = false) {
+  function check(edit: WorldEdit) {
     requireThat(!receipts.has(edit.requestId), 'conflict')
     if (edit.op === 'remove') {
       const current = records.get(edit.revisionId)
       requireThat(current?.revision.available, 'stale')
       return current.root
-    }
-    requireThat((view === 'lens') === !!edit.lens, 'denied')
-    if (edit.lens) {
-      checkParents(edit.lens.requires, records, edit.previousRevisionId, historical)
     }
     if (edit.previousRevisionId) {
       const prior = records.get(edit.previousRevisionId)
@@ -178,25 +161,22 @@ export function replay(
 
   function checkTrace(trace: Trace, edit: Save) {
     requireThat(
-      view === 'world' &&
-        trace.sourceRevision === sourceRevision(edit) &&
+      trace.sourceRevision === sourceRevision(edit) &&
         !proposals.has(trace.proposalId) &&
         !runs.has(trace.runId),
       'invalid'
     )
   }
 
-  function apply(change: Change, seq: number) {
+  function apply(change: Change) {
     const { edit, pin, recordedAt, trace, importDigest } = change
-    const root = check(edit, true)
-    requireThat(!change.provenance || (edit.op === 'save' && edit.lens), 'invalid')
+    const root = check(edit)
     requireThat(change.author === author, 'denied')
-    const included = visible.get(root)?.row
+    const included = visible.get(root)
     if (edit.op === 'remove') {
       requireThat(!pin && !trace && included, 'invalid')
       included.revision.available = false
-      visible.set(root, { seq })
-      generation = seq
+      visible.delete(root)
       receipts.set(edit.requestId, { edit, revisionId: edit.revisionId })
       return
     }
@@ -229,11 +209,10 @@ export function replay(
       from,
       relation,
       to,
-      ...(edit.lens ? { lens: edit.lens } : {}),
       ...(trace ? { proposal: describeProposal(trace, edit) } : {}),
       ...(previousRevisionId ? { previousRevisionId } : {})
     }
-    const row = { root, revision, pin, importDigest, provenance: change.provenance }
+    const row = { root, revision, importDigest }
     records.set(revisionId, row)
     latest.set(root, row)
     const proposalId = trace?.proposalId
@@ -242,71 +221,9 @@ export function replay(
       if (included) {
         included.revision.available = false
       }
-      visible.set(root, { seq, row })
-      generation = seq
+      visible.set(root, row)
     }
   }
-  changes.forEach((change, index) => apply(change, index + 1))
-
-  function publication(turn: AuthorTurn, config: Head) {
-    const sequence = String(generation)
-    const data: Reviewed = {
-      schema: 1,
-      profileId: turn.profileId,
-      scope: turn.value.scope,
-      head: { ...config, identity: turn.identity, publication: sequence, authority: sequence },
-      query: { seeds: [], hops: 1, maxNodes: 256, maxEdges: 128 },
-      citations: [],
-      nodes: [],
-      edges: []
-    }
-    if (view === 'lens') {
-      return lensPublication(data, visible, author, generation, config)
-    }
-    for (const [root, { seq, row }] of visible) {
-      const ref = (part: string) => ({
-        id: key('world.record', root, part),
-        revision: String(seq)
-      })
-      const from = ref('from')
-      const to = ref('to')
-      const edge = ref('relation')
-      const citation = ref('citation')
-      if (!row) {
-        data.nodes.push({ key: from, value: null }, { key: to, value: null })
-        data.edges.push({ key: edge, value: null })
-        data.citations.push({ key: citation, value: null })
-        continue
-      }
-      const { binding, grantEpoch, ...pin } = row.pin
-      const revision = row.revision
-      data.citations.push({
-        key: citation,
-        value: {
-          evidence: { kind: 'passage', binding, grantEpoch },
-          pin,
-          source: revision.title,
-          object: 'Local text'
-        }
-      })
-      const fact = (label: string) => ({
-        label,
-        citations: [citation],
-        author,
-        recordedAt: revision.recordedAt,
-        publishedAt: revision.recordedAt,
-        state: revision.previousRevisionId ? ('corrected' as const) : ('active' as const)
-      })
-      data.nodes.push(
-        { key: from, value: fact(revision.from) },
-        { key: to, value: fact(revision.to) }
-      )
-      data.edges.push({ key: edge, value: { from, to, ...fact(revision.relation) } })
-      data.query.seeds.push(from)
-    }
-    return data.query.seeds.length
-      ? { publication: approval.parse(data), verified: { ...config, sequence } }
-      : {}
-  }
-  return { check, checkTrace, apply, receipts, records, publication }
+  changes.forEach(apply)
+  return { check, checkTrace, apply, receipts, records }
 }

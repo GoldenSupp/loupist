@@ -83,8 +83,7 @@ function sqliteStorageAdapter(
 const READ_REQUESTS: KnowledgeRequest[] = [
   { selector: 'id:ws-1', requestId: 'r6', action: 'world', verb: 'list' },
   { selector: 'id:ws-1', requestId: 'r7', action: 'world', verb: 'search', query: 'HBM' },
-  { selector: 'id:ws-1', requestId: 'r8', action: 'world', verb: 'graph', mode: 'neighborhood' },
-  { selector: 'id:ws-1', requestId: 'r9', action: 'lens', verb: 'evaluate' }
+  { selector: 'id:ws-1', requestId: 'r8', action: 'world', verb: 'graph', mode: 'neighborhood' }
 ]
 
 const WRITE_REQUESTS: KnowledgeRequest[] = [
@@ -505,6 +504,7 @@ describe('2-tier chat Knowledge persistence and RPC enforcement', () => {
         // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test passes resolved OFF session caller to dispatchRpc.
         const offCtx = rawOffCtx as unknown as NonNullable<Parameters<typeof workspaceAccess>[3]>
         const wikiRequests: LensWorkspaceRequest[] = [
+          { selector: 'id:ws-1', lens: { action: 'check.evaluate' } },
           { selector: 'id:ws-1', lens: { action: 'rules.get' } },
           { selector: 'id:ws-1', lens: { action: 'export' } },
           {

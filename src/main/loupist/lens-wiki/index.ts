@@ -1,3 +1,6 @@
+import type { LensRequest } from '../../../shared/loupist/lens-request'
+import type { LensSuggestion } from '../../../shared/loupist/lens-page'
+import { requireThat } from '../contract'
 import type { DatabaseSync } from 'node:sqlite'
 import type { LensPage } from '../../../shared/loupist/lens-page'
 import { digest } from './files'
@@ -79,4 +82,42 @@ export function backlinks(db: DatabaseSync, id: string, includePrivate = false):
     .prepare('SELECT source FROM backlinks WHERE target=? AND private=? ORDER BY source')
     .all(id, Number(includePrivate))
     .map((row) => String(row.source))
+}
+
+export function listPages(
+  db: DatabaseSync,
+  request: LensRequest,
+  active: LensPage[],
+  head: LensPage | undefined,
+  suggestions?: LensSuggestion[]
+) {
+  const { action, limit = 50 } = request
+  const desktop = !!suggestions
+  let rows = active
+  if (action === 'search') {
+    requireThat(request.query, 'invalid')
+    const index = new Map(active.map((p) => [p.id, p]))
+    rows = searchPages(db, request.query, desktop).flatMap((key) => index.get(key) ?? [])
+  }
+  if (action === 'backlinks') {
+    requireThat(head, 'missing')
+    const ids = new Set(backlinks(db, head.id, desktop))
+    rows = rows.filter((p) => ids.has(p.id))
+  }
+  const proposed = desktop ? new Set(suggestions.map((s) => s.pageId)) : undefined
+  return rows
+    .filter(
+      (p) =>
+        (!request.kind || p.kind === request.kind) && (!request.tag || p.tags.includes(request.tag))
+    )
+    .slice(request.offset ?? 0, (request.offset ?? 0) + limit)
+    .map(({ id, kind, title, revision, tags, aliases, updatedAt }) => ({
+      id,
+      kind,
+      title,
+      revision,
+      tags,
+      ...(desktop && { aliases, suggested: proposed?.has(id) }),
+      updatedAt
+    }))
 }

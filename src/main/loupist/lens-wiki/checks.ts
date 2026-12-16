@@ -20,10 +20,12 @@ type Reading = {
   contested: boolean
   private: boolean
   imported: boolean
+  witnesses?: Pick<BoundObservation, 'sourceTitle' | 'excerpt' | 'value' | 'observedAt'>[]
 }
 type Result = {
   state: Snapshot['state']
   source: 'live' | 'offline' | 'none'
+  imported?: boolean
   snapshot?: Snapshot
   alert: boolean
   save?: boolean
@@ -59,7 +61,8 @@ export function end(period: string) {
 export function read(
   world: WorldBindingPort,
   target: Operand,
-  now: number
+  now: number,
+  includeWitnesses = false
 ): Reading | 'ambiguous' | undefined {
   const entity = world.resolveEntity(target.entity)
   if (entity.status !== 'bound') {
@@ -125,7 +128,15 @@ export function read(
     contested:
       selected.some((o) => o.contested) || compareDecimals(values[0], values.at(-1)!) !== 0n,
     private: selected.some((o) => o.restricted),
-    imported: selected.some((o) => o.imported)
+    imported: selected.some((o) => o.imported),
+    ...(includeWitnesses && {
+      witnesses: selected.map(({ sourceTitle, excerpt, value, observedAt }) => ({
+        sourceTitle,
+        excerpt,
+        value,
+        observedAt
+      }))
+    })
   }
 }
 
@@ -180,10 +191,10 @@ export function evaluateCheck(check: LensCheck, world: WorldBindingPort, now = D
     state,
     ...(right && { rightPeriod: right.period, rightValues: right.values })
   })
+  const imported = left.imported || right?.imported === true
   const alert =
     check.enabled &&
-    !left.imported &&
-    !right?.imported &&
+    !imported &&
     (state === 'contested'
       ? check.alertOnContested || predicate.op === 'contested'
       : state !== 'ok')
@@ -191,8 +202,9 @@ export function evaluateCheck(check: LensCheck, world: WorldBindingPort, now = D
     state,
     source: 'live',
     snapshot: reading,
+    ...(imported && { imported }),
     alert,
-    save: !left.private && !right?.private && !left.imported && !right?.imported
+    save: !left.private && !right?.private && !imported
   }
 }
 

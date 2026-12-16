@@ -10,8 +10,8 @@ import type { RpcContext } from '../runtime/rpc/core'
 import type { mainProcessState } from '../startup/main-process-state'
 import { bindChatKnowledge } from './desktop-chat-knowledge'
 import { clearLensInstruction } from './context/lens-instruction'
-import { control } from './desktop-controls'
-import { bindLens } from './desktop-lens'
+import { control, notify } from './desktop-controls'
+import { onKnowledgeCommit } from './world/publisher'
 import { desktopPrograms } from './desktop-programs'
 import { createWorkspaceRoom } from './desktop-room'
 import type { LiveQuotes } from './live-quotes'
@@ -120,7 +120,24 @@ function bind(
     return chatKnowledgeHost.dispatchRpc(KnowledgeParams.parse(req), ctx)
   })
 
-  const unbindLens = bindLens(state.core.automations, rooms, resolve)
+  const uncommit = onKnowledgeCommit((scope) => {
+    if (scope.kind !== 'project') {
+      return
+    }
+    let refresh: Promise<boolean> | undefined
+    for (const target of rooms.values()) {
+      if (target.current() && target.worldOwner === scope.owner) {
+        const { workspace } = target
+        notify({ workspace, domain: 'knowledge' })
+        refresh ??= target.refreshChecks().catch(() => false)
+        void refresh.then((alert) => {
+          if (alert && target.current()) {
+            notify({ workspace, domain: 'knowledge', lensAlert: true })
+          }
+        })
+      }
+    }
+  })
 
   ipcMain.handle('loupist:lens', async (event, input) => {
     const req = LensParams.parse(input)
@@ -157,7 +174,7 @@ function bind(
 
   const signOut = account.onSignOutStarted(reset)
   return async () => {
-    unbindLens()
+    uncommit()
     chatKnowledgeHost.dispose()
     signOut()
     reset()

@@ -184,6 +184,11 @@ export class StorageClient {
         false,
         true
       )
+    } catch (error) {
+      // An idle worker can retire before the final close request.
+      if (!(error instanceof Error) || error.message !== 'Worker is not running') {
+        throw error
+      }
     } finally {
       this.queue.dispose()
       await this.queue.retired()

@@ -48,6 +48,7 @@ async function bundle() {
       resolveDir: base,
       contents: `
         export { key } from './contract'
+        export { reviewedQuantity } from './lens-wiki/legacy-quantity'
         export { registerProfileKnowledge, closeProfileReceipts } from './receipt-client'
         export { profileStorage, retireStorage } from './storage/client'
         export { builtin } from './knowledge/builtin'
@@ -135,16 +136,16 @@ async function profile(api, name, run) {
       signal,
       () => {}
     )
-    const request = (action, verb, options = {}, desktop = false) =>
+    const request = (verb, options = {}, desktop = false) =>
       service.run(
-        (view, fn) => fn({ ...ctx, scope: { ...scope, view } }),
-        { action, verb, selector: 'id:eval', requestId: randomUUID(), ...options },
+        (_view, fn) => fn(ctx),
+        { action: 'world', verb, selector: 'id:eval', requestId: randomUUID(), ...options },
         undefined,
         desktop
       )
-    const save = async (fact, desktop = false, view = fact.lens ? 'lens' : 'world') => {
+    const save = async (fact, desktop = false) => {
       try {
-        const receipt = await request(view, 'propose', { input: JSON.stringify(fact) }, desktop)
+        const receipt = await request('propose', { input: JSON.stringify(fact) }, desktop)
         assert.equal(receipt.status, 'committed')
         return true
       } catch (error) {
@@ -157,9 +158,21 @@ async function profile(api, name, run) {
         return false
       }
     }
-    const graph = (options = {}) => request('world', 'graph', { limit: 150, ...options }, true)
+    const graph = (options = {}) => request('graph', { limit: 150, ...options }, true)
     assert.equal((await graph()).entityCount, 0)
-    await run({ ctx, save, graph, request, ingest })
+    const lens = (request, subjects = []) =>
+      storage.lens(
+        {
+          scopeKey: api.key('eval', name),
+          actor: 'agent',
+          legacy: { scope: '', viewer: '', destination: '' },
+          request,
+          world: [subjects]
+        },
+        () => true,
+        signal
+      )
+    await run({ ctx, save, graph, lens, ingest, reviewedQuantity: api.reviewedQuantity })
   } finally {
     await api.retireStorage(folder)
     await api.closeProfileReceipts(folder)
@@ -336,7 +349,12 @@ async function replay(api, { ctx, save }) {
   }
 }
 
-async function quantities({ save, request, graph, ingest }) {
+async function quantities({ save, lens, graph, ingest, reviewedQuantity }) {
+  const id = 'note/quantities'
+  await lens({
+    action: 'page.create',
+    input: { id, kind: 'note', title: 'Yields', body: 'Synthetic measurements' }
+  })
   for (const [subject, amount, unit, support, counter, state] of [
     ['해솔', '2.300', '%', '>2', '<1', 'supported'],
     ['Cedar', '-0.12', 'USD', '>0', '<0', 'contradicted'],
@@ -344,25 +362,49 @@ async function quantities({ save, request, graph, ingest }) {
   ]) {
     const source = `🌱 ${subject} yield: ${amount} ${unit}`
     const start = source.indexOf(amount)
-    const entry = {
-      ...fact(subject, 'Yield', 'reports', source),
-      start,
-      end: start + amount.length,
-      lens: { measurement: 'Yield', unit, support, counter, when: 'supported', requires: [] }
+    const end = start + amount.length
+    grade('legacy signed reading', subject, reviewedQuantity(source, start, end, unit))
+    grade('legacy wrong unit', subject, !reviewedQuantity(source, start, end, 'kg'))
+    grade('world literal', subject, !(await save(fact(subject, amount + unit, 'reports', source))))
+    const entity = { key: subject, name: subject }
+    const dimension = { metric: 'yield', unit, periodSelector: { mode: 'exact', period: '2024' } }
+    const world = [
+      {
+        localWorldId: subject,
+        ref: entity,
+        observations: [
+          {
+            value: amount,
+            period: '2024',
+            observedAt: '2025-01-01T00:00:00Z',
+            dimension,
+            contested: false,
+            restricted: false,
+            sourceTitle: 'Brief',
+            excerpt: source
+          }
+        ]
+      }
+    ]
+    for (const [role, condition, expected] of [
+      ['support', support, 'supported'],
+      ['counter', counter, 'contradicted']
+    ]) {
+      const input = {
+        id: `${role}-${unit === '%' ? 'percent' : unit}`,
+        label: subject,
+        target: { kind: 'metric', entity, dimension },
+        triggerWhen: { op: condition[0], decimal: condition.slice(1) }
+      }
+      const { reading } = await lens({ action: 'check.upsert', id, input }, world)
+      grade('lens outcome', subject, reading.state === (state === expected ? 'triggered' : 'ok'))
+      const wrong = { ...dimension, unit: 'kg' }
+      const [row] = await lens(
+        { action: 'compare', id, input: { peers: [entity], dimensions: [wrong] } },
+        world
+      )
+      grade('lens wrong unit', subject, row.cells[0].source === 'unbound')
     }
-    grade('lens readings', subject, await save(entry))
-    grade('lens literal', subject, !(await save({ ...entry, to: amount + unit })))
-    grade(
-      'lens wrong unit',
-      subject,
-      !(await save({ ...entry, lens: { ...entry.lens, unit: 'kg' } }))
-    )
-    const cut = await request('lens', 'evaluate', {}, true)
-    grade(
-      'lens outcome',
-      subject,
-      cut.findings.some(([, f]) => f.state === state && f.evidence[0].provenance.unit === unit)
-    )
   }
   for (const raw of [
     'symbol,period,metric,unit,currency,basis,scope,lang,scale,value\n005930,2024-Q1,매출액,통화,KRW,reported,group,ko,억,7.010',
@@ -395,23 +437,26 @@ async function quantities({ save, request, graph, ingest }) {
 }
 
 // Replay only known data operations. Never execute a model-generated shell command.
-async function agentPlan({ save, graph, ingest, request }) {
+async function agentPlan({ save, graph, ingest, lens }) {
   const writes = JSON.parse(await readFile(values.plan, 'utf8'))
   for (const [i, { command, input }] of writes.entries()) {
     let committed = false
     if (command === 'loupist knowledge ingest --stdin --json') {
       committed = (await ingest(input)).saved === 1
-    } else if (
-      command === 'loupist world propose --stdin --json' ||
-      command === 'loupist lens propose --stdin --json'
-    ) {
-      committed = await save(input, false, command.split(' ')[1])
+    } else if (command === 'loupist world propose --stdin --json') {
+      committed = await save(input)
+    } else if (command === 'loupist lens page create --stdin --json') {
+      committed = (await lens({ action: 'page.create', input })).status === 'saved'
+    } else {
+      const check = /^loupist lens check upsert ([a-z]+\/[a-z0-9-]+) --stdin --json$/.exec(command)
+      if (check) {
+        committed = !!(await lens({ action: 'check.upsert', id: check[1], input })).check
+      }
     }
     grade('agent writes', i, committed)
   }
   const { hits, nodes, edges } = await graph()
-  const conditions = await request('lens', 'list', {}, true)
-  const { findings } = await request('lens', 'evaluate', {}, true)
+  const checks = await lens({ action: 'check.list' })
   grade(
     'agent results',
     'supplier',
@@ -436,10 +481,11 @@ async function agentPlan({ save, graph, ingest, request }) {
   grade(
     'agent results',
     'lens',
-    conditions.length === 1 &&
-      conditions[0].lens.support === '>15' &&
-      conditions[0].lens.counter === '<8' &&
-      findings[0]?.[1].state === 'supported'
+    checks.length === 2 &&
+      checks.some(
+        ({ triggerWhen: { op, decimal } }) => ['>', 'gt'].includes(op) && decimal === '15'
+      ) &&
+      checks.some(({ triggerWhen: { op, decimal } }) => ['<', 'lt'].includes(op) && decimal === '8')
   )
 }
 

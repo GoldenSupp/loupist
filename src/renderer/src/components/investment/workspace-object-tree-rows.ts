@@ -11,7 +11,7 @@ import {
 import type { Translate } from '@/i18n/use-translate'
 import { viewLabels } from './investment-labels'
 import type { SidebarTreePrefs } from './investment-view-prefs'
-import type { Configuration, Session } from './investment-state'
+import type { Session } from './investment-state'
 import { defaultChartRef, objectEntityId, type WorkspaceObjectRef } from './workspace-object-ref'
 import type { Context } from './investment-context'
 
@@ -45,7 +45,7 @@ export type WorkspaceTreeItemRow = {
 export function buildWorkspaceTreeRows(params: {
   t: Translate
   scope: Context
-  current: Configuration | undefined
+  lensCount?: number
   active: { contentType: string; entityId: string } | null | undefined
   sessions: readonly Session[]
   chartItems: readonly WorkspaceTreeChartItem[]
@@ -63,7 +63,7 @@ export function buildWorkspaceTreeRows(params: {
   const {
     t,
     scope,
-    current,
+    lensCount,
     active,
     sessions,
     chartItems,
@@ -83,16 +83,7 @@ export function buildWorkspaceTreeRows(params: {
 
   const knowledgeChildren: WorkspaceObjectRef[] = [
     { kind: 'world', objectId: 'world', label: labels.world },
-    { kind: 'lens', objectId: 'lens', label: labels.lens },
-    ...(current?.custom.enabled
-      ? [
-          {
-            kind: 'custom' as const,
-            objectId: 'custom',
-            label: current.customName || labels.custom
-          }
-        ]
-      : [])
+    { kind: 'lens', objectId: 'lens', label: labels.lens }
   ]
 
   const rows: WorkspaceTreeItemRow[] = []
@@ -198,6 +189,7 @@ export function buildWorkspaceTreeRows(params: {
         id: `knowledge:${child.kind}:${child.objectId}`,
         label: child.label ?? child.objectId,
         icon: child.kind === 'world' ? Network : child.kind === 'lens' ? Telescope : BookOpen,
+        meta: child.kind === 'lens' && lensCount !== undefined ? String(lensCount) : undefined,
         selected: isSelected(child),
         onOpen: () => openRef(child),
         onOpenBeside: () => openRef(child, true)

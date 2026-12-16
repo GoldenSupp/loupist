@@ -26,11 +26,13 @@ function buildPreviewDecorations(state: EditorState, storage: DocLinkStorage): D
   const cursor = state.selection.from
   state.doc.descendants((node, pos, parent) => {
     if (node.type.name === 'markdownDocLink') {
-      const resolved = resolveAgainstIndex(getDocLinkTarget(node), index)
+      const target = getDocLinkTarget(node)
+      const resolved = storage.isResolved?.(target) ?? resolveAgainstIndex(target, index)
       // A changed decoration refreshes the NodeView without editing the document.
       decorations.push(
         Decoration.node(pos, pos + node.nodeSize, {
-          'data-doc-link-resolved': String(resolved)
+          'data-doc-link-resolved': String(resolved),
+          ...(storage.atomic ? { role: 'link', tabindex: '0' } : {})
         })
       )
       return
@@ -51,7 +53,7 @@ function buildPreviewDecorations(state: EditorState, storage: DocLinkStorage): D
       if (cursor <= from || cursor > to) {
         continue
       }
-      const resolved = resolveAgainstIndex(link.target, index)
+      const resolved = storage.isResolved?.(link.target) ?? resolveAgainstIndex(link.target, index)
       const cls = resolved
         ? 'rich-markdown-doc-link-preview'
         : 'rich-markdown-doc-link-preview rich-markdown-doc-link-preview--missing'
@@ -167,7 +169,7 @@ export function createMarkdownDocLink(transport: RichMarkdownSourceTransport) {
         dom.textContent = getDocLinkDisplayText(node)
 
         const applyResolutionClass = (t: string): void => {
-          const resolved = resolveAgainstIndex(t, getDocIndex(storage))
+          const resolved = storage.isResolved?.(t) ?? resolveAgainstIndex(t, getDocIndex(storage))
           dom.className = resolved
             ? 'rich-markdown-doc-link'
             : 'rich-markdown-doc-link rich-markdown-doc-link--missing'
@@ -208,7 +210,13 @@ export function createMarkdownDocLink(transport: RichMarkdownSourceTransport) {
           key: docLinkDissolveKey,
           props: {
             handleKeyDown(view, event) {
-              if (event.shiftKey || event.altKey || event.metaKey || event.ctrlKey) {
+              if (
+                storage.atomic ||
+                event.shiftKey ||
+                event.altKey ||
+                event.metaKey ||
+                event.ctrlKey
+              ) {
                 return false
               }
               let direction: 'left' | 'right'
@@ -265,7 +273,7 @@ export function createMarkdownDocLink(transport: RichMarkdownSourceTransport) {
                 const to = from + match[0].length
 
                 // Keep cursor-owned link text editable; preview decorations provide resolution feedback until the cursor leaves.
-                if (cursor > from && cursor <= to) {
+                if (!storage.atomic && cursor > from && cursor <= to) {
                   continue
                 }
 

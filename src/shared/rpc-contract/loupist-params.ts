@@ -147,7 +147,7 @@ export const KnowledgeParams = lazyZodSchema(() => {
     }),
     z.strictObject({
       ...base,
-      action: z.enum(['world', 'lens']),
+      action: z.literal('world'),
       verb: z.enum([
         'list',
         'show',
@@ -156,7 +156,6 @@ export const KnowledgeParams = lazyZodSchema(() => {
         'search',
         'paths',
         'compare',
-        'evaluate',
         'models',
         'status',
         'configure',

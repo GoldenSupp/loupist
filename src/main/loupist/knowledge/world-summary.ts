@@ -20,7 +20,7 @@ export function worldSummary(raw: string, id: string) {
       reviewed: true,
       available: true
     })
-    if (!result.success || result.data.op !== 'save' || result.data.lens) {
+    if (!result.success || result.data.op !== 'save') {
       return
     }
     const { from, relation, to, title, source, start, end, previousRevisionId } = result.data

@@ -64,7 +64,6 @@ describe('workspace object identity codec', () => {
       { kind: 'watchlist' as const, objectId: 'watch', view: 'watch' as const },
       { kind: 'world' as const, objectId: 'world', view: 'world' as const },
       { kind: 'lens' as const, objectId: 'lens', view: 'lens' as const },
-      { kind: 'custom' as const, objectId: 'custom', view: 'custom' as const },
       { kind: 'setup' as const, objectId: 'setup', view: 'setup' as const }
     ]
 

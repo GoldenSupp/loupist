@@ -1,45 +1,5 @@
-import terms from './loupist/percentage-terms.json'
-
-export type Perspective = {
-  measurement: string
-  unit: string
-  support: string
-  counter?: string
-  requires: string[]
-  when: 'supported' | 'contradicted' | 'unmet'
-}
-
-export const decimalPattern = /^[+-]?\d+(?:\.\d+)?$/
-
-export function exactDecimal(value: string) {
-  return (
-    value.length <= 130 && decimalPattern.test(value) && value.replace(/[+.-]/g, '').length <= 128
-  )
-}
-
-export function parseComparison(text: string) {
-  const decimal = text.slice(1)
-  if (!exactDecimal(decimal)) {
-    return undefined
-  }
-  switch (text[0]) {
-    case '=':
-      return { op: 'equals' as const, value: decimal }
-    case '>':
-      return { op: 'above' as const, decimal }
-    case '<':
-      return { op: 'below' as const, decimal }
-    default:
-      return undefined
-  }
-}
-
-export type DecimalProvenance = {
-  origin: 'user-entered'
-  unitBasis: 'user-declared-literal'
-  measurement: string
-  unit: string
-}
+import terms from '../../../shared/loupist/percentage-terms.json'
+import { exactDecimal } from '../../../shared/loupist/decimal-check'
 
 const enclosures = new Map([
   ['(', ')'],
@@ -68,7 +28,7 @@ function enclosedPercent(before: string, after: string, inTable: boolean) {
   )
 }
 
-export function completeDecimal(source: string, start: number, end: number) {
+function completeDecimal(source: string, start: number, end: number) {
   const columnStart = source.lastIndexOf('|', start - 1) + 1
   const left = source.slice(columnStart, start)
   const right = source.slice(end).split('|', 1)[0]

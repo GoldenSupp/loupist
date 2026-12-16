@@ -60,11 +60,15 @@ function defaultLabelForRef(ref: WorkspaceObjectRef): string {
       return 'Watchlist'
     case 'lens':
       return 'Lens'
-    case 'custom':
-      return 'Custom view'
     case 'setup':
-      return 'Investment setup'
+      return 'My Rules'
   }
+}
+
+const lensDestinations = new EventTarget()
+export function onLensReopen(tabId: string, open: () => void) {
+  lensDestinations.addEventListener(tabId, open)
+  return () => lensDestinations.removeEventListener(tabId, open)
 }
 
 export function openWorkspaceObject(
@@ -231,6 +235,9 @@ export function openWorkspaceObject(
     effectiveRef.objectId.startsWith('watch:')
   ) {
     state.setTabLabel(existing.id, label)
+  }
+  if (existing && (effectiveRef.kind === 'lens' || effectiveRef.kind === 'setup')) {
+    lensDestinations.dispatchEvent(new Event(tab.id))
   }
   markWorkspaceObjectTabUserOwned(tab.id)
   state.activateTab(tab.id, { worktreeId })

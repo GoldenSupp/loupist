@@ -1,8 +1,15 @@
 import { openMcpServersSettings } from '../settings/navigation/open-mcp-servers-settings'
 import { useAppStore } from '@/store'
-import { parseLoupistObjectLink } from '../../../../shared/loupist/object-link'
-import { toRuntimeExecutionHostId } from '../../../../shared/execution-host/execution-host'
-import { resolveInvestmentContextSnapshot } from './investment-context'
+import {
+  parseLoupistObjectLink,
+  type LoupistObjectLink
+} from '../../../../shared/loupist/object-link'
+import {
+  toRuntimeExecutionHostId,
+  toSshExecutionHostId
+} from '../../../../shared/execution-host/execution-host'
+import { workspaceKey } from './investment-state'
+import { resolveInvestmentContextSnapshot, type Context } from './investment-context'
 import { investmentSessionTabs } from './investment-sessions'
 import { openWorkspaceObject } from './workspace-object-opener'
 import { defaultChartRef, type WorkspaceObjectRef } from './workspace-object-ref'
@@ -12,9 +19,28 @@ type Source = {
   worktreeId: string
   runtimeEnvironmentId: string | null
   sourceTabId?: string
+  sshConnectionId?: string
 }
 
 export function openChatObject(url: string, source: Source): boolean {
+  return openObject(url, source, 'chat')
+}
+
+export function openEditorObject(
+  url: string,
+  fileId: string,
+  worktreeId: string,
+  runtimeEnvironmentId: string | null,
+  sshConnectionId?: string
+) {
+  return openObject(
+    url,
+    { sourceTabId: fileId, worktreeId, runtimeEnvironmentId, sshConnectionId },
+    'editor'
+  )
+}
+
+function openObject(url: string, source: Source, origin: 'chat' | 'editor') {
   const link = parseLoupistObjectLink(url)
   const state = useAppStore.getState()
   const scope = resolveInvestmentContextSnapshot(state)
@@ -23,33 +49,70 @@ export function openChatObject(url: string, source: Source): boolean {
     !scope ||
     scope.workspace !== source.worktreeId ||
     !source.sourceTabId ||
+    (origin === 'editor' &&
+      !source.runtimeEnvironmentId &&
+      scope.host !==
+        (source.sshConnectionId ? toSshExecutionHostId(source.sshConnectionId) : 'local')) ||
     (source.runtimeEnvironmentId
       ? toRuntimeExecutionHostId(source.runtimeEnvironmentId) !== scope.host
       : scope.host.startsWith('runtime:'))
   ) {
     return false
   }
-  const tab = investmentSessionTabs(state, scope).find(
-    (item) => item.id === source.sourceTabId || item.entityId === source.sourceTabId
-  )
-  if (
-    !tab ||
-    !state.groupsByWorktree[scope.workspace]?.some(
-      (group) => group.id === tab.groupId && group.activeTabId === tab.id
+  const candidates =
+    origin === 'chat'
+      ? investmentSessionTabs(state, scope).filter(
+          (item) => item.id === source.sourceTabId || item.entityId === source.sourceTabId
+        )
+      : state.unifiedTabsByWorktree[scope.workspace]?.filter(
+          (item) =>
+            item.contentType === 'editor' &&
+            item.worktreeId === scope.workspace &&
+            (!item.executionHostId || item.executionHostId === scope.host) &&
+            state.openFiles.some(
+              (file) =>
+                file.id === item.entityId &&
+                file.worktreeId === scope.workspace &&
+                (file.runtimeEnvironmentId ?? null) === source.runtimeEnvironmentId &&
+                (file.id === source.sourceTabId ||
+                  file.markdownPreviewSourceFileId === source.sourceTabId)
+            )
+        )
+  const tab = candidates?.find((item) =>
+    state.groupsByWorktree[scope.workspace]?.some(
+      (group) => group.id === item.groupId && group.activeTabId === item.id
     )
-  ) {
+  )
+  if (!tab) {
     return false
   }
+  return routeObject(link, scope, source.runtimeEnvironmentId, tab.groupId)
+}
 
+export function openWikiObject(url: string, expected: Context) {
+  const link = parseLoupistObjectLink(url)
+  const scope = resolveInvestmentContextSnapshot(useAppStore.getState())
+  if (!link || !scope || scope.host !== 'local' || workspaceKey(scope) !== workspaceKey(expected)) {
+    return false
+  }
+  return routeObject(link, scope, null)
+}
+
+function routeObject(
+  link: LoupistObjectLink,
+  scope: Context,
+  runtimeEnvironmentId: string | null,
+  sourceGroupId?: string
+) {
   let ref: WorkspaceObjectRef
   switch (link.kind) {
     case 'mcp':
-      if (!source.runtimeEnvironmentId && scope.host !== 'local') {
+      if (!runtimeEnvironmentId && scope.host !== 'local') {
         return false
       }
       openMcpServersSettings(
-        source.runtimeEnvironmentId
-          ? { kind: 'environment', environmentId: source.runtimeEnvironmentId }
+        runtimeEnvironmentId
+          ? { kind: 'environment', environmentId: runtimeEnvironmentId }
           : { kind: 'local' },
         link.id
       )
@@ -83,7 +146,11 @@ export function openChatObject(url: string, source: Source): boolean {
         viewId: link.id ? 'entity' : link.graph ? 'graph' : undefined
       }
       break
-    case 'lens':
+    case 'lens': {
+      const id = link.pageId ?? link.id
+      ref = { kind: 'lens', objectId: id ?? 'lens', viewId: id ? 'selection' : undefined }
+      break
+    }
     case 'portfolio':
     case 'watchlist':
       ref = {
@@ -95,7 +162,7 @@ export function openChatObject(url: string, source: Source): boolean {
   }
   const result = openWorkspaceObject(scope, ref, 'focus', {
     kind: 'user',
-    sourceGroupId: tab.groupId
+    sourceGroupId
   })
   return result.status === 'opened' || result.status === 'reused'
 }

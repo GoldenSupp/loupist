@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { disclose, discloseProjection } from './disclosure'
+import { disclose } from './disclosure'
 
 it('withholds derived prose for mixed and unknown origins even at high authority', () => {
   const row = {
@@ -21,10 +21,6 @@ it('withholds derived prose for mixed and unknown origins even at high authority
       current: true,
       available: true,
       recordedAt: row.recordedAt
-    })
-    expect(discloseProjection({ findings: [row] }, origins && { a: origins }, false, '1')).toEqual({
-      revision: '1',
-      restricted: true
     })
   }
   expect(disclose(row, ['third_party_text'], false)).toMatchObject({

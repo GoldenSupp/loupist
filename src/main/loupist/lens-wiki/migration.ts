@@ -3,12 +3,12 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { citationSnapshot, lensPage, evolutionEntry } from '../../../shared/loupist/lens-page'
 import { lensCheck } from '../../../shared/loupist/lens-wiki'
-import { reviewedQuantity } from '../../../shared/lens-perspective'
+import { reviewedQuantity } from './legacy-quantity'
 import { key, requireThat } from '../contract'
 import Database from '../../sqlite/sync-database'
 import { pinKnowledgeFile } from '../knowledge-files'
 import { requireLayout } from '../knowledge-provision'
-import { journalPage, replay, type Change } from '../world/history'
+import { legacyChange, replayLegacy, type LegacyChange } from './legacy-history'
 import { digest } from './files'
 import type { LensLibrary } from './store'
 
@@ -56,8 +56,7 @@ export function legacyLens(directory: string, owner: LegacyScope) {
  AND (SELECT count(*) FROM route_access WHERE scope=b.scope AND route=b.route)=1
  AND (SELECT count(*) FROM acquisition WHERE scope=b.scope AND route=b.route)=1`)
       const rows: string[] = []
-      const changes: Change[] = []
-      const schema = journalPage.unwrap().shape.changes.element
+      const changes: LegacyChange[] = []
       for (const row of db
         .prepare('SELECT seq,body,checksum FROM world_revision WHERE destination=? ORDER BY seq')
         .iterate(destination)) {
@@ -67,7 +66,7 @@ export function legacyLens(directory: string, owner: LegacyScope) {
             digest(row.body) === row.checksum,
           'invalid_legacy_lens'
         )
-        const change = schema.parse(JSON.parse(row.body))
+        const change = legacyChange.parse(JSON.parse(row.body))
         if (change.edit.op === 'save') {
           const p = change.pin
           requireThat(p && p.grantEpoch === '1', 'denied')
@@ -104,7 +103,7 @@ export function legacyLens(directory: string, owner: LegacyScope) {
       }
       requireThat(rows.length === head.seq, 'invalid_legacy_lens')
       lease.check()
-      return { rows, changes, history: replay(destination, viewer, changes, 'lens') }
+      return { rows, changes, records: replayLegacy(destination, viewer, changes) }
     } finally {
       db.close()
     }
@@ -118,7 +117,7 @@ export function migrateLegacy(lib: LensLibrary, legacy: ReturnType<typeof legacy
   if (!legacy) {
     return redirects
   }
-  const { rows, changes, history } = legacy
+  const { rows, changes, records } = legacy
   const prior = lib.legacy ?? []
   requireThat(
     prior.every((row, i) => rows[i] === row),
@@ -126,7 +125,7 @@ export function migrateLegacy(lib: LensLibrary, legacy: ReturnType<typeof legacy
   )
   for (const [index, { edit, recordedAt, pin }] of changes.entries()) {
     const revision = edit.op === 'save' ? pin?.object.revision : edit.revisionId
-    const record = revision && history.records.get(revision)
+    const record = revision && records.get(revision)
     requireThat(record && revision, 'invalid_legacy_lens')
     const computation = key('lens.computation', record.root)
     const id = `thesis/migrated-${computation}`
@@ -142,7 +141,6 @@ export function migrateLegacy(lib: LensLibrary, legacy: ReturnType<typeof legacy
     const citationIds: string[] = []
     if (edit.op === 'save') {
       const { from, title, source, start, end, relation, to, lens } = edit
-      requireThat(lens, 'invalid_legacy_lens')
       const entity = { key: 'subject', name: from }
       const citation = `legacy-${revision}`
       citationIds.push(citation)

@@ -1,25 +1,24 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import type { DatabaseSync } from 'node:sqlite'
 import { citationId, evolutionEntry } from '../../../shared/loupist/lens-page'
 import type { LensRequest } from '../../../shared/loupist/lens-request'
 import {
   checkDefinition,
-  entityRef,
   lensCheck,
-  portableDimension,
   type WorldBindingPort
 } from '../../../shared/loupist/lens-wiki'
 import { compareDecimals } from '../../../shared/loupist/decimal-check'
 import { requireThat } from '../contract'
 import { WorldBindingAdapter } from '../knowledge/world-binding-adapter'
 import { archivePage, resolveSuggestion } from './authoring'
-import { comparePeers } from './compare'
+import { handleComparison } from './compare'
 import { evaluateChecks } from './checks'
 import { exportLens, importLens } from './exchange'
 import { citationRefs } from './guards'
-import { backlinks, ensureIndex, searchPages } from './index'
+import { ensureIndex, listPages } from './index'
 import { authorizedLegacy, type LegacyScope } from './migration'
 import { pickDraft, author, evidence, handleRules } from './page-input'
 import { lensExists, readRules, withLens, type LensLibrary } from './store'
@@ -70,7 +69,7 @@ function runRequest(
   ) {
     throw new Error('invalid')
   }
-  const { action, input, id: requested, expectedRevision, limit = 50 } = request
+  const { action, input, id: requested, expectedRevision } = request
   requireThat(
     desktop || input?.userInstructed !== true || work.instructed,
     'user_instruction_required'
@@ -84,34 +83,8 @@ function runRequest(
       return { pages: active.length, checks: checks.length, rulesEnabled: lib.rules.enabled }
     case 'list':
     case 'search':
-    case 'backlinks': {
-      let rows = active
-      if (action === 'search') {
-        requireThat(request.query, 'invalid')
-        const index = new Map(active.map((p) => [p.id, p]))
-        rows = searchPages(db, request.query, desktop).flatMap((key) => index.get(key) ?? [])
-      }
-      if (action === 'backlinks') {
-        requireThat(head, 'missing')
-        const ids = new Set(backlinks(db, head.id, desktop))
-        rows = rows.filter((p) => ids.has(p.id))
-      }
-      return rows
-        .filter(
-          (p) =>
-            (!request.kind || p.kind === request.kind) &&
-            (!request.tag || p.tags.includes(request.tag))
-        )
-        .slice(0, limit)
-        .map(({ id, kind, title, revision, tags, updatedAt }) => ({
-          id,
-          kind,
-          title,
-          revision,
-          tags,
-          updatedAt
-        }))
-    }
+    case 'backlinks':
+      return listPages(db, request, active, head, desktop ? lib.suggestions : undefined)
     case 'page.show': {
       requireThat(head, 'missing')
       const page = { ...head, ...pickDraft(head, desktop) }
@@ -174,9 +147,12 @@ function runRequest(
       lib.evolution.push(item)
       return item
     }
-    case 'suggestion.list':
+    case 'suggestion.list': {
       requireThat(desktop, 'denied')
-      return lib.suggestions.filter((s) => !id || s.pageId === id)
+      const items = lib.suggestions.filter((s) => visible.has(s.pageId) && (!id || s.pageId === id))
+      const start = request.offset ?? 0
+      return request.limit ? items.slice(start, start + request.limit) : items
+    }
     case 'suggestion.resolve':
       requireThat(desktop && id && expectedRevision !== undefined, 'denied')
       return resolveSuggestion(lib, id, z.boolean().parse(input?.accept), expectedRevision)
@@ -202,6 +178,11 @@ function runRequest(
       const item = lensCheck.parse({
         ...definition,
         pageId: id,
+        ...(previous &&
+          isDeepStrictEqual(previous.target, definition.target) &&
+          isDeepStrictEqual(previous.triggerWhen, definition.triggerWhen) && {
+            lastSnapshot: previous.lastSnapshot
+          }),
         createdAt: new Date().toISOString(),
         createdBy: actor
       })
@@ -223,24 +204,15 @@ function runRequest(
       lib.checks = lib.checks.filter((c) => c.id !== id)
       return { removed: true }
     }
-    case 'check.evaluate':
-      return evaluateChecks(db, selectedChecks, world, false)
-    case 'compare': {
-      const peers = z
-        .array(entityRef)
-        .min(1)
-        .max(50)
-        .parse(input?.peers ?? (head && [...head.entities, ...head.peers]))
-      const dimensions = z
-        .array(portableDimension)
-        .min(1)
-        .max(64)
-        .parse(
-          input?.dimensions ??
-            selectedChecks.flatMap((c) => (c.target.kind === 'metric' ? [c.target.dimension] : []))
-        )
-      return comparePeers(peers, dimensions, selectedChecks, world, request.mode)
+    case 'check.evaluate': {
+      const results = evaluateChecks(db, selectedChecks, world, false)
+      if (desktop && input?.alertsOnly === true) {
+        return [...new Set(results.flatMap((r, i) => (r.alert ? [selectedChecks[i].pageId] : [])))]
+      }
+      return results
     }
+    case 'compare':
+      return handleComparison(request, desktop, head, selectedChecks, world)
     case 'export':
       requireThat(
         desktop || (!request.includeUserNotes && !request.includeHistory && !request.includeRules),
@@ -249,7 +221,8 @@ function runRequest(
       return { bundle: exportLens(lib, request) }
     case 'import':
       requireThat(request.bundle, 'invalid')
-      return importLens(lib, request.bundle, desktop)
+      requireThat(desktop || input?.previewOnly !== true, 'denied')
+      return importLens(lib, request.bundle, desktop, input?.previewOnly === true)
     case 'world.export':
     case 'world.import':
     case 'world.imports':
@@ -283,7 +256,13 @@ export function runLens(directory: string, work: LensWork, live: () => void) {
           ensureIndex(db, lib.pages)
         }
         const result = runRequest(lib, db, work, world, redirects)
-        requireThat(Buffer.byteLength(JSON.stringify(result)) <= 8 * 1024 * 1024, 'frame_too_large')
+        // The desktop transfers the codec's size-checked string without another JSON encoding.
+        if (action !== 'export' || work.actor !== 'user') {
+          requireThat(
+            Buffer.byteLength(JSON.stringify(result)) <= 8 * 1024 * 1024,
+            'frame_too_large'
+          )
+        }
         return action === 'status' && legacyUnavailable && result && typeof result === 'object'
           ? { ...result, legacyUnavailable }
           : result

@@ -133,6 +133,19 @@ export function createMainChunkGrouping(): MainChunkGrouping {
         getModuleInfo,
         false
       )
+      const lensEntry = [...zodLightWorkerIds].find((id) =>
+        normalizeModulePath(id).endsWith('/src/main/loupist/lens-wiki/worker.ts')
+      )
+      const lensOnly = lensEntry
+        ? collectReachableModules([lensEntry], getModuleInfo, true)
+        : new Set<string>()
+      for (const id of collectReachableModules(
+        idsFor(ZOD_LIGHT_WORKER_ENTRY_NAMES),
+        getModuleInfo,
+        false
+      )) {
+        lensOnly.delete(id)
+      }
       const daemonIds = reachableFor(['daemon-entry'])
       const cliIds = reachableFor(CLI_ENTRY_SET)
       const unpackedWorkerIds = reachableFor(
@@ -215,6 +228,8 @@ export function createMainChunkGrouping(): MainChunkGrouping {
           chunkNameByModuleId.set(id, `${UNPACKED_CHUNK_PREFIX}daemon-zod-light`)
         } else if (zodLightWorkerIds.has(id) && cliIds.has(id)) {
           chunkNameByModuleId.set(id, `${UNPACKED_CHUNK_PREFIX}cli-zod-light`)
+        } else if (lensOnly.has(id) && !isMainStatic) {
+          chunkNameByModuleId.set(id, `${UNPACKED_CHUNK_PREFIX}workers-zod-lazy`)
         } else if (zodLightWorkerIds.has(id)) {
           chunkNameByModuleId.set(
             id,

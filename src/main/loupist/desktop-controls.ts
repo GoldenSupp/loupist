@@ -69,16 +69,7 @@ export const notify = (notice: Notice) => {
 
 export function needsFocus(req: PortfolioRequest | KnowledgeRequest) {
   if ('verb' in req) {
-    return ![
-      'list',
-      'show',
-      'models',
-      'status',
-      'configure',
-      'history',
-      'graph',
-      'evaluate'
-    ].includes(req.verb)
+    return !['list', 'show', 'models', 'status', 'configure', 'history', 'graph'].includes(req.verb)
   }
   return !['list', 'history', 'summary'].includes(req.action)
 }
@@ -100,12 +91,12 @@ export async function confirmTransition(project: string, detail: HistorySummary[
     cancelId: 0,
     defaultId: 0,
     detail: [
-      ...detail.map(({ view, seq, configRevision, scopeEpoch }) =>
+      ...detail.map(({ seq, configRevision, scopeEpoch }) =>
         translateMain(
           'investment.data.restoreHistorySummary',
           '{{view}} · Changes saved {{seq}} · Settings version {{settings}} · Access version {{access}}',
           {
-            view: view === 'world' ? 'World' : 'Lens',
+            view: 'World',
             seq,
             settings: configRevision,
             access: scopeEpoch

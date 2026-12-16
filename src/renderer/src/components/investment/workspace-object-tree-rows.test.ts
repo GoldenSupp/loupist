@@ -22,7 +22,6 @@ describe('buildWorkspaceTreeRows', () => {
     const rows = buildWorkspaceTreeRows({
       t,
       scope: TEST_SCOPE,
-      current: undefined,
       active: undefined,
       sessions: [],
       chartItems: [],
@@ -57,7 +56,6 @@ describe('buildWorkspaceTreeRows', () => {
     const rows = buildWorkspaceTreeRows({
       t,
       scope: TEST_SCOPE,
-      current: undefined,
       active: undefined,
       sessions: [],
       chartItems: [
@@ -97,7 +95,6 @@ describe('buildWorkspaceTreeRows', () => {
     const base = {
       t,
       scope: TEST_SCOPE,
-      current: undefined,
       active: undefined,
       sessions: [],
       chartItems: [],

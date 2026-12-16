@@ -4,7 +4,6 @@ import {
   LineChart,
   ListChecks,
   Network,
-  NotebookPen,
   SlidersHorizontal,
   Telescope,
   Wallet,
@@ -19,7 +18,6 @@ export const WORKSPACE_OBJECT_ICONS: Record<WorkspaceObjectKind, LucideIcon> = {
   portfolio: Wallet,
   watchlist: ListChecks,
   lens: Telescope,
-  custom: NotebookPen,
   setup: SlidersHorizontal
 }
 
@@ -47,8 +45,6 @@ export function WorkspaceObjectIcon({
       return <ListChecks className={className} />
     case 'lens':
       return <Telescope className={className} />
-    case 'custom':
-      return <NotebookPen className={className} />
     case 'setup':
       return <SlidersHorizontal className={className} />
     case null:

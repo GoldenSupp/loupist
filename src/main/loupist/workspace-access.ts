@@ -1,3 +1,4 @@
+import type { LensHost } from './lens-wiki/service'
 import { randomUUID } from 'node:crypto'
 import { key, requireThat } from './contract'
 import { watchlistScope } from './investment-storage'
@@ -142,15 +143,28 @@ export async function workspaceAccess(
   }
 }
 
+export function lensHost(
+  access: Access,
+  signal: AbortSignal,
+  actor: LensHost['actor'],
+  current = access.current
+): LensHost {
+  return {
+    profileDir: access.directory,
+    scopeKey: access.project,
+    access: { ...access, current },
+    signal,
+    actor,
+    current: () => !signal.aborted && current()
+  }
+}
+
 export function desktopReader(access: Access, signal: AbortSignal) {
   const { profile, projectId, workspace, instance, installation } = access
   const sessionId = key('knowledge.desktop', access.scope)
   const viewerId = key('knowledge.local.viewer', profile.id, profile.createdAt, installation)
   const epoch = randomUUID()
-  return async function read<T>(
-    view: 'world' | 'lens',
-    run: (context: WorldContext) => Promise<T>
-  ) {
+  return async function read<T>(view: 'world', run: (context: WorldContext) => Promise<T>) {
     const client = workspaceKnowledgeClient()
     requireThat(client, 'missing-binary')
     const stop = new AbortController()

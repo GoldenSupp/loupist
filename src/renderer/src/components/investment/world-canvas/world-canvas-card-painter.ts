@@ -110,7 +110,7 @@ export function drawWorldNodeCard(
 
   const showLabel = selected || hovered || isSupernode || contested || r >= 20 || lod.showCardMeta
   if (showLabel) {
-    drawFloatingOrbLabel(ctx, pos, r, title, selected, hovered, node, lod, input)
+    drawFloatingOrbLabel(ctx, pos, r, title, selected, hovered, node, input)
   }
 
   ctx.restore()
@@ -124,7 +124,6 @@ function drawFloatingOrbLabel(
   selected: boolean,
   hovered: boolean,
   node: WorldNode,
-  lod: ReturnType<typeof computeWorldLod>,
   input: WorldCanvasDrawInput
 ): void {
   const { theme } = input
@@ -154,22 +153,4 @@ function drawFloatingOrbLabel(
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillText(text, pos.x, pillY + pillH / 2 + 0.5)
-
-  if (
-    'lensBadge' in node &&
-    typeof node.lensBadge === 'string' &&
-    (selected || hovered || lod.showSubLabels)
-  ) {
-    const bw = Math.ceil(ctx.measureText(node.lensBadge).width) + 12
-    drawInlinePill(
-      ctx,
-      pos.x - bw / 2,
-      pillY + pillH + 4,
-      node.lensBadge,
-      theme.muted,
-      theme.mutedForeground,
-      theme.border,
-      theme.fontSans
-    )
-  }
 }

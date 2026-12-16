@@ -15,7 +15,8 @@ import { join, resolve } from 'node:path'
 import { test, expect, vi } from 'vitest'
 import { key } from './contract'
 import { worldDestination } from './investment-storage'
-import { encode } from './world/history'
+import { createRequire } from 'node:module'
+import { encode, evidence } from './world/history'
 import { registerProfileKnowledge, closeProfileReceipts } from './receipt-client'
 import type { KnowledgeSession } from './knowledge-operations'
 import { authorized, importWorld, initializeWorld } from './world/publisher'
@@ -202,10 +203,6 @@ nativeTest(
       ).rejects.toThrow('denied')
       expect(await Promise.all([status(), status()])).toEqual(['empty', 'empty'])
       expect(existsSync(join(directory, 'loupist', 'knowledge-v1.sqlite'))).toBe(true)
-      const lens = { ...ctx, scope: { ...scope, view: 'lens' as const } }
-      expect(
-        (await authorized(lens, { ...editor, scope: lens.scope }, lens.signal)).revisions
-      ).toEqual([])
       await expect(initializeWorld(ctx, () => {})).rejects.toThrow('conflict')
       const edit = {
         op: 'save',
@@ -407,121 +404,200 @@ test('reopens imported World evidence at reduced trust without creating the nati
   }
 })
 
-for (const action of ['world', 'lens'] as const) {
-  nativeTest(
-    `rejects CLI overwrite and withdrawal of a desktop ${action} paste at the same rank`,
-    async () => {
-      const { directory, start, prepare, close } = fixture()
-      try {
-        await prepare()
-        const storage = await openStorage(directory)
-        const ctx = start()
-        const service = builtin(
-          storage,
-          'fixture',
-          () => true,
-          ctx.signal,
-          () => {}
-        )
-        const run = (request: Parameters<typeof service.run>[1], desktop = false) =>
-          service.run(
-            (view, fn) => fn({ ...ctx, scope: { ...ctx.scope, view } }),
-            request,
-            undefined,
-            desktop
-          )
-        const fact = {
-          title: 'Rate',
-          source: '2.00 %',
-          start: 0,
-          end: 4,
-          from: 'X',
-          relation: 'reports',
-          to: 'Rate',
-          ...(action === 'lens'
-            ? {
-                lens: {
-                  measurement: 'Rate',
-                  unit: '%',
-                  support: '>1',
-                  requires: [],
-                  when: 'supported'
-                }
-              }
-            : {})
-        }
-        const base = { selector: 'id:fixture', action }
-        const proposal = {
-          ...base,
-          requestId: 'paste',
-          verb: 'propose',
-          input: JSON.stringify(fact)
-        } as const
-        const saved = await run(proposal, true)
-        if (
-          !saved ||
-          typeof saved !== 'object' ||
-          !('revisionId' in saved) ||
-          typeof saved.revisionId !== 'string'
-        ) {
-          throw new Error('missing revision')
-        }
-        const ref = saved.revisionId
-        if (action === 'lens') {
-          const legacy = {
-            scope: JSON.stringify({ hostId: 'local', owner: { project: 'project' } }),
-            viewer: 'a'.repeat(64),
-            destination: worldDestination('local', 'test', 'a'.repeat(64), {
-              ...ctx.scope,
-              view: 'lens'
-            })
-          }
-          const show = (actor: 'user' | 'agent') =>
-            storage.lens(
-              {
-                scopeKey: 'f'.repeat(64),
-                actor,
-                legacy,
-                request: { action: 'page.show', id: ref }
-              },
-              () => true,
-              ctx.signal
-            )
-          const migrated = await show('user')
-          expect(migrated).toMatchObject({
-            page: { revision: 1, restricted: true, body: expect.stringContaining('2.00 %') },
-            citations: [{ quote: '2.00 %' }],
-            checks: [
-              {
-                enabled: false,
-                triggerWhen: { op: '>', decimal: '1' },
-                lastSnapshot: { values: ['2.00'] }
-              }
-            ]
-          })
-          expect(await show('user')).toEqual(migrated)
-          await expect(show('agent')).rejects.toThrow('missing')
-        }
-        await expect(
-          run({
-            ...proposal,
-            requestId: 'replace',
-            input: JSON.stringify({ ...fact, source: '3.00 %', previousRevisionId: ref })
-          })
-        ).rejects.toThrow('denied')
-        await expect(run({ ...base, requestId: 'remove', verb: 'withdraw', ref })).rejects.toThrow(
-          'denied'
-        )
-        expect(await run({ ...base, requestId: 'list', verb: 'list' })).toEqual([
-          expect.objectContaining({ revisionId: ref, data: expect.stringContaining('2.00 %') })
-        ])
-      } finally {
-        await retireStorage(directory)
-        await close()
+nativeTest(
+  'opens authorized v5 conditions without writing to the journal and hides them on revocation',
+  async () => {
+    const { directory, start, prepare, close } = fixture()
+    try {
+      await prepare()
+      const storage = await openStorage(directory)
+      const ctx = start()
+      await initializeWorld(ctx, () => {})
+      await closeProfileReceipts(directory)
+      const path = join(directory, 'loupist', 'knowledge-v1.sqlite')
+      const viewer = ctx.identity.principal.viewerId
+      const destination = worldDestination('local', 'test', viewer, { ...ctx.scope, view: 'lens' })
+      const legacy = {
+        scope: JSON.stringify({ hostId: 'local', owner: { project: 'project' } }),
+        viewer,
+        destination
       }
+      const edit = {
+        op: 'save',
+        requestId: randomUUID(),
+        reviewed: true,
+        available: true,
+        title: 'Rate',
+        source: '2.00 %',
+        start: 0,
+        end: 4,
+        from: 'X',
+        relation: 'reports',
+        to: 'Rate',
+        lens: { measurement: 'Rate', unit: '%', support: '>1', requires: [], when: 'supported' }
+      } as const
+      const { object, selection } = evidence(destination, edit)
+      const ref = object.revision
+      // Seed v5 through the original native format. The World writer no longer accepts this edit.
+      const addon = createRequire(import.meta.url)(addonPath)
+      const session = randomUUID()
+      const word = new Int32Array(new SharedArrayBuffer(4))
+      const invoke = (command: object) => {
+        const response = JSON.parse(
+          addon.knowledgeV1(
+            JSON.stringify({ session, command }),
+            ...('action' in command ? [word] : [])
+          )
+        )
+        if (response.Err) {
+          throw new Error(String(response.Err))
+        }
+        return response.Ok
+      }
+      const journal = (operation: object) =>
+        invoke({
+          op: 'author',
+          identity: ctx.identity,
+          version: 1,
+          scopeEpoch: '1',
+          configRevision: '1',
+          action: 'journal',
+          request: { destination, view: 'lens', operation }
+        })
+      invoke({ op: 'open', path })
+      try {
+        journal({
+          kind: 'import',
+          source: '',
+          digest: createHash('sha256').update('').digest('hex')
+        })
+        const { generation, stamp } = journal({ kind: 'manifest' })
+        journal({
+          kind: 'commit',
+          generation,
+          stamp,
+          restricted: false,
+          fingerprint: key('world.intent', destination, edit),
+          change: {
+            author: viewer,
+            recordedAt: '2026-01-01T00:00:00Z',
+            edit,
+            provenance: { origin: 'user-entered', unitBasis: 'user-declared-literal' }
+          },
+          capture: { object, selection, restricted: false }
+        })
+      } finally {
+        invoke({ op: 'close' })
+      }
+      const original = readFileSync(path)
+      const show = (actor: 'user' | 'agent') =>
+        storage.lens(
+          {
+            scopeKey: 'f'.repeat(64),
+            actor,
+            legacy,
+            request: { action: 'page.show', id: ref }
+          },
+          () => true,
+          ctx.signal
+        )
+      const migrated = await show('user')
+      expect(migrated).toMatchObject({
+        page: { revision: 1, restricted: true, body: expect.stringContaining('2.00 %') },
+        citations: [{ quote: '2.00 %' }],
+        checks: [
+          {
+            enabled: false,
+            triggerWhen: { op: '>', decimal: '1' },
+            lastSnapshot: { values: ['2.00'] }
+          }
+        ]
+      })
+      expect(await show('user')).toEqual(migrated)
+      await expect(show('agent')).rejects.toThrow('missing')
+
+      expect(readFileSync(path)).toEqual(original)
+      const db = new Database(path)
+      try {
+        db.exec('UPDATE route_access SET enabled=0')
+      } finally {
+        db.close()
+      }
+      await expect(show('user')).rejects.toThrow('missing')
+    } finally {
+      await retireStorage(directory)
+      await close()
     }
-  )
-}
+  }
+)
+
+nativeTest(
+  'rejects CLI overwrite and withdrawal of a desktop World paste at the same rank',
+  async () => {
+    const { directory, start, prepare, close } = fixture()
+    try {
+      await prepare()
+      const storage = await openStorage(directory)
+      const ctx = start()
+      const service = builtin(
+        storage,
+        'fixture',
+        () => true,
+        ctx.signal,
+        () => {}
+      )
+      const run = (request: Parameters<typeof service.run>[1], desktop = false) =>
+        service.run(
+          (view, fn) => fn({ ...ctx, scope: { ...ctx.scope, view } }),
+          request,
+          undefined,
+          desktop
+        )
+      const fact = {
+        title: 'Rate',
+        source: '2.00 %',
+        start: 0,
+        end: 4,
+        from: 'X',
+        relation: 'reports',
+        to: 'Rate'
+      }
+      const base = { selector: 'id:fixture', action: 'world' as const }
+      const proposal = {
+        ...base,
+        requestId: 'paste',
+        verb: 'propose',
+        input: JSON.stringify(fact)
+      } as const
+      const saved = await run(proposal, true)
+      if (
+        !saved ||
+        typeof saved !== 'object' ||
+        !('revisionId' in saved) ||
+        typeof saved.revisionId !== 'string'
+      ) {
+        throw new Error('missing revision')
+      }
+      const ref = saved.revisionId
+      await expect(
+        run({
+          ...proposal,
+          requestId: 'replace',
+          input: JSON.stringify({ ...fact, source: '3.00 %', previousRevisionId: ref })
+        })
+      ).rejects.toThrow('denied')
+      await expect(run({ ...base, requestId: 'remove', verb: 'withdraw', ref })).rejects.toThrow(
+        'denied'
+      )
+      expect(await run({ ...base, requestId: 'list', verb: 'list' })).toEqual([
+        expect.objectContaining({ revisionId: ref, data: expect.stringContaining('2.00 %') })
+      ])
+    } finally {
+      await retireStorage(directory)
+      await close()
+    }
+  }
+)
 
 nativeTest(
   'replays direct CLI facts and imports once and restricts replacement or retraction by rank',

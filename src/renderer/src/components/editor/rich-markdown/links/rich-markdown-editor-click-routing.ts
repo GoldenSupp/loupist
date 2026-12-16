@@ -1,3 +1,4 @@
+import { handleMarkdownLoupistLink } from '../../markdown/link-routing/markdown-loupist-link'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store/index'
 import {
@@ -42,6 +43,7 @@ type RichMarkdownEditorClickRoutingOptions = {
   activateMarkdownLink: ActivateMarkdownLink
   editorRef: MutableRefObject<Editor | null>
   event: MouseEvent
+  fileId: string
   filePath: string
   isMac: boolean
   htmlSuperscriptLinkContext: RichMarkdownHtmlSuperscriptLinkContext
@@ -61,6 +63,7 @@ export function handleRichMarkdownEditorClick({
   activateMarkdownLink,
   editorRef,
   event,
+  fileId,
   filePath,
   isMac,
   htmlSuperscriptLinkContext,
@@ -104,6 +107,9 @@ export function handleRichMarkdownEditorClick({
   const href = isSuperscriptLink
     ? String(clickedNode.attrs.href ?? '')
     : getClickedLinkHref(view, event)
+  if (handleMarkdownLoupistLink(href, fileId, worktreeId, sourceOwner)) {
+    return true
+  }
   if (isSuperscriptLink && !classifyHtmlSuperscriptLinkAction(href, sourceSnapshot)) {
     return modKey
   }

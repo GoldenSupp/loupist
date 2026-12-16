@@ -21,8 +21,6 @@ export type Family =
   | 'world_imports'
   | 'research'
   | 'programs'
-  | 'sleep_budget_ledger'
-  | 'idea_watch'
   | 'chat_knowledge'
 export type Row = { family: Family; scope: string }
 export type Version = { body: Uint8Array | null; version: number }

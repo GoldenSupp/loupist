@@ -13,7 +13,6 @@ export type WorkspaceObjectKind =
   | 'portfolio'
   | 'watchlist'
   | 'lens'
-  | 'custom'
   | 'setup'
 
 export type WorkspaceObjectRef = {
@@ -39,8 +38,7 @@ const SINGLETON_TO_LEGACY_VIEW: Partial<Record<WorkspaceObjectKind, InvestmentVi
   watchlist: 'watch',
   portfolio: 'portfolio',
   world: 'world',
-  lens: 'lens',
-  custom: 'custom'
+  lens: 'lens'
 }
 
 function legacyViewToObjectKind(view: InvestmentView): WorkspaceObjectKind {
@@ -95,7 +93,6 @@ const KIND_BY_NAME: Record<string, WorkspaceObjectKind> = {
   portfolio: 'portfolio',
   watchlist: 'watchlist',
   lens: 'lens',
-  custom: 'custom',
   setup: 'setup'
 }
 

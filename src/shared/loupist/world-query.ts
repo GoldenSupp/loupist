@@ -3,7 +3,7 @@ import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import type { KnowledgeRequest } from '../rpc-contract/loupist-params'
 
 export type WorldQuery = Pick<
-  Extract<KnowledgeRequest, { action: 'world' | 'lens' }>,
+  Extract<KnowledgeRequest, { action: 'world' }>,
   | 'query'
   | 'from'
   | 'to'

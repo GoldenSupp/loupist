@@ -3,7 +3,6 @@ import type {
   KnowledgeRequest,
   LensWorkspaceRequest
 } from '../../shared/rpc-contract/loupist-params'
-import { lensHost } from './desktop-lens'
 import { isRecordedStructuredWorkerSession } from '../runtime/orchestration/terminal-authority/structured-sessions/structured-worker-authority'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import { isOrcaSessionId } from '../../shared/agent-session/identity/orca-session-address'
@@ -23,6 +22,7 @@ import { chatKnowledgeControl, notify } from './desktop-controls'
 import type { StorageClient } from './storage/client'
 import {
   desktopReader,
+  lensHost,
   workspaceAccess,
   workspaceRoomAccess,
   type Access

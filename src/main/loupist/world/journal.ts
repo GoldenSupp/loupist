@@ -7,12 +7,11 @@ import { createHash } from 'node:crypto'
 import { isDeepStrictEqual as same } from 'node:util'
 import { isMainThread } from 'node:worker_threads'
 import { key, requireThat } from '../contract'
-import { approval } from '../graph/publication'
+import { graphScope } from '../graph/desktop'
 import { worldDestination } from '../investment-storage'
 import { identity } from '../knowledge-boundary'
 import { decode, evidence, header, replay } from './history'
 import type { AuthorResult, AuthorTurn, JournalOperation } from './operation'
-import { decimalOrigin } from './perspective'
 import { withLegacySnapshot } from './storage'
 import { review, verifyProposal } from './proposal'
 import { processingTurn } from '../processing/settings'
@@ -21,7 +20,7 @@ import { editSchema } from './validation'
 export async function execute(turn: AuthorTurn): Promise<AuthorResult> {
   const { directory, profileId, value, native, revoked } = turn
   const actor = identity.parse(turn.identity)
-  const scope = approval.shape.scope.parse(value.scope)
+  const scope = graphScope.parse(value.scope)
   const { purpose } = value
   const edit = value.edit === undefined ? undefined : editSchema.parse(value.edit)
   if (edit?.op === 'save' && edit.previousRevisionId === undefined) {
@@ -39,13 +38,12 @@ export async function execute(turn: AuthorTurn): Promise<AuthorResult> {
     !isMainThread &&
       typeof profileId === 'string' &&
       profileId.length > 0 &&
-      (edit?.op !== 'save' || (scope.view === 'lens') === !!edit.lens) &&
       scope.viewer === JSON.stringify([profileId, null, null, null]) &&
       actor.actor === 'user' &&
       /^[a-f0-9]{64}$/.test(author) &&
       (purpose === 'editor' ||
         (purpose === 'graph' && !edit) ||
-        (purpose === 'processing' && scope.view === 'world' && !edit)) &&
+        (purpose === 'processing' && !edit)) &&
       revoked.buffer instanceof SharedArrayBuffer &&
       revoked.byteOffset === 0 &&
       revoked.byteLength === 4,
@@ -118,13 +116,13 @@ export async function execute(turn: AuthorTurn): Promise<AuthorResult> {
         return
       }
       const legacy = decode(bytes, destination, config)
-      replay(destination, author, legacy.changes, scope.view)
+      replay(destination, author, legacy.changes)
       journal({ kind: 'import', source: bytes?.toString('utf8') ?? '', digest })
     },
     !!manifest
   )
-  if (value.retrieval) {
-    requireThat(purpose === 'graph' && scope.view === 'world' && !value.structured, 'denied')
+  if (purpose === 'graph' || value.retrieval) {
+    requireThat(purpose === 'graph' && value.retrieval && !value.structured, 'denied')
     const page = worldPage.parse(journal({ kind: 'query', ...value.retrieval }))
     authorize()
     return { revisions: [], page }
@@ -139,17 +137,10 @@ export async function execute(turn: AuthorTurn): Promise<AuthorResult> {
   )
   const reviewHead = () => key('world.review.head', destination, config, ids)
   const approvalInput = value.review === undefined ? undefined : review.parse(value.review)
-  requireThat(
-    !approvalInput || (scope.view === 'world' && edit?.op === 'save' && purpose === 'editor'),
-    'denied'
-  )
+  requireThat(!approvalInput || edit?.op === 'save', 'denied')
 
-  if (purpose === 'graph') {
-    retain()
-    return { revisions: [], origins, ...history.publication(turn, config) }
-  }
   if (value.structured) {
-    requireThat(purpose === 'editor' && !edit && !approvalInput && scope.view === 'world', 'denied')
+    requireThat(!edit && !approvalInput, 'denied')
     const { input, review, requestId } = value.structured
     const operation = { kind: 'structured' as const, generation, input }
     const preview = importPreview.parse(journal(operation))
@@ -215,7 +206,6 @@ export async function execute(turn: AuthorTurn): Promise<AuthorResult> {
         author,
         recordedAt: new Date().toISOString(),
         edit,
-        ...(edit.op === 'save' && edit.lens ? { provenance: decimalOrigin } : {}),
         ...(trace ? { trace } : {})
       }
       const next = completedImport.parse(

@@ -126,6 +126,7 @@ export function useMarkdownPreviewFoundation({
 
   return {
     ...source,
+    sourceFileId,
     tableOfContentsItems,
     markdownDocumentIndex,
     frontmatterVisible,
