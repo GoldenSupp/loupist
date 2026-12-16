@@ -31,7 +31,7 @@ function createKernel(study: StudyInstance) {
     return new TaKernel(study, { projectForward: true })
   }
   if (!study.origin.source) {
-    throw new Error('Study Script source is unavailable.')
+    throw new Error('Chart Script source is unavailable.')
   }
   return createScriptKernel(study.origin.source, study.params)
 }

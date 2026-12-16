@@ -14,7 +14,7 @@ const source = lazyZodSchema(() =>
       (text) =>
         text.length <= scriptSourceBytes &&
         new TextEncoder().encode(text).length <= scriptSourceBytes,
-      'Study Script is limited to 32 KiB'
+      'Chart Script is limited to 32 KiB'
     )
 )
 export const scriptSlugPattern = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/
@@ -112,7 +112,19 @@ export function scriptCommands(bar: typeof ChartBarSchema, patch: typeof StudyPa
   }
   return [
     z.strictObject({ action: z.literal('script-list') }),
-    z.strictObject({ action: z.literal('script-get'), slug: slug.optional(), id: id.optional() }),
+    z.strictObject({ action: z.literal('script-history'), slug: slug.optional() }),
+    z.strictObject({
+      action: z.literal('script-get'),
+      slug: slug.optional(),
+      id: id.optional(),
+      versionHash: hash.optional()
+    }),
+    z.strictObject({
+      action: z.literal('script-restore'),
+      slug,
+      versionHash: hash,
+      expectedHash: hash.optional()
+    }),
     z.strictObject({
       action: z.literal('script-put'),
       slug,

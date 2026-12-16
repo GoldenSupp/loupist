@@ -68,16 +68,16 @@
     {
       "name": "loupist-chart",
       "sourcePath": "skills/loupist-chart",
-      "packageDigest": "60f2ba148b75d92dd95cfaf94aba9887da38964ea9db2831e24486f3d268a242",
+      "packageDigest": "12492d64fda7663d0d68795f4e86ed8b9420a9a8cadf8e3605155aa1def0d247",
       "files": [
         {
           "path": "SKILL.md",
           "size": 423,
           "executable": false,
           "classification": "text",
-          "exactSha256": "25bed1d39088d27b2528900125db7aa14e98de16dea3d5c019db6ad1835878cc",
-          "textNormalizedSha256": "25bed1d39088d27b2528900125db7aa14e98de16dea3d5c019db6ad1835878cc",
-          "identitySha256": "25bed1d39088d27b2528900125db7aa14e98de16dea3d5c019db6ad1835878cc"
+          "exactSha256": "209d704884801c1338d6124cf0474a51f204424bc571295de5b7eafc65f2b426",
+          "textNormalizedSha256": "209d704884801c1338d6124cf0474a51f204424bc571295de5b7eafc65f2b426",
+          "identitySha256": "209d704884801c1338d6124cf0474a51f204424bc571295de5b7eafc65f2b426"
         }
       ]
     },
@@ -292,16 +292,16 @@
     {
       "name": "rule-test",
       "sourcePath": "skills/rule-test",
-      "packageDigest": "0a12d9ccd5299acbd0234b9c4faf8131e8ef14b5403d045d1c129282f690eee7",
+      "packageDigest": "7e8367e8517f286c5abe23e0455c7b1c3afe99f1de76eeb461bb24f979419534",
       "files": [
         {
           "path": "SKILL.md",
           "size": 430,
           "executable": false,
           "classification": "text",
-          "exactSha256": "ec4519a02ee45ebfbee88a6dc1504a3a6eaf68567f47c472937d7aeeaf2a43b2",
-          "textNormalizedSha256": "ec4519a02ee45ebfbee88a6dc1504a3a6eaf68567f47c472937d7aeeaf2a43b2",
-          "identitySha256": "ec4519a02ee45ebfbee88a6dc1504a3a6eaf68567f47c472937d7aeeaf2a43b2"
+          "exactSha256": "195fd29b97c4736b117ab506a6723306b0c96f238622412fe13873a7957a2b06",
+          "textNormalizedSha256": "195fd29b97c4736b117ab506a6723306b0c96f238622412fe13873a7957a2b06",
+          "identitySha256": "195fd29b97c4736b117ab506a6723306b0c96f238622412fe13873a7957a2b06"
         }
       ]
     }

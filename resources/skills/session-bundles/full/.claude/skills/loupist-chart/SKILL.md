@@ -1,6 +1,6 @@
 ---
 name: loupist-chart
-description: Load and annotate charts, write and test Study Scripts, configure indicators and templates, read exact values, share selections and stream live bars.
+description: Load and annotate charts, write and test Chart Scripts, configure indicators and templates, read exact values, share selections and stream live bars.
 ---
 
 Run loupist from the session PATH.

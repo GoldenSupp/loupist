@@ -15,8 +15,8 @@ import {
   writeTemplates,
   type Actor
 } from './chart-layout'
-import { isScriptCommand, scriptCommand } from './chart-script'
-import { retainScriptVersions, scriptVersion } from './chart-script-store'
+import { isScriptCommand, isScriptWrite, scriptCommand } from './chart-script'
+import { retainScriptVersions, scriptHash, scriptVersion } from './chart-script-store'
 import { studyNames } from './chart-receipt'
 import { chartTail } from './chart-feed'
 import { advanceChartSignals } from './chart-signals'
@@ -72,8 +72,7 @@ export class ChartStore {
       c.action === 'study-list' ||
       c.action === 'study-values' ||
       c.action === 'compare' ||
-      (isScriptCommand(c) &&
-        !['script-attach', 'script-revise', 'script-put', 'script-delete'].includes(c.action)) ||
+      (isScriptCommand(c) && !isScriptWrite(c)) ||
       (c.action === 'open' && c.revision)
     this.db.exec(read ? 'BEGIN' : 'BEGIN IMMEDIATE')
     try {
@@ -93,16 +92,34 @@ export class ChartStore {
         const snapshot: CitationSnapshot = JSON.parse(String(row.data))
         return scopeChartCitation(normalizeLayout(snapshot))
       }
+      const selection =
+        'revision' in c && typeof c.revision === 'string' ? citation(c.revision) : undefined
+      if (selection && (c.action === 'study-values' || c.action === 'study-list')) {
+        const pinned = { ...selection, selection }
+        return {
+          objects: [],
+          state: pinned,
+          ...(c.action === 'study-values' ? { page: studyPage(pinned, c) } : {})
+        }
+      }
       if (!state) {
         const chart = readChart(this.db, scope, id, citation)
         isNew = chart.isNew
         state = chart.stored
+        const valid = state.studies.every(
+          ({ origin }) =>
+            origin.kind !== 'script' ||
+            (origin.source && scriptHash(origin.source) === origin.versionHash)
+        )
+        if (!valid && selection && c.action !== 'compare') {
+          return { objects: [], state: { ...selection, selection } }
+        }
+        requireThat(valid, 'Invalid script version')
         if (isNew && state.cursor && c.action === 'stream') {
           throw new Error('Load a new snapshot before streaming to a deleted chart')
         }
       }
-      if ('revision' in c && typeof c.revision === 'string') {
-        const selection = citation(c.revision)
+      if (selection) {
         const pinned = { ...selection, selection }
         if (c.action === 'compare') {
           return {
@@ -115,7 +132,6 @@ export class ChartStore {
         return {
           objects: [],
           state: pinned,
-          ...(c.action === 'study-values' ? { page: studyPage(pinned, c) } : {}),
           ...(!isNew && (c.action === 'read-selection' || c.action === 'open')
             ? { current: view(state, selection.tf, author) }
             : {})

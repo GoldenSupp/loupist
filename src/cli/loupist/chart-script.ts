@@ -15,13 +15,13 @@ async function readSource(cwd: string, file?: string) {
       const bytes = await rawInput(createReadStream(resolve(cwd, file)), scriptSourceBytes)
       return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
     } catch {
-      invalid('Use a readable UTF-8 Study Script file of at most 32 KiB.')
+      invalid('Use a readable UTF-8 Chart Script file of at most 32 KiB.')
     }
   }
   for await (const text of readStdin('source', scriptSourceBytes)) {
     return text
   }
-  return invalid('Pipe Study Script source to stdin or specify --file.')
+  return invalid('Pipe Chart Script source to stdin or specify --file.')
 }
 
 async function fixture() {
@@ -32,7 +32,7 @@ async function fixture() {
         return fields
       }
     } catch {
-      invalid('Invalid Study Script test JSON.')
+      invalid('Invalid Chart Script test JSON.')
     }
   }
   return invalid('Pipe a JSON fixture with source and bars, or use --object to test chart history.')
@@ -48,20 +48,28 @@ export async function scriptInput(
   const slug = flag('slug')
   const id = flag('id')
   const file = flag('file')
+  const versionHash = flag('version-hash')
   const expectedHash = flag('expected-hash')
   const params = field('params')
   const object = flag('object')
   switch (action) {
     case 'script-list':
       return { action }
+    case 'script-history':
+      return { action, slug }
+    case 'script-restore':
+      return { action, slug, versionHash, expectedHash }
     case 'script-get':
+      if (id && versionHash) {
+        invalid('Use --version-hash with --slug only.')
+      }
       if (id && !object) {
         invalid('Use --object with --id to read an attached script.')
       }
       if (!!id === !!slug) {
         invalid('Specify either --slug or --object with --id.')
       }
-      return { action, slug, id }
+      return { action, slug, id, versionHash }
     case 'script-delete':
       return { action, slug, expectedHash }
     case 'script-put':
@@ -112,7 +120,7 @@ export async function scriptInput(
       }
     }
     default:
-      return invalid('Unknown Study Script command.')
+      return invalid('Unknown Chart Script command.')
   }
 }
 
@@ -133,6 +141,6 @@ export function checkScriptResult(receipt: unknown) {
     'code' in d &&
     typeof d.code === 'string'
       ? `${d.code} at ${d.line}:${d.col} · ${d.message}`
-      : 'Study Script failed.'
+      : 'Chart Script failed.'
   throw new RuntimeClientError('invalid_argument', message, receipt)
 }

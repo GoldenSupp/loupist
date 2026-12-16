@@ -60,7 +60,7 @@ For an explicit removal use `program remove "$program_id" --expected-revision "$
 
 ### Wake an agent from a chart
 
-The user can link a Study Script signal to an enabled, recurring local Agent Automation in the same existing workspace. In the attached study’s settings, choose the signal and automation and apply the change. The saved prompt runs on eligible new signal edges and may consume model usage. Its schedule stays in effect. See `loupist skills get loupist-chart` for timing and limits.
+The user can link a Chart Script signal to an enabled, recurring local Agent Automation in the same existing workspace. In the attached study’s settings, choose the signal and automation and apply the change. The saved prompt runs on eligible new signal edges and may consume model usage. Its schedule stays in effect. See `loupist skills get loupist-chart` for timing and limits.
 
 ## Connect the script
 

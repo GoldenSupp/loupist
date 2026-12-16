@@ -29,7 +29,7 @@ import {
   CommandList
 } from '../ui/command'
 import { Button } from '../ui/button'
-import type { ScriptRecord } from '../../../../shared/chart-script/contracts'
+import type { ScriptRecord, ScriptVersion } from '../../../../shared/chart-script/contracts'
 import type { ChartScriptTarget } from './chart-script-editor'
 import { ChartScriptLibrary } from './ChartScriptLibrary'
 import { ChartTemplateDialog, type TemplateEdit } from './ChartTemplateDialog'
@@ -48,7 +48,7 @@ import {
   useInvestmentViewPrefs
 } from './investment-view-prefs'
 
-type Tab = 'scripts' | 'all' | 'favorites' | 'attached' | 'templates'
+type Tab = 'scripts' | 'history' | 'all' | 'favorites' | 'attached' | 'templates'
 
 function legacyPreset(value: unknown): Study[] | undefined {
   if (!Array.isArray(value) || !value.every((s): s is Study => studies.includes(s))) {
@@ -76,6 +76,7 @@ export default function ChartStudyPicker({
 }) {
   const t = useTranslate()
   const [scripts, setScripts] = useState<Omit<ScriptRecord, 'source'>[]>([])
+  const [history, setHistory] = useState<ScriptVersion[]>([])
   const [tab, setTab] = useState<Tab>(initialTab)
   const [query, setQuery] = useState('')
   const input = useRef<HTMLInputElement>(null)
@@ -110,6 +111,7 @@ export default function ChartStudyPicker({
   const tabs = [
     ['all', t('investment.study.builtIn', 'Built-in')],
     ['scripts', t('investment.script.mine', 'My Scripts')],
+    ['history', t('investment.script.history', 'Script history')],
     ['favorites', t('investment.study.favorites', 'Favorites')],
     ['attached', t('investment.study.onChart', 'On chart')],
     ['templates', t('investment.study.templates', 'Templates')]
@@ -122,7 +124,7 @@ export default function ChartStudyPicker({
   ] as const
   const title = t('investment.chart.indicators', 'Indicators')
   const search =
-    tab === 'scripts'
+    tab === 'scripts' || tab === 'history'
       ? t('investment.script.search', 'Search scripts…')
       : tab === 'templates'
         ? t('investment.study.findTemplate', 'Search templates…')
@@ -271,12 +273,13 @@ export default function ChartStudyPicker({
               setError('')
               setQuery('')
               setTab(value)
-              if (value === 'scripts') {
+              if (value === 'scripts' || value === 'history') {
                 setBusy(true)
                 run(
-                  { action: 'script-list' },
+                  value === 'history' ? { action: 'script-history' } : { action: 'script-list' },
                   ({ script }) => {
                     setScripts(script?.scripts ?? [])
+                    setHistory(script?.history ?? [])
                     setBusy(false)
                     input.current?.focus()
                   },
@@ -298,36 +301,37 @@ export default function ChartStudyPicker({
       </div>
       <CommandList className="mx-1 max-h-[min(26rem,45dvh)]" label={title}>
         <CommandEmpty>
-          {tab === 'scripts' && !scripts.length
-            ? busy
-              ? t('investment.script.loading', 'Loading scripts…')
-              : t('investment.script.empty', 'Write a Study Script to create a custom indicator.')
-            : tab === 'favorites' && favorites.length === 0
-              ? t('investment.study.noFavorites', 'Star an indicator in Built-in to see it here.')
-              : tab === 'attached' && !attached.length
-                ? t('investment.study.noIndicators', 'No indicators')
-                : tab === 'templates' && !templates.length
-                  ? t(
-                      'investment.study.noTemplates',
-                      'Save the indicators on this chart as a template.'
-                    )
-                  : t('investment.study.noResults', 'No matches')}
+          {tab === 'history' && !history.length && !busy
+            ? t('investment.script.noHistory', 'Replaced and deleted scripts will appear here.')
+            : (tab === 'scripts' && !scripts.length) || (tab === 'history' && busy)
+              ? busy
+                ? t('investment.script.loading', 'Loading scripts…')
+                : t('investment.script.empty', 'Write a Chart Script to create a custom indicator.')
+              : tab === 'favorites' && favorites.length === 0
+                ? t('investment.study.noFavorites', 'Star an indicator in Built-in to see it here.')
+                : tab === 'attached' && !attached.length
+                  ? t('investment.study.noIndicators', 'No indicators')
+                  : tab === 'templates' && !templates.length
+                    ? t(
+                        'investment.study.noTemplates',
+                        'Save the indicators on this chart as a template.'
+                      )
+                    : t('investment.study.noResults', 'No matches')}
         </CommandEmpty>
-        {tab === 'scripts' ? (
-          <CommandGroup>
-            <ChartScriptLibrary
-              items={scripts}
-              busy={busy}
-              setBusy={setBusy}
-              run={run}
-              edit={editScript}
-              close={close}
-              limit={limit}
-              layoutRevision={layoutRevision}
-              fail={setError}
-              remove={(slug) => setScripts((items) => items.filter((item) => item.slug !== slug))}
-            />
-          </CommandGroup>
+        {tab === 'history' || tab === 'scripts' ? (
+          <ChartScriptLibrary
+            history={tab === 'history' ? history : undefined}
+            items={scripts}
+            busy={busy}
+            setBusy={setBusy}
+            run={run}
+            edit={editScript}
+            close={close}
+            limit={limit}
+            layoutRevision={layoutRevision}
+            fail={setError}
+            remove={(slug) => setScripts((items) => items.filter((item) => item.slug !== slug))}
+          />
         ) : tab === 'templates' ? (
           templates.map(templateItem)
         ) : tab === 'attached' ? (
@@ -351,7 +355,7 @@ export default function ChartStudyPicker({
         >
           <Button size="toolbar" variant="outline" disabled={busy} onClick={() => editScript({})}>
             <Code2 />
-            {t('investment.script.new', 'New Study Script')}
+            {t('investment.script.new', 'New Chart Script')}
           </Button>
         </div>
       )}

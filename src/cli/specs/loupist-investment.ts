@@ -76,16 +76,23 @@ export const chartFlags = {
 }
 const patchFlags = ['params', 'styles', 'label', 'visible', 'timeframes']
 export const studyCommands = [
-  ['script list', 'List saved Study Scripts and their versions.', [], []],
+  ['script history', 'List recent replaced and deleted Chart Scripts, newest first.', [], ['slug']],
+  [
+    'script restore',
+    'Restore an archived Chart Script. Supply the current --expected-hash to replace an existing script.',
+    ['slug', 'version-hash'],
+    ['expected-hash']
+  ],
+  ['script list', 'List saved Chart Scripts and their versions.', [], []],
   [
     'script get',
     'Read source by slug or by chart and attached study ID.',
     [],
-    ['slug', 'object', 'id']
+    ['slug', 'object', 'id', 'version-hash']
   ],
   [
     'script put',
-    'Save UTF-8 Study Script source from stdin or a file.',
+    'Save UTF-8 Chart Script source from stdin or a file.',
     ['slug'],
     ['file', 'expected-hash']
   ],
@@ -95,7 +102,7 @@ export const studyCommands = [
     ['slug', 'expected-hash'],
     []
   ],
-  ['script check', 'Compile Study Script source without saving it.', [], ['file', 'params']],
+  ['script check', 'Compile Chart Script source without saving it.', [], ['file', 'params']],
   [
     'script test',
     'Run a JSON test fixture from stdin or test against chart history.',
@@ -185,6 +192,7 @@ function studyCommand([
     valueFlags: values,
     destructive:
       path === 'script put' ||
+      path === 'script restore' ||
       path === 'script delete' ||
       required.some((flag) => flag === 'expected-layout')
   }

@@ -130,7 +130,10 @@ function ScriptDraft({
     setRuntime(undefined)
     setSource(text)
     setSlug(name)
-    const changed = name !== (target.slug ?? initialSlug) || text !== (target.source ?? example)
+    const changed =
+      !!target.restoring ||
+      name !== (target.slug ?? initialSlug) ||
+      text !== (target.source ?? example)
     if (changed !== dirty) {
       update({ dirty: changed })
     }
@@ -219,12 +222,17 @@ function ScriptDraft({
         ? t('investment.script.drawer.saved', 'Saved in My Scripts')
         : copy
           ? t('investment.script.drawer.newCopy', 'Saving a copy leaves the original unchanged.')
-          : id
-            ? t('investment.script.drawer.updateOne', 'Apply to update this indicator only.')
-            : t(
-                'investment.script.drawer.add',
-                'Apply to save and add this indicator to the chart.'
+          : target.restoring
+            ? t(
+                'investment.script.drawer.restore',
+                'Save to restore this version in My Scripts. Existing charts stay unchanged.'
               )
+            : id
+              ? t('investment.script.drawer.updateOne', 'Apply to update this indicator only.')
+              : t(
+                  'investment.script.drawer.add',
+                  'Apply to save and add this indicator to the chart.'
+                )
 
   return (
     <Collapsible
@@ -239,7 +247,7 @@ function ScriptDraft({
         <CollapsibleTrigger asChild aria-controls={contentId}>
           <Button type="button" variant="ghost" size="xs">
             {open ? <ChevronDown /> : <ChevronRight />}
-            {t('investment.script.drawer.title', 'Study Script')}
+            {t('investment.script.drawer.title', 'Chart Script')}
           </Button>
         </CollapsibleTrigger>
         {open ? (
