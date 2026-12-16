@@ -28,7 +28,7 @@ export function chartReply(
   author: 'user' | 'agent'
 ): ChartReply {
   if (result.stream) {
-    return { objects: [], stream: result.stream }
+    return { objects: [], stream: result.stream, summary: result.summary, signals: result.signals }
   }
   if (
     author === 'agent' &&
@@ -77,7 +77,18 @@ function evidence(selection?: CitationSnapshot) {
 }
 
 export function chartReceipt(
-  { objects, state, templates, templateVersion, stream, page, comparison, script }: ChartResult,
+  {
+    objects,
+    summaries,
+    deleted,
+    state,
+    templates,
+    templateVersion,
+    stream,
+    page,
+    comparison,
+    script
+  }: ChartResult,
   command: ChartCommand
 ) {
   if (script) {
@@ -113,7 +124,7 @@ export function chartReceipt(
     }
   }
   if (!state) {
-    return { objects }
+    return { objects, summaries, deleted }
   }
   const cited =
     'revision' in command && typeof command.revision === 'string' ? command.revision : undefined
@@ -124,6 +135,12 @@ export function chartReceipt(
   const coverage = view.coverage ?? chartCoverage(bars)
   return {
     objectRef,
+    name: view.name ?? objectRef.id,
+    symbol: view.symbol,
+    mode: view.mode,
+    resolutions: view.resolutions,
+    feedResolution: view.feedResolution,
+    updatedAt: view.updatedAt,
     link: chartLink(objectRef.id, cited),
     selectionLink: state.selection && chartLink(objectRef.id, state.selection.id),
     cursor,

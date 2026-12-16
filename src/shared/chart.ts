@@ -9,7 +9,25 @@ import {
   type Drawing,
   type Timeframe
 } from './rpc-contract/chart-params'
+import type { Program } from './rpc-contract/program-params'
 
+export type ChartMode = 'live' | 'batch' | 'fixed'
+export type ChartSummary = {
+  id: string
+  name: string
+  symbol?: string
+  mode: ChartMode
+  source: string
+  tf: Timeframe
+  resolutions: Timeframe[]
+  close?: number
+  delta?: number
+  updatedAt: number
+  cursor: number
+  feed?: Feed
+  programId?: string
+  programStatus?: Program['status']
+}
 export type Feed = {
   streamId: string
   seq: number
@@ -20,6 +38,14 @@ export type Feed = {
   digest: string
 }
 export type ChartView = {
+  name?: string
+  symbol?: string
+  mode?: ChartMode
+  resolutions?: Timeframe[]
+  feedResolution?: Timeframe
+  updatedAt?: number
+  programId?: string
+  programStatus?: Program['status']
   sample?: boolean
   objectRef: ObjectRef<'chart'>
   cursor: number
@@ -51,7 +77,17 @@ export type ChartTemplate = {
   studies: StudyInstance[]
   layout?: ChartLayout
 }
+export type ChartSignalLink = {
+  studyId: string
+  versionHash: string
+  key: string
+  automationId: string
+  tf: Timeframe
+  through: number
+  active: boolean
+}
 export type ChartState = ChartView & {
+  signalLinks?: ChartSignalLink[]
   canUndo?: boolean
   canRedo?: boolean
   feed?: Feed
@@ -73,6 +109,9 @@ export type ChartTail = {
 }
 export type ChartStream = Pick<
   ChartState,
+  | 'mode'
+  | 'feedResolution'
+  | 'resolutions'
   | 'objectRef'
   | 'cursor'
   | 'revision'
@@ -92,6 +131,8 @@ export type ChartStream = Pick<
   tail?: ChartTail
 }
 export type ChartNotice = {
+  deleted?: boolean
+  summary?: ChartSummary
   workspace: string
   scopeKey: string
   objectRef: ObjectRef<'chart'>
@@ -101,6 +142,10 @@ export type ChartNotice = {
   reveal?: { sessionId?: string; revision?: string }
 }
 export type ChartResult = {
+  signals?: string[]
+  summaries?: ChartSummary[]
+  summary?: ChartSummary
+  deleted?: { id: string; cursor: number }
   script?: ScriptResult
   objects: string[]
   state?: ChartState
@@ -246,45 +291,4 @@ export type ChartComparison = {
 
 export type BoundChart = ChartState & { scopeKey: string }
 
-export function applyChartTail(
-  state: BoundChart,
-  { scopeKey, objectRef, cursor, tail }: ChartNotice
-): BoundChart | undefined {
-  if (
-    !tail ||
-    scopeKey !== state.scopeKey ||
-    objectRef.id !== state.objectRef.id ||
-    state.cursor !== tail.baseCursor ||
-    state.tf !== tail.tf ||
-    state.revision !== tail.baseRevision ||
-    cursor !== state.cursor + 1 ||
-    tail.from < 0 ||
-    tail.from + tail.drop > state.bars.length
-  ) {
-    return
-  }
-  const { feed, revision, coverage, from, baseRevision } = tail
-  if (revision === baseRevision) {
-    return { ...state, cursor, feed }
-  }
-  const bars = state.bars.slice(tail.drop, tail.drop + from).concat(tail.bars)
-  if (tail.first && bars.length) {
-    bars[0] = tail.first
-  }
-  const prior = state.delta
-  const previous = prior
-    ? [{ from: prior.from, baseRevision: prior.baseRevision }, ...prior.previous.slice(0, 31)]
-    : []
-  const delta = tail.first || tail.drop ? undefined : { from, baseRevision, previous }
-  return { ...state, cursor, revision, bars, coverage, delta, feed }
-}
-
-export function chartTailStart(previous: ChartView, next: ChartView) {
-  if (!next.delta || previous.objectRef.id !== next.objectRef.id || previous.tf !== next.tf) {
-    return
-  }
-  if (next.delta.baseRevision === previous.revision) {
-    return next.delta.from
-  }
-  return next.delta.previous.find((row) => row.baseRevision === previous.revision)?.from
-}
+export { applyChartTail, chartTailStart } from './chart-tail'

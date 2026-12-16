@@ -186,17 +186,25 @@ export async function programTarget(workspace: string, p: Definition, approve: b
       await handle.close()
     }
   }
-  const direct =
-    commandPath &&
+  const executable = basename(p.command)
+  const script = p.args[/^python[\d.]*(\.exe)?$/i.test(executable) && p.args[0] === '-u' ? 1 : 0]
+  const canAutoStart = !!(
     file &&
     !indirect.length &&
-    !shell.test(basename(p.command)) &&
-    (within(root, resolve(cwd, p.command)) ||
-      (/^(node|python[\d.]*)(\.exe)?$/i.test(basename(p.command)) &&
-        p.args[0] &&
-        !p.args[0].startsWith('-') &&
-        (await realpath(resolve(cwd, p.args[0])).catch(() => undefined)) === file))
-  return { cwd, file, mutable: !direct, digest: hash.digest('hex') }
+    !shell.test(executable) &&
+    ((commandPath && within(root, resolve(cwd, p.command))) ||
+      (/^(node|python[\d.]*)(\.exe)?$/i.test(executable) &&
+        script &&
+        !script.startsWith('-') &&
+        (await realpath(resolve(cwd, script)).catch(() => undefined)) === file))
+  )
+  return {
+    cwd,
+    file,
+    mutable: !commandPath || !canAutoStart,
+    canAutoStart,
+    digest: hash.digest('hex')
+  }
 }
 
 function spawnProgram(p: Definition, cwd: string, workspace?: string) {

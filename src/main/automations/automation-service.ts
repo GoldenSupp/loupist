@@ -141,7 +141,7 @@ export class AutomationService {
     this.timer = null
   }
 
-  async runNow(automationId: string): Promise<AutomationRun> {
+  async runNow(automationId: string, trigger: 'manual' | 'event' = 'manual') {
     const generation = this.dispatchGeneration
     const listed = this.store.listAutomations().find((entry) => entry.id === automationId)
     if (!listed) {
@@ -150,7 +150,7 @@ export class AutomationService {
     const automation = captureLegacyRunTarget(this.store, listed, this.allowRemoteHostScheduling)
     const target = this.resolveTarget(automation)
     const event = latestAutomationEvent(this.store, automation)
-    const run = await this.runs.createRun(automation, Date.now(), 'manual', event)
+    const run = await this.runs.createRun(automation, Date.now(), trigger, event)
     // The saved pending row is the acknowledgement; the lane owns execution behind earlier launches.
     this.launchInLane(automation, run, target, generation)
     return run

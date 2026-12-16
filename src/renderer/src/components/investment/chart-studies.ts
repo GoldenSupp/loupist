@@ -8,6 +8,8 @@ import {
   instanceSpec,
   studySpec,
   supportsStudy,
+  type InputDef,
+  type StudyValue,
   type StudyInstance,
   type StudyPatch
 } from '../../../../shared/chart-compute'
@@ -88,6 +90,43 @@ export function studySummary(study: StudyInstance) {
     values.push('×2')
   }
   return [label, origin.type.replaceAll('_', ' '), values.join(' · ')].filter(Boolean).join('  ')
+}
+
+export function invalidNumber(def: InputDef, value: StudyValue) {
+  return (
+    (def.type === 'int' || def.type === 'float') &&
+    (typeof value !== 'number' ||
+      !Number.isFinite(value) ||
+      (def.type === 'int' && !Number.isInteger(value)) ||
+      (def.min != null && value < def.min) ||
+      (def.max != null && value > def.max))
+  )
+}
+
+export function invalidSettings(t: Translate, study: StudyInstance) {
+  const { params, origin } = study
+  const field = instanceSpec(study).inputs.find((def) => invalidNumber(def, params[def.key]))
+  if (field) {
+    const options = {
+      label: origin.kind === 'script' ? field.label : fieldLabel(t, field.label),
+      min: field.min,
+      max: field.max
+    }
+    return field.type === 'int'
+      ? t(
+          'investment.study.integerRange',
+          '{{label}} must be a whole number from {{min}} to {{max}}.',
+          options
+        )
+      : t('investment.study.range', '{{label}} must be between {{min}} and {{max}}.', options)
+  }
+  if (origin.type === 'MACD' && params.fast >= params.slow) {
+    return t('investment.study.fastSlow', 'Fast length must be less than slow length.')
+  }
+  if (origin.type === 'PSAR' && params.start > params.maximum) {
+    return t('investment.study.startMax', 'Start cannot exceed maximum.')
+  }
+  return t('investment.study.invalid', 'Check the indicator name and inputs.')
 }
 
 export function studyUnavailable(t: Translate, study: StudyInstance, coverage: ChartCoverage) {

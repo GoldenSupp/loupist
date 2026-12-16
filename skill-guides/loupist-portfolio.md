@@ -80,7 +80,7 @@ def publish(book, stream, revision, updates):
     return revision
 ```
 
-Read `loupist skills get loupist-automation`. Check the existing program list to avoid duplicate collectors. Register the bridge once as a stopped draft. Ask the user to review and start it in Automations → My programs & bots. It runs locally while Loupist is open.
+Read `loupist skills get loupist-automation`. Check the existing program list to avoid duplicate collectors. Register the bridge once as a stopped draft. Ask the user to review and start it in Automations → My code. It runs locally while Loupist is open.
 
 ```sh
 loupist automations program register --name "Account sync" --command python3 --args '["sync.py"]' --kind daemon --mode live --json

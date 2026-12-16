@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Folder } from 'lucide-react'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import type { Definition } from '../../../../shared/rpc-contract/program-params'
+import { ProgramTargets } from './ProgramTargets'
 import { Button } from '../ui/button'
 import {
   Dialog,
@@ -49,6 +50,7 @@ export function ProgramForm({
   const t = useTranslate()
   const words = labels(t)
   const [kind, setKind] = useState<Definition['kind']>('daemon')
+  const [targets, setTargets] = useState<Definition['targets']>()
   const [mode, setMode] = useState<Definition['mode']>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
@@ -82,6 +84,7 @@ export function ProgramForm({
               args: args ? args.split(/\r?\n/) : [],
               kind,
               mode,
+              targets,
               schedule: kind === 'scheduled' ? read('schedule') : undefined
             }
           })
@@ -181,6 +184,9 @@ export function ProgramForm({
         </span>
         <Input name="cwd" defaultValue="." />
       </label>
+      <div>
+        <ProgramTargets selector={selector} value={targets} onSave={setTargets} disabled={busy} />
+      </div>
       <p className="rounded-md border border-border/70 bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
         {t(
           'investment.programs.safety',

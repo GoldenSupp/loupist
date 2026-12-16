@@ -57,6 +57,7 @@ export const ChartParams = lazyZodSchema(() => {
     .min(1)
     .max(64)
     .regex(/^[^\p{Cc}]+$/u)
+  const mode = z.enum(['live', 'batch', 'fixed'])
   const patch = StudyPatchSchema
   const event = z.strictObject({
     eventDate: z.iso.date(),
@@ -90,6 +91,9 @@ export const ChartParams = lazyZodSchema(() => {
         sessionId: label.optional()
       }),
       z.strictObject({ action: z.literal('list'), recoverLegacy: z.literal(true).optional() }),
+      z.strictObject({ action: z.literal('rename'), name }),
+      z.strictObject({ action: z.literal('mode'), mode }),
+      z.strictObject({ action: z.literal('delete'), expectedCursor: z.int().positive() }),
       z.strictObject({ action: z.literal('read-selection'), revision: z.uuid().optional() }),
       z.strictObject({
         action: z.literal('select'),
@@ -109,7 +113,13 @@ export const ChartParams = lazyZodSchema(() => {
         patch: patch.optional(),
         layoutRevision
       }),
-      z.strictObject({ action: z.literal('study-update'), id: label, patch, layoutRevision }),
+      z.strictObject({
+        action: z.literal('study-update'),
+        id: label,
+        patch,
+        layoutRevision,
+        signal: z.strictObject({ key: chartField, automationId: z.uuid() }).nullable().optional()
+      }),
       z.strictObject({ action: z.literal('study-remove'), id: label, layoutRevision }),
       z.strictObject({
         action: z.literal('study-move'),
@@ -183,6 +193,8 @@ export const ChartParams = lazyZodSchema(() => {
       z.strictObject({ action: z.literal('restart-replay') }),
       z.strictObject({
         action: z.literal('load'),
+        mode: mode.optional(),
+        symbol: name.optional(),
         tf: interval,
         bars: z.array(ChartBarSchema).min(1).max(maxBars),
         source: z.string().trim().min(1).max(512),
@@ -191,6 +203,7 @@ export const ChartParams = lazyZodSchema(() => {
       }),
       z.strictObject({
         action: z.literal('stream'),
+        tf: interval.optional(),
         seq: z.int().positive(),
         streamId: label,
         frames: z.array(frame).min(1).max(256)

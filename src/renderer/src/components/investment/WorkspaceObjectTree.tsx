@@ -1,4 +1,4 @@
-import { useEffectEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
@@ -7,18 +7,10 @@ import { Button } from '../ui/button'
 import { useInvestment, type Context } from './investment-context'
 import { viewLabels } from './investment-labels'
 import { useSidebarTreePrefs } from './investment-view-prefs'
-import { resolveWatchDisplay, watchListingLabel } from './watch-display'
+import { useSavedCharts } from './use-saved-charts'
 import { formatWatchQuote } from './watch-quote-format'
-import {
-  isEmptyChartObjectId,
-  parseInvestmentEntityId,
-  type WorkspaceObjectRef
-} from './workspace-object-ref'
-import {
-  buildWorkspaceTreeRows,
-  type WorkspaceTreeChartDelta,
-  type WorkspaceTreeChartItem
-} from './workspace-object-tree-rows'
+import type { WorkspaceObjectRef } from './workspace-object-ref'
+import { buildWorkspaceTreeRows, type WorkspaceTreeChartItem } from './workspace-object-tree-rows'
 import { WorkspaceObjectTreeHeader } from './WorkspaceObjectTreeHeader'
 import { WorkspaceObjectTreeRow } from './WorkspaceObjectTreeRow'
 import {
@@ -27,7 +19,6 @@ import {
 } from './WorkspaceObjectTreeResizeHandle'
 import { openWorkspaceAutomations } from '../automations/open-workspace-automations'
 import { useWorkspaceAutomationCount } from '../automations/workspace-automation-scope'
-import { useProjectWatch } from './use-project-watch'
 
 export function WorkspaceObjectTree({
   scope,
@@ -39,8 +30,7 @@ export function WorkspaceObjectTree({
   const t = useTranslate()
   const locale = useIntlLocale()
   const model = useInvestment(scope)
-  const watch = useProjectWatch(scope)
-  const { current, active, sessions, assets, workspace } = model
+  const { current, active, sessions, assets } = model
   const labels = viewLabels(t)
   const treeRef = useRef<HTMLDivElement>(null)
   const [treeOpen, setTreeOpen] = useState(true)
@@ -68,9 +58,6 @@ export function WorkspaceObjectTree({
     model.openObject(ref, beside ? 'open-beside' : 'focus', { kind: 'user' })
   }
 
-  const revealChart = useEffectEvent(model.openObject)
-  const [recover, setRecover] = useState<() => void>()
-  const [saved, setSaved] = useState<string[]>([])
   const [knowledgeEntityState, setKnowledgeEntityState] = useState<
     { workspace: string; count: number } | undefined
   >(undefined)
@@ -115,136 +102,48 @@ export function WorkspaceObjectTree({
       stop()
     }
   }, [scope.host, scope.workspace])
-  useEffect(() => {
-    if (scope.host !== 'local' || scope.kind !== 'project' || !window.api?.assets) {
+  const { directory, watch } = useSavedCharts(scope, ({ objectRef, reveal, summary }) => {
+    if (!reveal) {
       return
     }
-    const api = window.api.assets
-    setRecover(undefined)
-    setSaved([])
-    const workspaceId = scope.workspace
-    let mounted = true
-    const load = async (recoverLegacy?: true) => {
-      const result = await api.chart({
-        selector: `id:${workspaceId}`,
-        objectId: 'list',
-        command: { action: 'list', recoverLegacy }
-      })
-      if (mounted) {
-        setRecover(result.legacyAvailable ? () => restore : undefined)
-        setSaved((prev) => [...new Set([...prev, ...result.objects])])
-      }
-      return result.scopeKey
+    const state = useAppStore.getState()
+    const sessionId = reveal.sessionId
+    const sourceGroupId = sessionId
+      ? state.unifiedTabsByWorktree[scope.workspace]?.find((tab) => tab.entityId === sessionId)
+          ?.groupId
+      : state.activeGroupIdByWorktree[scope.workspace]
+    if (sourceGroupId) {
+      model.openObject(
+        { kind: 'chart', objectId: objectRef.id, revision: reveal.revision, label: summary?.name },
+        'reveal',
+        sessionId
+          ? { kind: 'agent', sessionId, sourceGroupId }
+          : { kind: 'local-cli', sourceGroupId }
+      )
     }
-    function restore() {
-      setRecover(undefined)
-      void load(true).catch(() => {
-        if (mounted) {
-          setRecover(() => restore)
-        }
-      })
-    }
-    const owner = load().catch(() => undefined)
-    const stop = api.onChartChanged(
-      ({ workspace: id, scopeKey, objectRef, reveal, templateVersion }) => {
-        if (id !== workspaceId || templateVersion !== undefined) {
-          return
-        }
-        void owner.then((key) => {
-          if (!mounted || key !== scopeKey) {
-            return
-          }
-          setSaved((prev) => (prev.includes(objectRef.id) ? prev : [...prev, objectRef.id]))
-          if (!reveal) {
-            return
-          }
-          const state = useAppStore.getState()
-          const sessionId = reveal.sessionId
-          const sourceGroupId = sessionId
-            ? state.unifiedTabsByWorktree[workspaceId]?.find((tab) => tab.entityId === sessionId)
-                ?.groupId
-            : state.activeGroupIdByWorktree[workspaceId]
-          if (!sourceGroupId) {
-            return
-          }
-          revealChart(
-            { kind: 'chart', objectId: objectRef.id, revision: reveal.revision },
-            'reveal',
-            sessionId
-              ? { kind: 'agent', sessionId, sourceGroupId }
-              : { kind: 'local-cli', sourceGroupId }
-          )
-        })
-      }
-    )
-    return () => {
-      mounted = false
-      stop()
-    }
-  }, [scope.workspace, scope.instance, scope.host, scope.kind, scope.chartDirectory])
-
-  const activeChartObjectId =
-    active?.contentType === 'investment'
-      ? (() => {
-          const parsed = parseInvestmentEntityId(active.entityId)
-          return parsed?.ref.kind === 'chart' ? parsed.ref.objectId : null
-        })()
-      : null
-
+  })
+  const recover = directory?.recover
   const chartItems = useMemo((): WorkspaceTreeChartItem[] => {
-    const labelsBySymbol = new Map<string, string>()
-    const deltaBySymbol = new Map<string, WorkspaceTreeChartDelta>()
-    const orderedSymbols: string[] = []
-    const pushSymbol = (sym: string, label?: string, delta?: WorkspaceTreeChartDelta): void => {
-      const clean = sym.trim()
-      if (!clean || isEmptyChartObjectId(clean)) {
-        return
-      }
-      if (!labelsBySymbol.has(clean)) {
-        orderedSymbols.push(clean)
-        labelsBySymbol.set(clean, label ?? clean)
-      } else if (label && labelsBySymbol.get(clean) === clean) {
-        labelsBySymbol.set(clean, label)
-      }
-      if (delta) {
-        deltaBySymbol.set(clean, delta)
-      }
-    }
-
-    for (const sym of [...saved, ...(workspace.openChartSymbols ?? [])]) {
-      if ((sym === 'LUMA' || sym === 'LUMA-replay') && activeChartObjectId !== sym) {
-        continue
-      }
-      pushSymbol(sym)
-    }
-    const watchQuotesById =
-      watch && typeof watch === 'object'
-        ? new Map(watch.entries.map((entry) => [entry.id, entry.quote]))
-        : undefined
-    const entries = watch && typeof watch === 'object' ? watch.entries : assets
-    for (const entry of entries) {
-      const display = resolveWatchDisplay(entry.asset, locale, entry.id)
-      if (!display.chartSymbol) {
-        continue
-      }
-      const itemLabel = watchListingLabel(display)
-      const formattedQuote = formatWatchQuote(watchQuotesById?.get(entry.id), locale)
-      const liveDelta: WorkspaceTreeChartDelta | undefined =
-        formattedQuote?.deltaText && formattedQuote.direction
+    return (directory?.charts ?? []).map((chart) => {
+      const quote = formatWatchQuote(
+        chart.close == null ? undefined : { price: chart.close, changePercent: chart.delta },
+        locale
+      )
+      return {
+        objectId: chart.id,
+        label: chart.name,
+        mode: chart.mode,
+        feed: chart.feed,
+        delta: quote?.deltaText
           ? {
-              text: formattedQuote.deltaText,
-              positive: formattedQuote.direction !== 'down',
-              ...(formattedQuote.direction === 'flat' ? { flat: true } : {})
+              text: quote.deltaText,
+              positive: quote.direction === 'up',
+              flat: quote.direction === 'flat'
             }
           : undefined
-      pushSymbol(display.chartSymbol, itemLabel, liveDelta)
-    }
-    return orderedSymbols.map((symbol) => ({
-      symbol,
-      label: labelsBySymbol.get(symbol) ?? symbol,
-      ...(deltaBySymbol.has(symbol) ? { delta: deltaBySymbol.get(symbol) } : {})
-    }))
-  }, [activeChartObjectId, assets, locale, saved, watch, workspace.openChartSymbols])
+      }
+    })
+  }, [directory, locale])
 
   const rows = buildWorkspaceTreeRows({
     t,

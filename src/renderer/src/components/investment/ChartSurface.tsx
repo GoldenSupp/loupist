@@ -22,7 +22,7 @@ import { ChartStatusFooter } from './ChartStatusFooter'
 import { ChartCitation } from './ChartCitation'
 import { Badge } from '../ui/badge'
 import { useChartInteractions } from './use-chart-interactions'
-import { isEmptyChartObjectId } from './workspace-object-ref'
+import { defaultChartRef, isEmptyChartObjectId } from './workspace-object-ref'
 
 const Canvas = lazy(() => import('./ChartCanvas'))
 export function ChartSurface({
@@ -40,7 +40,12 @@ export function ChartSurface({
   const { workspace, host, kind } = model.scope
   const api = host === 'local' && kind === 'project' ? window.api?.assets : undefined
   const pinned = openCsvOnMount ? undefined : revision
-  const { state, error, setError, now, selector, run } = useChart(api, workspace, symbol, pinned)
+  const { state, program, deleted, error, setError, selector, run } = useChart(
+    api,
+    workspace,
+    symbol,
+    pinned
+  )
   const { load, confirmation } = useChartImport(model, api, selector, setError)
   const [table, setTable] = useState(false)
   const [dataWindow, setDataWindow] = useState(false)
@@ -107,6 +112,16 @@ export function ChartSurface({
       </>
     )
   }
+  if (deleted) {
+    return (
+      <div className="space-y-2 p-4">
+        <p>{t('investment.chart.deleted', 'This chart was deleted.')}</p>
+        <Button variant="outline" size="sm" onClick={() => model.openObject(defaultChartRef(t))}>
+          {t('investment.tree.charts', 'Charts')}
+        </Button>
+      </div>
+    )
+  }
   if (!state || !data) {
     return (
       <div className="space-y-2 p-4">
@@ -165,7 +180,7 @@ export function ChartSurface({
         model={model}
         data={data}
         state={state}
-        now={now}
+        program={program}
         pinned={!!pinned}
         run={run}
         load={load}
@@ -255,7 +270,10 @@ export function ChartSurface({
       )}
       {!bars.length ? (
         <p className="flex-1 p-4 text-xs text-muted-foreground">
-          {t('investment.chart.empty', 'Import a CSV price file to view bars.')}
+          {t(
+            'investment.chart.empty',
+            'No prices yet. Ask your agent to load data for this chart.'
+          )}
         </p>
       ) : table ? (
         <ChartTable data={data} choose={pinned ? undefined : select} />

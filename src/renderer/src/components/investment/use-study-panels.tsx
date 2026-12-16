@@ -71,6 +71,9 @@ export function useStudyPanels({
       {editing && (
         <StudySettings
           {...editing}
+          workspace={workspace}
+          timeframe={state.sample ? undefined : state.tf}
+          signalLink={state.signalLinks?.find((link) => link.studyId === editing.study.id)}
           coverage={coverage}
           stale={editing.layoutRevision !== layoutRevision}
           run={run}

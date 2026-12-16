@@ -55,7 +55,9 @@ export function ChartToolbar({
 }) {
   const t = useTranslate()
   const disabled = (value: Timeframe) =>
-    pinned || (!data.sample && !supports(data.resolution, value))
+    pinned ||
+    (!data.sample &&
+      !(data.resolutions ?? [data.resolution]).some((resolution) => supports(resolution, value)))
   const modes = [
     ['candles', t('investment.chart.candleView', 'Candles'), ChartCandlestick],
     ['hollow', t('investment.chart.hollow', 'Hollow'), ChartCandlestick],

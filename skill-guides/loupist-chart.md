@@ -5,9 +5,27 @@ description: Load and annotate charts, write and test Study Scripts, configure i
 
 # Loupist Charts
 
-Use built-in Loupist features via the `loupist` CLI first for Charts (prices, OHLCV, indicators and Study Scripts), Watchlist, Portfolio, Knowledge when enabled, Automations and My programs & bots. Return clickable `loupist:` links to the native results. Do not substitute external websites, browsers or apps unless the user explicitly requests them. You may fetch public data programmatically to populate a native view.
+Use built-in Loupist features via the `loupist` CLI first for Charts (prices, OHLCV, indicators and Study Scripts), Watchlist, Portfolio, Knowledge when enabled, Automations and My code. Return clickable `loupist:` links to the native results. Do not substitute external websites, browsers or apps unless the user explicitly requests them. You may fetch public data programmatically to populate a native view.
 
 Run the local owner CLI in the project or folder workspace, or pass `--workspace <id>`. Chart-specific operations take `--object <id>`. Library commands and synthetic tests can run without a chart. For a watched listing, copy the exact `chartId` from `loupist watchlist list --json`. Use distinct IDs for different feeds and price bases. LUMA is a synthetic example.
+
+## Saved charts and update modes
+
+Use `loupist chart list --json` to read `result.objects` (stable IDs) and `result.summaries`. Each summary includes the name, ID, update mode, display timeframe (`tf`), native resolutions, source, cursor and update time in UTC milliseconds (0 for unknown legacy dates). Check `symbol`, latest `close`, `delta` (percent from the previous displayed close), and linked My code `programId` and `programStatus` when present.
+
+Use separate IDs such as `ABC-tape` and `ABC-archive` with the same optional `--symbol ABC` for independent feeds, studies or drawings. To store daily and minute data in a single chart, load each resolution under the same ID. An exact series takes precedence over aggregation from the closest compatible finer interval. Switching the display leaves the feed on its original resolution.
+
+```sh
+loupist chart load --object ABC-tape --symbol ABC --mode live --source "Example daily" --tf 1D --json < daily.json
+loupist chart load --object ABC-tape --source "Example minutes" --tf 1m --json < minutes.json
+loupist chart timeframe --object ABC-tape --tf 1D --json
+loupist chart rename --object ABC-tape --name "ABC intraday" --json
+loupist chart mode --object ABC-tape --mode batch --json
+```
+
+**Live** accepts a producer stream, including stale and reconnecting states. Check `feedResolution` before writing. **Batch** expects periodic loads from a scheduled producer. **Fixed** is a snapshot for manual replacement. Switching away from Live clears its feed. A new load without an explicit mode displays Fixed until the first stream. Explicit Fixed and Batch block streams until switched to Live. Changing the mode alone does not start or stop a producer.
+
+A rename preserves links and the Watchlist ID. For a requested deletion, stop linked writers first and check the latest cursor. Use `loupist chart delete --object "$chart_id" --expected-cursor "$cursor" --json`. This removes all series and drawings and clears the live quote. Delete charts with user drawings or protected studies from the desktop Charts menu. Pinned citations stay readable. Watchlist entries keep their stable ID, and a new load can recreate the chart.
 
 ## Load and open
 
@@ -15,7 +33,7 @@ For public prices, use dated historical rows for the exact listing and interval.
 
 Before importing a date range, compare the session dates with a trading calendar or another history for that listing. Check for skipped rows at page boundaries. Fill gaps only with verified bars on the same basis and disclose any missing sessions.
 
-Check `loupist chart list --json` before importing. `load` replaces current history and resets the feed sequence. Reuse an ID only for the same series with permission to replace it. Pipe an array of 1–10,000 bars, or an object with `bars` and optional `events` (each has `eventDate`, `publishedAt` or null, and `text`). Use finite JSON numbers, increasing UTC milliseconds aligned to the source interval, and a source label. Input is limited to 2 MiB.
+Check `loupist chart list --json` before importing. `load` replaces only the requested resolution and resets the sequence when replacing the feed series. Reuse an ID only for the same series with permission to replace it. Pipe an array of 1–10,000 bars, or an object with `bars` and optional `events` (each has `eventDate`, `publishedAt` or null, and `text`). Use finite JSON numbers, increasing UTC milliseconds aligned to the source interval, and a source label. Input is limited to 2 MiB.
 
 ```sh
 echo '[{"timestamp":1704067200000,"close":100},{"timestamp":1704153600000,"open":101,"close":102},{"timestamp":1704240000000,"close":101}]' | loupist chart load --object "Asset / A" --source "Example prices" --tf 1D --json
@@ -92,7 +110,11 @@ loupist chart script preview --object LUMA --file gap.study --params '{"n":5}' -
 
 `check` returns the manifest and version hash. For a fixture, pipe JSON up to 2 MiB with ascending `bars` and either inline `source`, a file flag or a saved `--slug`. Optional `params` set inputs. Each of up to 256 `updates` replaces the current last bar or appends a later one. The runner verifies full replay after updates. Optional `expected` arrays cover the final history, with null for missing samples and optional absolute `tolerance`. Failures exit nonzero. Inspect `error.data.diagnostic` for the code, message and one-based `line` and `col`, and `error.data.mismatch` for the first differing value.
 
-With `--object`, test or preview runs the whole displayed history. Inspect `summary.plots`, `signals`, `opsUsed` and `tail` (1–500 bars). Each signal has a count and up to 500 recent UTC timestamps. These are research annotations only. A successful check establishes syntax and types. Verify calculated values against the requested behavior before applying.
+With `--object`, test or preview runs the whole displayed history. Inspect `summary.plots`, `signals`, `opsUsed` and `tail` (1–500 bars). Each signal has a count and up to 500 recent UTC timestamps. Checks, tests and previews never wake an automation. A successful check establishes syntax and types. Verify calculated values against the requested behavior before applying.
+
+### Optional signal automation
+
+After attaching a script, the user can select one signal output and one enabled local Agent Automation under Signals in the indicator settings, then apply. The automation must target this existing workspace. The link is pinned to the script version and timeframe. Re-link after revising the script. Only a new false-to-true edge on the latest completed streamed bar or the newest Batch bar qualifies. Historical replay and repeated updates cannot retrigger a processed bar. Busy agents skip the event. The minimum interval is five minutes per automation, with up to eight signal starts per minute across the profile. The saved prompt runs under its existing permissions and may consume model usage.
 
 ### Save, attach and verify
 
@@ -154,4 +176,6 @@ echo '{"type":"bar","bar":{"timestamp":1792416660000,"open":107,"high":109,"low"
 
 Use one JSON line per batch of up to 256 frames and 64 KiB. Start at sequence 1. Wait for each receipt and verify `result.feed.seq` equals the submitted sequence. The CLI increments once per line. A same-time bar replaces the last image. Never mix ticks and a bar image in one bucket. For a correction use the current data revision and complete replacement values, for example `{"type":"correct","baseRevision":3,"bar":{"timestamp":1792416540000,"close":106}}`.
 
-Send `{"type":"heartbeat"}` every 15 seconds while connected and idle. After 30 seconds without input the feed is stale. Check the quote’s observation time separately. Send `{"type":"reconnect"}` on disconnect. Both consume a sequence. On a gap, the CLI returns one `ok: false` line and exits. Resume at `error.data.expectedSequence` with the same stream ID. After a lost reply read the chart again and resume at `feed.seq + 1`. Backfill in order before resuming live trades. A feed change requires a fresh load.
+Send `{"type":"heartbeat"}` every 15 seconds while connected and idle. After 30 seconds without input the feed is stale. Check the quote’s observation time separately. Send `{"type":"reconnect"}` on disconnect. Both consume a sequence. On a gap, the CLI returns one `ok: false` line and exits. Resume at `error.data.expectedSequence` with the same stream ID. After a lost reply read the chart again and resume at `feed.seq + 1`. Backfill in order before resuming live trades. A feed change requires a fresh load. Pass `--tf 1m` on the example streams to reject writes if the feed resolution has changed.
+
+For a persistent producer, link `--targets '[{"kind":"chart","id":"DEMO"}]'` when registering My code. See `loupist skills get loupist-automation` for the launch allowlist and recovery steps. Quitting stops producers. Only user-approved, digest-matching code can auto-start on launch. Store checkpoints outside approved inputs. Read credentials directly from a user-configured secure source because shell exports from `.zshrc` are unavailable. Use exponential backoff with jitter inside the producer since failed daemons stay down. Flush logs without buffering and checkpoint regularly and on SIGTERM.

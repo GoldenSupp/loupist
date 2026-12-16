@@ -3,7 +3,8 @@ import type { ChartState } from '../../shared/chart'
 import {
   validDrawingSteps,
   type ChartCommand,
-  type Drawing
+  type Drawing,
+  type Timeframe
 } from '../../shared/rpc-contract/chart-params'
 import type { Actor } from './chart-layout'
 import { requireThat } from './contract'
@@ -17,7 +18,11 @@ type Edit = Extract<
 type Change = { drop: string[]; put: Drawing[] }
 type Stack = { undo: Change[]; redo: Change[] }
 type History = Record<Actor, Stack> & { order: string[]; dismissed: string[] }
-export type StoredChart = ChartState & { drawingHistory?: History }
+export type ChartSeries = Pick<ChartState, 'bars' | 'source' | 'events'>
+export type StoredChart = ChartState & {
+  drawingHistory?: History
+  series?: Partial<Record<Timeframe, ChartSeries>>
+}
 
 const maxEdits = 100
 
@@ -26,10 +31,8 @@ function initialStack(drawings: Drawing[], author: Actor): Stack {
   return { undo: own.map(({ id }) => ({ drop: [id], put: [] })), redo: [] }
 }
 
-export function visibleChart(
-  { drawingHistory, ...state }: StoredChart,
-  author?: Actor
-): ChartState {
+export function visibleChart(stored: StoredChart, author?: Actor): ChartState {
+  const { drawingHistory, series: _, ...state } = stored
   const dismissed = drawingHistory?.dismissed
   if (author !== 'agent' && dismissed?.length) {
     const hidden = new Set(dismissed)

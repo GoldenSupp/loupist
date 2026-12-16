@@ -1,6 +1,8 @@
 import type { ScriptCommand } from './chart-script'
 import {
   aggregate,
+  priceChangePercent,
+  type ChartSummary,
   bucket,
   supports,
   type ChartState,
@@ -15,7 +17,11 @@ import {
   replayId,
   replaySource
 } from '../../shared/chart-sample'
-import type { ChartCommand, Timeframe } from '../../shared/rpc-contract/chart-params'
+import {
+  intervals,
+  type ChartCommand,
+  type Timeframe
+} from '../../shared/rpc-contract/chart-params'
 import { captureRange } from './chart-observations'
 import { editDrawings, visibleChart, type StoredChart } from './chart-drawings'
 import { editStudies, paneLayout, type Actor } from './chart-layout'
@@ -23,7 +29,16 @@ import { applyFrames } from './chart-feed'
 import { requireThat } from './contract'
 
 export function view(stored: StoredChart, tf: Timeframe, author?: Actor): ChartState {
-  const state = visibleChart(stored, author)
+  const resolutions = intervals.filter((r) => stored.resolution === r || stored.series?.[r])
+  const resolution = resolutions.findLast((r) => supports(r, tf)) ?? stored.resolution
+  const state: ChartState = {
+    ...visibleChart(stored, author),
+    ...stored.series?.[resolution],
+    resolution,
+    resolutions,
+    feedResolution: stored.resolution,
+    mode: stored.mode ?? (stored.feed ? 'live' : 'fixed')
+  }
   if (tf === state.resolution) {
     return { ...state, tf }
   }
@@ -35,13 +50,37 @@ export function view(stored: StoredChart, tf: Timeframe, author?: Actor): ChartS
   return { ...state, tf, bars: aggregate(bars, tf) }
 }
 
+export function chartSummary(state: ChartState): ChartSummary {
+  const { objectRef, name, symbol, mode, tf, source, resolutions, cursor, feed, updatedAt, bars } =
+    state
+  const close = bars.at(-1)?.close
+  return {
+    id: objectRef.id,
+    name: name ?? objectRef.id,
+    symbol,
+    mode: mode ?? 'fixed',
+    tf,
+    source,
+    resolutions: resolutions ?? [state.resolution],
+    cursor,
+    feed,
+    updatedAt: updatedAt ?? feed?.received ?? 0,
+    close,
+    delta: close === undefined ? undefined : priceChangePercent(close, bars.at(-2)?.close)
+  }
+}
+
 export function update(
   state: StoredChart,
-  c: Exclude<ChartCommand, ScriptCommand>,
+  c: Exclude<ChartCommand, ScriptCommand | { action: 'delete' }>,
   author: Actor,
   templates: ChartTemplate[]
 ): StoredChart {
   switch (c.action) {
+    case 'rename':
+      return { ...state, name: c.name }
+    case 'mode':
+      return { ...state, mode: c.mode, feed: c.mode === 'live' ? state.feed : undefined }
     case 'load': {
       requireThat(
         ![sampleSource, legacySampleSource, replaySource].includes(c.source),
@@ -59,19 +98,34 @@ export function update(
         ),
         'Bars must be aligned and strictly ascending'
       )
+      const mode = c.mode ?? state.mode
+      const series = { ...state.series }
+      const keepFeed = state.feed && state.resolution !== c.tf && (!mode || mode === 'live')
+      const incoming = { bars: c.bars, source: c.source, events: c.events ?? [] }
+      if (keepFeed) {
+        series[c.tf] = incoming
+      } else {
+        if (!state.sample && state.bars.length && state.resolution !== c.tf) {
+          series[state.resolution] = {
+            bars: state.bars,
+            source: state.source,
+            events: state.events
+          }
+        }
+        delete series[c.tf]
+      }
       return {
         ...state,
         ...(author === 'user' && c.expectedCursor !== undefined
           ? { selection: undefined, drawings: [], drawingHistory: undefined }
           : {}),
         sample: false,
-        bars: c.bars,
-        source: c.source,
+        mode,
+        symbol: c.symbol ?? state.symbol,
+        series,
         tf: c.tf,
-        resolution: c.tf,
         revision: state.revision + 1,
-        events: c.events ?? [],
-        feed: undefined
+        ...(keepFeed ? {} : { ...incoming, resolution: c.tf, feed: undefined })
       }
     }
     case 'restart-replay': {
@@ -90,6 +144,8 @@ export function update(
       }
     }
     case 'stream':
+      requireThat(!state.mode || state.mode === 'live', 'Switch the chart to Live before streaming')
+      requireThat(!c.tf || c.tf === state.resolution, 'Stream resolution changed')
       requireThat(state.source !== sampleSource, 'Load a provider series before streaming')
       return applyFrames(state, c, Date.now())
     case 'select': {
@@ -101,7 +157,9 @@ export function update(
     }
     case 'timeframe':
       requireThat(
-        supports(state.resolution, c.tf) || state.source === sampleSource,
+        supports(state.resolution, c.tf) ||
+          intervals.some((r) => state.series?.[r] && supports(r, c.tf)) ||
+          state.source === sampleSource,
         'Unsupported timeframe'
       )
       return { ...state, tf: c.tf }

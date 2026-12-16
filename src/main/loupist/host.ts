@@ -12,6 +12,7 @@ import { bindChatKnowledge } from './desktop-chat-knowledge'
 import { clearLensInstruction } from './context/lens-instruction'
 import { control } from './desktop-controls'
 import { bindLens } from './desktop-lens'
+import { bindDesktopCharts } from './desktop-charts'
 import { desktopPrograms } from './desktop-programs'
 import { createWorkspaceRoom } from './desktop-room'
 import type { LiveQuotes } from './live-quotes'
@@ -43,6 +44,7 @@ function bind(
   const storage = profileStorage(directory)
   let lifetime = new AbortController()
   const programs = desktopPrograms(state, storage, current, trusted)
+  const removeCharts = bindDesktopCharts(state, quotes, current, trusted, programs.list)
   const rooms = new Map<string, ReturnType<typeof createWorkspaceRoom>>()
   let chatKnowledgeHost: ReturnType<typeof bindChatKnowledge>
   const room = (access: Access) =>
@@ -157,6 +159,7 @@ function bind(
 
   const signOut = account.onSignOutStarted(reset)
   return async () => {
+    removeCharts()
     unbindLens()
     chatKnowledgeHost.dispose()
     signOut()

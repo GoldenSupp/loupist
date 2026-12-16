@@ -11,7 +11,7 @@ export const ROOT_HELP_TEXT_PRIMARY = [
   '  world                     Search entities, graph connections and their sources',
   '  lens                      Read and evaluate saved conditions',
   '  knowledge ingest          Import original CSV or JSON records from stdin',
-  '  automations program       Register local scripts for review in My programs & bots',
+  '  automations program       Register local scripts for review in My code',
   '',
   'Startup:',
   '  open                      Launch Orca and wait for the runtime to be reachable',

@@ -50,7 +50,10 @@ export function LocalPrograms({ scope, link, groups, agent, query, hasAgentAutom
   }
   const filteredGroups = groups.map((group) => {
     const items = group.items?.filter((p) =>
-      [p.name, p.command, ...p.args].join(' ').toLowerCase().includes(normalizedQuery)
+      [p.name, p.command, ...p.args, ...(p.targets ?? []).map((target) => target.id)]
+        .join(' ')
+        .toLowerCase()
+        .includes(normalizedQuery)
     )
     return { group, items }
   })
@@ -85,7 +88,7 @@ export function LocalPrograms({ scope, link, groups, agent, query, hasAgentAutom
               <div className="flex items-center gap-2">
                 <Terminal className="size-4 shrink-0 text-muted-foreground" />
                 <h3 className="text-sm font-semibold text-card-foreground">
-                  {t('investment.programs.title', 'My programs & bots')}
+                  {t('investment.programs.title', 'My code')}
                 </h3>
                 {settled ? (
                   <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-muted px-1.5 text-2xs font-medium tabular-nums text-muted-foreground">

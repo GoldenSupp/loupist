@@ -206,3 +206,134 @@ it('keeps recreated worktrees out of a previous chart scope', () => {
     store.close()
   }
 })
+
+it('preserves independent native series, active feed and aggregate fallback across reopen', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'chart-resolutions-'))
+  const path = join(dir, 'chart.sqlite')
+  let store = new ChartStore(path)
+  const run = (command: ChartCommand, objectId = 'daily') =>
+    store.run('work', ChartParams.parse({ selector: 'id:work', objectId, command }), 'agent')
+  const daily = {
+    action: 'load',
+    symbol: 'ABC',
+    source: 'Settlements',
+    tf: '1D',
+    bars: [
+      { timestamp: 0, close: 100 },
+      { timestamp: 86400000, close: 105 }
+    ]
+  } as const
+  try {
+    run({ ...daily, bars: [...daily.bars], mode: 'batch' }, 'other')
+    run({
+      action: 'load',
+      tf: '1m',
+      source: 'Tape',
+      symbol: 'ABC',
+      bars: [{ timestamp: 0, close: 2 }]
+    })
+    const batch = {
+      action: 'stream',
+      streamId: 'abc',
+      tf: '1m',
+      seq: 1,
+      frames: [{ type: 'bar', bar: { timestamp: 60000, close: 3 } }]
+    } satisfies ChartCommand
+    run(batch)
+    run({ ...daily, bars: [...daily.bars] })
+    run({ ...batch, seq: 2, frames: [{ type: 'bar', bar: { timestamp: 60000, close: 4 } }] })
+    store.close()
+    store = new ChartStore(path)
+    const list = run({ action: 'list' })
+    expect(list.summaries).toMatchObject([
+      {
+        id: 'daily',
+        symbol: 'ABC',
+        tf: '1D',
+        resolutions: ['1m', '1D'],
+        mode: 'live',
+        source: 'Settlements',
+        close: 105,
+        delta: 5,
+        feed: { seq: 2 },
+        updatedAt: expect.any(Number)
+      },
+      { id: 'other', symbol: 'ABC', mode: 'batch', resolutions: ['1D'] }
+    ])
+    expect(run({ action: 'timeframe', tf: '1W' }).state).toMatchObject({
+      resolution: '1D',
+      bars: [{ close: 105 }]
+    })
+    expect(run({ action: 'timeframe', tf: '5m' }).state).toMatchObject({
+      resolution: '1m',
+      source: 'Tape',
+      bars: [{ close: 4 }]
+    })
+    expect(run({ action: 'timeframe', tf: '1m' }).state?.bars).toEqual([
+      { timestamp: 0, close: 2 },
+      { timestamp: 60000, close: 4 }
+    ])
+    expect(run({ action: 'mode', mode: 'fixed' }).state?.feed).toBeUndefined()
+    expect(() => run(batch)).toThrow('Live')
+    expect(() => run(batch, 'other')).toThrow('Live')
+    run({ action: 'mode', mode: 'live' })
+    expect(run(batch).state?.feed?.seq).toBe(1)
+    expect(run({ action: 'timeframe', tf: '1D' }).state?.bars).toEqual(daily.bars)
+  } finally {
+    store.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+it('keeps a Watchlist ID and immutable citation through rename and deletion, fencing stale deletes after recreation', () => {
+  const store = new ChartStore(':memory:')
+  const run = (command: ChartCommand, check?: () => void) =>
+    store.run('work', { selector: 'id:work', objectId: 'watch:abc', command }, 'user', check)
+  const load = {
+    action: 'load',
+    source: 'Feed',
+    tf: '1D',
+    bars: [{ timestamp: 0, close: 41 }]
+  } satisfies ChartCommand
+  try {
+    run(load)
+    const revision = run({
+      action: 'select',
+      tf: '1D',
+      from: 0,
+      to: 0,
+      revision: 1,
+      layoutRevision: 1
+    }).state!.selection!.id
+    run({ action: 'draw', kind: 'level', points: [{ timestamp: 0, value: 42 }] })
+    const renamed = run({ action: 'rename', name: 'Other name' }).state!
+    expect(renamed.objectRef.id).toBe('watch:abc')
+    expect(run({ action: 'list' }).summaries).toMatchObject([
+      { id: 'watch:abc', name: 'Other name' }
+    ])
+    const remove = { action: 'delete', expectedCursor: renamed.cursor } satisfies ChartCommand
+    expect(() =>
+      store.run('work', { selector: 'id:work', objectId: 'watch:abc', command: remove }, 'agent')
+    ).toThrow('user edits')
+    expect(() =>
+      run(remove, () => {
+        throw new Error('detached')
+      })
+    ).toThrow('detached')
+    expect(run({ action: 'list' }).objects).toEqual(['watch:abc'])
+    run(remove)
+    expect(run({ action: 'list' }).objects).toEqual([])
+    expect(run({ action: 'read-selection', revision }).state?.bars).toEqual([
+      { timestamp: 0, close: 41 }
+    ])
+    expect(() =>
+      run({ action: 'stream', streamId: 'x', seq: 1, frames: [{ type: 'heartbeat' }] })
+    ).toThrow()
+    run({ ...load, expectedCursor: 0, bars: [{ timestamp: 0, close: 67 }] })
+    expect(() => run(remove)).toThrow('Chart changed')
+    expect(run({ action: 'read-selection', revision }).state?.bars[0].close).toBe(41)
+    expect(run({ action: 'read-selection' }).state?.bars[0].close).toBe(67)
+  } finally {
+    store.close()
+  }
+})

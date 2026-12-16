@@ -716,3 +716,67 @@ it('pins local module and package inputs but never treats indirect execution as 
     await retireStorage(cwd)
   }
 })
+
+it('only restores desktop-approved code and latches a one-byte change until re-approval', async () => {
+  const cwd = await mkdtemp(join(root, 'auto-start-'))
+  const owner = { scope, cwd, current: live, workspace: selector }
+  const file = join(cwd, 'counter.cjs')
+  const script = "console.log('A')"
+  await writeFile(file, script)
+  let programs = localPrograms(open(cwd), notify, async () => true)
+  const restart = async () => {
+    await programs.close()
+    await retireStorage(cwd)
+    programs = localPrograms(open(cwd), notify, async () => true)
+    await programs.restore(owner)
+  }
+  try {
+    const [{ id, revision }] = await programs.request(owner, {
+      selector,
+      program: 'register',
+      definition: {
+        name: 'counter',
+        command: process.execPath,
+        args: ['counter.cjs'],
+        kind: 'daemon',
+        cwd: '.'
+      }
+    })
+    const approve = { selector, id, revision, program: 'enable-auto-start' } as const
+    const read = async () => (await programs.request(owner, { selector, id, program: 'logs' }))[0]
+    expect(ProgramParams.safeParse(approve).success).toBe(false)
+    await restart()
+    expect((await read()).last).toBeUndefined()
+    await programs.control(owner, approve, notify)
+    await writeFile(file, "console.log('B')")
+    await restart()
+    expect(await read()).toMatchObject({ status: 'modified', autoStart: false, last: undefined })
+    await writeFile(file, script)
+    await restart()
+    expect((await read()).last).toBeUndefined()
+    await programs.control(owner, approve, notify)
+    await restart()
+    await vi.waitFor(
+      async () => {
+        expect(await read()).toMatchObject({
+          status: 'stopped',
+          autoStart: true,
+          last: { exitCode: 0, log: 'A\n' }
+        })
+      },
+      { timeout: 5000 }
+    )
+    await programs.request(owner, {
+      selector,
+      id,
+      program: 'edit',
+      expectedRevision: revision,
+      changes: { args: ['counter.cjs', 'new'] }
+    })
+    await restart()
+    expect(await read()).toMatchObject({ status: 'stopped', autoStart: false, last: undefined })
+  } finally {
+    await programs.close()
+    await retireStorage(cwd)
+  }
+})

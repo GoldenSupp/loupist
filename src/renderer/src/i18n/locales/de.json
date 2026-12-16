@@ -34586,6 +34586,9 @@
       "send": "Einmal senden"
     },
     "programs": {
+      "autoStart": "Beim Öffnen automatisch starten",
+      "links": "Charts und Portfolios verknüpfen",
+      "title": "Mein Code",
       "searchEmpty": "Keine lokalen Programme entsprechen Ihrer Suche.",
       "empty": "In diesem Arbeitsbereich sind noch keine lokalen Programme registriert."
     },

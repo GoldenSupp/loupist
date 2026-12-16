@@ -4,6 +4,7 @@ import { cn } from '@/lib/class-names'
 import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { Button } from '../ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip'
+import { ChartModeTag } from './ChartModeTag'
 import type { WorkspaceTreeItemRow } from './workspace-object-tree-rows'
 
 export function WorkspaceObjectTreeRow({
@@ -69,8 +70,9 @@ export function WorkspaceObjectTreeRow({
         onClick={row.onOpen}
         className="flex min-w-0 flex-1 items-center gap-1.5 rounded px-1.5 py-1 text-left text-xs text-worktree-sidebar-foreground"
       >
-        <Icon className="size-3.5 shrink-0 text-worktree-sidebar-foreground/70" />
+        {!row.mode && <Icon className="size-3.5 shrink-0 text-worktree-sidebar-foreground/70" />}
         <span className="min-w-0 flex-1 truncate">{row.label}</span>
+        {row.mode && <ChartModeTag mode={row.mode} feed={row.feed} compact />}
         {row.delta ? (
           <span
             className={cn(

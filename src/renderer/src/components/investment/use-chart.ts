@@ -14,7 +14,8 @@ export function useChart(
   const t = useTranslate()
   const [state, setState] = useState<BoundChart>()
   const [error, setError] = useState('')
-  const [now, setNow] = useState(Date.now)
+  const [program, setProgram] = useState<Pick<BoundChart, 'programId' | 'programStatus'>>()
+  const [deleted, setDeleted] = useState(false)
 
   const generation = useRef(0)
   const selector = `id:${workspace}`
@@ -50,6 +51,8 @@ export function useChart(
     invalidate()
     current.current = undefined
     setState(undefined)
+    setProgram(undefined)
+    setDeleted(false)
     setError('')
     if (!api || isEmptyChartObjectId(symbol)) {
       return
@@ -63,6 +66,7 @@ export function useChart(
       if (pending) {
         return
       }
+      const request = generation.current
       pending = true
       recheckOwner = false
       try {
@@ -72,6 +76,10 @@ export function useChart(
           command: { action: 'read-selection', revision: pinned }
         })
         pending = false
+        if (live && request !== generation.current) {
+          void refresh()
+          return
+        }
         if (!live || !result?.state) {
           return
         }
@@ -82,6 +90,8 @@ export function useChart(
           templates = 0
         }
         const latest = result.current ?? result.state
+        setDeleted(!!result.deleted)
+        setProgram({ programId: latest.programId, programStatus: latest.programStatus })
         accept({ ...latest, selection: result.state.selection, scopeKey: result.scopeKey })
         if (
           recheckOwner ||
@@ -97,6 +107,14 @@ export function useChart(
         }
       }
     }
+    const off = pinned
+      ? undefined
+      : window.api?.loupist?.subscribe((notice) => {
+          if (notice.workspace === workspace && notice.domain === 'programs') {
+            recheckOwner = true
+            void refresh()
+          }
+        })
     const stop = api.onChartChanged((n) => {
       if (pinned || n.workspace !== workspace) {
         return
@@ -104,6 +122,16 @@ export function useChart(
       const prev = current.current
       if (!prev || prev.scopeKey !== n.scopeKey) {
         recheckOwner = true
+        void refresh()
+        return
+      }
+      if (n.objectRef.id === symbol && n.deleted && n.cursor > prev.cursor) {
+        invalidate()
+        setDeleted(true)
+        setError('')
+        current.current = undefined
+        setState(undefined)
+        observed = n.cursor
         void refresh()
         return
       }
@@ -150,34 +178,9 @@ export function useChart(
       invalidate()
       live = false
       stop()
+      off?.()
     }
   }, [api, selector, symbol, pinned, workspace, accept])
-  const received = state?.sample ? undefined : state?.feed?.received
-  const reconnecting = state?.feed?.reconnecting
-  useEffect(() => {
-    if (received === undefined || reconnecting || pinned) {
-      return
-    }
-    let timer: number | undefined
-    function sync() {
-      window.clearTimeout(timer)
-      const time = Date.now()
-      setNow(time)
-      const delay = (received ?? 0) + 30001 - time
-      if (!document.hidden && delay > 0) {
-        timer = window.setTimeout(() => setNow(Date.now()), delay)
-      }
-    }
-    sync()
-    document.addEventListener('visibilitychange', sync)
-    window.addEventListener('pageshow', sync)
-    return () => {
-      window.clearTimeout(timer)
-      document.removeEventListener('visibilitychange', sync)
-      window.removeEventListener('pageshow', sync)
-    }
-  }, [received, reconnecting, pinned])
-
   const failure = (command: ChartCommand, e: unknown) => {
     const message = e instanceof Error ? e.message : ''
     const diagnostic = /Invalid study: [A-Z_]+ at (\d+):(\d+) · ([^\n]+)/.exec(message)
@@ -235,7 +238,7 @@ export function useChart(
     onSuccess?: (result: ChartResult) => void,
     onFailure?: (message: string) => void
   ) => {
-    if (!api || pinned || isEmptyChartObjectId(symbol)) {
+    if (!api || pinned || deleted || isEmptyChartObjectId(symbol)) {
       return
     }
     setError('')
@@ -262,5 +265,5 @@ export function useChart(
       })
   }
 
-  return { state, error, setError, now, selector, run }
+  return { state, program, deleted, error, setError, selector, run }
 }
