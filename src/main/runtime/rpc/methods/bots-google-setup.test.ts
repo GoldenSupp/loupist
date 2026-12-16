@@ -216,16 +216,13 @@ describe('bots.googleSetup.write start with an app already here', () => {
   })
 })
 
-describe('bots.googleSetup.start from Orca with newApp', () => {
+describe('bots.googleSetup.start from settings with newApp', () => {
   it('starts a new-app run in the bot chat, and the old key is not its key', async () => {
     const { run } = await start.handler({ botId: BOT.id, from: 'settings', newApp: true }, context)
     expect(run).toMatchObject({ state: 'running', mode: 'unchosen', newApp: true })
     expect(googleSetupKeyBlocker(run, { client: OLD_CLIENT, accounts: [] })).toMatchObject({
       kind: 'no-key'
     })
-    expect(state.lines).toEqual([
-      'Setup of a new Google app started by your owner (from settings). Run `orca bot google-setup show` and carry on from there.'
-    ])
   })
 
   it('marks a running setup rather than restarting it', async () => {

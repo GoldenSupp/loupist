@@ -1,4 +1,5 @@
 import { useAppStore } from '@/store'
+import { subscribeAppStoreKeys } from '@/store/use-app-store-keys'
 import type { LensInspectorTab } from './LensSources'
 import { workspaceKey, type InvestmentScope } from './investment-state'
 import type { WorldExplorerState } from './world-canvas/world-explorer-state'
@@ -40,8 +41,8 @@ export function rememberKnowledgeTab(
       stop()
       unsubscribe?.()
     }
-    const stop = useAppStore.subscribe((state, previous) => {
-      if (state.unifiedTabsByWorktree !== previous.unifiedTabsByWorktree && !live()) {
+    const stop = subscribeAppStoreKeys(['unifiedTabsByWorktree'], () => {
+      if (!live()) {
         release()
       }
     })

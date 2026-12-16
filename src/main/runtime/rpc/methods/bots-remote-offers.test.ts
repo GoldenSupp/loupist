@@ -424,9 +424,10 @@ describe('paired bot offer acceptance', () => {
     const { source, destination, reserve } = await pairedHosts()
     const reservation = await reserve()
     const submit = { reservation, create }
-    await expect(source.call('bots.offer.create', submit)).rejects.toThrow(
-      'different Orca installation'
-    )
+    expect(await source.rpc('bots.offer.create', submit)).toMatchObject({
+      ok: false,
+      error: { code: 'invalid_argument' }
+    })
     await expect(
       destination.call('bots.offer.create', { reservation, create: { ...create, name: 'Edited' } })
     ).rejects.toThrow('do not match')

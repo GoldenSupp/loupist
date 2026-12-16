@@ -30,7 +30,6 @@ import {
 } from '../startup/runtime-startup/main-process-runtime-service'
 import { createRuntimeAutomationService } from '../automations/runtime-automation-service'
 import { createRendererShutdownCheckpointService } from './renderer-shutdown-checkpoint-service'
-import { initializeMacLocalPlugins } from '../startup/plugin-startup/mac-local-plugins'
 import { setupMainProcessPlugins } from '../startup/plugin-startup/lazy-main-process-plugins'
 import { prepareWorktreeRemovalsForStore } from '../workspaces/removal/worktree-removal-records-load'
 import {
@@ -271,7 +270,10 @@ export async function composeDesktopCore(
     installFirstWorkRenameHookSubscription(firstWorkRenameDeps(store, runtime))
     installAgentTurnWorktreeActivity()
   }
-  await (isolatedDesktop ? initializeMacLocalPlugins : setupMainProcessPlugins)(core, store)
+  const setupPlugins = isolatedDesktop
+    ? (await import('../startup/plugin-startup/mac-local-plugins')).initializeMacLocalPlugins
+    : setupMainProcessPlugins
+  await setupPlugins(core, store)
   if (!macLocalQa) {
     startBrowserAutomation(core, runtime, native, paths.userData)
   }
