@@ -1,4 +1,5 @@
 import { parseBundleJson, portableText } from '../portable-bundle'
+import { isPublicSourceUrl } from '../../../shared/loupist/public-source-url'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import {
@@ -96,9 +97,12 @@ function validate(data: Payload) {
   for (const check of checks) {
     requireThat(ids.has(check.pageId) && validateSnapshot(check), invalid)
   }
-  const encoded = JSON.stringify(data, (_key, value: unknown) => {
+  const encoded = JSON.stringify(data, (key, value: unknown) => {
     if (typeof value === 'string') {
-      requireThat(portableText(value), 'private_lens_content')
+      requireThat(
+        key === 'url' ? isPublicSourceUrl(value) : portableText(value),
+        'private_lens_content'
+      )
     }
     return value
   })

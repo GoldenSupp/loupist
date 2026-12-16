@@ -127,6 +127,7 @@ nativeTest(
         available: true,
         reviewed: true,
         title: 'Supply',
+        url: 'https://reports.example.org/공시?rcpNo=20250101#details',
         from: 'Aster',
         relation: 'supplies',
         to: 'Beryl',
@@ -143,6 +144,13 @@ nativeTest(
       const read = (desktop: boolean) =>
         authorizedWorldHits((_view, run) => run(ctx), ctx.signal, desktop)
       const hits = await read(true)
+      expect(hits.find((hit) => hit.observation)?.rawRow).toEqual(
+        expect.arrayContaining([
+          { name: 'symbol', value: '005930' },
+          { name: 'scale', value: '억' },
+          { name: 'value', value: '7.010' }
+        ])
+      )
       const adapter = new WorldBindingAdapter(projectWorld(hits, true).subjects)
       const resolved = adapter.resolveEntity({
         key: 'stock',
@@ -170,7 +178,7 @@ nativeTest(
       }
       const imported = decodeWorldBundle(encoded)
       expect(imported.facts).toMatchObject([
-        { excerpt: 'Aster supplies Beryl', relation: 'supplies' }
+        { excerpt: 'Aster supplies Beryl', relation: 'supplies', url: edit.url }
       ])
       expect(imported.observations).toEqual([])
     } finally {

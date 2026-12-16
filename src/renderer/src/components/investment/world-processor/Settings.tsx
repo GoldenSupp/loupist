@@ -111,7 +111,7 @@ export function ModelChoice({
 }: {
   labels: ProcessingLabels
   state: WorldProcessingState
-  change: (value: WorldProcessingPreference) => void
+  change: (value: WorldProcessingPreference | 'auto') => void
   disabled: boolean
 }): React.JSX.Element {
   const { choices, preference: value } = state
@@ -144,7 +144,11 @@ export function ModelChoice({
         }
       : undefined
 
-  const triggerLabel = value ? formatAgentTypeLabel(value.agent ?? 'pi') : labels.off
+  const triggerLabel = state.automatic
+    ? labels.auto
+    : value
+      ? formatAgentTypeLabel(value.agent ?? 'pi')
+      : labels.off
   const modelLabel = value
     ? value.label || unlistedModelLabel(value.agent ?? 'pi', value.model)
     : undefined
@@ -160,6 +164,35 @@ export function ModelChoice({
           : modelLabel
       : undefined
 
+  const modes = (
+    <div className="shrink-0 border-t border-border p-1">
+      {(['auto', null] as const).map((mode) => {
+        const selected = mode ? state.automatic : !state.automatic && !value
+        return (
+          <div
+            key={mode ?? 'off'}
+            data-current={selected}
+            className="rounded-md data-[current=true]:bg-accent"
+          >
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={disabled}
+              aria-pressed={selected}
+              className="w-full justify-start"
+              onClick={() => {
+                change(mode)
+                setOpen(false)
+              }}
+            >
+              {mode ? labels.auto : labels.off}
+            </Button>
+          </div>
+        )
+      })}
+    </div>
+  )
   return (
     <div className="min-w-0 space-y-2">
       <Popover open={open} onOpenChange={setOpen}>
@@ -168,7 +201,7 @@ export function ModelChoice({
             type="button"
             variant="outline"
             size="xs"
-            disabled={disabled || (entries.length === 0 && !value)}
+            disabled={disabled}
             aria-label={labels.choice}
             data-world-model-trigger="true"
             className="w-full min-w-0 justify-between"
@@ -177,7 +210,7 @@ export function ModelChoice({
               icon={selectedAgent ? <AgentVariantIcon agent={selectedAgent} size={14} /> : null}
               label={triggerLabel}
               detail={triggerDetail}
-              muted={!value}
+              muted={!value && !state.automatic}
             />
             <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
           </Button>
@@ -187,7 +220,7 @@ export function ModelChoice({
           align="start"
           className="w-[min(26rem,var(--radix-popover-content-available-width))] overflow-hidden"
         >
-          {open && (entries.length > 0 || value !== null) ? (
+          {open && entries.length > 0 ? (
             <AgentLaunchPickerDropdown
               entries={entries}
               agent={selectedAgent}
@@ -220,29 +253,20 @@ export function ModelChoice({
                   }
                 }
               }}
-              footer={
-                <div className="shrink-0 border-t border-border p-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={disabled}
-                    className="w-full justify-start"
-                    onClick={() => {
-                      change(null)
-                      setOpen(false)
-                    }}
-                  >
-                    {labels.off}
-                  </Button>
-                </div>
-              }
+              footer={modes}
             />
-          ) : null}
+          ) : (
+            modes
+          )}
         </PopoverContent>
       </Popover>
+      {state.automatic && (
+        <p className="text-2xs text-muted-foreground">
+          {value ? labels.automaticHint : labels.noLightweight}
+        </p>
+      )}
       {lost ? <p className="text-2xs text-muted-foreground">{labels.model}</p> : null}
-      {(!choices.length || (state.status === 'unavailable' && !lost)) && (
+      {!state.automatic && (!choices.length || (state.status === 'unavailable' && !lost)) && (
         <p className="text-2xs text-muted-foreground">
           {state.reason === 'account'
             ? labels.account

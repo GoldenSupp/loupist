@@ -77,6 +77,7 @@ function importedSubjects(world: ImportedWorld) {
       imported: true,
       restricted: true,
       sourceTitle: row.title,
+      url: row.url,
       excerpt: row.excerpt,
       dimension: row.dimension,
       period: period.period,

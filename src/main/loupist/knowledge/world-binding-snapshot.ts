@@ -146,7 +146,15 @@ export function projectWorld(hits: readonly WorldHit[], desktop: boolean) {
     const subject = enroll(hit.fromId, hit.from)
     if (!observation) {
       const target = hit.toId ? { to: enroll(hit.toId, hit.to).ref.key } : { object: hit.to }
-      facts.push({ from: subject.ref.key, relation, ...target, title, excerpt, recordedAt })
+      facts.push({
+        from: subject.ref.key,
+        relation,
+        ...target,
+        title,
+        url: hit.url,
+        excerpt,
+        recordedAt
+      })
       continue
     }
     requireThat(observation.complete, 'incomplete_figure')
@@ -177,6 +185,7 @@ export function projectWorld(hits: readonly WorldHit[], desktop: boolean) {
       },
       contested: hit.contested,
       sourceTitle: title,
+      url: hit.url,
       excerpt,
       restricted: hidden
     })

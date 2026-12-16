@@ -78,7 +78,16 @@ async function withdrawFact(
         !shown.proposal
       ) {
         const { title, source, start, end, from, relation, to } = shown
-        restore = { title, source, start, end, from, relation, to }
+        restore = {
+          title,
+          source,
+          start,
+          end,
+          from,
+          relation,
+          to,
+          ...(shown.url ? { url: shown.url } : {})
+        }
       }
     } catch {
       // A missing restoration copy requires the same consent as an imported observation.

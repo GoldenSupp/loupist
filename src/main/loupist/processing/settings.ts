@@ -13,6 +13,7 @@ const preference = lazyZodSchema(() =>
     configuration: hash
   })
 )
+const choice = lazyZodSchema(() => z.union([preference, z.literal('auto')]).nullable())
 const status = lazyZodSchema(() =>
   z.enum(['unknown', 'no_evidence', 'completed', 'failed', 'cancelled'])
 )
@@ -26,7 +27,8 @@ const receipt = lazyZodSchema(() =>
     revision: hash,
     status,
     closed: z.literal(true).optional(),
-    proposal: hash.optional()
+    proposal: hash.optional(),
+    automatic: preference.optional()
   })
 )
 const command = lazyZodSchema(() =>
@@ -35,14 +37,15 @@ const command = lazyZodSchema(() =>
     z.strictObject({
       op: z.literal('configure'),
       revision: hash,
-      preference: preference.nullable()
+      preference: choice
     }),
     z.strictObject({
       op: z.literal('reserve'),
       revision: hash,
       requestId: z.uuidv4(),
       runId: z.uuidv4(),
-      digest: hash
+      digest: hash,
+      automatic: preference.optional()
     }),
     z.strictObject({
       op: z.literal('finish'),
@@ -58,12 +61,13 @@ const schema = lazyZodSchema(() =>
     version: z.literal([1, 2]),
     owner: hash,
     generation: z.int().positive(),
-    preference: preference.nullable(),
+    preference: choice,
     receipts: z.array(receipt).max(1024)
   })
 )
 export type ProcessingCommand = z.infer<typeof command>
 export type ProcessingSnapshot = {
+  automatic: boolean
   preference: z.infer<typeof preference> | null
   revision: string
   configuration: string
@@ -121,7 +125,7 @@ export async function processingTurn(
   const { before } = journal
   const state: z.infer<typeof schema> = before
     ? decode(before, owner)
-    : { version: 2, owner, generation: 1, preference: null, receipts: [] }
+    : { version: 2, owner, generation: 1, preference: 'auto', receipts: [] }
   const { receipts } = state
   const revision = () =>
     key('processing.preference', owner, state.generation, state.preference, configuration)
@@ -133,11 +137,22 @@ export async function processingTurn(
   if (action.op !== 'read') {
     requireThat(revision() === action.revision, 'stale')
     if (action.op === 'configure') {
-      requireThat(!action.preference || action.preference.configuration === configuration, 'stale')
+      requireThat(
+        action.preference === 'auto' ||
+          !action.preference ||
+          action.preference.configuration === configuration,
+        'stale'
+      )
       state.generation++
       state.preference = action.preference
     } else {
-      requireThat(state.preference?.configuration === configuration, 'stale')
+      const automatic = action.op === 'reserve' ? action.automatic : selected?.automatic
+      requireThat(
+        state.preference === 'auto'
+          ? automatic?.configuration === configuration
+          : !automatic && state.preference?.configuration === configuration,
+        'stale'
+      )
       if (action.op === 'reserve') {
         const { requestId, runId, digest } = action
         requireThat(
@@ -152,6 +167,7 @@ export async function processingTurn(
           caller,
           subject,
           revision: action.revision,
+          automatic,
           status: 'unknown'
         })
       } else {
@@ -199,7 +215,11 @@ export async function processingTurn(
     (selected.caller === caller ||
       (selected.status === 'completed' && selected.subject === subject))
   return {
-    preference: state.preference,
+    automatic: state.preference === 'auto',
+    preference:
+      state.preference === 'auto'
+        ? ((visible ? selected?.automatic : null) ?? null)
+        : state.preference,
     revision: current,
     configuration,
     last,

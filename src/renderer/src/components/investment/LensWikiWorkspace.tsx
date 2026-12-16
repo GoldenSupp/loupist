@@ -1,21 +1,24 @@
-import { useState, useEffect, useReducer, useRef } from 'react'
-import { BookOpen, PanelRight } from 'lucide-react'
+import { knowledgeNavigation, rememberKnowledgeTab } from './knowledge-tab'
+import { useState, useEffect, useLayoutEffect, useReducer, useRef } from 'react'
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
 import { parseLoupistObjectLink } from '../../../../shared/loupist/object-link'
 import type { LensRequest } from '../../../../shared/loupist/lens-request'
 import { Button } from '../ui/button'
+import { LensNavigation } from './LensNavigation'
 import { Sheet, SheetContent, SheetTitle } from '../ui/sheet'
 import type { LensDraft } from './investment-state'
 import type { InvestmentModel } from './investment-context'
 import { openWikiObject } from './open-chat-object'
 import type { LensComparisonSeed } from './world-canvas/WorldInspectorPanel'
 import { LensLibrary, NewLensPage } from './LensLibrary'
+import { scrollToLensHeading } from './LensPageEditor'
 import { LensDocument } from './LensDocument'
-import { LensSources } from './LensSources'
-import { loadLibrary, loadPage, useLensRead, type LensCall } from './lens-api'
+import { LensSources, type LensInspectorTab } from './LensSources'
+import { loadLibrary, loadPage, useLensRead, useLensVersion, type LensCall } from './lens-api'
 
 type Props = {
+  tools?: React.ReactNode
   model: InvestmentModel
   request: LensCall
   initialPageId?: string
@@ -23,26 +26,12 @@ type Props = {
   clearSeed: () => void
 }
 export function LensWikiWorkspace(props: Props) {
-  const [version, refresh] = useReducer((n) => n + 1, 0)
-  const [epoch, reset] = useReducer((n) => n + 1, 0)
-  const workspace = props.model.scope.workspace
-  useEffect(
-    () =>
-      window.api.loupist?.subscribe((notice) => {
-        if (notice.workspace !== workspace || notice.domain !== 'knowledge') {
-          return
-        }
-        if (notice.revoked) {
-          reset()
-        }
-        refresh()
-      }),
-    [workspace]
-  )
+  const { epoch, version, refresh } = useLensVersion(props.model.scope.workspace)
   return <Wiki key={epoch} {...props} version={version} refresh={refresh} />
 }
 
 function Wiki({
+  tools,
   model,
   request,
   initialPageId,
@@ -52,10 +41,25 @@ function Wiki({
   refresh
 }: Props & { version: number; refresh: () => void }) {
   const t = useTranslate()
-  const [selection, setSelection] = useState(seed ? 'new' : initialPageId)
+  const { scope, tabId } = model
+  const [saved] = useState(() => (tabId ? knowledgeNavigation(scope, tabId)?.lens : undefined))
+  const [selection, setSelection] = useState(seed ? 'new' : (saved?.selection ?? initialPageId))
+  const [previous, setPrevious] = useState<string[]>(saved?.previous ?? [])
+  const [nextPages, setNextPages] = useState<string[]>(saved?.nextPages ?? [])
+  const [asking, setAsking] = useState(false)
+  const [inspector, setInspector] = useState<LensInspectorTab>(saved?.inspector ?? 'outline')
+  const [collapsed, setCollapsed] = useState(saved?.collapsed ?? false)
+  const documentRef = useRef<HTMLElement>(null)
   const [mode, setMode] = useState('document')
   const [panel, setPanel] = useState<'library' | 'details'>()
-  const [citation, setCitation] = useState<{ id: string }>()
+  const [citation, setCitation] = useState<{ id: string } | undefined>(saved?.citation)
+  useLayoutEffect(() => {
+    if (tabId) {
+      rememberKnowledgeTab(scope, tabId, {
+        lens: { selection, previous, nextPages, inspector, collapsed, citation }
+      })
+    }
+  }, [scope, tabId, selection, previous, nextPages, inspector, collapsed, citation])
   const [revision, setRevision] = useState<number>()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -84,16 +88,32 @@ function Wiki({
   const draft = drafts.get(key)
   const stale = !!draft && !!head && draft.revision !== head.revision
   const readOnly = !!page && (page.archived || page.id.startsWith('thesis/migrated-'))
-  function select(next: string, compare = false) {
+  function select(next: string, compare = false, direction?: 'back' | 'forward') {
     if (pending) {
       return
     }
+    if (key === 'new' && next === previous.at(-1)) {
+      setPrevious(previous.slice(0, -1))
+    } else if (next !== key && key && key !== 'new') {
+      setPrevious(direction === 'back' ? previous.slice(0, -1) : [...previous, key])
+      setNextPages(
+        direction === 'forward'
+          ? nextPages.slice(0, -1)
+          : direction === 'back'
+            ? [...nextPages, key]
+            : []
+      )
+    }
     clearSeed()
+    setAsking(false)
     setPanel(undefined)
     setCitation(undefined)
     setRevision(undefined)
     setError('')
     setMode(compare ? 'compare' : 'document')
+    if (compare) {
+      setInspector('checks')
+    }
     setSelection(next)
   }
   function follow(url: string) {
@@ -196,7 +216,7 @@ function Wiki({
     <LensLibrary
       workspace={model.scope.workspace}
       library={library.data}
-      {...{ request, refresh, select, version, drafts }}
+      {...{ request, refresh, select, drafts }}
       current={key}
     />
   )
@@ -204,9 +224,23 @@ function Wiki({
     <LensSources
       key={key}
       {...{ detail, request, refresh, readOnly, backlinks, select, citation }}
-      workspace={model.scope.workspace}
+      body={draft?.body ?? detail.page.body}
+      pages={library.data.pages}
+      tab={inspector}
+      setTab={(tab) => {
+        setInspector(tab)
+        if (tab === 'outline') {
+          setMode('document')
+        }
+      }}
+      onHeading={(index) => {
+        setPanel(undefined)
+        setMode('document')
+        scrollToLensHeading(documentRef.current, index)
+      }}
       onCompare={() => {
         setMode('compare')
+        setInspector('checks')
         setPanel(undefined)
       }}
       history={(r) => {
@@ -217,41 +251,54 @@ function Wiki({
     />
   )
   const showDetails = () => {
-    if (!right.current?.offsetWidth) {
+    setCollapsed(false)
+    if (!right.current?.getClientRects().length) {
       setPanel('details')
     }
   }
   const disabled = pending || !!draft || readOnly
   return (
-    <div className="@container" data-lens-wiki="">
-      <div className="flex h-[calc(100dvh-12rem)] min-h-96 gap-4 border-t pt-3">
-        <aside className="hidden w-52 shrink-0 border-r pr-3 @2xl:block">
-          {panel !== 'library' && rail}
-        </aside>
-        <main className="scrollbar-sleek min-w-0 flex-1 overflow-y-auto pr-1">
-          <div className="mx-auto max-w-[74ch] space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-1 empty:hidden">
-              <Button
-                variant="outline"
-                size="xs"
-                className="@2xl:hidden"
-                onClick={() => setPanel('library')}
-              >
-                <BookOpen />
-                {t('investment.wiki.pages', 'Lens pages')}
-              </Button>
-              {details && (
-                <Button
-                  variant="outline"
-                  size="xs"
-                  className="ml-auto @[1000px]:hidden"
-                  onClick={showDetails}
-                >
-                  <PanelRight />
-                  {t('investment.wiki.details', 'Checks & sources')}
-                </Button>
-              )}
-            </div>
+    <div className="@container flex h-full min-h-0 min-w-0 flex-1" data-lens-wiki="">
+      <aside className="hidden w-56 shrink-0 border-r bg-muted/20 @2xl:block @[1280px]:w-60">
+        {panel !== 'library' && rail}
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <LensNavigation
+          {...{
+            model,
+            page,
+            pending,
+            select,
+            request,
+            version,
+            previous,
+            nextPages,
+            tools,
+            asking,
+            setAsking,
+            mode,
+            readOnly
+          }}
+          setMode={(next) => {
+            setMode(next)
+            setInspector(next === 'compare' ? 'checks' : 'outline')
+          }}
+          pages={library.data.pages}
+          onLibrary={() => setPanel('library')}
+          onInspector={() => {
+            if (right.current?.getClientRects().length) {
+              setCollapsed(!collapsed)
+            } else {
+              showDetails()
+            }
+          }}
+        />
+        <main
+          ref={documentRef}
+          key={key}
+          className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto px-5 py-6 @2xl:px-8 @4xl:py-9 @[1200px]:px-12"
+        >
+          <div className="mx-auto max-w-[78ch] space-y-4">
             {error && (
               <p role="alert" className="text-xs text-destructive">
                 {error}
@@ -262,7 +309,7 @@ function Wiki({
                 seed={seed}
                 busy={pending}
                 create={(req, next, compare) => void write(req, () => select(next, compare))}
-                cancel={() => select(first ?? 'rules')}
+                cancel={() => select(previous.at(-1) ?? first ?? 'rules')}
               />
             ) : !head ? (
               current?.error ? (
@@ -275,6 +322,8 @@ function Wiki({
                 key={key}
                 {...{
                   model,
+                  asking,
+                  setAsking,
                   head,
                   page,
                   rules,
@@ -300,6 +349,7 @@ function Wiki({
                 pages={library.data.pages}
                 suggestions={current?.data?.suggestions ?? []}
                 onCitation={(ref) => {
+                  setInspector('sources')
                   setCitation({ id: ref })
                   showDetails()
                 }}
@@ -307,15 +357,14 @@ function Wiki({
             )}
           </div>
         </main>
-        {details && (
-          <aside
-            ref={right}
-            className="scrollbar-sleek hidden w-72 shrink-0 overflow-y-auto border-l pl-3 @[1000px]:block"
-          >
-            {panel !== 'details' && details}
-          </aside>
-        )}
       </div>
+      {details && (
+        <aside ref={right} className="hidden shrink-0 bg-muted/20 @[980px]:block">
+          {!collapsed && panel !== 'details' && (
+            <div className="h-full w-64 border-l @[1160px]:w-72">{details}</div>
+          )}
+        </aside>
+      )}
       <Sheet
         open={!!panel}
         onOpenChange={(open) => {
@@ -324,15 +373,17 @@ function Wiki({
           }
         }}
       >
-        <SheetContent side={panel === 'library' ? 'left' : 'right'}>
-          <div className="scrollbar-sleek flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-            <SheetTitle>
-              {panel === 'library'
-                ? t('investment.wiki.pages', 'Lens pages')
-                : t('investment.wiki.details', 'Checks & sources')}
-            </SheetTitle>
-            {panel === 'library' ? rail : details}
-          </div>
+        <SheetContent
+          side={panel === 'library' ? 'left' : 'right'}
+          className="w-80 max-w-[95vw]"
+          aria-describedby={undefined}
+        >
+          <SheetTitle className="sr-only">
+            {panel === 'library'
+              ? t('investment.wiki.pages', 'Lens pages')
+              : t('investment.wiki.inspector', 'Page details')}
+          </SheetTitle>
+          <div className="min-h-0 flex-1 pt-12">{panel === 'library' ? rail : details}</div>
         </SheetContent>
       </Sheet>
     </div>

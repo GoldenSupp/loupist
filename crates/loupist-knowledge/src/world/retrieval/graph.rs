@@ -246,13 +246,20 @@ impl WorldCsr {
     pub fn hit(&self, i: usize, score: f64) -> Value {
         let a = &self.assertions[i];
         let f = &a.fact;
-        json!({
+        let mut hit = json!({
             "revisionId":f.citation.revision_id,"citation":f.citation,"recordedAt":f.recorded_at,
             "from":f.from,"relation":f.relation,"to":f.to,"title":f.title,"excerpt":f.excerpt,
             "fromId":self.entities[a.from].id, "toId":a.to.map(|n|&self.entities[n].id),
             "observation":f.observation, "authorityRank": f.trust.rank as u8,
             "originTaintJson":f.trust.origins,"contested":a.contested,"historical":a.historical,"score":score
-        })
+        });
+        if let Some(url) = &f.url {
+            hit["url"] = json!(url);
+        }
+        if let Some(row) = &f.raw_row {
+            hit["rawRow"] = row.clone();
+        }
+        hit
     }
 
     fn resolve(&self, s: &str) -> Result<usize> {

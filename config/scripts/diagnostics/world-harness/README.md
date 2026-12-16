@@ -40,3 +40,20 @@ symbol,period,metric,unit,currency,basis,scope,lang,scale,value
 Source C (margin update):
 2024년 나래전자 영업마진 16.25 %
 ```
+
+## Direct authoring and World Auto
+
+Generate the exercise in the checkout being assessed. Give only its output to a fresh agent with no project history or grading keys. Save its JSON response as `writes.json`. Each of the three plans runs in a separate disposable workspace. Keep responses and the commit IDs with the trial so another run can replay the same writes.
+
+```sh
+harness="$PWD/config/scripts/diagnostics/world-harness"
+node "$harness/trial.mjs" > exercise.txt
+# After collecting the response
+node "$harness/run.mjs" --research writes.json --auto
+```
+
+For a baseline, set `harness` to the new scripts' absolute directory and run both commands in the older checkout with its own dependencies and add-on. Omit `--auto` on versions without automatic selection. Replay accepts only World proposals and Lens creates. The runner does not execute shell commands from the response. A missed grade returns a nonzero exit status and prints the failed identifiers.
+
+The cases cover Korean component suppliers, French and German fund distribution, and a Japanese and English issuer update. The scorer checks persisted endpoint pairs against exact passages and source URLs, entity membership, unexpected pairs, main page kinds, tagged sections with entities, exact cited excerpts and indexed backlinks. It also checks for an unsolicited method page. Three populated sections measure structure only. Read the prose for synthesis, uncertainty and predicate direction. The numeric-node and confusable-name fixtures remain separate. Keep grading keys and scenario-specific templates out of product prompts.
+
+`--auto` runs the World processor with controlled model listings and a deterministic response. It checks the initial recommendation, low effort, saved receipt, unavailability, manual pin, Off, return to Auto and stale approval. It does not contact a provider or measure model accuracy. Lens authorship uses the chat agent directly.

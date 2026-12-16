@@ -92,6 +92,8 @@ struct Fact {
     to: String,
     relation: String,
     title: String,
+    url: Option<String>,
+    raw_row: Option<Value>,
     excerpt: String,
     aliases: Vec<String>,
     observation: Option<ObservationRecord>,
@@ -215,6 +217,7 @@ impl Cut {
         let mut heads = HashMap::new();
         let mut restricted = BTreeMap::new();
         let mut count = 0;
+        let mut batch = None;
         while let Some(row) = rows.next()? {
             if !live() {
                 return Err(Error::Denied);
@@ -231,6 +234,13 @@ impl Cut {
             let change: Value = serde_json::from_str(&body).map_err(|_| Error::Storage)?;
             if change["author"] != s.ctx.viewer_id {
                 return Err(Error::Denied);
+            }
+            if self.desktop {
+                if let Some(raw) = change["importSource"].as_str() {
+                    batch = crate::ingest::SourceRows::read(raw)
+                        .filter(|_| change["figure"]["digest"] == digest(raw.as_bytes()))
+                        .map(|rows| (change["figure"]["review"].clone(), rows));
+                }
             }
             let root = match previous {
                 Some(id) => *roots.get(&id).ok_or(Error::Storage)?,
@@ -274,6 +284,7 @@ impl Cut {
             trust.include(&s.trust(&pin.object)?);
             let record = &change["figure"]["record"];
             let mut cell = None;
+            let mut raw_row = None;
             let mut aliases = Vec::new();
             let observation = if record.is_object() {
                 let obs: ObservationRecord = serde_json::from_value(record["observation"].clone())
@@ -299,6 +310,10 @@ impl Cut {
                 if let Some(category) = subject["assets"][0][1]["instrument"]["category"].as_str() {
                     source_cell["instrument"] = json!(category);
                 }
+                raw_row = batch
+                    .as_ref()
+                    .filter(|(review, _)| *review == change["figure"]["review"])
+                    .and_then(|(_, rows)| rows.witness(record));
                 cell = Some(source_cell);
                 aliases.push(field(subject, "name")?.into());
                 aliases.push(obs.measurement.asset_id.clone());
@@ -344,6 +359,8 @@ impl Cut {
                         to: field(edit, "to")?.into(),
                         relation: field(edit, "relation")?.into(),
                         title: field(edit, "title")?.into(),
+                        url: edit["url"].as_str().map(str::to_owned),
+                        raw_row,
                         excerpt,
                         aliases,
                         observation,

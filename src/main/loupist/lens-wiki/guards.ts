@@ -106,12 +106,36 @@ export function guardEvidence(
         .filter((p) => !p.restricted && (p.updatedBy === 'agent' || p.kind === 'method'))
         .map((page) => key(omitUserSections(page.body)))
     : []
+  // An original excerpt can recur in a synthesis after a subject page quoted it verbatim.
+  const alreadySourced = (item: CitationSnapshot) =>
+    !automaticMethod &&
+    item.url &&
+    item.origin === 'external_source' &&
+    library.citations.some(
+      (previous) =>
+        previous.origin === 'external_source' &&
+        previous.url === item.url &&
+        previous.sourceType === item.sourceType &&
+        previous.publisher === item.publisher &&
+        previous.quote.includes(item.quote) &&
+        library.pages.some(
+          (page) =>
+            previous.pageIds.includes(page.id) &&
+            !page.archived &&
+            !page.restricted &&
+            page.kind !== 'method' &&
+            citationRefs(omitUserSections(page.body)).includes(previous.id)
+        )
+    )
   for (const item of evidence) {
     const quote = key(item.quote)
     if (
       item.sourceType === 'wiki' ||
       item.sourceType === 'method' ||
-      (incoming.includes(item) && quote && generated.some((body) => body.includes(quote)))
+      (incoming.includes(item) &&
+        quote &&
+        generated.some((body) => body.includes(quote)) &&
+        !alreadySourced(item))
     ) {
       throw new Error('wiki_is_not_primary_evidence')
     }

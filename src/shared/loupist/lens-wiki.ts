@@ -182,6 +182,7 @@ export type BoundObservation = {
   dimension: PortableDimension
   contested: boolean
   sourceTitle: string
+  url?: string
   excerpt: string
   restricted: boolean
   imported?: boolean

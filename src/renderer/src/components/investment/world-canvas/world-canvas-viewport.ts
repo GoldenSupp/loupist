@@ -5,9 +5,7 @@ export type WorldCamera = { x: number; y: number; zoom: number }
 export type WorldCardSize = { width: number; height: number; radius?: number }
 export type WorldLod = {
   showCardMeta: boolean
-  showSubLabels: boolean
   showAllEdgeLabels: boolean
-  showGrid: boolean
 }
 
 export const MIN_WORLD_ZOOM = 0.25
@@ -33,8 +31,9 @@ export function measureWorldCard(
     )
     return { width: radius * 2, height: radius * 2, radius }
   }
-  const score = Math.max(1, degree, node.evidenceCount + 1)
-  const radius = Math.round(Math.min(26, Math.max(14, 13 + Math.sqrt(score) * 3)))
+  const radius = Math.round(
+    Math.min(32, 8 + Math.sqrt(degree) * 5 + Math.log2(node.evidenceCount + 1) * 2)
+  )
   return { width: radius * 2, height: radius * 2, radius }
 }
 
@@ -71,7 +70,7 @@ export function fitCameraToNodes(
   sizes: ReadonlyMap<string, WorldCardSize>,
   width: number,
   height: number,
-  padding = 48
+  padding = 56
 ): WorldCamera {
   if (nodes.length === 0 || width <= 0 || height <= 0) {
     return { x: 0, y: 0, zoom: 1 }
@@ -99,7 +98,7 @@ export function fitCameraToNodes(
   const spanY = Math.max(1, maxY - minY)
   const availW = Math.max(80, width - padding * 2)
   const availH = Math.max(80, height - padding * 2)
-  const zoom = clampZoom(Math.min(availW / spanX, availH / spanY, 1.25))
+  const zoom = clampZoom(Math.min(availW / spanX, availH / spanY, 1.45))
   return {
     x: (minX + maxX) / 2,
     y: (minY + maxY) / 2,
@@ -128,12 +127,10 @@ export function zoomAtPoint(
   }
 }
 
-export function computeWorldLod(zoom: number, _edgeCount = 0): WorldLod {
+export function computeWorldLod(zoom: number, edgeCount = 0): WorldLod {
   return {
     showCardMeta: zoom >= 0.5,
-    showSubLabels: zoom >= 0.6,
-    showAllEdgeLabels: false,
-    showGrid: zoom >= 0.45
+    showAllEdgeLabels: zoom >= 0.6 && (edgeCount <= 35 || zoom >= 0.9)
   }
 }
 
@@ -152,12 +149,12 @@ export function computeEdgeCurveOffsets(edges: readonly WorldEdge[]): Map<string
       offsets.set(bucket[0].id, 14)
       continue
     }
-    const step = 30
+    const step = 52
     for (let i = 0; i < bucket.length; i += 1) {
       const edge = bucket[i]
       const raw = (i - (bucket.length - 1) / 2) * step
       const direction = edge.from <= edge.to ? 1 : -1
-      offsets.set(edge.id, raw === 0 ? 14 * direction : raw * direction)
+      offsets.set(edge.id, raw * direction)
     }
   }
   return offsets
@@ -227,10 +224,6 @@ export function hitTestWorldNode(
     if (Math.hypot(wx - pos.x, wy - pos.y) <= r + 7) {
       return node
     }
-    const labelHalfW = Math.max(r + 28, 62)
-    if (Math.abs(wx - pos.x) <= labelHalfW && wy >= pos.y + r && wy <= pos.y + r + 28) {
-      return node
-    }
   }
   return null
 }
@@ -279,7 +272,7 @@ export function hitTestWorldEdge(
   return best
 }
 
-function quadPoint(
+export function quadPoint(
   p0: { x: number; y: number },
   p1: { x: number; y: number },
   p2: { x: number; y: number },

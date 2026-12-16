@@ -5544,7 +5544,7 @@
     "ko": "워크스페이스 목록 높이 조절"
   },
   "investment.worldCanvas.emptySummary": {
-    "ko": "채팅에서 에이전트와 리서치하거나 파일·노트를 건네면 기업·공급망·수치가 World 그래프에 자동 축적되고 Lens에서 비교됩니다."
+    "ko": "에이전트와 함께 조사해 World에서 대상과 출처, 수치를 연결하세요."
   },
   "investment.worldCanvas.starterAgentTitle": {
     "ko": "에이전트와 리서치 시작"
@@ -7777,5 +7777,104 @@
   },
   "investment.wiki.you": {
     "ko": "나"
+  },
+  "investment.wiki.properties": {
+    "ko": "속성"
+  },
+  "investment.wiki.entities": {
+    "ko": "관련 대상"
+  },
+  "investment.wiki.tags": {
+    "ko": "태그"
+  },
+  "investment.wiki.updated": {
+    "ko": "수정 일시"
+  },
+  "investment.wiki.noLinks": {
+    "ko": "[[ ]] 안에 다른 페이지 이름을 입력하면 연결 그래프가 표시됩니다."
+  },
+  "investment.wiki.backlinks": {
+    "ko": "백링크"
+  },
+  "investment.wiki.outgoing": {
+    "ko": "이 페이지의 링크"
+  },
+  "investment.wiki.back": {
+    "ko": "뒤로"
+  },
+  "investment.wiki.forward": {
+    "ko": "앞으로"
+  },
+  "investment.wiki.inspector": {
+    "ko": "페이지 정보"
+  },
+  "investment.wiki.outline": {
+    "ko": "개요"
+  },
+  "investment.wiki.citations": {
+    "ko": "출처"
+  },
+  "investment.wiki.connections": {
+    "ko": "백링크 및 연결 그래프"
+  },
+  "investment.wiki.timeline": {
+    "ko": "관점의 변화와 기록"
+  },
+  "investment.wiki.noHeadings": {
+    "ko": "본문에 제목을 추가하면 여기에서 해당 위치로 이동할 수 있습니다."
+  },
+  "investment.wiki.noCitations": {
+    "ko": "이 페이지에 인용한 출처가 없습니다."
+  },
+  "investment.knowledgeHub.external": {
+    "ko": "외부 브라우저에서 열기"
+  },
+  "investment.worldCanvas.figures": {
+    "ko": "수치"
+  },
+  "investment.worldCanvas.period": {
+    "ko": "기간"
+  },
+  "investment.worldCanvas.value": {
+    "ko": "값"
+  },
+  "investment.worldCanvas.focus": {
+    "ko": "집중 보기"
+  },
+  "investment.worldCanvas.sources": {
+    "ko": "출처"
+  },
+  "investment.worldCanvas.sourceRow": {
+    "ko": "원본 {{row}}행"
+  },
+  "investment.worldCanvas.fileUnavailable": {
+    "ko": "이 워크스페이스의 파일을 열 수 없습니다."
+  },
+  "investment.worldCanvas.hasFigures": {
+    "ko": "수치 있음"
+  },
+  "investment.worldCanvas.subject": {
+    "ko": "주체"
+  },
+  "investment.worldCanvas.connector": {
+    "ko": "매개체"
+  },
+  "investment.worldCanvas.counterpart": {
+    "ko": "연결 대상"
+  },
+  "investment.worldCanvas.askPromptFooter": {
+    "ko": "인용된 출처를 검토하고 아직 해소되지 않은 불일치를 짚어 주세요."
+  },
+  "investment.processor.auto": {
+    "ko": "자동"
+  },
+  "investment.processor.automaticHint": {
+    "ko": "연결된 계정의 경량 모델을 사용합니다. 발췌문은 매번 승인을 받은 뒤 전송합니다."
+  },
+  "investment.processor.noLightweight": {
+    "ko": "연결된 계정에 사용할 수 있는 경량 모델이 없습니다. 직접 기록은 계속할 수 있습니다."
+  },
+  "investment.worldCanvas.matchFile": {
+    "ko": "워크스페이스에서 파일 찾기"
   }
 }

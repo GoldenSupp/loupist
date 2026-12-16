@@ -1,31 +1,4 @@
-export type WorldCanvasContext = Pick<
-  CanvasRenderingContext2D,
-  | 'save'
-  | 'restore'
-  | 'fillRect'
-  | 'translate'
-  | 'scale'
-  | 'beginPath'
-  | 'moveTo'
-  | 'lineTo'
-  | 'arc'
-  | 'quadraticCurveTo'
-  | 'closePath'
-  | 'stroke'
-  | 'fill'
-  | 'setLineDash'
-  | 'fillText'
-  | 'fillStyle'
-  | 'strokeStyle'
-  | 'lineWidth'
-  | 'globalAlpha'
-  | 'font'
-  | 'textAlign'
-  | 'textBaseline'
-> & {
-  setTransform: (a: number, b: number, c: number, d: number, e: number, f: number) => void
-  measureText: (text: string) => { readonly width: number }
-}
+export type WorldCanvasContext = CanvasRenderingContext2D
 
 export function roundedRectPath(
   ctx: WorldCanvasContext,
@@ -95,38 +68,4 @@ export function truncateCanvasText(
     }
   }
   return `${chars.slice(0, Math.max(1, low)).join('')}…`
-}
-
-export function wrapCanvasText(
-  ctx: WorldCanvasContext,
-  text: string,
-  maxWidth: number,
-  maxLines: number
-): string[] {
-  const lines: string[] = []
-  let current = ''
-  const chars = Array.from(text)
-  for (let i = 0; i < chars.length; i += 1) {
-    const candidate = current + chars[i]
-    if (ctx.measureText(candidate).width <= maxWidth || current.length === 0) {
-      current = candidate
-      continue
-    }
-    const lastSpace = current.lastIndexOf(' ')
-    if (lastSpace > 2 && chars[i] !== ' ') {
-      lines.push(current.slice(0, lastSpace))
-      current = current.slice(lastSpace + 1) + chars[i]
-    } else {
-      lines.push(current)
-      current = chars[i] === ' ' ? '' : chars[i]
-    }
-    if (lines.length === maxLines - 1) {
-      lines.push(truncateCanvasText(ctx, current + chars.slice(i + 1).join(''), maxWidth))
-      return lines
-    }
-  }
-  if (current) {
-    lines.push(current)
-  }
-  return lines.slice(0, maxLines)
 }

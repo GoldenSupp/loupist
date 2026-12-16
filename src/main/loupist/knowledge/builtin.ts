@@ -109,6 +109,14 @@ export function builtin(
         ? state
         : {
             world: state.world,
+            processing: !state.revision
+              ? 'unknown'
+              : state.automatic
+                ? 'auto'
+                : state.preference
+                  ? 'manual'
+                  : 'off',
+            status: state.status,
             revision: state.revision,
             ...(operation === 'models' ? { choices: state.choices } : {})
           }
@@ -173,7 +181,10 @@ export function builtin(
         }
         const state = await worldProcessor.state(context)
         if (verb === 'configure') {
-          const choice = resolveProcessingChoice(state.choices, req.agent, req.model, req.effort)
+          const choice =
+            req.agent === 'auto' && req.model === 'auto' && req.effort === undefined
+              ? 'auto'
+              : resolveProcessingChoice(state.choices, req.agent, req.model, req.effort)
           if (!approve && !desktop) {
             return stage(item)
           }
@@ -185,7 +196,10 @@ export function builtin(
         }
         const text = source.parse(req.input)
         const route = state.preference
-        requireThat(route, 'choose_model')
+        requireThat(
+          route && state.status !== 'unavailable',
+          state.automatic ? 'unavailable' : 'choose_model'
+        )
         if (!approve || !window) {
           return stage(item)
         }

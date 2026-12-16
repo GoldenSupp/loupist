@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import type { WorldPage } from '../../../../../shared/loupist/world-query'
@@ -40,6 +40,7 @@ const EMPTY_WORLD_PAGE: WorldPage = {
 
 export function WorldExplorer({
   model,
+  actions,
   viewMode,
   onChangeViewMode,
   showDates,
@@ -49,6 +50,7 @@ export function WorldExplorer({
   onCompareInLens
 }: {
   model: InvestmentModel
+  actions?: React.ReactNode
   viewMode: 'graph' | 'list'
   onChangeViewMode: (next: 'graph' | 'list') => void
   showDates: boolean
@@ -128,6 +130,41 @@ export function WorldExplorer({
     return () => publishWorldInspectorSnapshot(scopeKey, null)
   }, [inspectorModel, scopeKey])
 
+  const surfaceRef = useRef<HTMLDivElement>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
+  const inspectorId = inspectorModel?.id
+  useLayoutEffect(() => {
+    const surface = surfaceRef.current
+    const container = surface?.parentElement
+    const close = closeRef.current
+    const panel = close?.closest('[data-world-inspector]')
+    if (!surface || !container || !close || !panel || !inspectorId) {
+      return
+    }
+    const doc = surface.ownerDocument
+    let opener: HTMLElement | undefined
+    const syncOverlay = () => {
+      // Follow the panel's container query, including resizes of a split workspace.
+      const overlay = getComputedStyle(panel).position === 'absolute'
+      const active = doc.activeElement
+      if (overlay && !surface.inert && active instanceof HTMLElement && surface.contains(active)) {
+        opener = active
+        close.focus({ preventScroll: true })
+      }
+      surface.inert = overlay
+    }
+    syncOverlay()
+    const observer = new ResizeObserver(syncOverlay)
+    observer.observe(container)
+    return () => {
+      observer.disconnect()
+      surface.inert = false
+      if (panel.contains(doc.activeElement) || doc.activeElement === doc.body) {
+        opener?.focus({ preventScroll: true })
+      }
+    }
+  }, [inspectorId, scopeKey])
+
   const entityOptions = useMemo(() => {
     if (!queries.displayPage) {
       return []
@@ -143,27 +180,27 @@ export function WorldExplorer({
         data-world-skeleton="true"
         aria-busy="true"
         aria-label={t('investment.worldCanvas.loadingWorld', 'Loading World graph…')}
-        className="space-y-3"
-      >
-        <div className="h-9 animate-pulse rounded-md border border-border bg-muted/50 motion-reduce:animate-none" />
-        <div className="grid gap-3 @[54rem]:grid-cols-[minmax(0,1fr)_330px]">
-          <div className="h-[440px] animate-pulse rounded-lg border border-border bg-muted/40 motion-reduce:animate-none" />
-          <div className="h-[440px] animate-pulse rounded-lg border border-border bg-muted/40 motion-reduce:animate-none" />
-        </div>
-      </div>
+        className="flex-1 animate-pulse bg-muted/40 motion-reduce:animate-none"
+      />
     )
   }
 
+  const utilities = actions && (
+    <div className="flex flex-wrap items-center justify-end gap-1 p-3">{actions}</div>
+  )
   if (!queries.apiAvailable || queries.failure) {
     return (
-      <section className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-lg border border-border bg-card p-6 text-center">
-        <WorldSetup
-          key={scopeKey}
-          workspace={model.scope.workspace}
-          state={model.scope.host !== 'local' ? 'remote' : (queries.failure ?? 'unavailable')}
-          retry={queries.refresh}
-        />
-      </section>
+      <>
+        {utilities}
+        <section className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+          <WorldSetup
+            key={scopeKey}
+            workspace={model.scope.workspace}
+            state={model.scope.host !== 'local' ? 'remote' : (queries.failure ?? 'unavailable')}
+            retry={queries.refresh}
+          />
+        </section>
+      </>
     )
   }
   const isTrulyEmpty =
@@ -173,7 +210,12 @@ export function WorldExplorer({
     !hasActiveWorldFilters(queries.effectiveState)
 
   if (isTrulyEmpty) {
-    return <WorldEmptyState model={model} />
+    return (
+      <>
+        {utilities}
+        <WorldEmptyState model={model} />
+      </>
+    )
   }
 
   const resolvedPage = queries.displayPage ?? EMPTY_WORLD_PAGE
@@ -206,42 +248,57 @@ export function WorldExplorer({
   return (
     <section
       data-world-explorer="true"
-      className="space-y-3"
+      className="@container/world relative isolate flex min-h-0 min-w-0 flex-1 overflow-hidden"
       onKeyDown={(event) => {
         if (event.defaultPrevented || isImeOwnedKeyboardEvent(event)) {
           return
         }
-        if (event.key === 'Escape' && (state.community || state.focusEntity)) {
+        if (event.key === 'Escape' && state.selection) {
+          event.preventDefault()
+          dispatch({ type: 'selectItem', selection: null })
+        } else if (event.key === 'Escape' && (state.community || state.focusEntity)) {
           event.preventDefault()
           dispatch(state.community ? { type: 'exitCommunity' } : { type: 'clearFocusEntity' })
         }
       }}
     >
-      <WorldToolbar
-        state={state}
-        entityOptions={entityOptions}
-        viewMode={viewMode}
-        onChangeViewMode={onChangeViewMode}
-        dispatch={dispatch}
-        totalEntities={resolvedPage.entityCount}
-        collapsed={resolvedPage.collapsed}
-        showPendingIndicator={queries.showPendingIndicator}
-        errorMessage={queries.errorMessage}
-        onRetry={queries.refresh}
-      />
-      {noPath && resolvedPage.nodes.length > 0 && (
-        <p
-          role="status"
-          className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-foreground break-words"
-        >
-          {noPath}
-        </p>
-      )}
+      <div
+        ref={surfaceRef}
+        className="@container flex min-h-0 min-w-0 flex-1 flex-col bg-background"
+        style={
+          viewMode === 'graph'
+            ? {
+                backgroundImage: 'radial-gradient(circle, var(--border) 0.8px, transparent 1px)',
+                backgroundSize: '24px 24px'
+              }
+            : undefined
+        }
+      >
+        <WorldToolbar
+          actions={actions}
+          state={state}
+          entityOptions={entityOptions}
+          viewMode={viewMode}
+          onChangeViewMode={onChangeViewMode}
+          dispatch={dispatch}
+          totalEntities={resolvedPage.entityCount}
+          collapsed={resolvedPage.collapsed}
+          showPendingIndicator={queries.showPendingIndicator}
+          errorMessage={queries.errorMessage}
+          onRetry={queries.refresh}
+        />
+        {noPath && resolvedPage.nodes.length > 0 && (
+          <p
+            role="status"
+            className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-foreground break-words"
+          >
+            {noPath}
+          </p>
+        )}
 
-      <div className="grid min-w-0 gap-3 @[54rem]:grid-cols-[minmax(0,1fr)_330px]">
-        <div className="min-w-0">
+        <div className="min-h-0 min-w-0 flex-1">
           {resolvedPage.nodes.length === 0 && !pending ? (
-            <div className="flex min-h-[320px] flex-col items-center justify-center gap-2 rounded-lg border border-border bg-card p-4 text-center text-xs">
+            <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center text-xs">
               <p role="status" className="max-w-full font-medium text-foreground break-words">
                 {noPath ??
                   t(
@@ -302,29 +359,36 @@ export function WorldExplorer({
             />
           )}
         </div>
-
-        <WorldInspectorPanel
-          key={scopeKey}
-          model={model}
-          page={resolvedPage}
-          viewModel={inspectorModel}
-          display={{ showDates, showRevisions }}
-          detailLoading={queries.detailLoading}
-          loadMoreDetails={queries.loadMoreDetails}
-          onClearSelection={() => dispatch({ type: 'selectItem', selection: null })}
-          onDrillDownCommunity={(communityId, label) =>
-            dispatch({ type: 'drillDownCommunity', communityId, label })
-          }
-          onSelectContested={() => {
-            const target = resolvedPage.nodes.find((node) => node.contestedCount > 0)
-            if (target) {
-              dispatch({ type: 'selectItem', selection: { kind: 'node', id: target.id } })
-            }
-          }}
-          onCompareInLens={onCompareInLens}
-          onRefresh={queries.refresh}
-        />
       </div>
+      {inspectorModel && (
+        <button
+          tabIndex={-1}
+          type="button"
+          aria-label={t('investment.close', 'Close')}
+          className="absolute inset-0 bg-background/50 @min-[50rem]/world:hidden"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => dispatch({ type: 'selectItem', selection: null })}
+        />
+      )}
+      <WorldInspectorPanel
+        key={scopeKey}
+        closeRef={closeRef}
+        model={model}
+        page={resolvedPage}
+        labels={displayLabels}
+        viewModel={inspectorModel}
+        onSelect={(selection) => dispatch({ type: 'selectItem', selection })}
+        onFocusEntity={(id, label) => dispatch({ type: 'focusEntity', id, label })}
+        display={{ showDates, showRevisions }}
+        detailLoading={queries.detailLoading}
+        loadMoreDetails={queries.loadMoreDetails}
+        onClearSelection={() => dispatch({ type: 'selectItem', selection: null })}
+        onDrillDownCommunity={(communityId, label) =>
+          dispatch({ type: 'drillDownCommunity', communityId, label })
+        }
+        onCompareInLens={onCompareInLens}
+        onRefresh={queries.refresh}
+      />
     </section>
   )
 }

@@ -37,6 +37,7 @@ export type WorldStorageState =
   | 'ready'
 export type WorldProcessingState = {
   world?: WorldStorageState
+  automatic?: boolean
   preference: WorldProcessingPreference
   choices: WorldProcessingRoute[]
   revision: string

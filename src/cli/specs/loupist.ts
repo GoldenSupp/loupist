@@ -28,13 +28,13 @@ function summary(path: string, verb: string) {
     return 'Save eligible CSV or JSON findings to World. Price series create a separate chart.'
   }
   if (verb === 'propose') {
-    return 'Save a sourced relationship between two named entities. Use knowledge ingest for structured figures.'
+    return 'Save a sourced relationship between two named entities. Include an optional public http(s) url in the JSON. Use knowledge ingest for structured figures.'
   }
   if (verb === 'models') {
     return 'List available extraction agents, model options and supported reasoning efforts.'
   }
   if (verb === 'configure') {
-    return 'Request a processing model from world models without changing the chat model.'
+    return 'Choose a World extraction model, --agent auto --model auto (default), or --agent off --model off. The chat model stays unchanged.'
   }
   if (verb === 'graph') {
     return 'Read the World graph. Use --from with a visible entity ID to inspect its neighborhood.'

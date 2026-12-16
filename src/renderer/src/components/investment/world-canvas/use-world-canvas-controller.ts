@@ -8,7 +8,8 @@ import {
   layoutTopologySignature,
   type WorldLayoutPositions
 } from './world-canvas-layout-protocol'
-import { drawWorldCanvas } from './world-canvas-renderer'
+import { worldNodeRoles } from './world-canvas-roles'
+import { drawWorldCanvas, type WorldLabelHit } from './world-canvas-renderer'
 import { readWorldCanvasTheme, type WorldCanvasTheme } from './world-canvas-theme'
 import {
   computeEdgeCurveOffsets,
@@ -30,6 +31,8 @@ export function useWorldCanvasController(args: {
 }) {
   const { containerRef, canvasRef, page, mode, displayLabels, selection, hovered, t } = args
   const layoutClientRef = useRef<WorldCanvasLayoutClient | null>(null)
+  const labelHits = useRef<WorldLabelHit[]>([])
+  const roles = useMemo(() => worldNodeRoles(page), [page])
   const rafRef = useRef<number | null>(null)
 
   const [viewport, setViewport] = useState({ width: 760, height: 480, dpr: 1 })
@@ -52,13 +55,10 @@ export function useWorldCanvasController(args: {
   const cardSizes = useMemo(() => {
     const map = new Map<string, ReturnType<typeof measureWorldCard>>()
     for (const node of page.nodes) {
-      map.set(
-        node.id,
-        measureWorldCard(node, displayLabels.get(node.id), nodeDegrees.get(node.id) ?? 0)
-      )
+      map.set(node.id, measureWorldCard(node, undefined, nodeDegrees.get(node.id) ?? 0))
     }
     return map
-  }, [displayLabels, nodeDegrees, page.nodes])
+  }, [nodeDegrees, page.nodes])
 
   const layoutInputs = useMemo(() => {
     const nodes = page.nodes.map((node) => {
@@ -187,7 +187,8 @@ export function useWorldCanvasController(args: {
     }
     rafRef.current = requestAnimationFrame(() => {
       rafRef.current = null
-      drawWorldCanvas(ctx, {
+      labelHits.current = drawWorldCanvas(ctx, {
+        roles,
         width: viewport.width,
         height: viewport.height,
         dpr: viewport.dpr,
@@ -220,6 +221,7 @@ export function useWorldCanvasController(args: {
     page.edges,
     page.nodes,
     positions,
+    roles,
     selection,
     t,
     theme,
@@ -250,6 +252,8 @@ export function useWorldCanvasController(args: {
 
   return {
     viewport,
+    labelHits,
+    roles,
     cardSizes,
     positions,
     curveOffsets,

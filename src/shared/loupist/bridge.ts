@@ -50,6 +50,7 @@ export type ResearchDraft = {
     relation: string
     to: string
     title: string
+    url?: string
     excerpt: string
     revision: string
     raw: string
