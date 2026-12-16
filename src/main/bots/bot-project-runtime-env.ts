@@ -1,11 +1,10 @@
 import type { Bot } from '../../shared/bot-types'
+import { findBoundBotProject, type BotProjectStore } from './bot-bound-project'
 import {
   resolveProjectRuntimeContext,
   type ProjectRuntimeContextStore,
   type ResolveProjectRuntimeContextArgs
 } from '../runtime/project-context/project-runtime-context-resolver'
-
-export type BotProjectRuntimeEnvStore = Partial<ProjectRuntimeContextStore>
 
 export type ResolvedBotProjectRuntimeEnv = {
   env: Record<string, string>
@@ -13,20 +12,20 @@ export type ResolvedBotProjectRuntimeEnv = {
 }
 
 function hasProjectStoreMethods(
-  store: BotProjectRuntimeEnvStore | undefined
+  store: BotProjectStore | undefined
 ): store is ProjectRuntimeContextStore {
   return Boolean(store?.getRepo && store?.getProjects && store?.getProjectHostSetups)
 }
 
 export function mergeBotEffectiveSkillRepoIds(
   bot: Pick<Bot, 'projectId' | 'skillProjects'>,
-  store: BotProjectRuntimeEnvStore | undefined
+  store: BotProjectStore | undefined
 ): string[] {
   const base = [...(bot.skillProjects ?? [])]
   if (!bot.projectId || !hasProjectStoreMethods(store)) {
     return base
   }
-  const project = store.getProjects().find((entry) => entry.id === bot.projectId)
+  const project = findBoundBotProject(bot.projectId, store)
   if (!project) {
     return base
   }
@@ -56,12 +55,9 @@ export function mergeBotEffectiveSkillRepoIds(
 /** Returns the set of skill names explicitly disabled by the bot's bound Project config. */
 export function getBotProjectDisabledSkills(
   bot: Pick<Bot, 'projectId'>,
-  store: BotProjectRuntimeEnvStore | undefined
+  store: BotProjectStore | undefined
 ): ReadonlySet<string> {
-  if (!bot.projectId || !store?.getProjects) {
-    return new Set()
-  }
-  const project = store.getProjects().find((entry) => entry.id === bot.projectId)
+  const project = findBoundBotProject(bot.projectId, store)
   const disabled = project?.config?.disabledSkills
   if (!disabled) {
     return new Set()
@@ -76,7 +72,7 @@ export function getBotProjectDisabledSkills(
 /** Resolves a bot session's project envVars. Never seals owner secrets into long-lived bot processes. */
 export async function resolveBotSessionEnv(
   bot: Pick<Bot, 'id' | 'projectId' | 'projectSecretGrants' | 'skillProjects'> | null,
-  store: BotProjectRuntimeEnvStore | undefined
+  store: BotProjectStore | undefined
 ): Promise<Record<string, string>> {
   if (!bot?.projectId) {
     return {}
@@ -92,12 +88,12 @@ export async function resolveBotSessionEnv(
 /** Resolves a Bot's Project envVars and granted secrets. Fails closed if an owner-turn granted secret is unbound or fails resolution. */
 export async function resolveBotProjectRuntimeEnv(args: {
   bot: Pick<Bot, 'id' | 'projectId' | 'projectSecretGrants' | 'skillProjects'>
-  store: BotProjectRuntimeEnvStore | undefined
+  store: BotProjectStore | undefined
   isOwnerTurn: boolean
   resolveSecrets?: ResolveProjectRuntimeContextArgs['resolveSecrets']
 }): Promise<ResolvedBotProjectRuntimeEnv> {
   const { bot, store, isOwnerTurn } = args
-  if (!bot.projectId || !hasProjectStoreMethods(store)) {
+  if (!hasProjectStoreMethods(store) || !findBoundBotProject(bot.projectId, store)) {
     return {
       env: {},
       effectiveSkillRepoIds: [...(bot.skillProjects ?? [])]

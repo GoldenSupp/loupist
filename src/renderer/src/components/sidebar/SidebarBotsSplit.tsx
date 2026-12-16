@@ -176,6 +176,9 @@ export function SidebarBotsSplit({
         'relative flex min-h-12 flex-col border-worktree-sidebar-section-divider pb-2',
         projectsFirst ? 'scroll-mt-1 border-t' : 'scroll-mb-1 border-b',
         'has-[[data-bot-sidebar-search=single-row]]:min-h-34 has-[[data-bot-sidebar-search=multiple-rows]]:min-h-47',
+        // The bot's workspace tree shares this cap. Keep room for Home Chat and let both lists scroll.
+        'has-[[data-workspace-object-tree]]:min-h-48 [&>div:has(+[data-workspace-object-tree])]:min-h-32',
+        'has-[[data-workspace-object-tree]_[role=tree]]:min-h-60 [&>[data-workspace-object-tree]:has([role=tree])]:min-h-24 [&>[data-workspace-object-tree]]:shrink',
         fillsSidebar ? 'flex-1' : 'max-h-[40%]'
       )}
     >

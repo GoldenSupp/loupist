@@ -111,8 +111,9 @@ export function BotRunsOnPicker({
   }, [addedHostReady, finish])
   // A sleeping, waking or unreachable host's agents are unknown, not missing.
   const hostWaking = Boolean(host.sleeping || host.waking)
-  const wslNoAgent = noAgents && !settingUp && !hostWaking && !host.blocked && wslDistro !== null
-  const agentInvalid = showSubmitFeedback && !host.blocked && noAgents && !settingUp
+  const needsAgent = noAgents && !settingUp && !hostWaking && !host.blocked
+  const showAgentSetup = needsAgent && !(wslDistro && host.environmentId)
+  const agentInvalid = showSubmitFeedback && needsAgent
   const findingAgents = showSubmitFeedback && !host.blocked && model.state === 'loading'
   const agentLabel = t('bots.new.agent', 'Agent')
   const controls = (
@@ -145,7 +146,7 @@ export function BotRunsOnPicker({
           tabIndex={-1}
           aria-label={agentLabel}
           aria-invalid={agentInvalid || undefined}
-          aria-describedby={agentInvalid ? agentErrorId : undefined}
+          aria-describedby={showAgentSetup ? agentErrorId : undefined}
           className="group/agent rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:aria-invalid:ring-destructive/20 dark:focus-visible:aria-invalid:ring-destructive/40"
         >
           {settingUp || noAgents || (hostWaking && wslDistro) ? (
@@ -166,7 +167,7 @@ export function BotRunsOnPicker({
                       ? t('bots.new.wslNoAgent.field', 'No agent in {{distro}}', {
                           distro: wslDistro
                         })
-                      : t('bots.new.validation.noAgents', 'No agents')}
+                      : t('bots.new.validation.noAgents', 'No chat agents ready')}
               </span>
             </div>
           ) : (
@@ -183,11 +184,6 @@ export function BotRunsOnPicker({
             />
           )}
         </div>
-        {agentInvalid ? (
-          <p id={agentErrorId} role="alert" className="text-2xs text-destructive">
-            {t('bots.new.validation.noAgentsAvailable', 'No agents available')}
-          </p>
-        ) : null}
         {findingAgents ? (
           <p role="status" className="text-2xs text-muted-foreground">
             {t('bots.new.validation.findingAgents', 'Finding agents…')}
@@ -218,6 +214,18 @@ export function BotRunsOnPicker({
   return (
     <div className="space-y-2">
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">{controls}</div>
+      {showAgentSetup ? (
+        <p
+          id={agentErrorId}
+          role={agentInvalid ? 'alert' : undefined}
+          className={cn('text-xs', agentInvalid ? 'text-destructive' : 'text-muted-foreground')}
+        >
+          {t(
+            'bots.new.validation.noAgentsAvailable',
+            'Set up a chat agent in Settings → Agents, or sign in under Settings → Accounts.'
+          )}
+        </p>
+      ) : null}
       <BotWslSetupCard
         state={setupState}
         onCancel={wslSetup.cancel}
@@ -228,7 +236,7 @@ export function BotRunsOnPicker({
           computerRef.current?.querySelector<HTMLElement>('[role="combobox"]')?.click()
         }}
       />
-      {wslNoAgent && wslDistro && host.environmentId ? (
+      {needsAgent && wslDistro && host.environmentId ? (
         <BotWslNoAgentHint distro={wslDistro} environmentId={host.environmentId} />
       ) : null}
     </div>

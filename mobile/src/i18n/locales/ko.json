@@ -483,6 +483,7 @@
         "copyFailed": "복사 다시 시도"
       },
       "memory": {
+        "title": "메모리 업데이트됨",
         "added": "추가됨",
         "removed": "제거됨",
         "noteChanged": "메모 변경됨",
@@ -7552,12 +7553,12 @@
       "title": "봇 템플릿",
       "blank": "빈 봇",
       "blankLine": "첫 채팅에서 봇의 용도를 알려 주세요.",
-      "byOrca": "{{category}} · Orca 제작",
+      "byOrca": "{{category}} · Loupist 제작",
       "useTemplate": "템플릿 사용…",
       "firstChat": "처음 하는 일",
       "needsSetup": "설정 필요",
       "comesWith": "포함 항목",
-      "comesWithNote": "일정은 꺼진 상태로 시작합니다. 자동화와 커넥터는 저장소나 채널을 고른 뒤 첫 채팅에서 설정합니다.",
+      "comesWithNote": "일정은 기본적으로 꺼져 있습니다. 자동화에서 시간과 요청 내용을 확인한 뒤 켜세요.",
       "stateOff": "꺼짐",
       "stateFirstChat": "첫 채팅",
       "stateNotConnected": "연결되지 않음",
@@ -7572,7 +7573,9 @@
         "support": "지원 및 분류",
         "planning": "계획 및 문서",
         "ops": "운영",
-        "personal": "개인 비서"
+        "personal": "개인 비서",
+        "markets": "시장",
+        "research": "리서치 및 후속 작업"
       },
       "pr-review": {
         "name": "PR 리뷰",
@@ -7962,6 +7965,70 @@
           "meeting-soon": {
             "trigger": "미팅 15분 전",
             "action": "준비 노트"
+          }
+        }
+      },
+      "watchlist-brief": {
+        "name": "관심 자산 브리핑",
+        "line": "저장된 시세를 요약하고 해당 차트로 연결합니다.",
+        "firstChat": "이 워크스페이스에서 어떤 종목을 살펴볼지 묻습니다.",
+        "watches": "Loupist에 등록한 관심 자산",
+        "does": "최근 시세와 기준 시각을 정리하고 각 종목의 차트 링크를 제공합니다.",
+        "reports": "요청할 때나 평일 브리핑을 켜 두면 이 채팅에서",
+        "example1": "관심 종목 세 개 중 두 개는 오늘 오전 시세가 있습니다.",
+        "example2": "나머지 한 종목은 최근 시세가 없고 차트도 금요일까지만 나옵니다.",
+        "schedules": {
+          "weekday-brief": {
+            "when": "평일 오전 9시",
+            "what": "관심 자산 시세 요약"
+          }
+        }
+      },
+      "portfolio-snapshot": {
+        "name": "포트폴리오 요약",
+        "line": "저장된 포트폴리오를 요약하고 평가액이 빠진 자산을 표시합니다.",
+        "firstChat": "어떤 포트폴리오를 확인할지 묻습니다.",
+        "watches": "직접 선택한 Loupist 포트폴리오",
+        "does": "보유 내역을 통화별로 정리하고 평가액이 없는 자산을 표시합니다.",
+        "reports": "요청할 때나 주간 요약을 켜 두면 이 채팅에서",
+        "example1": "모의 포트폴리오에는 두 가지 통화로 표시된 자산이 총 다섯 개 있습니다.",
+        "example2": "한 자산의 평가액이 빠져 있어 합계에는 네 자산만 반영했습니다.",
+        "schedules": {
+          "weekly-snapshot": {
+            "when": "금요일 오후 4시",
+            "what": "포트폴리오 요약"
+          }
+        }
+      },
+      "research-notes": {
+        "name": "리서치 노트",
+        "line": "자료를 요약하고 각 내용의 출처를 표시합니다.",
+        "firstChat": "어떤 질문과 자료로 시작할지 묻습니다.",
+        "watches": "리서치를 위해 공유한 자료",
+        "does": "자료의 핵심 내용을 정리하고 각 내용에 출처 링크를 덧붙입니다.",
+        "reports": "요청할 때나 주간 정리를 켜 두면 이 채팅에서",
+        "example1": "개장일은 연차보고서 14쪽에 나와 있습니다.",
+        "example2": "두 번째 지점의 개장일은 두 문서 모두에 없습니다.",
+        "schedules": {
+          "weekly-recap": {
+            "when": "금요일 오후 3시",
+            "what": "주간 리서치 정리"
+          }
+        }
+      },
+      "open-items": {
+        "name": "미완료 항목",
+        "line": "끝나지 않은 일과 답변이 필요한 질문을 모아 보여 줍니다.",
+        "firstChat": "어떤 일을 계속 확인할지 묻습니다.",
+        "watches": "이 봇의 미완료 항목",
+        "does": "답변이 필요한 질문을 정리하고 해당 항목으로 연결합니다.",
+        "reports": "요청할 때나 평일 알림을 켜 두면 이 채팅에서",
+        "example1": "미완료 항목 두 개 중 출처 검토에 답변이 필요합니다.",
+        "example2": "보고서는 어느 판을 기준으로 할까요?",
+        "schedules": {
+          "weekday-reminder": {
+            "when": "평일 오후 4시",
+            "what": "미완료 항목 알림"
           }
         }
       }

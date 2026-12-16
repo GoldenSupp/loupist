@@ -28,7 +28,7 @@ export function BotTemplateComesWithHeading(): React.JSX.Element {
         <TooltipContent side="top" sideOffset={4} className="max-w-xs">
           {t(
             'bots.templates.comesWithNote',
-            'Schedules start turned off. Automations and connectors are set up in its first chat, once you pick the repo or channel.'
+            'Schedules start off. Review the time and prompt in Automations before turning one on.'
           )}
         </TooltipContent>
       </Tooltip>

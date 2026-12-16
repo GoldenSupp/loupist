@@ -5,16 +5,12 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   ChevronLeft,
-  CodeXml,
-  FileText,
+  ChartLine,
+  NotebookPen,
   LayoutGrid,
   Link2,
-  MessagesSquare,
   Plus,
-  Rocket,
   Search,
-  UserRoundCheck,
-  Wrench,
   X
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -27,6 +23,7 @@ import { bindHorizontalWheelScroll } from '@/lib/horizontal-wheel-scroll'
 import { useTranslate } from '@/i18n/use-translate'
 import { useBots } from '@/lib/bot-catalog'
 import { useAppStore } from '@/store'
+import product from '../../../../../shared/app-lifecycle/identity/loupist-product.json'
 import { NewBotDialog } from '../NewBotDialog'
 import { openBotShareLink } from '../sharing/bot-share-receive-open'
 import { templateProposal } from '../../../../../shared/bots/bot-proposal'
@@ -47,12 +44,8 @@ import { BotTemplatesEmpty } from './BotTemplatesEmpty'
 const DETAIL_COLUMN_MIN_WIDTH = 896
 
 const CATEGORY_ICONS = {
-  coding: CodeXml,
-  releases: Rocket,
-  support: MessagesSquare,
-  planning: FileText,
-  ops: Wrench,
-  personal: UserRoundCheck
+  markets: ChartLine,
+  research: NotebookPen
 }
 
 /** Mounted only while `activeModal` is 'bot-templates', so search, scroll and the in-place detail start fresh. */
@@ -180,17 +173,19 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
           <DialogTitle className="min-w-0 flex-1">
             {t('bots.templates.title', 'Bot templates')}
           </DialogTitle>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              onClose()
-              openBotShareLink(null)
-            }}
-          >
-            <Link2 className="size-4" />
-            {t('bots.templates.fromLink', 'From a link')}
-          </Button>
+          {product.hostedServicesEnabled && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                onClose()
+                openBotShareLink(null)
+              }}
+            >
+              <Link2 className="size-4" />
+              {t('bots.templates.fromLink', 'From a link')}
+            </Button>
+          )}
           <Button variant="outline" size="sm" onClick={() => openNewBot({ template: null })}>
             <Plus className="size-4" />
             {t('bots.templates.blank', 'Blank bot')}

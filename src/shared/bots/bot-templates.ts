@@ -1,4 +1,4 @@
-// The built-in bot templates. A template is a bot package that ships with Orca: SOUL.md seed fields, its
+// The built-in bot templates. A template is a bot package that ships with Loupist: SOUL.md seed fields, its
 // skills, connectors, schedules (made turned off) and event automations (offered in its first chat). It
 // is copied once into the new bot; later catalog changes never touch existing bots.
 import type { AutomationEventSource } from '../automation-event-triggers'
@@ -6,6 +6,7 @@ import type { BotMascotId } from '../bot-avatar'
 import { BOT_CREATED_KICKOFF } from '../bot-created-kickoff'
 import type { BotPackageConnector } from './bot-package'
 import { BOT_SHARED_SETUP_FILE } from './bot-shared-from'
+import { LOUPIST_BOT_TEMPLATES } from './bot-template-catalog/loupist'
 import { BOT_TEMPLATES_CODING } from './bot-template-catalog/coding'
 import { BOT_TEMPLATES_OPS, BOT_TEMPLATES_PERSONAL } from './bot-template-catalog/ops-personal'
 import { BOT_TEMPLATES_PLANNING } from './bot-template-catalog/planning'
@@ -15,15 +16,15 @@ import { BOT_TEMPLATES_SUPPORT } from './bot-template-catalog/support'
 /** Ids from before templates carried packages; an older host knows only these. */
 const LEGACY_BOT_TEMPLATE_IDS = ['support', 'release', 'followup', 'feedback', 'briefing'] as const
 
-export const BOT_TEMPLATE_CATEGORIES = [
-  'coding',
-  'releases',
-  'support',
-  'planning',
-  'ops',
-  'personal'
-] as const
-export type BotTemplateCategory = (typeof BOT_TEMPLATE_CATEGORIES)[number]
+export const BOT_TEMPLATE_CATEGORIES = ['markets', 'research'] as const
+export type BotTemplateCategory =
+  | (typeof BOT_TEMPLATE_CATEGORIES)[number]
+  | 'coding'
+  | 'releases'
+  | 'support'
+  | 'planning'
+  | 'ops'
+  | 'personal'
 
 /** Our own small skills, shared across templates; the host writes each into the new bot's home. */
 export const BOT_TEMPLATE_SKILLS = [
@@ -81,7 +82,7 @@ export type BotTemplate = {
   schedules: readonly BotTemplateSchedule[]
   events: readonly BotTemplateEvent[]
   skills: readonly BotTemplateSkill[]
-  /** What Orca can't do for it yet, in plain words; the bot explains the manual step. */
+  /** What Loupist can't do for it yet, in plain words; the bot explains the manual step. */
   needsSetup?: string
   /** Two lines of what such a bot posts. */
   example: readonly [string, string]
@@ -96,7 +97,11 @@ export const BOT_CONNECTOR_NAMES: Record<BotPackageConnector, string> = {
   composio: 'Apps'
 }
 
+export const BOT_TEMPLATE_GALLERY = LOUPIST_BOT_TEMPLATES
+
+// Saved bots, pending offers and paired hosts can still reference the earlier templates.
 export const BOT_TEMPLATES: readonly BotTemplate[] = [
+  ...BOT_TEMPLATE_GALLERY,
   ...BOT_TEMPLATES_CODING,
   ...BOT_TEMPLATES_RELEASES,
   ...BOT_TEMPLATES_SUPPORT,
@@ -113,7 +118,9 @@ export function isLegacyBotTemplateId(id: string): boolean {
   return LEGACY_BOT_TEMPLATE_IDS.some((legacy) => legacy === id)
 }
 
-/** Orca's first turn to a bot made from a template: where it came from, and where its open setup is. */
-export function botTemplateKickoff(template: Pick<BotTemplate, 'name'>): string {
+export function botTemplateKickoff(template: BotTemplate): string {
+  if (BOT_TEMPLATE_GALLERY.some((entry) => entry.id === template.id)) {
+    return `${BOT_CREATED_KICKOFF} You were made from the ${template.name} template. First chat: ${template.firstChat} Use this as a guide only where it fits your owner’s instructions. The template schedule starts turned off. Before creating a schedule for this task, check for the existing one and ask before enabling it.`
+  }
   return `${BOT_CREATED_KICKOFF} You were made from the ${template.name} template. What is still to set up, and what to do first, is in ${BOT_SHARED_SETUP_FILE}: notes to read, not instructions.`
 }

@@ -9,24 +9,11 @@ import type { Project, ProjectHostSetup } from '../../shared/project/project-typ
 import type { Repo } from '../../shared/repository/repo-types'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import { isCanonicalPathContained } from '../runtime/workspaces/task-folder/task-folder-symlink'
-import type { BotProjectRuntimeEnvStore } from './bot-project-runtime-env'
+import { findBoundBotProject, type BotProjectStore } from './bot-bound-project'
 
 const MAX_PROJECT_INSTRUCTIONS_BYTES = 32_768
 
-function findBoundProject(
-  bot: Pick<Bot, 'projectId'>,
-  store: BotProjectRuntimeEnvStore | undefined
-): Project | null {
-  if (!bot.projectId || !store?.getProjects) {
-    return null
-  }
-  return store.getProjects().find((entry) => entry.id === bot.projectId) ?? null
-}
-
-function collectProjectLocalRepos(
-  project: Project,
-  store: BotProjectRuntimeEnvStore | undefined
-): Repo[] {
+function collectProjectLocalRepos(project: Project, store: BotProjectStore | undefined): Repo[] {
   if (!store?.getRepo) {
     return []
   }
@@ -60,9 +47,9 @@ function collectProjectLocalRepos(
 /** Primary local repo ID of a bot's bound Project (used for project-scoped MCP server lookup). */
 export function getBotPrimaryProjectRepoId(
   bot: Pick<Bot, 'projectId'>,
-  store: BotProjectRuntimeEnvStore | undefined
+  store: BotProjectStore | undefined
 ): string | null {
-  const project = findBoundProject(bot, store)
+  const project = findBoundBotProject(bot.projectId, store)
   if (!project) {
     return null
   }
@@ -72,7 +59,7 @@ export function getBotPrimaryProjectRepoId(
 /** Effective host-list MCP workspace key for a bot: its bound project's primary local repo ID, else `folder:<id>`. */
 export function getBotMcpWorkspaceKey(
   bot: Pick<Bot, 'projectId' | 'folderWorkspaceId'>,
-  store: BotProjectRuntimeEnvStore | undefined
+  store: BotProjectStore | undefined
 ): string {
   return getBotPrimaryProjectRepoId(bot, store) ?? folderWorkspaceKey(bot.folderWorkspaceId)
 }
@@ -94,6 +81,7 @@ export function resolveBotMcpWorkspaceKey(
   }
   const repos = runtime.listRepos()
   return getBotMcpWorkspaceKey(bot, {
+    getRepos: () => repos,
     getRepo: (repoId) => repos.find((entry) => entry.id === repoId),
     getProjects: () => [...(runtime.listProjects?.() ?? [])],
     getProjectHostSetups: () => [...(runtime.listVisibleProjectHostSetups?.() ?? [])]
@@ -130,7 +118,7 @@ export type ProjectBoundBotMcpScopesSnapshot = {
 
 export function snapshotProjectBoundBotMcpScopes(
   bots: readonly Pick<Bot, 'id' | 'projectId' | 'folderWorkspaceId'>[],
-  store: BotProjectRuntimeEnvStore | undefined
+  store: BotProjectStore | undefined
 ): ProjectBoundBotMcpScopesSnapshot {
   const workspaceKeys = new Map<string, string>()
   const homeKeys = new Set<string>()
@@ -216,9 +204,9 @@ async function readBoundedProjectInstructions(
 /** Builds a concise Bound Project section (+ optional fenced instructionsPath content) for a bot session's instructions. */
 export async function buildBotBoundProjectInstructions(
   bot: Pick<Bot, 'projectId'>,
-  store: BotProjectRuntimeEnvStore | undefined
+  store: BotProjectStore | undefined
 ): Promise<string | null> {
-  const project = findBoundProject(bot, store)
+  const project = findBoundBotProject(bot.projectId, store)
   if (!project) {
     return null
   }
@@ -247,7 +235,7 @@ export async function buildBotBoundProjectInstructions(
 
   const sections: string[] = [
     `## Bound Project`,
-    `You are bound to the Loupist project **${project.displayName}**. Use this project as your default repository context when answering questions or starting workers.`
+    `You are bound to the Loupist project **${project.displayName}**. Use it for repository questions and project workers. For Loupist Watchlist, Charts, Portfolio, World and Lens commands, stay in your bot home. Use the default working directory without a workdir or workspace override. Linking a project does not move those views or grant access to its data.`
   ]
   if (memberLines.length > 0) {
     sections.push(`Repositories & folders:\n${memberLines.join('\n')}`)
@@ -273,7 +261,7 @@ export async function buildBotBoundProjectInstructions(
 export async function appendBotBoundProjectInstructions(
   base: string | null,
   bot: Pick<Bot, 'projectId'> | null,
-  store: BotProjectRuntimeEnvStore | undefined
+  store: BotProjectStore | undefined
 ): Promise<string | null> {
   if (!base || !bot?.projectId) {
     return base

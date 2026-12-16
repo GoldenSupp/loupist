@@ -27,12 +27,12 @@ const sampleProject: Project = {
   updatedAt: 1
 }
 
-function makeStore(): ProjectRuntimeContextStore {
+function makeStore(hostId: ProjectHostSetup['hostId'] = 'local'): ProjectRuntimeContextStore {
   const setup: ProjectHostSetup = {
     id: 'setup-1',
     projectId: 'proj_bot',
     repoId: 'repo-api',
-    hostId: 'local',
+    hostId,
     displayName: 'api',
     path: '/tmp/api',
     setupState: 'ready',
@@ -77,6 +77,15 @@ describe('resolveBotProjectRuntimeEnv', () => {
       resolveSecrets: makeSecretResolver()
     })
     expect(res).toEqual({ env: {}, effectiveSkillRepoIds: ['repo-local'] })
+  })
+
+  it('stops inheriting project environment and skills when only a remote host remains', async () => {
+    const result = await resolveBotProjectRuntimeEnv({
+      bot: { id: 'bot-1', projectId: 'proj_bot', skillProjects: ['repo-local'] },
+      store: makeStore('ssh:other'),
+      isOwnerTurn: true
+    })
+    expect(result).toEqual({ env: {}, effectiveSkillRepoIds: ['repo-local'] })
   })
 
   it('injects granted secrets only on owner turns and fails closed when a granted secret is unbound', async () => {

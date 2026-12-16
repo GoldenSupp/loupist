@@ -37,6 +37,7 @@ import {
 import { allocateBotHome, makeBotsHome, type BotsHomeCreateInput } from './bot-home-workspace'
 import { withoutBotHandover } from './bot-side-chat-handover'
 import { newBotRecord } from './bot-new-record'
+import { assertBotProjectAvailable } from './bot-bound-project'
 import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
 import type { BotHomeOf, BotHomePointer } from '../../shared/bots/bot-home-of'
 
@@ -176,6 +177,7 @@ export class BotController {
     origin: BotOrigin = {},
     checkpoint?: BotAllocationCheckpoint
   ): Promise<Bot> {
+    assertBotProjectAvailable(input.projectId, store)
     const name = freeBotName(store.getBotsIncludingPending?.() ?? store.getBots(), input.name)
     const draft = { ...newBotRecord({ ...input, name }, Date.now()), ...origin }
     const bot = { ...draft, ...(await allocateBotHome(this.deps, store, draft, input, checkpoint)) }
@@ -211,6 +213,7 @@ export class BotController {
       if (updates === null) {
         return home.bot
       }
+      assertBotProjectAvailable(updates.projectId, store)
       const pictureChoice = [updates.avatar, updates.avatarColor, updates.avatarOutfit].some(
         (value) => value !== undefined
       )

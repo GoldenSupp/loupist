@@ -23,6 +23,21 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
     arg: '--arg <value>          One literal argument per flag. Use --arg=--flag for server options',
     url: '--url <url>            HTTP(S) endpoint without credentials, query string or fragment'
   },
+  'bot create': {
+    offer: '--offer                Show the proposal in this chat for the owner to accept',
+    name: '--name <name>          Name of the proposed bot',
+    purpose: '--purpose <text>       What the bot will do',
+    template: '--template <id>        Start from a built-in bot template',
+    agent: '--agent <id>           Agent that runs the bot',
+    model: '--model <id>           Model for the selected agent',
+    effort: '--effort <level>       Reasoning effort for the selected model',
+    on: '--on <server>          Saved Loupist server where the bot will run',
+    worktree:
+      '--worktree <selector>  Workspace to hand over on creation, repeat for each workspace',
+    watches: '--watches <text>       What the bot should monitor',
+    does: '--does <text>          How the bot should work',
+    reports: '--reports <text>       Where and when the bot should report'
+  },
   'bot item add': {
     title: BOT_ITEM_TITLE_HELP,
     for: '--for bot:<name>       Make the item for another bot'

@@ -1,5 +1,14 @@
 // A chat must send its full launch identity for these local workspace operations.
 export const WORKSPACE_SESSION_METHODS: ReadonlySet<string> = new Set([
+  'bots.memory.forget',
+  'bots.tools.list',
+  'bots.tools.problems',
+  'bots.tools.add',
+  'bots.tools.remove',
+  'bots.tools.connect',
+  'bots.tools.finishSignIn',
+  'investment.chart',
+  'investment.command',
   'investment.knowledge',
   'investment.lens',
   'investment.portfolio',

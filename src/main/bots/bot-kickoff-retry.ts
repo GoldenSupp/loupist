@@ -1,7 +1,7 @@
 // A new bot speaks first. When that first turn ends before it says anything (stopped, a crash, a
 // restart), Orca sends it once more the next time the bot's page opens, so a new bot never sits silent.
 import type { AgentJournalSnapshot } from '../../shared/agent-session/journal/agent-session-journal-types'
-import { BOT_CREATED_KICKOFF } from '../../shared/bot-created-kickoff'
+import { BOT_CREATED_KICKOFF, botKickoffVersions } from '../../shared/bot-created-kickoff'
 import { botFirstKickoff } from '../../shared/bots/bot-import'
 import { agentSessionSendBodyFingerprint } from '../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import { isUnansweredStructuredAgentSessionDispatch } from '../../shared/agent-session/requests/structured-agent-session-unanswered-dispatch'
@@ -15,7 +15,11 @@ export function botKickoffFingerprint(sessionId: string, kickoff = BOT_CREATED_K
   })
 }
 
-/** True when the Chat holds Orca's kickoff and nothing that reached the agent from its owner, its turn
+function kickoffFingerprints(sessionId: string, kickoff: string): string[] {
+  return botKickoffVersions(kickoff).map((text) => botKickoffFingerprint(sessionId, text))
+}
+
+/** True when the Chat holds the kickoff and nothing that reached the agent from its owner, its turn
  *  has ended (or it was refused), and the bot said nothing. On its own Orca resends it once, only when
  *  the kickoff is all the Chat holds; the owner's Try again (`asked`) resends it whenever that holds. */
 export function kickoffNeedsRetry(
@@ -24,8 +28,10 @@ export function kickoffNeedsRetry(
   asked = false,
   kickoffText = BOT_CREATED_KICKOFF
 ): boolean {
-  const kickoff = botKickoffFingerprint(sessionId, kickoffText)
-  const kickoffs = submissions.filter((submission) => submission.payloadFingerprint === kickoff)
+  const fingerprints = kickoffFingerprints(sessionId, kickoffText)
+  const kickoffs = submissions.filter((submission) =>
+    fingerprints.includes(submission.payloadFingerprint)
+  )
   // Anything the owner sent that reached the agent ends it; one its failed start refused never
   // did, so Try again still sends. Unasked, any other send ends it.
   if (
@@ -33,7 +39,8 @@ export function kickoffNeedsRetry(
     (!asked && submissions.length !== 1) ||
     submissions.some(
       (submission) =>
-        submission.payloadFingerprint !== kickoff && submission.dispatchState !== 'rejected'
+        !fingerprints.includes(submission.payloadFingerprint) &&
+        submission.dispatchState !== 'rejected'
     )
   ) {
     return false
@@ -81,11 +88,11 @@ export async function retryBotKickoff(
   try {
     const kickoff = botFirstKickoff(bot)
     const sends = await deps.fingerprints(bot.chatSessionId)
-    const fingerprint = botKickoffFingerprint(bot.chatSessionId, kickoff)
+    const fingerprints = kickoffFingerprints(bot.chatSessionId, kickoff)
     // Asked, the owner's own sends are read too: one that never reached the agent leaves it unset.
     if (
-      !sends.some((send) => send.fingerprint === fingerprint) ||
-      (!asked && (sends.length !== 1 || sends[0].fingerprint !== fingerprint))
+      !sends.some((send) => fingerprints.includes(send.fingerprint)) ||
+      (!asked && sends.length !== 1)
     ) {
       return false
     }

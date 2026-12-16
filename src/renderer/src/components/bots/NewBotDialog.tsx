@@ -331,7 +331,7 @@ export function NewBotDialog({
                   spellCheck={false}
                   value={name}
                   maxLength={BOT_NAME_MAX_LENGTH}
-                  placeholder={t('bots.new.name', 'Name')}
+                  placeholder={t('bots.new.namePlaceholder', 'Name your bot')}
                   onChange={(event) => setName(event.target.value)}
                 />
                 {nameInvalid ? (

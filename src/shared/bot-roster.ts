@@ -136,7 +136,9 @@ function chatsLine(entry: BotRosterEntry): string | null {
   if (chats.count === 0) {
     return '  Chats: none yet'
   }
-  const list = entry.self ? 'orca bot chats' : `orca bot chats --bot ${JSON.stringify(entry.name)}`
+  const list = entry.self
+    ? 'loupist bot chats'
+    : `loupist bot chats --bot ${JSON.stringify(entry.name)}`
   const others = chats.count - (chats.home ? 1 : 0)
   const current = chats.current
   const where = entry.self
@@ -164,9 +166,9 @@ export function formatBotRosterEntry(entry: BotRosterEntry): string {
 }
 
 export const BOT_ROSTER_COMMANDS = [
-  "Hand work to a bot (it takes over; its answer appears in its own Chat): orca orchestration send --to bot:<name> --type handoff --subject '<the task>' --body '<what bounds it; what a good result is>'",
-  "Ask a bot for input (its answer comes back to you as mail and wakes you; you finish the job): orca orchestration send --to bot:<name> --type question --subject '<the question>'",
-  `${AGENT_STATUS_RULE} Yours: orca bot item comment <n> --text '<where it stands>'; another bot's: orca bot item show <n>.`,
+  "Hand work to a bot (it takes over; its answer appears in its own Chat): loupist orchestration send --to bot:<name> --type handoff --subject '<the task>' --body '<what bounds it; what a good result is>'",
+  "Ask a bot for input (its answer comes back to you as mail and wakes you; you finish the job): loupist orchestration send --to bot:<name> --type question --subject '<the question>'",
+  `${AGENT_STATUS_RULE} Yours: loupist bot item comment <n> --text '<where it stands>'; another bot's: loupist bot item show <n>.`,
   'A bot on another computer: put its `--on <server>` before `--to`, as its "On:" line shows.'
 ].join('\n')
 
@@ -194,7 +196,7 @@ export function formatPairedClient(client: BotRosterClient): string {
     client.bots.length > 0
       ? `  Bots it lets you ask${more}: ${listed}`
       : `  No bots listed${more}.`,
-    `  Ask: orca orchestration send ${on} --to bot:<id> --type question|handoff --subject … --body-file …`,
+    `  Ask: loupist orchestration send ${on} --to bot:<id> --type question|handoff --subject … --body-file …`,
     ...(client.bots.length > 0
       ? []
       : [

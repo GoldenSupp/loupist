@@ -31317,7 +31317,7 @@
       "agentsKeepRunning": "Their agents keep running.",
       "fromTemplate": "Template",
       "purposeLabel": "Identity",
-      "purposePlaceholder": "Who it is and what it does",
+      "purposePlaceholder": "What should this bot do?",
       "upload": "Upload",
       "pasteHint": "Paste an image with {{shortcut}}",
       "changePicture": "Change picture",
@@ -31327,8 +31327,8 @@
         "computerOffline": "Offline",
         "findingAgents": "Finding agents…",
         "identityTooLong": "Too long",
-        "noAgents": "No agents",
-        "noAgentsAvailable": "No agents available",
+        "noAgents": "No chat agents ready",
+        "noAgentsAvailable": "Set up a chat agent in Settings → Agents, or sign in under Settings → Accounts.",
         "pictureLoading": "Picture loading…",
         "updateOrca": "Update Orca"
       },
@@ -32992,14 +32992,14 @@
       "close": "Close",
       "comesWith": "Comes with",
       "comesWithHelp": "About template schedules and setup",
-      "comesWithNote": "Schedules start turned off. Automations and connectors are set up in its first chat, once you pick the repo or channel.",
+      "comesWithNote": "Schedules start off. Review the time and prompt in Automations before turning one on.",
       "keepSkill": "Add the {{skill}} skill",
       "stateOff": "Off",
       "stateFirstChat": "First chat",
       "stateNotConnected": "Not connected",
       "needsSetup": "Needs setup",
-      "publisher": "by Orca",
-      "official": "Official Orca template",
+      "publisher": "by Loupist",
+      "official": "Official Loupist template",
       "useTemplate": "Use template…",
       "inItsChat": "in its chat",
       "firstChat": "What it does first",
@@ -33022,7 +33022,9 @@
         "support": "Support & triage",
         "planning": "Planning & docs",
         "ops": "Ops",
-        "personal": "Personal assistant"
+        "personal": "Personal assistant",
+        "markets": "Markets",
+        "research": "Research & follow-up"
       },
       "paletteLine": "Bot template",
       "pr-review": {
@@ -33413,6 +33415,70 @@
           "meeting-soon": {
             "trigger": "15 minutes before a meeting",
             "action": "Prep note"
+          }
+        }
+      },
+      "watchlist-brief": {
+        "name": "Watchlist brief",
+        "line": "Summarizes saved quotes and links to their charts.",
+        "firstChat": "Asks which symbols you want to follow in this workspace.",
+        "watches": "Your Loupist watchlist",
+        "does": "Shows the latest available quotes, their timestamps and links to the matching charts.",
+        "reports": "Here on request or when you turn on the weekday brief",
+        "example1": "Two of your three symbols have quotes from this morning.",
+        "example2": "The third has no recent quote. Its chart ends on Friday.",
+        "schedules": {
+          "weekday-brief": {
+            "when": "Weekdays at 9 AM",
+            "what": "Watchlist update"
+          }
+        }
+      },
+      "portfolio-snapshot": {
+        "name": "Portfolio snapshot",
+        "line": "Summarizes a saved portfolio and flags missing values.",
+        "firstChat": "Asks which portfolio you want to review.",
+        "watches": "The Loupist portfolio you choose",
+        "does": "Summarizes recorded holdings by currency and flags missing valuations.",
+        "reports": "Here on request or when you turn on the weekly snapshot",
+        "example1": "The paper portfolio has five holdings in two currencies.",
+        "example2": "One holding has no valuation, so the total is incomplete.",
+        "schedules": {
+          "weekly-snapshot": {
+            "when": "Fridays at 4 PM",
+            "what": "Portfolio summary"
+          }
+        }
+      },
+      "research-notes": {
+        "name": "Research notes",
+        "line": "Turns source documents into notes with citations.",
+        "firstChat": "Asks which question and source you want to start with.",
+        "watches": "The documents you share for research",
+        "does": "Summarizes what the sources say and links each finding to its source.",
+        "reports": "Here on request or when you turn on the weekly recap",
+        "example1": "The annual report lists the opening date on page 14.",
+        "example2": "Neither document gives a date for the second site.",
+        "schedules": {
+          "weekly-recap": {
+            "when": "Fridays at 3 PM",
+            "what": "Research recap"
+          }
+        }
+      },
+      "open-items": {
+        "name": "Open items",
+        "line": "Lists unfinished items and questions waiting for you.",
+        "firstChat": "Asks what you would like this bot to track.",
+        "watches": "This bot’s open items",
+        "does": "Lists pending questions and links to the items that need your attention.",
+        "reports": "Here on request or when you turn on weekday reminders",
+        "example1": "Two items are open. The source review is waiting for you.",
+        "example2": "Which edition of the report should I use?",
+        "schedules": {
+          "weekday-reminder": {
+            "when": "Weekdays at 4 PM",
+            "what": "Open item reminder"
           }
         }
       }
@@ -34618,6 +34684,7 @@
     "tools": {
       "pasteInvalid": "The paste is invalid.",
       "checkUnfinished": "The check did not finish. Check again to retry.",
+      "unavailableHere": "Bot tools are unavailable on this computer.",
       "signIn": {
         "notThisSignIn": "That address isn’t from this sign-in. Paste the address you landed on."
       },

@@ -26,13 +26,32 @@ export function botMemoryReceiptValue(value: string): string {
     : value
 }
 
-export function botMemoryUpdatedSummary(note: BotMemoryUpdatedNote): string {
+export function botMemoryUpdatedSummary(
+  note: BotMemoryUpdatedNote,
+  labels?: {
+    title: string
+    added: string
+    removed: string
+    noteChanged: string
+    indexChanged: string
+  }
+): string {
   const counts = [
-    [note.added.length, 'added'],
-    [note.removed.length, 'removed'],
-    [note.topics.length, note.topics.length === 1 ? 'note changed' : 'notes changed']
+    [note.added.length, labels?.added ?? 'added'],
+    [note.removed.length, labels?.removed ?? 'removed'],
+    [
+      note.topics.length,
+      labels?.noteChanged ?? (note.topics.length === 1 ? 'note changed' : 'notes changed')
+    ]
   ] as const
   const parts = counts.filter(([count]) => count > 0)
+  if (labels) {
+    return [
+      labels.title,
+      ...parts.map(([n, word]) => `${word} ${n}`),
+      ...(note.otherChanges > 0 ? [labels.indexChanged] : [])
+    ].join(' · ')
+  }
   const count = counts.reduce((total, [n]) => total + n, note.otherChanges)
   const summary =
     note.otherChanges > 0 || parts.length > 2

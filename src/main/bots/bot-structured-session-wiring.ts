@@ -40,9 +40,9 @@ import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/ag
 import {
   getBotProjectDisabledSkills,
   mergeBotEffectiveSkillRepoIds,
-  resolveBotSessionEnv,
-  type BotProjectRuntimeEnvStore
+  resolveBotSessionEnv
 } from './bot-project-runtime-env'
+import type { BotProjectStore } from './bot-bound-project'
 import {
   appendBotBoundProjectInstructions,
   getBotMcpWorkspaceKey
@@ -59,7 +59,7 @@ export function botStructuredSessionWiring(deps: {
   store: () => {
     getBots?: () => readonly Bot[]
     getRepos: () => readonly Repo[]
-  } & BotProjectRuntimeEnvStore
+  } & BotProjectStore
   /** First-run setup's end, and each bot's MEMORY.md as Orca last recorded it. */
   bots: Pick<BotController, 'endFirstRun' | 'memory'>
   /** The bot's chats as a turn end reads them. */

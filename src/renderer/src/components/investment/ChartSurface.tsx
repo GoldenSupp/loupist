@@ -37,8 +37,8 @@ export function ChartSurface({
   openCsvOnMount?: boolean
 }) {
   const t = useTranslate()
-  const { workspace, host, kind } = model.scope
-  const api = host === 'local' && kind === 'project' ? window.api?.assets : undefined
+  const { workspace, host } = model.scope
+  const api = host === 'local' ? window.api?.assets : undefined
   const pinned = openCsvOnMount ? undefined : revision
   const { state, program, deleted, error, setError, selector, run } = useChart(
     api,

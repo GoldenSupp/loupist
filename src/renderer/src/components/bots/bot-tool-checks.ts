@@ -1,5 +1,6 @@
 // What a bot's tools are and what is wrong with them, read on the host that runs it: the tools
 // themselves cheaply, and a check that starts the servers only for readers that show it.
+import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
 import { translate } from '@/i18n/i18n'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { readHostBots, useBots } from '@/lib/bot-catalog'
@@ -241,7 +242,7 @@ function finishedCheck(read: BotToolReads): Problems | null {
 
 export type BotToolsView =
   | { status: 'loading' }
-  | { status: 'error'; message: string }
+  | { status: 'error'; message: string; unavailable?: boolean }
   | { status: 'ready'; tools: BotTools; problems: Record<string, BotToolProblem> }
 
 const LOADING: BotToolsView = { status: 'loading' }
@@ -335,6 +336,7 @@ export function useBotTools(
         live &&
         setView({
           status: 'error',
+          unavailable: error instanceof RuntimeRpcCallError && error.code === 'method_not_found',
           message: error instanceof Error ? error.message : String(error)
         })
     )

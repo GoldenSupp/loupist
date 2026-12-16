@@ -1962,6 +1962,8 @@
       "upNext_other": "{{count}} new suggestions"
     },
     "panel": {
+      "contextSecrets": "Project secrets",
+      "contextSecretsGranted": "{{granted}} of {{total}} granted",
       "needYou_one": "{{count}} needs you",
       "needYou_other": "{{count}} need you",
       "showNeedYou_one": "Show panel · {{count}} needs you",
@@ -1988,6 +1990,7 @@
     "settingsView": {
       "memoryFiles_one": "{{count}} file",
       "memoryFiles_other": "{{count}} files",
+      "secretGrantDetail": "Allow this bot to use this project secret during owner-approved runs.",
       "youAndOthers_one": "You and {{count}} other",
       "youAndOthers_other": "You and {{count}} others"
     },
@@ -2279,6 +2282,38 @@
         },
         "watches": "Your alert channel and incident issues"
       },
+      "open-items": {
+        "does": "Lists pending questions and links to the items that need your attention.",
+        "example1": "Two items are open. The source review is waiting for you.",
+        "example2": "Which edition of the report should I use?",
+        "firstChat": "Asks what you would like this bot to track.",
+        "line": "Lists unfinished items and questions waiting for you.",
+        "name": "Open items",
+        "reports": "Here on request or when you turn on weekday reminders",
+        "schedules": {
+          "weekday-reminder": {
+            "what": "Open item reminder",
+            "when": "Weekdays at 4 PM"
+          }
+        },
+        "watches": "This bot’s open items"
+      },
+      "portfolio-snapshot": {
+        "does": "Summarizes recorded holdings by currency and flags missing valuations.",
+        "example1": "The paper portfolio has five holdings in two currencies.",
+        "example2": "One holding has no valuation, so the total is incomplete.",
+        "firstChat": "Asks which portfolio you want to review.",
+        "line": "Summarizes a saved portfolio and flags missing values.",
+        "name": "Portfolio snapshot",
+        "reports": "Here on request or when you turn on the weekly snapshot",
+        "schedules": {
+          "weekly-snapshot": {
+            "what": "Portfolio summary",
+            "when": "Fridays at 4 PM"
+          }
+        },
+        "watches": "The Loupist portfolio you choose"
+      },
       "pr-review": {
         "does": "Reviews each one and lists risky changes and missing tests, with file and line.",
         "events": {
@@ -2320,6 +2355,22 @@
           }
         },
         "watches": "Pull requests, checks and workspaces"
+      },
+      "research-notes": {
+        "does": "Summarizes what the sources say and links each finding to its source.",
+        "example1": "The annual report lists the opening date on page 14.",
+        "example2": "Neither document gives a date for the second site.",
+        "firstChat": "Asks which question and source you want to start with.",
+        "line": "Turns source documents into notes with citations.",
+        "name": "Research notes",
+        "reports": "Here on request or when you turn on the weekly recap",
+        "schedules": {
+          "weekly-recap": {
+            "what": "Research recap",
+            "when": "Fridays at 3 PM"
+          }
+        },
+        "watches": "The documents you share for research"
       },
       "security-check": {
         "does": "Checks them for leaked secrets, injection, missing auth and unsafe defaults.",
@@ -2400,6 +2451,22 @@
           }
         },
         "watches": "Your Orca workspaces"
+      },
+      "watchlist-brief": {
+        "does": "Shows the latest available quotes, their timestamps and links to the matching charts.",
+        "example1": "Two of your three symbols have quotes from this morning.",
+        "example2": "The third has no recent quote. Its chart ends on Friday.",
+        "firstChat": "Asks which symbols you want to follow in this workspace.",
+        "line": "Summarizes saved quotes and links to their charts.",
+        "name": "Watchlist brief",
+        "reports": "Here on request or when you turn on the weekday brief",
+        "schedules": {
+          "weekday-brief": {
+            "what": "Watchlist update",
+            "when": "Weekdays at 9 AM"
+          }
+        },
+        "watches": "Your Loupist watchlist"
       },
       "workspace-cleanup": {
         "does": "Lists workspaces that are done or abandoned, with uncommitted changes; removes only the ones you pick.",

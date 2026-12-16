@@ -12,7 +12,9 @@ import {
 
 function ReceiptRow({ row }: { row: BotMemoryUpdatedRow }): React.JSX.Element {
   const t = useTranslate()
-  const label = <span className="mr-2 text-xs text-chat-foreground-faint">{rowLabel(row, t)}</span>
+  const label = (
+    <span className="mr-2 text-xs text-chat-foreground-faint">{rowLabel(row.change, t)}</span>
+  )
   if (row.change === 'removed') {
     return (
       <p>
@@ -33,8 +35,11 @@ function ReceiptRow({ row }: { row: BotMemoryUpdatedRow }): React.JSX.Element {
   )
 }
 
-function rowLabel(row: BotMemoryUpdatedRow, t: ReturnType<typeof useTranslate>): string {
-  switch (row.change) {
+function rowLabel(
+  change: BotMemoryUpdatedRow['change'],
+  t: ReturnType<typeof useTranslate>
+): string {
+  switch (change) {
     case 'added':
       return t('components.native-chat.memoryUpdated.added', COPY.added)
     case 'removed':
@@ -53,7 +58,15 @@ export function NativeChatMemoryUpdatedRow({
   return (
     <Collapsible className="min-w-0 max-w-full">
       <CollapsibleTrigger variant="chat">
-        <span className="min-w-0">{botMemoryUpdatedSummary(note)}</span>
+        <span className="min-w-0">
+          {botMemoryUpdatedSummary(note, {
+            title: t('components.native-chat.botFold.memoryUpdated', 'Memory updated'),
+            added: rowLabel('added', t),
+            removed: rowLabel('removed', t),
+            noteChanged: rowLabel('noteChanged', t),
+            indexChanged: t('components.native-chat.memoryUpdated.indexChanged', COPY.indexChanged)
+          })}
+        </span>
         <ChevronRight
           aria-hidden
           className="mt-1 size-3.5 shrink-0 transition-transform duration-150 group-data-[state=open]:rotate-90 motion-reduce:transition-none"

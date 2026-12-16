@@ -32,9 +32,9 @@ export function botAgentLabel(agent: TerminalAgent): string {
 
 const IS_WINDOWS = navigator.userAgent.includes('Windows')
 
-/** A bot's home, shown from the user's home rather than as a full path. */
+/* The relative path stays valid for remote hosts and isolated profiles. */
 export function botFolderDisplay(folder: string, windows = IS_WINDOWS): string {
-  return windows ? `%USERPROFILE%\\.orca\\bots\\${folder}` : `~/.orca/bots/${folder}`
+  return windows ? `bots\\${folder}` : `bots/${folder}`
 }
 
 /** A bot chat its agent refused, as native chat words it. Its host calls itself this computer, so

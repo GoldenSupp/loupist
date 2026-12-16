@@ -331,9 +331,15 @@ export function BotToolsSection({ bot }: { bot: Bot }): React.JSX.Element {
           <InheritedToolsRow agent={bot.agent} tools={tools.inherited} />
         ) : null}
         {view.status === 'error' ? (
-          <p className="px-4 py-3 text-xs text-muted-foreground">{view.message}</p>
+          <p className="px-4 py-3 text-xs text-muted-foreground">
+            {view.unavailable
+              ? t('bots.tools.unavailableHere', 'Bot tools are unavailable on this computer.')
+              : view.message}
+          </p>
         ) : null}
-        <AddToolRow onOpen={() => setAdding(true)} />
+        {view.status === 'error' && view.unavailable ? null : (
+          <AddToolRow onOpen={() => setAdding(true)} />
+        )}
       </div>
       <AddBotToolDialog bot={bot} open={adding} onOpenChange={setAdding} />
     </section>

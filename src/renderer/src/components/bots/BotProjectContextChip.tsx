@@ -1,20 +1,12 @@
 import { useMemo, useState } from 'react'
-import {
-  FileText,
-  FolderGit2,
-  KeyRound,
-  Plug,
-  Settings,
-  SlidersHorizontal,
-  Sparkles
-} from 'lucide-react'
+import { FileText, FolderGit2, Plug, Settings, SlidersHorizontal, Sparkles } from 'lucide-react'
 import type { Bot } from '../../../../shared/bot-types'
 import { useAppStore } from '@/store'
 import { useTranslate } from '@/i18n/use-translate'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { openManageProjectsSettings } from '@/components/new-workspace/type-ahead/manage-settings-navigation'
 import { BotPanelSection } from './BotPanelSection'
-import { BotProjectMark } from './BotProjectPicker'
+import { BotProjectMark, useBotHostProjects } from './BotProjectPicker'
 
 type BotProjectContextChipProps = {
   bot: Bot
@@ -30,7 +22,7 @@ export function BotProjectContextChip({
 }: BotProjectContextChipProps): React.JSX.Element | null {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
-  const projects = useAppStore((state) => state.projects)
+  const projects = useBotHostProjects(bot.hostId)
   const repos = useAppStore((state) => state.repos)
   const projectHostSetups = useAppStore((state) => state.projectHostSetups)
 
@@ -59,20 +51,15 @@ export function BotProjectContextChip({
         ? project.members.map((member) => ({ key: member.id, label: member.displayName }))
         : matchedRepos.map((repo) => ({ key: repo.id, label: repo.displayName }))
     const envKeys = Object.keys(project.config?.envVars ?? {})
-    const declaredSecrets = project.config?.secretDeclarations ?? []
-    const grantSet = new Set(bot.projectSecretGrants ?? [])
-    const grantedCount = declaredSecrets.filter((decl) => grantSet.has(decl.name)).length
     const instructionsPath = project.config?.instructionsPath?.trim() || null
     return {
       memberItems,
       repoCount: matchedRepos.length,
       primaryRepoId: matchedRepos[0]?.id ?? project.sourceRepoIds[0] ?? null,
       envKeys,
-      declaredSecretsCount: declaredSecrets.length,
-      grantedCount,
       instructionsPath
     }
-  }, [bot.projectSecretGrants, project, projectHostSetups, repos])
+  }, [project, projectHostSetups, repos])
 
   if (!project || !contextSummary) {
     return null
@@ -178,21 +165,6 @@ export function BotProjectContextChip({
                   ) : null}
                 </div>
               ) : null}
-            </div>
-
-            <div className="flex items-center justify-between gap-2 text-2xs">
-              <span className="inline-flex items-center gap-1.5 font-medium text-muted-foreground">
-                <KeyRound className="size-3 shrink-0" />
-                <span>{t('bots.panel.contextSecrets', 'Project secrets')}</span>
-              </span>
-              <span className="text-foreground">
-                {contextSummary.declaredSecretsCount > 0
-                  ? t('bots.panel.contextSecretsGranted', '{{granted}} of {{total}} granted', {
-                      granted: contextSummary.grantedCount,
-                      total: contextSummary.declaredSecretsCount
-                    })
-                  : t('bots.panel.contextNone', 'None')}
-              </span>
             </div>
 
             {contextSummary.repoCount > 0 ? (

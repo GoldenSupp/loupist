@@ -55,7 +55,13 @@ export function MobileBotMemoryUpdatedRow({
         style={styles.line}
       >
         <Text style={[styles.summary, scaledType(typography.bodySize, fontScale)]}>
-          {botMemoryUpdatedSummary(note)}
+          {botMemoryUpdatedSummary(note, {
+            title: t('chat.botCards.memory.title', 'Memory updated'),
+            added: changeLabel('added', t),
+            removed: changeLabel('removed', t),
+            noteChanged: changeLabel('noteChanged', t),
+            indexChanged: t('chat.botCards.memory.indexChanged', COPY.indexChanged)
+          })}
         </Text>
         <Chevron size={14} color={colors.textMuted} />
       </Pressable>

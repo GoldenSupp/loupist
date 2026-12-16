@@ -6,7 +6,7 @@ import {
 } from '@/components/cmd-j/palette-extra-results'
 import { useTranslate } from '@/i18n/use-translate'
 import { useBotsEnabled } from '@/lib/bot-catalog'
-import { BOT_TEMPLATES } from '../../../../../shared/bots/bot-templates'
+import { BOT_TEMPLATE_GALLERY } from '../../../../../shared/bots/bot-templates'
 import { botTemplateWord } from '../../../../../shared/bots/bot-template-text'
 import { BotTemplateMascot } from './BotTemplateMascot'
 import { openBotTemplates } from './bot-templates-open'
@@ -25,7 +25,7 @@ export function useBotTemplatePaletteSource({
     if (!shown || !visible || !query.trim()) {
       return []
     }
-    return BOT_TEMPLATES.flatMap((template, order): PaletteExtraResult[] => {
+    return BOT_TEMPLATE_GALLERY.flatMap((template, order): PaletteExtraResult[] => {
       const id = `bot-template:${template.id}`
       const name = botTemplateWord(template, 'name', t)
       const line = botTemplateWord(template, 'line', t)

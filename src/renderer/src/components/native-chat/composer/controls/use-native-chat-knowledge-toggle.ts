@@ -40,7 +40,7 @@ export function useNativeChatKnowledgeToggle(
     isLocal &&
     Boolean(worktreeId) &&
     Boolean(sessionId) &&
-    botAgent === null &&
+    (!botAgent || (botAgent.isOwnWorkspace && !botAgent.agent.shareViewer)) &&
     !folderBotOwned &&
     Boolean(window.api?.loupist?.chatKnowledge)
 

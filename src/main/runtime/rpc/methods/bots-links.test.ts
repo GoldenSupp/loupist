@@ -7,6 +7,7 @@ vi.mock('../../../linear/accounts/linear-login-store', () => ({
 }))
 
 import { BOT_LINKS_LIST as list, BOT_LINKS_UNLINK as unlink } from './bots-links'
+import { InvalidArgumentError } from '../core'
 import { withTeamSharingOn } from '../../../bots/team-share/team-sharing-switch.test-fixture'
 
 type Context = Parameters<typeof list.handler>[1]
@@ -59,12 +60,10 @@ afterEach(() => logins.clear.mockReset())
 describe('bots.links.* with team sharing off', () => {
   it('refuses list and unlink without calling Orca Cloud', async () => {
     const { calls, context } = host(() => json({ links: [] }))
-    await expect(list.handler(undefined, context)).rejects.toThrow(
-      'Sharing with teammates is not on for this Orca account.'
-    )
+    await expect(list.handler(undefined, context)).rejects.toThrow(InvalidArgumentError)
     await expect(
       unlink.handler({ source: 'slack', workspaceId: 'T1', userId: 'U1' }, context)
-    ).rejects.toThrow('Sharing with teammates is not on for this Orca account.')
+    ).rejects.toThrow(InvalidArgumentError)
     expect(calls).toEqual([])
   })
 })

@@ -1,7 +1,6 @@
-import { FolderKanban, KeyRound } from 'lucide-react'
+import { FolderKanban } from 'lucide-react'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotUpdateParams } from '../../../../../shared/rpc-contract/bots-params'
-import { useAppStore } from '@/store'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   Select,
@@ -10,8 +9,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
-import { Switch } from '@/components/ui/switch'
-import { BotProjectMark } from '../BotProjectPicker'
+import { BotProjectMark, useBotHostProjects } from '../BotProjectPicker'
 import { SettingsInsetGroup, SettingsInsetRow } from './BotSettingsRows'
 
 type BotProjectBindingGroupProps = {
@@ -26,10 +24,8 @@ export function BotProjectBindingGroup({
   update
 }: BotProjectBindingGroupProps): React.JSX.Element {
   const t = useTranslate()
-  const projects = useAppStore((state) => state.projects)
+  const projects = useBotHostProjects(bot.hostId)
   const boundProject = projects.find((entry) => entry.id === bot.projectId) ?? null
-  const declaredSecrets = boundProject?.config?.secretDeclarations ?? []
-  const grantedSet = new Set(bot.projectSecretGrants ?? [])
 
   const handleProjectChange = (value: string): void => {
     if (value === STANDALONE_VALUE) {
@@ -38,13 +34,6 @@ export function BotProjectBindingGroup({
     }
     // Reset secret grants when switching projects so secrets never carry over implicitly.
     void update({ projectId: value, projectSecretGrants: [] })
-  }
-
-  const handleToggleSecretGrant = (name: string): void => {
-    const next = grantedSet.has(name)
-      ? [...grantedSet].filter((entry) => entry !== name)
-      : [...grantedSet, name]
-    void update({ projectSecretGrants: next })
   }
 
   return (
@@ -59,14 +48,16 @@ export function BotProjectBindingGroup({
         wrapDetail
         wrapEnd="select"
         end={
-          <Select
-            value={boundProject ? boundProject.id : STANDALONE_VALUE}
-            onValueChange={handleProjectChange}
-          >
+          <Select value={bot.projectId ?? STANDALONE_VALUE} onValueChange={handleProjectChange}>
             <SelectTrigger size="xs" className="max-w-40">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
+              {bot.projectId && !boundProject ? (
+                <SelectItem value={bot.projectId} disabled>
+                  {t('components.integrations.statusUnavailable', 'Unavailable')}
+                </SelectItem>
+              ) : null}
               <SelectItem value={STANDALONE_VALUE}>
                 {t('bots.settingsView.standaloneBot', 'None (standalone)')}
               </SelectItem>
@@ -82,30 +73,6 @@ export function BotProjectBindingGroup({
           </Select>
         }
       />
-      {boundProject && declaredSecrets.length > 0
-        ? declaredSecrets.map((decl) => (
-            <SettingsInsetRow
-              key={decl.name}
-              icon={<KeyRound />}
-              title={decl.name}
-              detail={
-                decl.description ??
-                t(
-                  'bots.settingsView.secretGrantDetail',
-                  'Allow this bot to use this project secret during owner-approved runs.'
-                )
-              }
-              end={
-                <Switch
-                  size="compact"
-                  checked={grantedSet.has(decl.name)}
-                  aria-label={decl.name}
-                  onCheckedChange={() => handleToggleSecretGrant(decl.name)}
-                />
-              }
-            />
-          ))
-        : null}
     </SettingsInsetGroup>
   )
 }

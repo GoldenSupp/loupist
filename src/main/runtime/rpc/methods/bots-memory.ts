@@ -18,7 +18,9 @@ import type {
   BotMemoryHistoryView
 } from '../../../../shared/bots/bot-memory-history'
 import { botHomeFolder } from '../../../bots/bot-home'
+import { LOOK_AROUND_REFUSAL, REPLY_ONLY_REFUSAL } from '../../../bots/bot-look-around-policy'
 import { namedOrCallerBot } from './bots-caller-bot'
+import { ownerOnly } from './bots-caller-gates'
 import { readBotChats } from './bots-chats'
 import { defineMethod, InvalidArgumentError } from '../core'
 
@@ -51,8 +53,13 @@ export const BOT_MEMORY_METHODS = [
     share: 'not-shared',
     params: BotMemoryForget,
     handler: async (params, context) => {
-      context.runtime.bots.assertEnabled()
-      const { bot, caller } = namedOrCallerBot(params, context)
+      const { bot, caller } = namedOrCallerBot(params, context, 'memory')
+      if (caller && context.runtime.lookAround.botOfLook(caller)) {
+        throw new InvalidArgumentError(LOOK_AROUND_REFUSAL)
+      }
+      if (caller && context.runtime.lookAround.botOfTidyUp(caller)) {
+        throw new InvalidArgumentError(REPLY_ONLY_REFUSAL)
+      }
       return {
         forgot: await context.runtime.bots.memory.forget(
           bot.id,
@@ -69,8 +76,8 @@ export const BOT_MEMORY_METHODS = [
     share: 'not-shared',
     params: BotMemoryEdit,
     handler: async (params, context) => {
-      context.runtime.bots.assertEnabled()
-      const { bot } = namedOrCallerBot(params, context)
+      ownerOnly(context, 'Edit or undo memories in Loupist Bot Settings.')
+      const { bot } = namedOrCallerBot(params, context, 'memory')
       if (params.fact === undefined && params.text.trim() === '') {
         throw new InvalidArgumentError('Missing text')
       }
@@ -105,8 +112,7 @@ export const BOT_MEMORY_METHODS = [
     params: BotChat,
     handler: async (params, context) => {
       const { runtime } = context
-      runtime.bots.assertEnabled()
-      const { bot } = namedOrCallerBot(params, context)
+      const { bot } = namedOrCallerBot(params, context, 'memory')
       const listed = runtime.bots.memory.history(bot.id)
       let view = historyViews.get(listed)
       if (!view) {
@@ -122,8 +128,8 @@ export const BOT_MEMORY_METHODS = [
     share: 'not-shared',
     params: BotMemoryUndo,
     handler: async (params, context) => {
-      context.runtime.bots.assertEnabled()
-      const { bot } = namedOrCallerBot(params, context)
+      ownerOnly(context, 'Edit or undo memories in Loupist Bot Settings.')
+      const { bot } = namedOrCallerBot(params, context, 'memory')
       return {
         undone: await context.runtime.bots.memory.undo(bot.id, botHomeFolder(bot), params.id)
       }

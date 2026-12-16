@@ -27,7 +27,7 @@ export function currentListingLabel(scope: InvestmentScope, id: string) {
 }
 
 export function useProjectWatch(scope: InvestmentScope) {
-  const api = scope.host === 'local' && scope.kind === 'project' ? window.api?.assets : undefined
+  const api = scope.host === 'local' ? window.api?.assets : undefined
   const key = workspaceKey(scope)
   const workspace = scope.workspace
   const subscribe = useCallback(

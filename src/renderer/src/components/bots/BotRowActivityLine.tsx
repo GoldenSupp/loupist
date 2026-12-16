@@ -15,7 +15,7 @@ import { usePublishedBotNeedsYou } from './bot-needs-you-published'
 import { useStructuredAgentSessionsStarting } from '@/components/native-chat/session/status/structured-agent-session-status-hooks'
 import { formatUiShortTimeAgo } from '@/i18n/short-time-ago'
 import { formatUiRelativeTime } from '@/i18n/relative-time-format'
-import { stripInlineMarkdownForToc } from '@/components/editor/markdown/navigation/markdown-toc-text'
+import { markdownPlainText } from '../../../../shared/markdown/markdown-plain-text'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store'
 import { chatPaneKey } from '../../../../shared/agent-session/view/structured-agent-session-projection'
@@ -245,7 +245,7 @@ export function BotRowLineText({
       <>
         <BotRowPlaceLabel place={line.place} />
         {' · '}
-        {line.text}
+        {markdownPlainText(line.text)}
       </>
     )
   }
@@ -275,10 +275,7 @@ export function BotHoverLatestLine({
     line.kind === 'activity' && line.at !== null
       ? formatUiRelativeTime(line.at - now, intlLocale)
       : null
-  // Block markers first (list bullets, headings, quotes), then inline links and emphasis.
-  const text = stripInlineMarkdownForToc(
-    lineText(t, line, now).replace(/^\s*(?:[-*+]|\d+\.|#{1,6}|>)\s+/gm, '')
-  )
+  const text = lineText(t, line, now)
   return (
     <div
       className={cn(
@@ -319,7 +316,8 @@ function ReplyingAtLabel({ place }: { place: BotRowPlace }): React.JSX.Element {
 // Takes the render's t, not module translate(): React Compiler memoizes this call on its arguments,
 // so a module translate() here kept the previous language after a switch.
 function lineText(t: Translate, line: BotRowLine, now: number): string {
-  return botRowLineText(line, t, (by) => formatWaitTime(by, now))
+  const text = botRowLineText(line, t, (by) => formatWaitTime(by, now))
+  return line.kind === 'activity' ? markdownPlainText(text) : text
 }
 
 /** What a bot's line says while its server can't be reached. */
