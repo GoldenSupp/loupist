@@ -10,3 +10,11 @@ export type DrawnTabPlacement = {
   createdAt?: number
   split?: NewGroupSplit
 }
+
+export type OpenInvestmentTabFields = DrawnTabPlacement & {
+  type: 'openInvestmentTab'
+  tabId: string
+  entityId: string
+  /** Only retarget the tab if it still shows the selection the window replaced. */
+  previousEntityId?: string
+}

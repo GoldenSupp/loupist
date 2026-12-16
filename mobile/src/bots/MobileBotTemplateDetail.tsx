@@ -30,7 +30,7 @@ export function MobileBotTemplateDetail(props: {
     <View style={styles.page}>
       <SheetHeader
         title={botTemplateWord(template, 'name', t)}
-        subtitle={t('bots.templates.byOrca', '{{category}} · by Orca', {
+        subtitle={t('bots.templates.byOrca', '{{category}} · by Loupist', {
           category: label(template.category)
         })}
         onBack={{
@@ -112,7 +112,7 @@ export function MobileBotTemplateDetail(props: {
         <Text style={[styles.note, styles.inset]}>
           {t(
             'bots.templates.comesWithNote',
-            'Schedules start turned off. Automations and connectors are set up in its first chat, once you pick the repo or channel.'
+            'Schedules start off. Review the time and prompt in Automations before turning one on.'
           )}
         </Text>
       </ScrollView>

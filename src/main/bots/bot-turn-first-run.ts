@@ -7,9 +7,7 @@ import { BOT_APPEND_FIRST_RUN_RULES, BOT_FIRST_RUN_RULES } from './bot-preamble'
 import type { BotFirstRun } from './bot-turn-context-types'
 import type { BotTurnGiven } from './bot-turn-given'
 
-/** Null outside first run. `soul`: SOUL.md as the turn read it; null when the read failed. The bot
- *  may write it only when it is confirmed missing or still as Orca seeded it. Any other file, or one
- *  that could not be read, may be the owner's and gets the append-only rule. */
+// An unreadable file may contain owner edits. Even a fresh identity requires an explicit request.
 export async function botTurnFirstRunRules(
   fs: Partial<Pick<BotHomeFilesystem, 'fileMissing'>>,
   firstRun: Pick<BotFirstRun, 'active'>,
@@ -20,9 +18,9 @@ export async function botTurnFirstRunRules(
   if (!firstRun.active(entry.botId, sessionId)) {
     return null
   }
-  const writable =
+  const fresh =
     soul === null
       ? (await fs.fileMissing?.(join(entry.folder, 'SOUL.md'))) === true
       : isStarterSoul(soul) || isProposalSoul(soul)
-  return writable ? BOT_FIRST_RUN_RULES : BOT_APPEND_FIRST_RUN_RULES
+  return fresh ? BOT_FIRST_RUN_RULES : BOT_APPEND_FIRST_RUN_RULES
 }

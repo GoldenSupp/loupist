@@ -4,7 +4,7 @@ import { sliceAtCodeUnitLimit } from '../text/surrogate-safe-text-slice'
 import {
   BOT_CONNECTOR_NAMES,
   BOT_TEMPLATE_CATEGORIES,
-  BOT_TEMPLATES,
+  BOT_TEMPLATE_GALLERY,
   type BotTemplate,
   type BotTemplateCategory,
   type BotTemplateSkill
@@ -71,12 +71,10 @@ export function botTemplateMatches(
 }
 
 /** The catalog in its category order, each category with the templates the search kept. */
-export function botTemplateGroups(
-  matches: (template: BotTemplate) => boolean
-): { category: BotTemplateCategory; templates: BotTemplate[] }[] {
+export function botTemplateGroups(matches: (template: BotTemplate) => boolean) {
   return BOT_TEMPLATE_CATEGORIES.map((category) => ({
     category,
-    templates: BOT_TEMPLATES.filter(
+    templates: BOT_TEMPLATE_GALLERY.filter(
       (template) => template.category === category && matches(template)
     )
   })).filter((group) => group.templates.length > 0)

@@ -1,4 +1,4 @@
-// `orca bot create --offer`: a bot proposes a new bot, and Orca puts a card in its chat. Nothing is
+// `loupist bot create --offer`: a bot proposes a new bot, and Loupist puts a card in its chat. Nothing is
 // created until the owner presses Create bot on it.
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
@@ -6,6 +6,7 @@ import type { AgentJournalPlainStatusItem } from '../../../../shared/agent-sessi
 import { AGENT_SESSION_TURN_NOTICE_PRESENTATION } from '../../../../shared/agent-session/journal/agent-session-turn-notice'
 import { tuiAgentDisplayName } from '../../../../shared/agent-launch/catalog/tui-agent-display-names'
 import { piModelOptionIdRefusal } from '../../../../shared/agent-session/options/catalog-providers/agent-session-option-catalog-pi'
+import { botTemplate } from '../../../../shared/bots/bot-templates'
 import { parseBotAvatar, randomMascotAvatar } from '../../../../shared/bot-avatar'
 import { BOTS_CREATE_RUNTIME_CAPABILITY } from '../../../../shared/bot-runtime-capabilities'
 import type { BotAgent } from '../../../../shared/bot-types'
@@ -142,18 +143,18 @@ async function readBotOfferDestination(
   if (!status.capabilities?.includes(BOTS_CREATE_RUNTIME_CAPABILITY)) {
     throw new RemoteRuntimeClientError(
       'incompatible_runtime',
-      `${server.name} does not support bot creation. Update Orca on that server and try again.`
+      `${server.name} does not support bot creation. Update Loupist on that server and try again.`
     )
   }
   const installationId = status.hostDescriptor?.installationId
   if (!installationId) {
-    throw new InvalidArgumentError(`Could not verify the identity of Orca on ${server.name}.`)
+    throw new InvalidArgumentError(`Could not verify the identity of Loupist on ${server.name}.`)
   }
   const choices = await read('bots.agentChoices', OfferDestinationAgents, { proposedName: name })
   if (!choices.offer) {
     throw new RemoteRuntimeClientError(
       'incompatible_runtime',
-      `Update Orca on ${server.name} so it can check a remote bot offer.`
+      `Update Loupist on ${server.name} so it can check a remote bot offer.`
     )
   }
   if (!choices.offer.botsEnabled) {
@@ -161,7 +162,9 @@ async function readBotOfferDestination(
   }
   if (!choices.offer.nameTaken) {
     if (!choices.offer.accountReady) {
-      throw new InvalidArgumentError(`Ask your owner to sign in to Orca on ${server.name} first.`)
+      throw new InvalidArgumentError(
+        `Ask your owner to sign in to Loupist on ${server.name} first.`
+      )
     }
     if (!choices.agents.includes(agent) || choices.unavailable?.[agent]) {
       throw new InvalidArgumentError(
@@ -233,7 +236,7 @@ export const BOT_CREATE_OFFER_METHOD = defineMethod({
     // Null for a session this host doesn't run.
     const chat = await host?.captureAgentStartDestination(callerSessionId)
     if (!host || !chat) {
-      throw new InvalidArgumentError('Run this from your chat in Orca.')
+      throw new InvalidArgumentError('Run this from your chat in Loupist.')
     }
     const agent = proposal.agent ?? bot.agent
     const model = proposal.launch?.model
@@ -249,7 +252,8 @@ export const BOT_CREATE_OFFER_METHOD = defineMethod({
         message: `${remote.destination.label} already has a bot named ${proposal.name}; no offer was shown. Pick another name.`
       }
     }
-    const mascot = parseBotAvatar(randomMascotAvatar(null))
+    const mascot = botTemplate(proposal.templateId)?.mascot
+    const random = mascot ? null : parseBotAvatar(randomMascotAvatar(null))
     const offeredAt = Date.now()
     const offerId = randomUUID()
     const offer = {
@@ -258,7 +262,7 @@ export const BOT_CREATE_OFFER_METHOD = defineMethod({
       proposal: {
         ...proposal,
         ...(proposal.launch ? { agent } : {}),
-        ...(mascot?.kind === 'mascot' ? { mascot: mascot.id } : {})
+        mascot: mascot ?? (random?.kind === 'mascot' ? random.id : undefined)
       },
       offeredAt
     }

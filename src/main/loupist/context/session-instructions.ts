@@ -26,17 +26,17 @@ function cliInstructions(knowledgeEnabled: boolean, bot: boolean): string[] {
     'portfolio/<book-id>',
     ...(knowledgeEnabled ? ['world/graph', 'world/<entity-id>', 'lens/<kind>/<slug>'] : []),
     'automations/<id>',
-    'mcp/<server-uuid>',
-    ...(bot ? [] : ['programs/<uuid>'])
+    ...(bot ? [] : ['mcp/<server-uuid>', 'programs/<uuid>'])
   ]
   return [
     'Use the local `loupist` CLI in this workspace. Read the relevant guide first with `loupist skills get <name>` in plain text. Use `--json` for workspace commands.',
-    `Use the built-in Loupist feature via the \`loupist\` CLI first for Charts (prices, OHLCV, indicators, Chart Scripts), Watchlist, Portfolio, ${knowledgeEnabled ? 'Knowledge, ' : ''}Automations and My code. Return clickable \`loupist:\` links that open the results inside Loupist. Do not substitute an external website, browser or app unless explicitly requested. You may fetch public data programmatically to populate a native view.`,
+    `Use the built-in Loupist feature via the \`loupist\` CLI first for Charts (prices, OHLCV, indicators, Chart Scripts), Watchlist, Portfolio, ${knowledgeEnabled ? 'Knowledge, ' : ''}Automations${bot ? '' : ' and My code'}. Return clickable \`loupist:\` links that open the results inside Loupist. Do not substitute an external website, browser or app unless explicitly requested. You may fetch public data programmatically to populate a native view.`,
     'Read `loupist-chart` for Charts and `loupist-assets` for Watchlist. Bind live quotes to the exact row’s chartId.',
     'For backtests or parameter searches, read `loupist skills get rule-test` first.',
     ...(bot
       ? [
-          'For bot schedules read `loupist-automation`. Manage this bot’s MCP servers via `loupist bot tools`. Respect project-only access limits.'
+          'Use your own workspace for native views. Handle requests here unless the owner asks for a worker or a share. For portfolios read `loupist-portfolio`.',
+          'For schedules read `loupist-automation` and use `loupist automations create --bot <your name>`. Manage your own MCP servers via `loupist bot tools`. Point your owner to Bot Settings → Tools. Respect project access limits.'
         ]
       : [
           'For live account sync read `loupist-portfolio` and `loupist-automation`. Use one live book per account and a local bridge in [My code](loupist:programs). The user starts it. Use [Automations](loupist:automations) for recurring briefs.',

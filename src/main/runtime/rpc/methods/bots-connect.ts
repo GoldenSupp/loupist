@@ -76,7 +76,7 @@ export const BOT_CONNECT_METHODS = [
     handler: async ({ source, result }, context) => {
       assertConnectSourceAllowed(source)
       if (!CONNECTOR_CONNECT_CODE_PATTERN.test(result)) {
-        throw new InvalidArgumentError('That is not an Orca connect link.')
+        throw new InvalidArgumentError('That is not a Loupist connect link.')
       }
       return withHostCloudClient(context, (client) =>
         redeemConnectorFallback(source, client, result, keepLogin(source))

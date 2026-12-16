@@ -43,7 +43,7 @@ export function NewBotPurposeField({
           aria-describedby={tooLong ? counterId : undefined}
           value={value}
           maxLength={BOT_PURPOSE_MAX_LENGTH}
-          placeholder={t('bots.new.purposePlaceholder', 'Who it is and what it does')}
+          placeholder={t('bots.new.purposePlaceholder', 'What should this bot do?')}
           onChange={(event) => onChange(event.target.value)}
         />
       </div>

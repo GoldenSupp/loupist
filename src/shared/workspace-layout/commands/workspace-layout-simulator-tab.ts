@@ -16,7 +16,7 @@ export function openDesktopTab(
   const entityId = command.type === 'openInvestmentTab' ? command.entityId : command.tabId
   if (command.type === 'openInvestmentTab' && command.previousEntityId !== undefined) {
     const tab = model.workspaces[key]?.tabs.find((entry) => entry.id === command.tabId)
-    if (!tab || tab.kind !== 'investment') {
+    if (!tab || tab.kind !== 'investment' || context.visibility?.tab(tab) === false) {
       return refuse('tab_not_found')
     }
     if (tab.entityId === entityId) {

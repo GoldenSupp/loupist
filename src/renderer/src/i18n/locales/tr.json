@@ -31522,8 +31522,6 @@
       "contextEnvVars": "Ortam değişkenleri",
       "contextEnvCount": "{{count}} devralındı",
       "contextNone": "Yok",
-      "contextSecrets": "Proje gizli bilgileri",
-      "contextSecretsGranted": "{{total}} öğeden {{granted}} tanesine izin verildi",
       "contextSkills": "Proje becerileri",
       "contextSkillsLinked": "Bağlı",
       "contextInstructions": "Talimatlar",
@@ -32030,7 +32028,6 @@
       "boundProject": "Bağlı proje",
       "boundProjectDetail": "İsteğe bağlı. Bu botu bağımsız bir klasör botu olarak tutmak için boş bırakın.",
       "standaloneBot": "Yok (bağımsız)",
-      "secretGrantDetail": "Bot sahibinin onayladığı çalıştırmalarda bu botun bu proje gizli bilgisini kullanmasına izin verin.",
       "backToItems": "Ana sayfaya dön",
       "itemsStale": {
         "shortTitle": "Eskimiş sayılma süresi",

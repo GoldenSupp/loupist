@@ -35,9 +35,9 @@ import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/ag
 import {
   getBotProjectDisabledSkills,
   mergeBotEffectiveSkillRepoIds,
-  resolveBotSessionEnv,
-  type BotProjectRuntimeEnvStore
+  resolveBotSessionEnv
 } from './bot-project-runtime-env'
+import type { BotProjectStore } from './bot-bound-project'
 import { appendBotBoundProjectInstructions } from './bot-project-session-context'
 
 /** The agents that reload a watched skills folder mid-chat (checked on Claude 2.1.319, Codex 0.163). */
@@ -53,7 +53,7 @@ export function botStructuredSessionWiring(
       getBots?: () => readonly Bot[]
       getRepos: () => readonly Repo[]
       getSettings?: () => Parameters<typeof botEffectiveLaunchOptions>[0]
-    } & BotProjectRuntimeEnvStore
+    } & BotProjectStore
     /** First-run setup's end, each bot's MEMORY.md, and owner Home Chat composer-switch default sync. */
     bots: Pick<BotController, 'endFirstRun' | 'memory' | 'setHome'>
     /** The bot's chats as a turn end reads them. */

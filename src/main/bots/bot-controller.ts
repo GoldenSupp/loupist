@@ -43,6 +43,7 @@ import {
 import { allocateBotHome, makeBotsHome, type BotsHomeCreateInput } from './bot-home-workspace'
 import { withoutBotHandover } from './bot-side-chat-handover'
 import { newBotRecord } from './bot-new-record'
+import { assertBotProjectAvailable } from './bot-bound-project'
 import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
 import type { BotHomeOf } from '../../shared/bots/bot-home-of'
 
@@ -182,6 +183,7 @@ export class BotController {
     origin: BotOrigin = {},
     checkpoint?: BotAllocationCheckpoint
   ): Promise<Bot> {
+    assertBotProjectAvailable(input.projectId, store)
     const name = freeBotName(store.getBotsIncludingPending?.() ?? store.getBots(), input.name)
     const draft = { ...newBotRecord({ ...input, name }, Date.now()), ...origin }
     const bot = { ...draft, ...(await allocateBotHome(this.deps, store, draft, input, checkpoint)) }
@@ -217,6 +219,7 @@ export class BotController {
       if (updates === null) {
         return home.bot
       }
+      assertBotProjectAvailable(updates.projectId, store)
       const pictureChoice = [updates.avatar, updates.avatarColor, updates.avatarOutfit].some(
         (value) => value !== undefined
       )
@@ -285,9 +288,8 @@ export class BotController {
     if (!isUploadAvatar(bot.avatar)) {
       return null
     }
-    return this.deps.filesystem.readBytes(
-      join(botHomeFolder(bot, this.deps.botsRoot()), BOT_AVATAR_FILE)
-    )
+    const home = botHomeFolder(bot, this.deps.botsRoot())
+    return this.deps.filesystem.readBytes(join(home, BOT_AVATAR_FILE))
   }
 
   /** Not a user edit: the Chat module names that person's Home Chat and its agent. Throws

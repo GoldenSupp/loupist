@@ -141,6 +141,15 @@ function resolveContext(
     host,
     hostName: selectExecutionHostDisplayLabel(state, host)
   }
+  const parsed = parseWorkspaceKey(id)
+  const folder =
+    parsed?.type === 'folder'
+      ? findIndexedFolderWorkspaceOwner(
+          selectFolderWorkspaces(state),
+          parsed.folderWorkspaceId,
+          host
+        )
+      : null
   if (bot) {
     if (!bot.isOwnWorkspace || bot.agent.hostId !== host) {
       return null
@@ -151,18 +160,10 @@ function resolveContext(
       owner: bot.agent.id,
       agent: bot.agent,
       title: bot.agent.name,
+      chartDirectory: folder?.folderPath,
       workspaceName: bot.agent.name
     }
   }
-  const parsed = parseWorkspaceKey(id)
-  const folder =
-    parsed?.type === 'folder'
-      ? findIndexedFolderWorkspaceOwner(
-          selectFolderWorkspaces(state),
-          parsed.folderWorkspaceId,
-          host
-        )
-      : null
   const worktree = findIndexedWorktreeOwnerForHost(selectWorktreesByRepo(state), id, host)
   if ((!folder && !worktree) || (folder && folder.botOwner)) {
     return null

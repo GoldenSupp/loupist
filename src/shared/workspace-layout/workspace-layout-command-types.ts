@@ -1,7 +1,7 @@
 import type { OpenBrowserTabFields } from './workspace-layout-browser-open-command'
 // Pure commands change layout only; runtime owns catalog/path/host-support/liveness refusals requiring external facts.
 
-import type { DrawnTabPlacement } from './workspace-layout-tab-placement'
+import type { DrawnTabPlacement, OpenInvestmentTabFields } from './workspace-layout-tab-placement'
 import type { LayoutClientVisibility } from './client-views/workspace-layout-client-visibility'
 import type { LiveTerminalAdoption } from './commands/workspace-layout-terminal-adoption'
 import type { SleepingAgentSessionRecord } from '../agent-session/lifecycle/agent-session-resume'
@@ -216,13 +216,7 @@ export type LayoutCommand =
       initial?: InitialSurfaceReason
       split?: NewGroupSplit
     })
-  | (On &
-      DrawnTabPlacement & {
-        type: 'openInvestmentTab'
-        tabId: string
-        entityId: string
-        previousEntityId?: string
-      })
+  | (On & OpenInvestmentTabFields)
   /** A bot group's room; `botGroupId` is the tab's entity: the group's id, or a thread's. */
   | (On & DrawnTabPlacement & { type: 'openRoomTab'; tabId?: string; botGroupId: string })
   | (On & { type: 'startPane'; paneKey: string })

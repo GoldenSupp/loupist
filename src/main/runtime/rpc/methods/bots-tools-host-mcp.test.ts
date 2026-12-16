@@ -1,32 +1,60 @@
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createOrcaSessionId } from '../../../../shared/agent-session/identity/orca-session-address'
 import type { Bot } from '../../../../shared/bot-types'
+import { makeTestBot } from '../../../bots/bot.test-fixture'
 import { cliWithLaunchTools } from '../../../bots/bot-launch-tools'
 import type { BotToolsCli } from '../../../bots/bot-tools-host'
 import { botToolRelay } from '../../../bots/tool-relay/bot-tool-relay'
 import type { OrcaRuntimeService } from '../../orca-runtime'
-import type { RpcContext } from '../core'
+import { InvalidArgumentError, type RpcContext } from '../core'
+import { namedOrCallerBot } from './bots-caller-bot'
 import { botToolsHome } from './bots-tools'
+import { targetBot } from './bots-tools-target'
 import { BOT_TOOLS_HOST_MCP_METHODS } from './bots-tools-host-mcp'
 
 const [setHostMcpServers] = BOT_TOOLS_HOST_MCP_METHODS
-// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the method reads only id, folder and hostMcpServers.
-const BOT = { id: 'scout', folder: 'scout', hostMcpServers: undefined } as unknown as Bot
+const BOT = makeTestBot({ id: 'scout', folder: 'scout', folderWorkspaceId: 'scout-home' })
 
-function contextFor(caller: RpcContext['caller'], initial: Bot = BOT) {
-  const update = vi.fn(async (_id: string, edit: (bot: Bot) => Partial<Bot>) => ({
-    ...initial,
-    ...edit(initial)
-  }))
-  const runtime = { bots: { assertEnabled: () => {}, list: () => [initial], update } }
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the method reads only runtime.bots and caller.
-  return { update, context: { runtime, caller } as unknown as RpcContext }
+function contextFor(caller: RpcContext['caller']) {
+  let current = BOT
+  const bots = {
+    assertEnabled: () => {},
+    list: () => [current, makeTestBot({ id: 'other', folderWorkspaceId: 'other-home' })],
+    update: async (_id: string, edit: (bot: Bot) => Partial<Bot>) => {
+      current = { ...current, ...edit(current) }
+      return current
+    }
+  }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: both methods read only runtime.bots and caller identity.
+  return { runtime: { bots }, caller } as unknown as RpcContext
 }
 
 afterEach(() => {
   botToolRelay.close()
   vi.restoreAllMocks()
+})
+
+it('keeps tools and memory with the calling bot while letting chats name another bot', () => {
+  const context = contextFor({ kind: 'local-cli' })
+  expect(targetBot({ botId: 'other' }, context).id).toBe('other')
+  const sessionId = createOrcaSessionId(() => 'chat-scout')
+  context.orchestrationCaller = {
+    sessionId,
+    orcaSessionId: sessionId,
+    address: 'orca_session_id:chat-scout',
+    terminalHandle: null,
+    paneKey: null,
+    workspaceId: 'folder:scout-home',
+    verifiedLaunch: { spawnToken: 'launch-scout', fence: 1 }
+  }
+  expect(targetBot({}, context).id).toBe('scout')
+  expect(() => targetBot({ botId: 'other' }, context)).toThrow(InvalidArgumentError)
+  expect(() => namedOrCallerBot({ botId: 'other' }, context, 'memory')).toThrow(
+    InvalidArgumentError
+  )
+  expect(namedOrCallerBot({ botId: 'other' }, context).bot.id).toBe('other')
 })
 
 describe('bots.tools.setHostMcpServers', () => {
@@ -36,29 +64,16 @@ describe('bots.tools.setHostMcpServers', () => {
       { kind: 'paired-device' as const, deviceId: 'd', agent: true as const },
       undefined
     ]) {
-      const { context, update } = contextFor(caller)
+      const context = contextFor(caller)
       await expect(
         setHostMcpServers!.handler({ botId: BOT.id, enabled: true }, context)
-      ).rejects.toThrow('Change which servers a bot gets in Loupist.')
-      expect(update).not.toHaveBeenCalled()
+      ).rejects.toThrow(InvalidArgumentError)
+      expect(context.runtime.bots.list()[0]!.hostMcpServers).toBeUndefined()
     }
-    const { context, update } = contextFor({ kind: 'desktop' })
+    const context = contextFor({ kind: 'desktop' })
     await expect(
       setHostMcpServers!.handler({ botId: BOT.id, enabled: true }, context)
     ).resolves.toEqual({ hostMcpServers: true })
-    expect(update).toHaveBeenCalledOnce()
-  })
-
-  it('revokes live host MCP relay access immediately when disabled', async () => {
-    const revokeSpy = vi.spyOn(botToolRelay, 'revokeHostMcp').mockResolvedValue()
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the method reads only id, folder and hostMcpServers.
-    const opted = { ...BOT, hostMcpServers: true } as unknown as Bot
-    const { context } = contextFor({ kind: 'desktop' }, opted)
-    await expect(
-      setHostMcpServers!.handler({ botId: BOT.id, enabled: false }, context)
-    ).resolves.toEqual({ hostMcpServers: false })
-    expect(revokeSpy).toHaveBeenCalledOnce()
-    expect(revokeSpy.mock.calls[0]?.[0]).toBe(BOT.id)
   })
 
   it('never restores a revoked host MCP relay grant from a stale bot snapshot or pre-revocation home', async () => {

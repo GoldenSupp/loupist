@@ -107,9 +107,9 @@ describe('botCreateErrorMessage', () => {
   })
 
   it('names the older limit when the host refused a long purpose', () => {
-    const message = botCreateErrorMessage(olderHost, 'x'.repeat(201), 'Orca build-box')
+    const message = botCreateErrorMessage(olderHost, 'x'.repeat(201), 'build-box')
     expect(message).toContain('200')
-    expect(message).toContain('Orca build-box')
+    expect(message).toContain('build-box')
   })
 
   it('preserves the original refusal when the purpose was within the older limit', () => {

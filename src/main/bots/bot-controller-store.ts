@@ -12,6 +12,7 @@ import {
 } from '../../shared/bots/bot-home-of'
 import type { BotHostUpdates } from '../../shared/rpc-contract/bots-params'
 import type { RuntimeStore } from '../runtime/construction/runtime-store-contract'
+import type { BotProjectStore } from './bot-bound-project'
 import { readBotHomePicture } from './bot-avatar-revision'
 import { type BotHomeFilesystem, botHomeFolder, writeBotHome } from './bot-home'
 
@@ -38,7 +39,8 @@ export type BotStore = Required<
     | 'updateFolderWorkspace'
   >
 > &
-  OfferStorage
+  OfferStorage &
+  BotProjectStore
 
 export type BotOfferStore = BotStore & Required<OfferStorage>
 

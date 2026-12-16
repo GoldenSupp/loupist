@@ -13,12 +13,12 @@ import { createSessionHostVerification } from '../mcp-servers/session-host-mcp-v
 import { sessionMcpLaunchRead } from '../mcp-servers/session-mcp-launch-read'
 import { sessionHostMcpDelivered } from '../mcp-servers/session-host-mcp-delivery'
 import { getBotMcpWorkspaceKey } from './bot-project-session-context'
-import type { BotProjectRuntimeEnvStore } from './bot-project-runtime-env'
+import type { BotProjectStore } from './bot-bound-project'
 
 export function createBotSessionToolWiring(
   botOfRecord: (record: AgentSessionRecord) => Bot | null,
   botById: (botId: string) => Bot | undefined,
-  store: () => BotProjectRuntimeEnvStore
+  store: () => BotProjectStore
 ): Required<Pick<StructuredAgentSessionRuntimeDeps, 'resolveSessionToolServers' | 'launchTools'>> {
   /** The tools each chat's running agent launched with; a chat with none here never refreshes.
    *  Zero-server launches are tracked separately so they cannot evict warm chats with MCP tools. */

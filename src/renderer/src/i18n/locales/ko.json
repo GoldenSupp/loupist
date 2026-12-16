@@ -32157,21 +32157,21 @@
       "close": "닫기",
       "comesWith": "포함 항목",
       "comesWithHelp": "템플릿 일정 및 설정 정보",
-      "comesWithNote": "일정은 꺼진 상태로 시작합니다. 자동화와 커넥터는 저장소나 채널을 고른 뒤 첫 채팅에서 설정합니다.",
+      "comesWithNote": "일정은 기본적으로 꺼져 있습니다. 자동화에서 시간과 요청 내용을 확인한 뒤 켜세요.",
       "keepSkill": "{{skill}} 스킬 추가",
       "stateOff": "꺼짐",
       "stateFirstChat": "첫 채팅",
       "stateNotConnected": "연결되지 않음",
       "needsSetup": "설정 필요",
-      "publisher": "Orca 제작",
-      "official": "공식 Orca 템플릿",
+      "publisher": "Loupist 제작",
+      "official": "공식 Loupist 템플릿",
       "useTemplate": "템플릿 사용…",
       "inItsChat": "채팅에서",
       "firstChat": "처음 하는 일",
       "useNamed": "{{name}} 사용",
       "use": "사용",
-      "noMatch": "“{{query}}”과(와) 일치하는 템플릿 없음",
-      "noMatchLine": "빈 봇을 시작하고 첫 채팅에서 어떤 용도인지 알려 주세요.",
+      "noMatch": "“{{query}}” 검색 결과가 없습니다",
+      "noMatchLine": "빈 봇을 만들고 첫 채팅에서 맡길 일을 알려 주세요.",
       "blankFor": "“{{query}}”용 빈 봇",
       "clearSearch": "검색 지우기",
       "closeTooltip": "닫기 · Esc",
@@ -32187,7 +32187,9 @@
         "support": "지원 및 분류",
         "planning": "계획 및 문서",
         "ops": "운영",
-        "personal": "개인 비서"
+        "personal": "개인 비서",
+        "markets": "시장",
+        "research": "리서치 및 후속 작업"
       },
       "paletteLine": "봇 템플릿",
       "pr-review": {
@@ -32580,6 +32582,70 @@
             "action": "준비 노트"
           }
         }
+      },
+      "watchlist-brief": {
+        "name": "관심 자산 브리핑",
+        "line": "저장된 시세를 요약하고 해당 차트로 연결합니다.",
+        "firstChat": "이 워크스페이스에서 어떤 종목을 살펴볼지 묻습니다.",
+        "watches": "Loupist에 등록한 관심 자산",
+        "does": "최근 시세와 기준 시각을 정리하고 각 종목의 차트 링크를 제공합니다.",
+        "reports": "요청할 때나 평일 브리핑을 켜 두면 이 채팅에서",
+        "example1": "관심 종목 세 개 중 두 개는 오늘 오전 시세가 있습니다.",
+        "example2": "나머지 한 종목은 최근 시세가 없고 차트도 금요일까지만 나옵니다.",
+        "schedules": {
+          "weekday-brief": {
+            "when": "평일 오전 9시",
+            "what": "관심 자산 시세 요약"
+          }
+        }
+      },
+      "portfolio-snapshot": {
+        "name": "포트폴리오 요약",
+        "line": "저장된 포트폴리오를 요약하고 평가액이 빠진 자산을 표시합니다.",
+        "firstChat": "어떤 포트폴리오를 확인할지 묻습니다.",
+        "watches": "직접 선택한 Loupist 포트폴리오",
+        "does": "보유 내역을 통화별로 정리하고 평가액이 없는 자산을 표시합니다.",
+        "reports": "요청할 때나 주간 요약을 켜 두면 이 채팅에서",
+        "example1": "모의 포트폴리오에는 두 가지 통화로 표시된 자산이 총 다섯 개 있습니다.",
+        "example2": "한 자산의 평가액이 빠져 있어 합계에는 네 자산만 반영했습니다.",
+        "schedules": {
+          "weekly-snapshot": {
+            "when": "금요일 오후 4시",
+            "what": "포트폴리오 요약"
+          }
+        }
+      },
+      "research-notes": {
+        "name": "리서치 노트",
+        "line": "자료를 요약하고 각 내용의 출처를 표시합니다.",
+        "firstChat": "어떤 질문과 자료로 시작할지 묻습니다.",
+        "watches": "리서치를 위해 공유한 자료",
+        "does": "자료의 핵심 내용을 정리하고 각 내용에 출처 링크를 덧붙입니다.",
+        "reports": "요청할 때나 주간 정리를 켜 두면 이 채팅에서",
+        "example1": "개장일은 연차보고서 14쪽에 나와 있습니다.",
+        "example2": "두 번째 지점의 개장일은 두 문서 모두에 없습니다.",
+        "schedules": {
+          "weekly-recap": {
+            "when": "금요일 오후 3시",
+            "what": "주간 리서치 정리"
+          }
+        }
+      },
+      "open-items": {
+        "name": "미완료 항목",
+        "line": "끝나지 않은 일과 답변이 필요한 질문을 모아 보여 줍니다.",
+        "firstChat": "어떤 일을 계속 확인할지 묻습니다.",
+        "watches": "이 봇의 미완료 항목",
+        "does": "답변이 필요한 질문을 정리하고 해당 항목으로 연결합니다.",
+        "reports": "요청할 때나 평일 알림을 켜 두면 이 채팅에서",
+        "example1": "미완료 항목 두 개 중 출처 검토에 답변이 필요합니다.",
+        "example2": "보고서는 어느 판을 기준으로 할까요?",
+        "schedules": {
+          "weekday-reminder": {
+            "when": "평일 오후 4시",
+            "what": "미완료 항목 알림"
+          }
+        }
       }
     },
     "options": {
@@ -32608,8 +32674,8 @@
       "hostUpdate": "{{host}}의 Orca 업데이트",
       "hostNoBots": "{{host}}의 Orca는 아직 봇을 실행할 수 없음",
       "fromTemplate": "템플릿",
-      "purposeLabel": "정체성",
-      "purposePlaceholder": "어떤 봇이고 무엇을 하는지",
+      "purposeLabel": "봇의 역할",
+      "purposePlaceholder": "이 봇에 어떤 일을 맡길까요?",
       "usePicture": "사용",
       "pasteHint": "{{shortcut}}(으)로 이미지 붙여넣기",
       "changePicture": "사진 변경",
@@ -32653,7 +32719,7 @@
       "cancel": "취소",
       "create": "생성",
       "openFailed": "{{name}}을(를) 만들었지만 아직 열 수 없습니다.",
-      "watches": "감시 대상",
+      "watches": "확인할 대상",
       "does": "하는 일",
       "reports": "보고",
       "takesOver": "인수 대상",
@@ -32671,8 +32737,8 @@
         "computerOffline": "오프라인",
         "findingAgents": "에이전트 찾는 중…",
         "identityTooLong": "너무 깁니다",
-        "noAgents": "에이전트 없음",
-        "noAgentsAvailable": "쓸 수 있는 에이전트 없음",
+        "noAgents": "준비된 채팅 에이전트 없음",
+        "noAgentsAvailable": "설정 → 에이전트에서 채팅 에이전트를 설정하거나 설정 → 계정에서 로그인하세요.",
         "pictureLoading": "이미지를 불러오는 중…",
         "updateOrca": "Orca 업데이트"
       },
@@ -32691,8 +32757,8 @@
         "schedules_one": "일정 {{count}}개",
         "needsApps_one": "앱 {{count}}개 필요"
       },
-      "identityWatches": "감시: {{what}}",
-      "identityReports": "보고: {{what}}",
+      "identityWatches": "확인할 대상은 {{what}}입니다.",
+      "identityReports": "{{what}} 알려 드립니다.",
       "wslSetupFailedShort": "설정을 마치지 못함",
       "wslSettingUp": "설정 중…",
       "wslSetup": {
@@ -33472,8 +33538,6 @@
       "contextEnvVars": "환경 변수",
       "contextEnvCount": "{{count}}개 상속됨",
       "contextNone": "없음",
-      "contextSecrets": "프로젝트 시크릿",
-      "contextSecretsGranted": "{{total}}개 중 {{granted}}개 허용됨",
       "contextSkills": "프로젝트 스킬",
       "contextSkillsLinked": "연결됨",
       "contextInstructions": "지침",
@@ -34732,8 +34796,7 @@
       "project": "프로젝트",
       "boundProject": "연결된 프로젝트",
       "boundProjectDetail": "선택 사항입니다. 연결하지 않으면 프로젝트 없이 자체 폴더로 동작합니다.",
-      "standaloneBot": "연결 안 함",
-      "secretGrantDetail": "봇 소유자가 승인한 실행에서 이 봇이 이 프로젝트 시크릿을 사용할 수 있게 합니다."
+      "standaloneBot": "연결 안 함"
     },
     "failures": {
       "lookUnfinished": "마지막 둘러보기가 끝나지 않았습니다.",
@@ -35095,6 +35158,7 @@
     "tools": {
       "pasteInvalid": "붙여 넣은 내용이 올바르지 않습니다.",
       "checkUnfinished": "확인이 끝나지 않았습니다. 다시 확인해 다시 시도하세요.",
+      "unavailableHere": "이 컴퓨터에서는 봇 도구를 사용할 수 없습니다.",
       "signIn": {
         "notThisSignIn": "이 로그인에서 나온 주소가 아닙니다. 마지막으로 열린 페이지의 주소를 붙여 넣으세요."
       },

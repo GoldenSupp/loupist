@@ -102,7 +102,7 @@ function connect(api: DesktopAssets, workspace: string) {
 }
 
 export function useSavedCharts(scope: Context, onReveal?: (notice: ChartNotice) => void) {
-  const api = scope.host === 'local' && scope.kind === 'project' ? window.api?.assets : undefined
+  const api = scope.host === 'local' ? window.api?.assets : undefined
   const key = JSON.stringify([workspaceKey(scope), scope.chartDirectory])
   const workspace = scope.workspace
   const reveal = useLatestHandler((notice: ChartNotice) => onReveal?.(notice))

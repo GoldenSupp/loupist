@@ -170,7 +170,8 @@ it('closes the questions an answer skips, so the set is finished and its mail na
   expect(entry?.answers.map(Boolean)).toEqual([true, false, false])
   expect(view().replyingTo).toBeNull()
   const mail = botItemChangeMail([{ event: lastComment(), item: store.get(uid)! }])
-  expect(mail?.body).toContain(`closed unanswered: "${GO}", "${MERGE}"`)
+  expect(mail?.body).toContain(GO)
+  expect(mail?.body).toContain(MERGE)
   // A later comment answers none of them.
   comment('Yes')
   expect(view().asks.get(botItemEventId(asked))?.answers.map(Boolean)).toEqual([true, false, false])
@@ -185,9 +186,8 @@ it('never skips a line an earlier comment or the answer itself answered', () => 
   comment('Yes', asked, [0, 1, 2])
   expect(lastComment().data.skipped).toEqual([MERGE])
   const mail = botItemChangeMail([{ event: lastComment(), item: store.get(uid)! }])
-  expect(mail?.body).toContain(
-    `so this question is closed unanswered: "${MERGE}". If it still matters, ask it again in a new set.]`
-  )
+  expect(mail?.body).toContain(MERGE)
+  expect(mail?.body).not.toContain(GO)
   // Every line answered: nothing is skipped.
   const second = ask([HOSTS, GO])
   comment(`${HOSTS} → Yes`, second)

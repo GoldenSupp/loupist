@@ -32,6 +32,23 @@ function turn(state: AgentJournalTurnLifecycle['state']): AgentJournalRenderItem
 }
 
 describe('a kickoff whose agent ended before acknowledging it', () => {
+  it('retries an unanswered setup saved before the rename without resending over a user message', () => {
+    const submission = {
+      ...kickoff({ dispatchState: 'rejected', reason: 'setup failed' }),
+      payloadFingerprint: botKickoffFingerprint(
+        'session-1',
+        'Orca: you were just created. Start your first-run setup.'
+      )
+    }
+    const snapshot = { items: [], submissions: [submission] }
+    expect(kickoffNeedsRetry('session-1', snapshot)).toBe(true)
+    snapshot.submissions.push({
+      ...kickoff({ dispatchState: 'accepted', reason: null }),
+      payloadFingerprint: botKickoffFingerprint('session-1', 'My first request')
+    })
+    expect(kickoffNeedsRetry('session-1', snapshot, true)).toBe(false)
+  })
+
   it('ends setup and is sent again, while a send still owed keeps waiting', () => {
     const outlived = kickoff({
       dispatchState: 'unknown',

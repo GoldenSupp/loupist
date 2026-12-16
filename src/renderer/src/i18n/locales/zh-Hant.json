@@ -32063,8 +32063,6 @@
       "contextEnvVars": "環境變數",
       "contextEnvCount": "已繼承 {{count}} 個",
       "contextNone": "無",
-      "contextSecrets": "專案機密",
-      "contextSecretsGranted": "已授權 {{granted}} / {{total}} 個",
       "contextSkills": "專案技能",
       "contextSkillsLinked": "已連結",
       "contextInstructions": "指示",
@@ -33386,7 +33384,6 @@
       "boundProject": "繫結的專案",
       "boundProjectDetail": "選填。若不設定，此機器人將維持為獨立的資料夾機器人。",
       "standaloneBot": "無（獨立）",
-      "secretGrantDetail": "允許此機器人在擁有者核准的執行期間使用此專案機密。",
       "tidyUpShort": {
         "day": "每天",
         "sevenDays": "每 7 天"

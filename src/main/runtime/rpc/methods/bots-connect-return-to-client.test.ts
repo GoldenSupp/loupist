@@ -5,7 +5,7 @@ import { afterEach, expect, it } from 'vitest'
 import { CONNECTOR_PATHS } from '../../../../shared/connectors/connector-cloud-contract'
 import { ConnectorAccountTransport } from '../../../connector-cloud/connector-transport'
 import { FakeConnectorCloud } from '../../../connector-cloud/fake-connector-cloud.test-fixture'
-import type { RpcContext } from '../core'
+import { InvalidArgumentError, type RpcContext } from '../core'
 import { BOT_CONNECT_METHODS } from './bots-connect'
 
 const START = `${CONNECTOR_PATHS.github}/connect`
@@ -141,12 +141,12 @@ it('refuses Slack identity-linking calls when team sharing is off without touchi
   try {
     await expect(
       call('bots.connect.start', { source: 'slack', switchAccount: false, returnTo: 'client' })
-    ).rejects.toThrow('Sharing with teammates is not on for this Orca account.')
+    ).rejects.toThrow(InvalidArgumentError)
     await expect(call('bots.connect.cancel', { source: 'slack' })).rejects.toThrow(
-      'Sharing with teammates is not on for this Orca account.'
+      InvalidArgumentError
     )
     await expect(call('bots.connect.redeem', { source: 'slack', result: RESULT })).rejects.toThrow(
-      'Sharing with teammates is not on for this Orca account.'
+      InvalidArgumentError
     )
     expect(fake.requests).toEqual([])
   } finally {

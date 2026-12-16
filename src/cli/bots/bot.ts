@@ -28,7 +28,17 @@ export function callBots<TResult>(
   params?: Record<string, unknown>
 ) {
   // An absent params key, not `undefined`, keeps a params-less method's request shape.
-  return params === undefined ? client.call<TResult>(method) : client.call<TResult>(method, params)
+  const request =
+    params === undefined ? client.call<TResult>(method) : client.call<TResult>(method, params)
+  if (!method.startsWith('bots.tools.')) {
+    return request
+  }
+  return request.catch((error: unknown) => {
+    if (error instanceof RuntimeClientError && error.code === 'method_not_found') {
+      throw new RuntimeClientError(error.code, 'Bot tools are unavailable on this computer.')
+    }
+    throw error
+  })
 }
 
 /** bots.list; webhooks says whether the host's Orca Cloud takes webhooks, absent without one;

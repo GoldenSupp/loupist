@@ -32530,8 +32530,6 @@
       "contextEnvVars": "Variáveis de ambiente",
       "contextEnvCount": "{{count}} herdada(s)",
       "contextNone": "Nenhum",
-      "contextSecrets": "Segredos do projeto",
-      "contextSecretsGranted": "{{granted}} de {{total}} concedidos",
       "contextSkills": "Skills do projeto",
       "contextSkillsLinked": "Vinculadas",
       "contextInstructions": "Instruções",
@@ -33246,7 +33244,6 @@
       "boundProject": "Projeto vinculado",
       "boundProjectDetail": "Opcional. Deixe sem definir para manter este bot como um bot de pasta autônomo.",
       "standaloneBot": "Nenhum (autônomo)",
-      "secretGrantDetail": "Permitir que este bot use este segredo do projeto em execuções aprovadas pelo proprietário do bot.",
       "backToItems": "Voltar para Início",
       "itemsStale": {
         "shortTitle": "Parados após",

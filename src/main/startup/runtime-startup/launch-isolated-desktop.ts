@@ -1,4 +1,8 @@
 import { app, ipcMain } from 'electron'
+import {
+  NO_SHARED_HOSTS,
+  setSharedHosts
+} from '../../../shared/remote-runtime/pairing/shared-host-keys'
 import { PR_REFRESH_BACKEND_INCARNATION } from '../../../shared/github/pull-requests/refresh/pull-request-refresh-types'
 import { getCanonicalUserDataPath } from '../../persistence/loading-store/user-data-path'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -17,6 +21,7 @@ export async function launchIsolatedDesktop(
     enableWebSocket: false
   })
   state.core.runtimeRpc = runtimeRpc
+  setSharedHosts(NO_SHARED_HOSTS)
   // Answer renderer startup queries without starting services absent from the local desktop.
   ipcMain.handle('sharedBotHosts:list', () => ({ hosts: [], sharing: false }))
   ipcMain.handle(PR_REFRESH_BACKEND_INCARNATION, () => null)
