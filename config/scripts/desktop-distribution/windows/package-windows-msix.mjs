@@ -29,7 +29,8 @@ function packageStore() {
   const dist = join(root, 'dist')
   const unpacked = join(dist, 'win-unpacked')
   const output = join(dist, `Loupist-${version}-x64-store.msix`)
-  const stage = mkdtempSync(join(dist, 'msix-'))
+  const temporary = mkdtempSync(join(dist, 'msix-'))
+  const stage = join(temporary, 'app')
   try {
     cpSync(unpacked, stage, {
       recursive: true,
@@ -63,7 +64,7 @@ function packageStore() {
     writeFileSync(join(stage, 'AppxManifest.xml'), manifest, { flag: 'wx' })
     execFileSync('MakeAppx.exe', ['pack', '/o', '/d', stage, '/p', output], { stdio: 'inherit' })
   } finally {
-    rmSync(stage, { recursive: true, force: true })
+    rmSync(temporary, { recursive: true, force: true })
   }
 }
 
