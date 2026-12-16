@@ -136,9 +136,21 @@ export function registerLazyPluginHandlers(options: LazyPluginHandlersOptions): 
     return loadingPromise
   }
 
-  const channels: readonly string[] = marketplaceServices
-    ? [...CORE_PLUGIN_IPC_CHANNELS, ...PLUGIN_MARKETPLACE_IPC_CHANNELS]
-    : CORE_PLUGIN_IPC_CHANNELS
+  const bundledOnly = getPluginService()?.options.readBundledDataOnly
+  if (bundledOnly) {
+    ipcMain.handle('plugins:listMarketplaces', () => [])
+    ipcMain.handle('plugins:listMarketplacePlugins', () => [])
+    ipcMain.handle('plugins:refreshMarketplaces', () => [])
+    ipcMain.handle('plugins:getInstallCounts', () => ({}))
+    ipcMain.handle('plugins:getAutoUpdateState', () => EMPTY_AUTO_UPDATE_STATE)
+    ipcMain.handle('plugins:takeUpdateReviewNotices', () => [])
+    ipcMain.handle('plugins:getRollbackVersion', () => null)
+    ipcMain.handle('plugins:suggestForFileType', () => null)
+  }
+  const channels: readonly string[] =
+    marketplaceServices && !bundledOnly
+      ? [...CORE_PLUGIN_IPC_CHANNELS, ...PLUGIN_MARKETPLACE_IPC_CHANNELS]
+      : CORE_PLUGIN_IPC_CHANNELS
 
   const isPluginRuntimeIdle = (): boolean => {
     if (

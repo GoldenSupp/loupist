@@ -119,20 +119,12 @@ export function registerPluginHandlers(
     return listPluginsForClients(pluginService)
   })
 
-  ipcMain.handle('plugins:refresh', async () => {
+  ipc.handle('plugins:refresh', async () => {
     await pluginService.refresh()
     return listPluginsForClients(pluginService)
   })
   if (pluginService.options.readBundledDataOnly) {
-    ipcMain.handle('plugins:statusBarState', () => ({}))
-    ipcMain.handle('plugins:listMarketplaces', () => [])
-    ipcMain.handle('plugins:listMarketplacePlugins', () => [])
-    ipcMain.handle('plugins:refreshMarketplaces', () => [])
-    ipcMain.handle('plugins:getInstallCounts', () => ({}))
-    ipcMain.handle('plugins:getAutoUpdateState', () => ({ updated: {}, needsReview: {} }))
-    ipcMain.handle('plugins:takeUpdateReviewNotices', () => [])
-    ipcMain.handle('plugins:getRollbackVersion', () => null)
-    ipcMain.handle('plugins:suggestForFileType', () => null)
+    ipc.handle('plugins:statusBarState', () => ({}))
     return
   }
 
@@ -255,10 +247,6 @@ export function registerPluginHandlers(
     return pluginService.getLogs(parsed.pluginKey)
   })
 
-  ipc.handle('plugins:refresh', async () => {
-    await pluginService.refresh()
-    return listPluginsForClients(pluginService)
-  })
   if (marketplaceServices) {
     registerLazyPluginMarketplaceHandlers(
       pluginService,
