@@ -4,12 +4,14 @@ import { dirname, join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import { setInstalledBunAotRuntimePath } from '../../shared/runtime/desktop-bun-aot-runtime'
 import { BunAotRuntimeManager, bunAotRuntimeInstallPath } from './bun-aot-runtime-manager'
+import * as downloads from './bun-aot-runtime-download'
 
 // Guards STA-29535 (#71193): read-only getStatus() must not publish to subscribers
 // (avoiding all-window progress broadcasts and CLI marker disk writes/removes).
 const tempDirs: string[] = []
 
 afterEach(async () => {
+  vi.restoreAllMocks()
   setInstalledBunAotRuntimePath(null)
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop()
@@ -24,6 +26,11 @@ it('publishes zero subscriber notifications on read-only getStatus() calls', asy
   tempDirs.push(userDataPath)
   const appVersion = '1.4.311'
 
+  const local = new BunAotRuntimeManager(userDataPath, appVersion)
+  expect((await local.getStatus()).state).toBe('unsupported')
+
+  // Exercise upstream cache transitions against a local fixture without enabling downloads.
+  vi.spyOn(downloads, 'resolveBunAotTarget').mockReturnValue({ platform: 'linux', arch: 'x64' })
   const managerNotInstalled = new BunAotRuntimeManager(userDataPath, appVersion)
   const subscriberA = vi.fn()
   managerNotInstalled.subscribe(subscriberA)
