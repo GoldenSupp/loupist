@@ -1,8 +1,7 @@
 import { expect, it } from 'vitest'
-import { HOST_COPY } from '../../../../../../shared/host-copy/host-copy'
+import { HOST_COPY, hostCopyStatusRowCode } from '../../../../../../shared/host-copy/host-copy'
 import type { NativeChatTextBlock } from '../../../../../../shared/native-chat/native-chat-types'
 import { nativeChatNoticeBlock } from '../../../../../../shared/native-chat/transcript/notices/native-chat-notice'
-import { hostCopyStatusRowText } from '../../../../lib/host-copy/host-copy-text'
 
 // What the host writes for an unmodeled Claude content part: no tone, no presentation.
 function fallbackRow(text: string): NativeChatTextBlock {
@@ -20,6 +19,6 @@ function fallbackRow(text: string): NativeChatTextBlock {
 it('distinguishes host fallback frames from notices and arbitrary provider text', () => {
   const block = fallbackRow(HOST_COPY.claudeUnrenderableContent)
   expect(nativeChatNoticeBlock([block])).toBeUndefined()
-  expect(hostCopyStatusRowText(block)).toBe(block.text)
-  expect(hostCopyStatusRowText(fallbackRow('Claude used a new tool'))).toBeNull()
+  expect(hostCopyStatusRowCode(block)).toBe('claudeUnrenderableContent')
+  expect(hostCopyStatusRowCode(fallbackRow('Claude used a new tool'))).toBeNull()
 })

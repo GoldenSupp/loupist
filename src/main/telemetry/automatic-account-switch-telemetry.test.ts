@@ -28,61 +28,9 @@ import {
   clampAutomaticSwitchHop
 } from './automatic-account-switch-telemetry'
 
-type CapturedMessage = {
-  distinctId: string
-  event: string
-  properties: Record<string, unknown>
-}
-
-const fakeInstances: FakePostHog[] = []
-
-class FakePostHog {
-  optedOut = false
-  captured: CapturedMessage[] = []
-
-  constructor() {
-    fakeInstances.push(this)
-  }
-
-  optOut(): Promise<void> {
-    this.optedOut = true
-    return Promise.resolve()
-  }
-
-  optIn(): Promise<void> {
-    this.optedOut = false
-    return Promise.resolve()
-  }
-
-  capture(message: CapturedMessage): void {
-    this.captured.push(message)
-  }
-
-  on(): () => void {
-    return () => {}
-  }
-
-  flush(): Promise<void> {
-    return Promise.resolve()
-  }
-
-  shutdown(): Promise<void> {
-    return Promise.resolve()
-  }
-}
-
-vi.mock('posthog-node', () => ({
-  PostHog: FakePostHog
-}))
-
-vi.mock('../../shared/app-lifecycle/app-environment', () => ({
-  getAppEnvironment: () => ({ getVersion: () => '1.5.0', isPackaged: () => false }),
-  hasAppEnvironment: () => true
-}))
-
-vi.mock('../network/http-client', () => ({
-  getMainHttpClient: () => ({ fetch: vi.fn() })
-}))
+vi.mock('posthog-node', () => {
+  throw new Error('Telemetry must not load the SDK')
+})
 
 vi.mock('electron', () => ({ app: { isPackaged: false } }))
 vi.mock('../claude/agent-view/agent-view-service', () => ({
@@ -368,51 +316,44 @@ describe('automatic account switch telemetry schemas', () => {
   })
 })
 
-describe('automatic account switch telemetry end-to-end client behavior', () => {
-  const CLEAR_ENV_VARS = [
-    'ORCA_TELEMETRY_DISABLED',
-    'DO_NOT_TRACK',
-    'CI',
-    'GITHUB_ACTIONS',
-    'GITLAB_CI',
-    'CIRCLECI',
-    'TRAVIS',
-    'BUILDKITE',
-    'JENKINS_URL',
-    'TEAMCITY_VERSION'
-  ] as const
+describe('automatic account switching with telemetry disabled', () => {
+  const prepared: { event: string; properties: Record<string, unknown>; admitted: boolean }[] = []
 
   beforeEach(() => {
     vi.resetModules()
-    fakeInstances.length = 0
-    vi.stubGlobal('ORCA_BUILD_IDENTITY', 'stable')
-    vi.stubGlobal('ORCA_POSTHOG_WRITE_KEY', 'phc_test_key')
-    for (const envVar of CLEAR_ENV_VARS) {
-      vi.stubEnv(envVar, '')
-    }
+    prepared.length = 0
   })
 
-  afterEach(() => {
-    vi.unstubAllGlobals()
-    vi.unstubAllEnvs()
-    vi.resetModules()
-  })
-
-  it('emits app_opened flag and strips display names from moved, skipped, and continued events', async () => {
+  afterEach(async () => {
     const client = await import('./client')
+    await client.shutdownTelemetry()
+    vi.restoreAllMocks()
+    vi.resetModules()
+    expect(prepared.filter((entry) => entry.admitted)).toEqual([])
+  })
+
+  async function initClient(store: Store) {
+    const client = await import('./client')
+    client.initTelemetry(store, () => {
+      throw new Error('Telemetry must not schedule a transport')
+    })
+    expect(client.isTelemetryEnabled()).toBe(false)
+    // Inspect what the producer prepared while keeping the real admission decision.
+    const track = client.track
+    vi.spyOn(client, 'track').mockImplementation((event, properties) => {
+      const admitted = track(event, properties)
+      prepared.push({ event, properties: { ...properties }, admitted })
+      return admitted
+    })
+    return client
+  }
+
+  it('strips display names and session details before submitting switch events', async () => {
+    const store = makeStore({ optedIn: true, automaticAccountSwitching: true })
+    await initClient(store)
     const helper = await import('./automatic-account-switch-telemetry')
-
-    let runStart: (() => void) | undefined
-    client.initTelemetry(makeStore({ optedIn: true, automaticAccountSwitching: true }), (cb) => {
-      runStart = cb
-      return () => {}
-    })
-    runStart?.()
-    await vi.waitFor(() => {
-      expect(fakeInstances).toHaveLength(1)
-    })
-
-    client.trackAppOpenedOnce()
+    const { appOpenedSettingProps } = await import('./app-opened-setting-props')
+    expect(appOpenedSettingProps(store.getSettings()).automatic_account_switching).toBe(true)
 
     const fakeCut = {
       id: 'session-secret-123',
@@ -470,8 +411,7 @@ describe('automatic account switch telemetry end-to-end client behavior', () => 
       runtime: 'local'
     })
 
-    const captured = fakeInstances[0]?.captured ?? []
-    const serialized = JSON.stringify(captured)
+    const serialized = JSON.stringify(prepared)
     for (const secret of [
       'alice.secret@example.com',
       'bob.secret@example.com',
@@ -486,10 +426,7 @@ describe('automatic account switch telemetry end-to-end client behavior', () => 
       expect(serialized).not.toContain(secret)
     }
 
-    const appOpened = captured.find((m) => m.event === 'app_opened')
-    expect(appOpened?.properties.automatic_account_switching).toBe(true)
-
-    const attempts = captured.filter((m) => m.event === 'automatic_account_switch_attempt')
+    const attempts = prepared.filter((m) => m.event === 'automatic_account_switch_attempt')
     expect(attempts).toHaveLength(2)
     expect(attempts[0]?.properties).toMatchObject({
       provider: 'claude',
@@ -509,7 +446,7 @@ describe('automatic account switch telemetry end-to-end client behavior', () => 
       runtime: 'local'
     })
 
-    const continued = captured.filter((m) => m.event === 'automatic_account_switch_continued')
+    const continued = prepared.filter((m) => m.event === 'automatic_account_switch_continued')
     expect(continued).toHaveLength(1)
     expect(continued[0]?.properties).toMatchObject({
       provider: 'claude',
@@ -518,25 +455,12 @@ describe('automatic account switch telemetry end-to-end client behavior', () => 
       result: 'turn_started',
       recover_ms_bucket: '10-60s'
     })
-
-    await client.shutdownTelemetry()
   })
 
-  it('respects telemetry opt-out and emits nothing', async () => {
-    const client = await import('./client')
+  it('keeps failed and continued switches local after opt-out', async () => {
+    const client = await initClient(makeStore({ optedIn: false, automaticAccountSwitching: false }))
     const helper = await import('./automatic-account-switch-telemetry')
-
-    let runStart: (() => void) | undefined
-    client.initTelemetry(makeStore({ optedIn: false, automaticAccountSwitching: false }), (cb) => {
-      runStart = cb
-      return () => {}
-    })
-    runStart?.()
-    await vi.waitFor(() => {
-      expect(fakeInstances).toHaveLength(1)
-    })
-
-    client.trackAppOpenedOnce()
+    expect(client.telemetrySettings()?.optedIn).toBe(false)
     helper.trackAutomaticAccountSwitchAttemptResult({
       provider: 'codex',
       surface: 'chat',
@@ -552,14 +476,14 @@ describe('automatic account switch telemetry end-to-end client behavior', () => 
       result: 'not_continued'
     })
 
-    const captured = fakeInstances.flatMap((instance) => instance.captured)
-    expect(captured).toHaveLength(0)
-
-    await client.shutdownTelemetry()
+    expect(prepared.map(({ event, admitted }) => [event, admitted])).toEqual([
+      ['automatic_account_switch_attempt', false],
+      ['automatic_account_switch_continued', false]
+    ])
   })
 
-  it('emits automatic_account_switch_limit_reached once per run when enabled or disabled', async () => {
-    const client = await import('./client')
+  it('counts each limit once per run with switching enabled or disabled', async () => {
+    await initClient(makeStore({ optedIn: true, automaticAccountSwitching: true }))
     const { TerminalUsageLimit } = await import('../runtime/terminal/recovery/terminal-usage-limit')
     const { StructuredAgentSessionUsageLimitContinue } =
       await import('../native-chat/agent-session-wire/recovery/structured-agent-session-usage-limit-continue')
@@ -573,16 +497,6 @@ describe('automatic account switch telemetry end-to-end client behavior', () => 
         email: 'leak@example.com'
       }).success
     ).toBe(false)
-
-    let runStart: (() => void) | undefined
-    client.initTelemetry(makeStore({ optedIn: true, automaticAccountSwitching: true }), (cb) => {
-      runStart = cb
-      return () => {}
-    })
-    runStart?.()
-    await vi.waitFor(() => {
-      expect(fakeInstances).toHaveLength(1)
-    })
 
     const NOW = 1_700_000_000_000
     const rows = new Map<string, AgentStatusIpcPayload>()
@@ -754,9 +668,7 @@ describe('automatic account switch telemetry end-to-end client behavior', () => 
     await remoteChat.tick()
     remoteChat.dispose()
 
-    const captured = (fakeInstances[0]?.captured ?? []).filter(
-      (m) => m.event === 'automatic_account_switch_limit_reached'
-    )
+    const captured = prepared.filter((m) => m.event === 'automatic_account_switch_limit_reached')
     expect(captured.map((m) => m.properties)).toEqual([
       expect.objectContaining({
         provider: 'codex',
@@ -783,12 +695,11 @@ describe('automatic account switch telemetry end-to-end client behavior', () => 
         automatic_switching_enabled: true
       })
     ])
-
-    await client.shutdownTelemetry()
   })
 
-  it('emits automatic_account_switching_setting_changed only when the setting changes', async () => {
-    const client = await import('./client')
+  it('counts switching setting changes once and ignores a no-op save', async () => {
+    const store = makeStore({ optedIn: true, automaticAccountSwitching: false })
+    await initClient(store)
     const { applySettingsUpdateSideEffects } =
       await import('../ipc/settings/settings-update-side-effects')
 
@@ -798,17 +709,6 @@ describe('automatic account switch telemetry end-to-end client behavior', () => 
         source: 'unknown'
       }).success
     ).toBe(false)
-
-    let runStart: (() => void) | undefined
-    const store = makeStore({ optedIn: true, automaticAccountSwitching: false })
-    client.initTelemetry(store, (cb) => {
-      runStart = cb
-      return () => {}
-    })
-    runStart?.()
-    await vi.waitFor(() => {
-      expect(fakeInstances).toHaveLength(1)
-    })
 
     const base = getDefaultSettings('/home')
     const enabledSettings = { ...base, automaticAccountSwitching: true }
@@ -836,14 +736,12 @@ describe('automatic account switch telemetry end-to-end client behavior', () => 
       result: disabledSettings
     })
 
-    const captured = (fakeInstances[0]?.captured ?? []).filter(
+    const captured = prepared.filter(
       (m) => m.event === 'automatic_account_switching_setting_changed'
     )
     expect(captured.map((m) => m.properties)).toEqual([
       expect.objectContaining({ enabled: true, source: 'settings' }),
       expect.objectContaining({ enabled: false, source: 'settings' })
     ])
-
-    await client.shutdownTelemetry()
   })
 })

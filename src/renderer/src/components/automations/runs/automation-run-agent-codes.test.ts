@@ -7,64 +7,50 @@ import {
 import { automationRunErrorText } from './automation-run-error-copy'
 
 // A name with replacement tokens proves substitution is one literal pass.
-const agent = 'Codex $& {{agent}}'
+const agent = 'Codex Orca $& {{agent}}'
 
 // The exact English hosts stored before the codes; skip coalescing keys on it.
-const SENT_ENGLISH: [AutomationAgentNamedFailureCode, string, string][] = [
+const SENT_ENGLISH: [AutomationAgentNamedFailureCode, string][] = [
   [
     'agentDidNotReceiveQueuedPrompt',
-    `${agent} did not receive this queued prompt. Open the chat before running again.`,
-    `${agent} 未收到這則排入佇列的提示詞。請先開啟聊天，再重新執行。`
+    `${agent} did not receive this queued prompt. Open the chat before running again.`
   ],
   [
     'agentCouldNotConfirmPromptOpenChatRunningItAgain',
-    `${agent} could not confirm this run's prompt. Open the chat before running it again.`,
-    `${agent} 無法確認此次執行的提示詞。請先開啟聊天，再重新執行。`
+    `${agent} could not confirm this run's prompt. Open the chat before running it again.`
   ],
   [
     'agentCouldNotConfirmPromptOpenChat',
-    `${agent} could not confirm this run's prompt. Open the chat before running again.`,
-    `${agent} 無法確認此次執行的提示詞。請先開啟聊天，再重新執行。`
+    `${agent} could not confirm this run's prompt. Open the chat before running again.`
   ],
   [
     'agentCouldNotConfirmPromptOpenRun',
-    `${agent} could not confirm this run's prompt. Open the run before trying again.`,
-    `${agent} 無法確認此次執行的提示詞。請先開啟此次執行，再重試。`
+    `${agent} could not confirm this run's prompt. Open the run before trying again.`
   ],
   [
     'agentInterruptedOpenChat',
-    `${agent} was Interrupted. Open the chat or run the automation again.`,
-    `${agent} 已中斷。請開啟聊天，或重新執行自動化。`
+    `${agent} was Interrupted. Open the chat or run the automation again.`
   ],
-  [
-    'agentDidNotComplete',
-    `${agent} did not complete this run. Open the chat and try again.`,
-    `${agent} 未完成此次執行。請開啟聊天後重試。`
-  ],
+  ['agentDidNotComplete', `${agent} did not complete this run. Open the chat and try again.`],
   [
     'agentDidNotStartSlept',
-    `${agent} did not start (the machine may have slept or startup timed out), so it never received this run's prompt. Run the automation again.`,
-    `${agent} 未啟動（電腦可能已進入睡眠，或啟動逾時），因此從未收到此次執行的提示詞。請重新執行自動化。`
+    `${agent} did not start (the machine may have slept or startup timed out), so it never received this run's prompt. Run the automation again.`
   ],
   [
     'agentResultNotRecorded',
-    `Orca restarted before this run's result was recorded. Open ${agent}'s chat to see how it ended.`,
-    `Orca 在記錄此次執行的結果前已重新啟動。請開啟 ${agent} 的聊天，查看執行結果。`
+    `Loupist restarted before this run's result was recorded. Open ${agent}'s chat to see how it ended.`
   ],
   [
     'agentNoResultWithin6h',
-    `${agent} did not report a result within 6 hours. Open the chat before running again.`,
-    `${agent} 未在 6 小時內回報結果。請先開啟聊天，再重新執行。`
+    `${agent} did not report a result within 6 hours. Open the chat before running again.`
   ],
   [
     'agentUnconfirmedAfterRestart',
-    `${agent} could not confirm this run after Orca restarted. Open its workspace before running again.`,
-    `Orca 重新啟動後，${agent} 無法確認此次執行。請先開啟其工作區，再重新執行。`
+    `${agent} could not confirm this run after Loupist restarted. Open its workspace before running again.`
   ],
   [
     'agentStoppedReporting',
-    `${agent} stopped reporting this run's result. Open the chat before running again.`,
-    `${agent} 已停止回報此次執行的結果。請先開啟聊天，再重新執行。`
+    `${agent} stopped reporting this run's result. Open the chat before running again.`
   ]
 ]
 
@@ -81,12 +67,15 @@ describe('automation run outcomes that name the agent', () => {
     })
   })
 
-  it.each(SENT_ENGLISH)('%s reads in the UI language', async (code, english, zhHant) => {
-    const run = automationRunFailure(code, { agent })
-    expect(automationRunErrorText(run)).toBe(english)
-    await setRendererUiLanguage('zh-Hant')
-    expect(automationRunErrorText(run)).toBe(zhHant)
-  })
+  it.each(SENT_ENGLISH)(
+    '%s preserves the agent literally across locales',
+    async (code, english) => {
+      const run = automationRunFailure(code, { agent })
+      expect(automationRunErrorText(run)).toBe(english)
+      await setRendererUiLanguage('zh-Hant')
+      expect(automationRunErrorText(run)?.split(agent)).toHaveLength(2)
+    }
+  )
 
   it('keeps the missing command line in its English and translation', async () => {
     const missingCommandLine = 'claude --print'

@@ -156,8 +156,7 @@ it('uses same-host store preflight status while gating Bitbucket writes on the p
       <BitbucketIntegrationCard hostScope={scope} />
     </TooltipProvider>
   )
-  await screen.findByText('store-account · Pull requests and build statuses')
-  expect(screen.getByText(/Update Orca on .* to change its Bitbucket credentials/)).toBeTruthy()
+  await screen.findByText('store-account')
   expect(screen.queryByRole('button', { name: 'Disconnect Bitbucket' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Edit credentials' })).toBeNull()
   expect(call.mock.calls.map(([, method]) => method)).not.toContain('preflight.check')

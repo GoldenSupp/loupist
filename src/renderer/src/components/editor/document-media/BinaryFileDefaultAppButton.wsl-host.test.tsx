@@ -1,19 +1,16 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { registerWindowsPathAccessEnvironments } from '@/lib/files/os-open/windows-path-access'
 import type * as RangeClient from '@/runtime/files/reads/runtime-file-range-client'
 
-const { statRemoteRuntimeFile, toastError } = vi.hoisted(() => ({
-  statRemoteRuntimeFile: vi.fn(),
-  toastError: vi.fn()
-}))
+const statRemoteRuntimeFile = vi.hoisted(() => vi.fn())
 
 vi.mock('@/runtime/files/reads/runtime-file-range-client', async (importOriginal) => ({
   ...(await importOriginal<typeof RangeClient>()),
   statRemoteRuntimeFile
 }))
-vi.mock('sonner', () => ({ toast: { error: toastError, info: vi.fn(), success: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() } }))
 
 import { BinaryFileDefaultAppButton } from './BinaryFileDefaultAppButton'
 import { useAppStore } from '@/store'
@@ -39,8 +36,7 @@ function setUserAgent(value: string): void {
 beforeEach(() => {
   openFilePath.mockClear()
   statRemoteRuntimeFile.mockReset()
-  toastError.mockReset()
-  setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Orca')
+  setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Loupist')
   registerWindowsPathAccessEnvironments(() => [WSL_HOST])
   Object.defineProperty(window, 'api', {
     value: { ...originalApi, shell: { ...originalApi?.shell, openFilePath } },
@@ -57,47 +53,32 @@ afterEach(() => {
   Object.defineProperty(window, 'api', { value: originalApi, configurable: true, writable: true })
 })
 
-it('offers and performs an in-place open for a WSL host file once the host answers (#63251)', async () => {
-  statRemoteRuntimeFile.mockResolvedValue({ size: 1, isDirectory: false, mtime: 1 })
+it('keeps a WSL share untouched until the host can verify the file (E9)', async () => {
+  const stopped = {
+    environmentId: WSL_HOST.id,
+    distro: 'Ubuntu',
+    state: 'distro-stopped' as const,
+    detail: null
+  }
+  useAppStore.setState({ wslHostStatuses: { [WSL_HOST.id]: stopped } })
+  statRemoteRuntimeFile
+    .mockRejectedValueOnce(new Error('Runtime environment is not connected'))
+    .mockResolvedValueOnce({ size: 1, isDirectory: false, mtime: 1 })
   render(<BinaryFileDefaultAppButton source={source} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Open with default app' }))
-  await waitFor(() =>
-    expect(openFilePath).toHaveBeenCalledWith('/home/me/repo/report.pdf', 'runtime:wsl-ubuntu')
-  )
-})
-
-it('refuses before the share is touched when the stopped host cannot answer (E9)', async () => {
-  statRemoteRuntimeFile.mockRejectedValue(new Error('Runtime environment is not connected'))
-  render(<BinaryFileDefaultAppButton source={source} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Open with default app' }))
-  await waitFor(() =>
-    expect(toastError).toHaveBeenCalledWith("Failed to open 'report.pdf'.", {
-      description: "Orca couldn't check whether Ubuntu is running",
-      action: undefined
+  const open = async () => {
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button'))
     })
-  )
-  expect(openFilePath).not.toHaveBeenCalled()
-})
+  }
 
-it('says a stopped distro is stopped and offers Start, which is the only thing that boots it', async () => {
-  useAppStore.setState({
-    wslHostStatuses: {
-      'wsl-ubuntu': {
-        environmentId: 'wsl-ubuntu',
-        distro: 'Ubuntu',
-        state: 'distro-stopped',
-        detail: null
-      }
-    }
-  })
-  render(<BinaryFileDefaultAppButton source={source} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Open with default app' }))
-  await waitFor(() =>
-    expect(toastError).toHaveBeenCalledWith("Failed to open 'report.pdf'.", {
-      description: 'Ubuntu is stopped',
-      action: expect.objectContaining({ label: 'Start' })
-    })
-  )
+  await open()
   expect(statRemoteRuntimeFile).not.toHaveBeenCalled()
   expect(openFilePath).not.toHaveBeenCalled()
+
+  useAppStore.setState({ wslHostStatuses: {} })
+  await open()
+  expect(openFilePath).not.toHaveBeenCalled()
+
+  await open()
+  expect(openFilePath).toHaveBeenCalledWith('/home/me/repo/report.pdf', 'runtime:wsl-ubuntu')
 })

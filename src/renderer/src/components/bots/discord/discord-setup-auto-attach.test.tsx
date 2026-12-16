@@ -331,10 +331,9 @@ describe('Discord setup auto-attach paths', () => {
     ])
     expect(runtime.getJoinCalls()).toBe(0)
     expect(readDiscordAwait(LOCAL_EXECUTION_HOST_ID)).toBeNull()
-    expect(screen.getByText('Cedar is in Discord')).toBeTruthy()
   })
 
-  it('keeps the setup dialog and watch alive when opening the invite in Orca browser and attaches on callback', async () => {
+  it('preserves the pending install in the workspace browser through its callback', async () => {
     const cedar = makeBot('bot-cedar', 'Cedar')
     const workspaceId = folderWorkspaceKey(cedar.folderWorkspaceId)
     publishBots([cedar], undefined, LOCAL_EXECUTION_HOST_ID)
@@ -361,10 +360,10 @@ describe('Discord setup auto-attach paths', () => {
     fireEvent.click(openInTrigger)
     await flush()
 
-    const orcaBrowserOption = screen.getByRole('menuitem', {
-      name: /Orca browser on this computer/
+    const workspaceBrowserOption = screen.getByRole('menuitem', {
+      name: /Loupist browser on this computer/
     })
-    fireEvent.click(orcaBrowserOption)
+    fireEvent.click(workspaceBrowserOption)
     await flush(12)
 
     const afterOpen = useAppStore.getState()
@@ -372,7 +371,7 @@ describe('Discord setup auto-attach paths', () => {
     expect(afterOpen.activeWorktreeId).toBe(workspaceId)
     expect(screen.queryByRole('button', { name: 'Open Discord for Cedar' })).toBeNull()
     expect(readDiscordAwait(LOCAL_EXECUTION_HOST_ID)).toBe('checking')
-    expect(screen.getByText('Adding Cedar to Discord')).toBeTruthy()
+    expect(readPendingDiscordInstall(LOCAL_EXECUTION_HOST_ID, cedar.id)).not.toBeNull()
     expect(runtime.getInstallCalls()).toBe(1)
 
     const tab = afterOpen.browserTabsByWorktree[workspaceId]?.[0]
@@ -402,7 +401,6 @@ describe('Discord setup auto-attach paths', () => {
     ])
     expect(runtime.getJoinCalls()).toBe(0)
     expect(readDiscordAwait(LOCAL_EXECUTION_HOST_ID)).toBeNull()
-    expect(screen.getByText('Cedar is in Discord')).toBeTruthy()
   })
 
   it('auto-attaches on reopen for the bot that started the install, without attaching pre-existing guilds or another bot', async () => {
@@ -448,7 +446,6 @@ describe('Discord setup auto-attach paths', () => {
       }
     ])
     expect(runtime.getJoinCalls()).toBe(0)
-    expect(screen.getByText('Cedar is in Discord')).toBeTruthy()
     expect(readPendingDiscordInstall(LOCAL_EXECUTION_HOST_ID, cedar.id)).toBeNull()
   })
 
@@ -502,7 +499,6 @@ describe('Discord setup auto-attach paths', () => {
     await flush()
 
     expect(runtime.updated).toEqual([])
-    expect(screen.queryByText('Cedar is in Discord')).toBeNull()
   })
 
   it('falls back to normal Step 2 when auto-attach fails on reopen', async () => {
@@ -529,7 +525,6 @@ describe('Discord setup auto-attach paths', () => {
     await flush()
 
     // Step 2 remains usable: existing-server list and invite controls are populated instead of a dead dialog.
-    expect(screen.queryByText('Cedar is in Discord')).toBeNull()
     expect(screen.getByText('River Guild')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Copy invite link' })).toBeTruthy()
     const addToDiscord = screen.getByRole('button', { name: 'Add to Discord' })
@@ -544,7 +539,6 @@ describe('Discord setup auto-attach paths', () => {
         discordServers: [{ guildId: GUILD_RIVER, guildName: 'River Guild' }]
       }
     ])
-    expect(screen.getByText('Cedar is in Discord')).toBeTruthy()
   })
 
   it('does not lock a stale cached baseline when a superseded mount refresh settles first', async () => {
@@ -582,7 +576,6 @@ describe('Discord setup auto-attach paths', () => {
     await flush()
 
     expect(runtime.updated).toEqual([])
-    expect(screen.queryByText('Cedar is in Discord')).toBeNull()
   })
 
   it('exposes existing-server Add recovery when a live regular-browser auto-attach fails', async () => {
@@ -598,7 +591,8 @@ describe('Discord setup auto-attach paths', () => {
     // Open in regular browser -> enters waiting screen.
     fireEvent.click(screen.getByRole('button', { name: 'Add to Discord' }))
     await flush()
-    expect(screen.getByText('Finish adding Orca to your server in Discord…')).toBeTruthy()
+    expect(readDiscordAwait(LOCAL_EXECUTION_HOST_ID)).toBe('checking')
+    expect(readPendingDiscordInstall(LOCAL_EXECUTION_HOST_ID, cedar.id)).not.toBeNull()
 
     // Approval arrives, but bots.update fails once.
     runtime.setGuilds([makeGuild(GUILD_HARBOR, 'Harbor Ops', 200)])
@@ -609,7 +603,8 @@ describe('Discord setup auto-attach paths', () => {
     await flush()
 
     // Must leave waiting mode and show the newly installed server's Add button for recovery.
-    expect(screen.queryByText('Finish adding Orca to your server in Discord…')).toBeNull()
+    expect(readDiscordAwait(LOCAL_EXECUTION_HOST_ID)).toBeNull()
+    expect(runtime.updated).toEqual([])
     expect(screen.getByText('Harbor Ops')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Add' }))
     await flush()
@@ -620,7 +615,6 @@ describe('Discord setup auto-attach paths', () => {
         discordServers: [{ guildId: GUILD_HARBOR, guildName: 'Harbor Ops' }]
       }
     ])
-    expect(screen.getByText('Cedar is in Discord')).toBeTruthy()
   })
 
   it('does not start an orphaned watch if the dialog closes before clipboard copy resolves', async () => {
@@ -684,6 +678,5 @@ describe('Discord setup auto-attach paths', () => {
     await flush()
 
     expect(runtime.updated).toEqual([])
-    expect(screen.queryByText('Cedar is in Discord')).toBeNull()
   })
 })

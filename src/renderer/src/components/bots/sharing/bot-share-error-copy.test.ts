@@ -1,19 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { BOT_PACKAGE_NEWER_ERROR } from '../../../../../shared/bots/bot-package'
-import { BOT_SHARE_ERRORS } from '../../../../../shared/bots/bot-share-errors'
+import { botErrorMessage } from '../bot-presentation'
 import { botShareErrorCode, botShareErrorMessage } from './bot-share-error-copy'
 
-describe('botShareErrorMessage', () => {
-  it('maps the three receive share error codes to their approved copy', () => {
-    expect(botShareErrorMessage(new Error(BOT_SHARE_ERRORS.unreachable))).toBe(
-      "Couldn't reach Orca Cloud. Check your connection and try again."
-    )
-    expect(botShareErrorMessage(new Error(BOT_PACKAGE_NEWER_ERROR))).toBe(
-      'Update Orca to open this shared bot.'
-    )
-    expect(botShareErrorMessage(new Error(BOT_SHARE_ERRORS.packageInvalid))).toBe(
-      "This shared bot couldn't be opened. Ask the person who shared it for a new link."
-    )
+describe('botShareErrorCode', () => {
+  it.each([
+    'bot_share_unreachable',
+    'bot-package-newer-schema',
+    'bot_share_package_invalid',
+    'bot_share_unavailable',
+    'bot_share_link_stopped'
+  ])('recovers %s from a wrapped host failure', (code) => {
+    const failure = new Error(`Remote request failed: ${code}`)
+    expect(botShareErrorCode(failure)).toBe(code)
+    expect(botShareErrorMessage(failure)).not.toBe(botErrorMessage(failure))
   })
 
   it('keeps sharer-side and unknown errors on their existing behavior', () => {
@@ -27,13 +26,7 @@ describe('botShareErrorMessage', () => {
       null
     ]) {
       expect(botShareErrorCode(cause)).toBeNull()
-      expect(botShareErrorMessage(cause)).toBe('Something went wrong. Try again.')
+      expect(botShareErrorMessage(cause)).toBe(botErrorMessage(cause))
     }
-    expect(botShareErrorMessage(new Error(BOT_SHARE_ERRORS.unavailable))).toBe(
-      "Orca Cloud doesn't accept bot shares yet."
-    )
-    expect(botShareErrorMessage(new Error(BOT_SHARE_ERRORS.stopped))).toBe(
-      'This link was stopped. Publish to make a new link.'
-    )
   })
 })

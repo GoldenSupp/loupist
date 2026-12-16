@@ -7,80 +7,15 @@ import type { TaskFolderMemberCheckout } from '../../../shared/project/task-fold
 import type { Store } from '../../persistence/loading-store/store'
 import { validate } from '../../telemetry/validator'
 
-type CapturedMessage = {
-  distinctId: string
-  event: string
-  properties: Record<string, unknown>
-}
-
-const fakeInstances: FakePostHog[] = []
-
-class FakePostHog {
-  optedOut = false
-  captured: CapturedMessage[] = []
-
-  constructor() {
-    fakeInstances.push(this)
-  }
-
-  optOut(): Promise<void> {
-    this.optedOut = true
-    return Promise.resolve()
-  }
-
-  optIn(): Promise<void> {
-    this.optedOut = false
-    return Promise.resolve()
-  }
-
-  capture(message: CapturedMessage): void {
-    this.captured.push(message)
-  }
-
-  on(): () => void {
-    return () => {}
-  }
-
-  flush(): Promise<void> {
-    return Promise.resolve()
-  }
-
-  shutdown(): Promise<void> {
-    return Promise.resolve()
-  }
-}
-
-vi.mock('posthog-node', () => ({
-  PostHog: FakePostHog
-}))
-
-vi.mock('../../../shared/app-lifecycle/app-environment', () => ({
-  getAppEnvironment: () => ({ getVersion: () => '1.5.0', isPackaged: () => false }),
-  hasAppEnvironment: () => true
-}))
-
-vi.mock('../../network/http-client', () => ({
-  getMainHttpClient: () => ({ fetch: vi.fn() })
-}))
+vi.mock('posthog-node', () => {
+  throw new Error('Telemetry must not load the SDK')
+})
 
 vi.mock('electron', () => ({ app: { isPackaged: false } }))
 
 vi.mock('../../git/worktrees/creation/create-event-repo-probe', () => ({
   probeCreateEventRepoFacts: vi.fn(async () => undefined)
 }))
-
-const CLEAR_ENV_VARS = [
-  'ORCA_TELEMETRY_DISABLED',
-  'DO_NOT_TRACK',
-  'CI',
-  'GITHUB_ACTIONS',
-  'GITLAB_CI',
-  'CIRCLECI',
-  'TRAVIS',
-  'BUILDKITE',
-  'JENKINS_URL',
-  'TEAMCITY_VERSION'
-] as const
 
 function makeStore(optedIn: boolean): Store {
   const settings: GlobalSettings = {
@@ -169,39 +104,40 @@ describe('workspace_created and multi_repo_project_changed schemas', () => {
   })
 })
 
-describe('workspace create and multi-repo telemetry emission', () => {
+describe('workspace creation with telemetry disabled', () => {
+  const prepared: { event: string; properties: Record<string, unknown>; admitted: boolean }[] = []
+
   beforeEach(() => {
     vi.resetModules()
-    fakeInstances.length = 0
-    vi.stubGlobal('ORCA_BUILD_IDENTITY', 'stable')
-    vi.stubGlobal('ORCA_POSTHOG_WRITE_KEY', 'phc_test_key')
-    for (const envVar of CLEAR_ENV_VARS) {
-      vi.stubEnv(envVar, '')
-    }
+    prepared.length = 0
   })
 
-  afterEach(() => {
-    vi.unstubAllGlobals()
-    vi.unstubAllEnvs()
-    vi.resetModules()
-  })
-
-  async function initClient(optedIn: boolean) {
+  afterEach(async () => {
     const client = await import('../../telemetry/client')
-    let runStart: (() => void) | undefined
-    client.initTelemetry(makeStore(optedIn), (cb) => {
-      runStart = cb
-      return () => {}
+    await client.shutdownTelemetry()
+    vi.restoreAllMocks()
+    vi.resetModules()
+    expect(prepared.filter((entry) => entry.admitted)).toEqual([])
+  })
+
+  async function initClient(store: Store) {
+    const client = await import('../../telemetry/client')
+    client.initTelemetry(store, () => {
+      throw new Error('Telemetry must not schedule a transport')
     })
-    runStart?.()
-    await vi.waitFor(() => {
-      expect(fakeInstances).toHaveLength(1)
+    expect(client.isTelemetryEnabled()).toBe(false)
+    // Inspect what the producer prepared while keeping the real admission decision.
+    const track = client.track
+    vi.spyOn(client, 'track').mockImplementation((event, properties) => {
+      const admitted = track(event, properties)
+      prepared.push({ event, properties: { ...properties }, admitted })
+      return admitted
     })
     return client
   }
 
-  it('emits Task Folder properties for git and plain-folder creates and omits them for normal creates', async () => {
-    const client = await initClient(true)
+  it('buckets Task Folder properties for git and plain-folder creates and omits them for normal creates', async () => {
+    await initClient(makeStore(true))
     const { beginWorkspaceCreateTelemetry, trackRuntimeWorkspaceCreate } =
       await import('./workspace-create-telemetry')
 
@@ -237,16 +173,8 @@ describe('workspace create and multi-repo telemetry emission', () => {
       return { worktree: { taskFolderMembers: makeMembers(3) } }
     })
 
-    await vi.waitFor(() => {
-      const created = (fakeInstances[0]?.captured ?? []).filter(
-        (m) => m.event === 'workspace_created'
-      )
-      expect(created).toHaveLength(4)
-    })
-
-    const created = (fakeInstances[0]?.captured ?? []).filter(
-      (m) => m.event === 'workspace_created'
-    )
+    const created = prepared.filter((m) => m.event === 'workspace_created')
+    expect(created).toHaveLength(4)
     const serialized = JSON.stringify(created)
     expect(serialized).not.toContain('secret-')
 
@@ -279,12 +207,10 @@ describe('workspace create and multi-repo telemetry emission', () => {
         }
       ])
     )
-
-    await client.shutdownTelemetry()
   })
 
-  it('emits multi_repo_project_changed only when member count rises to 2+', async () => {
-    const client = await initClient(true)
+  it('buckets multi-repo changes and ignores removals and single-member creates', async () => {
+    await initClient(makeStore(true))
     const { projectMemberCount, trackMultiRepoProjectChanged } =
       await import('../../telemetry/multi-repo-project-telemetry')
 
@@ -312,9 +238,7 @@ describe('workspace create and multi-repo telemetry emission', () => {
     trackMultiRepoProjectChanged('group_upgraded', 0, 3)
     trackMultiRepoProjectChanged('group_upgraded', 3, 3)
 
-    const events = (fakeInstances[0]?.captured ?? []).filter(
-      (m) => m.event === 'multi_repo_project_changed'
-    )
+    const events = prepared.filter((m) => m.event === 'multi_repo_project_changed')
     expect(events.map((m) => m.properties)).toEqual([
       expect.objectContaining({
         action: 'members_added',
@@ -341,12 +265,11 @@ describe('workspace create and multi-repo telemetry emission', () => {
         was_multi_repo: true
       })
     ])
-
-    await client.shutdownTelemetry()
   })
 
   it('respects telemetry opt-out and emits nothing for workspace_created or multi_repo_project_changed', async () => {
-    const client = await initClient(false)
+    const client = await initClient(makeStore(false))
+    expect(client.telemetrySettings()?.optedIn).toBe(false)
     const { beginWorkspaceCreateTelemetry } = await import('./workspace-create-telemetry')
     const { trackMultiRepoProjectChanged } =
       await import('../../telemetry/multi-repo-project-telemetry')
@@ -361,8 +284,9 @@ describe('workspace create and multi-repo telemetry emission', () => {
     folderTaskFolder.succeeded(undefined, { taskFolderMembers: makeMembers(2) })
     trackMultiRepoProjectChanged('members_added', 1, 2)
 
-    expect(fakeInstances.flatMap((instance) => instance.captured)).toHaveLength(0)
-
-    await client.shutdownTelemetry()
+    expect(prepared.map(({ event, admitted }) => [event, admitted])).toEqual([
+      ['workspace_created', false],
+      ['multi_repo_project_changed', false]
+    ])
   })
 })

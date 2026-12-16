@@ -6,7 +6,7 @@ import { namedHostForOwnerRef } from '@/lib/workspace/ownership/resolve-owner'
 import { recordedWorkspaceOwner } from '@/lib/workspace/ownership/recorded-workspace-owner'
 import { pendingChatAccountOwner } from '@/lib/workspace/ownership/visible-account-surface'
 import { useAppStore } from '@/store'
-import { selectFrontTab } from '@/store/slices/tabs/active-tab-selection'
+import { selectFrontTabForHostResolution } from '@/store/slices/tabs/active-tab-selection'
 import type { AppState } from '@/store/types'
 import { findBotGroupRoom, type BotGroup } from '../../../../shared/bots/bot-group'
 import {
@@ -36,7 +36,7 @@ function workspaceViewHost(
   if (!parseWorkspaceKey(key) && (state.activeWorkspaceKey || !splitWorktreeId(workspaceId))) {
     return null
   }
-  const tab = selectFrontTab(state)
+  const tab = selectFrontTabForHostResolution(state)
   const owner =
     namedHostForOwnerRef(state, { workspaceId, hostId: tab?.executionHostId }) ??
     recordedWorkspaceOwner(state, workspaceId)
