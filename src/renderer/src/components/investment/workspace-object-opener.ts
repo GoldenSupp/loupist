@@ -2,6 +2,7 @@ import { currentListingLabel } from './use-project-watch'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import { useAppStore } from '@/store'
+import { patchTab } from '@/store/slices/tabs/tab-group-state'
 import {
   findNeighbor,
   resolveLinkOpenSidePlacement
@@ -14,6 +15,8 @@ import type { Context } from './investment-context'
 import { collectLeafRects, findSafeAdjacentRevealGroup } from './workspace-object-placement'
 import {
   isEmptyChartObjectId,
+  isPortfolioDestination,
+  isPortfolioTab,
   objectEntityId,
   type WorkspaceObjectRef
 } from './workspace-object-ref'
@@ -65,11 +68,12 @@ function defaultLabelForRef(ref: WorkspaceObjectRef): string {
   }
 }
 
-const lensDestinations = new EventTarget()
-export function onLensReopen(tabId: string, open: () => void) {
-  lensDestinations.addEventListener(tabId, open)
-  return () => lensDestinations.removeEventListener(tabId, open)
+const destinations = new EventTarget()
+export function onWorkspaceObjectReopen(tabId: string, open: () => void) {
+  destinations.addEventListener(tabId, open)
+  return () => destinations.removeEventListener(tabId, open)
 }
+export const onLensReopen = onWorkspaceObjectReopen
 
 export function openWorkspaceObject(
   scope: Context,
@@ -90,6 +94,7 @@ export function openWorkspaceObject(
   const effectiveRef: WorkspaceObjectRef =
     intent === 'compare' ? { ...ref, viewId: createNonSecureContextUuid() } : ref
   const entityId = objectEntityId(scope, effectiveRef)
+  const portfolio = isPortfolioDestination(effectiveRef)
   const label =
     (effectiveRef.kind === 'chart' && effectiveRef.objectId.startsWith('watch:')
       ? currentListingLabel(scope, effectiveRef.objectId)
@@ -118,10 +123,10 @@ export function openWorkspaceObject(
       (tab) =>
         tab.contentType === 'investment' &&
         tab.executionHostId === scope.host &&
-        tab.entityId === entityId
+        (tab.entityId === entityId || (portfolio && isPortfolioTab(scope, tab.entityId)))
     )
     for (const candidate of matchingTabs) {
-      if (candidate.groupId === origin.sourceGroupId) {
+      if (candidate.groupId === origin.sourceGroupId || candidate.entityId !== entityId) {
         continue
       }
       const group = groups.find((item) => item.id === candidate.groupId)
@@ -206,16 +211,27 @@ export function openWorkspaceObject(
         ? { groupId: origin.targetGroupId }
         : null
 
-  const existing =
+  const candidates =
     intent === 'compare'
-      ? undefined
-      : existingTabs.find(
+      ? []
+      : existingTabs.filter(
           (tab) =>
             tab.contentType === 'investment' &&
             tab.executionHostId === scope.host &&
-            tab.entityId === entityId &&
             (!placement || ('groupId' in placement && placement.groupId === tab.groupId))
         )
+  const exact = candidates.find((tab) => tab.entityId === entityId)
+  // A book link selects a book inside the same Portfolio, including when that pane is unmounted.
+  const existing =
+    exact ??
+    (portfolio && intent === 'focus'
+      ? candidates.find((tab) => isPortfolioTab(scope, tab.entityId))
+      : undefined)
+  if (existing && !exact) {
+    useAppStore.setState(
+      (latest) => patchTab(latest.unifiedTabsByWorktree, existing.id, { entityId }) ?? latest
+    )
+  }
 
   const tab =
     existing ??
@@ -236,8 +252,8 @@ export function openWorkspaceObject(
   ) {
     state.setTabLabel(existing.id, label)
   }
-  if (existing && (effectiveRef.kind === 'lens' || effectiveRef.kind === 'setup')) {
-    lensDestinations.dispatchEvent(new Event(tab.id))
+  if (exact && (portfolio || effectiveRef.kind === 'lens' || effectiveRef.kind === 'setup')) {
+    destinations.dispatchEvent(new Event(tab.id))
   }
   markWorkspaceObjectTabUserOwned(tab.id)
   state.activateTab(tab.id, { worktreeId })

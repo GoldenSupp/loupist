@@ -12,7 +12,12 @@ import type { Translate } from '@/i18n/use-translate'
 import { viewLabels } from './investment-labels'
 import type { SidebarTreePrefs } from './investment-view-prefs'
 import type { Session } from './investment-state'
-import { defaultChartRef, objectEntityId, type WorkspaceObjectRef } from './workspace-object-ref'
+import {
+  defaultChartRef,
+  isPortfolioTab,
+  objectEntityId,
+  type WorkspaceObjectRef
+} from './workspace-object-ref'
 import type { ChartMode, Feed } from '../../../../shared/chart'
 import type { Context } from './investment-context'
 
@@ -207,7 +212,7 @@ export function buildWorkspaceTreeRows(params: {
       id: 'portfolio',
       label: labels.portfolio,
       icon: Wallet,
-      selected: isSelected({ kind: 'portfolio', objectId: 'portfolio' }),
+      selected: active?.contentType === 'investment' && isPortfolioTab(scope, active.entityId),
       onOpen: () => openRef({ kind: 'portfolio', objectId: 'portfolio', label: labels.portfolio }),
       onOpenBeside: () =>
         openRef({ kind: 'portfolio', objectId: 'portfolio', label: labels.portfolio }, true)

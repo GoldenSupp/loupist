@@ -175,6 +175,27 @@ export function parseInvestmentEntityId(entityId: string): ParsedInvestmentEntit
   return null
 }
 
+export function isPortfolioDestination(ref: WorkspaceObjectRef): boolean {
+  return (
+    ref.kind === 'portfolio' &&
+    !ref.revision &&
+    !ref.sampleId &&
+    (ref.viewId === 'selection' || (!ref.viewId && ref.objectId === 'portfolio'))
+  )
+}
+
+export function isPortfolioTab(scope: InvestmentScope, entityId: string): boolean {
+  const parsed = parseInvestmentEntityId(entityId)
+  return (
+    !!parsed &&
+    isPortfolioDestination(parsed.ref) &&
+    parsed.host === scope.host &&
+    parsed.ownerKind === scope.kind &&
+    parsed.owner === scope.owner &&
+    parsed.instance === scope.instance
+  )
+}
+
 export const EMPTY_CHART_OBJECT_ID = '__empty__'
 
 export function isEmptyChartObjectId(objectId: string | undefined | null): boolean {

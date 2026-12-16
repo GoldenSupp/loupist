@@ -1822,29 +1822,31 @@ body[data-modal-overlay-open]
 [data-shell-card] [data-workspace-shell-content][data-shell-card-below-header] {
   border: none;
   border-radius: 0;
+  background-color: transparent;
 }
 
-[data-shell-card] [data-workspace-shell-content][data-shell-card-below-header]::before {
-  inset: var(--app-header-height) 0 0;
-  border-radius: var(--shell-card-radius);
-}
-
-[data-shell-card]
-  [data-workspace-shell-content][data-shell-card-below-header][data-shell-card-right-connected]::before {
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
+[data-shell-card] [data-workspace-shell-content][data-shell-card-below-header]::before,
 [data-shell-card] [data-workspace-shell-content][data-shell-card-below-header]::after {
   content: '';
   position: absolute;
   inset: var(--app-header-height) 0 0;
-  z-index: 15;
-  border: 1px solid var(--sidebar-border);
   border-radius: var(--shell-card-radius);
   pointer-events: none;
 }
 
+:root:not([data-window-material], [data-theme-background])
+  [data-shell-card]
+  [data-workspace-shell-content][data-shell-card-below-header]::before {
+  background-color: var(--background);
+}
+
+[data-shell-card] [data-workspace-shell-content][data-shell-card-below-header]::after {
+  z-index: 15;
+  border: 1px solid var(--sidebar-border);
+}
+
+[data-shell-card]
+  [data-workspace-shell-content][data-shell-card-below-header][data-shell-card-right-connected]::before,
 [data-shell-card]
   [data-workspace-shell-content][data-shell-card-below-header][data-shell-card-right-connected]::after {
   border-right: none;

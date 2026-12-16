@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { RecoverableRenderErrorBoundary } from '../error-boundaries/RecoverableRenderErrorBoundary'
@@ -13,6 +13,7 @@ import { PortfolioOverview } from './PortfolioOverview'
 import { ChatDraft, SessionChoices } from './SessionChoices'
 import { usePortfolioDesk } from './use-portfolio-desk'
 import { WorkspaceBooks } from './WorkspaceBooks'
+import { onWorkspaceObjectReopen } from './workspace-object-opener'
 
 type PortfolioSurfaceProps = { model: InvestmentModel; initialBookId?: string }
 
@@ -27,7 +28,7 @@ export function PortfolioSurface(props: PortfolioSurfaceProps): React.JSX.Elemen
       reportAsCrash={false}
       compact
     >
-      <PortfolioDesk key={props.initialBookId} {...props} />
+      <PortfolioDesk {...props} />
     </RecoverableRenderErrorBoundary>
   )
 }
@@ -38,6 +39,11 @@ function PortfolioDesk({ model, initialBookId }: PortfolioSurfaceProps): React.J
   const [target, setTarget] = useState<string | null>(null)
   const [selectedBookId, setSelectedBookId] = useState<string | null>(initialBookId ?? null)
   const [createOpen, setCreateOpen] = useState(false)
+  useLayoutEffect(() => {
+    const selectDestination = () => setSelectedBookId(initialBookId ?? null)
+    selectDestination()
+    return model.tabId ? onWorkspaceObjectReopen(model.tabId, selectDestination) : undefined
+  }, [model.tabId, initialBookId])
 
   const isLocal = model.scope.host === 'local'
   const showBooks = isLocal && !!window.api?.loupist
