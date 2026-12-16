@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { AGENT_EFFORT_LEVEL } from '../agent-launch/choices/agent-effort-level'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { portfolioContracts } from '../portfolio/contracts'
+import { lensRequest } from '../loupist/lens-request'
 
 const id = lazyZodSchema(() => z.string().regex(/^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}$/))
 const text = lazyZodSchema(() =>
@@ -190,3 +191,12 @@ export const KnowledgeParams = lazyZodSchema(() => {
   ])
 })
 export type KnowledgeRequest = z.infer<typeof KnowledgeParams>
+
+export const LensParams = lazyZodSchema(() =>
+  z.strictObject({
+    selector: z.string().min(1).max(4096),
+    requestId: id.optional(),
+    lens: lensRequest
+  })
+)
+export type LensWorkspaceRequest = z.infer<typeof LensParams>

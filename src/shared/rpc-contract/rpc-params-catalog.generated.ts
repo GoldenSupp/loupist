@@ -741,7 +741,7 @@ import {
 import { CreateProject } from './linear/linear-project-create-params'
 import { LinkPreviewGetParams } from './link-preview/link-preview-params'
 import { LoupistExecutionParams } from './loupist-execution-params'
-import { KnowledgeParams, PortfolioParams } from './loupist-params'
+import { KnowledgeParams, LensParams, PortfolioParams } from './loupist-params'
 import {
   McpServerAdd,
   McpServerAgentFilesAllow,
@@ -2073,6 +2073,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'investment.chart': ChartParams,
   'investment.command': InvestmentParams,
   'investment.knowledge': KnowledgeParams,
+  'investment.lens': LensParams,
   'investment.portfolio': PortfolioParams,
   'investment.programs': ProgramParams,
   'jira.addIssueComment': IssueCommentOfJiraParams,

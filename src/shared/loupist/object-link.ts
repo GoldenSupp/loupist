@@ -1,8 +1,11 @@
+import { pageId } from './lens-id'
+
 export type LoupistObjectLink =
   | { kind: 'chart'; id?: string; revision?: string }
   | { kind: 'world'; id?: string; graph?: boolean }
   | { kind: 'knowledge' }
-  | { kind: 'portfolio' | 'watchlist' | 'lens' | 'automations' | 'programs' | 'mcp'; id?: string }
+  | { kind: 'lens'; id?: string; pageId?: string }
+  | { kind: 'portfolio' | 'watchlist' | 'automations' | 'programs' | 'mcp'; id?: string }
 
 export const LOUPIST_CHAT_HREF_PREFIX = '#loupist:'
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
@@ -16,6 +19,10 @@ export function parseLoupistObjectLink(url: string): LoupistObjectLink | null {
   }
   const parts = url.slice('loupist:'.length).replace(/^\/\//, '').split('/')
   const [kind, encoded, revision] = parts
+  if (kind === 'lens' && parts.length === 3) {
+    const page = pageId.safeParse(`${encoded}/${revision}`)
+    return page.success ? { kind, pageId: page.data } : null
+  }
   if (parts.length > (kind === 'chart' ? 3 : 2) || parts.includes('')) {
     return null
   }

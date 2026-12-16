@@ -1,6 +1,6 @@
 ---
 name: loupist-automation
-description: Schedule recurring agent work or register and troubleshoot local scripts in Automations → My programs & bots.
+description: Schedule recurring research and Lens reviews or manage local scripts in Automations → My programs & bots.
 ---
 
 Run loupist from the session PATH.

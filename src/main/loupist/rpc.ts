@@ -1,6 +1,8 @@
 import {
   PortfolioParams,
   KnowledgeParams,
+  LensParams,
+  type LensWorkspaceRequest,
   type PortfolioRequest,
   type KnowledgeRequest
 } from '../../shared/rpc-contract/loupist-params'
@@ -9,7 +11,12 @@ import { ProgramParams, type ProgramRequest } from '../../shared/rpc-contract/pr
 import { defineMethod, type RpcContext } from '../runtime/rpc/core'
 
 type Service = (
-  request: KnowledgeRequest | PortfolioRequest | ProgramRequest | McpServerAddRequest,
+  request:
+    | KnowledgeRequest
+    | LensWorkspaceRequest
+    | PortfolioRequest
+    | ProgramRequest
+    | McpServerAddRequest,
   ctx: RpcContext
 ) => Promise<unknown>
 let service: Service | undefined
@@ -40,6 +47,13 @@ export const runWorkspaceRequest: Service = async (request, ctx) => {
   return service(request, ctx)
 }
 export const workspaceMethods = [
+  defineMethod({
+    name: 'investment.lens',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: LensParams,
+    handler: runWorkspaceRequest
+  }),
   defineMethod({
     name: 'investment.programs',
     permission: 'workspace',

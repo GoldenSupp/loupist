@@ -52,16 +52,16 @@
     {
       "name": "loupist-automation",
       "sourcePath": "skills/loupist-automation",
-      "packageDigest": "c2e2645715716b0ac4656f0e690977aecedc6bdc94731e8f20535e2ffc066897",
+      "packageDigest": "bf93d2d6a167176468199d6fd1756b7bc065b06f3466533da3b541f9a1483688",
       "files": [
         {
           "path": "SKILL.md",
-          "size": 395,
+          "size": 391,
           "executable": false,
           "classification": "text",
-          "exactSha256": "6a3b1261bd4132dbcac46e9321524ca67bc60929f0dd54b132c3e000ffff3c1d",
-          "textNormalizedSha256": "6a3b1261bd4132dbcac46e9321524ca67bc60929f0dd54b132c3e000ffff3c1d",
-          "identitySha256": "6a3b1261bd4132dbcac46e9321524ca67bc60929f0dd54b132c3e000ffff3c1d"
+          "exactSha256": "8c92e4563d25eee9f31d57f78d3c4fcdc0d3d2dccc610ce02ffe6637e7cba760",
+          "textNormalizedSha256": "8c92e4563d25eee9f31d57f78d3c4fcdc0d3d2dccc610ce02ffe6637e7cba760",
+          "identitySha256": "8c92e4563d25eee9f31d57f78d3c4fcdc0d3d2dccc610ce02ffe6637e7cba760"
         }
       ]
     },
@@ -260,16 +260,16 @@
     {
       "name": "loupist-research",
       "sourcePath": "skills/loupist-research",
-      "packageDigest": "b467c578b37b203424686f9d2ec08f5acc663b8d6d01b17935012d51c234b27d",
+      "packageDigest": "66c1db9099536c37acc682c1d8dab62db4a4057c8fafe4f9f1c5064da996a05c",
       "files": [
         {
           "path": "SKILL.md",
-          "size": 348,
+          "size": 412,
           "executable": false,
           "classification": "text",
-          "exactSha256": "498b69c7af0d02d13a050b691e5946faed0e46d36ae50119477cc75208618a87",
-          "textNormalizedSha256": "498b69c7af0d02d13a050b691e5946faed0e46d36ae50119477cc75208618a87",
-          "identitySha256": "498b69c7af0d02d13a050b691e5946faed0e46d36ae50119477cc75208618a87"
+          "exactSha256": "d21ab094de2a64421eb516ec127366d3c091e71d89e7827980f85ae528695dfd",
+          "textNormalizedSha256": "d21ab094de2a64421eb516ec127366d3c091e71d89e7827980f85ae528695dfd",
+          "identitySha256": "d21ab094de2a64421eb516ec127366d3c091e71d89e7827980f85ae528695dfd"
         }
       ]
     },
@@ -286,6 +286,22 @@
           "exactSha256": "1c4f82456d5668b4d51fd1f376a5c5586ce95a1e3e6f21e8b1fc294002596bce",
           "textNormalizedSha256": "1c4f82456d5668b4d51fd1f376a5c5586ce95a1e3e6f21e8b1fc294002596bce",
           "identitySha256": "1c4f82456d5668b4d51fd1f376a5c5586ce95a1e3e6f21e8b1fc294002596bce"
+        }
+      ]
+    },
+    {
+      "name": "rule-test",
+      "sourcePath": "skills/rule-test",
+      "packageDigest": "0a12d9ccd5299acbd0234b9c4faf8131e8ef14b5403d045d1c129282f690eee7",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 430,
+          "executable": false,
+          "classification": "text",
+          "exactSha256": "ec4519a02ee45ebfbee88a6dc1504a3a6eaf68567f47c472937d7aeeaf2a43b2",
+          "textNormalizedSha256": "ec4519a02ee45ebfbee88a6dc1504a3a6eaf68567f47c472937d7aeeaf2a43b2",
+          "identitySha256": "ec4519a02ee45ebfbee88a6dc1504a3a6eaf68567f47c472937d7aeeaf2a43b2"
         }
       ]
     }

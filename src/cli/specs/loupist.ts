@@ -1,5 +1,6 @@
 import type { CommandSpec } from '../discovery/command-spec'
 import { CLI_GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
+import { wikiCommands } from './lens'
 
 const portfolioHelp: Record<string, string> = {
   list: 'List portfolios and revisions in this profile, including deleted books available for undo.',
@@ -229,5 +230,6 @@ export const workspaceCommands = [
     'status',
     'cancel'
   ]),
-  ...engine('lens', [...shared, 'evaluate'])
+  ...engine('lens', [...shared, 'evaluate']).filter((spec) => spec.path.join(' ') !== 'lens list'),
+  ...wikiCommands
 ]

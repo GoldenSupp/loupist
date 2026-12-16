@@ -4,7 +4,11 @@ export type { WorldPage, WorldQuery, WorldHit, WorldNode, WorldEdge } from './wo
 import type { Program, ProgramRequest, ProgramControl } from '../rpc-contract/program-params'
 import type { WorldRevision } from '../world-editor'
 import type { WorldProcessingState } from '../world-processing'
-import type { KnowledgeRequest, PortfolioRequest } from '../rpc-contract/loupist-params'
+import type {
+  KnowledgeRequest,
+  LensWorkspaceRequest,
+  PortfolioRequest
+} from '../rpc-contract/loupist-params'
 import type {
   PortfolioSnapshot,
   PortfolioReceipt,
@@ -55,6 +59,7 @@ export type Access = {
   pending: ResearchDraft[]
 }
 export type WorkspaceApi = {
+  lens?(request: LensWorkspaceRequest): Promise<unknown>
   lensDesk?(request: LensRequest & { selector: string }): Promise<LensDesk>
   programWorkspaces(): Promise<string[]>
   programs(request: ProgramRequest | ProgramControl): Promise<Program[]>

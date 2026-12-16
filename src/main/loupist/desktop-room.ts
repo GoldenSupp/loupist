@@ -8,6 +8,7 @@ import {
   KnowledgeParams,
   PortfolioParams,
   type KnowledgeRequest,
+  type LensWorkspaceRequest,
   type PortfolioRequest
 } from '../../shared/rpc-contract/loupist-params'
 import type { Access as WorkspaceStatus, Domain } from '../../shared/loupist/bridge'
@@ -20,7 +21,7 @@ import {
 } from './desktop-controls'
 import type { LiveQuotes } from './live-quotes'
 import type { PortfolioReceipt } from '../../shared/loupist/portfolio'
-import { desktopLens } from './desktop-lens'
+import { desktopLens, lensHost } from './desktop-lens'
 import { builtin } from './knowledge/builtin'
 import { importQueue } from './knowledge/ingest'
 import { portfolio } from './portfolio/books'
@@ -32,7 +33,7 @@ export function createWorkspaceRoom(
   deps: {
     storage: StorageClient
     signal: AbortSignal
-    rooms: () => Iterable<{ workspace: string; current: () => boolean }>
+    rooms: () => Iterable<{ workspace: string; project: string; current: () => boolean }>
     quotes: LiveQuotes
     onKnowledgeChanged: (workspace: string) => void
     isChatKnowledgeEnabled: (workspace: string, sessionId: string) => boolean | undefined
@@ -88,7 +89,11 @@ export function createWorkspaceRoom(
     return builtin(storage, scope, live, lifetime, publish).run(guarded, req, undefined, desktop)
   }
 
-  async function dispatch(req: PortfolioRequest | KnowledgeRequest, a: Access, ctx?: RpcContext) {
+  async function dispatch(
+    req: PortfolioRequest | KnowledgeRequest | LensWorkspaceRequest,
+    a: Access,
+    ctx?: RpcContext
+  ) {
     const parsed = PortfolioParams.safeParse(req)
     const live = ctx?.signal ? AbortSignal.any([signal, ctx.signal]) : signal
     const valid = () =>
@@ -100,6 +105,44 @@ export function createWorkspaceRoom(
         (a.sessionAuthenticated() &&
           (parsed.success || deps.isChatKnowledgeEnabled(a.workspace, a.session) === true)))
     requireThat(valid(), 'denied')
+    if ('lens' in req) {
+      const { executeLens } = await import('./lens-wiki/service')
+      requireThat(valid(), 'denied')
+      const { action } = req.lens
+      const read = [
+        'status',
+        'list',
+        'search',
+        'page.show',
+        'backlinks',
+        'check.list',
+        'check.evaluate',
+        'compare',
+        'rules.get',
+        'suggestion.list',
+        'world.imports'
+      ].includes(action)
+      if (!ctx && !read) {
+        focused()
+      }
+      const result = await executeLens(lensHost(a, live, ctx ? 'agent' : 'user', valid), req.lens)
+      requireThat(valid(), 'denied')
+      if (!read && action !== 'export' && action !== 'world.export') {
+        const lensAlert = !!(
+          result &&
+          typeof result === 'object' &&
+          'lensAlert' in result &&
+          result.lensAlert === true
+        )
+        deps.onKnowledgeChanged(workspace)
+        for (const room of deps.rooms()) {
+          if (room.current() && room.project === project) {
+            notify({ workspace: room.workspace, domain: 'knowledge', lensAlert })
+          }
+        }
+      }
+      return result
+    }
     if (!ctx && needsFocus(req)) {
       focused()
     }

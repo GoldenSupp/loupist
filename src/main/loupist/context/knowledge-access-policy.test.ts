@@ -26,7 +26,10 @@ import { hasAppEnvironment, setAppEnvironment } from '../../../shared/app-lifecy
 import { agentSessionConversationView } from '../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import type { FolderWorkspace } from '../../../shared/folder-workspaces/folder-workspace-types'
-import type { KnowledgeRequest } from '../../../shared/rpc-contract/loupist-params'
+import type {
+  KnowledgeRequest,
+  LensWorkspaceRequest
+} from '../../../shared/rpc-contract/loupist-params'
 import { setStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { sealStructuredSessionChild } from '../../runtime/agent-session/environment/structured-session-child-env'
 import { revokeSessionCallerToken } from '../../runtime/agent-session/environment/session-caller-tokens'
@@ -474,12 +477,12 @@ describe('2-tier chat Knowledge persistence and RPC enforcement', () => {
 
         // OFF chat toggled via loupist:chatKnowledge from empty rooms throws disabled error without creating a room.
         const offEnvelope = new OrchestrationRequestEvidence(sealedOff.env).envelopeFor(
-          'investment.knowledge',
+          'investment.lens',
           { remote: false, mutation: false, requestId: undefined }
         )
         const resolvedOff = await resolveOrchestrationSessionCaller(
           runtime,
-          { id: 'req-off', authToken: 'local', method: 'investment.knowledge', ...offEnvelope },
+          { id: 'req-off', authToken: 'local', method: 'investment.lens', ...offEnvelope },
           undefined,
           undefined
         )
@@ -501,7 +504,18 @@ describe('2-tier chat Knowledge persistence and RPC enforcement', () => {
         }
         // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test passes resolved OFF session caller to dispatchRpc.
         const offCtx = rawOffCtx as unknown as NonNullable<Parameters<typeof workspaceAccess>[3]>
-        for (const request of [...READ_REQUESTS, ...WRITE_REQUESTS]) {
+        const wikiRequests: LensWorkspaceRequest[] = [
+          { selector: 'id:ws-1', lens: { action: 'rules.get' } },
+          { selector: 'id:ws-1', lens: { action: 'export' } },
+          {
+            selector: 'id:ws-1',
+            lens: {
+              action: 'page.create',
+              input: { id: 'note/test', kind: 'note', title: 'Test', body: 'Private text' }
+            }
+          }
+        ]
+        for (const request of [...READ_REQUESTS, ...WRITE_REQUESTS, ...wikiRequests]) {
           await expect(
             runWithActiveRpcCaller(
               { kind: 'local-cli' },

@@ -1,6 +1,6 @@
 ---
 name: loupist-research
-description: Read and record verified World and Lens findings with their sources.
+description: Research assets, companies, themes and theses using the Lens wiki, My Rules, cited findings, World records and deterministic checks.
 ---
 
 Run loupist from the session PATH.

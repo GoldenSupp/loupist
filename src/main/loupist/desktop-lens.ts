@@ -1,3 +1,4 @@
+import { setImmediate } from 'node:timers/promises'
 import { authorized, configurationLifetime, onKnowledgeCommit } from './world/publisher'
 import { evaluatedIdeas } from './lens/idea-watch'
 import { deskRequest, lensDesk } from './knowledge/lens-desk'
@@ -8,6 +9,23 @@ import type { Access, desktopReader } from './workspace-access'
 import type { StorageClient } from './storage/client'
 import type { AutomationService } from '../automations/automation-service'
 import { requireThat } from './contract'
+import type { LensHost } from './lens-wiki/service'
+
+export function lensHost(
+  access: Access,
+  signal: AbortSignal,
+  actor: LensHost['actor'],
+  current = access.current
+): LensHost {
+  return {
+    profileDir: access.directory,
+    scopeKey: access.project,
+    access: { ...access, current },
+    signal,
+    actor,
+    current: () => !signal.aborted && current()
+  }
+}
 
 export function desktopLens(
   storage: StorageClient,
@@ -72,7 +90,14 @@ export function desktopLens(
     }
     return result
   }
-  return { run, refresh: desk.refresh, revoke }
+  async function refreshWiki() {
+    // Allow the writer to close its previous World visibility epoch first.
+    await setImmediate()
+    const { onWorldCommit } = await import('./lens-wiki/service')
+    const host = lensHost(access, signal, 'user')
+    return host.current() && (await onWorldCommit(host))
+  }
+  return { run, refresh: desk.refresh, refreshWiki, revoke }
 }
 
 type Room = {
@@ -92,10 +117,19 @@ export function bindLens(
     }
   })
   const uncommit = onKnowledgeCommit((scope) => {
+    let refresh: Promise<boolean> | undefined
     for (const target of rooms.values()) {
       if (target.current() && target.worldOwner === scope.owner && scope.kind === 'project') {
         notify({ workspace: target.workspace, domain: 'knowledge' })
         void target.desk.refresh('commit')
+        if (scope.view === 'world') {
+          refresh ??= target.desk.refreshWiki().catch(() => false)
+          void refresh.then((alert) => {
+            if (alert && target.current()) {
+              notify({ workspace: target.workspace, domain: 'knowledge', lensAlert: true })
+            }
+          })
+        }
       }
     }
   })

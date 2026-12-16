@@ -11,6 +11,16 @@ it('round-trips an opaque chart ID without interpreting its characters as routin
   expect(parseLoupistObjectLink(link!)).toEqual({ kind: 'chart', id, revision })
 })
 
+it('keeps wiki page destinations distinct from legacy Lens selection IDs', () => {
+  expect(parseLoupistObjectLink('loupist:lens/entity/aster-1')).toEqual({
+    kind: 'lens',
+    pageId: 'entity/aster-1'
+  })
+  expect(parseLoupistObjectLink('loupist:lens/entity/../note')).toBeNull()
+  expect(parseLoupistObjectLink('loupist:lens/entity/%2E%2E')).toBeNull()
+  expect(parseLoupistObjectLink('loupist:lens/page/archive')).toBeNull()
+})
+
 it('does not accept command, upload or scope overrides from a transcript', () => {
   for (const path of [
     'programs/start',

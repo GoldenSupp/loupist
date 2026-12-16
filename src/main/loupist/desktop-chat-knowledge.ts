@@ -1,5 +1,12 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
-import type { KnowledgeRequest } from '../../shared/rpc-contract/loupist-params'
+import type {
+  KnowledgeRequest,
+  LensWorkspaceRequest
+} from '../../shared/rpc-contract/loupist-params'
+import { lensHost } from './desktop-lens'
+import { isRecordedStructuredWorkerSession } from '../runtime/orchestration/terminal-authority/structured-sessions/structured-worker-authority'
+import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
+import { isOrcaSessionId } from '../../shared/agent-session/identity/orca-session-address'
 import { requireThat } from './contract'
 import { workspaceKnowledgeClient } from './desktop-knowledge-graph'
 import { authorized, onKnowledgeCommit } from './world/publisher'
@@ -11,6 +18,7 @@ import {
   registerChatKnowledgeSettingsPort
 } from './context/chat-knowledge-settings'
 import { CHAT_KNOWLEDGE_DISABLED_ERROR } from './context/knowledge-access-policy'
+import { clearLensInstruction } from './context/lens-instruction'
 import { chatKnowledgeControl, notify } from './desktop-controls'
 import type { StorageClient } from './storage/client'
 import {
@@ -23,7 +31,11 @@ import {
 export type ChatKnowledgeRoom = {
   current: () => boolean
   close: () => void
-  dispatch: (req: KnowledgeRequest, a: Access, ctx?: RpcContext) => Promise<unknown>
+  dispatch: (
+    req: KnowledgeRequest | LensWorkspaceRequest,
+    a: Access,
+    ctx?: RpcContext
+  ) => Promise<unknown>
 }
 
 export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
@@ -83,10 +95,46 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
   const unregisterPort = registerChatKnowledgeSettingsPort({
     isEnabled: (workspaceId, sessionId) =>
       store.isEnabled(workspaceId, sessionId, () => checkAccess()),
+    readRules: async (workspaceId, sessionId) => {
+      const liveSignal = signal()
+      const a = await workspaceRoomAccess(state, `id:${workspaceId}`, () => checkAccess())
+      const { readLensRules } = await import('./lens-wiki/service')
+      const allowed = () => {
+        const runtime = state.core.runtime
+        const db = runtime?.getOrchestrationDb()
+        const row = getStructuredAgentSessionHost()?.deps.store.getConversation(sessionId)
+        return Boolean(
+          runtime &&
+          db &&
+          a.current() &&
+          !liveSignal.aborted &&
+          isOrcaSessionId(sessionId) &&
+          row?.location.workspaceId === workspaceId &&
+          row.location.executionHostId === LOCAL_EXECUTION_HOST_ID &&
+          runtime.chatTabPersonOf(sessionId) === 'owner' &&
+          !runtime.teammateChatTabSessionIds().has(sessionId) &&
+          !isRecordedStructuredWorkerSession(sessionId, db) &&
+          store.isEnabledCached(workspaceId, sessionId)
+        )
+      }
+      if (!allowed()) {
+        return
+      }
+      const rules = await readLensRules(lensHost(a, liveSignal, 'agent', allowed))
+      return allowed() ? rules : undefined
+    },
     hasKnowledgeContent: async (workspaceId) => {
       try {
         const liveSignal = signal()
         const a = await workspaceRoomAccess(state, `id:${workspaceId}`, () => checkAccess())
+        try {
+          const { hasLensContent } = await import('./lens-wiki/service')
+          if (a.current() && (await hasLensContent(lensHost(a, liveSignal, 'agent')))) {
+            return true
+          }
+        } catch {
+          // An unreadable wiki must not hide available World records.
+        }
         return await hasWorldContent(a, liveSignal)
       } catch {
         return false
@@ -123,6 +171,7 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
       )
     }
     if (request.action !== 'get') {
+      clearLensInstruction(request.action === 'setSessionOverride' ? request.sessionId : undefined)
       for (const [stop, { workspace, session }] of active) {
         if (workspace === a.workspace && !store.isEnabledCached(workspace, session)) {
           stop.abort()
@@ -133,7 +182,10 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
     return result
   })
 
-  async function dispatchRpc(req: KnowledgeRequest, ctx: RpcContext): Promise<unknown> {
+  async function dispatchRpc(
+    req: KnowledgeRequest | LensWorkspaceRequest,
+    ctx: RpcContext
+  ): Promise<unknown> {
     const a = await workspaceAccess(state, req.selector, () => checkAccess(), ctx)
     let target = rooms.get(a.scope)
     if (target && !target.current()) {
@@ -182,6 +234,7 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
     dispatchRpc,
     invalidateContent,
     dispose: () => {
+      clearLensInstruction()
       uncommit()
       unregisterPort()
       for (const stop of active.keys()) {

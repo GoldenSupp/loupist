@@ -10,6 +10,8 @@ import {
 } from '../orchestration/identity/orchestration-compatibility-envelope'
 import { resolveCurrentWorktreeSelector } from '../workspace-selection/workspace-selector'
 import { workspaceCommands } from '../specs/loupist'
+import { wikiCommands } from '../specs/lens'
+import { runWikiCommand } from './lens'
 import type { CommandHandler } from '../dispatch/dispatch'
 import { RuntimeClientError } from '../runtime/connection/types'
 
@@ -19,8 +21,12 @@ function invalid(): never {
     'Check the workspace, command flags and UTF-8 input.'
   )
 }
+const wikiSpecs = new Map(wikiCommands.map((spec) => [spec.path.join(' '), spec]))
+
 function handler(path: string[]): CommandHandler {
-  return async ({ client, flags, cwd, json }) => {
+  const wiki = wikiSpecs.get(path.join(' '))
+  return async (context) => {
+    const { client, flags, cwd, json } = context
     const [group, action, verb] =
       path[0] === 'world' || path[0] === 'lens' ? ['knowledge', ...path] : path
     if (
@@ -46,6 +52,9 @@ function handler(path: string[]): CommandHandler {
         ? workspace
         : `id:${workspace}`
       : await resolveCurrentWorktreeSelector(cwd, client)
+    if (wiki) {
+      return runWikiCommand(context, wiki, selector)
+    }
     if (action === 'program') {
       let args: unknown
       if (flags.has('args')) {

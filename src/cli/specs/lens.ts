@@ -1,0 +1,131 @@
+import { CLI_GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
+import type { CommandSpec } from '../discovery/command-spec'
+
+type WikiCommand = {
+  summary: string
+  positional?: 'id' | 'query' | 'file'
+  values?: string[]
+  stdin?: boolean
+  revision?: boolean
+  write?: boolean
+}
+
+const definitions: Record<string, WikiCommand> = {
+  'lens status': { summary: 'Check this project’s research wiki.' },
+  'lens list': {
+    summary: 'List research pages. Use knowledge lens list for legacy ideas.',
+    values: ['kind', 'tag', 'limit']
+  },
+  'lens search': {
+    summary: 'Find research pages by text.',
+    positional: 'query',
+    values: ['limit']
+  },
+  'lens page show': { summary: 'Read a research page and its evidence.', positional: 'id' },
+  'lens backlinks': { summary: 'List pages linking to this page.', positional: 'id' },
+  'lens page create': {
+    summary: 'Create a Markdown research page from a JSON draft.',
+    stdin: true,
+    write: true
+  },
+  'lens page patch': {
+    summary: 'Merge a JSON section edit, staging conflicts for review.',
+    positional: 'id',
+    stdin: true,
+    revision: true,
+    write: true
+  },
+  'lens page archive': {
+    summary: 'Archive a page at its expected revision.',
+    positional: 'id',
+    revision: true,
+    write: true
+  },
+  'lens evolution add': {
+    summary: 'Record a change in perspective and its sources.',
+    positional: 'id',
+    stdin: true,
+    write: true
+  },
+  'lens check list': { summary: 'List deterministic checks.', values: ['page'] },
+  'lens check evaluate': { summary: 'Evaluate checks without a model.', values: ['page'] },
+  'lens check upsert': {
+    summary: 'Save a user-specified check on a page.',
+    positional: 'id',
+    stdin: true,
+    write: true
+  },
+  'lens check remove': { summary: 'Remove a check by its ID.', positional: 'id', write: true },
+  'lens compare': {
+    summary: 'Compare peer figures for exact periods or opt into latest periods.',
+    values: ['page', 'mode'],
+    stdin: true
+  },
+  'lens rules get': { summary: 'Read My Rules and their current revision.' },
+  'lens rules set': {
+    summary: 'Change My Rules on explicit user instruction.',
+    stdin: true,
+    write: true
+  },
+  'lens rules toggle': {
+    summary: 'Turn My Rules on or off on explicit user instruction.',
+    stdin: true,
+    write: true
+  },
+  'lens export': {
+    summary: 'Write an eligible Lens bundle without private notes, history or My Rules.',
+    values: ['out'],
+    write: true
+  },
+  'lens import': {
+    summary: 'Import a local Lens bundle as untrusted data.',
+    positional: 'file',
+    write: true
+  },
+  'world export': {
+    summary: 'Write eligible World records to a portable bundle.',
+    values: ['out'],
+    write: true
+  },
+  'world import': {
+    summary: 'Import a local World bundle as unverified evidence.',
+    positional: 'file',
+    write: true
+  }
+}
+
+export const wikiCommands: CommandSpec[] = Object.entries(definitions).map(([path, spec]) => {
+  const positionalArgs = spec.positional ? [spec.positional] : []
+  const values = spec.values ?? []
+  const valueFlags = [
+    'workspace',
+    ...positionalArgs,
+    ...values,
+    ...(spec.revision ? ['expected-revision'] : [])
+  ]
+  return {
+    path: path.split(' '),
+    summary: spec.summary,
+    positionalArgs,
+    valueFlags,
+    allowedFlags: [...CLI_GLOBAL_FLAGS, ...valueFlags, ...(spec.stdin ? ['stdin'] : [])],
+    destructive: !!spec.write,
+    usage: [
+      'loupist',
+      path,
+      spec.positional && `<${spec.positional}>`,
+      spec.revision && '--expected-revision <number>',
+      ...values.map((name) => (name === 'out' ? '--out <file>' : `[--${name} <value>]`)),
+      spec.stdin && (path === 'lens compare' ? '[--stdin]' : '--stdin'),
+      '[--workspace <id>] [--json]'
+    ]
+      .filter(Boolean)
+      .join(' '),
+    notes: [
+      ...(path === 'lens compare'
+        ? ['Provide --page to use saved peers and checks, or --stdin with peers and dimensions.']
+        : []),
+      'See loupist skills get loupist-research for page, check and My Rules JSON.'
+    ]
+  }
+})

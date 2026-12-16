@@ -33,7 +33,8 @@ const BASE = [
   'loupist-portfolio',
   'loupist-assets',
   'loupist-automation',
-  'loupist-execution'
+  'loupist-execution',
+  'rule-test'
 ]
 const FULL = [...BASE, 'loupist-research']
 

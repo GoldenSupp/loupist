@@ -1,10 +1,15 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
-import { KnowledgeParams, PortfolioParams } from '../../shared/rpc-contract/loupist-params'
+import {
+  KnowledgeParams,
+  LensParams,
+  PortfolioParams
+} from '../../shared/rpc-contract/loupist-params'
 import { requireThat } from './contract'
 import { registerDesktopAssets } from './desktop-assets'
 import type { RpcContext } from '../runtime/rpc/core'
 import type { mainProcessState } from '../startup/main-process-state'
 import { bindChatKnowledge } from './desktop-chat-knowledge'
+import { clearLensInstruction } from './context/lens-instruction'
 import { control } from './desktop-controls'
 import { bindLens } from './desktop-lens'
 import { desktopPrograms } from './desktop-programs'
@@ -105,6 +110,9 @@ function bind(
     if ('program' in req) {
       return programs.request(req, ctx)
     }
+    if ('lens' in req) {
+      return chatKnowledgeHost.dispatchRpc(LensParams.parse(req), ctx)
+    }
     if (PortfolioParams.safeParse(req).success) {
       const { a, target } = await resolve(req.selector, undefined, ctx)
       return target.dispatch(req, a, ctx)
@@ -113,6 +121,12 @@ function bind(
   })
 
   const unbindLens = bindLens(state.core.automations, rooms, resolve)
+
+  ipcMain.handle('loupist:lens', async (event, input) => {
+    const req = LensParams.parse(input)
+    const { a, target } = await resolve(req.selector, event)
+    return target.dispatch(req, a)
+  })
 
   ipcMain.handle('loupist:control', async (event, input) => {
     const request = control.parse(input)
@@ -131,6 +145,7 @@ function bind(
   }
 
   function reset() {
+    clearLensInstruction()
     lifetime.abort()
     quotes.clear()
     chatKnowledgeHost.invalidateContent()
@@ -147,7 +162,9 @@ function bind(
     signOut()
     reset()
     remove()
-    ;['control', 'portfolio', 'knowledge'].forEach((k) => ipcMain.removeHandler(`loupist:${k}`))
+    ;['control', 'portfolio', 'knowledge', 'lens'].forEach((k) =>
+      ipcMain.removeHandler(`loupist:${k}`)
+    )
     try {
       await programs.retire()
     } finally {

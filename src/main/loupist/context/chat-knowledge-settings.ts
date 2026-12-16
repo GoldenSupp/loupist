@@ -30,6 +30,7 @@ type ChatKnowledgeWorkspaceRecord = z.infer<typeof ChatKnowledgeWorkspaceRecordS
 export type ChatKnowledgeSettingsPort = {
   isEnabled: (workspaceId: string, sessionId?: string) => Promise<boolean>
   hasKnowledgeContent: (workspaceId: string) => Promise<boolean>
+  readRules?: (workspaceId: string, sessionId: string) => Promise<string | undefined>
 }
 
 let activePort: ChatKnowledgeSettingsPort | null = null
@@ -45,15 +46,28 @@ export function registerChatKnowledgeSettingsPort(port: ChatKnowledgeSettingsPor
 
 export async function readSessionKnowledgePolicy(
   workspaceId: string,
-  sessionId?: string
-): Promise<{ enabled: boolean; hasContent: boolean }> {
+  sessionId?: string,
+  includeContent = true
+): Promise<{ enabled: boolean; hasContent: boolean; rules?: string }> {
   const port = activePort
   if (!port) {
     return { enabled: true, hasContent: false }
   }
   const enabled = await port.isEnabled(workspaceId, sessionId).catch(() => false)
-  const hasContent = enabled && (await port.hasKnowledgeContent(workspaceId).catch(() => false))
-  return { enabled, hasContent }
+  if (!enabled || port !== activePort) {
+    return { enabled: false, hasContent: false }
+  }
+  if (!includeContent) {
+    return { enabled, hasContent: false }
+  }
+  const hasContent = await port.hasKnowledgeContent(workspaceId).catch(() => false)
+  const rules = sessionId
+    ? await port.readRules?.(workspaceId, sessionId).catch(() => undefined)
+    : undefined
+  if (port !== activePort || !(await port.isEnabled(workspaceId, sessionId).catch(() => false))) {
+    return { enabled: false, hasContent: false }
+  }
+  return { enabled, hasContent, ...(rules ? { rules } : {}) }
 }
 
 function defaultRecord(): ChatKnowledgeWorkspaceRecord {

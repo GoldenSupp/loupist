@@ -5,7 +5,9 @@ description: Load and annotate charts, write and test Study Scripts, configure i
 
 # Loupist Charts
 
-Use the native interactive Chart for prices and indicators. Use custom visuals for bespoke comparisons and reports. Run the local owner CLI in the project or folder workspace, or pass `--workspace <id>`. Chart-specific operations take `--object <id>`. Library commands and synthetic tests can run without a chart. For a watched listing, copy the exact `chartId` from `loupist watchlist list --json`. Use distinct IDs for different feeds and price bases. LUMA is a synthetic example.
+Use built-in Loupist features via the `loupist` CLI first for Charts (prices, OHLCV, indicators and Study Scripts), Watchlist, Portfolio, Knowledge when enabled, Automations and My programs & bots. Return clickable `loupist:` links to the native results. Do not substitute external websites, browsers or apps unless the user explicitly requests them. You may fetch public data programmatically to populate a native view.
+
+Run the local owner CLI in the project or folder workspace, or pass `--workspace <id>`. Chart-specific operations take `--object <id>`. Library commands and synthetic tests can run without a chart. For a watched listing, copy the exact `chartId` from `loupist watchlist list --json`. Use distinct IDs for different feeds and price bases. LUMA is a synthetic example.
 
 ## Load and open
 

@@ -4,7 +4,8 @@ const LOUPIST_BASE_SKILL_NAMES = [
   'loupist-portfolio',
   'loupist-assets',
   'loupist-automation',
-  'loupist-execution'
+  'loupist-execution',
+  'rule-test'
 ] as const
 
 export const SESSION_SKILLS = {
