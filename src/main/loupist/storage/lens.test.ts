@@ -11,18 +11,18 @@ import { projectWorld } from '../knowledge/world-binding-snapshot'
 import { replay } from '../world/history'
 import { reviewedChanges } from '../world/structured'
 import { randomUUID } from 'node:crypto'
-import { mkdtemp, realpath, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { build } from 'esbuild'
 import { beforeAll, afterAll, it, expect } from 'vitest'
+import { workerDirectory } from '../worker-directory.test-fixture'
 import { profileStorage, retireStorage } from './client'
 let root: string
 const live = () => true
 const scope = 'b'.repeat(64)
 beforeAll(async () => {
-  root = await realpath(await mkdtemp(join(tmpdir(), 'loupist-profile-')))
+  root = workerDirectory('loupist-profile-')
   await build({
     entryPoints: {
       worker: join(__dirname, 'loupist-worker-entry.ts')

@@ -11,10 +11,13 @@ export function registerSourceHooks() {
     load(url, ctx, next) {
       const result = next(url, ctx)
       if (url.endsWith('/windows-security-addon.ts')) {
-        assert.ok(typeof result.source === 'string')
+        const source =
+          typeof result.source === 'string'
+            ? result.source
+            : new TextDecoder().decode(result.source)
         return {
           ...result,
-          source: `const __filename=import.meta.filename, __dirname=import.meta.dirname;\n${result.source}`
+          source: `const __filename=import.meta.filename, __dirname=import.meta.dirname;\n${source}`
         }
       }
       return result

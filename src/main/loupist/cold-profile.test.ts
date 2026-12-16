@@ -1,18 +1,10 @@
 import { build } from 'esbuild'
 import Database from '../sqlite/sync-database'
 import { createHash, randomUUID } from 'node:crypto'
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync
-} from 'node:fs'
-import { tmpdir } from 'node:os'
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { test, expect, vi } from 'vitest'
+import { workerDirectory } from './worker-directory.test-fixture'
 import { key } from './contract'
 import { worldDestination } from './investment-storage'
 import { createRequire } from 'node:module'
@@ -52,7 +44,7 @@ const nativeTest = test.skipIf(
   !existsSync(addonPath) || !['darwin', 'win32'].includes(process.platform)
 )
 function fixture() {
-  const directory = realpathSync(mkdtempSync(join(tmpdir(), 'loupist-world-')))
+  const directory = workerDirectory('loupist-world-')
   const profileId = 'test'
   const workspace = 'folder:example'
   const sessionId = 'desktop'

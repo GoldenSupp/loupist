@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdir, mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
+import { mkdir, readFile, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { build } from 'esbuild'
+import { workerDirectory } from '../../../../src/main/loupist/worker-directory.test-fixture.ts'
 import { automaticTrial } from './automatic.mjs'
 import { researchTrial } from './research.mjs'
 import challenge from './challenge.json' with { type: 'json' }
@@ -21,7 +21,7 @@ const { values } = parseArgs({
   }
 })
 const require = createRequire(import.meta.url)
-const dir = await realpath(await mkdtemp(join(tmpdir(), 'loupist-eval-')))
+const dir = workerDirectory('loupist-eval-')
 const addonPath = resolve(
   process.env.LOUPIST_TEST_KNOWLEDGE_ADDON ??
     `.cache/knowledge/${process.platform}-${process.arch}/knowledge.node`

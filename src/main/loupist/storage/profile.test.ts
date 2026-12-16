@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { unlinkSync } from 'node:fs'
-import { mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { join, toNamespacedPath } from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { build } from 'esbuild'
@@ -10,6 +9,7 @@ import { localPrograms } from '../programs'
 import * as processHost from '../program-process'
 import { ProgramParams } from '../../../shared/rpc-contract/program-params'
 import { beforeAll, afterAll, expect, it, vi } from 'vitest'
+import { workerDirectory } from '../worker-directory.test-fixture'
 import {
   resetWindowsSecurityLoadForTests,
   setWindowsSecurityForTests
@@ -33,7 +33,7 @@ const selector = 'id:folder:synthetic'
 const auth = { current: live, signal: new AbortController().signal }
 const notify = () => {}
 beforeAll(async () => {
-  root = await realpath(await mkdtemp(join(tmpdir(), 'loupist-profile-')))
+  root = workerDirectory('loupist-profile-')
   await build({
     entryPoints: {
       worker: join(__dirname, 'loupist-worker-entry.ts'),

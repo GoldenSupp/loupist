@@ -1,9 +1,9 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { build } from 'esbuild'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { workerDirectory } from './worker-directory.test-fixture'
 import { AssetCache } from './asset-cache'
 import { createAssetProfile } from './asset-session'
 
@@ -69,7 +69,7 @@ it('retains a legacy digest and manual namesake when offline evidence is missing
 })
 
 beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), 'assets-'))
+  root = workerDirectory('assets-')
   await build({
     entryPoints: [join(__dirname, './storage/loupist-worker-entry.ts')],
     outfile: join(root, 'storage.cjs'),
@@ -93,17 +93,21 @@ afterAll(async () => {
   await rm(root, { recursive: true, force: true })
 })
 
-function open(directory: string, key = scope) {
+function createProfile(directory: string) {
   directories.add(directory)
   profileStorage(
     directory,
     () => new Worker(join(root, 'storage.cjs'), { workerData: { directory } })
   )
-  const controller = new AbortController()
-  const profile = createAssetProfile(
+  return createAssetProfile(
     directory,
     () => new Worker(join(root, 'worker.cjs'), { workerData: { directory } })
   )
+}
+
+function open(directory: string, key = scope) {
+  const controller = new AbortController()
+  const profile = createProfile(directory)
   const session = profile.connect({
     scope: key,
     signal: controller.signal,
@@ -258,10 +262,7 @@ it('binds reuse to the saved revision and rejects withdrawal before another save
 
 it('admits only one concurrent writer per revision and persists the winning receipt', async () => {
   const directory = await mkdtemp(join(root, 'conflict-'))
-  const profile = createAssetProfile(
-    directory,
-    () => new Worker(join(root, 'worker.cjs'), { workerData: { directory } })
-  )
+  const profile = createProfile(directory)
   const connect = () =>
     profile.connect({
       scope,
@@ -276,6 +277,7 @@ it('admits only one concurrent writer per revision and persists the winning rece
     )
   )
   await profile.close()
+  await retireStorage(directory)
   expect(replies.map((r) => r?.action).sort()).toEqual(['changed', 'list'])
   const winner = replies.find((r) => r?.action === 'list')
   const reopened = open(directory)

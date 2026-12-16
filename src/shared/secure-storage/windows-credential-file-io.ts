@@ -204,35 +204,14 @@ async function hardenWindowsPath(path: string, directory: boolean): Promise<bool
     if (!directory && hardenedFiles.get(path) === (await fileStamp(path))) {
       return true
     }
-    const remember = async () => {
+    const restricted = await applyWindowsDacl(security, path, directory)
+    recordHardeningOutcome(path, restricted)
+    if (restricted) {
       if (directory) {
         hardenedDirectories.set(path, true)
       } else {
         hardenedFiles.set(path, await fileStamp(path))
       }
-    }
-    const nativePath = toNamespacedPath(path)
-    const violation = async () =>
-      findSecureDaclViolation(
-        await fileOperation(security, 'getDaclAces', nativePath),
-        security.userSid,
-        directory
-      )
-    if ((await violation()) === null) {
-      recordHardeningOutcome(path, true)
-      await remember()
-      return true
-    }
-    await fileOperation(
-      security,
-      'setDaclSddl',
-      nativePath,
-      hardenedDaclSddl(security.userSid, directory)
-    )
-    const restricted = (await violation()) === null
-    recordHardeningOutcome(path, restricted)
-    if (restricted) {
-      await remember()
     }
     return restricted
   } catch (error) {
@@ -244,6 +223,32 @@ async function hardenWindowsPath(path: string, directory: boolean): Promise<bool
     report(path, 'apply', String(error))
     return false
   }
+}
+
+async function applyWindowsDacl(security: WindowsSecurity, path: string, directory: boolean) {
+  const nativePath = toNamespacedPath(path)
+  const violation = async () =>
+    findSecureDaclViolation(
+      await fileOperation(security, 'getDaclAces', nativePath),
+      security.userSid,
+      directory
+    )
+  if ((await violation()) === null) {
+    return true
+  }
+  await fileOperation(
+    security,
+    'setDaclSddl',
+    nativePath,
+    hardenedDaclSddl(security.userSid, directory)
+  )
+  return (await violation()) === null
+}
+
+// SQLite can reuse a sidecar name immediately. Neither cached success nor failure belongs to its replacement.
+export async function hardenWindowsSqliteSidecar(path: string): Promise<boolean> {
+  const security = await loadWindowsSecurityAsync()
+  return !('error' in security) && applyWindowsDacl(security, path, false)
 }
 
 export async function readPrivateWindowsCredentialFile(

@@ -1,9 +1,9 @@
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { build } from 'esbuild'
 import { afterAll, afterEach, beforeAll, expect, it } from 'vitest'
+import { workerDirectory } from '../worker-directory.test-fixture'
 import Database from '../../sqlite/sync-database'
 import { initializeCache } from './format'
 import { AssetCache, type AssetGrant, type MappingQuery, type OpenFigiTransport } from './index'
@@ -26,7 +26,7 @@ const grant: AssetGrant = { scope: 'a', signal: new AbortController().signal }
 const ok = (data: unknown) => ({ status: 200, body: JSON.stringify(data) })
 
 beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), 'asset-cache-'))
+  root = workerDirectory('asset-cache-')
   await build({
     entryPoints: [join(__dirname, 'asset-cache-worker-entry.ts')],
     outfile: join(root, 'worker.cjs'),

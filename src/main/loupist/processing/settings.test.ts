@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import { mkdtemp, realpath, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { build } from 'esbuild'
 import { expect, it } from 'vitest'
+import { workerDirectory } from '../worker-directory.test-fixture'
 import { connect } from '../storage/database'
 import { key } from '../contract'
 import type { Identity } from '../knowledge-boundary'
@@ -14,7 +14,7 @@ import { processingDigest, processingOwner, processingRevision } from './contrac
 import type { ProcessingCommand, ProcessingSnapshot } from './settings'
 
 it('compacts a full extraction journal without losing replay protection or unreviewed proposals', async () => {
-  const directory = await realpath(await mkdtemp(join(tmpdir(), 'loupist-processing-')))
+  const directory = workerDirectory('loupist-processing-')
   const actor: Identity = {
     actor: 'user',
     ownerKind: 'project',
