@@ -8,13 +8,22 @@ import {
 import { main as verifyRuntimeCatalog } from './generate-runtime-required-english-catalog.mjs'
 import { main as verifyProtectedCopyKeys } from './protected-copy-keys.mjs'
 
-export async function main(root = process.cwd()) {
+export async function main(root = process.cwd(), args = process.argv.slice(2)) {
   // Share only this invocation's scan, never cached evidence from another checkout.
   const scan = await collectLocalizationSourceScan(root)
   if (reportRawElementTranslationViolations(scan)) {
     return 1
   }
   const { references, translatorAliases } = scan
+  if (args.includes('--fix')) {
+    // The generated files must see any new English keys from this scan.
+    const status = await verifyCatalog(root, { translatorAliases, fix: true }, references)
+    if (status !== 0) {
+      return status
+    }
+    const runtime = await verifyRuntimeCatalog(root, ['--fix'], references)
+    return runtime || verifyProtectedCopyKeys(root, ['--fix'])
+  }
   const results = await Promise.allSettled([
     verifyCatalog(root, { translatorAliases }, references),
     verifyRuntimeCatalog(root, [], references),

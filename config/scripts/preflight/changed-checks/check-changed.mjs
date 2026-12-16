@@ -5,6 +5,7 @@ import { availableParallelism } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
+import { resolveMergeBase } from './check-changed-diff.mjs'
 import {
   collectChangedFiles,
   computePassHash,
@@ -48,6 +49,9 @@ function parseArgs(argv) {
     } else if (argument === '--related') {
       options.related = true
     } else if (argument.startsWith('--base=')) {
+      if (options.base !== null) {
+        throw new Error('Pass --base only once.')
+      }
       options.base = argument.slice('--base='.length)
     } else if (/^--max-?workers=\d+$/i.test(argument)) {
       options.maxWorkers = argument.split('=')[1]
@@ -62,10 +66,6 @@ function parseArgs(argv) {
   return options
 }
 
-function git(root, args) {
-  return execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
-}
-
 function gitShow(root, spec) {
   const result = spawnSync('git', ['show', spec], {
     cwd: root,
@@ -74,26 +74,6 @@ function gitShow(root, spec) {
     stdio: ['ignore', 'pipe', 'ignore']
   })
   return result.status === 0 ? result.stdout : null
-}
-
-function resolveMergeBase(root, requested) {
-  for (const candidate of [requested, process.env.ORCA_CODE_QUALITY_BASE, 'origin/main', 'main']) {
-    if (!candidate) {
-      continue
-    }
-    const verified = spawnSync(
-      'git',
-      ['rev-parse', '--verify', '--quiet', `${candidate}^{commit}`],
-      {
-        cwd: root,
-        stdio: 'ignore'
-      }
-    )
-    if (verified.status === 0) {
-      return { ref: candidate, mergeBase: git(root, ['merge-base', candidate, 'HEAD']) }
-    }
-  }
-  throw new Error('No base: fetch origin/main or pass --base=<ref>.')
 }
 
 function seconds(startedAt) {
@@ -153,6 +133,7 @@ function selectDirectTests(root, related, mobileOnly) {
   if (sources.length === 0) {
     return { files: [...direct], error: null }
   }
+  const pattern = importerPattern(sources)
   const grep = spawnSync(
     'git',
     [
@@ -161,7 +142,8 @@ function selectDirectTests(root, related, mobileOnly) {
       '-z',
       '-E',
       '-e',
-      importerPattern(sources),
+      // Huge alternations can exceed argv limits. The exact import matcher runs in both cases.
+      pattern.length > MAX_PATH_ARGUMENT_CHARS ? `['"]` : pattern,
       '--',
       ...(mobileOnly
         ? [':(glob)mobile/**/*.test.*']
@@ -185,11 +167,14 @@ function selectDirectTests(root, related, mobileOnly) {
       error: (grep.stderr || grep.error?.message || `git grep exited ${grep.status}`).trim()
     }
   }
-  const candidates = (grep.stdout ?? '')
-    .split('\0')
-    .filter((file) => isUnitTestFile(file))
-    .map((file) => [file, readFileSync(path.join(root, file), 'utf8')])
-  for (const file of selectImportingTests(sources, candidates)) {
+  function* candidates() {
+    for (const file of grep.stdout.split('\0')) {
+      if (isUnitTestFile(file) && !direct.has(file)) {
+        yield [file, readFileSync(path.join(root, file), 'utf8')]
+      }
+    }
+  }
+  for (const file of selectImportingTests(sources, candidates())) {
     direct.add(file)
   }
   return { files: [...direct], error: null }
@@ -445,7 +430,7 @@ export async function main(root, argv) {
     console.log(`check:changed: no changes against ${ref}.`)
     return 0
   }
-  const hash = computePassHash(root, mergeBase)
+  const hash = computePassHash(root, mergeBase, files)
   if (!options.force && !options.related && readPassHash(root) === hash) {
     console.log('Nothing changed since last passing run.')
     return 0

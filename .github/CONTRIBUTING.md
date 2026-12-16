@@ -43,7 +43,7 @@ git status --short
 pnpm check:changed --base="${base:?}"
 ```
 
-The gate includes commits since the merge base, staged and unstaged changes and non-ignored untracked files. Check the reported base and file count. An unresolved ref falls through to `ORCA_CODE_QUALITY_BASE`, `origin/main`, then `main`. Using `HEAD` misses committed work.
+The gate includes commits since the merge base, staged and unstaged changes and non-ignored untracked files. Check the reported base and file count. An empty or invalid `--base` stops the gate. If omitted, the gate uses `ORCA_CODE_QUALITY_BASE` and rejects an invalid value there too. Only when neither is set does it try `origin/main`, then `main`. Using `HEAD` misses committed work.
 
 For iteration, choose `pnpm tc:node` (including shared tests), `pnpm tc:web` or `pnpm tc:cli`. Full CI coverage still includes `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build`. Report any checks that could not run.
 

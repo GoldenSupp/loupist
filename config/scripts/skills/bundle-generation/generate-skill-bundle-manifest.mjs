@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { lstat, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
+import { writeGeneratedSkillFile } from './write-generated-skill-file.mjs'
 import process from 'node:process'
 import { resolvePullRequestDiffBase } from '../../git/pr-diff-base/git-pull-request-diff-base.mjs'
 import skillRenames from '../../../../src/shared/skills/bundled/bundled-skill-renames.json' with { type: 'json' }
@@ -312,14 +313,20 @@ function ledgerBaseCommit() {
 }
 
 function verifyLedgerKeepsBase(ledger) {
-  const base = ledgerBaseCommit()
+  const explicit = process.env.ORCA_CODE_QUALITY_BASE
+  const base =
+    process.env.GITHUB_EVENT_NAME === 'pull_request' || explicit === undefined
+      ? ledgerBaseCommit()
+      : explicit && !explicit.startsWith('-')
+        ? git(['rev-parse', '--verify', `${explicit}^{commit}`], { encoding: 'utf8' }).trim()
+        : null
   const relativePath = path.relative(REPO_ROOT, RELEASED_DIGESTS_PATH).split(path.sep).join('/')
   // Why fail closed on a PR: an unreadable base would otherwise let a shrink through silently.
   if (
-    process.env.GITHUB_EVENT_NAME === 'pull_request' &&
+    (process.env.GITHUB_EVENT_NAME === 'pull_request' || explicit !== undefined) &&
     (!base || tryGit(['cat-file', '-e', base]) === null)
   ) {
-    throw new Error(`Cannot read the pull request base to check ${relativePath} only grows.`)
+    throw new Error(`Cannot read the comparison base to check ${relativePath} only grows.`)
   }
   const baseText = base ? tryGit(['show', `${base}:${relativePath}`]) : null
   if (baseText === null) {
@@ -350,9 +357,9 @@ async function main() {
   if (process.argv.slice(2).includes('--write')) {
     await mkdir(OUTPUT_ROOT, { recursive: true })
     await mkdir(path.dirname(BUNDLED_SOURCES_PATH), { recursive: true })
-    await writeFile(CURRENT_MANIFEST_PATH, serialized(manifest))
-    await writeFile(RELEASED_DIGESTS_PATH, serialized(ledger))
-    await writeFile(BUNDLED_SOURCES_PATH, sources)
+    await writeGeneratedSkillFile(CURRENT_MANIFEST_PATH, serialized(manifest))
+    await writeGeneratedSkillFile(RELEASED_DIGESTS_PATH, serialized(ledger))
+    await writeGeneratedSkillFile(BUNDLED_SOURCES_PATH, sources)
     return
   }
   await verifyGeneratedFile(CURRENT_MANIFEST_PATH, serialized(manifest))

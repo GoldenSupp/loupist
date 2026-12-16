@@ -1908,9 +1908,16 @@ mod tests {
         }
         assert!(recovered, "write_raw should succeed again once drainer empties queue");
 
-        let echo_deadline = Instant::now() + Duration::from_secs(10);
+        // The marker follows up to 16 MiB of data. Bound stalls, not host throughput.
+        let mut pending = session.write_queue.lock().unwrap().queued_bytes;
+        let mut echo_deadline = Instant::now() + Duration::from_secs(10);
         let mut saw_marker = false;
         while Instant::now() < echo_deadline {
+            let remaining = session.write_queue.lock().unwrap().queued_bytes;
+            if remaining < pending {
+                pending = remaining;
+                echo_deadline = Instant::now() + Duration::from_secs(10);
+            }
             let text = String::from_utf8_lossy(&output.lock().unwrap()).into_owned();
             if text.contains("GOT:RECOVERED_OK") {
                 saw_marker = true;

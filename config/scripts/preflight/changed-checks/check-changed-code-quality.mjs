@@ -1,9 +1,11 @@
-import { execFileSync, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 import { runProcessSync } from '@orca/process-host'
+import { batchPaths } from '../../ci/main-push-lint/oxlint-batches.mjs'
+import { fileDiffs, resolveMergeBase, runGit } from './check-changed-diff.mjs'
 import { scanAstGrep } from '../../static-analysis/structural-scan/ast-grep-scan.mjs'
 import { resolvePullRequestDiffBase } from '../../git/pr-diff-base/git-pull-request-diff-base.mjs'
 import { resolveOxlintInvocation } from '../../tool-invocation/oxlint-cli-invocation.mjs'
@@ -114,41 +116,12 @@ export function overlapsAddedLines(startLine, endLine, ranges) {
   return ranges.some((range) => startLine <= range.end && endLine >= range.start)
 }
 
-function runGit(root, args, options = {}) {
-  return execFileSync('git', args, {
-    cwd: root,
-    encoding: options.encoding ?? 'utf8',
-    maxBuffer: 64 * 1024 * 1024
-  })
-}
-
 function splitNullDelimited(output) {
   return output.split('\0').filter(Boolean)
 }
 
 export function isRootCodeQualityPath(file) {
   return !ROOT_CODE_QUALITY_IGNORED_PREFIXES.some((prefix) => file.startsWith(prefix))
-}
-
-function resolveBase(root, requestedBase) {
-  for (const candidate of [
-    requestedBase,
-    process.env.ORCA_CODE_QUALITY_BASE,
-    'origin/main',
-    'main'
-  ]) {
-    if (!candidate) {
-      continue
-    }
-    const result = spawnSync('git', ['rev-parse', '--verify', `${candidate}^{commit}`], {
-      cwd: root,
-      stdio: 'ignore'
-    })
-    if (result.status === 0) {
-      return candidate
-    }
-  }
-  throw new Error('Pass the pull request base SHA or make origin/main available locally.')
 }
 
 export function collectAddedLineRanges(
@@ -159,8 +132,7 @@ export function collectAddedLineRanges(
   // PR checkout HEAD is the merge commit: first parent identifies base without shallow-clone missing payload ancestry.
   // Local branch tips still need merge-base to isolate their changes.
   const comparisonBase =
-    resolvePullRequestDiffBase(root, null) ??
-    runGit(root, ['merge-base', resolveBase(root, requestedBase), 'HEAD']).trim()
+    resolvePullRequestDiffBase(root, null) ?? resolveMergeBase(root, requestedBase).mergeBase
   const changedEntries = splitNullDelimited(
     runGit(root, ['diff', '--name-status', '--find-renames', '-z', comparisonBase, '--'])
   )
@@ -184,22 +156,10 @@ export function collectAddedLineRanges(
   )
   const rangesByFile = new Map()
 
-  for (const file of changedFiles) {
-    if (!includePath(file) || !existsSync(path.join(root, file))) {
-      continue
-    }
-    const source = renamedSources.get(file)
-    const paths = source ? [source, file] : [file]
-    const diff = runGit(root, [
-      '--literal-pathspecs',
-      'diff',
-      '--find-renames',
-      '--unified=0',
-      '--no-color',
-      comparisonBase,
-      '--',
-      ...paths
-    ])
+  const included = changedFiles.filter(
+    (file) => includePath(file) && existsSync(path.join(root, file))
+  )
+  for (const [file, diff] of fileDiffs(root, comparisonBase, included, renamedSources)) {
     const ranges = parseAddedLineRanges(diff)
     if (ranges.length > 0) {
       rangesByFile.set(file, ranges)
@@ -541,12 +501,16 @@ function isSuppressedDiagnostic(diagnostic, root) {
 
 function runOxlintScan(root, scan, files) {
   const { command, prefixArgs } = resolveOxlintInvocation(root)
-  const result = spawnSync(command, [...prefixArgs, ...scan.args, '--format', 'json', ...files], {
-    cwd: root,
-    encoding: 'utf8',
-    maxBuffer: 128 * 1024 * 1024,
-    windowsHide: true
-  })
+  const result = spawnSync(
+    command,
+    [...prefixArgs, ...scan.args, '--format', 'json', '--', ...files],
+    {
+      cwd: root,
+      encoding: 'utf8',
+      maxBuffer: 128 * 1024 * 1024,
+      windowsHide: true
+    }
+  )
   if (result.error) {
     throw result.error
   }
@@ -596,21 +560,24 @@ export function main(
   const existingAssertionMatcher = createExistingTypeAssertionMatcher(baseSources)
 
   let failures = 0
+  const batches = batchPaths(files, process.platform === 'win32' ? 24_000 : 192_000)
   for (const scan of OXLINT_SCANS) {
-    const diagnostics = runOxlintScan(root, scan, files).filter(
-      (diagnostic) =>
-        !isSuppressedDiagnostic(diagnostic, root) &&
-        !isCastingDirectiveUnusedWarning(diagnostic, root) &&
-        !isUnloadedPluginDirectiveUnusedWarning(diagnostic, root, scan.label) &&
-        diagnosticTouchesAddedLines(
-          diagnostic,
-          rangesByFile,
-          root,
-          baseBlocks,
-          movedCodeMatcher,
-          existingAssertionMatcher
-        )
-    )
+    const diagnostics = batches
+      .flatMap((batch) => runOxlintScan(root, scan, batch))
+      .filter(
+        (diagnostic) =>
+          !isSuppressedDiagnostic(diagnostic, root) &&
+          !isCastingDirectiveUnusedWarning(diagnostic, root) &&
+          !isUnloadedPluginDirectiveUnusedWarning(diagnostic, root, scan.label) &&
+          diagnosticTouchesAddedLines(
+            diagnostic,
+            rangesByFile,
+            root,
+            baseBlocks,
+            movedCodeMatcher,
+            existingAssertionMatcher
+          )
+      )
     for (const diagnostic of diagnostics) {
       printDiagnostic(diagnostic, root)
     }
@@ -620,9 +587,11 @@ export function main(
     )
   }
 
-  const astGrepFindings = runAstGrepScan(root, files).filter((diagnostic) =>
-    diagnosticTouchesAddedLines(diagnostic, rangesByFile, root, baseBlocks, movedCodeMatcher)
-  )
+  const astGrepFindings = batches
+    .flatMap((batch) => runAstGrepScan(root, batch))
+    .filter((diagnostic) =>
+      diagnosticTouchesAddedLines(diagnostic, rangesByFile, root, baseBlocks, movedCodeMatcher)
+    )
   for (const diagnostic of astGrepFindings) {
     printDiagnostic(diagnostic, root)
   }

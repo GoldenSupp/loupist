@@ -1,6 +1,7 @@
 // Generates the orca-plugin-authoring skill references from the plugin source of truth.
 // `--write` rewrites them; the default (`--check`) fails when one is stale.
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
+import { writeGeneratedSkillFile } from './write-generated-skill-file.mjs'
 import path from 'node:path'
 import process from 'node:process'
 import { readTypingsModule } from '../../plugin-authoring/generated-contracts/plugin-authoring-typings-outline.mjs'
@@ -473,7 +474,9 @@ export async function findStalePluginAuthoringReferences(artifacts, repoRoot = R
 async function main() {
   const artifacts = await buildPluginAuthoringReferences()
   if (process.argv.includes('--write')) {
-    await Promise.all(artifacts.map((artifact) => writeFile(artifact.path, artifact.content)))
+    await Promise.all(
+      artifacts.map((artifact) => writeGeneratedSkillFile(artifact.path, artifact.content))
+    )
     return
   }
   const stale = await findStalePluginAuthoringReferences(artifacts)

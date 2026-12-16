@@ -2,6 +2,8 @@ import { chmod, lstat, mkdir, readFile, readdir, unlink, writeFile } from 'node:
 import path from 'node:path'
 import process from 'node:process'
 import { parse } from 'yaml'
+import { LOUPIST_TOPICS, guideCopy, publicTopic } from './loupist-guide-projection.mjs'
+import { writeGeneratedSkillFile } from './write-generated-skill-file.mjs'
 import skillRenames from '../../../../src/shared/skills/bundled/bundled-skill-renames.json' with { type: 'json' }
 import {
   SESSION_SKILLS,
@@ -17,14 +19,7 @@ const SCRIPT_DIR = import.meta.dirname
 const REPO_ROOT = path.resolve(SCRIPT_DIR, '../../..', '..')
 
 const CANONICAL_GUIDE_NAMES = [
-  'loupist-execution',
-  'loupist-obsidian',
-  'loupist-assets',
-  'loupist-chart',
-  'loupist-portfolio',
-  'loupist-research',
-  'rule-test',
-  'loupist-automation',
+  ...LOUPIST_TOPICS,
   'orca-computer-use',
   'jira-tickets',
   'linear-tickets',
@@ -46,37 +41,10 @@ const GUIDE_ALIASES = Object.fromEntries(
   ])
 )
 
-function publicTopic(source) {
-  return source.replace(/^orca-/, 'loupist-')
-}
-
-// Keep upstream guide paths, reference files and historical topic aliases stable.
-function guideCopy(markdown) {
-  return markdown
-    .replace(/"\$\{ORCA_CLI_COMMAND:-(?:orca|loupist)\}"|"\$ORCA_CLI_COMMAND"/g, 'loupist')
-    .replaceAll('ORCA_CLI_COMMAND', 'LOUPIST_CLI_COMMAND')
-    .replace(
-      /\borca-(?=cli|computer-use|emulator|jira|linear|per-workspace-env|plugin-authoring|execution|setup)\b/g,
-      'loupist-'
-    )
-    .replace(/\b([aA])n Orca\b/g, '$1 Loupist')
-    .replace(/\bOrca\b/g, 'Loupist')
-    .replace(/(?<![\w./-])(?:ORCA|orca(?:-ide|-dev)?)(?![\w:./-])/g, (word) =>
-      word === 'orca-dev' ? 'loupist-dev' : 'loupist'
-    )
-}
-
 // Stubbed topics install thin projections but skills get serves full version-matched guides.
 // Only add topics so older full installs can migrate to stubs.
 const STUB_TOPICS = [
-  'loupist-execution',
-  'loupist-obsidian',
-  'loupist-assets',
-  'loupist-chart',
-  'loupist-portfolio',
-  'loupist-research',
-  'rule-test',
-  'loupist-automation',
+  ...LOUPIST_TOPICS,
   'orca-computer-use',
   'jira-tickets',
   'linear-tickets',
@@ -344,6 +312,9 @@ async function buildArtifacts(repoRoot = REPO_ROOT, resources = path.join(repoRo
       : markdown
     projections.set(topic, guideCopy(content))
   }
+  if (projections.size !== guides.length) {
+    throw new Error('Multiple skill sources resolve to the same public topic.')
+  }
   assertAliasContract(guides)
 
   return [
@@ -367,7 +338,7 @@ async function buildArtifacts(repoRoot = REPO_ROOT, resources = path.join(repoRo
 async function writeArtifacts(artifacts) {
   for (const artifact of artifacts) {
     await mkdir(path.dirname(artifact.path), { recursive: true })
-    await writeFile(artifact.path, artifact.content, 'utf8')
+    await writeGeneratedSkillFile(artifact.path, artifact.content)
   }
 }
 

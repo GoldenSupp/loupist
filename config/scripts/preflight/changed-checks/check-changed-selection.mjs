@@ -145,14 +145,20 @@ export const VERIFY_CHECKS = [
       'src/cli/skills/stubs/',
       'resources/skills/session-bundles/',
       'src/shared/skills/bundled/',
-      'config/scripts/skill-stub-composition',
-      'config/scripts/skills/bundle-generation/skill-stub-composition'
+      'src/cli/skills/bundled-skill-guides.ts',
+      'config/scripts/skills/bundle-generation/'
     ]
   },
   {
     name: 'skill bundle manifest',
     args: ['config/scripts/skills/bundle-generation/generate-skill-bundle-manifest.mjs'],
-    inputs: ['skills/', 'resources/skills/']
+    inputs: [
+      'skills/',
+      'resources/skills/',
+      'src/main/skills/bundled-skill-install/bundled-skill-sources.ts',
+      'src/shared/skills/bundled/bundled-skill-renames.json',
+      'config/scripts/skills/bundle-generation/write-generated-skill-file.mjs'
+    ]
   },
   {
     name: 'localization catalogs',

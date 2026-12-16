@@ -14,6 +14,8 @@ const HASHED_CONFIG_FILES = [
   '.oxfmtrc.json',
   'config/vitest.config.ts',
   'config/scripts/preflight/changed-checks/check-changed.mjs',
+  'config/scripts/preflight/changed-checks/check-changed-diff.mjs',
+  'config/scripts/preflight/changed-checks/check-changed-code-quality.mjs',
   'config/scripts/preflight/changed-checks/check-changed-direct-tests.mjs',
   'config/scripts/preflight/changed-checks/check-changed-selection.mjs',
   'config/scripts/preflight/changed-checks/check-changed-pass-cache.mjs'
@@ -46,7 +48,7 @@ export function collectChangedFiles(root, mergeBase) {
   return [...new Set([...tracked, ...untracked])].sort()
 }
 
-export function computePassHash(root, mergeBase) {
+export function computePassHash(root, mergeBase, files) {
   const hash = createHash('sha256')
   const field = (label, value) => {
     hash.update(`${label}\0${value.length}\0`)
@@ -57,7 +59,7 @@ export function computePassHash(root, mergeBase) {
   field('base', mergeBase)
   // Base plus each changed path's working-tree bytes pins the tree like the diff does, but stays
   // stable when an edit is staged or committed, so committing a passing change keeps its pass.
-  for (const file of collectChangedFiles(root, mergeBase)) {
+  for (const file of files) {
     field('changed', file)
     field('content', readIfFile(path.join(root, file)) ?? '\0deleted')
   }
