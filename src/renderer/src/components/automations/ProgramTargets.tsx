@@ -94,7 +94,7 @@ export function ProgramTargets({
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-80 popover-wheel-scroll">
+      <PopoverContent align="start" wheelScroll className="w-80">
         <SecuritySurface>
           <div className="space-y-2 text-xs">
             {available === null ? (
@@ -192,10 +192,10 @@ export function ProgramTargetChips({
           <Button
             key={key(target)}
             type="button"
-            size="xs"
+            size="pill"
             variant="outline"
             disabled={disabled}
-            className="max-w-full rounded-full"
+            className="max-w-full"
             onClick={() => open(target)}
           >
             <Icon className="size-3.5" />

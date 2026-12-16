@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { chartSummary } from './chart-commands'
+import { chartSummary } from './chart-summary'
 import { publishChart } from './desktop-charts'
 import { chartScope } from './investment-storage'
 import { requireThat } from './contract'

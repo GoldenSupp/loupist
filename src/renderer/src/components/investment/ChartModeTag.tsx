@@ -1,6 +1,5 @@
 import { Clock3, Radio, Camera } from 'lucide-react'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
-import { cn } from '@/lib/class-names'
 import { useNowSnapshot } from '@/lib/window-activity/use-now'
 import { chartStatusLabel } from './ChartStatusFooter'
 import { feedStatus, type Feed, type ChartMode } from '../../../../shared/chart'
@@ -46,13 +45,6 @@ export function ChartModeTag({
             ? 'compactMuted'
             : 'compactOutline'
       }
-      className={cn(
-        'text-2xs',
-        compact && 'px-1.5 py-0',
-        compact &&
-          mode !== 'live' &&
-          'border-worktree-sidebar-foreground/20 text-worktree-sidebar-foreground/80'
-      )}
     >
       {!compact && <Icon />}
       {chartModeLabel(t, mode)}

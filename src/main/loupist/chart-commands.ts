@@ -1,8 +1,6 @@
 import type { ScriptCommand } from './chart-script'
 import {
   aggregate,
-  priceChangePercent,
-  type ChartSummary,
   bucket,
   supports,
   type ChartState,
@@ -48,26 +46,6 @@ export function view(stored: StoredChart, tf: Timeframe, author?: Actor): ChartS
       ? sampleMinutes()
       : []
   return { ...state, tf, bars: aggregate(bars, tf) }
-}
-
-export function chartSummary(state: ChartState): ChartSummary {
-  const { objectRef, name, symbol, mode, tf, source, resolutions, cursor, feed, updatedAt, bars } =
-    state
-  const close = bars.at(-1)?.close
-  return {
-    id: objectRef.id,
-    name: name ?? objectRef.id,
-    symbol,
-    mode: mode ?? 'fixed',
-    tf,
-    source,
-    resolutions: resolutions ?? [state.resolution],
-    cursor,
-    feed,
-    updatedAt: updatedAt ?? feed?.received ?? 0,
-    close,
-    delta: close === undefined ? undefined : priceChangePercent(close, bars.at(-2)?.close)
-  }
 }
 
 export function update(

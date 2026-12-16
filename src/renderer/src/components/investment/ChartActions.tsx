@@ -83,9 +83,8 @@ export function ChartActions({
       } else {
         setFailed(true)
       }
-    } finally {
-      setBusy(false)
     }
+    setBusy(false)
   }
   return (
     <>

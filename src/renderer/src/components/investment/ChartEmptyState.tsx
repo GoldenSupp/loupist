@@ -64,12 +64,10 @@ function AskForChart({ model }: { model: InvestmentModel }) {
           {t('investment.chart.askAgent', 'Ask agent for a new chart')}
         </Button>
       </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        tone="panel"
-        className="scrollbar-sleek max-h-72 w-80 overflow-y-auto text-xs"
-      >
-        <SessionChoices sessions={model.sessions} choose={append} cancel={() => setOpen(false)} />
+      <PopoverContent align="start" tone="panel" wheelScroll className="w-80">
+        <div className="scrollbar-sleek max-h-72 overflow-y-auto text-xs">
+          <SessionChoices sessions={model.sessions} choose={append} cancel={() => setOpen(false)} />
+        </div>
       </PopoverContent>
     </Popover>
   )
@@ -163,7 +161,8 @@ export function ChartEmptyState({
                   <Search className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     type="search"
-                    className="h-7 pl-7 text-xs"
+                    density="compact"
+                    inset="leadingIcon"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     aria-label={placeholder}
@@ -191,7 +190,7 @@ export function ChartEmptyState({
                   <li key={chart.id} className="flex min-w-0 items-center gap-1 py-1">
                     <Button
                       variant="ghost-inset"
-                      className="h-auto min-w-0 flex-1 justify-start gap-3 px-2 py-2 text-left font-normal"
+                      className="h-auto min-w-0 flex-1 justify-start text-left"
                       onClick={() =>
                         model.openObject({ kind: 'chart', objectId: chart.id, label: chart.name })
                       }

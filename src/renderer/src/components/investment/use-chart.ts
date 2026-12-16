@@ -107,14 +107,12 @@ export function useChart(
         }
       }
     }
-    const off = pinned
-      ? undefined
-      : window.api?.loupist?.subscribe((notice) => {
-          if (notice.workspace === workspace && notice.domain === 'programs') {
-            recheckOwner = true
-            void refresh()
-          }
-        })
+    const off = window.api?.loupist?.subscribe((notice) => {
+      if (!pinned && notice.workspace === workspace && notice.domain === 'programs') {
+        recheckOwner = true
+        void refresh()
+      }
+    })
     const stop = api.onChartChanged((n) => {
       if (pinned || n.workspace !== workspace) {
         return

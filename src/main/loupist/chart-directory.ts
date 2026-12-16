@@ -6,10 +6,15 @@ import {
 } from '../../shared/chart-sample'
 import { canEdit, normalizeLayout, type Actor } from './chart-layout'
 import { requireThat } from './contract'
-import { scopeChartCitation, type CitationSnapshot } from '../../shared/chart'
+import { chartSummary } from './chart-summary'
+import {
+  scopeChartCitation,
+  type ChartResult,
+  type ChartSummary,
+  type CitationSnapshot
+} from '../../shared/chart'
 import type Database from '../sqlite/sync-database'
-import type { ChartResult, ChartSummary } from '../../shared/chart'
-import { chartSummary, view } from './chart-commands'
+import { view } from './chart-commands'
 import type { StoredChart } from './chart-drawings'
 
 type SavedChart = StoredChart & { selectionId?: string }
