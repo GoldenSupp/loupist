@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { Translate } from '@/i18n/use-translate'
+import { brandCatalog } from '../../../../shared/i18n/product-copy'
 import { HOST_COPY, skillSourceLabel } from '../../../../shared/host-copy/host-copy'
 import { ANTIGRAVITY_HOST_COPY } from '../../../../shared/host-copy/antigravity-host-copy'
 import { GOOGLE_HOST_COPY } from '../../../../shared/host-copy/google-host-copy'
@@ -18,10 +19,10 @@ import {
 } from './host-copy-text'
 
 function englishHostCopy(catalog: string): unknown {
-  const parsed: { hostCopy?: unknown } = JSON.parse(
+  const parsed: Record<string, unknown> = JSON.parse(
     readFileSync(join(process.cwd(), catalog), 'utf8')
   )
-  return parsed.hostCopy
+  return brandCatalog(parsed).hostCopy
 }
 
 const zhHant: Record<string, string> = {

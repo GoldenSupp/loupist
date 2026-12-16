@@ -1,6 +1,10 @@
 import { ANTIGRAVITY_HOST_COPY } from './antigravity-host-copy'
 import { GOOGLE_HOST_COPY } from './google-host-copy'
 
+// Older hosts send these fixed sentences without a translation code.
+export const LEGACY_MCP_SERVER_REMOVED =
+  'Orca removed this server. Your next message restarts the chat without it.'
+
 /**
  * English a host builds for another device to show (a phone or a paired desktop). Hosts never
  * localize it: the reader translates by code and falls back to this English, so a host of any
@@ -61,7 +65,11 @@ export function hostCopyStatusRowCode(row: {
   tone?: string
   providerFrame?: unknown
 }): HostCopyStatusRowCode | null {
-  if (row.providerFrame !== undefined && row.text === HOST_COPY.claudeUnrenderableContent) {
+  if (
+    row.providerFrame !== undefined &&
+    (row.text === HOST_COPY.claudeUnrenderableContent ||
+      row.text === 'Claude sent content Orca cannot display yet')
+  ) {
     return 'claudeUnrenderableContent'
   }
   return row.tone === 'warning' &&

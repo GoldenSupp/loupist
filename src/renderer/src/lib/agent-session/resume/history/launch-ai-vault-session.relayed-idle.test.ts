@@ -17,7 +17,7 @@ vi.mock('@/runtime/hosted-terminals/creation/web-runtime-terminal-create-operati
   createWebRuntimeSessionTerminalResult: create
 }))
 vi.mock('@/runtime/hosted-terminals/creation/web-runtime-terminal-create-failure-notice', () => ({
-  notifyWebRuntimeTerminalCreateFailure: vi.fn()
+  notifyWebRuntimeTerminalCreateFailure: toastError
 }))
 vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({ callRuntimeRpc: rpc }))
 vi.mock('@/runtime/hosts/relayed-wsl-hosts/relayed-wsl-host-catalog', () => ({
@@ -40,7 +40,7 @@ const { launchAiVaultSessionInNewTab } = await import('./launch-ai-vault-session
 const host: RelayedWslHostView = {
   environmentId: relayedId,
   pairedEnvironmentId: 'windows',
-  pairedName: 'hostbox',
+  pairedName: 'Orca hostbox',
   label: 'Ubuntu',
   distro: 'Ubuntu',
   relay: 'ready'
@@ -71,12 +71,7 @@ function asleepOnLiveMachine(): void {
 }
 
 it('wakes a relayed host asleep on its machine, then resumes the session there', async () => {
-  useAppStore.setState(useAppStore.getInitialState(), true)
-  useAppStore.getState().setRuntimeEnvironments([publicRuntimeEnvironment({ id: 'windows' })])
-  useAppStore
-    .getState()
-    .setRuntimeEnvironmentStatus('windows', { status: machineStatus, checkedAt: 1 })
-  setRelayedWslHosts([{ ...host, relay: 'unavailable', idle: true }])
+  asleepOnLiveMachine()
   rpc.mockResolvedValue({})
   create.mockResolvedValue({ outcome: { status: 'created' }, hostTabId: null })
 
@@ -95,7 +90,13 @@ it('wakes a relayed host asleep on its machine, then resumes the session there',
     undefined,
     expect.objectContaining({ wake: true })
   )
-  expect(create).toHaveBeenCalledOnce()
+  expect(create).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      environmentId: relayedId,
+      worktreeId: 'repo::/w',
+      agentSessionKind: 'resume'
+    })
+  )
 })
 
 it('leaves telling a failed wake to its caller, so the person sees one toast', async () => {
@@ -110,10 +111,9 @@ it('leaves telling a failed wake to its caller, so the person sees one toast', a
   if (result.tabId !== null) {
     throw new Error('expected a runtime launch')
   }
-  // The vault caller toasts this message; nothing on the way may toast its own.
   await expect(result.runtimeLaunch).resolves.toEqual({
     status: 'failed',
-    message: 'Couldn’t wake Ubuntu on hostbox. Check it in Orca on hostbox.'
+    message: expect.stringMatching(/Ubuntu.*Orca hostbox/)
   })
   expect(toastError).not.toHaveBeenCalled()
   expect(create).not.toHaveBeenCalled()

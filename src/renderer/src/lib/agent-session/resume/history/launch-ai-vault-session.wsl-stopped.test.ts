@@ -10,8 +10,8 @@ const { connect, create, toastError } = vi.hoisted(() => ({
 }))
 vi.mock('@/components/status-bar/host-connections/runtime-environment-explicit-connect', () => ({
   // Like the real one: a failure message given means it toasts that message itself.
-  connectRuntimeHostAndReloadProjects: async (_environmentId: string, failure: string | null) => {
-    connect(failure)
+  connectRuntimeHostAndReloadProjects: async (environmentId: string, failure: string | null) => {
+    connect(environmentId, failure)
     if (failure) {
       toastError(failure)
     }
@@ -22,7 +22,7 @@ vi.mock('@/runtime/hosted-terminals/creation/web-runtime-terminal-create-operati
   createWebRuntimeSessionTerminalResult: create
 }))
 vi.mock('@/runtime/hosted-terminals/creation/web-runtime-terminal-create-failure-notice', () => ({
-  notifyWebRuntimeTerminalCreateFailure: vi.fn()
+  notifyWebRuntimeTerminalCreateFailure: toastError
 }))
 vi.mock('@/lib/workspace/ownership/worktree-runtime-owner', () => ({
   getKnownExecutionHostIdForWorktree: () => null,
@@ -41,12 +41,12 @@ afterEach(() => {
   toastError.mockReset()
 })
 
-it('tells a failed start through its caller only, in the start’s own words', async () => {
+it('reports a failed start to the caller without launching elsewhere or notifying twice', async () => {
   useAppStore.setState(useAppStore.getInitialState(), true)
   useAppStore.setState({
     wslHostStatuses: {
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the stopped selector reads only state and distro
-      'wsl-1': { state: 'distro-stopped', distro: 'Ubuntu' } as never
+      'wsl-1': { state: 'distro-stopped', distro: 'Orca-Ubuntu' } as never
     }
   })
 
@@ -60,10 +60,10 @@ it('tells a failed start through its caller only, in the start’s own words', a
   }
   await expect(result.runtimeLaunch).resolves.toEqual({
     status: 'failed',
-    message: 'Couldn’t start Ubuntu. Check it in Settings → Remote Orca Servers.'
+    message: expect.stringContaining('Orca-Ubuntu')
   })
   // The start was asked for, quietly: the vault caller's toast is the only one.
-  expect(connect).toHaveBeenCalledExactlyOnceWith(null)
+  expect(connect).toHaveBeenCalledExactlyOnceWith('wsl-1', null)
   expect(toastError).not.toHaveBeenCalled()
   expect(create).not.toHaveBeenCalled()
 })

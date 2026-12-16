@@ -1,3 +1,5 @@
+import type { TOptions } from 'i18next'
+import { withEnglishPluralDefault } from './i18n-plural-family'
 import { isCatalogObject } from './i18n-catalog-object'
 
 // Preserve interpolation tokens, protocol/config identifiers, paths and upstream attribution.
@@ -47,4 +49,14 @@ export function brandCatalog(catalog: Record<string, unknown>): Record<string, u
           : value
     ])
   )
+}
+
+export function productTranslationDefaults(fallback: string, options?: TOptions): TOptions {
+  const defaults = withEnglishPluralDefault(fallback, options)
+  for (const name of Object.keys(defaults)) {
+    if (name.startsWith('defaultValue') && typeof defaults[name] === 'string') {
+      defaults[name] = productCopy(defaults[name])
+    }
+  }
+  return defaults
 }

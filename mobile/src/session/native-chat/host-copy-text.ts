@@ -1,4 +1,8 @@
-import { HOST_COPY, hostCopyStatusRowCode } from '../../../../src/shared/host-copy/host-copy'
+import {
+  HOST_COPY,
+  LEGACY_MCP_SERVER_REMOVED,
+  hostCopyStatusRowCode
+} from '../../../../src/shared/host-copy/host-copy'
 import { translate, type Translate } from '../../i18n/mobile-i18n'
 import { googleHostCopyText } from '../../bots/connectors/google-host-copy-text'
 
@@ -7,6 +11,7 @@ export function hostCopyMessageText(message: string, t: Translate = translate): 
   switch (message) {
     case HOST_COPY.transcriptUnavailable:
       return t('hostCopy.transcriptUnavailable', HOST_COPY.transcriptUnavailable)
+    case LEGACY_MCP_SERVER_REMOVED:
     case HOST_COPY.mcpServerRemoved:
       return t('hostCopy.mcpServerRemoved', HOST_COPY.mcpServerRemoved)
     case HOST_COPY.commandNotStarted:

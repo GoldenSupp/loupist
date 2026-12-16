@@ -91,7 +91,7 @@ describe('default-app open of a WSL host file (#63251)', () => {
   it('asks the host first and refuses, untouched, when a stopped host cannot answer (E9)', async () => {
     statRemoteRuntimeFile.mockRejectedValue(new Error('Runtime environment is not connected'))
     await expect(openRuntimeFileWithDefaultApp(hostFile('wsl-ubuntu'))).rejects.toThrow(
-      "Orca couldn't check whether Ubuntu is running"
+      "Loupist couldn't check whether Ubuntu is running"
     )
     expect(openFilePath).not.toHaveBeenCalled()
   })

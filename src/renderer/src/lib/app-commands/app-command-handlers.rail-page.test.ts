@@ -68,6 +68,10 @@ it('on a rail page the list commands return to Workspaces with the list showing 
     for (const savedOpen of [true, false]) {
       setUp(true, savedOpen)
       OPEN_PAGE[id](useAppStore.getState())
+      if (id === 'mobile') {
+        expect(useAppStore.getState().activeView).toBe('terminal')
+        continue
+      }
       expect(useAppStore.getState().activeView).toBe(id)
       expect(handlers().get('sidebar.left.toggle')?.()).toBe(true)
       expect(useAppStore.getState()).toMatchObject({

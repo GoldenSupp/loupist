@@ -1,6 +1,10 @@
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
-import { HOST_COPY, hostCopyStatusRowCode } from '../../../../shared/host-copy/host-copy'
+import {
+  HOST_COPY,
+  LEGACY_MCP_SERVER_REMOVED,
+  hostCopyStatusRowCode
+} from '../../../../shared/host-copy/host-copy'
 import type { SkillDiscoverySource } from '../../../../shared/skills/discovery/skills'
 import { hostCopyDataCode } from '../../../../shared/host-copy/host-copy-error'
 import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
@@ -13,6 +17,7 @@ export function hostCopyMessageText(message: string, t: Translate = translate): 
   switch (message) {
     case HOST_COPY.transcriptUnavailable:
       return t('hostCopy.transcriptUnavailable', HOST_COPY.transcriptUnavailable)
+    case LEGACY_MCP_SERVER_REMOVED:
     case HOST_COPY.mcpServerRemoved:
       return t('hostCopy.mcpServerRemoved', HOST_COPY.mcpServerRemoved)
     case HOST_COPY.commandNotStarted:

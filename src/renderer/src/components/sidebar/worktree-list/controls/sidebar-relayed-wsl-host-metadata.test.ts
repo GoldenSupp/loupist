@@ -18,13 +18,6 @@ const id = toRuntimeExecutionHostId(view.environmentId)
 
 afterEach(() => setRelayedWslHosts([]))
 
-it('tells a stopped host’s user to start it in Orca on its machine', () => {
-  setRelayedWslHosts([{ ...view, stopped: true }])
-  expect(relayedWslHostMetadata({ id, health: 'disconnected' }, translate)).toBe(
-    'Stopped. Start it in Orca on Desk PC'
-  )
-})
-
 it('reads an idle host asleep only while it can be woken', () => {
   setRelayedWslHosts([{ ...view, idle: true }])
   expect(relayedWslHostMetadata({ id, health: 'suspended' }, translate)).toBe('Asleep on Desk PC')

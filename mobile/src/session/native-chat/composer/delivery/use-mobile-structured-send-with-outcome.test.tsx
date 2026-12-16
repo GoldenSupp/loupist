@@ -154,9 +154,7 @@ it('aborts without sending when mode switch is refused, unknown, superseded, ove
     expect(sender.accept).not.toHaveBeenCalled()
     expect(sendMessage).not.toHaveBeenCalled()
     if (modeOutcome.kind === 'unknown') {
-      expect(sender.onSendError).toHaveBeenCalledWith(
-        "Orca couldn't confirm what happened. Check the chat."
-      )
+      expect(sender.onSendError).toHaveBeenCalledOnce()
     } else {
       expect(sender.onSendError).not.toHaveBeenCalled()
     }

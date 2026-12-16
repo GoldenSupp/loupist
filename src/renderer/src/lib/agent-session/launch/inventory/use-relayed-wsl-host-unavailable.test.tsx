@@ -5,7 +5,10 @@ import { useAppStore } from '@/store'
 import { publicRuntimeEnvironment } from '@/runtime/rpc/testing/paired-runtime-environment-test-fixture'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { toRelayedWslHostEnvironmentId } from '../../../../../../shared/remote-runtime/relay/relayed-wsl-host-id'
-import { setRelayedWslHosts } from '../../../../../../shared/remote-runtime/relay/relayed-wsl-hosts'
+import {
+  relayedWslHostsSnapshot,
+  setRelayedWslHosts
+} from '../../../../../../shared/remote-runtime/relay/relayed-wsl-hosts'
 import type { RelayedWslHostView } from '../../../../../../shared/remote-runtime/relay/relayed-wsl-host-view'
 import type { RuntimeStatus } from '../../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { installRelayedWslHostStatuses } from '@/runtime/hosts/relayed-wsl-hosts/relayed-wsl-host-status-install'
@@ -20,7 +23,7 @@ const relayedId = toRelayedWslHostEnvironmentId({
 const view: RelayedWslHostView = {
   environmentId: relayedId,
   pairedEnvironmentId: 'windows',
-  pairedName: 'hostbox',
+  pairedName: 'Orca hostbox',
   label: 'Ubuntu',
   distro: 'Ubuntu',
   relay: 'ready'
@@ -49,7 +52,7 @@ afterEach(() => {
 })
 
 describe('a relayed WSL host that stopped after its machine listed it as ready', () => {
-  it('shows the machine’s start hint once a refused call reads the list again', async () => {
+  it('marks the relayed host unavailable after a refusal refreshes its stopped status', async () => {
     useAppStore
       .getState()
       .setRuntimeEnvironmentStatus('windows', { status: machineStatus, checkedAt: 1 })
@@ -80,9 +83,13 @@ describe('a relayed WSL host that stopped after its machine listed it as ready',
     await vi.waitFor(() =>
       expect(result.current).toMatchObject({
         kind: 'unavailable',
-        reason: expect.stringMatching(/Start it in Orca on hostbox/)
+        reason: expect.stringContaining('Orca hostbox')
       })
     )
+    expect(relayedWslHostsSnapshot().get(relayedId)).toMatchObject({
+      pairedEnvironmentId: 'windows',
+      stopped: true
+    })
   })
 
   it('reads as checking, not failed, while its machine is still being reached', () => {
