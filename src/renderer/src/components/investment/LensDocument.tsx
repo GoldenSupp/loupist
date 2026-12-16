@@ -147,7 +147,8 @@ export function LensDocument({
           </p>
           <Textarea
             aria-label={t('investment.wiki.instructions', 'Markdown instructions')}
-            className="min-h-80 font-mono text-sm"
+            variant="code"
+            className="min-h-80"
             readOnly={pending}
             value={draft?.body ?? rules.body}
             onChange={(e) => change(e.target.value)}
@@ -168,17 +169,16 @@ export function LensDocument({
                 </Badge>
               )
             )}
-            {detail.bindings.map((binding, i) =>
+            {[...new Map(detail.bindings.map((b) => [b.key, b])).values()].map((binding) =>
               binding.localWorldId?.startsWith('import:') ? (
-                <Badge key={i} variant="compactOutline">
+                <Badge key={binding.key} variant="compactOutline">
                   {binding.displayLabel} · {t('investment.wiki.import', 'Imported')}
                 </Badge>
               ) : binding.status === 'bound' && binding.localWorldId ? (
                 <Button
-                  key={i}
-                  size="xs"
+                  key={binding.key}
+                  size="inlineText"
                   variant="link"
-                  className="px-0"
                   onClick={() =>
                     model.openObject({
                       kind: 'world',
@@ -190,7 +190,7 @@ export function LensDocument({
                   World · {binding.displayLabel}
                 </Button>
               ) : (
-                <Badge key={i} variant="compactOutline">
+                <Badge key={binding.key} variant="compactOutline">
                   {binding.key} ·{' '}
                   {binding.status === 'ambiguous'
                     ? t('investment.wiki.ambiguous', 'Ambiguous')

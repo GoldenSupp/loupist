@@ -1,8 +1,7 @@
 import type { LensRequest } from '../../../shared/loupist/lens-request'
-import type { LensSuggestion } from '../../../shared/loupist/lens-page'
 import { requireThat } from '../contract'
 import type { DatabaseSync } from 'node:sqlite'
-import type { LensPage } from '../../../shared/loupist/lens-page'
+import type { LensPage, LensSuggestion } from '../../../shared/loupist/lens-page'
 import { digest } from './files'
 import { omitUserSections } from './markdown'
 

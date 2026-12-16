@@ -60,9 +60,9 @@ function CitationChip({ node }: NodeViewProps) {
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
-            variant="secondary"
-            size="xs"
-            className="mx-0.5 h-4 max-w-32 rounded-full px-1.5 align-baseline text-2xs"
+            variant="secondary-pill"
+            size="inlineChip"
+            className="mx-0.5 h-4 max-w-32 align-baseline"
             aria-label={source?.title ?? id}
             data-lens-citation={id}
             onClick={(event) => {
@@ -71,7 +71,7 @@ function CitationChip({ node }: NodeViewProps) {
               sources?.onCitation(id)
             }}
           >
-            <span className="truncate">{id}</span>
+            <span className="truncate text-2xs">{id}</span>
           </Button>
         </TooltipTrigger>
         <TooltipContent side="top" sideOffset={4}>

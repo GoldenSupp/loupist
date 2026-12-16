@@ -572,7 +572,10 @@
       "addPeer": "Add peer",
       "peerName": "Name in World",
       "peerFailed": "Could not save this peer. Refresh and try again.",
-      "savePeer": "Save peer to page"
+      "savePeer": "Save peer to page",
+      "conditionMet": "Condition met",
+      "noImportAlerts": "Alerts are unavailable for imported figures.",
+      "importAlertsOff": "Alerts unavailable"
     },
     "watchCustomCurrencyPlaceholder": "e.g. KRW",
     "watchCustomExchangePlaceholder": "Market code",
@@ -1024,7 +1027,7 @@
       "kind": "Page type",
       "address": "Page link",
       "badAddress": "Use a unique name with lowercase letters, numbers and hyphens.",
-      "peers": "Peers, separated by commas",
+      "peers": "Peers, one per line",
       "create": "Create page",
       "pages": "Lens pages",
       "search": "Find pages",
@@ -1076,7 +1079,8 @@
       "prompt": "Read the saved Lens page {{link}} and review what has changed since its latest revision.",
       "document": "Document",
       "compare": "Compare",
-      "history": "History"
+      "history": "History",
+      "alertsUnavailable": "Check alerts are unavailable."
     },
     "exchange": {
       "choose": "Choose a file up to 8 MiB.",

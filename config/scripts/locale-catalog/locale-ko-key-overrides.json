@@ -7336,5 +7336,452 @@
   },
   "investment.chart.ray": {
     "ko": "수평 반직선"
+  },
+  "investment.exchange.choose": {
+    "ko": "8 MiB 이하의 파일을 선택하세요."
+  },
+  "investment.exchange.collections": {
+    "ko": "가져온 자료 모음"
+  },
+  "investment.exchange.conflict": {
+    "ko": "프로젝트 접근 권한과 기존 항목 또는 내 규칙과의 충돌 여부를 확인하세요."
+  },
+  "investment.exchange.contents": {
+    "ko": "파일 내용 보기"
+  },
+  "investment.exchange.done": {
+    "ko": "가져오기를 마쳤습니다."
+  },
+  "investment.exchange.duplicate": {
+    "ko": "이미 가져온 파일입니다."
+  },
+  "investment.exchange.export": {
+    "ko": "내보내기"
+  },
+  "investment.exchange.exportFailed": {
+    "ko": "미리 본 내용을 저장할 수 없습니다. 권한을 확인하고 최신 자료를 미리 본 후 다시 시도하세요."
+  },
+  "investment.exchange.exportLens": {
+    "ko": "Lens 내보내기"
+  },
+  "investment.exchange.exportLensHelp": {
+    "ko": "저장한 페이지와 인용, 점검 항목을 내보냅니다. 제한된 페이지와 초안, World 자료는 제외됩니다."
+  },
+  "investment.exchange.exportWorld": {
+    "ko": "World 내보내기"
+  },
+  "investment.exchange.exportWorldHelp": {
+    "ko": "내보낼 수 있는 사실과 수치, 출처 발췌문을 포함합니다. 제한된 자료와 가져온 자료, Lens 페이지는 제외됩니다."
+  },
+  "investment.exchange.history": {
+    "ko": "수정 이력과 보관한 페이지 포함"
+  },
+  "investment.exchange.import": {
+    "ko": "가져오기"
+  },
+  "investment.exchange.importFailed": {
+    "ko": "가져올 수 없습니다. 충돌 여부를 확인하고 파일을 다시 선택하세요."
+  },
+  "investment.exchange.importLens": {
+    "ko": "Lens 가져오기"
+  },
+  "investment.exchange.importLensHelp": {
+    "ko": "가져온 페이지는 이 프로젝트에서만 볼 수 있습니다. 점검과 내 규칙은 꺼진 상태로 시작합니다. 기존 항목은 덮어쓸 수 없습니다."
+  },
+  "investment.exchange.importWorld": {
+    "ko": "World 가져오기"
+  },
+  "investment.exchange.importWorldHelp": {
+    "ko": "가져온 수치를 비교에 사용할 수 있습니다. 가져온 자료는 별도로 보관하며 알림을 보내지 않습니다."
+  },
+  "investment.exchange.invalid": {
+    "ko": "파일을 읽을 수 없습니다. 파일 형식을 확인하고 Loupist에서 내보낸 원본 파일을 선택하세요."
+  },
+  "investment.exchange.lensSummary": {
+    "ko": "페이지 {{pages}}개 · 출처 {{sources}}개 · 점검 {{checks}}개 · 수정 이력 {{revisions}}건"
+  },
+  "investment.exchange.notes": {
+    "ko": "내 메모와 보호된 섹션 포함"
+  },
+  "investment.exchange.preview": {
+    "ko": "미리 보기"
+  },
+  "investment.exchange.review": {
+    "ko": "공유하기 전에 내용을 확인하세요. 파일을 가진 사람은 누구나 읽을 수 있습니다."
+  },
+  "investment.exchange.rules": {
+    "ko": "내 규칙 포함"
+  },
+  "investment.exchange.rulesIncluded": {
+    "ko": "이 파일에는 내 규칙이 포함되어 있습니다."
+  },
+  "investment.exchange.save": {
+    "ko": "파일 저장"
+  },
+  "investment.exchange.saved": {
+    "ko": "파일을 내보냈습니다."
+  },
+  "investment.exchange.unavailable": {
+    "ko": "파일을 준비할 수 없습니다. 프로젝트 권한, 비공개 내용과 8 MiB 크기 제한을 확인하세요."
+  },
+  "investment.exchange.worldSummary": {
+    "ko": "대상 {{entities}}개 · 사실 {{facts}}건 · 수치 {{observations}}개"
+  },
+  "investment.lens.addCheck": {
+    "ko": "점검 추가"
+  },
+  "investment.lens.addPeer": {
+    "ko": "비교 대상 추가"
+  },
+  "investment.lens.adjusted": {
+    "ko": "비GAAP / 조정 수치"
+  },
+  "investment.lens.alertAlso": {
+    "ko": "수치가 서로 다를 때도 알립니다."
+  },
+  "investment.lens.alertWhen": {
+    "ko": "알림 조건"
+  },
+  "investment.lens.aligned": {
+    "ko": "같은 기간, 통화, 단위, 범위, 회계 기준과 주식 종류를 한 행에 표시합니다."
+  },
+  "investment.lens.ambiguous": {
+    "ko": "대상 불명확"
+  },
+  "investment.lens.ambiguousLink": {
+    "ko": "여러 페이지가 일치합니다. 페이지 ID를 사용하세요."
+  },
+  "investment.lens.checkAdded": {
+    "ko": "점검을 추가했습니다."
+  },
+  "investment.lens.checkFailed": {
+    "ko": "점검을 변경할 수 없습니다. 새로고침 후 다시 시도하세요."
+  },
+  "investment.lens.checks": {
+    "ko": "점검"
+  },
+  "investment.lens.chooseFigure": {
+    "ko": "비교에서 수치를 선택하면 에이전트를 실행하지 않고도 알림을 받을 수 있습니다."
+  },
+  "investment.lens.clear": {
+    "ko": "정상"
+  },
+  "investment.lens.condition": {
+    "ko": "점검 조건"
+  },
+  "investment.lens.conditionMet": {
+    "ko": "조건 충족"
+  },
+  "investment.lens.conflictingFigures": {
+    "ko": "출처별 수치 불일치"
+  },
+  "investment.lens.contested": {
+    "ko": "수치 불일치"
+  },
+  "investment.lens.documentBody": {
+    "ko": "페이지 본문"
+  },
+  "investment.lens.enableCheck": {
+    "ko": "{{label}} 점검 켜기"
+  },
+  "investment.lens.exact": {
+    "ko": "동일 기간"
+  },
+  "investment.lens.importAlertsOff": {
+    "ko": "알림 사용 불가"
+  },
+  "investment.lens.imported": {
+    "ko": "가져옴"
+  },
+  "investment.lens.keepMarkdown": {
+    "ko": "이 페이지의 서식을 유지하려면 마크다운을 사용하세요."
+  },
+  "investment.lens.latest": {
+    "ko": "최근 기간"
+  },
+  "investment.lens.limit": {
+    "ko": "기준값"
+  },
+  "investment.lens.markdown": {
+    "ko": "마크다운"
+  },
+  "investment.lens.matrix": {
+    "ko": "비교 대상"
+  },
+  "investment.lens.missingLink": {
+    "ko": "이 페이지를 열 수 없습니다."
+  },
+  "investment.lens.mixed": {
+    "ko": "기간이 다름"
+  },
+  "investment.lens.needPeers": {
+    "ko": "이름으로 비교 대상을 추가하거나 에이전트에게 이 페이지에 대상을 연결해 달라고 요청하세요."
+  },
+  "investment.lens.next": {
+    "ko": "다음"
+  },
+  "investment.lens.noChecks": {
+    "ko": "이 페이지에는 점검 항목이 없습니다."
+  },
+  "investment.lens.noFigures": {
+    "ko": "일치하는 수치나 저장된 기록이 없습니다. World에서 이름을 확인하거나 World 파일을 가져오세요."
+  },
+  "investment.lens.noImportAlerts": {
+    "ko": "가져온 수치에는 알림을 사용할 수 없습니다."
+  },
+  "investment.lens.off": {
+    "ko": "꺼짐"
+  },
+  "investment.lens.offline": {
+    "ko": "오프라인 기록"
+  },
+  "investment.lens.olderThan": {
+    "ko": "{{days}}일 경과"
+  },
+  "investment.lens.peerFailed": {
+    "ko": "비교 대상을 저장할 수 없습니다. 새로고침 후 다시 시도하세요."
+  },
+  "investment.lens.peerName": {
+    "ko": "World에 등록된 이름"
+  },
+  "investment.lens.previous": {
+    "ko": "이전"
+  },
+  "investment.lens.remove": {
+    "ko": "삭제"
+  },
+  "investment.lens.removeCheck": {
+    "ko": "점검을 삭제할까요?"
+  },
+  "investment.lens.removeCheckBody": {
+    "ko": "‘{{label}}’ 점검과 저장된 수치를 삭제합니다. 이 점검의 알림도 중지됩니다."
+  },
+  "investment.lens.reported": {
+    "ko": "공시 수치"
+  },
+  "investment.lens.retry": {
+    "ko": "다시 시도"
+  },
+  "investment.lens.richText": {
+    "ko": "서식 편집"
+  },
+  "investment.lens.savePeer": {
+    "ko": "이 페이지에 비교 대상 저장"
+  },
+  "investment.lens.stale": {
+    "ko": "오래된 수치"
+  },
+  "investment.lens.triggered": {
+    "ko": "조건 충족"
+  },
+  "investment.lens.unaligned": {
+    "ko": "대상별로 가장 최근에 끝난 기간이 다를 수 있습니다. 통화는 구분해서 표시합니다."
+  },
+  "investment.lens.unbound": {
+    "ko": "연결 안 됨"
+  },
+  "investment.lens.userOwned": {
+    "ko": "사용자 전용"
+  },
+  "investment.wiki.accept": {
+    "ko": "수정 수락"
+  },
+  "investment.wiki.address": {
+    "ko": "페이지 링크"
+  },
+  "investment.wiki.agent": {
+    "ko": "에이전트"
+  },
+  "investment.wiki.alert": {
+    "ko": "확인이 필요한 Lens 점검이 있습니다."
+  },
+  "investment.wiki.alertsUnavailable": {
+    "ko": "점검 알림을 확인할 수 없습니다."
+  },
+  "investment.wiki.ambiguous": {
+    "ko": "대상 불명확"
+  },
+  "investment.wiki.ask": {
+    "ko": "에이전트에게 질문"
+  },
+  "investment.wiki.attention": {
+    "ko": "확인 필요"
+  },
+  "investment.wiki.badAddress": {
+    "ko": "영문 소문자, 숫자, 하이픈을 조합해 고유한 이름을 입력하세요."
+  },
+  "investment.wiki.changed": {
+    "ko": "저장된 내용이 바뀌었습니다. 초안으로 덮어쓸 부분을 확인하세요."
+  },
+  "investment.wiki.compare": {
+    "ko": "비교"
+  },
+  "investment.wiki.comparison": {
+    "ko": "비교"
+  },
+  "investment.wiki.conflict": {
+    "ko": "에이전트의 수정 제안이 현재 페이지와 충돌합니다."
+  },
+  "investment.wiki.conflictError": {
+    "ko": "버전이 바뀌었거나 이미 사용 중인 링크입니다. 최신 내용을 확인하세요."
+  },
+  "investment.wiki.create": {
+    "ko": "페이지 만들기"
+  },
+  "investment.wiki.details": {
+    "ko": "점검 및 출처"
+  },
+  "investment.wiki.discard": {
+    "ko": "초안 버리기"
+  },
+  "investment.wiki.dismiss": {
+    "ko": "내 편집 유지"
+  },
+  "investment.wiki.document": {
+    "ko": "문서"
+  },
+  "investment.wiki.entity": {
+    "ko": "대상"
+  },
+  "investment.wiki.evolution": {
+    "ko": "관점의 변화"
+  },
+  "investment.wiki.hideDiff": {
+    "ko": "변경 내용 숨기기"
+  },
+  "investment.wiki.history": {
+    "ko": "기록"
+  },
+  "investment.wiki.import": {
+    "ko": "가져옴"
+  },
+  "investment.wiki.instructions": {
+    "ko": "마크다운 지침"
+  },
+  "investment.wiki.invalidCitation": {
+    "ko": "출처를 찾을 수 없는 인용이 있습니다. 참조를 확인하세요."
+  },
+  "investment.wiki.kind": {
+    "ko": "페이지 유형"
+  },
+  "investment.wiki.linkError": {
+    "ko": "이 워크스페이스에서 열 수 없는 링크입니다."
+  },
+  "investment.wiki.loading": {
+    "ko": "Lens 여는 중…"
+  },
+  "investment.wiki.local": {
+    "ko": "Lens를 사용하려면 이 프로젝트를 로컬 호스트에서 여세요."
+  },
+  "investment.wiki.method": {
+    "ko": "방법론"
+  },
+  "investment.wiki.new": {
+    "ko": "새 페이지"
+  },
+  "investment.wiki.noChanges": {
+    "ko": "변경된 내용이 없습니다."
+  },
+  "investment.wiki.noHistory": {
+    "ko": "이전 버전이 없습니다."
+  },
+  "investment.wiki.noResults": {
+    "ko": "일치하는 페이지가 없습니다."
+  },
+  "investment.wiki.noSources": {
+    "ko": "아직 인용이나 이 페이지를 가리키는 링크가 없습니다."
+  },
+  "investment.wiki.note": {
+    "ko": "메모"
+  },
+  "investment.wiki.off": {
+    "ko": "꺼짐"
+  },
+  "investment.wiki.on": {
+    "ko": "켜짐"
+  },
+  "investment.wiki.pages": {
+    "ko": "Lens 페이지"
+  },
+  "investment.wiki.peers": {
+    "ko": "비교 대상 (한 줄에 하나씩)"
+  },
+  "investment.wiki.private": {
+    "ko": "에이전트에게 비공개"
+  },
+  "investment.wiki.prompt": {
+    "ko": "저장한 Lens 페이지 {{link}}을 읽고 마지막 수정 이후 달라진 내용을 검토해 주세요."
+  },
+  "investment.wiki.readonly": {
+    "ko": "읽기 전용"
+  },
+  "investment.wiki.rebase": {
+    "ko": "다음 저장에 초안 사용"
+  },
+  "investment.wiki.replacing": {
+    "ko": "현재 페이지와 선택한 버전을 비교하세요."
+  },
+  "investment.wiki.restore": {
+    "ko": "새 버전으로 복원"
+  },
+  "investment.wiki.retry": {
+    "ko": "다시 시도"
+  },
+  "investment.wiki.review": {
+    "ko": "변경 내용 검토"
+  },
+  "investment.wiki.revoked": {
+    "ko": "일부 이전 페이지를 열 수 없습니다. World에서 접근 권한을 확인하세요."
+  },
+  "investment.wiki.rules": {
+    "ko": "내 규칙"
+  },
+  "investment.wiki.rulesInfo": {
+    "ko": "규칙을 켜면 지식 기능을 사용하는 대화의 다음 요청부터 에이전트가 이 지침을 따릅니다. 규칙을 켜거나 끄기 전에 먼저 수정 내용을 저장하세요."
+  },
+  "investment.wiki.save": {
+    "ko": "저장"
+  },
+  "investment.wiki.saveError": {
+    "ko": "저장할 수 없습니다. 프로젝트 접근 권한과 글의 길이를 확인한 뒤 다시 시도하세요."
+  },
+  "investment.wiki.saved": {
+    "ko": "Lens에 저장했습니다."
+  },
+  "investment.wiki.search": {
+    "ko": "페이지 검색"
+  },
+  "investment.wiki.searchFailed": {
+    "ko": "검색할 수 없습니다. 다시 시도하세요."
+  },
+  "investment.wiki.sources": {
+    "ko": "출처 및 백링크"
+  },
+  "investment.wiki.staged": {
+    "ko": "검토가 필요합니다. 작성 중인 내용은 그대로 남아 있습니다."
+  },
+  "investment.wiki.stale": {
+    "ko": "이 제안은 더 이상 적용할 수 없습니다. 필요한 부분을 복사해 두세요."
+  },
+  "investment.wiki.theme": {
+    "ko": "테마"
+  },
+  "investment.wiki.thesis": {
+    "ko": "가설"
+  },
+  "investment.wiki.title": {
+    "ko": "제목"
+  },
+  "investment.wiki.unavailable": {
+    "ko": "페이지를 열 수 없습니다. 접근 권한을 확인하거나 다른 페이지를 선택하세요."
+  },
+  "investment.wiki.unbound": {
+    "ko": "연결 안 됨"
+  },
+  "investment.wiki.unsaved": {
+    "ko": "저장하지 않은 초안"
+  },
+  "investment.wiki.you": {
+    "ko": "나"
   }
 }

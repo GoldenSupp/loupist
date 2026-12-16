@@ -324,16 +324,15 @@ function Wiki({
           }
         }}
       >
-        <SheetContent
-          side={panel === 'library' ? 'left' : 'right'}
-          className="scrollbar-sleek overflow-y-auto p-4"
-        >
-          <SheetTitle>
-            {panel === 'library'
-              ? t('investment.wiki.pages', 'Lens pages')
-              : t('investment.wiki.details', 'Checks & sources')}
-          </SheetTitle>
-          {panel === 'library' ? rail : details}
+        <SheetContent side={panel === 'library' ? 'left' : 'right'}>
+          <div className="scrollbar-sleek flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+            <SheetTitle>
+              {panel === 'library'
+                ? t('investment.wiki.pages', 'Lens pages')
+                : t('investment.wiki.details', 'Checks & sources')}
+            </SheetTitle>
+            {panel === 'library' ? rail : details}
+          </div>
         </SheetContent>
       </Sheet>
     </div>

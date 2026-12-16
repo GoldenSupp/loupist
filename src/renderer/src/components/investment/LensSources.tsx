@@ -2,9 +2,8 @@ import { useState, useEffect, useRef } from 'react'
 import { useTranslate, useIntlLocale } from '@/i18n/use-translate'
 import { openOwnedHttpLink } from '@/lib/browser/navigation/http-link-routing'
 import { Button } from '../ui/button'
-import type { LensDetail, LensRow } from './lens-api'
+import type { LensDetail, LensRow, LensCall } from './lens-api'
 import { LensChecks } from './LensChecks'
-import type { LensCall } from './lens-api'
 
 export function LensSources({
   detail,
@@ -69,8 +68,8 @@ export function LensSources({
                 {c.url && (
                   <Button
                     variant="link"
-                    size="xs"
-                    className="max-w-full px-0"
+                    size="inlineText"
+                    className="max-w-full"
                     onClick={() => {
                       if (c.url) {
                         openOwnedHttpLink(c.url, {
