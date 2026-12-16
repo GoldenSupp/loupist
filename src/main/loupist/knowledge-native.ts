@@ -3,26 +3,14 @@ import { binaryEnvelope, loadKnowledgeAddon } from './knowledge-addon'
 import { extname, isAbsolute } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { isMainThread } from 'node:worker_threads'
-import {
-  application,
-  identity,
-  KnowledgeFailure,
-  review,
-  type Call,
-  type Identity
-} from './knowledge-boundary'
-import type { KnowledgeNative } from './knowledge-host'
-import type { WorldCommand } from './graph/world'
 import type { AuthorNativeCommand } from './world/operation'
 
-type Action = Call['action'] | 'preview' | 'confirm'
+import { KnowledgeFailure, type Identity } from './knowledge-boundary'
 type Options = {
   addonPath: string
   addonSha256: string
   storePath: string
   current(): Identity | undefined
-  canUse(actor: Identity, action: Action): boolean
-  canWrite(actor: Identity, action: 'stage' | 'apply' | 'confirm'): boolean
 }
 
 function unavailable(): never {
@@ -106,8 +94,8 @@ export async function openKnowledgeNative(options: Options) {
     return exchange(command)
   }
 
-  function guarded(command: WorldCommand | AuthorNativeCommand, revoked: Int32Array) {
-    const actor = command.op === 'world' ? command.current.identity : command.identity
+  function guarded(command: AuthorNativeCommand, revoked: Int32Array) {
+    const actor = command.identity
     if (
       state !== 'active' ||
       command.version !== 1 ||
@@ -115,48 +103,6 @@ export async function openKnowledgeNative(options: Options) {
       !isDeepStrictEqual(options.current(), actor) ||
       Atomics.load(revoked, 0) !== 0
     ) {
-      return unavailable()
-    }
-    if (command.op === 'world') {
-      const {
-        input: { head, nodes, edges, citations },
-        query
-      } = command
-      const slot = randomUUID()
-      const count = Math.max(nodes.length, edges.length, citations.length, query.seeds.length)
-      for (let offset = 0; offset < count; offset += 32) {
-        if (Atomics.load(revoked, 0) !== 0 || !isDeepStrictEqual(options.current(), actor)) {
-          return unavailable()
-        }
-        const end = offset + 32
-        const { op, ...request } = command
-        const index = offset / 32
-        const reply = exchange(
-          {
-            op: `${op}Page`,
-            slot,
-            index,
-            last: end >= count,
-            request: {
-              ...request,
-              input: {
-                head,
-                nodes: nodes.slice(offset, end),
-                edges: edges.slice(offset, end),
-                citations: citations.slice(offset, end)
-              },
-              query: { ...query, seeds: query.seeds.slice(offset, end) }
-            }
-          },
-          revoked
-        )
-        if (end >= count) {
-          return reply
-        }
-        if (reply !== index + 1) {
-          return unavailable()
-        }
-      }
       return unavailable()
     }
     return exchange(command, revoked, command.action === 'journal')
@@ -184,106 +130,6 @@ export async function openKnowledgeNative(options: Options) {
     }
   }
 
-  function allowed(actor: Identity, action: Action) {
-    if (state !== 'active') {
-      return unavailable()
-    }
-    try {
-      const supplied = identity.parse(actor)
-      const live = identity.parse(options.current())
-      if (
-        isDeepStrictEqual(supplied, live) &&
-        options.canUse(structuredClone(live), action) === true &&
-        (!(action === 'stage' || action === 'apply' || action === 'confirm') ||
-          options.canWrite(structuredClone(live), action) === true)
-      ) {
-        return live
-      }
-    } catch {
-      return unavailable()
-    }
-    throw new KnowledgeFailure('denied')
-  }
-
-  const native: KnowledgeNative = {
-    stage(actor, request, document) {
-      const bytes = JSON.stringify(request)
-      const value = structuredClone(document)
-      return send({
-        op: 'stage',
-        identity: allowed(actor, 'stage'),
-        request: bytes,
-        document: value
-      })
-    },
-    call(actor, request) {
-      const bytes = JSON.stringify(request)
-      const value: unknown = JSON.parse(bytes)
-      if (!value || typeof value !== 'object' || !('action' in value)) {
-        throw new KnowledgeFailure('invalid')
-      }
-      switch (value.action) {
-        case 'draft':
-        case 'inspect':
-        case 'receipt':
-        case 'apply':
-          return send({ op: 'call', identity: allowed(actor, value.action), request: bytes })
-        default:
-          throw new KnowledgeFailure('invalid')
-      }
-    },
-    preview(actor, request) {
-      const slot = randomUUID()
-      let live = true
-      function release() {
-        if (!live || state !== 'active') {
-          return
-        }
-        live = false
-        try {
-          if (send({ op: 'release', slot }) !== null) {
-            discardSession()
-          }
-        } catch {
-          // A lost disposal reply invalidates the whole session.
-          discardSession()
-        }
-      }
-      try {
-        const value = structuredClone(request)
-        const issued = allowed(actor, 'preview')
-        const parsed = review.safeParse(
-          send({ op: 'preview', identity: issued, request: JSON.stringify(value), slot })
-        )
-        if (!parsed.success || parsed.data.draft.draftId !== value.draftId) {
-          return unavailable()
-        }
-        return {
-          display: parsed.data,
-          confirm(user, approved) {
-            if (!live || state !== 'active') {
-              throw new KnowledgeFailure('denied')
-            }
-            try {
-              const input = application.safeParse(approved)
-              const current = allowed(user, 'confirm')
-              if (!input.success || !isDeepStrictEqual(issued, current)) {
-                throw new KnowledgeFailure('denied')
-              }
-              return send({ op: 'confirm', identity: current, slot, approved: input.data })
-            } finally {
-              release()
-            }
-          },
-          release
-        }
-      } catch (error) {
-        release()
-        throw error
-      }
-    }
-  }
-
   try {
     if (send({ op: 'open', path: storePath }) !== 1) {
       return unavailable()
@@ -297,22 +143,9 @@ export async function openKnowledgeNative(options: Options) {
     get active() {
       return state === 'active'
     },
-    world(command: WorldCommand, revoked: Int32Array) {
-      return command.op === 'world' ? guarded(command, revoked) : unavailable()
-    },
     author(command: AuthorNativeCommand, revoked: Int32Array) {
       return command.op === 'author' ? guarded(command, revoked) : unavailable()
     },
-    get native() {
-      if (state !== 'active') {
-        return unavailable()
-      }
-      return native
-    },
-    get disposalPending() {
-      return state === 'disposing'
-    },
-    close,
-    retained: () => send({ op: 'count' })
+    close
   }
 }

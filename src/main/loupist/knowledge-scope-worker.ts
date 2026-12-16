@@ -6,7 +6,6 @@ import { pinKnowledgeFile } from './knowledge-files'
 import { loadKnowledgeAddon } from './knowledge-addon'
 import type { Begin, Permission, Provision } from './knowledge-operations'
 import { provisionKnowledgeScope, requireLayout } from './knowledge-provision'
-import { parseKnowledgeRecord } from './knowledge-resolution'
 
 export async function checkedStorePath(storePath: () => Promise<string>, provision: Provision) {
   try {
@@ -50,17 +49,6 @@ export async function prepareScope(
       'denied'
     )
     approved = () => live() && allowed({ kind: 'author' })
-  } else if (operation.kind === 'remember' && provision.desktopSetup === true) {
-    const record = parseKnowledgeRecord(actor, ...operation.args)
-    approved = () =>
-      live() &&
-      allowed({ kind: 'read' }) &&
-      allowed({ kind: 'retain', record }) &&
-      allowed({
-        kind: 'use',
-        request: { ...record, operation: 'remember', current: record.creator }
-      }) &&
-      allowed({ kind: 'write' })
   } else {
     return
   }

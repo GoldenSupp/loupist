@@ -130,9 +130,7 @@ async function openAndClose(storePath: string, provision: Provision) {
     addonPath: provision.addonPath,
     addonSha256: provision.addonSha256,
     storePath,
-    current: () => undefined,
-    canUse: () => false,
-    canWrite: () => false
+    current: () => undefined
   })
   owner.close()
 }

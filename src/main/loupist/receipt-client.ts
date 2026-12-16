@@ -14,7 +14,6 @@ import type {
 import { requireThat } from './contract'
 
 export class ReceiptClient {
-  private retireReview?: (ticket: string) => void
   private readonly policies = new Map<number, (permission: Permission) => boolean>()
   private calls = 0
   private readonly queue: WorkerThreadRequestQueue<OwnerRequest, ReceiptReply>
@@ -31,10 +30,6 @@ export class ReceiptClient {
       maxConsecutiveDeaths: 2,
       queueCap: { maxQueuedCalls: 258, describeFull: () => 'unavailable' },
       isProgress: (message) => {
-        if ('retiredTicket' in message && typeof message.retiredTicket === 'string') {
-          this.retireReview?.(message.retiredTicket)
-          return true
-        }
         if (!isPolicyRequest(message)) {
           return false
         }
@@ -113,16 +108,14 @@ export class ReceiptClient {
           return { id, ticket, knowledge }
         },
         30_000,
-        knowledge.kind === 'cancel' ? this.lifetime.signal : signal,
+        signal,
         undefined,
         true,
-        knowledge.kind !== 'begin',
-        knowledge.kind === 'cancel'
-          ? undefined
-          : () => requireThat(check({ kind: 'read' }), 'denied')
+        false,
+        () => requireThat(check({ kind: 'read' }), 'denied')
       )
     try {
-      const reply = await (knowledge.kind === 'begin' ? this.admit(dispatch) : dispatch())
+      const reply = await this.admit(dispatch)
       if (!('knowledge' in reply)) {
         throw new Error('error' in reply ? reply.error : 'unavailable')
       }
@@ -162,7 +155,7 @@ export class ReceiptClient {
       owner.dispatchKnowledge,
       worker.lifetime
     )
-    owner.retireReview = client.retireReview
+
     profiles.set(directory, owner)
     return { bind: client.bind }
   }

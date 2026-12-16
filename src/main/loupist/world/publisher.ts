@@ -62,11 +62,7 @@ export async function authorized(context: WorldContext, input: AuthorCommand, si
     author: (proposed) => current() && same(proposed, value),
     permissions: {
       canRead: (actor) => current() && same(actor, identity),
-      canWrite: (actor) => writing && current() && same(actor, identity),
-      canUse: () => false,
-      canRepair: () => false,
-      canRetain: () => false,
-      authorize: () => false
+      canWrite: (actor) => writing && current() && same(actor, identity)
     }
   }
   const bound = client.bind(() => (current() ? session : undefined), signal)

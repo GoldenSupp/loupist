@@ -35,11 +35,7 @@ export function binding(context: WorldContext, configuration: AbortSignal) {
       },
       permissions: {
         canRead: (actor) => current() && same(actor, identity),
-        canWrite: (actor) => command.op !== 'read' && current() && same(actor, identity),
-        canUse: () => false,
-        canRetain: () => false,
-        canRepair: () => false,
-        authorize: () => false
+        canWrite: (actor) => command.op !== 'read' && current() && same(actor, identity)
       }
     }
     const result = await client

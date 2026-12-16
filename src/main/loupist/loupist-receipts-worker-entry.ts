@@ -124,7 +124,6 @@ if (port) {
         if ('knowledge' in request) {
           requireThat(knowledge, 'unavailable')
           binding ??= createKnowledgeWorker(
-            store,
             directory,
             knowledge,
             () => knowledgePath(directory),
