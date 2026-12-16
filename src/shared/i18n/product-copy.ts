@@ -4,7 +4,7 @@ import { isCatalogObject } from './i18n-catalog-object'
 
 // Preserve interpolation tokens, protocol/config identifiers, paths and upstream attribution.
 const copyTokens =
-  /\{\{[^{}]*\}\}|https?:\/\/[^\s<>]+|\bORCA_[A-Z0-9_]+|\borca(?:_\w+|:\/\/|\.ya?ml|-[a-z]+-view)|(?<![\w./])orca(?:-ide|-dev|-cli)?(?![\w-])|(?<![a-zA-Z0-9_])(?:Orcas?|ORCA|(?:Loupist )?AIE)(?![a-zA-Z0-9_])/g
+  /\{\{[^{}]*\}\}|https?:\/\/[^\s<>]+|\bORCA_[A-Z0-9_]+|\borca(?:_\w+|:\/\/|\.ya?ml|-[a-z]+-view)|\borca(?:-ide|-dev|-cli)?(?![\w-])|\b(?:Orcas?|ORCA|(?:Loupist )?AIE)\b/g
 
 export function productCopy(text: string): string {
   if (
@@ -16,7 +16,10 @@ export function productCopy(text: string): string {
   return text
     .replaceAll('오르카', 'Loupist')
     .replace(/\b([aA])n Orca\b/g, '$1 Loupist')
-    .replace(copyTokens, (token) => {
+    .replace(copyTokens, (token, offset: number, source: string) => {
+      if (token.startsWith('orca') && (source[offset - 1] === '.' || source[offset - 1] === '/')) {
+        return token
+      }
       switch (token) {
         case 'Orcas':
           return 'Loupists'
