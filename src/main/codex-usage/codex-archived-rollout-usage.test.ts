@@ -11,6 +11,8 @@ import {
 import { tmpdir } from 'node:os'
 import type * as NodeOs from 'node:os'
 import { join } from 'node:path'
+import { installFakeAppEnvironment } from '../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
+import { initDataPath } from '../persistence/loading-store/user-data-path'
 import type { CodexUsagePersistedFile } from './types'
 
 const { homedirMock } = vi.hoisted(() => ({ homedirMock: vi.fn<() => string>() }))
@@ -25,23 +27,18 @@ import { scanCodexUsageFiles } from './scanner'
 
 let fakeHomeDir: string
 let userDataDir: string
-const previousUserDataPath = process.env.ORCA_USER_DATA_PATH
 
 beforeEach(() => {
   fakeHomeDir = mkdtempSync(join(tmpdir(), 'orca-codex-archive-home-'))
   userDataDir = mkdtempSync(join(tmpdir(), 'orca-codex-archive-user-data-'))
-  process.env.ORCA_USER_DATA_PATH = userDataDir
+  installFakeAppEnvironment({ getPath: () => userDataDir })
+  initDataPath()
   homedirMock.mockReturnValue(fakeHomeDir)
 })
 
 afterEach(() => {
   rmSync(fakeHomeDir, { recursive: true, force: true })
   rmSync(userDataDir, { recursive: true, force: true })
-  if (previousUserDataPath === undefined) {
-    delete process.env.ORCA_USER_DATA_PATH
-  } else {
-    process.env.ORCA_USER_DATA_PATH = previousUserDataPath
-  }
 })
 
 function usageRecord(timestamp: string, inputTokens: number, totalInputTokens: number): string {

@@ -157,7 +157,7 @@ it.each([false, true])(
   }
 )
 
-it('retires Orca binding from minified and BOM-prefixed keybindings without corrupting user bindings', async () => {
+it('retires the owned binding from minified and BOM-prefixed keybindings without corrupting user bindings', async () => {
   const root = mkdtempSync(join(tmpdir(), 'orca-agent-view-'))
   roots.push(root)
   const settings = join(root, 'settings.json')
@@ -168,7 +168,7 @@ it('retires Orca binding from minified and BOM-prefixed keybindings without corr
     writeFileSync(
       join(legacy, '.claude-plugin', 'orca-managed.json'),
       JSON.stringify({
-        owner: 'stablyai/orca/claude-agent-view',
+        owner: 'loupistai/loupist/claude-agent-view',
         binding: { context: 'Chat', chord: 'ctrl+alt+g' }
       })
     )

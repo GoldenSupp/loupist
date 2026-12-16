@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -22,11 +22,11 @@ function createShimFixture() {
   roots.push(root)
   const resourcesPath = join(root, 'resources')
   mkdirSync(join(resourcesPath, 'bin'), { recursive: true })
-  writeExecutable(join(resourcesPath, 'bin', 'orca-ide'), 'echo "cli $*"')
-  // An AppImage mount puts its Electron binary, also named orca-ide, on the inherited PATH.
+  writeExecutable(join(resourcesPath, 'bin', 'loupist'), 'echo "cli $*"')
+  // An AppImage mount puts its Electron binary, also named loupist, on the inherited PATH.
   const appDir = join(root, 'appdir')
   mkdirSync(appDir)
-  writeExecutable(join(appDir, 'orca-ide'), 'echo gui; exit 133')
+  writeExecutable(join(appDir, 'loupist'), 'echo gui; exit 133')
 
   const options = { userDataPath: join(root, 'userData'), resourcesPath, appImagePath: null }
   const shimDir = ensureLinuxTerminalOrcaCliShimDir(options)
@@ -39,33 +39,23 @@ function createShimFixture() {
 }
 
 describe.skipIf(process.platform === 'win32')('ensureLinuxTerminalOrcaCliShimDir', () => {
-  it('routes the advertised orca-ide name to the CLI ahead of a same-named GUI binary', () => {
+  it('routes the advertised loupist name to the CLI ahead of a same-named GUI binary', () => {
     const { options, shimDir, run } = createShimFixture()
-    for (const command of ['orca', 'orca-ide']) {
-      expect(run(`${command} claude-teams --x`)).toBe('cli claude-teams --x\n')
-    }
+    expect(run('loupist claude-teams --x')).toBe('cli claude-teams --x\n')
+    expect(existsSync(join(shimDir, 'orca'))).toBe(false)
+    expect(existsSync(join(shimDir, 'orca-ide'))).toBe(false)
 
-    // Every PTY spawn re-ensures the shims; an unchanged one must not be republished.
-    const inodes = () => ['orca', 'orca-ide'].map((name) => statSync(join(shimDir, name)).ino)
-    const before = inodes()
+    const shim = join(shimDir, 'loupist')
+    const before = statSync(shim).ino
     expect(ensureLinuxTerminalOrcaCliShimDir(options)).toBe(shimDir)
-    expect(inodes()).toEqual(before)
+    expect(statSync(shim).ino).toBe(before)
   })
 
-  it('makes the alias follow an orca shim rewritten by an older build', () => {
-    const { run, shimDir } = createShimFixture()
-    writeExecutable(join(shimDir, 'orca'), 'echo "older $*"')
-
-    expect(run('orca-ide claude-teams')).toBe('older claude-teams\n')
-  })
-
-  it('restores both entries when the shim dir is deleted mid-session', () => {
+  it('restores the command when the shim dir is deleted mid-session', () => {
     const { options, shimDir, run } = createShimFixture()
     rmSync(shimDir, { recursive: true })
 
     expect(ensureLinuxTerminalOrcaCliShimDir(options)).toBe(shimDir)
-    for (const command of ['orca', 'orca-ide']) {
-      expect(run(`${command} claude-teams`)).toBe('cli claude-teams\n')
-    }
+    expect(run('loupist claude-teams')).toBe('cli claude-teams\n')
   })
 })

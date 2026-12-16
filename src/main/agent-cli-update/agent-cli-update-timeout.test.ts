@@ -34,16 +34,29 @@ function alive(pid: number): boolean {
 }
 
 let dir = ''
+function updaterPids(): number[] {
+  try {
+    const pids = readFileSync(join(dir, 'pids'), 'utf8').trim().split(' ').map(Number)
+    return pids.length === 2 && pids.every((pid) => Number.isSafeInteger(pid) && pid > 1)
+      ? pids
+      : []
+  } catch {
+    return []
+  }
+}
+
+function startedPids(): number[] {
+  const pids = updaterPids()
+  expect(pids).toHaveLength(2)
+  return pids
+}
+
 afterEach(() => {
   vi.useRealTimers()
-  // A failed run must not leave the fake updater behind.
-  try {
-    readFileSync(join(dir, 'pids'), 'utf8')
-      .trim()
-      .split(' ')
-      .forEach((pid) => alive(Number(pid)) && process.kill(Number(pid), 'SIGKILL'))
-  } catch {
-    // It never started.
+  for (const pid of updaterPids()) {
+    if (alive(pid)) {
+      process.kill(pid, 'SIGKILL')
+    }
   }
   rmSync(dir, { recursive: true, force: true })
 })
@@ -82,19 +95,25 @@ async function runFakeUpdater(
   const run = runAgentCliUpdate('claude', {}).finally(() => {
     settled = true
   })
-  // Steps the fake clock while the real processes answer in between.
+  let pids: number[] = []
   await vi.waitFor(
     async () => {
-      await vi.advanceTimersByTimeAsync(1_000)
-      seconds += 1
-      if (seconds === releaseAfterSeconds) {
-        writeFileSync(join(dir, 'released'), '')
+      // Keep the real --version probes outside the updater's simulated running time.
+      if (!pids.length) {
+        pids = updaterPids()
+      }
+      if (pids.some(alive)) {
+        await vi.advanceTimersByTimeAsync(1_000)
+        seconds += 1
+        if (releaseAfterSeconds !== undefined && seconds === releaseAfterSeconds + 1) {
+          writeFileSync(join(dir, 'released'), '')
+        }
       }
       expect(settled).toBe(true)
     },
     { timeout: 25_000, interval: 5 }
   )
-  const [updater, child] = readFileSync(join(dir, 'pids'), 'utf8').trim().split(' ').map(Number)
+  const [updater, child] = startedPids()
   return { result: await run, seconds, updater, child }
 }
 
@@ -157,7 +176,7 @@ describe('runAgentCliUpdate', () => {
         idleStop: false,
         timeoutMs: 500
       })
-      const [updater, child] = readFileSync(join(dir, 'pids'), 'utf8').trim().split(' ').map(Number)
+      const [updater, child] = startedPids()
       expect(result.timedOut).toBe(true)
       expect(result.stoppedBecause).toContain('without finishing')
       expect(alive(updater)).toBe(false)

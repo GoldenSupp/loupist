@@ -14,6 +14,8 @@ import { readFile, rename, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { installFakeAppEnvironment } from '../../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
+import { initDataPath } from '../../persistence/loading-store/user-data-path'
 import { grantDirAclAsync } from '../../windows/windows-directory-acl'
 import { startCodexSessionBackfillInBackground as backfill } from './backfill/codex-session-backfill'
 import {
@@ -53,7 +55,8 @@ const debt = {
 }
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'orca-marker-'))
-  vi.stubEnv('ORCA_USER_DATA_PATH', root)
+  installFakeAppEnvironment({ getPath: () => root })
+  initDataPath()
   home = join(root, 'system')
   sessions = join(home, 'sessions')
   state = join(root, 'codex-session-backfill')
@@ -63,7 +66,6 @@ beforeEach(() => {
 })
 afterEach(() => {
   Object.defineProperty(process, 'platform', { value: platform })
-  vi.unstubAllEnvs()
   vi.resetAllMocks()
   rmSync(root, { recursive: true, force: true })
 })
