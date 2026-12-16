@@ -1,4 +1,4 @@
-import { programView, type StoredProgram } from './program-view'
+import { programView, readPrograms, type StoredProgram } from './program-view'
 import { randomUUID } from 'node:crypto'
 import { nextTime } from './program-schedule'
 import type {
@@ -33,12 +33,12 @@ export function localPrograms(
   async function load(owner: Owner) {
     const row = { family: 'programs' as const, scope: owner.scope }
     const { version, body } = await storage.read(row, owner.current)
-    const items: StoredProgram[] = body ? JSON.parse(body.toString()).items : []
+    const items = readPrograms(body)
     const save = async () => {
       await storage.write(
         row,
         version,
-        Buffer.from(JSON.stringify({ workspace: owner.workspace, items })),
+        Buffer.from(JSON.stringify({ schemaVersion: 1, workspace: owner.workspace, items })),
         owner.current
       )
       changed(owner.workspace)
