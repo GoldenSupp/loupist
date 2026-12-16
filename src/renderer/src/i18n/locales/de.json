@@ -1307,7 +1307,7 @@
       },
       "tilingWindowMode": {
         "title": "Modus für Tiling-Fenstermanager",
-        "description": "Schaltflächen zum Minimieren und Maximieren ausblenden und Tabs nach oben verschieben. Verwende deinen Fenstermanager, um Orca zu verschieben oder die Größe zu ändern.",
+        "description": "Schaltflächen zum Minimieren und Maximieren ausblenden und Tabs nach oben verschieben. Verwende deinen Fenstermanager, um Loupist zu verschieben oder die Größe zu ändern.",
         "restartDescription": "Starte Orca neu, um die Änderung des Fensterrahmens anzuwenden."
       },
       "reduceVisualEffects": {
@@ -1628,7 +1628,7 @@
       "rowPermissionsLabel": "Berechtigungen für {{agent}}",
       "customPermissions": "Benutzerdefinierte Argumente",
       "replaceWithPermissionMode": "Durch {{mode}} ersetzen",
-      "permissionArgsTerminalOnly": "Diese Argumente legen möglicherweise Berechtigungen für {{agent}} fest, daher fügt Orca kein CLI-Flag hinzu. Chats verwenden „Berechtigungen“ oben.",
+      "permissionArgsTerminalOnly": "Diese Argumente legen möglicherweise Berechtigungen für {{agent}} fest, daher fügt Loupist kein CLI-Flag hinzu. Chats verwenden „Berechtigungen“ oben.",
       "localSaveFailed": "Die Agenteneinstellungen konnten nicht gespeichert werden. Erneut versuchen.",
       "localSaveFailedAgent": "Die Einstellungen für {{agent}} konnten nicht gespeichert werden. Erneut versuchen.",
       "permissionFromArgs": "{{agent}} ist in Terminals und neuen Chats auf {{mode}} eingestellt.",
@@ -1816,20 +1816,20 @@
           "about": "über",
           "aboutTitle": "Info",
           "nest": "verschachteln",
-          "nonOrca": "Nicht-Orca",
+          "nonOrca": "Nicht-Loupist",
           "force_push": "Push erzwingen"
         }
       },
       "cli": {
         "title": "Befehlszeile",
         "otherTerminals": "{{command}} in anderen Terminals",
-        "skillTitle": "Orca-Skill für Agenten",
+        "skillTitle": "Loupist-Skill für Agenten",
         "description": "Orcas eigene Terminals haben es bereits.",
         "windowsUserPathRegistry": {
           "windowsOnly": "Die Windows-Benutzer-PATH-Registrierung ist nur unter Windows verfügbar.",
-          "readKeyFailed": "Orca konnte den Registrierungsschlüssel für den Windows-Benutzer-PATH nicht lesen.",
+          "readKeyFailed": "Loupist konnte den Registrierungsschlüssel für den Windows-Benutzer-PATH nicht lesen.",
           "unsupportedFormat": "Der Registrierungswert für den Windows-Benutzer-PATH hat ein nicht unterstütztes Format.",
-          "readValueFailed": "Orca konnte den Registrierungswert für den Windows-Benutzer-PATH nicht lesen."
+          "readValueFailed": "Loupist konnte den Registrierungswert für den Windows-Benutzer-PATH nicht lesen."
         }
       },
       "previewTabs": {
@@ -3428,7 +3428,7 @@
     "moveWorkspaceToNewWindow": "Arbeitsbereich in neues Fenster verschieben",
     "moveTabToNewWindow": "Tab in neues Fenster verschieben",
     "moveBackToMainWindow": "Zurück ins Hauptfenster verschieben",
-    "windowTitleFormat": "{{title}} — Orca"
+    "windowTitleFormat": "{{title}} — Loupist"
   },
   "tray": {
     "openOrca": "Loupist öffnen",
@@ -4801,7 +4801,7 @@
         "linearTitle": "Linear",
         "linearDescription": "Funktionsweise von Linear in Loupist, Einrichtungscheckliste, Agenten-Skill und Beispiel-Prompts.",
         "pluginsTitle": "Plugins",
-        "pluginsDescription": "Orca-Plugins installieren und verwalten.",
+        "pluginsDescription": "Loupist-Plugins installieren und verwalten.",
         "tasksDescription": "Anbieter verbinden, den Linear-Skill installieren und festlegen, was unter „Aufgaben“ angezeigt wird.",
         "artifactsTitle": "Artefakte",
         "artifactsDescription": "HTML- und Markdown-Dateien mit dem Team teilen und ihre öffentlichen Links verwalten.",
@@ -13231,15 +13231,15 @@
             "f89a94773c": "Aktualisieren",
             "baa263d6d8": "Agenten",
             "bda108e66c": "Skill",
-            "244e3fb4c8": "Den Orca-Skill installieren, damit Agenten wissen, dass sie die Orca-CLI verwenden sollen.",
+            "244e3fb4c8": "Den Loupist-Skill installieren, damit Agenten wissen, dass sie die Loupist-CLI verwenden sollen.",
             "2d9f7b42df": "Agenten-Skill",
             "0a00691c06": "Shell-Befehl",
             "dbeb1f348e": "Befehl",
             "88d3df9ce9": "Terminal",
             "fb4f338a3d": "Pfad",
             "924a660a78": "CLI",
-            "ca529079bf": "Den Orca-CLI-Befehl registrieren oder entfernen.",
-            "327e3fa70d": "Orca CLI",
+            "ca529079bf": "Den Loupist-CLI-Befehl registrieren oder entfernen.",
+            "327e3fa70d": "Loupist CLI",
             "fb84767421": "Wechseln",
             "f8f0ac213a": "sequenziell",
             "12ecc640a8": "mru",
@@ -13313,7 +13313,7 @@
             "b9cffd374d": "Arbeitsbereiche in einem nach dem Repo benannten Unterordner erstellen.",
             "7887a2c262": "Ordner",
             "7baf524b04": "Arbeitsbereich",
-            "d0bc793689": "Wo Orca Arbeitsbereichsordner erstellt.",
+            "d0bc793689": "Wo Loupist Arbeitsbereichsordner erstellt.",
             "defaultProjectRuntimeDescription": "Die Laufzeit auswählen, die lokale Windows-Projekte übernehmen.",
             "4497e2e2bb": "Rechtschreibfehler und Vorschläge im Rich-Text-Editor anzeigen.",
             "005be5c699": "Lange Zeilen in Datei-Editoren umbrechen, um horizontales Scrollen zu vermeiden.",
@@ -13323,7 +13323,7 @@
             "hideUnchangedKw": "Unverändertes ausblenden",
             "foldKw": "Einklappen",
             "externalWorktrees": "Externe Worktrees",
-            "externalWorktreesDescription": "Festlegen, ob außerhalb von Orca erstellte Worktrees standardmäßig angezeigt werden.",
+            "externalWorktreesDescription": "Festlegen, ob außerhalb von Loupist erstellte Worktrees standardmäßig angezeigt werden.",
             "editorFontKw": "Schriftart",
             "f96cdaf37d": "Rechtschreibprüfung",
             "a51d23f4a1": "Rechtschreibprüfung",
@@ -15211,7 +15211,7 @@
           "connectedHint": "Arbeitsbereiche und Schlüssel werden für die aktive Laufzeitumgebung gespeichert. Weitere Zugänge können jederzeit hinzugefügt werden.",
           "recheck": "Verbindung erneut prüfen",
           "skillTitle": "Linear-Agenten-Skill installieren",
-          "skillDescription": "Agenten /orca-linear zum Lesen und Aktualisieren von Tickets und Verknüpfen von Pull Requests oder Merge Requests verwenden lassen.",
+          "skillDescription": "Agenten /{{skill}} zum Lesen und Aktualisieren von Tickets und Verknüpfen von Pull Requests oder Merge Requests verwenden lassen.",
           "skillBlocked": "Zuerst Linear verbinden und anschließend den Skill für Agenten installieren.",
           "skillPanelTitle": "Linear-Skill",
           "showDescription": "Linear in die Quellenauswahl auf der Seite Aufgaben und die Verknüpfungen der Seitenleiste aufnehmen."
@@ -15352,21 +15352,21 @@
         "orcaAccount": {
           "connected": "Verbunden",
           "reconnectRequired": "Die Sitzung ist abgelaufen. Erneut anmelden, um Cloud-Funktionen zu nutzen.",
-          "unavailable": "Die Orca-Anmeldung ist in diesem Build nicht verfügbar.",
+          "unavailable": "Die Loupist-Anmeldung ist in diesem Build nicht verfügbar.",
           "checking": "Kontostatus wird geprüft…",
-          "account": "Orca-Konto",
+          "account": "Loupist-Konto",
           "signOut": "Abmelden",
           "signInAgain": "Erneut anmelden",
-          "signIn": "Bei Orca anmelden",
+          "signIn": "Bei Loupist anmelden",
           "title": "Loupist-Konto",
-          "managed": "Das Team verwaltet einige Orca-Einstellungen.",
+          "managed": "Das Team verwaltet einige Loupist-Einstellungen.",
           "deviceReportNamedViewers": "Inhaber und Administratoren von {{teams}} können Berichte dieses Geräts einsehen.",
           "deviceReportViewers": "Team-Inhaber und -Administratoren können Berichte dieses Geräts einsehen.",
           "reportingDetails": "Details zur Gerätemeldung",
-          "reportingDisclosure": "Die Geräteansicht zeigt Orca-Version, Update-Kanal, Gerätename, Plattform, Update-Status, erforderliche Plugins, die Orca nicht installieren konnte, und den Zeitpunkt der letzten Meldung des Geräts.",
+          "reportingDisclosure": "Die Geräteansicht zeigt Loupist-Version, Update-Kanal, Gerätename, Plattform, Update-Status, erforderliche Plugins, die Loupist nicht installieren konnte, und den Zeitpunkt der letzten Meldung des Geräts.",
           "benefitsTitle": "Im Konto enthalten",
           "artifactsTitle": "Teilen von Artefakten",
-          "artifactsDescription": "HTML- und Markdown-Dateien veröffentlichen und alle geteilten Links in Orca verwalten.",
+          "artifactsDescription": "HTML- und Markdown-Dateien veröffentlichen und alle geteilten Links in Loupist verwalten.",
           "skillsTitle": "Teilen von Skills",
           "skillsDescription": "Skills über einen nicht gelisteten Link teilen und auf anderen Geräten installieren.",
           "keywordAccount": "Konto",
@@ -25462,7 +25462,7 @@
         "promptSuggestionsSearchGhost": "Geistertext",
         "linkPreviewsToggleLabel": "Linkvorschauen ein-/ausschalten",
         "linkPreviewsTitle": "Linkvorschauen",
-        "linkPreviewsCopy": "Mauszeiger für eine Linkvorschau darüber bewegen. Die Website kann Orcas Anfrage sehen.",
+        "linkPreviewsCopy": "Mauszeiger für eine Linkvorschau darüber bewegen. Die Website kann Loupists Anfrage sehen.",
         "linkPreviewsSearchUnfurl": "Vorschau",
         "linkPreviewsSearchHover": "Hover-Karte",
         "composerSpellcheckTitle": "Rechtschreibprüfung und Autokorrektur",
@@ -25470,7 +25470,7 @@
         "composerSpellcheckSearchSpelling": "Rechtschreibprüfung",
         "composerSpellcheckSearchAutocorrect": "Autokorrektur",
         "usageLimitContinueTitle": "Chats nach Zurücksetzen der Nutzungslimits fortsetzen",
-        "usageLimitContinueCopy": "Ist der Zeitpunkt bekannt, fordert Orca den Agenten nach dem Zurücksetzen auf, mit denselben Modellen weiterzuarbeiten, auch für Unteragenten.",
+        "usageLimitContinueCopy": "Ist der Zeitpunkt bekannt, fordert Loupist den Agenten nach dem Zurücksetzen auf, mit denselben Modellen weiterzuarbeiten, auch für Unteragenten.",
         "usageLimitContinueSearchLimit": "Nutzungslimit",
         "usageLimitContinueSearchReset": "Zurücksetzen",
         "usageLimitContinueToggleLabel": "Fortsetzen von Chats beim Zurücksetzen eines Nutzungslimits ein-/ausschalten",
@@ -29486,9 +29486,9 @@
       "newerSchema": "Dieses Profil wurde mit einer neueren Version von Orca gespeichert. Mit dieser oder einer noch neueren Version öffnen. Das Profil wurde nicht verändert.",
       "revisionConflict": "Das aktive Profil wurde während des Starts von Orca geändert. Andere Orca-Prozesse schließen, die dieses Profil verwenden, und Orca dann neu starten.",
       "writerUnavailable": "Orca konnte die Profilspeicherung nicht starten. Orca neu starten; falls das Problem weiterhin besteht, diesen Build reparieren oder neu installieren.",
-      "walDirectorySettings": "Setzen Sie {{cliSetting}} für die Orca-CLI oder {{serverSetting}}, wenn Sie orcad direkt starten.",
+      "walDirectorySettings": "Setzen Sie {{cliSetting}} für die Loupist-CLI oder {{serverSetting}}, wenn Sie orcad direkt starten.",
       "walLocalDirectory": "Verwenden Sie ein privates Verzeichnis mit Schreibzugriff auf einem dauerhaften lokalen Datenträger. In einem leeren Verzeichnis wird ein neues Profil angelegt.",
-      "walSharedMemoryUnavailable": "Orca konnte den gemeinsam genutzten Speicher für das SQLite-WAL in {{directory}} nicht verwenden.",
+      "walSharedMemoryUnavailable": "Loupist konnte den gemeinsam genutzten Speicher für das SQLite-WAL in {{directory}} nicht verwenden.",
       "walUnsupportedMounts": "Dies kann bei NFS-, SMB-, SSHFS- oder anderen FUSE-Einhängepunkten vorkommen und bedeutet nicht zwangsläufig, dass die Datenbank beschädigt ist.",
       "publicationUnavailable": "Orca konnte den Profilzustand nicht sicher in {{directory}} speichern.",
       "publicationNeedsHardLinks": "Dieser Speicherort muss Hardlinks unterstützen, und Orca benötigt die Berechtigung, sie zu erstellen.",
@@ -34733,9 +34733,9 @@
     "toastFailedCount_other": "{{count}} Updates fehlgeschlagen",
     "toastClose": "Schließen",
     "queued": "In der Warteschlange",
-    "unreadAfterUpdate": "Orca konnte nach dem Update die Version von {{location}} nicht lesen.",
-    "readsVersion": "Orca verwendet {{agent}} {{version}} aus {{location}}.",
-    "readsBehindLatest": "Orca verwendet {{agent}} {{version}} aus {{location}}; die neueste Version ist {{latest}}.",
+    "unreadAfterUpdate": "Loupist konnte nach dem Update die Version von {{location}} nicht lesen.",
+    "readsVersion": "Loupist verwendet {{agent}} {{version}} aus {{location}}.",
+    "readsBehindLatest": "Loupist verwendet {{agent}} {{version}} aus {{location}}; die neueste Version ist {{latest}}.",
     "failedStatus": "Fehlgeschlagen",
     "cliOnHost": "{{cli}} auf {{host}}",
     "openInstructions": "Update-Anleitung öffnen",
@@ -35083,7 +35083,7 @@
     },
     "auth": {
       "errors": {
-        "differentAccount": "Die gespeicherte Anmeldung gehört zu einem anderen Orca-Konto. Melde dich erneut an."
+        "differentAccount": "Die gespeicherte Anmeldung gehört zu einem anderen Loupist-Konto. Melde dich erneut an."
       }
     },
     "session": {

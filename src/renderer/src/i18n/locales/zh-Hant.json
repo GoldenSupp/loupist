@@ -1307,7 +1307,7 @@
       },
       "tilingWindowMode": {
         "title": "平鋪式視窗管理員模式",
-        "description": "隱藏最小化和最大化按鈕，並將分頁移到頂端。請使用視窗管理員移動 Orca 或調整大小。",
+        "description": "隱藏最小化和最大化按鈕，並將分頁移到頂端。請使用視窗管理員移動 Loupist 或調整大小。",
         "restartDescription": "重新啟動 Orca 以套用視窗邊框變更。"
       },
       "reduceVisualEffects": {
@@ -1628,7 +1628,7 @@
       "rowPermissionsLabel": "{{agent}} 權限",
       "customPermissions": "自訂參數",
       "replaceWithPermissionMode": "替換為 {{mode}}",
-      "permissionArgsTerminalOnly": "這些參數可能設定 {{agent}} 的權限，因此 Orca 不會加入 CLI 旗標。聊天使用上方的「權限」設定。",
+      "permissionArgsTerminalOnly": "這些參數可能設定 {{agent}} 的權限，因此 Loupist 不會加入 CLI 旗標。聊天使用上方的「權限」設定。",
       "localSaveFailed": "無法儲存代理程式設定。請再試一次。",
       "localSaveFailedAgent": "無法儲存 {{agent}} 的設定。請再試一次。",
       "permissionFromArgs": "{{agent}} 在終端機和新聊天中已設為 {{mode}}。",
@@ -2781,20 +2781,20 @@
           "about": "關於",
           "aboutTitle": "關於",
           "nest": "巢狀",
-          "nonOrca": "非 Orca",
+          "nonOrca": "非 Loupist",
           "force_push": "強制推送"
         }
       },
       "cli": {
         "title": "命令列",
         "otherTerminals": "在其他終端機中使用 {{command}}",
-        "skillTitle": "給代理程式用的 Orca 技能",
+        "skillTitle": "給代理程式用的 Loupist 技能",
         "description": "Orca 內建的終端機已經可以使用。",
         "windowsUserPathRegistry": {
           "windowsOnly": "Windows 使用者 PATH 登錄僅適用於 Windows。",
-          "readKeyFailed": "Orca 無法讀取 Windows 使用者 PATH 登錄機碼。",
+          "readKeyFailed": "Loupist 無法讀取 Windows 使用者 PATH 登錄機碼。",
           "unsupportedFormat": "Windows 使用者 PATH 登錄值的格式不受支援。",
-          "readValueFailed": "Orca 無法讀取 Windows 使用者 PATH 登錄值。"
+          "readValueFailed": "Loupist 無法讀取 Windows 使用者 PATH 登錄值。"
         }
       },
       "previewTabs": {
@@ -3428,7 +3428,7 @@
     "moveWorkspaceToNewWindow": "將工作區移至新視窗",
     "moveTabToNewWindow": "將分頁移至新視窗",
     "moveBackToMainWindow": "移回主視窗",
-    "windowTitleFormat": "{{title}} — Orca"
+    "windowTitleFormat": "{{title}} — Loupist"
   },
   "tray": {
     "openOrca": "開啟 Loupist",
@@ -4801,7 +4801,7 @@
         "linearTitle": "Linear",
         "linearDescription": "Linear 在 Loupist 中的工作方式、設定清單、代理程式技能和提示詞範例。",
         "pluginsTitle": "外掛",
-        "pluginsDescription": "安裝和管理 Orca 外掛。",
+        "pluginsDescription": "安裝和管理 Loupist 外掛。",
         "tasksDescription": "連線供應商、安裝 Linear 技能並選擇要在任務中顯示的內容。",
         "artifactsTitle": "成品",
         "artifactsDescription": "與團隊分享 HTML 和 Markdown 檔案，並管理公開連結。",
@@ -13234,15 +13234,15 @@
             "f89a94773c": "更新",
             "baa263d6d8": "代理程式",
             "bda108e66c": "技能",
-            "244e3fb4c8": "安裝 Orca 技能，讓代理程式知道要使用 Orca CLI。",
+            "244e3fb4c8": "安裝 Loupist 技能，讓代理程式知道要使用 Loupist CLI。",
             "2d9f7b42df": "代理程式技能",
             "0a00691c06": "Shell 命令",
             "dbeb1f348e": "命令",
             "88d3df9ce9": "終端機",
             "fb4f338a3d": "路徑",
             "924a660a78": "CLI",
-            "ca529079bf": "註冊或刪除 Orca CLI 命令。",
-            "327e3fa70d": "Orca CLI",
+            "ca529079bf": "註冊或刪除 Loupist CLI 命令。",
+            "327e3fa70d": "Loupist CLI",
             "fb84767421": "切換",
             "f8f0ac213a": "順序的",
             "12ecc640a8": "MRU",
@@ -13316,7 +13316,7 @@
             "b9cffd374d": "在以存放庫名稱命名的子資料夾內建立工作區。",
             "7887a2c262": "資料夾",
             "7baf524b04": "工作區",
-            "d0bc793689": "Orca 建立工作區資料夾的位置。",
+            "d0bc793689": "Loupist 建立工作區資料夾的位置。",
             "defaultProjectRuntimeDescription": "選擇本機 Windows 專案繼承的執行環境。",
             "4497e2e2bb": "在豐富文字編輯器中顯示拼字錯誤與建議。",
             "005be5c699": "在檔案編輯器中自動換行長行，而無需水平捲動。",
@@ -13326,7 +13326,7 @@
             "hideUnchangedKw": "隱藏未變更內容",
             "foldKw": "摺疊 折疊",
             "externalWorktrees": "外部工作樹",
-            "externalWorktreesDescription": "選擇是否預設顯示在 Orca 外部建立的工作樹。",
+            "externalWorktreesDescription": "選擇是否預設顯示在 Loupist 外部建立的工作樹。",
             "editorFontKw": "字型",
             "f96cdaf37d": "拼字檢查",
             "a51d23f4a1": "拼字檢查",
@@ -15214,7 +15214,7 @@
           "connectedHint": "工作區和金鑰儲存在目前執行環境中。你可以隨時新增更多存取權限。",
           "recheck": "重新檢查連線",
           "skillTitle": "安裝 Linear 代理程式技能",
-          "skillDescription": "允許代理程式使用 /orca-linear 讀取及更新議題，並連結 PR 或合併要求。",
+          "skillDescription": "允許代理程式使用 /{{skill}} 讀取及更新議題，並連結 PR 或合併要求。",
           "skillBlocked": "請先連線 Linear，然後為代理程式安裝技能。",
           "skillPanelTitle": "Linear 技能",
           "showDescription": "在任務來源選擇器和側邊欄捷徑中顯示 Linear。"
@@ -15355,21 +15355,21 @@
         "orcaAccount": {
           "connected": "已連線",
           "reconnectRequired": "你的工作階段已過期。重新登入即可使用雲端功能。",
-          "unavailable": "Orca 登入在此版本中不可用。",
+          "unavailable": "Loupist 登入在此版本中不可用。",
           "checking": "檢查帳戶狀態…",
-          "account": "Orca 帳戶",
+          "account": "Loupist 帳戶",
           "signOut": "登出",
           "signInAgain": "重新登入",
-          "signIn": "登入 Orca",
+          "signIn": "登入 Loupist",
           "title": "Loupist 帳戶",
-          "managed": "你的團隊管理部分 Orca 設定。",
+          "managed": "你的團隊管理部分 Loupist 設定。",
           "deviceReportNamedViewers": "{{teams}} 的擁有者和管理員可以檢視此裝置的報告。",
           "deviceReportViewers": "團隊擁有者和管理員可以檢視此裝置的報告。",
           "reportingDetails": "裝置回報詳細資訊",
-          "reportingDisclosure": "「裝置」檢視會顯示你的 Orca 版本、發布頻道、裝置名稱、平台、更新狀態、Orca 無法安裝的必要外掛，以及裝置上次回報的時間。",
+          "reportingDisclosure": "「裝置」檢視會顯示你的 Loupist 版本、發布頻道、裝置名稱、平台、更新狀態、Loupist 無法安裝的必要外掛，以及裝置上次回報的時間。",
           "benefitsTitle": "包含在你的帳戶中",
           "artifactsTitle": "成品分享",
-          "artifactsDescription": "發布 HTML 和 Markdown 檔案，並管理 Orca 中的共用連結。",
+          "artifactsDescription": "發布 HTML 和 Markdown 檔案，並管理 Loupist 中的共用連結。",
           "skillsTitle": "技能分享",
           "skillsDescription": "透過未公開列出的連結分享技能，並安裝到其他裝置。",
           "keywordAccount": "帳戶",
@@ -25447,7 +25447,7 @@
         "shellEnvSearchProxy": "代理",
         "linkPreviewsToggleLabel": "切換連結預覽",
         "linkPreviewsTitle": "連結預覽",
-        "linkPreviewsCopy": "停留在連結上以預覽。網站能看到 Orca 的請求。",
+        "linkPreviewsCopy": "停留在連結上以預覽。網站能看到 Loupist 的請求。",
         "linkPreviewsSearchUnfurl": "連結展開",
         "linkPreviewsSearchHover": "暫留卡片",
         "composerSpellcheckTitle": "拼字檢查與自動修正",
@@ -25455,7 +25455,7 @@
         "composerSpellcheckSearchSpelling": "拼字檢查",
         "composerSpellcheckSearchAutocorrect": "自動修正",
         "usageLimitContinueTitle": "用量上限重設時繼續聊天",
-        "usageLimitContinueCopy": "若已知額度重設時間，Orca 會在重設時要求代理程式繼續工作，並讓代理程式和子代理程式沿用先前的模型。",
+        "usageLimitContinueCopy": "若已知額度重設時間，Loupist 會在重設時要求代理程式繼續工作，並讓代理程式和子代理程式沿用先前的模型。",
         "usageLimitContinueSearchLimit": "用量上限",
         "usageLimitContinueSearchReset": "重設",
         "usageLimitContinueToggleLabel": "切換用量上限重設時自動繼續聊天",
@@ -29223,9 +29223,9 @@
       "newerSchema": "此設定檔是由較新版的 Orca 儲存。請使用該版本或更新版本開啟。設定檔未經變更。",
       "revisionConflict": "Orca 啟動期間，目前使用的設定檔發生變更。請關閉使用此設定檔的其他 Orca 行程，然後重新啟動 Orca。",
       "writerUnavailable": "Orca 無法啟動設定檔儲存功能。請重新啟動 Orca；若問題持續發生，請修復或重新安裝此版本。",
-      "walDirectorySettings": "使用 Orca CLI 時，請設定 {{cliSetting}}。直接啟動 orcad 時，請設定 {{serverSetting}}。",
+      "walDirectorySettings": "使用 Loupist CLI 時，請設定 {{cliSetting}}。直接啟動 orcad 時，請設定 {{serverSetting}}。",
       "walLocalDirectory": "請在能永久保存資料的本機磁碟上使用只有自己能存取且可寫入的目錄。使用空目錄會建立新的設定檔。",
-      "walSharedMemoryUnavailable": "Orca 無法在 {{directory}} 中使用 SQLite WAL 共用記憶體。",
+      "walSharedMemoryUnavailable": "Loupist 無法在 {{directory}} 中使用 SQLite WAL 共用記憶體。",
       "walUnsupportedMounts": "使用 NFS、SMB、SSHFS 或其他 FUSE 掛載時，可能會發生這種情況。這並不表示資料庫已損毀。",
       "publicationUnavailable": "Orca 無法將設定檔狀態安全地儲存至 {{directory}}。",
       "publicationNeedsHardLinks": "此位置必須支援硬連結，且 Orca 需要建立硬連結的權限。",
@@ -34742,9 +34742,9 @@
     "toastFailedCount_other": "{{count}} 個更新失敗",
     "toastClose": "關閉",
     "queued": "已排隊",
-    "unreadAfterUpdate": "更新後，Orca 無法讀取 {{location}} 的版本。",
-    "readsVersion": "Orca 從 {{location}} 讀取到 {{agent}} {{version}}。",
-    "readsBehindLatest": "Orca 從 {{location}} 讀取到 {{agent}} {{version}}；最新版本為 {{latest}}。",
+    "unreadAfterUpdate": "更新後，Loupist 無法讀取 {{location}} 的版本。",
+    "readsVersion": "Loupist 從 {{location}} 讀取到 {{agent}} {{version}}。",
+    "readsBehindLatest": "Loupist 從 {{location}} 讀取到 {{agent}} {{version}}；最新版本為 {{latest}}。",
     "statusCount_one": "{{count}} 個 CLI 更新",
     "toastUpdating_one": "正在更新第 {{current}} 個 CLI，共 {{count}} 個",
     "toastDone_one": "已更新 {{count}} 個 CLI",
@@ -35096,7 +35096,7 @@
     },
     "auth": {
       "errors": {
-        "differentAccount": "已儲存的登入憑證屬於不同的 Orca 帳戶。請重新登入。"
+        "differentAccount": "已儲存的登入憑證屬於不同的 Loupist 帳戶。請重新登入。"
       }
     },
     "session": {

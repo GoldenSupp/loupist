@@ -62,8 +62,6 @@
     "opencode2Product": "OpenCode 2",
     "opencodeProduct": "OpenCode",
     "qwenCodeProduct": "Qwen Code",
-    "readsBehindLatest": "Orca reads {{agent}} {{version}} from {{location}}; the latest release is {{latest}}.",
-    "readsVersion": "Orca reads {{agent}} {{version}} from {{location}}.",
     "retryFailedCount_one": "Retry failed ({{count}})",
     "retryFailedCount_other": "Retry failed ({{count}})",
     "statusCount_one": "{{count}} CLI update",
@@ -74,7 +72,6 @@
     "toastFailedCount_other": "{{count}} updates failed",
     "toastUpdating_one": "Updating {{current}} of {{count}} CLI",
     "toastUpdating_other": "Updating {{current}} of {{count}} CLIs",
-    "unreadAfterUpdate": "Orca could not read the version of {{location}} after the update.",
     "updateAllCount_one": "Update all ({{count}})",
     "updateAllCount_other": "Update all ({{count}})"
   },
@@ -837,9 +834,6 @@
           "hostCount_one": "{{count}} host",
           "hostCount_other": "{{count}} hosts"
         },
-        "TaskSourceLinearSetup": {
-          "skillDescription": "Let agents use /orca-linear to read and update tickets and link pull or merge requests."
-        },
         "WarpThemeImportModal": {
           "found_theme": "Found {{value0}} themes",
           "found_theme_one": "Found {{value0}} theme",
@@ -862,31 +856,9 @@
           "7707c15abb": "Agent status hooks",
           "a68a642835": "Show when agents are working, waiting or done. Turning this off removes Orca’s hooks."
         },
-        "appearance": {
-          "search": {
-            "0709c794f7": "Choose how Loupist looks in the app window."
-          }
-        },
         "computerUseSummary": {
           "permissionsRequired_one": "{{value0}} permission required before agents can operate app windows.",
           "permissionsRequired_other": "{{value0}} permissions required before agents can operate app windows."
-        },
-        "general": {
-          "search": {
-            "244e3fb4c8": "Install the Orca skill so agents know to use the Orca CLI.",
-            "327e3fa70d": "Orca CLI",
-            "ca529079bf": "Register or remove the Orca CLI command.",
-            "d0bc793689": "Where Orca creates workspace folders.",
-            "externalWorktreesDescription": "Choose whether worktrees created outside Orca appear by default."
-          }
-        },
-        "orcaAccount": {
-          "account": "Orca account",
-          "artifactsDescription": "Publish HTML and Markdown files, then manage every shared link from Orca.",
-          "managed": "Your team manages some Orca settings.",
-          "reportingDisclosure": "The Devices view shows your Orca version, release channel, device name, platform, update status, required plugins Orca couldn’t install, and when the device last reported.",
-          "signIn": "Sign in to Orca",
-          "unavailable": "Orca sign-in is unavailable in this build."
         },
         "restartServer": {
           "terminalsRunning_one": "{{count}} terminal is still running on this host. Close it, then restart Orca’s server.",
@@ -1355,9 +1327,6 @@
         "nativeDropTempCopyFailed": "Orca couldn't copy {{count}} dropped files.",
         "nativeDropTempCopyFailed_one": "Orca couldn't copy {{count}} dropped file.",
         "nativeDropTempCopyFailed_other": "Orca couldn't copy {{count}} dropped files."
-      },
-      "useSettingsNavigationMetadata": {
-        "pluginsDescription": "Install and manage Orca plugins."
       }
     },
     "lib": {
@@ -3151,10 +3120,6 @@
       }
     },
     "settings": {
-      "nativeChat": {
-        "linkPreviewsCopy": "Hover to preview a link. The site can see Orca’s request.",
-        "usageLimitContinueCopy": "When the limit resets at a known time, Orca asks the agent to resume with the same models, including for subagents."
-      },
       "workspaceCleanup": {
         "activity": {
           "chatsDeletedCount_one": "1 chat deleted",
@@ -3533,9 +3498,6 @@
         "WILLR": "Williams %R",
         "WMA": "Weighted Moving Average"
       }
-    },
-    "tour": {
-      "parallelTasks": "Use separate Git worktrees to isolate changes. Tasks in the same folder can edit the same files."
     }
   },
   "jira": {
@@ -3562,20 +3524,12 @@
     "services": "Services",
     "toggleFullScreen": "Toggle Full Screen",
     "unhide": "Show All",
-    "windowTitleFormat": "{{title}} — Orca",
     "zoom": "Zoom"
   },
   "newWorkspace": {
     "memberBaseBranches": {
       "selected_one": "{{count}} of {{total}}",
       "selected_other": "{{count}} of {{total}}"
-    }
-  },
-  "orcaProfiles": {
-    "auth": {
-      "errors": {
-        "differentAccount": "The saved sign-in belongs to a different Orca account. Sign in again."
-      }
     }
   },
   "perfNotices": {
@@ -3636,12 +3590,6 @@
       "tb8aa98fc": "VS Code Default Themes for Orca",
       "tc86eed7d": "A reviewed starter lifecycle for disposable Multipass workspaces.",
       "tfc425a57": "Multipass VM Recipes"
-    }
-  },
-  "profileState": {
-    "startupFailure": {
-      "walDirectorySettings": "Set {{cliSetting}} for the Orca CLI or {{serverSetting}} when starting orcad directly.",
-      "walSharedMemoryUnavailable": "Orca could not use SQLite WAL shared memory in {{directory}}."
     }
   },
   "projectViews": {
@@ -3728,18 +3676,12 @@
       "defaultSurfaceKeptChat_other": "{{agents}} stay as chats, as you set.",
       "defaultSurfaceKeptTerminal_one": "{{agents}} stays in the terminal, as you set.",
       "defaultSurfaceKeptTerminal_other": "{{agents}} stay in the terminal, as you set.",
-      "permissionArgsTerminalOnly": "These arguments may set {{agent}} permissions, so Orca adds no CLI flag. Chats use Permissions above.",
       "permissionOverrideMore_one": "and {{count}} more",
       "permissionOverrideMore_other": "and {{count}} more",
       "permissionOverridesFollow_one": "{{count}} agent now follows {{mode}}",
       "permissionOverridesFollow_other": "{{count}} agents now follow {{mode}}",
       "permissionOverridesKept_one": "{{count}} agent still uses their own permission setting:",
       "permissionOverridesKept_other": "{{count}} agents still use their own permission setting:"
-    },
-    "appearance": {
-      "tilingWindowMode": {
-        "description": "Hide minimize and maximize controls and move tabs to the top. Use your window manager to move or resize Orca."
-      }
     },
     "bots": {
       "connectorRequests": "{{count}} requests",
@@ -3824,20 +3766,6 @@
         "previewOpenFailed": "could not open review file",
         "sendingDisabled": "sending diagnostics is disabled",
         "sendingNotConfigured": "sending diagnostics is not configured for this build"
-      }
-    },
-    "general": {
-      "cli": {
-        "skillTitle": "Orca skill for agents",
-        "windowsUserPathRegistry": {
-          "readKeyFailed": "Orca could not read the Windows user PATH registry key.",
-          "readValueFailed": "Orca could not read the Windows user PATH registry value."
-        }
-      },
-      "search": {
-        "keywords": {
-          "nonOrca": "non-Orca"
-        }
       }
     },
     "mcp": {
