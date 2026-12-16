@@ -56,12 +56,14 @@ function handler(path: string[]): CommandHandler {
       return runWikiCommand(context, wiki, selector)
     }
     if (action === 'program') {
-      let args: unknown
-      if (flags.has('args')) {
-        try {
-          args = JSON.parse(flag('args') ?? '')
-        } catch {
-          invalid()
+      const arrays: Record<string, unknown> = {}
+      for (const field of ['args', 'targets']) {
+        if (flags.has(field)) {
+          try {
+            arrays[field] = JSON.parse(flag(field) ?? '')
+          } catch {
+            invalid()
+          }
         }
       }
       const changes = Object.fromEntries(
@@ -79,12 +81,13 @@ function handler(path: string[]): CommandHandler {
               definition: {
                 cwd: '.',
                 kind: 'daemon',
-                args: args === undefined ? [] : args,
+                args: [],
+                ...arrays,
                 ...changes
               }
             }
           : verb === 'edit'
-            ? { changes: { ...changes, ...(args === undefined ? {} : { args }) } }
+            ? { changes: { ...changes, ...arrays } }
             : {})
       })
       if (!parsed.success) {

@@ -98,7 +98,7 @@ export function checkLayout(state: ChartState, command: ChartCommand) {
   }
 }
 
-function canEdit(study: StudyInstance, author: Actor) {
+export function canEdit(study: StudyInstance, author: Actor) {
   return author === 'user' || (study.author !== 'user' && !study.adoptedByUser)
 }
 export function editable(

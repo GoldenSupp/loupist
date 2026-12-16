@@ -27,7 +27,7 @@ function getObjectEntries(t: Translate): readonly CatalogEntry[] {
     {
       id: 'loupist-chart',
       title: chartsLabel,
-      subtitle: t('investment.palette.chartSubtitle', 'Chart · Daily prices'),
+      subtitle: t('investment.palette.chartSubtitle', 'Saved workspace charts'),
       ref: defaultChartRef(t)
     },
     {

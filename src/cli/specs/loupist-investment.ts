@@ -61,6 +61,9 @@ function investment(
 export const chartFlags = {
   open: ['revision', 'session'],
   list: [],
+  rename: ['name'],
+  delete: ['expected-cursor'],
+  mode: ['mode'],
   timeframe: ['tf'],
   indicator: ['add', 'remove'],
   draw: ['kind', 'points', 'text'],
@@ -68,8 +71,8 @@ export const chartFlags = {
   zone: ['points', 'text'],
   clear: [],
   'read-selection': ['revision'],
-  load: ['tf', 'source'],
-  stream: ['stream-id', 'seq']
+  load: ['tf', 'source', 'symbol', 'mode'],
+  stream: ['stream-id', 'seq', 'tf']
 }
 const patchFlags = ['params', 'styles', 'label', 'visible', 'timeframes']
 export const studyCommands = [
@@ -187,18 +190,27 @@ function studyCommand([
   }
 }
 
+const chartHelp: Record<string, string> = {
+  list: 'List saved charts with name, symbol, mode, timeframe, resolutions, source, close, percent change, updatedAt, cursor and linked My code ID.',
+  rename: 'Change the display name. Links, Watchlist IDs and pinned citations stay intact.',
+  delete:
+    'Delete all chart resolutions and drawings using the cursor from chart list. Citations and Watchlist entries remain. Delete charts with protected user edits in Loupist. Stop linked code first to prevent re-creation.',
+  mode: 'Set live, batch or fixed. Switching away from Live disconnects the stream. Schedule periodic loads in My code for Batch.'
+}
+
 function chart(action: string, extra: string[]): CommandSpec {
   const values = ['workspace', 'object', ...extra]
   return {
     path: ['chart', action],
     summary:
-      action === 'stream'
+      chartHelp[action] ??
+      (action === 'stream'
         ? 'Push NDJSON tick or bar frames from stdin and verify feed.seq after each line.'
         : action === 'load'
-          ? 'Replace chart history with ascending JSON bars from stdin. Supply UTC milliseconds and at least a close.'
+          ? 'Load ascending JSON bars from stdin, replacing only this resolution. Use distinct IDs for charts of the same --symbol. Modes are live, batch and fixed.'
           : action === 'read-selection'
             ? 'Inspect the chart, feed, latest selection and links. Pass a selection UUID for immutable replay.'
-            : `Chart ${action} in this workspace.`,
+            : `Chart ${action} in this workspace.`),
     usage: [
       'loupist chart',
       action,
@@ -206,7 +218,8 @@ function chart(action: string, extra: string[]): CommandSpec {
       ...(action === 'indicator'
         ? ['(--add <study> | --remove <study>)']
         : extra.map((f) =>
-            ['stream-id', 'points', 'kind'].includes(f) || action === 'timeframe'
+            ['stream-id', 'points', 'kind'].includes(f) ||
+            ['timeframe', 'rename', 'delete', 'mode'].includes(action)
               ? `--${f} <value>`
               : `[--${f} <value>]`
           )),
@@ -217,7 +230,7 @@ function chart(action: string, extra: string[]): CommandSpec {
     notes: [
       ...(action === 'stream'
         ? [
-            'Start at 1. On a gap, resume the same feed at error.data.expectedSequence. Read chart read-selection if a receipt is lost.'
+            'Pass --tf to choose a stored resolution on the first frame and guard it on later frames. Start at 1. Backfill missing bars and resume at feed.seq + 1 after chart read-selection. Use exponential backoff on disconnect.'
           ]
         : []),
       'See loupist skills get loupist-chart for data formats, examples and in-chat links.'

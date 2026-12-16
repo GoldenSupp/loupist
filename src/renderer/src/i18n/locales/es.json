@@ -35189,6 +35189,9 @@
       "send": "Enviar una vez"
     },
     "programs": {
+      "autoStart": "Iniciar al abrir la aplicación",
+      "links": "Vincular gráficos y carteras",
+      "title": "Mi código",
       "searchEmpty": "Ningún programa local coincide con tu búsqueda.",
       "empty": "Todavía no hay programas locales registrados en este espacio de trabajo."
     },

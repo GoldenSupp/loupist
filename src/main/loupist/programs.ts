@@ -1,6 +1,6 @@
-import { programView } from './program-view'
+import { programView, type StoredProgram } from './program-view'
 import { randomUUID } from 'node:crypto'
-import { nextTime, programClock } from './program-schedule'
+import { nextTime } from './program-schedule'
 import type {
   Program,
   ProgramControl,
@@ -8,27 +8,17 @@ import type {
 } from '../../shared/rpc-contract/program-params'
 import { requireThat } from './contract'
 import type { StorageClient } from './storage/client'
-import type { Access } from './workspace-access'
-import { launch, programTarget } from './program-process'
-
-type Owner = Pick<Access, 'scope' | 'workspace' | 'cwd' | 'current'>
-type Active = {
-  owner: Owner
-  item: Program
-  digest: string
-  next?: number
-  child?: ReturnType<typeof launch>
-}
+import { programTarget } from './program-process'
+import { programRuntime, type Owner } from './program-runtime'
 
 export function localPrograms(
   storage: StorageClient,
   changed: (workspace: string) => void,
-  approveMutable?: (program: Program) => Promise<boolean>
+  approve?: (program: Program, autoStart: boolean) => Promise<boolean>
 ) {
-  const active = new Map<string, Active>()
   const queues = new Map<string, Promise<unknown>>()
   let closed = false
-  const clock = programClock(() => active.values(), tick)
+  const runtime = programRuntime(load, enqueue, changed)
   function enqueue<T>(scope: string, work: () => Promise<T>) {
     const task = (queues.get(scope) ?? Promise.resolve()).then(work, work)
     queues.set(scope, task)
@@ -43,7 +33,7 @@ export function localPrograms(
   async function load(owner: Owner) {
     const row = { family: 'programs' as const, scope: owner.scope }
     const { version, body } = await storage.read(row, owner.current)
-    const items: Program[] = body ? JSON.parse(body.toString()).items : []
+    const items: StoredProgram[] = body ? JSON.parse(body.toString()).items : []
     const save = async () => {
       await storage.write(
         row,
@@ -55,111 +45,6 @@ export function localPrograms(
     }
     return { items, save }
   }
-  const key = (owner: Owner, id: string) => `${owner.scope}:${id}`
-  function forget(entry: Active) {
-    active.delete(key(entry.owner, entry.item.id))
-    clock.update()
-  }
-  async function halt(entry: Active) {
-    entry.next = undefined
-    const { child, item } = entry
-    if (child) {
-      requireThat(await child.stop(), 'termination_failed')
-      await child.done
-      item.last = child.snapshot(true)
-      entry.child = undefined
-    }
-    item.status = 'stopped'
-    forget(entry)
-    changed(entry.owner.workspace)
-  }
-  async function record(entry: Active) {
-    const { items, save } = await load(entry.owner)
-    const p = items.find((p) => p.id === entry.item.id && p.revision === entry.item.revision)
-    requireThat(p, 'stale')
-    p.last = entry.item.last
-    p.status = entry.item.status
-    await save()
-  }
-  function run(entry: Active, cwd: string) {
-    const { owner, item } = entry
-    requireThat(!closed && owner.current(), 'denied')
-    const child = launch(item, cwd, owner.workspace)
-    entry.child = child
-    changed(owner.workspace)
-    const finish = (failed: boolean) =>
-      enqueue(owner.scope, async () => {
-        if (entry.child !== child) {
-          return
-        }
-        entry.child = undefined
-        item.last = child.snapshot(true)
-        item.status = !failed && (closed || item.last.exitCode === 0) ? 'stopped' : 'error'
-        if (failed || closed) {
-          entry.next = undefined
-        }
-        if (!entry.next) {
-          forget(entry)
-        } else {
-          clock.update()
-        }
-        try {
-          await record(entry)
-        } catch {
-          forget(entry)
-          changed(owner.workspace)
-        }
-      })
-    void child.done.then(
-      () => finish(false),
-      () => finish(true)
-    )
-  }
-  async function due(entry: Active, now: number) {
-    const { owner, item } = entry
-    if (active.get(key(owner, item.id)) !== entry || closed) {
-      return
-    }
-    if (!owner.current()) {
-      return halt(entry)
-    }
-    if (entry.child || !entry.next || entry.next > now) {
-      return
-    }
-    const target = await programTarget(owner.cwd, item, true).catch(() => null)
-    if (!target || target.digest !== entry.digest) {
-      forget(entry)
-      item.status = 'modified'
-      await record(entry)
-      return
-    }
-    entry.next = nextTime(item, now)
-    run(entry, target.cwd)
-  }
-  let ticking = false
-  async function tick(now = Date.now()) {
-    if (ticking || closed) {
-      return
-    }
-    ticking = true
-    try {
-      await Promise.all(
-        [...active.values()].map((entry) =>
-          enqueue(entry.owner.scope, async () => {
-            try {
-              await due(entry, now)
-            } catch {
-              if (active.get(key(entry.owner, entry.item.id)) === entry) {
-                await halt(entry)
-              }
-            }
-          })
-        )
-      )
-    } finally {
-      ticking = false
-    }
-  }
   async function dispatch(
     owner: Owner,
     req: ProgramRequest | ProgramControl,
@@ -167,7 +52,7 @@ export function localPrograms(
   ): Promise<Program[]> {
     requireThat(!closed && owner.current(), 'denied')
     const { items, save } = await load(owner)
-    const view = (p: Program, log = false) => programView(p, active.get(key(owner, p.id)), log)
+    const view = (p: StoredProgram, log = false) => programView(p, runtime.get(owner, p.id), log)
     if (req.program === 'list') {
       return items.map((p) => view(p))
     }
@@ -186,13 +71,14 @@ export function localPrograms(
       const target = await programTarget(owner.cwd, p, false)
       p.file = target.file
       p.mutable = target.mutable
+      p.canAutoStart = target.canAutoStart
       items.push(p)
       await save()
-      return [p]
+      return [view(p)]
     }
     const p = items.find((item) => item.id === req.id)
     requireThat(p, 'unknown_program')
-    const entry = active.get(key(owner, p.id))
+    const entry = runtime.get(owner, p.id)
     if (req.program === 'edit' || req.program === 'remove' || req.program === 'stop') {
       const expected = 'revision' in req ? req.revision : req.expectedRevision
       requireThat(expected === p.revision && (!entry || entry.item.revision === expected), 'stale')
@@ -203,17 +89,21 @@ export function localPrograms(
         return [view(p, req.program === 'logs')]
       case 'stop':
         if (entry) {
-          await halt(entry)
-          await record(entry)
-          return [view(entry.item)]
+          await runtime.halt(entry)
+          p.last = entry.item.last
+          if (p.status !== 'modified') {
+            p.status = 'stopped'
+          }
+          await save()
         }
         return [view(p)]
       case 'remove':
         if (entry) {
-          await halt(entry)
+          await runtime.halt(entry)
         }
         items.splice(items.indexOf(p), 1)
         await save()
+        runtime.unwatch(owner, p.id)
         return []
       case 'edit': {
         Object.assign(p, req.changes, { revision: randomUUID(), status: 'stopped' })
@@ -224,79 +114,84 @@ export function localPrograms(
         const target = await programTarget(owner.cwd, p, false)
         p.file = target.file
         p.mutable = target.mutable
+        p.canAutoStart = target.canAutoStart
+        delete p.approvedDigest
         if (entry) {
-          await halt(entry)
+          await runtime.halt(entry)
         }
         delete p.last
         await save()
-        return [p]
+        runtime.unwatch(owner, p.id)
+        return [view(p)]
       }
+      case 'disable-auto-start':
+        requireThat(confirm && p.revision === req.revision, 'stale')
+        confirm()
+        delete p.approvedDigest
+        await save()
+        runtime.unwatch(owner, p.id)
+        return [view(p)]
+      case 'enable-auto-start':
       case 'restart':
       case 'run':
       case 'start': {
         requireThat(confirm && p.revision === req.revision, 'stale')
-        requireThat(!entry?.child || req.program === 'restart', 'running')
+        const autoStart = req.program === 'enable-auto-start'
+        requireThat(autoStart || !entry?.child || req.program === 'restart', 'running')
         const target = await programTarget(owner.cwd, p, true)
         confirm()
         requireThat(!closed && owner.current(), 'denied')
-        if (target.mutable) {
+        requireThat(!autoStart || target.canAutoStart, 'file_required')
+        if (autoStart || target.mutable) {
           requireThat(
-            approveMutable && (await approveMutable({ ...p, file: target.file })),
+            approve && (await approve({ ...view(p), file: target.file }, autoStart)),
             'approval_required'
           )
-          confirm()
           requireThat((await programTarget(owner.cwd, p, true)).digest === target.digest, 'stale')
+          confirm()
         }
         requireThat(!closed && owner.current(), 'denied')
-        const armed = entry?.digest === target.digest ? entry.next : undefined
-        if (entry) {
-          await halt(entry)
-        }
-        const next = req.program === 'run' ? armed : nextTime(p, Date.now())
-        const approved: Active = { owner, item: p, digest: target.digest, next }
-        p.status = 'stopped'
         p.file = target.file
         p.mutable = target.mutable
+        p.canAutoStart = target.canAutoStart
+        if (autoStart) {
+          p.approvedDigest = target.digest
+          if (p.status === 'modified') {
+            p.status = 'stopped'
+          }
+          await save()
+          runtime.watch(owner, p, target.files)
+          return [view(p)]
+        }
+        if (p.approvedDigest !== target.digest) {
+          delete p.approvedDigest
+        }
+        const armed = entry?.digest === target.digest ? entry.next : undefined
+        if (entry) {
+          await runtime.halt(entry)
+        }
+        const next = req.program === 'run' ? armed : nextTime(p, Date.now())
+        p.status = 'stopped'
         await save()
         confirm()
-        requireThat(!closed && owner.current(), 'denied')
-        if (!next || req.program === 'run') {
-          run(approved, target.cwd)
+        if (!p.approvedDigest) {
+          runtime.unwatch(owner, p.id)
         }
-        active.set(key(owner, p.id), approved)
-        clock.update()
-        changed(owner.workspace)
+        runtime.arm(owner, p, target.digest, target.cwd, next, req.program === 'run')
         return [view(p)]
       }
     }
   }
   return {
+    restore: (owner: Owner) => enqueue(owner.scope, () => runtime.restore(owner)),
     request: (owner: Owner, req: ProgramRequest) =>
       enqueue(owner.scope, () => dispatch(owner, req)),
     control: (owner: Owner, req: ProgramControl, confirm: () => void) =>
       enqueue(owner.scope, () => dispatch(owner, req, confirm)),
-    tick,
+    tick: runtime.tick,
     async close() {
       closed = true
-      clock.close()
-      // Begin termination immediately, even if a storage request is still queued.
-      for (const entry of active.values()) {
-        void entry.child?.stop()
-      }
-      await Promise.allSettled(queues.values())
-      await Promise.all(
-        [...active.values()].map((entry) =>
-          enqueue(entry.owner.scope, async () => {
-            if (active.get(key(entry.owner, entry.item.id)) !== entry) {
-              return
-            }
-            await halt(entry)
-            if (entry.owner.current()) {
-              await record(entry)
-            }
-          })
-        )
-      )
+      await runtime.close(queues)
     }
   }
 }

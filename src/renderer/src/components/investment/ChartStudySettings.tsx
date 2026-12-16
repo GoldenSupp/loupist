@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { RotateCcw } from 'lucide-react'
-import { useTranslate, type Translate } from '@/i18n/use-translate'
-import type { ChartCoverage } from '../../../../shared/chart'
+import { useTranslate } from '@/i18n/use-translate'
+import type { ChartCoverage, ChartSignalLink } from '../../../../shared/chart'
 import {
   patchStudy,
   instanceSpec,
@@ -29,6 +29,8 @@ import { Tabs, TabsList, TabsContent, TabsTrigger } from '../ui/tabs'
 import {
   defaultSettings,
   fieldLabel,
+  invalidSettings,
+  invalidNumber,
   studyName,
   studySettings,
   studyUnavailable,
@@ -36,43 +38,7 @@ import {
 } from './chart-studies'
 import { ChartStudyStyle } from './ChartStudyStyle'
 import { AgentBadge } from './ChartStudyActions'
-
-function invalidNumber(def: InputDef, value: StudyValue) {
-  return (
-    (def.type === 'int' || def.type === 'float') &&
-    (typeof value !== 'number' ||
-      !Number.isFinite(value) ||
-      (def.type === 'int' && !Number.isInteger(value)) ||
-      (def.min != null && value < def.min) ||
-      (def.max != null && value > def.max))
-  )
-}
-
-function invalidSettings(t: Translate, study: StudyInstance) {
-  const { params, origin } = study
-  const field = instanceSpec(study).inputs.find((def) => invalidNumber(def, params[def.key]))
-  if (field) {
-    const options = {
-      label: origin.kind === 'script' ? field.label : fieldLabel(t, field.label),
-      min: field.min,
-      max: field.max
-    }
-    return field.type === 'int'
-      ? t(
-          'investment.study.integerRange',
-          '{{label}} must be a whole number from {{min}} to {{max}}.',
-          options
-        )
-      : t('investment.study.range', '{{label}} must be between {{min}} and {{max}}.', options)
-  }
-  if (origin.type === 'MACD' && params.fast >= params.slow) {
-    return t('investment.study.fastSlow', 'Fast length must be less than slow length.')
-  }
-  if (origin.type === 'PSAR' && params.start > params.maximum) {
-    return t('investment.study.startMax', 'Start cannot exceed maximum.')
-  }
-  return t('investment.study.invalid', 'Check the indicator name and inputs.')
-}
+import { ChartSignalSettings, type SignalChoice } from './ChartSignalSettings'
 
 function StudyInput({
   def,
@@ -200,6 +166,9 @@ function StudyVisibility({
 
 export default function ChartStudySettings({
   study,
+  workspace,
+  signalLink,
+  timeframe,
   coverage,
   layoutRevision,
   stale,
@@ -208,6 +177,9 @@ export default function ChartStudySettings({
   close
 }: {
   study: StudyInstance
+  workspace: string
+  signalLink?: ChartSignalLink
+  timeframe?: string
   coverage: ChartCoverage
   layoutRevision: number
   stale: boolean
@@ -218,6 +190,11 @@ export default function ChartStudySettings({
   const t = useTranslate()
   const labelId = useId()
   const [draft, setDraft] = useState(study)
+  const [signal, setSignal] = useState<SignalChoice | null>()
+  const outputs =
+    study.origin.kind === 'script' && timeframe
+      ? study.origin.manifest.plots.filter((plot) => plot.kind === 'signal')
+      : []
   const [busy, setBusy] = useState(false)
   const [invalid, setInvalid] = useState(false)
   const [error, setError] = useState('')
@@ -252,6 +229,7 @@ export default function ChartStudySettings({
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && close()}>
       <DialogContent
+        surface={outputs.length ? 'security' : undefined}
         size="form"
         busy={busy}
         phoneSheet
@@ -297,7 +275,13 @@ export default function ChartStudySettings({
             setBusy(true)
             window.clearTimeout(timer.current)
             run(
-              { action: 'study-update', id: study.id, patch: studySettings(draft), layoutRevision },
+              {
+                action: 'study-update',
+                id: study.id,
+                patch: studySettings(draft),
+                layoutRevision,
+                signal
+              },
               close,
               (message) => {
                 setBusy(false)
@@ -313,6 +297,11 @@ export default function ChartStudySettings({
               <TabsTrigger value="visibility">
                 {t('investment.study.visibility', 'Visibility')}
               </TabsTrigger>
+              {outputs.length > 0 && (
+                <TabsTrigger value="signals">
+                  {t('investment.study.signals', 'Signals')}
+                </TabsTrigger>
+              )}
             </TabsList>
             <div className="max-h-[50dvh] min-h-48 overflow-y-auto p-1 scrollbar-sleek">
               <TabsContent value="inputs">
@@ -360,6 +349,17 @@ export default function ChartStudySettings({
               <TabsContent value="visibility">
                 <StudyVisibility study={draft} change={change} />
               </TabsContent>
+              {outputs.length > 0 && timeframe && (
+                <TabsContent value="signals">
+                  <ChartSignalSettings
+                    workspace={workspace}
+                    outputs={outputs}
+                    tf={signal === undefined ? (signalLink?.tf ?? timeframe) : timeframe}
+                    value={signal === undefined ? signalLink : signal}
+                    change={setSignal}
+                  />
+                </TabsContent>
+              )}
             </div>
           </Tabs>
           {problem ? (

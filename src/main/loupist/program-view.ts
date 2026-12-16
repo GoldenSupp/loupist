@@ -1,6 +1,7 @@
 import type { Program, ProgramRun } from '../../shared/rpc-contract/program-params'
+export type StoredProgram = Program & { approvedDigest?: string }
 export function programView(
-  p: Program,
+  { approvedDigest, ...p }: StoredProgram,
   entry?: {
     child?: { snapshot(finished: boolean, includeLog: boolean): ProgramRun }
     next?: number
@@ -10,8 +11,16 @@ export function programView(
   const last = entry?.child?.snapshot(false, log) ?? p.last
   return {
     ...p,
+    autoStart: !!approvedDigest,
     next: entry?.next,
-    status: entry?.child ? 'running' : entry?.next && p.status !== 'error' ? 'waiting' : p.status,
+    status:
+      p.status === 'modified'
+        ? 'modified'
+        : entry?.child
+          ? 'running'
+          : entry?.next && p.status !== 'error'
+            ? 'waiting'
+            : p.status,
     last: last && !log ? { ...last, log: '' } : last
   }
 }

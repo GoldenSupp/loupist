@@ -23,7 +23,23 @@ const fields = () => {
       .max(64)
       .refine((args) => JSON.stringify(args).length <= 16384),
     cwd: text,
-    schedule: text.max(128).optional()
+    schedule: text.max(128).optional(),
+    targets: z
+      .array(
+        z.discriminatedUnion('kind', [
+          z.strictObject({
+            kind: z.literal('chart'),
+            id: text.max(120).refine((id) => id !== '__empty__')
+          }),
+          z.strictObject({
+            kind: z.literal('portfolio'),
+            id: text.regex(/^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}$/)
+          })
+        ])
+      )
+      .max(32)
+      .refine((rows) => new Set(rows.map((row) => JSON.stringify(row))).size === rows.length)
+      .optional()
   })
 }
 const selector = () => z.string().min(1).max(4096)
@@ -47,7 +63,7 @@ export const ProgramParams = lazyZodSchema(() => {
 export const DesktopProgramControl = lazyZodSchema(() =>
   z.strictObject({
     selector: selector(),
-    program: z.enum(['start', 'restart', 'run', 'stop']),
+    program: z.enum(['start', 'restart', 'run', 'stop', 'enable-auto-start', 'disable-auto-start']),
     id: z.uuid(),
     revision: z.uuid()
   })
@@ -67,6 +83,8 @@ export type Program = Definition & {
   revision: string
   file?: string
   mutable?: boolean
+  autoStart?: boolean
+  canAutoStart?: boolean
   status: 'stopped' | 'running' | 'waiting' | 'modified' | 'error'
   next?: number
   last?: ProgramRun

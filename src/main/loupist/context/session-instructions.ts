@@ -31,7 +31,7 @@ function cliInstructions(knowledgeEnabled: boolean, bot: boolean): string[] {
   ]
   return [
     'Use the local `loupist` CLI in this workspace. Read the relevant guide first with `loupist skills get <name>` in plain text. Use `--json` for workspace commands.',
-    `Use the built-in Loupist feature via the \`loupist\` CLI first for Charts (prices, OHLCV, indicators, Study Scripts), Watchlist, Portfolio, ${knowledgeEnabled ? 'Knowledge, ' : ''}Automations and My programs & bots. Return clickable \`loupist:\` links that open the results inside Loupist. Do not substitute an external website, browser or app unless explicitly requested. You may fetch public data programmatically to populate a native view.`,
+    `Use the built-in Loupist feature via the \`loupist\` CLI first for Charts (prices, OHLCV, indicators, Study Scripts), Watchlist, Portfolio, ${knowledgeEnabled ? 'Knowledge, ' : ''}Automations and My code. Return clickable \`loupist:\` links that open the results inside Loupist. Do not substitute an external website, browser or app unless explicitly requested. You may fetch public data programmatically to populate a native view.`,
     'Read `loupist-chart` for Charts and `loupist-assets` for Watchlist. Bind live quotes to the exact row’s chartId.',
     'For backtests or parameter searches, read `loupist skills get rule-test` first.',
     ...(bot
@@ -39,7 +39,7 @@ function cliInstructions(knowledgeEnabled: boolean, bot: boolean): string[] {
           'For bot schedules read `loupist-automation`. Manage this bot’s MCP servers via `loupist bot tools`. Respect project-only access limits.'
         ]
       : [
-          'For live account sync read `loupist-portfolio` and `loupist-automation`. Use one live book per account and a local bridge in [My programs & bots](loupist:programs). The user starts it. Use [Automations](loupist:automations) for recurring briefs.',
+          'For live account sync read `loupist-portfolio` and `loupist-automation`. Use one live book per account and a local bridge in [My code](loupist:programs). The user starts it. Use [Automations](loupist:automations) for recurring briefs.',
           'Use `loupist-execution` when a program needs an existing chat. For workspace MCP servers see `loupist-cli`.'
         ]),
     knowledgeEnabled ? recordKnowledge : knowledgeOff,

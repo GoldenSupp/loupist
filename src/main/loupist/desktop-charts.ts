@@ -1,5 +1,7 @@
 import { translateMain } from '../i18n/main-i18n'
 import { ChartParams, type ChartRequest } from '../../shared/rpc-contract/chart-params'
+import type { Program } from '../../shared/rpc-contract/program-params'
+import { createChartSignals } from './desktop-chart-signals'
 import type { ChartNotice } from '../../shared/chart'
 import type { LiveQuotes } from './live-quotes'
 import { registerChartControl } from './chart-control'
@@ -27,13 +29,15 @@ export function bindDesktopCharts(
   state: typeof mainProcessState,
   quotes: LiveQuotes,
   profileCurrent: () => boolean,
-  trusted: (event: IpcMainInvokeEvent) => boolean
+  trusted: (event: IpcMainInvokeEvent) => boolean,
+  listPrograms: (workspace: string, scope: string) => Promise<Program[]>
 ) {
   const { store, activeOrcaProfile: active } = state
   const { runtime } = state.core
   requireThat(store && active && runtime, 'Profile unavailable')
   const { profile, profileDirectory: directory } = active
   const charts = profileStorage(directory)
+  const signals = createChartSignals(state)
   const chart = async (
     request: ChartRequest,
     author: 'user' | 'agent',
@@ -93,12 +97,50 @@ export function bindDesktopCharts(
         return { ...result, scopeKey: scope }
       }
     }
+    signals.check(request, author, binding.workspace)
     const result = await charts.chart(scope, request, author, current, legacy)
     requireThat(current(), 'Workspace unavailable')
     const { command } = request
+    signals.publish(result.signals, binding.workspace, current)
+    if (command.action === 'delete' && result.deleted) {
+      const { id, cursor } = result.deleted
+      const objectRef = { kind: 'chart', id } as const
+      quotes.chart(scope, { objectRef, source: '' })
+      publishChart({
+        workspace: binding.workspace,
+        scopeKey: scope,
+        objectRef,
+        cursor,
+        deleted: true
+      })
+    }
+    if (
+      result.summaries?.length ||
+      (author === 'user' &&
+        command.action === 'read-selection' &&
+        !command.revision &&
+        result.state)
+    ) {
+      const programs = await listPrograms(binding.workspace, scope).catch(() => [])
+      requireThat(current(), 'Workspace unavailable')
+      const link = (id: string) => {
+        const matches = programs.filter((p) =>
+          p.targets?.some((t) => t.kind === 'chart' && t.id === id)
+        )
+        const p =
+          matches.find((p) => p.status === 'running' || p.status === 'waiting') ?? matches[0]
+        return p ? { programId: p.id, programStatus: p.status } : {}
+      }
+      for (const row of result.summaries ?? []) {
+        Object.assign(row, link(row.id))
+      }
+      if (result.state) {
+        Object.assign(result.state, link(result.state.objectRef.id))
+      }
+    }
     const changed = result.stream ?? result.state
     if (changed && !['read-selection', 'study-list', 'study-values'].includes(command.action)) {
-      if (command.action === 'stream' || command.action === 'load') {
+      if (command.action === 'stream' || command.action === 'load' || command.action === 'mode') {
         quotes.chart(scope, changed)
       }
       const { cursor, objectRef } = changed
@@ -107,6 +149,7 @@ export function bindDesktopCharts(
         scopeKey: scope,
         cursor,
         objectRef,
+        summary: result.summary,
         tail: result.stream?.tail,
         templateVersion:
           command.action === 'template-save' || command.action === 'template-delete'

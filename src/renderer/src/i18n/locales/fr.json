@@ -35189,6 +35189,9 @@
       "send": "Envoyer une fois"
     },
     "programs": {
+      "autoStart": "Démarrer à l’ouverture",
+      "links": "Lier des graphiques et des portefeuilles",
+      "title": "Mon code",
       "searchEmpty": "Aucun programme local ne correspond à votre recherche.",
       "empty": "Aucun programme local enregistré dans cet espace de travail pour le moment."
     },

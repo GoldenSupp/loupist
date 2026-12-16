@@ -55,6 +55,7 @@ export function useChartImport(
         expectedScope,
         command: {
           action: 'load',
+          mode: 'fixed',
           tf: '1D',
           source: series.source,
           bars: series.bars,
@@ -136,7 +137,7 @@ export function useChartImport(
           <DialogDescription size="compact">
             {t(
               'investment.chart.replaceWarning',
-              'Replacing the chart clears its drawings and current selection. Saved citations remain available.'
+              'Replacing this chart turns it into a Fixed snapshot. It removes other resolutions, drawings, the selection and signal links. Saved citations remain available.'
             )}
           </DialogDescription>
         </DialogHeader>

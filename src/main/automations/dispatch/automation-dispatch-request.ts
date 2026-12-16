@@ -14,7 +14,11 @@ import type {
   AutomationMainLauncher
 } from '../launch/automation-launch'
 import type { AutomationLaunchContext } from './automation-launch-runner'
-import { AutomationDispatchRefusedError, runAutomationLaunch } from './automation-launch-runner'
+import {
+  automaticPrecheck,
+  AutomationDispatchRefusedError,
+  runAutomationLaunch
+} from './automation-launch-runner'
 import type {
   AutomationRepoRunTarget,
   AutomationRunTargetResult
@@ -265,15 +269,16 @@ export async function runAutomationRequestPrecheck(
   if (!run) {
     throw new Error('Automation run not found.')
   }
-  if (run.trigger !== 'scheduled' || !automation.precheck) {
+  const precheck = automaticPrecheck(automation, run)
+  if (!precheck) {
     return null
   }
   const target = resolveTarget(automation)
   if (!target.ok) {
-    return failedPrecheckResult(automation.precheck, Date.now(), target.error)
+    return failedPrecheckResult(precheck, Date.now(), target.error)
   }
   return await runAutomationPrecheck({
-    precheck: automation.precheck,
+    precheck,
     target:
       automation.executionTargetType === 'ssh'
         ? { type: 'ssh', cwd: target.cwd, connectionId: automation.executionTargetId }

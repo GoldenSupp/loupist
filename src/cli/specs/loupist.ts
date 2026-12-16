@@ -168,7 +168,7 @@ function worldCommands(verbs: string[]) {
   )
 }
 function programCommands(group: string) {
-  const values = ['name', 'command', 'args', 'kind', 'mode', 'cwd', 'schedule']
+  const values = ['name', 'command', 'args', 'kind', 'mode', 'cwd', 'schedule', 'targets']
   return ['list', 'show', 'register', 'edit', 'logs', 'remove'].map((action) => {
     const write = action === 'register' || action === 'edit'
     const spec = command(
@@ -186,13 +186,18 @@ function programCommands(group: string) {
         action === 'edit' || action === 'remove'
           ? `Requires --expected-revision from show. Stops any active process before ${action === 'edit' ? 'saving the edit' : 'removing the program'}.`
           : write
-            ? 'Save a stopped local program. Review and start it in Automations. Indirect commands require separate approval.'
+            ? 'Save stopped code. Review and start it in Automations → My code. Indirect commands require separate approval.'
             : spec.summary,
       notes: write
         ? [
-            'Use --name and --command with --args as a JSON array. --kind daemon (default) or scheduled with --schedule "*/5 * * * *" or 5m. --cwd defaults to the workspace. --mode paper, live, data or research is a label only.'
+            'Use --name and --command with --args as a JSON array. --kind daemon (default) or scheduled with --schedule "*/5 * * * *" or 5m. --cwd defaults to the workspace. --mode paper, live, data or research is a label only.',
+            'Link objects with --targets \'[{"kind":"chart","id":"daily"},{"kind":"portfolio","id":"paper"}]\'. On edit, [] clears links. Editing stops the process and clears Auto-start approval.',
+            'Quit stops local code. Only the user can enable Auto-start on launch in My code for a workspace executable or a direct Node or Python script. Changed files block automatic starts until approved again. Store checkpoints outside approved files.',
+            'Read LOUPIST_CLI_COMMAND and LOUPIST_WORKSPACE_ID. Only selected system variables and absolute PATH entries pass through. Shell secrets from .zshrc are unavailable.',
+            'Implement exponential backoff with jitter and gap backfill. Resume the same stream at feed.seq + 1 after reading the chart. Loupist does not restart failed daemons. Flush logs, handle SIGTERM and save checkpoints regularly.',
+            'See loupist skills get loupist-automation for authoring details.'
           ]
-        : ['See loupist skills get loupist-automation for local programs and scheduled agent runs.']
+        : ['See loupist skills get loupist-automation for My code and scheduled agent runs.']
     }
   })
 }

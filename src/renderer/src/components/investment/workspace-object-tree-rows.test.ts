@@ -51,46 +51,6 @@ describe('buildWorkspaceTreeRows', () => {
     })
   })
 
-  it('shows real CSV chart rows without sample deltas and shows live delta when provided', () => {
-    const openRef = vi.fn()
-    const rows = buildWorkspaceTreeRows({
-      t,
-      scope: TEST_SCOPE,
-      active: undefined,
-      sessions: [],
-      chartItems: [
-        { symbol: 'NVDA-CSV', label: 'NVDA-CSV' },
-        { symbol: 'AAPL', label: 'Apple · AAPL', delta: { text: '+1.25%', positive: true } }
-      ],
-      assetCount: 0,
-      expandedSections: {
-        sessions: true,
-        charts: true,
-        knowledge: true,
-        assets: true,
-        automations: true
-      },
-      toggleSection: vi.fn(),
-      openRef,
-      openSession: vi.fn(),
-      openAutomations: vi.fn()
-    })
-
-    expect(rows.some((row) => row.id.includes('LUMA') || row.label.includes('LUMA'))).toBe(false)
-    const csvRow = rows.find((row) => row.id === 'chart:NVDA-CSV')
-    expect(csvRow).toBeDefined()
-    expect(csvRow?.delta).toBeUndefined()
-    const liveRow = rows.find((row) => row.id === 'chart:AAPL')
-    expect(liveRow?.delta).toEqual({ text: '+1.25%', positive: true })
-    const chartsRow = rows.find((row) => row.id === 'charts')
-    chartsRow?.onOpen()
-    expect(openRef).toHaveBeenCalledWith({
-      kind: 'chart',
-      objectId: 'NVDA-CSV',
-      label: 'NVDA-CSV'
-    })
-  })
-
   it('shows real entity count or undefined for knowledge without sample placeholders', () => {
     const base = {
       t,

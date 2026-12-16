@@ -169,6 +169,18 @@ function handler(action: string): CommandHandler {
       case 'read-selection':
         await send({ action, revision })
         break
+      case 'delete':
+        await send({
+          action,
+          expectedCursor: Number(getRequiredStringFlag(flags, 'expected-cursor'))
+        })
+        break
+      case 'rename':
+        await send({ action, name: flag('name') })
+        break
+      case 'mode':
+        await send({ action, mode: flag('mode')?.toLowerCase() })
+        break
       case 'timeframe':
         await send({ action, tf: flag('tf') })
         break
@@ -201,6 +213,8 @@ function handler(action: string): CommandHandler {
           await send({
             action,
             tf: flag('tf') ?? '1D',
+            symbol: flag('symbol'),
+            mode: flag('mode')?.toLowerCase(),
             bars: data?.bars ?? value,
             source: flag('source') ?? 'Local JSON',
             events: data && 'events' in data ? data.events : undefined
@@ -216,7 +230,7 @@ function handler(action: string): CommandHandler {
         for await (const text of readStdin('jsonl', 65536)) {
           const line = decode(text)
           const frames = Array.isArray(line) ? line : [line]
-          await send({ action, seq, streamId, frames })
+          await send({ action, seq, streamId, frames, tf: flag('tf') })
           received = true
           seq++
         }

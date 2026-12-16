@@ -123,6 +123,7 @@ export async function programTarget(workspace: string, p: Definition, approve: b
   const cwd = await realpath(resolve(workspace, p.cwd))
   requireThat(within(root, cwd) && (await stat(cwd)).isDirectory(), 'invalid_directory')
   const hash = createHash('sha256').update(JSON.stringify([cwd, p.command, p.args]))
+  const files = new Set<string>()
   let file: string | undefined
   const commandPath =
     p.command.includes('/') || (process.platform === 'win32' && /[\\:]/.test(p.command))
@@ -166,6 +167,7 @@ export async function programTarget(workspace: string, p: Definition, approve: b
       continue
     }
     requireThat(within(root, target), 'invalid_script')
+    files.add(path)
     file ??= target
     if (!approve) {
       continue
@@ -186,17 +188,26 @@ export async function programTarget(workspace: string, p: Definition, approve: b
       await handle.close()
     }
   }
-  const direct =
-    commandPath &&
+  const executable = basename(p.command)
+  const script = p.args[/^python[\d.]*(\.exe)?$/i.test(executable) && p.args[0] === '-u' ? 1 : 0]
+  const canAutoStart = !!(
     file &&
     !indirect.length &&
-    !shell.test(basename(p.command)) &&
-    (within(root, resolve(cwd, p.command)) ||
-      (/^(node|python[\d.]*)(\.exe)?$/i.test(basename(p.command)) &&
-        p.args[0] &&
-        !p.args[0].startsWith('-') &&
-        (await realpath(resolve(cwd, p.args[0])).catch(() => undefined)) === file))
-  return { cwd, file, mutable: !direct, digest: hash.digest('hex') }
+    !shell.test(executable) &&
+    ((commandPath && within(root, resolve(cwd, p.command))) ||
+      (/^(node|python[\d.]*)(\.exe)?$/i.test(executable) &&
+        script &&
+        !script.startsWith('-') &&
+        (await realpath(resolve(cwd, script)).catch(() => undefined)) === file))
+  )
+  return {
+    cwd,
+    file,
+    files,
+    mutable: !commandPath || !canAutoStart,
+    canAutoStart,
+    digest: hash.digest('hex')
+  }
 }
 
 function spawnProgram(p: Definition, cwd: string, workspace?: string) {

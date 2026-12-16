@@ -1,12 +1,19 @@
-import { Copy, FileSpreadsheet } from 'lucide-react'
-import { useMemo, useRef } from 'react'
+import { ArrowUpRight, Copy, FileSpreadsheet } from 'lucide-react'
+import { useEffect, useMemo, useRef } from 'react'
+import { useAppStore } from '@/store'
+import { cn } from '@/lib/class-names'
 import { toast } from 'sonner'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
-import { feedStatus, type ChartState, type ChartView } from '../../../../shared/chart'
+import type { BoundChart, ChartView } from '../../../../shared/chart'
 import { watchChartId } from '../../../../shared/watch-listing'
 import { Button } from '../ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip'
 import { isChartReplay } from '../../../../shared/chart-sample'
+import { openWorkspaceAutomations } from '../automations/open-workspace-automations'
+import { labels as programLabels } from '../automations/ProgramForm'
+import { ChartActions } from './ChartActions'
+import { ChartModeTag } from './ChartModeTag'
+import { objectEntityId } from './workspace-object-ref'
 import { ChartReplay } from './ChartReplay'
 import { chartStatusLabel } from './ChartStatusFooter'
 import type { RunChart } from './chart-studies'
@@ -23,10 +30,30 @@ function ChartTitle({ model, data }: { model: InvestmentModel; data: ChartView }
   const entries = watch && typeof watch === 'object' ? watch.entries : model.assets
   const entry = entries.find((item) => watchChartId(item) === symbol)
   const watched = entry && resolveWatchDisplay(entry.asset, locale, entry.id)
-  const catalog = useMemo(() => lookupChartCatalogMeta(symbol, locale), [locale, symbol])
-  const name = watched?.primaryName || catalog?.companyName || symbol
+  const ticker = data.symbol ?? symbol
+  const catalog = useMemo(() => lookupChartCatalogMeta(ticker, locale), [locale, ticker])
+  const name =
+    data.name || watched?.primaryName || (ticker === symbol && catalog?.companyName) || symbol
+  const workspace = model.scope.workspace
+  const savedName = 'id' in data ? undefined : data.name
+  const entityId = objectEntityId(model.scope, { kind: 'chart', objectId: symbol })
+  useEffect(() => {
+    if (!savedName) {
+      return
+    }
+    const store = useAppStore.getState()
+    for (const tab of store.unifiedTabsByWorktree[workspace] ?? []) {
+      if (
+        tab.contentType === 'investment' &&
+        tab.entityId === entityId &&
+        tab.label !== savedName
+      ) {
+        store.setTabLabel(tab.id, savedName)
+      }
+    }
+  }, [workspace, entityId, savedName])
   const listing = [
-    watched?.ticker,
+    watched?.ticker ?? (ticker !== name ? data.symbol : undefined),
     watched ? watched.exchange : catalog?.exchange,
     watched?.currency
   ]
@@ -83,7 +110,7 @@ export function ChartHeader({
   model,
   data,
   state,
-  now,
+  program,
   pinned,
   run,
   load,
@@ -91,8 +118,8 @@ export function ChartHeader({
 }: {
   model: InvestmentModel
   data: ChartView
-  state: ChartState
-  now: number
+  state: BoundChart
+  program?: Pick<BoundChart, 'programId' | 'programStatus'>
   pinned: boolean
   run: RunChart
   load: (file: File) => Promise<void>
@@ -100,30 +127,60 @@ export function ChartHeader({
 }) {
   const t = useTranslate()
   const input = useRef<HTMLInputElement>(null)
+  const mode = pinned || state.sample ? 'fixed' : (state.mode ?? (state.feed ? 'live' : 'fixed'))
   const rawStatus = pinned
     ? 'Snapshot'
     : isChartReplay(data)
       ? 'Simulation'
       : state.sample
         ? 'Sample'
-        : feedStatus(state.feed, now)
-  const statusLabel = chartStatusLabel(t, rawStatus)
+        : undefined
+  const tag = <ChartModeTag mode={mode} feed={state.feed} />
+  const status = program?.programStatus
+  const workspace = model.scope.workspace
   return (
     <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
       <ChartTitle model={model} data={data} />
-      <span
-        className={`rounded-full border px-2 py-0.5 text-2xs ${
-          rawStatus === 'Live'
-            ? 'text-status-success'
-            : rawStatus === 'Stale' || rawStatus === 'Reconnecting'
-              ? 'text-status-warning-text'
-              : 'text-muted-foreground'
-        }`}
-      >
-        {pinned && isChartReplay(data)
-          ? `${chartStatusLabel(t, 'Simulation')} · ${statusLabel}`
-          : statusLabel}
-      </span>
+      {!pinned && program?.programId ? (
+        <Button
+          variant="ghost"
+          size="toolbar"
+          className="max-w-full"
+          onClick={() =>
+            openWorkspaceAutomations({
+              page: 'list',
+              programs: { workspace, id: program.programId }
+            })
+          }
+        >
+          {tag}
+          <span className="truncate">
+            {t('investment.programs.title', 'My code')}
+            {status && (
+              <span
+                className={cn(
+                  status === 'error' && 'text-destructive',
+                  status === 'modified' && 'text-status-warning-text',
+                  status === 'running' && 'text-status-success'
+                )}
+              >
+                {' '}
+                · {programLabels(t)[status]}
+              </span>
+            )}
+          </span>
+          <ArrowUpRight className="size-3.5" />
+        </Button>
+      ) : (
+        tag
+      )}
+      {rawStatus && (
+        <span className="text-2xs text-muted-foreground">
+          {pinned && isChartReplay(data)
+            ? `${chartStatusLabel(t, 'Simulation')} · ${chartStatusLabel(t, rawStatus)}`
+            : chartStatusLabel(t, rawStatus)}
+        </span>
+      )}
       <div className="ml-auto flex max-w-full flex-wrap items-center gap-1">
         {!pinned && (
           <>
@@ -141,14 +198,28 @@ export function ChartHeader({
                 }
               }}
             />
-            <Button
-              size="toolbar"
-              variant={openCsvOnMount ? 'default' : 'ghost'}
-              onClick={() => input.current?.click()}
-            >
-              <FileSpreadsheet />
-              {t('investment.chart.openCsv', 'Open CSV')}
-            </Button>
+            {state.cursor > 0 && !openCsvOnMount && !state.sample ? (
+              <ChartActions
+                workspace={workspace}
+                scopeKey={state.scopeKey}
+                chart={{
+                  id: state.objectRef.id,
+                  name: state.name ?? state.objectRef.id,
+                  mode,
+                  cursor: state.cursor
+                }}
+                importFile={() => input.current?.click()}
+              />
+            ) : (
+              <Button
+                size="toolbar"
+                variant={openCsvOnMount ? 'default' : 'ghost'}
+                onClick={() => input.current?.click()}
+              >
+                <FileSpreadsheet />
+                {t('investment.chart.openCsv', 'Open CSV')}
+              </Button>
+            )}
           </>
         )}
       </div>

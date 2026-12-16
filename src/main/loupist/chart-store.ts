@@ -6,12 +6,6 @@ import {
   type CitationSnapshot,
   type ChartResult
 } from '../../shared/chart'
-import {
-  isChartReplay,
-  initialChart,
-  sampleSource,
-  legacySampleSource
-} from '../../shared/chart-sample'
 import type { ChartRequest } from '../../shared/rpc-contract/chart-params'
 import { compareObservations, studyPage } from './chart-observations'
 import {
@@ -25,9 +19,12 @@ import { isScriptCommand, scriptCommand } from './chart-script'
 import { retainScriptVersions, scriptVersion } from './chart-script-store'
 import { studyNames } from './chart-receipt'
 import { chartTail } from './chart-feed'
+import { advanceChartSignals } from './chart-signals'
 import { requireThat } from './contract'
+import { chartSummary } from './chart-summary'
 import { update, view } from './chart-commands'
 import type { StoredChart } from './chart-drawings'
+import { saveChart, deleteChart, listCharts, readChart } from './chart-directory'
 
 export class ChartStore {
   private db: Database
@@ -53,34 +50,16 @@ export class ChartStore {
     legacyScope?: string
   ): ChartResult {
     if (c.action === 'list') {
-      let legacyAvailable: boolean | undefined
-      if (legacyScope && author === 'user' && scope !== legacyScope) {
-        const available = this.db.prepare(
-          'SELECT id FROM charts WHERE scope=? EXCEPT SELECT id FROM charts WHERE scope=?'
-        )
-        if (c.recoverLegacy) {
-          this.db.exec('BEGIN IMMEDIATE')
-          try {
-            for (const table of ['tails', 'citations', 'charts']) {
-              this.db
-                .prepare(
-                  `UPDATE ${table} SET scope=? WHERE scope=? AND id IN (SELECT id FROM charts WHERE scope=? EXCEPT SELECT id FROM charts WHERE scope=?)`
-                )
-                .run(scope, legacyScope, legacyScope, scope)
-            }
-            check?.()
-            this.db.exec('COMMIT')
-            this.hot = undefined
-          } finally {
-            if (this.db.isTransaction) {
-              this.db.exec('ROLLBACK')
-            }
-          }
-        }
-        legacyAvailable = !!available.get(legacyScope, scope)
+      if (c.recoverLegacy) {
+        this.hot = undefined
       }
-      const rows = this.db.prepare('SELECT id FROM charts WHERE scope=? ORDER BY id').all(scope)
-      return { objects: rows.map((r) => String(r.id)), legacyAvailable }
+      return listCharts(
+        this.db,
+        scope,
+        author === 'user' ? legacyScope : undefined,
+        c.recoverLegacy,
+        check
+      )
     }
     if (c.action === 'study-catalog') {
       return { objects: [] }
@@ -115,35 +94,12 @@ export class ChartStore {
         return scopeChartCitation(normalizeLayout(snapshot))
       }
       if (!state) {
-        const row = this.db.prepare('SELECT data FROM charts WHERE scope=? AND id=?').get(scope, id)
-        const raw: StoredChart & { selectionId?: string } = row
-          ? JSON.parse(String(row.data))
-          : initialChart(id)
-        const { selectionId, ...stored } = normalizeLayout(raw)
-
-        if (stored.sample && stored.source === legacySampleSource) {
-          stored.source = sampleSource
+        const chart = readChart(this.db, scope, id, citation)
+        isNew = chart.isNew
+        state = chart.stored
+        if (isNew && state.cursor && c.action === 'stream') {
+          throw new Error('Load a new snapshot before streaming to a deleted chart')
         }
-        if (isChartReplay(stored)) {
-          stored.sample = true
-        }
-        if (selectionId) {
-          stored.selection = citation(selectionId)
-        } else if (stored.selection) {
-          stored.selection = scopeChartCitation(normalizeLayout(stored.selection))
-        }
-        const tail = this.db.prepare('SELECT data FROM tails WHERE scope=? AND id=?').get(scope, id)
-        if (tail) {
-          const patch: Pick<StoredChart, 'revision' | 'cursor' | 'feed'> & {
-            last: StoredChart['bars'][number]
-          } = JSON.parse(String(tail.data))
-          stored.bars[stored.bars.length - 1] = patch.last
-          stored.revision = patch.revision
-          stored.cursor = patch.cursor
-          stored.feed = patch.feed
-        }
-        state = stored
-        isNew = !row
       }
       if ('revision' in c && typeof c.revision === 'string') {
         const selection = citation(c.revision)
@@ -160,7 +116,7 @@ export class ChartStore {
           objects: [],
           state: pinned,
           ...(c.action === 'study-values' ? { page: studyPage(pinned, c) } : {}),
-          ...(c.action === 'read-selection' || c.action === 'open'
+          ...(!isNew && (c.action === 'read-selection' || c.action === 'open')
             ? { current: view(state, selection.tf, author) }
             : {})
         }
@@ -172,13 +128,37 @@ export class ChartStore {
       ) {
         const display = view(state, state.tf, author)
         if (c.action === 'read-selection') {
-          return { objects: [], state: { ...display, ...readTemplates(this.db, scope) } }
+          return {
+            objects: [],
+            deleted: isNew && state.cursor ? { id, cursor: state.cursor } : undefined,
+            state: { ...display, ...readTemplates(this.db, scope) }
+          }
         }
         return {
           objects: [],
           state: display,
           ...(c.action === 'study-values' ? { page: studyPage(display, c) } : {})
         }
+      }
+      if (
+        isNew &&
+        state.cursor > 0 &&
+        c.action !== 'load' &&
+        c.action !== 'template-delete' &&
+        !(isScriptCommand(c) && c.action !== 'script-attach' && c.action !== 'script-revise')
+      ) {
+        throw new Error('Unknown chart')
+      }
+      if (c.action === 'delete' || c.action === 'mode' || c.action === 'rename') {
+        requireThat(!isNew, 'Unknown chart')
+      }
+      if (c.action === 'delete') {
+        requireThat(c.expectedCursor === state.cursor, 'Chart changed before deletion')
+        const deleted = deleteChart(this.db, scope, state, author)
+        check?.()
+        this.db.exec('COMMIT')
+        this.hot = undefined
+        return { objects: [], deleted }
       }
       checkLayout(state, c)
       const saved =
@@ -209,11 +189,17 @@ export class ChartStore {
         }
         changed = result.state
       } else {
-        changed = update(state, c, author, saved?.templates ?? [])
+        const command =
+          isNew && c.action === 'load' && c.expectedCursor === 0
+            ? { ...c, expectedCursor: undefined }
+            : c
+        changed = update(state, command, author, saved?.templates ?? [])
       }
       const next = changed === state && isNew ? { ...state } : changed
+      const signals = advanceChartSignals(state, next, c, author)
       if (next !== state) {
         next.cursor = state.cursor + 1
+        next.updatedAt = Date.now()
         if (changed !== state && c.action !== 'select' && c.action !== 'stream') {
           next.layoutRevision++
         }
@@ -223,34 +209,25 @@ export class ChartStore {
             .prepare('INSERT INTO citations VALUES (?,?,?,?)')
             .run(scope, id, next.selection.id, JSON.stringify(next.selection))
         }
-        // Same-bucket frames only replace the tail, avoiding a history rewrite on each tick.
-        const last = next.bars.at(-1)
-        if (
+      }
+      const result = view(next, next.tf, author)
+      const summary = chartSummary(result)
+      if (next !== state) {
+        saveChart(
+          this.db,
+          scope,
+          next,
+          summary,
           !isNew &&
-          last &&
-          c.action === 'stream' &&
-          state.bars.at(-1)?.timestamp === last.timestamp &&
-          !c.frames.some((f) => f.type === 'correct')
-        ) {
-          const { cursor, revision, feed } = next
-          this.db
-            .prepare('INSERT OR REPLACE INTO tails VALUES (?,?,?)')
-            .run(scope, id, JSON.stringify({ cursor, revision, feed, last }))
-        } else {
-          this.db.prepare('DELETE FROM tails WHERE scope=? AND id=?').run(scope, id)
-          this.db
-            .prepare('INSERT OR REPLACE INTO charts VALUES (?,?,?)')
-            .run(
-              scope,
-              id,
-              JSON.stringify({ ...next, selection: undefined, selectionId: next.selection?.id })
-            )
-        }
+            c.action === 'stream' &&
+            state.resolution === next.resolution &&
+            state.bars.at(-1)?.timestamp === next.bars.at(-1)?.timestamp &&
+            !c.frames.some((f) => f.type === 'correct')
+        )
         check?.()
       }
       this.db.exec('COMMIT')
       this.hot = { scope, state: next, version }
-      const result = view(next, next.tf, author)
       if (c.action === 'stream') {
         const {
           objectRef,
@@ -266,11 +243,19 @@ export class ChartStore {
           selection
         } = result
         const coverage = chartCoverage(bars)
-        const tail = chartTail(view(state, tf), result, c, coverage)
+        const tail =
+          state.resolution === next.resolution
+            ? chartTail(view(state, tf), result, c, coverage)
+            : undefined
         return {
           objects: [],
           state: result,
+          signals,
+          summary,
           stream: {
+            mode: result.mode,
+            resolutions: result.resolutions,
+            feedResolution: result.feedResolution,
             objectRef,
             cursor,
             revision,
@@ -289,7 +274,7 @@ export class ChartStore {
           }
         }
       }
-      return { objects: [], state: { ...result, ...saved }, script }
+      return { objects: [], state: { ...result, ...saved }, script, summary, signals }
     } finally {
       if (this.db.isTransaction) {
         this.db.exec('ROLLBACK')

@@ -69,6 +69,12 @@ function withinStep<T>(work: Promise<T>, step: AutomationLaunchStep): Promise<T>
   return withinAwakeDeadline(work, step.limitMs, step.failure.error)
 }
 
+export function automaticPrecheck(automation: Automation, run: Pick<AutomationRun, 'trigger'>) {
+  return run.trigger === 'scheduled' || (run.trigger === 'event' && !automation.bot)
+    ? automation.precheck
+    : null
+}
+
 export async function runAutomationLaunch<Target extends RunTarget>(
   ctx: AutomationLaunchContext<Target>
 ): Promise<AutomationRun> {
@@ -77,10 +83,8 @@ export async function runAutomationLaunch<Target extends RunTarget>(
   // A late wake-up of a timed-out step finds the gate closed, so it never starts, sends or posts.
   const gate = createAutomationLaunchGate(() => dispatched || ctx.isDispatching())
   let precheckResult: AutomationPrecheckResult | null
-  const precheck =
-    run.trigger === 'scheduled' && automation.precheck
-      ? precheckStep(automation.precheck.timeoutSeconds)
-      : null
+  const check = automaticPrecheck(automation, run)
+  const precheck = check ? precheckStep(check.timeoutSeconds) : null
   try {
     precheckResult = precheck ? await withinStep(ctx.runPrecheck(), precheck) : null
   } catch (error) {

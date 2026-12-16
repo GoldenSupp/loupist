@@ -11,7 +11,6 @@ import { spawnWorkerThread } from '../worker-threads/worker-thread-spawn'
 import { createAssetDeliveries } from './asset-delivery'
 import { createAssetProfile } from './asset-session'
 import { LiveQuotes } from './live-quotes'
-import { bindDesktopCharts } from './desktop-charts'
 import { bindWorkspaceAssets } from './watchlist-workspace'
 
 type Session = NonNullable<ReturnType<ReturnType<typeof createAssetProfile>['connect']>>
@@ -79,7 +78,6 @@ export function registerDesktopAssets(state: typeof mainProcessState) {
   })
   const controls = bindWorkspaceAssets(state, assets, quotes, () => stopped)
   const { profileCurrent, workspaceSession, unregister } = controls
-  const removeCharts = bindDesktopCharts(state, quotes, profileCurrent, trusted)
   const openCommand = z.strictObject({
     action: z.literal('open'),
     target: z.strictObject({ workspace: z.string().min(1).max(4096) })
@@ -217,7 +215,6 @@ export function registerDesktopAssets(state: typeof mainProcessState) {
       stopped = true
       quotes.clear()
       unregister()
-      removeCharts()
       ipcMain.removeHandler('assets:request')
       ipcMain.removeHandler('assets:verifyDelivery')
       ipcMain.removeHandler('assets:release')

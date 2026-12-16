@@ -34589,6 +34589,9 @@
       "send": "Bir kez gönder"
     },
     "programs": {
+      "autoStart": "Uygulama açıldığında otomatik başlat",
+      "links": "Grafikleri ve portföyleri bağla",
+      "title": "Kodum",
       "searchEmpty": "Aramanızla eşleşen yerel program yok.",
       "empty": "Bu çalışma alanında henüz kayıtlı yerel program yok."
     },

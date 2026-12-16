@@ -13,6 +13,7 @@ import { viewLabels } from './investment-labels'
 import type { SidebarTreePrefs } from './investment-view-prefs'
 import type { Session } from './investment-state'
 import { defaultChartRef, objectEntityId, type WorkspaceObjectRef } from './workspace-object-ref'
+import type { ChartMode, Feed } from '../../../../shared/chart'
 import type { Context } from './investment-context'
 
 export type WorkspaceTreeChartDelta = {
@@ -22,8 +23,10 @@ export type WorkspaceTreeChartDelta = {
 }
 
 export type WorkspaceTreeChartItem = {
-  symbol: string
+  objectId: string
   label: string
+  mode: ChartMode
+  feed?: Feed
   delta?: WorkspaceTreeChartDelta
 }
 
@@ -32,6 +35,8 @@ export type WorkspaceTreeItemRow = {
   label: string
   icon: typeof LineChart
   meta?: string
+  mode?: ChartMode
+  feed?: Feed
   delta?: WorkspaceTreeChartDelta
   selected: boolean
   onOpen: () => void
@@ -121,9 +126,7 @@ export function buildWorkspaceTreeRows(params: {
   }
 
   if (!hiddenSections?.hideCharts) {
-    const primaryChartRef = chartItems[0]
-      ? { kind: 'chart' as const, objectId: chartItems[0].symbol, label: chartItems[0].label }
-      : defaultChartRef(t)
+    const primaryChartRef = defaultChartRef(t)
     rows.push({
       id: 'charts',
       label: t('investment.tree.charts', 'Charts'),
@@ -132,7 +135,7 @@ export function buildWorkspaceTreeRows(params: {
       selected:
         isSelected(defaultChartRef(t)) ||
         (!expandedSections.charts &&
-          chartItems.some((item) => isSelected({ kind: 'chart', objectId: item.symbol }))),
+          chartItems.some((item) => isSelected({ kind: 'chart', objectId: item.objectId }))),
       expandable: {
         expanded: expandedSections.charts,
         onToggle: () => toggleSection('charts')
@@ -143,14 +146,16 @@ export function buildWorkspaceTreeRows(params: {
     if (expandedSections.charts) {
       for (const item of chartItems) {
         rows.push({
-          id: `chart:${item.symbol}`,
+          id: `chart:${item.objectId}`,
           label: item.label,
           icon: LineChart,
+          mode: item.mode,
+          feed: item.feed,
           delta: item.delta,
-          selected: isSelected({ kind: 'chart', objectId: item.symbol }),
-          onOpen: () => openRef({ kind: 'chart', objectId: item.symbol, label: item.symbol }),
+          selected: isSelected({ kind: 'chart', objectId: item.objectId }),
+          onOpen: () => openRef({ kind: 'chart', objectId: item.objectId, label: item.label }),
           onOpenBeside: () =>
-            openRef({ kind: 'chart', objectId: item.symbol, label: item.symbol }, true)
+            openRef({ kind: 'chart', objectId: item.objectId, label: item.label }, true)
         })
       }
     }

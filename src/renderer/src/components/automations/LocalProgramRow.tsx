@@ -15,6 +15,10 @@ import type { Program, ProgramControl } from '../../../../shared/rpc-contract/pr
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
 import { Button } from '../ui/button'
 import { Badge } from '../ui/badge'
+import { Switch } from '../ui/switch'
+import { ProgramTargetChips, ProgramTargets, type ProgramTarget } from './ProgramTargets'
+import { resolveInvestmentContextSnapshot } from '../investment/investment-context'
+import { openWorkspaceObject } from '../investment/workspace-object-opener'
 import { labels } from './ProgramForm'
 
 const loadEditor = () => import('../file-actions/quick-open/quick-open-file-navigation')
@@ -58,7 +62,7 @@ export function LocalProgramRow({
   }, [selected])
   const selector = `id:${workspace}`
   const { id, revision, status } = p
-  const running = status === 'running'
+  const running = status === 'running' || (!!p.last && p.last.ended === undefined)
   const armed = !!p.next
   const logs = async () =>
     (await window.api.loupist!.programs({ program: 'logs', selector, id }))[0]?.last?.log ?? ''
@@ -109,6 +113,13 @@ export function LocalProgramRow({
         toast.error(
           t('investment.programs.focusRequired', 'Return to the Loupist window and try again.')
         )
+      } else if (message.endsWith('file_required')) {
+        toast.error(
+          t(
+            'investment.programs.fileRequired',
+            'Auto-start requires a workspace executable or a direct Node or Python script.'
+          )
+        )
       } else if (message.endsWith('stale')) {
         toast.error(
           t(
@@ -131,6 +142,38 @@ export function LocalProgramRow({
     }
     if (state.activeView === 'automations') {
       state.setActiveView('terminal')
+    }
+  }
+  const openTarget = async ({ kind, id }: ProgramTarget) => {
+    let label = id
+    if (kind === 'chart') {
+      const charts = await window.api.assets!.chart({
+        selector,
+        objectId: 'list',
+        command: { action: 'list' }
+      })
+      const chart = charts.summaries?.find((item) => item.id === id)
+      if (!chart) {
+        toast.error(
+          t('investment.programs.missingChart', 'This chart is no longer saved in the workspace.')
+        )
+        return
+      }
+      label = chart.name
+    }
+    reveal()
+    const scope = resolveInvestmentContextSnapshot(useAppStore.getState())
+    if (!scope || scope.workspace !== workspace || scope.host !== 'local') {
+      throw new Error('unavailable')
+    }
+    const result = openWorkspaceObject(
+      scope,
+      { kind, objectId: id, label, viewId: kind === 'portfolio' ? 'selection' : undefined },
+      'focus',
+      { kind: 'user' }
+    )
+    if (result.status === 'rejected') {
+      throw new Error('unavailable')
     }
   }
   const ask = async () => {
@@ -174,6 +217,7 @@ export function LocalProgramRow({
     }
     await openQuickOpenFile(p.file, workspace, root, { pathQuery: p.file })
   }
+  const canAutoStart = p.canAutoStart ?? !!p.file
   const time = (ms: number) =>
     new Date(ms).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })
   return (
@@ -229,6 +273,49 @@ export function LocalProgramRow({
           )}
         </p>
       </div>
+      <div className="flex flex-wrap items-center gap-1">
+        <ProgramTargetChips
+          targets={p.targets}
+          disabled={busy}
+          open={(target) => void perform(() => openTarget(target))}
+        />
+        <ProgramTargets
+          selector={selector}
+          value={p.targets}
+          disabled={busy}
+          willStop={running || armed || p.autoStart}
+          onSave={(targets) =>
+            void perform(() =>
+              window.api.loupist!.programs({
+                selector,
+                id,
+                program: 'edit',
+                expectedRevision: revision,
+                changes: { targets }
+              })
+            )
+          }
+        />
+        <label className="ml-auto flex items-center gap-2 text-xs">
+          {t('investment.programs.autoStart', 'Auto-start on launch')}
+          <Switch
+            size="compact"
+            checked={!!p.autoStart}
+            disabled={busy || (!p.autoStart && !canAutoStart)}
+            onCheckedChange={(enabled) =>
+              control(enabled ? 'enable-auto-start' : 'disable-auto-start')
+            }
+          />
+        </label>
+      </div>
+      {!canAutoStart && (
+        <p className="text-xs text-muted-foreground">
+          {t(
+            'investment.programs.fileRequired',
+            'Auto-start requires a workspace executable or a direct Node or Python script.'
+          )}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-1">
         {running || armed ? (
           <Button size="xs" variant="outline" disabled={busy} onClick={() => control('stop')}>

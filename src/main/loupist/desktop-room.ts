@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { setImmediate } from 'node:timers/promises'
+import { chartSummary } from './chart-summary'
 import { publishChart } from './desktop-charts'
 import { chartScope } from './investment-storage'
 import { requireThat } from './contract'
@@ -50,8 +51,15 @@ export function createWorkspaceRoom(
   }
   const publish = () => changed('knowledge')
   const scopeKey = chartScope(project, workspace, access.instance, access.cwd)
-  const imports = importQueue(storage, scopeKey, publish, ({ cursor, objectRef }) =>
-    publishChart({ workspace, scopeKey, cursor, objectRef, reveal: {} })
+  const imports = importQueue(storage, scopeKey, publish, (state) =>
+    publishChart({
+      workspace,
+      scopeKey,
+      cursor: state.cursor,
+      objectRef: state.objectRef,
+      summary: chartSummary(state),
+      reveal: {}
+    })
   )
   const active = () => access.current() && !signal.aborted
   const research = builtin(storage, scope, active, signal, publish)

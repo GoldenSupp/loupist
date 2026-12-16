@@ -40,7 +40,7 @@ export function captureRange(
   state: ChartState,
   c: Extract<ChartCommand, { action: 'select' }>
 ): CitationSnapshot {
-  const { selection: _, feed: __, ...display } = state
+  const { selection: _, feed: __, signalLinks: ___, ...display } = state
   const start = display.bars.findIndex((row) => row.timestamp === c.from)
   const end = display.bars.findIndex((row) => row.timestamp === c.to)
   requireThat(start !== -1 && end >= start, 'Invalid range')

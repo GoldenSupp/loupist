@@ -12,6 +12,7 @@ import { focused, notify } from './desktop-controls'
 import { desktopKnowledgeSignal } from './lifetime'
 import type { StorageClient } from './storage/client'
 import { workspaceAccess } from './workspace-access'
+import { chartScope } from './investment-storage'
 import { localPrograms } from './programs'
 
 export function desktopPrograms(
@@ -25,13 +26,18 @@ export function desktopPrograms(
     localPrograms(
       storage,
       (workspace) => notify({ workspace, domain: 'programs' }),
-      async (p) => {
+      async (p, autoStart) => {
         const result = await dialog.showMessageBox(focused(), {
           type: 'warning',
-          message: translateMain(
-            'investment.programs.confirmCommand',
-            'Allow this program to run even if its dependencies change?'
-          ),
+          message: autoStart
+            ? translateMain(
+                'investment.programs.confirmAutoStart',
+                'Allow this code to start whenever Loupist launches?'
+              )
+            : translateMain(
+                'investment.programs.confirmCommand',
+                'Allow this program to run even if its dependencies change?'
+              ),
           buttons: [
             translateMain('investment.programs.cancelRun', 'Cancel'),
             translateMain('investment.programs.allowRun', 'Approve')
@@ -43,10 +49,15 @@ export function desktopPrograms(
             p.cwd,
             p.schedule,
             p.file,
-            translateMain(
-              'investment.programs.commandRisk',
-              'Loupist checks known local files before scheduled runs. Commands found on PATH, package scripts and dependencies can change without another prompt. Approval continues until you stop the program.'
-            )
+            autoStart
+              ? translateMain(
+                  'investment.programs.autoStartRisk',
+                  'Loupist will start this program or resume its schedule after checking the approved files. Changes require approval again. Imported dependencies can change without warning. Stop ends the current run. Turn off Auto-start to prevent future launches.'
+                )
+              : translateMain(
+                  'investment.programs.commandRisk',
+                  'Loupist checks known local files before scheduled runs. Commands found on PATH, package scripts and dependencies can change without another prompt. Approval continues until you stop the program.'
+                )
           ]
             .filter(Boolean)
             .join('\n')
@@ -70,6 +81,27 @@ export function desktopPrograms(
       ctx
     )
   }
+  async function restore() {
+    const initial = programs
+    const valid = () => initial === programs && !desktopKnowledgeSignal.aborted && current()
+    const workspaces = await storage.programWorkspaces(valid)
+    for (const workspace of workspaces) {
+      if (!valid()) {
+        return
+      }
+      const owner = await programOwner(`id:${workspace}`).catch(() => null)
+      if (owner?.current() && owner.workspace === workspace) {
+        await initial.restore(owner).catch(() => {
+          console.warn('[Loupist] Could not restore My code for a workspace.')
+        })
+      }
+    }
+  }
+  void restore().catch(() => {
+    if (!desktopKnowledgeSignal.aborted) {
+      console.warn('[Loupist] Could not check My code for automatic starts.')
+    }
+  })
   ipcMain.handle('loupist:programWorkspaces', async (event) => {
     const valid = () => current() && trusted(event)
     const workspaces = await storage.programWorkspaces(valid)
@@ -109,6 +141,16 @@ export function desktopPrograms(
   desktopKnowledgeSignal.addEventListener('abort', reset, { once: true })
   return {
     reset,
+    async list(workspace: string, expectedScope: string) {
+      const selector = `id:${workspace}`
+      const owner = await programOwner(selector)
+      requireThat(
+        owner.workspace === workspace &&
+          chartScope(owner.project, workspace, owner.instance, owner.cwd) === expectedScope,
+        'denied'
+      )
+      return programs.request(owner, { selector, program: 'list' })
+    },
     async request(req: ProgramRequest, ctx: RpcContext) {
       const owner = await programOwner(req.selector, undefined, ctx)
       return programs.request(owner, req)
