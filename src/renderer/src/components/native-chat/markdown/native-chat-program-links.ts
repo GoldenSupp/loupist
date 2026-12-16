@@ -9,24 +9,28 @@ const parser = unified().use(remarkParse).use(commentMarkdownParsePlugins)
 export function linkedProgramIds(markdown: string): string[] {
   const definitions = new Map<string, string>()
   const links: (Link | LinkReference)[] = []
-  function visit(node: Root | RootContent) {
-    if (node.type === 'blockquote' || node.type === 'delete') {
-      return
+  function visit(node: Root | RootContent, excluded = false) {
+    // Reference definitions are document-wide, even inside quoted examples.
+    if (node.type === 'definition') {
+      const key = node.identifier.toUpperCase()
+      if (!definitions.has(key)) {
+        definitions.set(key, node.url)
+      }
     }
-    if (node.type === 'definition' && !definitions.has(node.identifier)) {
-      definitions.set(node.identifier, node.url)
-    }
-    if (node.type === 'link' || node.type === 'linkReference') {
+    if (!excluded && (node.type === 'link' || node.type === 'linkReference')) {
       links.push(node)
     }
     if ('children' in node) {
-      node.children.forEach(visit)
+      const skipLinks = excluded || node.type === 'blockquote' || node.type === 'delete'
+      for (const child of node.children) {
+        visit(child, skipLinks)
+      }
     }
   }
   visit(parser.parse(markdown))
   const ids = new Set<string>()
   for (const node of links) {
-    const url = node.type === 'link' ? node.url : definitions.get(node.identifier)
+    const url = node.type === 'link' ? node.url : definitions.get(node.identifier.toUpperCase())
     const link = url ? parseLoupistObjectLink(url) : null
     if (link?.kind === 'programs' && link.id) {
       ids.add(link.id)
