@@ -12,7 +12,7 @@ export function compileStudy(study: StudyInstance): Calculate {
   const n = Number(p.length)
   switch (study.origin.type) {
     case 'SCRIPT':
-      throw new Error('Use the Study Script kernel')
+      throw new Error('Use the Chart Script kernel')
     case 'SMA':
     case 'EMA':
     case 'WMA':

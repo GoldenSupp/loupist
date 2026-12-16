@@ -6,6 +6,7 @@ import { workspaceKey, type InvestmentView } from './investment-state'
 import { viewLabels } from './investment-labels'
 import {
   isEmptyChartObjectId,
+  isPortfolioDestination,
   parseInvestmentEntityId,
   type WorkspaceObjectRef
 } from './workspace-object-ref'
@@ -46,7 +47,10 @@ export default function InvestmentPane({
   }
   return (
     <Surface
-      key={JSON.stringify([workspaceKey(scope), entityId])}
+      key={JSON.stringify([
+        workspaceKey(scope),
+        isPortfolioDestination(parsed.ref) ? tabId : entityId
+      ])}
       tabId={tabId}
       scope={scope}
       objectRef={parsed.ref}

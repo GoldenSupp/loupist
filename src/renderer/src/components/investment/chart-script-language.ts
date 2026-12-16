@@ -66,7 +66,7 @@ export function registerStudyScript(monaco: Monaco) {
   if (api.getLanguages().some(({ id }) => id === studyScriptId)) {
     return
   }
-  api.register({ id: studyScriptId, aliases: ['Study Script'] })
+  api.register({ id: studyScriptId, aliases: ['Chart Script'] })
   api.setLanguageConfiguration(studyScriptId, {
     comments: { lineComment: '//' },
     brackets: [

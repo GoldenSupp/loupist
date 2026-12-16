@@ -96,7 +96,7 @@ export class ChartStudyClient {
         code: 'WORKER_STOPPED',
         line: 1,
         col: 1,
-        message: 'Study Script stopped. Edit the script or its inputs to retry.'
+        message: 'Chart Script stopped. Edit the script or its inputs to retry.'
       }
     }
     this.show(rows, pending, diagnostics)

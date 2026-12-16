@@ -203,14 +203,12 @@ class ProfileDatabase {
   ): Reply {
     const { id } = request
     const check = () => {
-      if (this.lease) {
-        this.lease.check()
-        checkFormat(
-          this.db.pragma('schema_version', { simple: true }) === this.schemaVersion &&
-            this.db.pragma('application_id', { simple: true }) === 0x4c505354 &&
-            this.db.pragma('user_version', { simple: true }) === 1
-        )
-      }
+      this.lease?.check()
+      checkFormat(
+        this.db.pragma('schema_version', { simple: true }) === this.schemaVersion &&
+          this.db.pragma('application_id', { simple: true }) === 0x4c505354 &&
+          this.db.pragma('user_version', { simple: true }) === 1
+      )
       live?.()
       if (request.cancelled && Atomics.load(request.cancelled, 0)) {
         throw new Error('denied')

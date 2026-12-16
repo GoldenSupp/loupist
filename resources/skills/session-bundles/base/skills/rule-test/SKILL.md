@@ -1,6 +1,6 @@
 ---
 name: rule-test
-description: Design or audit backtests, historical screening rules, rebalance simulations and parameter searches. Check Study Script signals for look-ahead bias and overfitting.
+description: Design or audit backtests, historical screening rules, rebalance simulations and parameter searches. Check Chart Script signals for look-ahead bias and overfitting.
 ---
 
 Run loupist from the session PATH.

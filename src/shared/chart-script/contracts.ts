@@ -31,7 +31,13 @@ export type ScriptSummary = {
   barCount: number
   plots: Record<string, { min?: number; max?: number; last?: number; naCount: number }>
 }
+export type ScriptVersion = Pick<ScriptRecord, 'slug' | 'versionHash' | 'author'> & {
+  name: string
+  archivedAt: number
+  currentHash?: string
+}
 export type ScriptResult = {
+  history?: ScriptVersion[]
   ok: boolean
   diagnostic?: ScriptDiagnostic
   preview?: string

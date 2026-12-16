@@ -23,6 +23,7 @@ import {
   type ChartLayout
 } from '../../shared/rpc-contract/chart-params'
 import { checkedScriptRows } from './chart-script-run'
+import { scriptRecord } from './chart-script-store'
 import { requireThat } from './contract'
 
 export type Actor = 'agent' | 'user'
@@ -209,6 +210,9 @@ export function editStudies(
       const template = saved.find((t) => t.name === c.name)
       requireThat(template, 'Unknown template')
       const applied = template.studies.map((s) => {
+        if (s.origin.kind === 'script') {
+          scriptRecord(s)
+        }
         const { origin, params, styles, timeframes, visible, label } = s
         const type = origin.kind === 'script' ? origin : origin.type
         const owner = author === 'user' && s.author === 'agent' ? 'agent' : author

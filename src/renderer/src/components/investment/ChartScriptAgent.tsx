@@ -30,11 +30,11 @@ export function ChartScriptAgent({
     const goal = fix
       ? t(
           'investment.script.drawer.fixPrompt',
-          'Fix the reported error in this Loupist Study Script.'
+          'Fix the reported error in this Loupist Chart Script.'
         )
       : t(
           'investment.script.drawer.adaptPrompt',
-          'Adapt this Loupist Study Script using supported features.'
+          'Adapt this Loupist Chart Script using supported features.'
         )
     const guidance = t(
       'investment.script.drawer.guidance',

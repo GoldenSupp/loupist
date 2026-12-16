@@ -104,7 +104,7 @@ export function ChartScriptSource({
             }}
             options={{
               ...monacoTypographyOptions(typography),
-              ariaLabel: t('investment.script.drawer.editor', 'Study Script editor'),
+              ariaLabel: t('investment.script.drawer.editor', 'Chart Script editor'),
               readOnly: disabled,
               automaticLayout: true,
               dropIntoEditor: { enabled: false },

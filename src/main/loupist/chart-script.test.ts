@@ -64,8 +64,13 @@ it('reopens original rows and version without source, library, live history or a
     store.close()
     const db = new Database(file)
     db.prepare('DELETE FROM records WHERE family=?').run('chart_scripts')
-    db.prepare('DELETE FROM charts WHERE scope=?').run('first')
+    db.prepare(
+      "UPDATE charts SET data=json_set(data,'$.studies[#-1].origin.source',?) WHERE scope=?"
+    ).run(source, 'first')
     store = new ChartStore(db)
+    expect(() => run({ action: 'study-list' })).toThrow('Invalid script version')
+    expect(run({ action: 'read-selection', revision }).current).toBeUndefined()
+    db.prepare('DELETE FROM charts WHERE scope=?').run('first')
     const frozen = run({ action: 'study-values', revision, id }).page!
     expect(frozen.values).toEqual([{ timestamp: 120000, plots: { gap: 3, rise: 1 } }])
     expect(frozen.study.origin).toMatchObject({ versionHash: applied.versionHash, slug })
@@ -131,6 +136,64 @@ it('keeps the previous usable inputs when a new value invalidates a series windo
     const latest = run({ action: 'study-values', id })
     expect(latest.page?.study.params).toEqual({ n: 2 })
     expect(latest.state?.layoutRevision).toBe(1)
+  } finally {
+    store.close()
+  }
+})
+
+it('restores a replaced or deleted library version without moving charts or templates', () => {
+  const store = new ChartStore(':memory:')
+  const run = (command: ChartCommand, actor: 'agent' | 'user' = 'user', check?: () => void) =>
+    store.run('scope', { ...request(command), objectId: 'LUMA' }, actor, check)
+  try {
+    const first = run({ action: 'script-attach', slug, source, layoutRevision: 0 }).script!
+    const versionHash = first.versionHash!
+    const id = first.study!.id
+    run({ action: 'template-save', name: 'Pinned', layoutRevision: 1 })
+    const second = run({
+      action: 'script-put',
+      slug,
+      expectedHash: versionHash,
+      source: source.replace('Gap', 'Change')
+    }).script!.versionHash!
+    const restore = { action: 'script-restore', slug, versionHash, expectedHash: second } as const
+    expect(() => run({ ...restore, expectedHash: versionHash })).toThrow('Script changed')
+    expect(() => run(restore, 'agent')).toThrow('User script is protected')
+    expect(() =>
+      run(restore, 'user', () => {
+        throw new Error('denied')
+      })
+    ).toThrow('denied')
+    expect(run({ action: 'script-history' }).script?.history).toEqual([
+      {
+        slug,
+        name: 'Gap',
+        versionHash,
+        currentHash: second,
+        author: 'user',
+        archivedAt: expect.any(Number)
+      }
+    ])
+    expect(run({ action: 'script-get', slug, versionHash }).script?.script?.source).toBe(source)
+    expect(() =>
+      store.run('other', request({ action: 'script-get', slug, versionHash }), 'user')
+    ).toThrow('Unknown script')
+    expect(run(restore).script?.script?.source).toBe(source)
+    run({ action: 'script-delete', slug, expectedHash: versionHash })
+    expect(run({ action: 'script-list' }).script?.scripts).toEqual([])
+    expect(run({ action: 'script-get', id }).script?.script?.source).toBe(source)
+    expect(
+      run({ action: 'script-restore', slug, versionHash: second }).script?.script?.manifest.name
+    ).toBe('Change')
+    const applied = run({
+      action: 'template-apply',
+      name: 'Pinned',
+      layoutRevision: 1,
+      templateVersion: 1
+    })
+    const copy = applied.state?.studies.find((study) => study.origin.kind === 'script')
+    expect(copy?.origin).toMatchObject({ slug, versionHash, source })
+    expect(copy?.id).not.toBe(id)
   } finally {
     store.close()
   }

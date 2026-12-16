@@ -23,13 +23,13 @@ export function fail(at: Position, code: Fault, message: string): never {
 }
 
 export function unsupported(at: Position, feature: string): never {
-  return fail(at, 'UNSUPPORTED_FEATURE', `Study Script does not support ${feature}.`)
+  return fail(at, 'UNSUPPORTED_FEATURE', `Chart Script does not support ${feature}.`)
 }
 
 export function scriptDiagnostic(error: unknown): ScriptDiagnostic {
   return error instanceof ScriptError
     ? error.diagnostic
-    : { ...start, code: 'RUNTIME_ERROR', message: 'Unable to run Study Script.' }
+    : { ...start, code: 'RUNTIME_ERROR', message: 'Unable to run Chart Script.' }
 }
 
 export const maxLookback = 2000

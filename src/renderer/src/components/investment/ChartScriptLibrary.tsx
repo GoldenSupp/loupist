@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Code2, Plus, Trash2 } from 'lucide-react'
-import { useTranslate } from '@/i18n/use-translate'
-import type { ScriptRecord } from '../../../../shared/chart-script/contracts'
+import { Code2, History, Plus, Trash2 } from 'lucide-react'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import type { ScriptRecord, ScriptVersion } from '../../../../shared/chart-script/contracts'
 import { Button } from '../ui/button'
-import { CommandItem } from '../ui/command'
+import { CommandGroup, CommandItem } from '../ui/command'
 import {
   Dialog,
   DialogContent,
@@ -22,6 +22,7 @@ type Entry = Omit<ScriptRecord, 'source'>
 
 export function ChartScriptLibrary({
   items,
+  history,
   run,
   busy,
   setBusy,
@@ -33,6 +34,7 @@ export function ChartScriptLibrary({
   remove
 }: {
   items: Entry[]
+  history?: ScriptVersion[]
   run: RunChart
   busy: boolean
   setBusy: (busy: boolean) => void
@@ -44,6 +46,7 @@ export function ChartScriptLibrary({
   remove: (slug: string) => void
 }) {
   const t = useTranslate()
+  const intlLocale = useIntlLocale()
   const [deleting, setDeleting] = useState<Entry>()
   function choose(item: Entry, mode: 'edit' | 'attach' | 'delete') {
     if (busy) {
@@ -79,8 +82,63 @@ export function ChartScriptLibrary({
       }
     )
   }
+  if (history) {
+    return (
+      <CommandGroup
+        heading={t(
+          'investment.script.reviewHistory',
+          'Open a previous version to review it before saving.'
+        )}
+      >
+        {history.map(({ slug, name, archivedAt, versionHash, currentHash, author }) => (
+          <CommandItem
+            key={slug + versionHash}
+            value={`${slug} ${versionHash}`}
+            keywords={[name]}
+            selection="palette"
+            disabled={busy}
+            onSelect={() => {
+              setBusy(true)
+              fail('')
+              run(
+                { action: 'script-get', slug, versionHash },
+                ({ script }) => {
+                  setBusy(false)
+                  if (script?.script) {
+                    edit({
+                      slug,
+                      source: script.script.source,
+                      versionHash: currentHash,
+                      restoring: true
+                    })
+                  }
+                },
+                (message) => {
+                  setBusy(false)
+                  fail(message)
+                }
+              )
+            }}
+          >
+            <History className="size-3.5" />
+            <span className="min-w-0 flex-1 truncate">{name}</span>
+            {author === 'agent' && <AgentBadge />}
+            <span className="max-w-32 truncate font-mono text-2xs text-muted-foreground">
+              {slug}
+            </span>
+            <span className="font-mono text-2xs text-muted-foreground">
+              {versionHash.slice(0, 8)}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {new Date(archivedAt).toLocaleString(intlLocale)}
+            </span>
+          </CommandItem>
+        ))}
+      </CommandGroup>
+    )
+  }
   return (
-    <>
+    <CommandGroup>
       {items.map((item) => {
         const {
           slug,
@@ -144,7 +202,7 @@ export function ChartScriptLibrary({
                 <span className="mb-2 block font-mono wrap-anywhere">{deleting.slug}</span>
                 {t(
                   'investment.script.confirm',
-                  'Remove this script from My Scripts? Charts and citations keep their copies.'
+                  'Remove this script from My Scripts? You can recover it from recent script history. Charts, templates and citations keep their copies.'
                 )}
               </DialogDescription>
             </DialogHeader>
@@ -162,6 +220,6 @@ export function ChartScriptLibrary({
           </DialogContent>
         </Dialog>
       )}
-    </>
+    </CommandGroup>
   )
 }

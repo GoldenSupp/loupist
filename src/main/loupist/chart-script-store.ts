@@ -10,6 +10,22 @@ import type { Actor } from './chart-layout'
 import { key, requireThat } from './contract'
 
 const family = 'chart_scripts' satisfies Family
+const history = lazyZodSchema(() =>
+  z.strictObject({
+    version: z.literal(1),
+    entries: z
+      .array(
+        ScriptOriginSchema.pick({ slug: true, source: true, versionHash: true })
+          .required({ source: true })
+          .extend({
+            name: z.string().max(256),
+            author: z.enum(['agent', 'user']),
+            archivedAt: z.int().nonnegative()
+          })
+      )
+      .max(64)
+  })
+)
 const scripts = lazyZodSchema(() =>
   z
     .array(
@@ -51,9 +67,48 @@ export function readScripts(db: Database, scope: string) {
       items.push(item)
     }
   }
+  const historyScope = key('chart-script-history', scope)
+  function versions() {
+    const saved = db
+      .prepare('SELECT body FROM records WHERE family=? AND scope=?')
+      .get(family, historyScope)
+    if (!saved) {
+      return []
+    }
+    requireThat(saved.body instanceof Uint8Array, 'Invalid script version')
+    const parsed = history.safeParse(JSON.parse(Buffer.from(saved.body).toString()))
+    requireThat(
+      parsed.success &&
+        parsed.data.entries.every((entry) => scriptHash(entry.source) === entry.versionHash),
+      'Invalid script version'
+    )
+    return parsed.data.entries
+  }
   const find = (slug: string) => items.find((s) => s.slug === slug)
   return {
     find,
+    history(slug?: string) {
+      return versions()
+        .filter(
+          (entry) =>
+            (!slug || entry.slug === slug) && entry.versionHash !== find(entry.slug)?.versionHash
+        )
+        .map(({ slug, name, versionHash, author, archivedAt }) => ({
+          slug,
+          name,
+          versionHash,
+          author,
+          archivedAt,
+          currentHash: find(slug)?.versionHash
+        }))
+    },
+    archived(slug: string, versionHash: string) {
+      const entry = versions().find(
+        (item) => item.slug === slug && item.versionHash === versionHash
+      )
+      requireThat(entry, 'Unknown script')
+      return entry
+    },
     list: () =>
       items.map(({ slug, versionHash, manifest, author }) => ({
         slug,
@@ -83,6 +138,19 @@ export function readScripts(db: Database, scope: string) {
       const body = Buffer.from(JSON.stringify(next))
       requireThat(next.length <= 64 && body.length <= 4 * 1024 * 1024, 'Script limit reached')
       const version = Number(row?.version ?? 0) + 1
+      if (prior) {
+        const { manifest, ...record } = prior
+        const entries = versions().filter(
+          (item) => item.slug !== slug || item.versionHash !== prior.versionHash
+        )
+        entries.unshift({ ...record, name: manifest.name, archivedAt: Date.now() })
+        db.prepare('INSERT OR REPLACE INTO records VALUES (?,?,?,?)').run(
+          family,
+          historyScope,
+          version,
+          Buffer.from(JSON.stringify({ version: 1, entries: entries.slice(0, 64) }))
+        )
+      }
       db.prepare('INSERT OR REPLACE INTO records VALUES (?,?,?,?)').run(
         family,
         scope,

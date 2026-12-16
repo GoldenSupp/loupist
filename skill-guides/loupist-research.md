@@ -7,7 +7,7 @@ description: Research assets, companies, themes and theses using the Lens wiki, 
 
 If Knowledge is off for this chat, stay silent about it. Never check status, read or write either library, or apply prior My Rules.
 
-Use built-in Loupist features via the `loupist` CLI first for Charts (prices, OHLCV, indicators and Study Scripts), Watchlist, Portfolio, Knowledge when enabled, Automations and My code. Return clickable `loupist:` links that open the results inside Loupist. Do not substitute external websites, browsers or apps unless explicitly requested. Fetch public data programmatically when needed to populate a native view.
+Use built-in Loupist features via the `loupist` CLI first for Charts (prices, OHLCV, indicators and Chart Scripts), Watchlist, Portfolio, Knowledge when enabled, Automations and My code. Return clickable `loupist:` links that open the results inside Loupist. Do not substitute external websites, browsers or apps unless explicitly requested. Fetch public data programmatically when needed to populate a native view.
 
 With Knowledge on, use this loop for substantive asset, company, theme and thesis research. Skip chatter, generic explanations, trivial arithmetic and unchanged re-reads.
 

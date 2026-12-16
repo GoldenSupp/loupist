@@ -20,6 +20,16 @@ export function isScriptCommand(command: ChartCommand): command is ScriptCommand
   return command.action.startsWith('script-')
 }
 
+export function isScriptWrite({ action }: ScriptCommand) {
+  return [
+    'script-attach',
+    'script-revise',
+    'script-put',
+    'script-delete',
+    'script-restore'
+  ].includes(action)
+}
+
 function definition(source: string, slug: string, author: Actor): ScriptRecord {
   const { manifest } = compileScript(source)
   const versionHash = scriptHash(source)
@@ -160,7 +170,20 @@ export function scriptCommand(
   switch (c.action) {
     case 'script-list':
       return { script: { ok: true, scripts: readScripts(db, scope).list() } }
+    case 'script-history':
+      return { script: { ok: true, history: readScripts(db, scope).history(c.slug) } }
     case 'script-get': {
+      if (c.versionHash) {
+        requireThat(c.slug && !c.id, 'Invalid study: specify a script slug for history')
+        const library = readScripts(db, scope)
+        const current = library.find(c.slug)
+        if (current?.versionHash !== c.versionHash) {
+          const archived = library.archived(c.slug, c.versionHash)
+          return {
+            script: { ok: true, script: definition(archived.source, c.slug, archived.author) }
+          }
+        }
+      }
       requireThat(!!c.id !== !!c.slug, 'Invalid study: specify one script slug or instance ID')
       const script = c.slug
         ? readScripts(db, scope).get(c.slug)
@@ -176,14 +199,18 @@ export function scriptCommand(
       } catch (error) {
         return { script: { ok: false, diagnostic: scriptDiagnostic(error) } }
       }
+    case 'script-restore':
     case 'script-put': {
+      const library = readScripts(db, scope)
+      const source =
+        c.action === 'script-restore' ? library.archived(c.slug, c.versionHash).source : c.source
       let draft: ScriptRecord
       try {
-        draft = definition(c.source, c.slug, actor)
+        draft = definition(source, c.slug, actor)
       } catch (error) {
         return { script: { ok: false, diagnostic: scriptDiagnostic(error) } }
       }
-      const script = readScripts(db, scope).write(c.slug, c.expectedHash, actor, draft)
+      const script = library.write(c.slug, c.expectedHash, actor, draft)
       return { script: { ok: true, script, versionHash: draft.versionHash } }
     }
     case 'script-delete':

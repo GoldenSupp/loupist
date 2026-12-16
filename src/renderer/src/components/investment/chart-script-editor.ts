@@ -5,6 +5,7 @@ export type ChartScriptTarget = {
   source?: string
   versionHash?: string
   id?: string
+  restoring?: boolean
 }
 
 type Drawer = {
@@ -18,7 +19,7 @@ type Drawer = {
 }
 
 function start(scope: string, serial: number, target: ChartScriptTarget): Drawer {
-  return { scope, serial, target, open: true, busy: false, dirty: false }
+  return { scope, serial, target, open: true, busy: false, dirty: !!target.restoring }
 }
 
 export function useChartScriptEditor(scope: string) {

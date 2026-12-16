@@ -40,6 +40,8 @@ function handler(action: string): CommandHandler {
         'template list',
         'script put',
         'script list',
+        'script history',
+        'script restore',
         'script get',
         'script delete',
         'script check',
