@@ -21,6 +21,7 @@ import type { LensCall } from './lens-api'
 import { FilePreview, ImportedWorlds } from './LensFilePreview'
 
 type Props = {
+  workspace: string
   domain: 'lens' | 'world'
   request: LensCall
   refresh: () => void
@@ -302,11 +303,11 @@ export function LensExchange(props: Props) {
       return
     }
     return window.api.loupist?.subscribe((notice) => {
-      if (notice.domain === 'knowledge' && notice.revoked) {
+      if (notice.workspace === props.workspace && notice.domain === 'knowledge' && notice.revoked) {
         setActive(undefined)
       }
     })
-  }, [direction])
+  }, [direction, props.workspace])
   return (
     <div className="flex flex-wrap items-center gap-1">
       <Button

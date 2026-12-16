@@ -124,6 +124,7 @@ export function KnowledgeHub({
         <div className="flex flex-wrap items-center gap-1">
           {tab === 'world' && model.scope.host === 'local' && (
             <LensExchange
+              workspace={model.scope.workspace}
               domain="world"
               request={request}
               refresh={() => dispatchWorld({ type: 'selectItem', selection: null })}

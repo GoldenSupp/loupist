@@ -18,8 +18,9 @@ import { handleComparison } from './compare'
 import { evaluateChecks } from './checks'
 import { exportLens, importLens } from './exchange'
 import { citationRefs } from './guards'
+import { lensRoot } from './files'
 import { ensureIndex, listPages } from './index'
-import { authorizedLegacy, type LegacyScope } from './migration'
+import { authorizedLegacy, legacyDatabase, type LegacyScope } from './migration'
 import { pickDraft, author, evidence, handleRules } from './page-input'
 import { lensExists, readRules, withLens, type LensLibrary } from './store'
 
@@ -235,6 +236,9 @@ export function runLens(directory: string, work: LensWork, live: () => void) {
   requireThat(/^[a-f0-9]{64}$/.test(work.scopeKey), 'denied')
   const root = join(directory, 'loupist', 'lens', work.scopeKey)
   const action = work.request.action
+  if (action === 'status' && !lensRoot(root, false) && !legacyDatabase(directory)) {
+    return { pages: 0, checks: 0, rulesEnabled: false }
+  }
   if (action === 'activeRules') {
     const rules = readRules(root)
     return rules?.enabled ? rules.body : undefined

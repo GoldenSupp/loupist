@@ -9,7 +9,7 @@ export const ROOT_HELP_TEXT_PRIMARY = [
   '  watchlist list|add|remove Manage listings and get exact chart IDs for live quotes',
   '  portfolio                 Manage live and paper books and stream account positions',
   '  world                     Search entities, graph connections and their sources',
-  '  lens                      Read and evaluate saved conditions',
+  '  lens                      Manage wiki pages, My Rules, comparisons and checks',
   '  knowledge ingest          Import original CSV or JSON records from stdin',
   '  automations program       Register local scripts for review in My programs & bots',
   '',

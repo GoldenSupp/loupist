@@ -71,7 +71,7 @@ export function WorkspaceObjectTree({
   const revealChart = useEffectEvent(model.openObject)
   const [recover, setRecover] = useState<() => void>()
   const [saved, setSaved] = useState<string[]>([])
-  const [lensCount, setLensCount] = useState<number>()
+  const [lensState, setLensState] = useState<{ workspace: string; count: number }>()
   const [knowledgeEntityState, setKnowledgeEntityState] = useState<
     { workspace: string; count: number } | undefined
   >(undefined)
@@ -91,12 +91,12 @@ export function WorkspaceObjectTree({
         .catch(() => undefined)
         .then((result) => {
           if (mounted && sequence === ticket) {
-            setLensCount(
+            setLensState(
               result &&
                 typeof result === 'object' &&
                 'pages' in result &&
                 typeof result.pages === 'number'
-                ? result.pages
+                ? { workspace: workspaceId, count: result.pages }
                 : undefined
             )
           }
@@ -268,13 +268,18 @@ export function WorkspaceObjectTree({
   const rows = buildWorkspaceTreeRows({
     t,
     scope,
-    lensCount,
+    lensCount:
+      scope.host === 'local' && lensState?.workspace === scope.workspace
+        ? lensState.count
+        : undefined,
     active: automationsActive ? null : active,
     sessions,
     chartItems,
     assetCount: watch && typeof watch === 'object' ? watch.entries.length : assets.length,
     knowledgeEntityCount:
-      knowledgeEntityState?.workspace === scope.workspace ? knowledgeEntityState.count : undefined,
+      scope.host === 'local' && knowledgeEntityState?.workspace === scope.workspace
+        ? knowledgeEntityState.count
+        : undefined,
     automationsCount: count,
     automationsActive,
     hiddenSections: treePrefs,

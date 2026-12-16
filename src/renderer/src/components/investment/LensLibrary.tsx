@@ -148,6 +148,7 @@ export function NewLensPage({
 }
 
 export function LensLibrary({
+  workspace,
   library,
   request,
   refresh,
@@ -156,6 +157,7 @@ export function LensLibrary({
   version,
   drafts
 }: {
+  workspace: string
   library: Awaited<ReturnType<typeof loadLibrary>>
   request: LensCall
   refresh: () => void
@@ -233,7 +235,7 @@ export function LensLibrary({
           <p className="text-muted-foreground">
             {t(
               'investment.wiki.revoked',
-              'Some older pages are unavailable. Review access in World.'
+              'Some older pages are unavailable because access to their sources could not be verified.'
             )}
           </p>
         )}
@@ -267,7 +269,7 @@ export function LensLibrary({
         )}
       </div>
       <div className="border-t pt-2">
-        <LensExchange domain="lens" request={request} refresh={refresh} />
+        <LensExchange workspace={workspace} domain="lens" request={request} refresh={refresh} />
       </div>
     </nav>
   )

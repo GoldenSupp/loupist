@@ -102,7 +102,10 @@ export function comparePeers(
           : []
       )
       const cut = Math.max(...snapshots.map((s) => end(s.period)))
-      const rows = snapshots.filter((s) => end(s.period) === cut)
+      const rows =
+        selected.periodSelector.mode === 'exact'
+          ? snapshots
+          : snapshots.filter((s) => end(s.period) === cut)
       if (!rows.length) {
         return { entity, source: 'unbound' }
       }

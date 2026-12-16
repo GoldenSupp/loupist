@@ -963,7 +963,7 @@
       "rules": "My Rules",
       "on": "On",
       "off": "Off",
-      "revoked": "Some older pages are unavailable. Review access in World.",
+      "revoked": "Some older pages are unavailable because access to their sources could not be verified.",
       "attention": "Needs attention",
       "searchFailed": "Search unavailable. Try again.",
       "noResults": "No matching pages.",

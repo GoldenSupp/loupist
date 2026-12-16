@@ -146,6 +146,10 @@ export function LensCompareMatrix({ detail, request, refresh, readOnly }: Compar
             {t('investment.lens.retry', 'Retry')}
           </Button>
         </div>
+      ) : start > 0 && !result.rows.length ? (
+        <Button variant="outline" size="xs" onClick={() => setStart(0)}>
+          {t('investment.lens.previous', 'Previous')}
+        </Button>
       ) : !result.total ? (
         <p className="text-muted-foreground">
           {t(

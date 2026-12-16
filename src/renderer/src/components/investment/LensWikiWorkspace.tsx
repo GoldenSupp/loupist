@@ -194,6 +194,7 @@ function Wiki({
   }
   const rail = (
     <LensLibrary
+      workspace={model.scope.workspace}
       library={library.data}
       {...{ request, refresh, select, version, drafts }}
       current={key}

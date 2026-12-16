@@ -14,9 +14,14 @@ import type { LensLibrary } from './store'
 
 export type LegacyScope = { scope: string; viewer: string; destination: string }
 
-export function legacyLens(directory: string, owner: LegacyScope) {
+export function legacyDatabase(directory: string) {
   const path = join(directory, 'loupist', 'knowledge-v1.sqlite')
-  if (!existsSync(path)) {
+  return existsSync(path) ? path : undefined
+}
+
+export function legacyLens(directory: string, owner: LegacyScope) {
+  const path = legacyDatabase(directory)
+  if (!path) {
     return
   }
   const lease = pinKnowledgeFile(path)
