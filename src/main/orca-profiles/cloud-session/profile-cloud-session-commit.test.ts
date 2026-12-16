@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setSecretStore, type SecretSealing } from '../../../shared/secure-storage/secret-store'
-import type { OrcaCloudAuthConfig } from '../cloud-auth/profile-cloud-auth-config'
+import * as cloudAuth from '../cloud-auth/profile-cloud-auth-config'
+import { cloudAuthFixture as config } from '../cloud-auth/profile-cloud-auth-config.fixture'
 import type { OrcaCloudSessionExchangeResponse } from './profile-cloud-session-exchange'
 import type { ActiveOrcaProfileState } from '../profile-index-store'
 import { refreshOrcaCloudCapabilities } from '../cloud-auth/profile-cloud-client'
@@ -70,9 +71,6 @@ import {
   getCurrentOrcaProfileAuthStatus,
   signOutCurrentOrcaProfile
 } from '../cloud-auth/profile-cloud-service'
-
-// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: revoke is mocked; nothing reads an endpoint.
-const config = {} as OrcaCloudAuthConfig
 
 function exchangeFor(userId: string, refreshToken: string): OrcaCloudSessionExchangeResponse {
   return {
@@ -146,7 +144,7 @@ describe('commitExchangedCloudSession', () => {
   })
 
   afterEach(() => {
-    vi.unstubAllEnvs()
+    vi.restoreAllMocks()
     vi.unstubAllGlobals()
     rmSync(userDataPath, { recursive: true, force: true })
   })
@@ -236,10 +234,7 @@ describe('commitExchangedCloudSession', () => {
       }
     })
     vi.stubGlobal('fetch', async () => Response.json(body))
-    const reply = await refreshOrcaCloudCapabilities(
-      { ...config, capabilitiesEndpoint: 'https://auth.example.test/capabilities' },
-      session
-    )
+    const reply = await refreshOrcaCloudCapabilities(config, session)
     expect(reply.capabilities.refreshedAtSource).toBe('fallback')
     commitCloudSessionCapabilities(profileId, userDataPath, ticket(), reply)
     const next = commitCloudSessionRotation(profileId, userDataPath, ticket(), session, {
@@ -500,8 +495,7 @@ describe('commitExchangedCloudSession', () => {
   })
 
   it('persists one unexpectedSignoutEventId per revocation, clears it on sign-in, and skips it on explicit sign-out', async () => {
-    vi.stubEnv('ORCA_CLOUD_API_URL', 'https://auth.example.test')
-    vi.stubEnv('ORCA_CLOUD_CLIENT_ID', 'client-sample')
+    vi.spyOn(cloudAuth, 'getOrcaCloudAuthConfig').mockReturnValue({ configured: true, config })
 
     const expiredExchange = { ...exchangeFor('user-a', 'a-expired'), expiresAt: 1 }
     signInAs(expiredExchange)
@@ -521,7 +515,7 @@ describe('commitExchangedCloudSession', () => {
     })
     try {
       const refreshResult = await readFreshOrcaCloudSession(
-        { ...config, refreshEndpoint: 'https://auth.example.test/refresh' },
+        config,
         ensureActiveOrcaProfile(userDataPath),
         userDataPath
       )

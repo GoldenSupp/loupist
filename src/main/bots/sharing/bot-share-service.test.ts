@@ -155,25 +155,23 @@ it('classifies receive failures by category while leaving unknown, existing, and
   expect(disabled instanceof Error ? disabled.message : '').toBe(BOT_SHARE_ERRORS.unavailable)
 })
 
-function reviewService(fetcher: typeof fetch, downloadRoot: string): BotShareService {
-  const candidates = new BotShareCandidates(join(root, 'candidates'))
+function reviewService(client: BotShareClient, response?: Response): BotShareService {
   return new BotShareService({
-    client: new BotShareClient({
-      apiUrl: 'https://share.onorca.dev',
-      fetcher,
-      auth: async () => {
-        throw new Error('not signed in')
-      }
-    }),
-    candidates,
+    client,
+    candidates: new BotShareCandidates(join(root, 'candidates')),
     readShareable: async () => {
       throw new Error('unused')
     },
     download: {
-      temporaryRoot: downloadRoot,
+      temporaryRoot: join(root, 'downloads'),
       allowedOrigins: ['https://storage.example'],
       requireHttps: true,
-      fetcher
+      fetcher: async () => {
+        if (!response) {
+          throw new Error('Unexpected download')
+        }
+        return response
+      }
     }
   })
 }
@@ -246,20 +244,20 @@ it('logs only step and sanitized status or code on review failure without URLs, 
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
   const secretToken = 'secret-grant-token-98765'
   const secretUrl = `https://storage.example/bucket/pkg.tar.gz?X-Goog-Signature=${secretToken}`
-  const downloadRoot = join(root, 'downloads')
+  // Supply only this client's replies so hosted sharing stays disabled.
+  const offline = async (): Promise<never> => {
+    throw new Error('Unexpected hosted request')
+  }
+  const client = new BotShareClient({ auth: offline, fetcher: offline })
   try {
-    // 1. resolve failure (HTTP 503 with sensitive text in body)
-    const resolveFail = reviewService(
-      async () =>
-        new Response(
-          JSON.stringify({
-            code: 'skill_download_disabled',
-            message: `Blocked ${secretUrl} Bearer ${secretToken}`
-          }),
-          { status: 503, headers: { 'content-type': 'application/json' } }
-        ),
-      downloadRoot
-    )
+    client.resolveShare = async () => {
+      throw new SkillCloudRequestError(
+        503,
+        'skill_download_disabled',
+        `Blocked ${secretUrl} Bearer ${secretToken}`
+      )
+    }
+    const resolveFail = reviewService(client)
     await expect(resolveFail.review('share_fake_1')).rejects.toThrow(BOT_SHARE_ERRORS.unreachable)
     expect(warn).toHaveBeenCalledTimes(1)
     const resolveLog = String(warn.mock.calls[0]?.[0] ?? '')
@@ -287,19 +285,15 @@ it('logs only step and sanitized status or code on review failure without URLs, 
       publishedAt: '2026-12-01T00:00:00Z'
     }
     const grant = { url: secretUrl, expiresAt: '2099-01-01T00:00:00.000Z' }
-    const downloadFail = reviewService(async (input) => {
-      const url = String(input)
-      if (url.endsWith('/v1/bot-shares/share_fake_2')) {
-        return Response.json({ share: { version } })
-      }
-      if (url.endsWith('/download-grants')) {
-        return Response.json({ grant, version })
-      }
-      return new Response('<html>oops</html>', {
+    client.resolveShare = async () => version
+    client.downloadGrant = async () => ({ grant, version })
+    const downloadFail = reviewService(
+      client,
+      new Response('<html>oops</html>', {
         status: 200,
         headers: { 'content-type': 'text/html' }
       })
-    }, downloadRoot)
+    )
     await expect(downloadFail.review('share_fake_2')).rejects.toThrow(
       BOT_SHARE_ERRORS.packageInvalid
     )
@@ -312,16 +306,10 @@ it('logs only step and sanitized status or code on review failure without URLs, 
 
     // 2b. download failure (storage HTTP 403 on invalid/expired signed grant -> packageInvalid, 503 -> unreachable)
     warn.mockClear()
-    const download403 = reviewService(async (input) => {
-      const url = String(input)
-      if (url.endsWith('/v1/bot-shares/share_fake_403')) {
-        return Response.json({ share: { version } })
-      }
-      if (url.endsWith('/download-grants')) {
-        return Response.json({ grant, version })
-      }
-      return new Response('<Error><Code>ExpiredToken</Code></Error>', { status: 403 })
-    }, downloadRoot)
+    const download403 = reviewService(
+      client,
+      new Response('<Error><Code>ExpiredToken</Code></Error>', { status: 403 })
+    )
     await expect(download403.review('share_fake_403')).rejects.toThrow(
       BOT_SHARE_ERRORS.packageInvalid
     )
@@ -334,16 +322,7 @@ it('logs only step and sanitized status or code on review failure without URLs, 
     expect(download403Log).not.toContain(secretToken)
 
     warn.mockClear()
-    const download503 = reviewService(async (input) => {
-      const url = String(input)
-      if (url.endsWith('/v1/bot-shares/share_fake_503')) {
-        return Response.json({ share: { version } })
-      }
-      if (url.endsWith('/download-grants')) {
-        return Response.json({ grant, version })
-      }
-      return new Response('unavailable', { status: 503 })
-    }, downloadRoot)
+    const download503 = reviewService(client, new Response('unavailable', { status: 503 }))
     await expect(download503.review('share_fake_503')).rejects.toThrow(BOT_SHARE_ERRORS.unreachable)
     expect(warn).toHaveBeenCalledTimes(1)
     const download503Log = String(warn.mock.calls[0]?.[0] ?? '')
@@ -354,22 +333,16 @@ it('logs only step and sanitized status or code on review failure without URLs, 
 
     // 3. unpack failure (newer schema archive)
     warn.mockClear()
-    const unpackFail = reviewService(async (input) => {
-      const url = String(input)
-      if (url.endsWith('/v1/bot-shares/share_fake_3')) {
-        return Response.json({ share: { version } })
-      }
-      if (url.endsWith('/download-grants')) {
-        return Response.json({ grant, version })
-      }
-      return new Response(new Uint8Array(archive.bytes), {
+    const unpackFail = reviewService(
+      client,
+      new Response(new Uint8Array(archive.bytes), {
         status: 200,
         headers: {
           'content-type': SKILL_PACKAGE_CONTENT_TYPE,
           'content-length': String(archive.compressedBytes)
         }
       })
-    }, downloadRoot)
+    )
     await expect(unpackFail.review('share_fake_3')).rejects.toThrow(BOT_PACKAGE_NEWER_ERROR)
     expect(warn).toHaveBeenCalledTimes(1)
     const unpackLog = String(warn.mock.calls[0]?.[0] ?? '')
@@ -381,9 +354,10 @@ it('logs only step and sanitized status or code on review failure without URLs, 
 
     // 4. arbitrary error message containing URL and token is scrubbed to code=unknown
     warn.mockClear()
-    const unknownFail = reviewService(async () => {
+    client.resolveShare = async () => {
       throw new Error(`Unexpected error contacting ${secretUrl} token=${secretToken}`)
-    }, downloadRoot)
+    }
+    const unknownFail = reviewService(client)
     await expect(unknownFail.review('share_fake_4')).rejects.toThrow('Unexpected error')
     expect(warn).toHaveBeenCalledTimes(1)
     const unknownLog = String(warn.mock.calls[0]?.[0] ?? '')

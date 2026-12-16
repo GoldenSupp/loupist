@@ -123,7 +123,7 @@ export class BackendPortRpcCore {
     options?: { idleExempt?: boolean }
   ): Promise<unknown> {
     if (this.closed) {
-      return Promise.reject(new Error('Loupist disconnected. Try again after it reconnects.'))
+      return Promise.reject(disconnected())
     }
     if (signal?.aborted) {
       return Promise.reject(cancelled())
@@ -191,7 +191,7 @@ export class BackendPortRpcCore {
     this.port.close()
     this.pending.forEach((call) => {
       call.release?.()
-      call.reject(new Error('Loupist disconnected. Try again after it reconnects.'))
+      call.reject(disconnected())
     })
     this.pending.clear()
     this.pendingBudget.clear()
@@ -308,6 +308,11 @@ export class BackendPortRpcCore {
     }
     this.stallWatch.reset(this.isInFlight)
   }
+}
+
+function disconnected(): Error {
+  const message = 'Loupist disconnected. Try again after it reconnects.'
+  return Object.assign(new Error(message), { name: 'BackendDisconnectedError' })
 }
 
 function cancelled(): Error {

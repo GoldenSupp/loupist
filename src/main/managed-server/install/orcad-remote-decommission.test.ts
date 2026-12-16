@@ -50,7 +50,7 @@ const slot = {
   host: getRemoteHostPlatform('linux-x64'),
   remoteHome: '/home/u',
   nodePath: '/usr/bin/node',
-  userDataDir: '/home/u/.orca',
+  userDataDir: '/home/u/.loupist-desktop',
   bindHost: '127.0.0.1',
   port: 7777
 }
@@ -162,6 +162,7 @@ it.each([false, true])(
     }
     expect(journal.transaction.request).toMatchObject({
       schemaVersion: 2,
+      instance: { lockPath: '/home/u/.loupist-desktop/loupist.lock' },
       admissionDeadline: 60_000
     })
     if (claimed) {

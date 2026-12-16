@@ -18,22 +18,7 @@ import { renewRelayAuthorization } from '../../runtime/mobile-cloud-relay/sessio
 import { RelaySessionBroker } from '../../runtime/mobile-cloud-relay/session-lifecycle/relay-session-broker'
 import type { MobileSocketWiring } from '../../runtime/rpc/mobile/mobile-socket-wiring'
 import { OrcaCloudRequestError, refreshOrcaCloudSession } from '../cloud-auth/profile-cloud-client'
-import {
-  getOrcaCloudAuthConfig,
-  type OrcaCloudAuthConfig
-} from '../cloud-auth/profile-cloud-auth-config'
-
-function testAuthConfig(apiUrl: string): OrcaCloudAuthConfig {
-  const resolved = getOrcaCloudAuthConfig(
-    { ORCA_CLOUD_API_URL: apiUrl, ORCA_CLOUD_CLIENT_ID: 'orca-desktop' },
-    false,
-    false
-  )
-  if (!resolved.configured) {
-    throw new Error('expected configured test auth config')
-  }
-  return resolved.config
-}
+import { cloudAuthFixture } from '../cloud-auth/profile-cloud-auth-config.fixture'
 
 function createFakeBrokerControlSocket(): WebSocket {
   const sock = Object.assign(new EventEmitter(), {
@@ -268,7 +253,7 @@ describe('sleep-gate follow-up regression proofs', () => {
     let fetchCalls = 0
     const result = await renewRelayAuthorization(
       {
-        authConfig: testAuthConfig('https://cloud.example.test'),
+        authConfig: cloudAuthFixture,
         keypair: { publicKey: kp.publicKey, secretKey: kp.secretKey, publicKeyB64: '' },
         isCurrent: () => true,
         refreshAccessToken: async () => {
@@ -302,7 +287,12 @@ describe('sleep-gate follow-up regression proofs', () => {
     if (!addr || typeof addr === 'string') {
       throw new Error('expected TCP address')
     }
-    const authConfig = testAuthConfig(`http://127.0.0.1:${addr.port}`)
+    const origin = `http://127.0.0.1:${addr.port}`
+    const authConfig = {
+      ...cloudAuthFixture,
+      apiBaseUrl: origin,
+      refreshEndpoint: `${origin}/refresh`
+    }
     let caughtError: unknown = null
     try {
       await refreshOrcaCloudSession(authConfig, {
@@ -329,7 +319,7 @@ describe('sleep-gate follow-up regression proofs', () => {
     let refreshCalls = 0
     let relayTokenCalls = 0
     const fakeFetch: typeof globalThis.fetch = async (input) => {
-      if (String(input).endsWith('/v1/desktop/auth/relay-token')) {
+      if (String(input) === authConfig.relayTokenEndpoint) {
         relayTokenCalls++
         return new Response(
           JSON.stringify({
