@@ -43,14 +43,6 @@ export function programIsRunning(p: Program) {
   return p.status === 'running' || (!!p.last && p.last.ended === undefined)
 }
 
-const statusDot = {
-  stopped: 'bg-muted-foreground/60',
-  running: 'bg-status-success',
-  waiting: 'bg-status-success',
-  modified: 'bg-status-warning',
-  error: 'bg-destructive'
-}
-
 export function ProgramStatus({ p }: { p: Program }) {
   const t = useTranslate()
   return (
@@ -62,7 +54,16 @@ export function ProgramStatus({ p }: { p: Program }) {
         p.status === 'error' && 'text-destructive'
       )}
     >
-      <span aria-hidden className={cn('size-2 shrink-0 rounded-full', statusDot[p.status])} />
+      <span
+        aria-hidden
+        className={cn(
+          'size-2 shrink-0 rounded-full',
+          p.status === 'stopped' && 'bg-muted-foreground/60',
+          (p.status === 'running' || p.status === 'waiting') && 'bg-status-success',
+          p.status === 'modified' && 'bg-status-warning',
+          p.status === 'error' && 'bg-destructive'
+        )}
+      />
       {labels(t)[p.status]}
     </span>
   )
