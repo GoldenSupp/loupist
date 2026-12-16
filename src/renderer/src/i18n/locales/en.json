@@ -33847,8 +33847,6 @@
       "contextEnvVars": "Environment variables",
       "contextEnvCount": "{{count}} inherited",
       "contextNone": "None",
-      "contextSecrets": "Project secrets",
-      "contextSecretsGranted": "{{granted}} of {{total}} granted",
       "contextSkills": "Project skills",
       "contextSkillsLinked": "Linked",
       "contextInstructions": "Instructions",
@@ -34203,8 +34201,7 @@
       "project": "Project",
       "boundProject": "Bound project",
       "boundProjectDetail": "Optional. Leave unset to keep this bot as a standalone folder bot.",
-      "standaloneBot": "None (standalone)",
-      "secretGrantDetail": "Allow this bot to use this project secret during owner-approved runs."
+      "standaloneBot": "None (standalone)"
     },
     "items": {
       "activity": {

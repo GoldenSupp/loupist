@@ -33125,8 +33125,6 @@
       "contextEnvVars": "환경 변수",
       "contextEnvCount": "{{count}}개 상속됨",
       "contextNone": "없음",
-      "contextSecrets": "프로젝트 시크릿",
-      "contextSecretsGranted": "{{total}}개 중 {{granted}}개 허용됨",
       "contextSkills": "프로젝트 스킬",
       "contextSkillsLinked": "연결됨",
       "contextInstructions": "지침",
@@ -34365,8 +34363,7 @@
       "project": "프로젝트",
       "boundProject": "연결된 프로젝트",
       "boundProjectDetail": "선택 사항입니다. 연결하지 않으면 프로젝트 없이 자체 폴더로 동작합니다.",
-      "standaloneBot": "연결 안 함",
-      "secretGrantDetail": "봇 소유자가 승인한 실행에서 이 봇이 이 프로젝트 시크릿을 사용할 수 있게 합니다."
+      "standaloneBot": "연결 안 함"
     },
     "failures": {
       "lookUnfinished": "마지막 둘러보기가 끝나지 않았습니다.",

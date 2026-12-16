@@ -1962,8 +1962,6 @@
       "upNext_other": "{{count}} new suggestions"
     },
     "panel": {
-      "contextSecrets": "Project secrets",
-      "contextSecretsGranted": "{{granted}} of {{total}} granted",
       "needYou_one": "{{count}} needs you",
       "needYou_other": "{{count}} need you",
       "showNeedYou_one": "Show panel · {{count}} needs you",
@@ -1990,7 +1988,6 @@
     "settingsView": {
       "memoryFiles_one": "{{count}} file",
       "memoryFiles_other": "{{count}} files",
-      "secretGrantDetail": "Allow this bot to use this project secret during owner-approved runs.",
       "youAndOthers_one": "You and {{count}} other",
       "youAndOthers_other": "You and {{count}} others"
     },
