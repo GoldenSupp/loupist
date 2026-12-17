@@ -51,6 +51,10 @@ pub struct Request {
 }
 
 impl Request {
+    fn evidence_page(&self) -> bool {
+        self.mode != Mode::Neighborhood || self.from.is_some()
+    }
+
     fn validate(&self, generation: i64) -> Result<()> {
         if self.generation.is_some_and(|g| g != generation) {
             return Err(Error::HeadConflict);
@@ -94,6 +98,7 @@ struct Fact {
     title: String,
     url: Option<String>,
     raw_row: Option<Value>,
+    identifiers: Option<Value>,
     excerpt: String,
     aliases: Vec<String>,
     observation: Option<ObservationRecord>,
@@ -285,6 +290,7 @@ impl Cut {
             let record = &change["figure"]["record"];
             let mut cell = None;
             let mut raw_row = None;
+            let mut identifiers = None;
             let mut aliases = Vec::new();
             let observation = if record.is_object() {
                 let obs: ObservationRecord = serde_json::from_value(record["observation"].clone())
@@ -295,18 +301,34 @@ impl Cut {
                 {
                     continue;
                 }
-                let class = record["subject"]["assets"].as_array().and_then(|assets| {
-                    assets
-                        .iter()
-                        .rev()
-                        .find_map(|a| a[1]["security"]["shareClass"].as_str())
-                });
+                let subject = &record["subject"];
+                let claim: Option<crate::ingest::Claim> =
+                    serde_json::from_value(subject["claim"].clone()).map_err(|_| Error::Storage)?;
+                if let Some(c) = &claim {
+                    identifiers = c.identifiers(field(subject, "name")?);
+                    if !c.ticker.is_empty() {
+                        aliases.push(c.ticker.clone());
+                    }
+                }
+                let class = record["subject"]["assets"]
+                    .as_array()
+                    .and_then(|assets| {
+                        assets
+                            .iter()
+                            .rev()
+                            .find_map(|a| a[1]["security"]["shareClass"].as_str())
+                    })
+                    .or_else(|| {
+                        claim
+                            .as_ref()
+                            .map(|c| c.terms.as_str())
+                            .filter(|t| !t.is_empty())
+                    });
                 let mut source_cell = json!({
                     "sourceDigest":change["figure"]["digest"],"byteStart":record["start"],"byteEnd":record["end"],
                     "row":record["row"],"pointer":record["pointer"],"label":record["label"],
                     "shareClass":class
                 });
-                let subject = &record["subject"];
                 if let Some(category) = subject["assets"][0][1]["instrument"]["category"].as_str() {
                     source_cell["instrument"] = json!(category);
                 }
@@ -361,6 +383,7 @@ impl Cut {
                         title: field(edit, "title")?.into(),
                         url: edit["url"].as_str().map(str::to_owned),
                         raw_row,
+                        identifiers,
                         excerpt,
                         aliases,
                         observation,
@@ -437,17 +460,21 @@ impl Entry {
         } else {
             0
         };
-        let more = offset + limit < result.rows.len().max(canvas.total).max(refs_len);
+        let next = offset + limit;
+        let more_canvas = next < canvas.total;
+        let more = more_canvas || next < result.rows.len().max(refs_len);
+        let truncated = canvas.truncated || result.truncated;
         Ok(json!({
             "restrictedRefs": refs,
             "generation": self.stamp.generation,
             "entityCount": graph.entities.len(),
-            "cursor": more.then_some(offset+limit),
+            "cursor": more.then_some(next),
+            "canvas": { "cursor": more_canvas.then_some(next), "truncated": more_canvas || truncated },
             "hits": hits,
             "nodes": canvas.nodes,
             "edges": canvas.edges,
             "collapsed": canvas.collapsed,
-            "truncated": more || canvas.truncated || result.truncated,
+            "truncated": more || truncated,
             "sharedNeighbors": result.shared,
             "sharedRelations": result.relations,
             "alignedMetrics": result.metrics,

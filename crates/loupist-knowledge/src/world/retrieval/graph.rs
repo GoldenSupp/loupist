@@ -12,6 +12,7 @@ pub(super) struct Entity {
     pub id: String,
     pub label: String,
     pub facts: Vec<usize>,
+    pub degree: usize,
 }
 
 pub(super) struct Assertion {
@@ -130,9 +131,16 @@ impl WorldCsr {
         for f in facts.values() {
             if let Some(o) = &f.observation {
                 let asset = &o.measurement.asset_id;
-                let candidate = assets.entry(key(&f.from)).or_insert(Some(asset.clone()));
-                if candidate.as_ref() != Some(asset) {
-                    *candidate = None;
+                for alias in std::iter::once(&f.from)
+                    .chain(&f.aliases)
+                    .filter(|a| *a != asset)
+                {
+                    let candidate = assets
+                        .entry(key(alias))
+                        .or_insert_with(|| Some(asset.clone()));
+                    if candidate.as_ref() != Some(asset) {
+                        *candidate = None;
+                    }
                 }
             }
         }
@@ -151,9 +159,14 @@ impl WorldCsr {
                         id,
                         label: name.into(),
                         facts: vec![],
+                        degree: 0,
                     });
                     n
                 });
+                // Keep a pre-import Inspector link usable when its label gains a unique asset.
+                if asset.is_none() && assets.get(&norm).is_some_and(Option::is_some) {
+                    lookup.insert(digest(format!("label:{norm}").as_bytes()), Some(n));
+                }
                 for alias in std::iter::once(norm).chain(aliases.iter().map(|s| key(s))) {
                     let slot = lookup.entry(alias).or_insert(Some(n));
                     if *slot != Some(n) {
@@ -181,6 +194,7 @@ impl WorldCsr {
                 (!crate::ingest::metrics::quantity_label(&target)
                     || assets.get(&target).is_some_and(Option::is_some))
                 .then(|| enroll(&fact.to, target, None, &[]))
+                .filter(|&n| n != from)
             };
             assertions.push(Assertion {
                 fact,
@@ -199,8 +213,14 @@ impl WorldCsr {
                 .then(a.cmp(&b))
         };
         ordered.sort_unstable_by(order);
-        for e in &mut entities {
+        for (n, e) in entities.iter_mut().enumerate() {
             e.facts.sort_unstable_by(order);
+            e.degree = e
+                .facts
+                .iter()
+                .filter_map(|&i| assertions[i].other(n))
+                .collect::<HashSet<_>>()
+                .len();
         }
         let groups = Communities::build(&entities, &assertions);
         let base = entities.len();
@@ -210,10 +230,7 @@ impl WorldCsr {
         for (i, a) in assertions.iter().enumerate() {
             let next = spans + span_ids.len();
             let span = *span_ids.entry(&a.fact.span).or_insert(next);
-            for n in [Some(a.from), a.to.filter(|&t| t != a.from), Some(span)]
-                .into_iter()
-                .flatten()
-            {
+            for n in [Some(a.from), a.to, Some(span)].into_iter().flatten() {
                 arcs.push((n, base + i));
                 arcs.push((base + i, n));
             }
@@ -255,6 +272,9 @@ impl WorldCsr {
         });
         if let Some(url) = &f.url {
             hit["url"] = json!(url);
+        }
+        if let Some(ids) = &f.identifiers {
+            hit["identifiers"] = ids.clone();
         }
         if let Some(row) = &f.raw_row {
             hit["rawRow"] = row.clone();

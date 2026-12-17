@@ -7,8 +7,8 @@ const portfolioHelp: Record<string, string> = {
   create: 'Create a profile portfolio with --book <id> and --mode live or paper.',
   rename: 'Change the display name. The book ID and history are preserved.',
   delete: 'Remove a portfolio from the active list. Undo restores its positions.',
-  undo: 'Revert the latest change to this portfolio and retain the commit history.',
-  history: 'List changes for --book <id>, newest first.',
+  undo: 'Revert the latest recorded revision. Live marks do not create undo steps.',
+  history: 'List recorded changes for --book <id>, newest first. Live marks do not add revisions.',
   summary:
     'Show position counts, reported valuations and P&L by unit and currency. Cash needs a valuation to count toward totals.',
   propose: 'Save a workspace draft for later application.',
@@ -19,6 +19,16 @@ const portfolioHelp: Record<string, string> = {
   stream:
     'Commit NDJSON frames from stdin until EOF or a sequence gap. Read each receipt before continuing.'
 }
+
+const ingestNotes = [
+  'Send original UTF-8 CSV or JSON (up to 1 MiB). Use entity for a company name, including private companies. Use symbol or ticker for a code. Preserve leading zeros and include both name and code when the source links them.',
+  'Listing qualifiers are venue (MIC such as XKOS or a supported Wikidata ID), quoteCurrency and terms. Symbols like 036930.KQ and VOD.L also carry a venue.',
+  'Standard IDs are lei (issuer), isin and figi. Optional figiLevel accepts trading_venue (default), composite, share_class, crypto_asset, crypto_pair or crypto_product.',
+  'No company ID is needed for SOL, BTC, ETFs, FX or other instruments. Set instrument to the source category. Only instrument=crypto accepts network and contract. A contract requires network. Omit lei on instruments.',
+  'Include period or date, metric, value, unit, scope and basis. Include currency for money or per-share figures. Optional fields are lang and scale. Wide rows use metric headers in place of metric and value.',
+  'Use metric and value for tvl, net_flow, market_cap and funding_rate. Other custom measures require an explicit instrument.',
+  'An incomplete receipt saves no rows. Check issues for the first failing row and reason. Never guess missing identifiers.'
+]
 
 function summary(path: string, verb: string) {
   if (path.startsWith('portfolio ')) {
@@ -76,6 +86,7 @@ function command(
   input = false
 ): CommandSpec {
   const program = path.includes(' program ')
+  const canMark = path === 'portfolio ingest' || path === 'portfolio stream'
   const flags = [
     'workspace',
     ...(program ? [] : ['request-id']),
@@ -84,6 +95,7 @@ function command(
   ]
   const booleanFlags = [
     ...(input ? ['stdin'] : []),
+    ...(canMark ? ['marks-only'] : []),
     ...(path === 'portfolio list' ? ['pending'] : [])
   ]
   const verb = path.split(' ').at(-1)!
@@ -95,6 +107,7 @@ function command(
       path,
       position && `<${position}>`,
       input && '--stdin',
+      canMark && '[--marks-only]',
       ...values.map((name) =>
         requiredFlag(path, name) ? `--${name} <value>` : `[--${name} <value>]`
       ),
@@ -108,6 +121,12 @@ function command(
           ...(input
             ? [
                 'Use portfolio.v1 JSON with the current book revision as baseRevision and Unix microseconds for observedUs. A complete snapshot removes omitted positions.',
+                'Changes only to valuation, unrealizedPnl, quote or observation times refresh live values without a new revision. After each committed receipt, advance seq and use result.revision as baseRevision even when unchanged.',
+                ...(canMark
+                  ? [
+                      'Use --marks-only to reject changes to holdings. Send complete rows including any costBasis.'
+                    ]
+                  : []),
                 'Totals include only reported valuations. For cash in its own currency, supply the balance as both quantity and valuation amount.'
               ]
             : []),
@@ -118,7 +137,10 @@ function command(
             : []),
           'See loupist skills get loupist-portfolio for the frame format and a local sync example.'
         ]
-      : ['See loupist skills get loupist-research for World, Lens and structured imports.'],
+      : [
+          ...(path === 'knowledge ingest' ? ingestNotes : []),
+          'See loupist skills get loupist-research for World, Lens and structured imports.'
+        ],
     positionalArgs: position ? [position] : [],
     valueFlags: flags,
     booleanFlags,
