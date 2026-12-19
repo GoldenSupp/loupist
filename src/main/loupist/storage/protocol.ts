@@ -11,17 +11,18 @@ import type { Authority } from '../portfolio/books'
 import type { ChartReply } from '../chart-receipt'
 import type { ChartRequest } from '../../../shared/rpc-contract/chart-params'
 
-export type Family =
-  | 'chart_templates'
-  | 'chart_scripts'
-  | 'watch'
-  | 'saved'
-  | 'views'
-  | 'journal'
-  | 'world_imports'
-  | 'research'
-  | 'programs'
-  | 'chat_knowledge'
+export const recordFamilies = [
+  'chart_templates',
+  'chart_scripts',
+  'watch',
+  'saved',
+  'views',
+  'world_imports',
+  'research',
+  'programs',
+  'chat_knowledge'
+] as const
+export type Family = (typeof recordFamilies)[number]
 export type Row = { family: Family; scope: string }
 export type Version = { body: Uint8Array | null; version: number }
 export type BooksOperation = {
@@ -41,6 +42,7 @@ export type BooksResult = {
 export type Operation =
   | { op: 'lens'; work: LensWork }
   | { op: 'programWorkspaces' }
+  | { op: 'watchCharts'; scope: string; ids: string[] }
   | BooksOperation
   | { op: 'close' }
   | {
@@ -55,7 +57,6 @@ export type Operation =
       op: 'write'
       expected: number
       body: Uint8Array
-      legacy?: boolean
       guard?: Row & { version: number }
     })
 export type Request = { id: number; cancelled?: Int32Array } & Operation

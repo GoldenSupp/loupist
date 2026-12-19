@@ -10,7 +10,8 @@ import type { RpcContext } from '../runtime/rpc/core'
 import type { mainProcessState } from '../startup/main-process-state'
 import { bindChatKnowledge } from './desktop-chat-knowledge'
 import { clearLensInstruction } from './context/lens-instruction'
-import { control, notify } from './desktop-controls'
+import { control, focused, notify, worldQueueControl } from './desktop-controls'
+import { worldProcessor } from './knowledge/desktop-processor'
 import { onKnowledgeCommit } from './world/publisher'
 import { bindDesktopCharts } from './desktop-charts'
 import { desktopPrograms } from './desktop-programs'
@@ -19,7 +20,12 @@ import type { LiveQuotes } from './live-quotes'
 import { ownDesktopAssets } from './lifetime'
 import { registerWorkspaceService } from './rpc'
 import { profileStorage, retireStorage } from './storage/client'
-import { workspaceAccess, workspaceRoomAccess, type Access } from './workspace-access'
+import {
+  desktopReader,
+  workspaceAccess,
+  workspaceRoomAccess,
+  type Access
+} from './workspace-access'
 
 export async function registerLoupist(state: typeof mainProcessState) {
   const { registerDesktopKnowledge } = await import('./desktop-knowledge')
@@ -110,14 +116,11 @@ function bind(
     if ('program' in req) {
       return programs.request(req, ctx)
     }
-    if ('lens' in req) {
-      return chatKnowledgeHost.dispatchRpc(LensParams.parse(req), ctx)
+    if ('lens' in req || 'verb' in req || 'input' in req) {
+      return chatKnowledgeHost.dispatchRpc(req, ctx)
     }
-    if (PortfolioParams.safeParse(req).success) {
-      const { a, target } = await resolve(req.selector, undefined, ctx)
-      return target.dispatch(req, a, ctx)
-    }
-    return chatKnowledgeHost.dispatchRpc(KnowledgeParams.parse(req), ctx)
+    const { a, target } = await resolve(req.selector, undefined, ctx)
+    return target.dispatch(req, a, ctx)
   })
 
   const uncommit = onKnowledgeCommit((scope) => {
@@ -137,6 +140,25 @@ function bind(
         })
       }
     }
+  })
+
+  const unsubscribeQueue = worldProcessor.onQueueChanged((owner) => {
+    for (const target of rooms.values()) {
+      if (target.worldOwner === owner && target.current()) {
+        notify({ domain: 'worldQueue', workspace: target.workspace })
+      }
+    }
+  })
+
+  ipcMain.handle('loupist:worldQueue', async (event, input) => {
+    const { selector, cancelRunId } = worldQueueControl.parse(input)
+    const { a } = await resolve(selector, event)
+    return desktopReader(a, lifetime.signal)('world', (context) => {
+      if (cancelRunId) {
+        focused()
+      }
+      return worldProcessor.activity(context, cancelRunId)
+    })
   })
 
   ipcMain.handle('loupist:lens', async (event, input) => {
@@ -164,6 +186,7 @@ function bind(
   function reset() {
     clearLensInstruction()
     lifetime.abort()
+    worldProcessor.clearHistory()
     quotes.clear()
     chatKnowledgeHost.invalidateContent()
     programs.reset()
@@ -175,12 +198,13 @@ function bind(
   const signOut = account.onSignOutStarted(reset)
   return async () => {
     uncommit()
+    unsubscribeQueue()
     removeCharts()
     chatKnowledgeHost.dispose()
     signOut()
     reset()
     remove()
-    ;['control', 'portfolio', 'knowledge', 'lens'].forEach((k) =>
+    ;['control', 'portfolio', 'knowledge', 'lens', 'worldQueue'].forEach((k) =>
       ipcMain.removeHandler(`loupist:${k}`)
     )
     try {

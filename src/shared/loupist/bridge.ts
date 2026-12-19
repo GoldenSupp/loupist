@@ -3,7 +3,7 @@ import type { WorldPage, WorldQuery } from './world-query'
 export type { WorldPage, WorldQuery, WorldHit, WorldNode, WorldEdge } from './world-query'
 import type { Program, ProgramRequest, ProgramControl } from '../rpc-contract/program-params'
 import type { WorldRevision } from '../world-editor'
-import type { WorldProcessingState } from '../world-processing'
+import type { WorldProcessingQueue, WorldProcessingState } from '../world-processing'
 import type {
   KnowledgeRequest,
   LensWorkspaceRequest,
@@ -36,12 +36,13 @@ export type ChatKnowledgeState = {
 }
 export type Control = {
   selector: string
-  action: 'initializeWorld' | 'access' | 'accept' | 'reject'
+  action: 'initializeWorld' | 'promoteWorld' | 'access' | 'accept' | 'reject'
   domain: Domain
   id?: string
 }
 export type ResearchDraft = {
   operation?: 'configure' | 'extract'
+  processingMode?: WorldProcessingState['mode']
   blocked?: 'stale' | 'unavailable'
   id: string
   summary: string
@@ -74,6 +75,8 @@ export type WorkspaceApi = {
     request: PortfolioRequest
   ): Promise<PortfolioSnapshot | PortfolioReceipt | PortfolioHistory | PortfolioSummaryResult>
   worldQuery(request: WorldQuery & { selector: string; requestId: string }): Promise<WorldPage>
+  worldQueue(request: { selector: string; cancelRunId?: string }): Promise<WorldProcessingQueue>
+  onWorldQueueChanged(listener: (workspace: string) => void): () => void
   knowledge(
     request: KnowledgeRequest & { action: 'world'; verb: 'graph' | 'search' | 'paths' | 'compare' }
   ): Promise<WorldPage>

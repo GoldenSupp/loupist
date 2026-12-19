@@ -1,15 +1,23 @@
 import { createHash } from 'node:crypto'
 import type { ChartState } from '../../../shared/chart'
-import type { ImportPreview, StructuredInput } from '../../../shared/loupist/import'
+import type { ImportPreview, ReplayedImport, StructuredInput } from '../../../shared/loupist/import'
+import { label } from '../../../shared/loupist/world-fields'
+import { worldSourceUrl } from '../../../shared/loupist/public-source-url'
+import { parseInput } from '../../../shared/loupist/input-issue'
 import type { KnowledgeRequest } from '../../../shared/rpc-contract/loupist-params'
 import { ChartParams } from '../../../shared/rpc-contract/chart-params'
 import { requireThat } from '../contract'
 import type { StorageClient } from '../storage/client'
 import { journalRequestId } from '../world/structured'
-import { priceImport } from './price-import'
 
-type ImportResult = ImportPreview & { revisionIds?: string[]; replayed?: true }
-type ProcessImport = (input: StructuredInput, requestId: string) => Promise<ImportResult>
+type ImportResult = (ImportPreview & { revisionIds?: string[]; replayed?: true }) | ReplayedImport
+type ProcessImport = (structured: {
+  input: StructuredInput
+  requestId: string
+  desktop: false
+  chat: boolean
+  immediate: true
+}) => Promise<ImportResult>
 
 export function importQueue(
   storage: StorageClient,
@@ -21,6 +29,7 @@ export function importQueue(
   const active = new Set<string>()
   async function run(
     request: Extract<KnowledgeRequest, { action: 'ingest' }>,
+    chat: boolean,
     process: ProcessImport,
     current: () => boolean
   ) {
@@ -30,13 +39,29 @@ export function importQueue(
         completed.delete(key)
       }
     }
-    const input = { raw: request.input }
+    const input: StructuredInput = parseInput(() => ({
+      raw: request.input,
+      ...(request.title && { title: label.parse(request.title) }),
+      ...(request.publisher && { publisher: label.parse(request.publisher) }),
+      ...(request.url && { url: worldSourceUrl.parse(request.url) })
+    }))
     const digest = createHash('sha256').update(input.raw).digest('hex')
+    const requestDigest = createHash('sha256')
+      .update(
+        JSON.stringify([
+          chat,
+          digest,
+          input.title ?? null,
+          input.publisher ?? null,
+          input.url ?? null
+        ])
+      )
+      .digest('hex')
     // Preserve the CLI channel in existing journal retry keys.
     const id = journalRequestId('import', chartScope, false, request.requestId)
     const existing = completed.get(id)
     if (existing) {
-      requireThat(existing.digest === digest, 'request_conflict')
+      requireThat(existing.digest === requestDigest, 'request_conflict')
       return existing.receipt
     }
     requireThat(completed.size < 1024 && active.size < 8, 'queue_unavailable')
@@ -44,15 +69,28 @@ export function importQueue(
     active.add(id)
     const check = () => requireThat(current() && active.has(id), 'denied')
     const finish = (receipt: object, replayed?: true) => {
-      completed.set(id, { digest, receipt, expires: Date.now() + 900000 })
+      completed.set(id, { digest: requestDigest, receipt, expires: Date.now() + 900000 })
       if (!replayed) {
         notify()
       }
       return receipt
     }
     try {
-      const preview: ImportResult = priceImport(input, digest) ?? (await process(input, id))
+      const preview = await process({ input, requestId: id, desktop: false, chat, immediate: true })
       check()
+      if ('replayed' in preview && preview.replayed && !('batch' in preview)) {
+        requireThat(preview.digest === digest, 'stale')
+        const deduplicated = preview.existingRevisions?.filter(Boolean).length ?? 0
+        const receipt = {
+          status: 'committed',
+          digest,
+          revisionIds: preview.revisionIds,
+          saved: preview.revisionIds.length - deduplicated,
+          ...(deduplicated > 0 && { deduplicated }),
+          conflicts: preview.conflicts.filter(Boolean).length
+        }
+        return finish(receipt, true)
+      }
       requireThat(preview.batch.digest === digest, 'stale')
       const { chart, figures, identityReview, issues } = preview.batch
       const first = issues?.[0]
@@ -61,6 +99,11 @@ export function importQueue(
           status: 'incomplete',
           digest,
           unresolved: identityReview.length,
+          identityReview: identityReview.slice(0, 10).map((term) =>
+            Array.from(term.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' '))
+              .slice(0, 128)
+              .join('')
+          ),
           issues,
           message: first
             ? `No rows saved. Check row ${first.row}. ${first.reason}`
@@ -87,11 +130,13 @@ export function importQueue(
         return finish({ status: 'committed', digest, chartId: state.objectRef.id })
       }
       requireThat(preview.revisionIds?.length === figures.length, 'unavailable')
+      const deduplicated = preview.existingRevisions?.filter(Boolean).length ?? 0
       const receipt = {
         status: 'committed',
         digest,
         revisionIds: preview.revisionIds,
-        saved: figures.length,
+        saved: figures.length - deduplicated,
+        ...(deduplicated > 0 && { deduplicated }),
         conflicts: preview.conflicts.filter(Boolean).length
       }
       return finish(receipt, preview.replayed)

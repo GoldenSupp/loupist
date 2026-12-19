@@ -258,7 +258,11 @@ fn interrupted_lens_cutover_rolls_back_then_replays_exactly_once() {
         })
     };
     let page = store.journal(&ctx, (1, 1), read(), || true).unwrap();
-    assert_eq!(page["changes"], changes);
+    let mut projected = changes.clone();
+    for change in projected.as_array_mut().unwrap() {
+        change["audience"] = json!("desktop");
+    }
+    assert_eq!(page["changes"], projected);
     assert_eq!(page["pending"][0]["requestId"], "next");
     assert_eq!(
         page["origins"][1],
@@ -305,7 +309,7 @@ fn interrupted_lens_cutover_rolls_back_then_replays_exactly_once() {
         .unwrap();
     assert_eq!(
         store.journal(&ctx, (1, 2), read(), || true).unwrap()["changes"],
-        changes
+        projected
     );
     store.set_access(&ctx.scope, &ctx.viewer_id, false).unwrap();
     assert!(store.journal(&ctx, (2, 2), manifest(), || true).is_err());
@@ -332,7 +336,7 @@ fn interrupted_lens_cutover_rolls_back_then_replays_exactly_once() {
         .unwrap();
     assert_eq!(
         store.journal(&ctx, (3, 2), read(), || true).unwrap()["changes"],
-        changes
+        projected
     );
     store.remove_passage("local", &first.object).unwrap();
     assert!(store.journal(&ctx, (3, 2), read(), || true).is_err());
@@ -358,7 +362,7 @@ fn structured_approval_binds_input_rank_and_generation_and_rolls_back_every_pin(
     )
     .unwrap();
     let prepare = |rank, approval| {
-        Operation::Structured{chat_scope:None,generation:1,input:StructuredInput{raw:"symbol,period,metric,value,unit,currency,scope,basis\nGOOG,2024,revenue,1,USD,USD,group,GAAP\nGOOG,2024,revenue,2,USD,USD,group,GAAP".into(),connector:Some("mcp:fixture".into()),rank:Some(rank)},approval}
+        Operation::Structured{desktop:true,chat:false,request_id:None,generation:1,input:StructuredInput{raw:"symbol,period,metric,value,unit,currency,scope,basis\nGOOG,2024,revenue,1,USD,USD,group,GAAP\nGOOG,2024,revenue,2,USD,USD,group,GAAP".into(),connector:Some("mcp:fixture".into()),rank:Some(rank),url:None,publisher:None,title:None},approval}
     };
     let preview = run(&mut store, prepare(40, None)).unwrap();
     assert_eq!(preview["conflicts"], json!(["contested", "contested"]));
@@ -394,7 +398,9 @@ fn structured_approval_binds_input_rank_and_generation_and_rolls_back_every_pin(
     }
     let manifest = run(&mut store, Operation::Manifest {}).unwrap();
     let remove = Operation::Commit {
-        chat_scope: None,
+        desktop: true,
+        promote: false,
+        chat: false,
         generation: 2,
         stamp: manifest["stamp"].as_str().unwrap().into(),
         change: json!({"author":"user","edit":{"op":"remove","requestId":"erase","revisionId":"1".repeat(64)}}),
@@ -405,7 +411,7 @@ fn structured_approval_binds_input_rank_and_generation_and_rolls_back_every_pin(
     assert_eq!(run(&mut store, remove), Err(Error::Denied));
     let query = |desktop, request| Operation::Query {
         desktop,
-        chat_scope: None,
+        chat: false,
         request: serde_json::from_value(request).unwrap(),
     };
     let graph = json!({"mode":"neighborhood"});
@@ -474,7 +480,9 @@ fn restricted_edits_cannot_replace_or_withdraw_desktop_pastes() {
                 edit["lens"] = json!({"requires":[]});
             }
             run(Operation::Commit {
-                chat_scope: None,
+                desktop: true,
+                promote: false,
+                chat: false,
                 generation: head["generation"].as_i64().unwrap(),
                 stamp: head["stamp"].as_str().unwrap().into(),
                 restricted,
@@ -572,7 +580,9 @@ fn hidden_hubs_revocation_and_recorded_cuts_are_isolated_on_a_warm_handle() {
         run(
             store,
             Operation::Commit {
-                chat_scope: None,
+                desktop: true,
+                promote: false,
+                chat: false,
                 generation: i64::from(n),
                 restricted,
                 stamp: manifest["stamp"].as_str().unwrap().into(),
@@ -589,7 +599,7 @@ fn hidden_hubs_revocation_and_recorded_cuts_are_isolated_on_a_warm_handle() {
             store,
             Operation::Query {
                 desktop,
-                chat_scope: None,
+                chat: false,
                 request: serde_json::from_value(request).unwrap(),
             },
         )
@@ -653,7 +663,9 @@ fn atomic_commit_preserves_captured_intent_across_failed_retries() {
     let commit = |store: &mut Store, fingerprint: &str| {
         let head = run(store, Operation::Manifest {}).unwrap();
         Operation::Commit {
-            chat_scope: None,
+            desktop: true,
+            promote: false,
+            chat: false,
             generation: 1,
             restricted: false,
             stamp: head["stamp"].as_str().unwrap().into(),

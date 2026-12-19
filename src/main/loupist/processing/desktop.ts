@@ -1,21 +1,28 @@
 import { access, constants } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { z } from 'zod'
 import { isTuiAgentEnabled } from '../../../shared/agent-launch/catalog/tui-agent-selection'
 import { unlistedModelLabel } from '../../../shared/agent-session/options/model-catalog/model-id-label'
-import { structuredModelEfforts } from '../../../shared/agent-session/options/model-catalog/structured-agent-session-discovered-model'
-import { getCommitMessageAgentCapability } from '../../../shared/source-control/ai/generation/commit-message-agent-spec'
+import {
+  overlayEnvironmentVariables,
+  readEnvironmentVariable
+} from '../../../shared/shell/launch/environment-overlay'
+import { isLegacyAgentSessionAccountHome } from '../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import { antigravityChatSignIn } from '../../antigravity/antigravity-chat-account'
+import { savedChatAuthIsPersonal } from '../../antigravity/antigravity-chat-auth-method'
+import { AGY_HOST_SELECTION } from '../../antigravity/agy-account-selection'
+import type { WorldProcessingRoute } from '../../../shared/world-processing'
 import { GROK_TEXT_TASK_ENV } from '../../grok/grok-text-task'
-import { automaticRoute } from './automatic'
+import { hasChoice } from './selection'
 import { executeClaude } from './claude'
 import { agentModelCatalogInputStamp } from '../../native-chat/agent-model-catalog/agent-model-catalog-input-stamp'
 import { agentModelCatalogStore } from '../../native-chat/agent-model-catalog/agent-model-catalog-store'
-import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { parsePiModelOptionId } from '../../pi/rpc/options/rpc-model-options'
 import { resolveProviderExecPath } from '../../provider-process/provider-exec-path'
-import { attachedCatalogLaunch } from '../../runtime/agent-session/model-catalog/structured-agent-model-catalog-wiring'
 import { key, requireThat } from '../contract'
 import type { WorldContext } from '../desktop-knowledge-graph'
-import { configurationLifetime } from '../world/publisher'
+import { resolveWorldCatalogSources } from './desktop-catalog-owner'
 import { route, stripRouteCatalog } from './contract'
 import {
   buildAgentRouteChoices,
@@ -23,38 +30,34 @@ import {
   unavailable,
   validateWorldLaunchTarget
 } from './desktop-agent-catalog'
-import { type RawWorldModelChoice, sanitizeWorldModelEfforts } from './world-model-efforts'
+import { sanitizeWorldModelEfforts } from './world-model-efforts'
 import {
   executeGrokExtraction,
   executeOrcaCliExtraction,
+  isExplicitWorldModel,
   isolationForWorldAgent,
+  openCodeExtractionAccount,
+  stripSingleMarkdownJsonFence,
   WORLD_PROCESSING_AGENTS
 } from './orca-agent'
 import { availableAccounts, executePi } from './pi'
-import { createWorldProcessor, type Capability, type Execution } from './processor'
+import type { Capability, Execution } from './processor'
 
 async function resolveAgent(
   context: Pick<WorldContext, 'check'>,
-  agent: (typeof WORLD_PROCESSING_AGENTS)[number]
+  agent: (typeof WORLD_PROCESSING_AGENTS)[number],
+  refresh: boolean,
+  preference?: WorldProcessingRoute
 ): Promise<Capability> {
   try {
     context.check()
-    const host = getStructuredAgentSessionHost()
-    const catalog = host?.deps.modelCatalog
-    const sources = host ? await attachedCatalogLaunch(host) : null
-    requireThat(host && catalog && sources, 'unavailable')
+    const { catalog, sources, stillCurrent } = await resolveWorldCatalogSources(agent)
     const { environment, deps } = sources
     const settings = deps.resolveAgentCommandSettings?.()
-    const parsedSettings = z
-      .object({ disabledTuiAgents: z.array(z.string()).optional() })
-      .passthrough()
+    const { disabledTuiAgents } = z
+      .object({ disabledTuiAgents: z.array(z.string()).default([]) })
       .parse(settings ?? {})
-    const disabledTuiAgents = parsedSettings.disabledTuiAgents ?? []
     requireThat(isTuiAgentEnabled(agent, disabledTuiAgents), 'unavailable')
-    if (agent === 'pi') {
-      requireThat(host.deps.agents.definition(agent), 'unavailable')
-    }
-
     const query = { agent, savedOnly: true, verifiedOnly: true }
     const operation = catalog.captureRead(query)
     const signal = AbortSignal.any([
@@ -63,15 +66,14 @@ async function resolveAgent(
     ])
     const check = () => {
       context.check()
-      requireThat(
-        !signal.aborted && operation.current() && getStructuredAgentSessionHost() === host,
-        'stale'
-      )
+      requireThat(!signal.aborted && operation.current() && stillCurrent(), 'stale')
     }
-
-    const resolvedEnv = await environment.resolveAgentEnvironment(agent, true)
     check()
-    requireThat(resolvedEnv.PATH, 'unavailable')
+    const env = await environment.resolveAgentEnvironment(agent, !refresh)
+    check()
+    const path = env.PATH ?? env.Path
+    requireThat(path, 'unavailable')
+    const resolvedEnv = overlayEnvironmentVariables(env, { PATH: path }, process.platform)
 
     const binary = await resolveAgentBinary(agent, resolvedEnv, settings)
     if (!binary) {
@@ -87,30 +89,81 @@ async function resolveAgent(
       return unavailable(launchTarget.reason)
     }
 
-    const recommend = (choices: Capability['choices']) => {
-      const listing = catalog.snapshot({ ...query, operation, requireFreshListing: true })
-      if (listing.unavailable || listing.origin === 'unknown') {
-        return
-      }
-      const ids = new Set(listing.models.map((row) => row.id))
-      return automaticRoute(choices.filter((choice) => ids.has(choice.option ?? choice.model)))
-    }
-
-    if (agent === 'pi') {
-      await access(resolveProviderExecPath(), constants.X_OK)
-      const accounts = availableAccounts(binary.env)
-      if (!accounts.size) {
+    let changedHome = false
+    let credentialFiles: string[] | undefined
+    let openCodeStamp: string | undefined
+    if (agent === 'codex' || agent === 'grok') {
+      const home = await deps.resolveAgentAccountHome?.(agent)
+      const variable = agent === 'codex' ? 'CODEX_HOME' : 'GROK_HOME'
+      if (!home || !isLegacyAgentSessionAccountHome(home) || home.variable !== variable) {
         return unavailable('account')
       }
-      const listing = await catalog.prepareSaved({ ...query, operation })
-      check()
-      if (listing.unavailable) {
-        return unavailable(listing.unavailable.reason === 'notSignedIn' ? 'account' : 'host')
+      const user = (process.platform === 'win32' ? env.USERPROFILE : env.HOME) || homedir()
+      const previousHome = readEnvironmentVariable(binary.env, variable) || join(user, `.${agent}`)
+      changedHome = previousHome !== home.path
+      credentialFiles = [join(home.path, 'auth.json')]
+      binary.env = overlayEnvironmentVariables(
+        binary.env,
+        { [variable]: home.path },
+        process.platform
+      )
+    } else if (agent === 'opencode' || agent === 'opencode2') {
+      const home = await deps.resolveAgentAccountHome?.(agent)
+      if (!home || isLegacyAgentSessionAccountHome(home) || home.kind !== 'opencode') {
+        return unavailable('account')
       }
-      if (listing.origin === 'unknown') {
+      const bound = openCodeExtractionAccount(home, binary.env)
+      binary.env = bound.env
+      openCodeStamp = bound.stamp
+    }
+    // A headless agy launch uses its own login, never the chat-only ACP authentication override.
+    if (
+      agent === 'antigravity' &&
+      (!savedChatAuthIsPersonal(settings?.antigravityChatAuth) ||
+        antigravityChatSignIn.get().value.auth === 'signedOut')
+    ) {
+      return unavailable('account')
+    }
+    const accounts = availableAccounts(binary.env)
+    if (agent === 'pi' && !accounts.size) {
+      return unavailable('account')
+    }
+    check()
+    const recheckModel =
+      preference?.agent === agent ? (preference.option ?? preference.model) : undefined
+    const fresh = { ...query, operation, requireFreshListing: true, recheckModel }
+    if (refresh) {
+      await catalog.read({
+        agent,
+        verifiedOnly: true,
+        requireFreshListing: true,
+        waitForListing: true,
+        progress: false,
+        deadline: Date.now() + 15000
+      })
+    } else if (recheckModel) {
+      // Resolve current saved account and install inputs without running the model lister.
+      const checked = await catalog.demandAndRead(fresh)
+      if (checked.listingInProgress) {
         return unavailable('model')
       }
-      const choices = listing.models.flatMap((row) => {
+    } else {
+      await catalog.prepareSaved(fresh)
+    }
+    check()
+    const listing = catalog.snapshot(fresh)
+    if (listing.origin === 'unknown' || listing.unavailable) {
+      const failure =
+        listing.unavailable ?? catalog.snapshot({ agent, operation, savedOnly: true }).unavailable
+      return unavailable(!failure ? 'model' : failure.reason === 'notSignedIn' ? 'account' : 'host')
+    }
+    const models = listing.models.filter(
+      (row) => isExplicitWorldModel(row.id) && (!row.resolvedModel || row.resolvedModel === row.id)
+    )
+    let choices: WorldProcessingRoute[]
+    if (agent === 'pi') {
+      await access(resolveProviderExecPath(), constants.X_OK)
+      choices = models.flatMap((row) => {
         try {
           const { provider, modelId } = parsePiModelOptionId(row.id)
           if (!accounts.has(provider)) {
@@ -124,114 +177,55 @@ async function resolveAgent(
               option: row.id,
               label: row.label || unlistedModelLabel(agent, modelId),
               isolation: isolationForWorldAgent(agent),
-              ...sanitizeWorldModelEfforts(agent, modelId, {
-                efforts: structuredModelEfforts(row),
-                ...(row.defaultEffort ? { defaultEffort: row.defaultEffort } : {}),
-                ...(row.effortsKnown !== undefined ? { effortsKnown: row.effortsKnown } : {})
-              })
+              ...sanitizeWorldModelEfforts(agent, modelId, row)
             })
           ]
         } catch {
           return []
         }
       })
-      if (!choices.length) {
-        return unavailable('model')
-      }
-      const stamp = key(
-        'processing.agent',
-        agent,
-        choices.map(stripRouteCatalog),
-        'pi-rpc',
-        binary.command,
-        binary.prefixArgs,
-        binary.env.PATH,
-        await agentModelCatalogInputStamp({
-          command: binary.command,
-          cwd: process.cwd(),
-          env: Object.fromEntries([...accounts.values()].map((name) => [name, binary.env[name]]))
-        })
-      )
-      check()
-      return {
-        choices,
-        recommended: recommend(choices),
-        stamp,
-        check,
-        signal,
-        execute: (input) => executePi(binary.command, binary.env, input)
-      }
+    } else {
+      choices = buildAgentRouteChoices(agent, models)
     }
-
-    const strictListing = await catalog.prepareSaved({ ...query, operation })
-    check()
-    const strictModels = 'models' in strictListing ? strictListing.models : []
-    const anyListing =
-      strictModels.length > 0
-        ? strictListing
-        : catalog.snapshot({ agent, savedOnly: false, verifiedOnly: false })
-    const catalogModels = 'models' in anyListing ? anyListing.models : []
-    const fallbackSpec = getCommitMessageAgentCapability(agent)
-    const rawModels: RawWorldModelChoice[] =
-      agent === 'grok'
-        ? [{ id: 'default', label: 'Default' }]
-        : catalogModels.length > 0
-          ? catalogModels.map((row) => ({
-              id: row.id,
-              label: row.label,
-              efforts: structuredModelEfforts(row),
-              ...(row.defaultEffort ? { defaultEffort: row.defaultEffort } : {}),
-              ...(row.effortsKnown !== undefined ? { effortsKnown: row.effortsKnown } : {})
-            }))
-          : fallbackSpec?.models.length
-            ? fallbackSpec.models.map((row) => ({
-                id: row.id,
-                label: row.label,
-                ...(row.thinkingLevels
-                  ? {
-                      efforts: row.thinkingLevels.map((level) => ({
-                        value: level.id,
-                        label: level.label
-                      }))
-                    }
-                  : {}),
-                ...(row.defaultThinkingLevel ? { defaultEffort: row.defaultThinkingLevel } : {})
-              }))
-            : []
-
-    if (!rawModels.length) {
-      return unavailable(strictListing.unavailable?.reason === 'notSignedIn' ? 'account' : 'model')
-    }
-
-    const choices = buildAgentRouteChoices(agent, rawModels)
-
     if (!choices.length) {
       return unavailable('model')
     }
 
-    if (agent === 'claude' && !availableAccounts(binary.env).has('anthropic')) {
-      return unavailable('account')
-    }
     const executionMode =
-      agent === 'grok' ? 'grok-cli' : agent === 'claude' ? 'claude-sdk' : 'orca-cli'
-
+      agent === 'pi'
+        ? 'pi-rpc'
+        : agent === 'grok'
+          ? 'grok-cli'
+          : agent === 'claude'
+            ? 'claude-sdk'
+            : 'orca-cli'
+    const legacyEnv =
+      agent === 'claude'
+        ? { ANTHROPIC_API_KEY: binary.env.ANTHROPIC_API_KEY }
+        : agent === 'pi'
+          ? Object.fromEntries([...accounts.values()].map((name) => [name, binary.env[name]]))
+          : {}
+    const identity = [executionMode, binary.command, binary.prefixArgs, binary.env.PATH]
+    const program = { command: binary.command, cwd: process.cwd() }
+    const stampEnv = (env: NodeJS.ProcessEnv, files?: string[]) =>
+      agentModelCatalogInputStamp({ ...program, env, credentialFiles: files })
+    // Keep compatible grants only when the previously inherited home matches the listing.
+    const legacy = await stampEnv(changedHome ? binary.env : legacyEnv)
     const stamp = key(
       'processing.agent',
       agent,
       choices.map(stripRouteCatalog),
-      executionMode,
-      binary.command,
-      binary.prefixArgs,
-      binary.env.PATH,
-      await agentModelCatalogInputStamp({
-        command: binary.command,
-        cwd: process.cwd(),
-        env: agent === 'claude' ? { ANTHROPIC_API_KEY: binary.env.ANTHROPIC_API_KEY } : {}
-      })
+      ...identity,
+      openCodeStamp ? key('processing.account', legacy, openCodeStamp) : legacy
     )
+    const account = agent === 'antigravity' ? AGY_HOST_SELECTION.current() : (openCodeStamp ?? null)
+    const launch =
+      agent === 'pi' || agent === 'claude' ? legacy : await stampEnv(binary.env, credentialFiles)
     check()
-
     const execute = async (input: Execution): Promise<string> => {
+      if (agent === 'pi') {
+        return executePi(binary.command, binary.env, input)
+      }
       if (agent === 'grok') {
         return executeGrokExtraction(
           {
@@ -239,7 +233,9 @@ async function resolveAgent(
             args: [],
             prefixArgs: [],
             env: { ...binary.env, ...GROK_TEXT_TASK_ENV },
-            envToDelete: []
+            envToDelete: ['XAI_API_KEY', 'GROK_API_KEY'].filter(
+              (name) => readEnvironmentVariable(binary.env, name) === undefined
+            )
           },
           input
         )
@@ -253,7 +249,8 @@ async function resolveAgent(
 
     return {
       choices,
-      recommended: recommend(choices),
+      stampFor: (choice) =>
+        key('processing.route', stripRouteCatalog(choice), identity, launch, account),
       stamp,
       check,
       signal,
@@ -266,21 +263,23 @@ async function resolveAgent(
 }
 
 export async function processingCapabilities(
-  context: Pick<WorldContext, 'check'>
+  context: Pick<WorldContext, 'check'>,
+  refresh = false,
+  preference?: WorldProcessingRoute
 ): Promise<Capability> {
   const routes = await Promise.all(
-    WORLD_PROCESSING_AGENTS.map((agent) => resolveAgent(context, agent))
+    WORLD_PROCESSING_AGENTS.map((agent) => resolveAgent(context, agent, refresh, preference))
   )
   context.check()
   const eligible = routes.filter((row) => !row.reason)
   if (!eligible.length) {
-    return unavailable(routes.find((row) => row.reason === 'account')?.reason ?? 'model')
+    return unavailable(routes.find((row) => row.reason !== 'host')?.reason ?? 'host')
   }
+  const matching = (route: WorldProcessingRoute) =>
+    eligible.find((row) => hasChoice(row.choices, route))
   return {
     choices: eligible.flatMap((row) => row.choices),
-    recommended: automaticRoute(
-      eligible.flatMap((row) => (row.recommended ? [row.recommended] : []))
-    ),
+    stampFor: (route) => matching(route)?.stampFor?.(route),
     stamp: key(
       'processing.routes',
       eligible.map((row) => row.stamp)
@@ -291,19 +290,10 @@ export async function processingCapabilities(
         row.check?.()
       }
     },
-    execute(input) {
-      const capability = eligible.find((row) =>
-        row.choices.some(
-          (choice) =>
-            choice.agent === input.route.agent &&
-            choice.option === input.route.option &&
-            choice.provider === input.route.provider &&
-            choice.model === input.route.model
-        )
-      )
+    async execute(input) {
+      const capability = matching(input.route)
       requireThat(capability, 'unavailable')
-      return capability.execute(input)
+      return stripSingleMarkdownJsonFence(await capability.execute(input))
     }
   }
 }
-export const worldProcessor = createWorldProcessor(processingCapabilities, configurationLifetime)

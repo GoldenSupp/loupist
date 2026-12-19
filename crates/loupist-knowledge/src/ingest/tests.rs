@@ -49,10 +49,10 @@ fn parent_amounts_are_shown_once_and_never_assigned_to_children() {
 }
 
 #[test]
-fn chart_detection_only_accepts_complete_bars_in_range() {
+fn chart_detection_checks_supplied_fields_without_inventing_prices() {
     for fields in [
-        r#""open":1"#,
-        r#""high":2,"low":1"#,
+        r#""low":3"#,
+        r#""high":1"#,
         r#""open":1,"low":2,"high":3"#,
         r#""open":3,"low":1,"high":2"#,
         r#""open":3,"low":3,"high":4"#,
@@ -63,6 +63,11 @@ fn chart_detection_only_accepts_complete_bars_in_range() {
             r#"{{"symbol":"TM","timestamp":0,"close":2,{fields}}}"#
         ));
     }
+    let partial = batch("symbol,date,close,open\nA,2025-01-01,7,6");
+    assert_eq!(
+        partial.chart.unwrap()["bars"][0],
+        json!({"timestamp":1735689600000i64,"open":6.0,"close":7.0})
+    );
     preview_only("symbol,timestamp,last\nTM,8640000000060000,2");
     let valid = batch("symbol,timestamp,open,low,high,price,volume\nTM,8640000000000000,1,1,2,2,0");
     assert_eq!(valid.chart.unwrap()["bars"][0]["close"], 2.0);
@@ -408,5 +413,90 @@ fn qualified_listings_cannot_fork_or_reuse_a_trading_venue_figi() {
     assert_eq!(
         claim.identifiers("삼성전자").unwrap()["lei"],
         "9884007ER46L6N7EI764"
+    );
+}
+
+#[test]
+fn price_rows_report_their_own_errors_without_publishing_a_partial_chart() {
+    let rejected = batch("symbol,date,close,volume\nGOOG,2025-01-01,5,2\nGOOG,2025-01-02,6,-1\nGOOG,2025-01-03,wrong,8");
+    assert!(rejected.chart.is_none() && rejected.figures.is_empty());
+    assert_eq!(
+        rejected
+            .issues
+            .iter()
+            .map(|i| (i.row, i.field))
+            .collect::<Vec<_>>(),
+        vec![(3, "volume"), (4, "close")]
+    );
+    let accepted =
+        batch(r#"[{"symbol":"GOOG","date":"2025-01-01","close":5,"open":null,"volume":null}]"#);
+    assert_eq!(
+        accepted.chart.unwrap()["bars"][0],
+        json!({"timestamp":1735689600000i64,"close":5.0})
+    );
+}
+
+#[test]
+fn structured_names_use_the_same_utf8_limit_as_world_labels() {
+    let name = format!("{}A", "가".repeat(85));
+    let accepted = figures_for("entity", &[&name]);
+    assert_eq!(accepted.figures[0].subject.name, name);
+    let rejected = figures_for("entity", &[&format!("{name}B")]);
+    assert!(rejected.figures.is_empty());
+    assert_eq!(rejected.issues[0].field, "subject");
+}
+
+#[test]
+fn custom_metrics_work_without_instrument_and_cross_script_listings_merge() {
+    let custom = batch(
+        "entity,ticker,venue,period,metric,value,unit,scope,basis\n\
+         SK hynix,000660,XKRX,2025-Q1,hbm_revenue_share,42,percent,group,reported\n\
+         SK하이닉스,000660,XKRX,2025-Q2,hbm_revenue_share,46,percent,group,reported",
+    );
+    assert!(custom.issues.is_empty(), "{}", json!(custom.issues));
+    assert_eq!(custom.figures.len(), 2);
+    assert_eq!(
+        custom.figures[0].subject.asset_id,
+        custom.figures[1].subject.asset_id
+    );
+    let placeholder = batch(
+        "entity,period,metric,value,unit,scope,basis\nAcme,2025,unknown,1,percent,group,reported",
+    );
+    assert!(placeholder.figures.is_empty());
+}
+
+#[test]
+fn cross_script_listing_rejects_conflicting_third_name_in_both_orders() {
+    let forward = batch(
+        "entity,ticker,venue,period,metric,value,unit,currency,scope,basis\n\
+         SK hynix,000660,XKRX,2021-Q1,operating_income,11,USD,USD,group,reported\n\
+         SK하이닉스,000660,XKRX,2021-Q2,operating_income,22,USD,USD,group,reported\n\
+         엘지화학,000660,XKRX,2021-Q3,operating_income,33,USD,USD,group,reported",
+    );
+    assert!(forward.figures.is_empty());
+    assert_eq!(forward.issues[0].row, 4);
+    assert_eq!(forward.issues[0].field, "subject");
+
+    let reverse = batch(
+        "entity,ticker,venue,period,metric,value,unit,currency,scope,basis\n\
+         SK하이닉스,000660,XKRX,2021-Q1,operating_income,11,USD,USD,group,reported\n\
+         SK hynix,000660,XKRX,2021-Q2,operating_income,22,USD,USD,group,reported\n\
+         LG Chem,000660,XKRX,2021-Q3,operating_income,33,USD,USD,group,reported",
+    );
+    assert!(reverse.figures.is_empty());
+    assert_eq!(reverse.issues[0].row, 4);
+    assert_eq!(reverse.issues[0].field, "subject");
+
+    let repeat_valid = batch(
+        "entity,ticker,venue,period,metric,value,unit,currency,scope,basis\n\
+         SK hynix,000660,XKRX,2021-Q1,operating_income,11,USD,USD,group,reported\n\
+         SK하이닉스,000660,XKRX,2021-Q2,operating_income,22,USD,USD,group,reported\n\
+         SK하이닉스,000660,XKRX,2021-Q3,operating_income,33,USD,USD,group,reported",
+    );
+    assert!(repeat_valid.issues.is_empty());
+    assert_eq!(repeat_valid.figures.len(), 3);
+    assert_eq!(
+        repeat_valid.figures[0].subject.asset_id,
+        repeat_valid.figures[2].subject.asset_id
     );
 }

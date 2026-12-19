@@ -9,10 +9,15 @@ const AMBIGUOUS: &str =
 const CONFLICT: &str =
     "Conflicting figures. Check the entity, venue, ticker, security IDs and quote terms.";
 
+struct Entry {
+    claim: Claim,
+    names: Vec<String>,
+}
+
 // Only active, authorized journal records and this batch participate in disambiguation.
 #[derive(Default)]
 pub(crate) struct Registry {
-    assets: HashMap<String, Claim>,
+    assets: HashMap<String, Entry>,
     keys: HashMap<(usize, String), HashSet<String>>,
 }
 
@@ -21,6 +26,89 @@ fn differs(a: &str, b: &str) -> bool {
 }
 fn shared(a: &str, b: &str) -> bool {
     !a.is_empty() && a == b
+}
+fn has_cjk_or_hangul(s: &str) -> bool {
+    s.chars().any(|c| {
+        matches!(
+            c as u32,
+            0x3040..=0x30ff | 0x3400..=0x9fff | 0xf900..=0xfaff | 0xac00..=0xd7af | 0x1100..=0x11ff
+        )
+    })
+}
+fn distinct_scripts(a: &str, b: &str) -> bool {
+    let a_cjk = has_cjk_or_hangul(a);
+    let b_cjk = has_cjk_or_hangul(b);
+    a_cjk != b_cjk && a.chars().any(char::is_alphabetic) && b.chars().any(char::is_alphabetic)
+}
+
+impl Entry {
+    fn matches(&self, other: &Claim) -> Resolution<bool> {
+        let base = &self.claim;
+        let same_figi = shared(&base.figi, &other.figi);
+        let separate_markets =
+            differs(&base.ticker, &other.ticker) || differs(&base.venue, &other.venue);
+        let separate_products = differs(&base.instrument, &other.instrument)
+            || base.network != other.network
+            || base.contract != other.contract;
+        if shared(&base.isin, &other.isin)
+            && (differs(&base.terms, &other.terms)
+                || differs(&base.lei, &other.lei)
+                || differs(&base.instrument, &other.instrument))
+        {
+            return Err(CONFLICT);
+        }
+        if same_figi
+            && (base.figi_level != other.figi_level
+                || differs(&base.isin, &other.isin)
+                || differs(&base.lei, &other.lei)
+                || ((base.figi_level == "trading_venue" || base.figi_level.starts_with("crypto_"))
+                    && (separate_markets || separate_products)))
+        {
+            return Err(CONFLICT);
+        }
+        if separate_markets {
+            return Ok(false);
+        }
+        if base.listed() && other.listed() {
+            if separate_products {
+                return Err(CONFLICT);
+            }
+        } else if (!base.instrument.is_empty() || !other.instrument.is_empty())
+            && (base.instrument != other.instrument
+                || separate_products
+                || base.terms != other.terms
+                || base.quote_currency != other.quote_currency
+                || base.venue != other.venue)
+        {
+            return Ok(false);
+        }
+        if !other.entity.is_empty()
+            && !self.names.is_empty()
+            && !self.names.iter().any(|known| known == &other.entity)
+        {
+            let cross_script_listing = base.listed()
+                && other.listed()
+                && shared(&base.ticker, &other.ticker)
+                && shared(&base.venue, &other.venue);
+            if !cross_script_listing
+                || !self
+                    .names
+                    .iter()
+                    .all(|known| distinct_scripts(known, &other.entity))
+            {
+                return Err(CONFLICT);
+            }
+        }
+        if differs(&base.lei, &other.lei)
+            || differs(&base.isin, &other.isin)
+            || differs(&base.figi, &other.figi)
+            || differs(&base.terms, &other.terms)
+            || differs(&base.quote_currency, &other.quote_currency)
+        {
+            return Err(CONFLICT);
+        }
+        Ok(true)
+    }
 }
 
 impl Claim {
@@ -36,56 +124,6 @@ impl Claim {
         .enumerate()
         .filter(|(_, s)| !s.is_empty())
         .map(|(i, s)| (i, s.clone()))
-    }
-    fn matches(&self, other: &Self) -> Resolution<bool> {
-        let same_figi = shared(&self.figi, &other.figi);
-        let separate_markets =
-            differs(&self.ticker, &other.ticker) || differs(&self.venue, &other.venue);
-        let separate_products = differs(&self.instrument, &other.instrument)
-            || self.network != other.network
-            || self.contract != other.contract;
-        if shared(&self.isin, &other.isin)
-            && (differs(&self.terms, &other.terms)
-                || differs(&self.lei, &other.lei)
-                || differs(&self.instrument, &other.instrument))
-        {
-            return Err(CONFLICT);
-        }
-        if same_figi
-            && (self.figi_level != other.figi_level
-                || differs(&self.isin, &other.isin)
-                || differs(&self.lei, &other.lei)
-                || ((self.figi_level == "trading_venue" || self.figi_level.starts_with("crypto_"))
-                    && (separate_markets || separate_products)))
-        {
-            return Err(CONFLICT);
-        }
-        if separate_markets {
-            return Ok(false);
-        }
-        if self.listed() && other.listed() {
-            if separate_products {
-                return Err(CONFLICT);
-            }
-        } else if (!self.instrument.is_empty() || !other.instrument.is_empty())
-            && (self.instrument != other.instrument
-                || separate_products
-                || self.terms != other.terms
-                || self.quote_currency != other.quote_currency
-                || self.venue != other.venue)
-        {
-            return Ok(false);
-        }
-        if differs(&self.entity, &other.entity)
-            || differs(&self.lei, &other.lei)
-            || differs(&self.isin, &other.isin)
-            || differs(&self.figi, &other.figi)
-            || differs(&self.terms, &other.terms)
-            || differs(&self.quote_currency, &other.quote_currency)
-        {
-            return Err(CONFLICT);
-        }
-        Ok(true)
     }
     fn complete(&mut self, other: Self) {
         for (a, b) in [
@@ -113,9 +151,17 @@ impl Registry {
             self.keys.entry(k).or_default().insert(id.into());
         }
         if let Some(old) = self.assets.get_mut(id) {
-            old.complete(c);
+            if !c.entity.is_empty() && !old.names.contains(&c.entity) {
+                old.names.push(c.entity.clone());
+            }
+            old.claim.complete(c);
         } else {
-            self.assets.insert(id.into(), c);
+            let names = if c.entity.is_empty() {
+                vec![]
+            } else {
+                vec![c.entity.clone()]
+            };
+            self.assets.insert(id.into(), Entry { claim: c, names });
         }
     }
 

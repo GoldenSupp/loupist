@@ -11,6 +11,7 @@ use std::{
 pub(super) struct Entity {
     pub id: String,
     pub label: String,
+    pub aliases: Vec<String>,
     pub facts: Vec<usize>,
     pub degree: usize,
 }
@@ -124,6 +125,8 @@ impl WorldCsr {
     pub fn build(facts: Facts) -> Result<Self> {
         let mut entities: Vec<Entity> = vec![];
         let mut ids = HashMap::new();
+        let mut primary_ids = HashSet::new();
+        let mut redirects = Vec::new();
         let mut lookup = HashMap::new();
         let mut assertions = Vec::with_capacity(facts.len());
         let mut by_seq = HashMap::new();
@@ -148,26 +151,60 @@ impl WorldCsr {
             let i = assertions.len();
             by_seq.insert(seq, i);
             let mut enroll = |name: &str, norm: String, asset: Option<&str>, aliases: &[String]| {
+                let starter = if asset.is_none() && !assets.contains_key(&norm) {
+                    crate::ingest::starter_aliases(name)
+                } else {
+                    None
+                };
                 let identity = asset
                     .or_else(|| assets.get(&norm).and_then(|a| a.as_deref()))
+                    .or_else(|| starter.as_ref().map(|(id, _)| id.as_str()))
                     .map_or_else(|| format!("label:{norm}"), |a| format!("asset:{a}"));
                 let n = *ids.entry(identity.clone()).or_insert_with(|| {
                     let id = digest(identity.as_bytes());
                     let n = entities.len();
+                    primary_ids.insert(id.clone());
                     lookup.insert(id.clone(), Some(n));
                     entities.push(Entity {
                         id,
                         label: name.into(),
+                        aliases: vec![],
                         facts: vec![],
                         degree: 0,
                     });
                     n
                 });
                 // Keep a pre-import Inspector link usable when its label gains a unique asset.
-                if asset.is_none() && assets.get(&norm).is_some_and(Option::is_some) {
-                    lookup.insert(digest(format!("label:{norm}").as_bytes()), Some(n));
+                if asset.is_none()
+                    && (assets.get(&norm).is_some_and(Option::is_some) || starter.is_some())
+                {
+                    redirects.push((digest(format!("label:{norm}").as_bytes()), n));
                 }
-                for alias in std::iter::once(norm).chain(aliases.iter().map(|s| key(s))) {
+                let issuer_id = starter.as_ref().map(|(id, _)| id.clone()).or_else(|| {
+                    if asset.is_some() {
+                        std::iter::once(name)
+                            .chain(aliases.iter().map(String::as_str))
+                            .find_map(crate::ingest::starter_issuer_id)
+                    } else {
+                        crate::ingest::starter_issuer_id(name)
+                    }
+                });
+                if let Some(issuer_id) = issuer_id {
+                    redirects.push((digest(format!("asset:{issuer_id}").as_bytes()), n));
+                }
+                let starter_list = starter
+                    .as_ref()
+                    .map_or(&[][..], |(_, list)| list.as_slice());
+                let mut seen_aliases: HashSet<String> =
+                    entities[n].aliases.iter().map(|s| key(s)).collect();
+                for raw in std::iter::once(name)
+                    .chain(aliases.iter().map(String::as_str))
+                    .chain(starter_list.iter().map(String::as_str))
+                {
+                    let alias = key(raw);
+                    if seen_aliases.insert(alias.clone()) {
+                        entities[n].aliases.push(raw.to_owned());
+                    }
                     let slot = lookup.entry(alias).or_insert(Some(n));
                     if *slot != Some(n) {
                         *slot = None;
@@ -203,6 +240,16 @@ impl WorldCsr {
                 contested: false,
                 historical: false,
             });
+        }
+        // Apply redirects after primary nodes exist so a listing redirect never shadows a real issuer node.
+        for (redirect_id, node) in redirects {
+            if primary_ids.contains(&redirect_id) {
+                continue;
+            }
+            let slot = lookup.entry(redirect_id).or_insert(Some(node));
+            if *slot != Some(node) {
+                *slot = None;
+            }
         }
         conflicts(&mut assertions)?;
         let mut ordered: Vec<_> = (0..assertions.len()).collect();
@@ -260,6 +307,10 @@ impl WorldCsr {
         })
     }
 
+    pub fn by_seq_iter(&self) -> impl Iterator<Item = (&i64, &usize)> {
+        self.by_seq.iter()
+    }
+
     pub fn hit(&self, i: usize, score: f64) -> Value {
         let a = &self.assertions[i];
         let f = &a.fact;
@@ -270,6 +321,12 @@ impl WorldCsr {
             "observation":f.observation, "authorityRank": f.rank as u8,
             "originTaintJson":f.origins,"contested":a.contested,"historical":a.historical,"score":score
         });
+        if f.can_review {
+            hit["canReview"] = json!(true);
+        }
+        if f.promoted {
+            hit["promoted"] = json!(true);
+        }
         if let Some(url) = &f.url {
             hit["url"] = json!(url);
         }
@@ -287,7 +344,7 @@ impl WorldCsr {
             .get(&key(s))
             .copied()
             .flatten()
-            .ok_or(Error::Missing)
+            .ok_or(Error::EntityNotFound)
     }
 
     pub fn select(&self, q: &Request, matches: &[Match]) -> Result<Selection> {

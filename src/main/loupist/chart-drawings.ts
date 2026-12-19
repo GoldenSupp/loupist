@@ -18,8 +18,9 @@ type Edit = Extract<
 type Change = { drop: string[]; put: Drawing[] }
 type Stack = { undo: Change[]; redo: Change[] }
 type History = Record<Actor, Stack> & { order: string[]; dismissed: string[] }
-export type ChartSeries = Pick<ChartState, 'bars' | 'source' | 'events'>
+export type ChartSeries = Pick<ChartState, 'bars' | 'source' | 'events' | 'synthetic'>
 export type StoredChart = ChartState & {
+  acceptFirstFeed?: boolean
   drawingHistory?: History
   series?: Partial<Record<Timeframe, ChartSeries>>
 }
@@ -32,7 +33,7 @@ function initialStack(drawings: Drawing[], author: Actor): Stack {
 }
 
 export function visibleChart(stored: StoredChart, author?: Actor): ChartState {
-  const { drawingHistory, series: _, ...state } = stored
+  const { drawingHistory, series: _, acceptFirstFeed: _feed, ...state } = stored
   const dismissed = drawingHistory?.dismissed
   if (author !== 'agent' && dismissed?.length) {
     const hidden = new Set(dismissed)

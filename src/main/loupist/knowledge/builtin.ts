@@ -1,3 +1,4 @@
+import { worldProcessor } from './desktop-processor'
 import { draftStore } from './draft-store'
 import { discloseRevisions, discloseWorldPage } from './disclosure'
 import {
@@ -12,11 +13,12 @@ import type { BrowserWindow } from 'electron'
 import { requireThat } from '../contract'
 import { journalRequestId } from '../world/structured'
 import { authorized, editWorld, inspectWorld } from '../world/publisher'
-import { mentionsEndpoints, validRelationship } from '../world/relationship'
+import { validateWorldFact } from '../../../shared/loupist/world-relationship'
+import { parseInput } from '../../../shared/loupist/input-issue'
 import { editSchema } from '../world/validation'
 import { confirmExtraction } from '../world/consent'
 import { parseProposal, checkCompletion, sourceRevision, type Trace } from '../world/proposal'
-import { source } from '../world/fields'
+import { source } from '../../../shared/loupist/world-fields'
 import type { desktopReader } from '../workspace-access'
 import type { StorageClient } from '../storage/client'
 
@@ -41,10 +43,10 @@ export function builtin(
     request: Engine,
     window?: BrowserWindow,
     desktop = false,
-    chatScope?: string,
+    chat = false,
     passive?: true
   ) {
-    const { verb: operation } = request
+    const { verb: operation, ref } = request
     if (
       operation === 'graph' ||
       operation === 'search' ||
@@ -61,9 +63,17 @@ export function builtin(
         'invalid_request'
       )
       const pageOptions = { asOf, validAt, communityId, hops, limit, cursor, generation }
-      const options = { mode, query, from, to, ...pageOptions } as const
+      const options = {
+        mode,
+        query,
+        from,
+        to,
+        viewMode: request.viewMode,
+        canvasLimit: request.canvasLimit,
+        ...pageOptions
+      } as const
       return reader('world', async (context) => {
-        const retrieval = { desktop, request: options, chatScope }
+        const retrieval = { desktop, request: options, chat }
         const { page } = await authorized(
           context,
           { scope: context.scope, purpose: 'graph', retrieval, ...(passive && { passive }) },
@@ -81,26 +91,27 @@ export function builtin(
           {
             scope: context.scope,
             purpose: 'editor',
-            passive,
-            chatScope: request.asOf ? undefined : chatScope
+            passive
           },
           context.signal
         )
         context.check()
-        return discloseRevisions(snapshot, desktop, operation, request.ref)
+        return discloseRevisions(snapshot, desktop, operation, request.ref, chat)
       })
     }
     if (operation === 'models' || operation === 'status') {
-      const state = await readDesktopModelsOrStatus(reader)
+      const state = await readDesktopModelsOrStatus(reader, chat, operation === 'models')
       return desktop ? state : describeProcessing(state, operation)
     }
     const drafts = await store.list(desktop || !!window)
     if (operation === 'cancel') {
-      requireThat(request.ref, 'invalid_request')
+      requireThat(ref, 'invalid_request')
       const target = drafts.find((d) => d.id === request.ref && d.request.verb === 'extract')
-      requireThat(target, 'stale')
-      const { worldProcessor } = await import('../processing/desktop')
-      return reader('world', (context) => worldProcessor.cancel(context, target.id))
+      if (target) {
+        return reader('world', (context) => worldProcessor.cancel(context, ref))
+      }
+      requireThat(chat && session, 'stale')
+      return reader('world', (context) => worldProcessor.cancelChat(context, session, ref))
     }
     const draft =
       operation === 'apply' || operation === 'discard'
@@ -165,14 +176,10 @@ export function builtin(
             head: reviewHead,
             expires: Date.now() + 900000
           }
-          const { worldProcessor } = await import('../processing/desktop')
           check()
           const state = await worldProcessor.state(context)
           if (verb === 'configure') {
-            const choice =
-              req.agent === 'auto' && req.model === 'auto' && req.effort === undefined
-                ? 'auto'
-                : resolveProcessingChoice(state.choices, req.agent, req.model, req.effort)
+            const choice = resolveProcessingChoice(state.choices, req.agent, req.model, req.effort)
             if (!approve && !desktop) {
               return store.stage(item)
             }
@@ -186,7 +193,7 @@ export function builtin(
           const route = state.preference
           requireThat(
             route && state.status !== 'unavailable',
-            state.automatic ? 'unavailable' : 'choose_model'
+            state.mode === 'model' ? 'unavailable' : 'choose_model'
           )
           if (!draft || !window) {
             return store.stage(item)
@@ -244,7 +251,10 @@ export function builtin(
           return save({ op: 'remove', requestId: id, revisionId: req.ref })
         }
         requireThat(verb === 'propose', 'invalid_request')
-        return save(JSON.parse(req.input ?? 'null'), draft?.trace)
+        return save(
+          parseInput(() => JSON.parse(req.input ?? 'null')),
+          draft?.trace
+        )
 
         async function save(body: unknown, trace?: Trace) {
           requireThat(body && typeof body === 'object', 'invalid_proposal')
@@ -254,27 +264,26 @@ export function builtin(
               'invalid_proposal'
             )
           }
-          const edit = editSchema.parse(
-            verb === 'withdraw'
-              ? body
-              : { ...body, op: 'save', requestId: id, reviewed: true, available: true }
-          )
           const agent = !fromDesktop || !!trace
-          if (edit.op === 'save' && agent) {
-            requireThat(
-              validRelationship(edit) &&
-                (!chatScope || mentionsEndpoints(edit.source.slice(edit.start, edit.end), edit)),
-              'invalid_relationship'
+          const edit = parseInput(() => {
+            const parsed = editSchema.parse(
+              verb === 'withdraw'
+                ? body
+                : { ...body, op: 'save', requestId: id, reviewed: true, available: true }
             )
-          }
+            if (parsed.op === 'save' && agent) {
+              validateWorldFact(parsed, { requireMentions: chat || !!trace })
+            }
+            return parsed
+          })
           const receipt = await editWorld(context, edit, agent, {
             review: trace ? { proposalId: id, trace } : undefined,
             async recheck(ctx, t) {
-              const { worldProcessor } = await import('../processing/desktop')
               checkCompletion(await worldProcessor.state(ctx, t.runId), t)
               requireThat(draft && draft.expires > Date.now(), 'stale')
             },
-            chatScope: operation === 'propose' || operation === 'withdraw' ? chatScope : undefined,
+            desktop,
+            chat,
             expectedRevision: req.expectedRevision,
             freshExtraction: verb === 'extract' && !draft?.trace ? true : undefined
           })

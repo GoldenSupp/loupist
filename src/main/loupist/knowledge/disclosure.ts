@@ -9,14 +9,20 @@ export function discloseRevisions(
   snapshot: AuthorResult,
   desktop: boolean,
   verb: 'list' | 'history' | 'show',
-  ref?: string
+  ref?: string,
+  chat = false
 ) {
   const { revisions, origins } = snapshot
-  const reusable = new Set(snapshot.reusable)
   const visible = revisions
     .filter((row) => row.available || (desktop && verb === 'history'))
     .filter((row) => (verb === 'show' ? row.revisionId === ref : verb === 'history' || row.current))
-    .map((row) => disclose(row, origins?.[row.revisionId], desktop, reusable.has(row.revisionId)))
+    .filter(
+      (row) =>
+        !chat ||
+        (row.audience === 'public' && !restricted(origins?.[row.revisionId])) ||
+        (row.audience === 'project' && row.current)
+    )
+    .map((row) => disclose(row, origins?.[row.revisionId], desktop, chat))
   return verb === 'show' ? (visible[0] ?? null) : visible
 }
 
@@ -24,14 +30,14 @@ export function disclose(
   row: WorldRevision,
   origins: readonly string[] | undefined,
   desktop: boolean,
-  reusable = false
+  chat = false
 ) {
   if (desktop) {
     return row
   }
   const { revisionId, recordedAt, current, available } = row
   const ref = { revisionId, recordedAt, current, available }
-  if (reusable) {
+  if (chat && row.audience === 'project' && row.current && row.available) {
     const { title, url, source, start, end, from, relation, to } = row
     return {
       ...ref,
@@ -39,6 +45,8 @@ export function disclose(
         JSON.stringify({
           title,
           url,
+          publisher: row.publisher,
+          promoted: row.promoted,
           from,
           relation,
           to,
@@ -49,7 +57,9 @@ export function disclose(
       )
     }
   }
-  return restricted(origins) ? ref : { ...ref, data: fence(JSON.stringify(row)) }
+  return row.audience !== 'public' || restricted(origins)
+    ? ref
+    : { ...ref, data: fence(JSON.stringify(row)) }
 }
 
 // The native cut admits evidence before indexing, grouping or comparing it.

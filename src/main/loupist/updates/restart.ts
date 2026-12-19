@@ -1,3 +1,5 @@
+import { drainForRestart, restartBlocked } from './drain'
+import { updateHandoff } from './handoff'
 import { isInstalledBundleReplaced } from '../../startup/quit/installed-bundle-replacement'
 import { isQuittingOrUpdating } from '../../startup/quit/installed-bundle-restart'
 import { hasAutomaticInstallBlockingWork } from '../../updater/lifecycle/automatic-install-blocking-work'
@@ -29,6 +31,7 @@ export async function restartForMacUpdate(
       (await isInstalledBundleReplaced()) ||
       isQuittingOrUpdating() ||
       hooks.hasWorkingAgents() ||
+      restartBlocked() ||
       hasAutomaticInstallBlockingWork() ||
       fullAppWindows().length !== 1 ||
       mainWindow()?.webContents !== contents ||
@@ -41,14 +44,25 @@ export async function restartForMacUpdate(
     }
   }
   await confirmReady()
-  await update.stage()
-  await confirmReady()
   const cancel = await prepareRendererForUpdate(contents)
   if (!cancel) {
     throw new Error('Could not save the Loupist session')
   }
+  let resume: (() => void) | undefined
+  let submitted = false
+  const handoff = updateHandoff(update.version)
   try {
+    resume = await drainForRestart()
     await hooks.preserveState()
+    await confirmReady()
+    // Squirrel can install on any later quit once staging submits the ShipIt job.
+    await update.stage(
+      () => handoff('requested'),
+      () => {
+        submitted = true
+      }
+    )
+    await handoff('ready')
     await confirmReady()
     setLoupistInstallInProgress(true)
     freezeWindowListForInstaller()
@@ -56,7 +70,16 @@ export async function restartForMacUpdate(
   } catch (error) {
     setLoupistInstallInProgress(false)
     resumeWindowListAfterInstallerAbort()
+    resume?.()
     cancel()
+    if (submitted) {
+      try {
+        await handoff('uncertain')
+      } catch {
+        /* Advisory only. */
+      }
+      throw new Error('stage_uncertain', { cause: error })
+    }
     throw error
   }
 }

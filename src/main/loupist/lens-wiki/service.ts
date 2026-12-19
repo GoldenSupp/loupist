@@ -1,9 +1,14 @@
-import { lensRequest, type LensRequest } from '../../../shared/loupist/lens-request'
+import { parseInput } from '../../../shared/loupist/input-issue'
+import {
+  lensRequest,
+  validateLensInput,
+  type LensRequest
+} from '../../../shared/loupist/lens-request'
 import type { Access } from '../workspace-access'
 import { isLensLookup } from '../context/knowledge-access-policy'
-import { takeLensInstruction } from '../context/lens-instruction'
-import { key, requireThat } from '../contract'
-import { worldDestination } from '../investment-storage'
+import { withLensInstruction } from '../context/lens-instruction'
+import { requireThat } from '../contract'
+import { lensSource } from './source'
 import { profileStorage } from '../storage/client'
 import { configurationLifetime, worldReadLifetime } from '../world/publisher'
 import type { LensWork } from './worker'
@@ -33,24 +38,13 @@ async function dispatch(host: LensHost, request: LensWork['request'], instructed
   check(host)
   const { access, actor, scopeKey, passive } = host
   const { profile, installation, projectId } = access
-  const viewer = key('knowledge.local.viewer', profile.id, profile.createdAt, installation)
-  const scope = JSON.stringify({ hostId: installation, owner: { project: projectId } })
   const owner = JSON.stringify(['project', projectId])
-  const destination = worldDestination(installation, profile.id, viewer, {
-    owner,
-    viewer: JSON.stringify([profile.id, null, null, null]),
-    host: 'local',
-    kind: 'project',
-    view: 'lens',
-    workspace: access.workspace,
-    sessionId: key('knowledge.desktop', access.scope)
-  })
   const work = {
     scopeKey,
     actor,
     passive,
     instructed,
-    legacy: { viewer, scope, destination },
+    source: actor === 'user' ? lensSource(installation, profile, projectId, scopeKey) : undefined,
     request
   }
   const storage = profileStorage(host.profileDir)
@@ -103,11 +97,12 @@ export async function onWorldCommit(host: LensHost) {
 
 export async function executeLens(host: LensHost, input: unknown): Promise<unknown> {
   check(host)
-  const request: LensRequest = lensRequest.parse(input)
+  const request: LensRequest = parseInput(() => lensRequest.parse(input))
   requireThat(!host.passive || (host.actor === 'agent' && isLensLookup(request)), 'denied')
   const { access, signal } = host
+  parseInput(() => validateLensInput(request))
   if (host.actor === 'agent' && request.input?.userInstructed === true) {
-    requireThat(takeLensInstruction(access.session, request), 'user_instruction_required')
+    return withLensInstruction(access.session, request, () => dispatch(host, request, true))
   }
   if (
     request.action === 'world.import' ||
@@ -138,5 +133,5 @@ export async function executeLens(host: LensHost, input: unknown): Promise<unkno
       }
     }
   }
-  return dispatch(host, request, request.input?.userInstructed === true)
+  return dispatch(host, request)
 }

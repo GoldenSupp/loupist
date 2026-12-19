@@ -29,13 +29,15 @@ import { requireThat } from './contract'
 export function view(stored: StoredChart, tf: Timeframe, author?: Actor): ChartState {
   const resolutions = intervals.filter((r) => stored.resolution === r || stored.series?.[r])
   const resolution = resolutions.findLast((r) => supports(r, tf)) ?? stored.resolution
+  const selected = stored.series?.[resolution]
   const state: ChartState = {
     ...visibleChart(stored, author),
-    ...stored.series?.[resolution],
+    ...selected,
+    synthetic: selected ? selected.synthetic : stored.synthetic,
     resolution,
     resolutions,
     feedResolution: stored.resolution,
-    mode: stored.mode ?? (stored.feed ? 'live' : 'fixed')
+    mode: stored.mode
   }
   if (tf === state.resolution) {
     return { ...state, tf }
@@ -55,9 +57,14 @@ function selectFeed(state: StoredChart, tf?: Timeframe): StoredChart {
   const series = { ...state.series }
   const selected = series[tf]
   requireThat(!state.feed && selected, 'Stream resolution changed')
-  series[state.resolution] = { bars: state.bars, source: state.source, events: state.events }
+  series[state.resolution] = {
+    bars: state.bars,
+    source: state.source,
+    events: state.events,
+    synthetic: state.synthetic
+  }
   delete series[tf]
-  return { ...state, ...selected, resolution: tf, series }
+  return { ...state, ...selected, synthetic: selected.synthetic, resolution: tf, series }
 }
 
 export function update(
@@ -70,7 +77,12 @@ export function update(
     case 'rename':
       return { ...state, name: c.name }
     case 'mode':
-      return { ...state, mode: c.mode, feed: c.mode === 'live' ? state.feed : undefined }
+      return {
+        ...state,
+        acceptFirstFeed: undefined,
+        mode: c.mode,
+        feed: c.mode === 'live' ? state.feed : undefined
+      }
     case 'load': {
       requireThat(
         ![sampleSource, legacySampleSource, replaySource].includes(c.source),
@@ -92,7 +104,12 @@ export function update(
       const mode = replace ? 'fixed' : (c.mode ?? state.mode)
       const series: NonNullable<StoredChart['series']> = replace ? {} : { ...state.series }
       const keepFeed = state.feed && state.resolution !== c.tf && (!mode || mode === 'live')
-      const incoming = { bars: c.bars, source: c.source, events: c.events ?? [] }
+      const incoming = {
+        bars: c.bars,
+        source: c.source,
+        events: c.events ?? [],
+        synthetic: c.synthetic
+      }
       if (keepFeed) {
         series[c.tf] = incoming
       } else {
@@ -100,7 +117,8 @@ export function update(
           series[state.resolution] = {
             bars: state.bars,
             source: state.source,
-            events: state.events
+            events: state.events,
+            synthetic: state.synthetic
           }
         }
         delete series[c.tf]
@@ -116,6 +134,7 @@ export function update(
             }
           : {}),
         sample: false,
+        acceptFirstFeed: !replace && !c.mode ? state.acceptFirstFeed : undefined,
         mode,
         symbol: c.symbol ?? state.symbol,
         series,
@@ -140,9 +159,19 @@ export function update(
       }
     }
     case 'stream':
-      requireThat(!state.mode || state.mode === 'live', 'Switch the chart to Live before streaming')
+      requireThat(
+        state.acceptFirstFeed || state.mode === 'live',
+        'Switch the chart to Live before streaming'
+      )
       requireThat(state.source !== sampleSource, 'Load a provider series before streaming')
-      return applyFrames(selectFeed(state, c.tf), c, Date.now())
+      return applyFrames(
+        selectFeed(
+          state.acceptFirstFeed ? { ...state, mode: 'live', acceptFirstFeed: undefined } : state,
+          c.tf
+        ),
+        c,
+        Date.now()
+      )
     case 'select': {
       requireThat(
         author === 'user' && state.tf === c.tf && state.revision === c.revision,

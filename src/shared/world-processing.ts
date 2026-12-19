@@ -28,6 +28,23 @@ export type WorldProcessingRequest = {
   end: number
 }
 
+export type WorldProcessingJob = {
+  runId: string
+  preview?: string
+  cancellable: boolean
+}
+export type WorldProcessingOutcome = {
+  runId: string
+  preview: string
+  status: 'completed' | 'cancelled' | 'failed' | 'unknown' | 'unavailable' | 'stale'
+  added: number
+}
+export type WorldProcessingQueue = {
+  recent: WorldProcessingOutcome[]
+  active: WorldProcessingJob | null
+  queued: WorldProcessingJob[]
+}
+
 export type WorldStorageState =
   | 'missing-binary'
   | 'setup-required'
@@ -36,8 +53,9 @@ export type WorldStorageState =
   | 'empty'
   | 'ready'
 export type WorldProcessingState = {
+  needsBackgroundApproval?: boolean
   world?: WorldStorageState
-  automatic?: boolean
+  mode?: 'unset' | 'chat' | 'model'
   preference: WorldProcessingPreference
   choices: WorldProcessingRoute[]
   revision: string

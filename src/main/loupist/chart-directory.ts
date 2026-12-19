@@ -1,20 +1,8 @@
-import {
-  isChartReplay,
-  initialChart,
-  sampleSource,
-  legacySampleSource
-} from '../../shared/chart-sample'
+import { isChartReplay, initialChart } from '../../shared/chart-sample'
 import { canEdit, normalizeLayout, type Actor } from './chart-layout'
 import { requireThat } from './contract'
-import { chartSummary } from './chart-summary'
-import {
-  scopeChartCitation,
-  type ChartResult,
-  type ChartSummary,
-  type CitationSnapshot
-} from '../../shared/chart'
+import type { ChartResult, ChartSummary, CitationSnapshot } from '../../shared/chart'
 import type Database from '../sqlite/sync-database'
-import { view } from './chart-commands'
 import type { StoredChart } from './chart-drawings'
 
 type SavedChart = StoredChart & { selectionId?: string }
@@ -28,7 +16,7 @@ type Tail = { summary?: ChartSummary; last?: StoredChart['bars'][number] } & Par
   Pick<StoredChart, 'cursor' | 'revision' | 'feed' | 'updatedAt'>
 >
 
-function restoreTail(stored: StoredChart, patch?: Tail) {
+export function restoreTail(stored: StoredChart, patch?: Tail) {
   if (patch?.last && patch.cursor !== undefined && patch.revision !== undefined) {
     stored.bars[stored.bars.length - 1] = patch.last
     stored.revision = patch.revision
@@ -68,31 +56,26 @@ export function listCharts(
     }
     legacyAvailable = !!available.get(legacyScope, scope)
   }
+  const summaries = chartSummaries(db, scope)
+  return { objects: summaries.map((s) => s.id), summaries, legacyAvailable }
+}
+
+export function chartSummaries(db: Database, scope: string, ids?: string[]): ChartSummary[] {
   const rows = db
     .prepare(
-      'SELECT c.id,t.data FROM charts c LEFT JOIN tails t USING(scope,id) WHERE c.scope=? ORDER BY c.id'
+      `SELECT data FROM tails WHERE scope=?
+       ${ids ? 'AND id IN (SELECT value FROM json_each(?))' : ''} ORDER BY id`
     )
-    .all(scope)
+    .iterate(scope, ...(ids ? [JSON.stringify(ids)] : []))
   const summaries: ChartSummary[] = []
-  const read = db.prepare('SELECT data FROM charts WHERE scope=? AND id=?')
   for (const row of rows) {
-    const tail: Tail | undefined = row.data ? JSON.parse(String(row.data)) : undefined
-    if (tail?.summary) {
-      summaries.push(tail.summary)
-      continue
+    const tail: Tail = JSON.parse(String(row.data))
+    if (!tail.summary || !Number.isSafeInteger(tail.summary.barCount)) {
+      throw new Error('Invalid chart summary')
     }
-    const saved = read.get(scope, String(row.id))
-    if (!saved) {
-      continue
-    }
-    const chart: SavedChart | DeletedChart = JSON.parse(String(saved.data))
-    if ('deleted' in chart) {
-      continue
-    }
-    restoreTail(chart, tail)
-    summaries.push(chartSummary(view(chart, chart.tf)))
+    summaries.push(tail.summary)
   }
-  return { objects: summaries.map((s) => s.id), summaries, legacyAvailable }
+  return summaries
 }
 
 export function deleteChart(db: Database, scope: string, state: StoredChart, author: Actor) {
@@ -158,27 +141,23 @@ export function readChart(
   const row = db.prepare('SELECT data FROM charts WHERE scope=? AND id=?').get(scope, id)
   const record: SavedChart | DeletedChart | undefined = row && JSON.parse(String(row.data))
   const isNew = !record || 'deleted' in record
+  const initial = (): SavedChart => ({ ...initialChart(id), mode: 'fixed', acceptFirstFeed: true })
   const raw: SavedChart =
     record && 'deleted' in record
       ? {
-          ...initialChart(id),
+          ...initial(),
           cursor: record.cursor,
           layoutRevision: record.layoutRevision,
           revision: record.revision
         }
-      : (record ?? initialChart(id))
+      : (record ?? initial())
   const { selectionId, ...stored } = normalizeLayout(raw)
 
-  if (stored.sample && stored.source === legacySampleSource) {
-    stored.source = sampleSource
-  }
   if (isChartReplay(stored)) {
     stored.sample = true
   }
   if (selectionId) {
     stored.selection = citation(selectionId)
-  } else if (stored.selection) {
-    stored.selection = scopeChartCitation(normalizeLayout(stored.selection))
   }
   const tail = db.prepare('SELECT data FROM tails WHERE scope=? AND id=?').get(scope, id)
   if (tail && !isNew) {

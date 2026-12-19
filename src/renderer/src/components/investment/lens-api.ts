@@ -11,6 +11,8 @@ import {
 import type { LensRequest } from '../../../../shared/loupist/lens-request'
 import { lensCheck, snapshot } from '../../../../shared/loupist/lens-wiki'
 
+export { citedSources, groupCitedSources, type GroupedCitedSource } from './lens-source-groups'
+
 export type LensCall = (req: LensRequest) => Promise<unknown>
 
 export function useLensCall(workspace: string): LensCall {
@@ -54,6 +56,7 @@ const bound = z.object({
 })
 const detailSchema = z.object({
   page: lensPage,
+  readOnly: z.boolean(),
   citations: z.array(citationSnapshot),
   evolution: z.array(evolutionEntry),
   bindings: z.array(bound),
@@ -87,7 +90,7 @@ export async function loadLibrary(request: LensCall) {
   const [pages, status, alerts] = await Promise.all([
     pageList(request, { action: 'list' }),
     request({ action: 'status' }).then((r) =>
-      z.object({ legacyUnavailable: z.boolean().optional(), rulesEnabled: z.boolean() }).parse(r)
+      z.object({ recoveryRequired: z.boolean().optional(), rulesEnabled: z.boolean() }).parse(r)
     ),
     request({ action: 'check.evaluate', input: { alertsOnly: true } })
       .then((r) => z.array(z.string()).parse(r))
@@ -217,10 +220,4 @@ export function useLensVersion(workspace: string) {
     [workspace]
   )
   return { epoch, version, refresh }
-}
-
-export function citedSources(body: string, citations: LensDetail['citations']) {
-  const refs = new Set([...body.matchAll(/\[\^([a-zA-Z0-9_-]{1,96})\]/g)].map((m) => m[1]))
-  const byId = new Map(citations.map((item) => [item.id, item]))
-  return Array.from(refs).flatMap((id) => byId.get(id) ?? [])
 }

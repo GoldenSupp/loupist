@@ -53,6 +53,35 @@ pub(super) fn known_ticker(code: &str) -> bool {
         .any(|issuer| issuer.listings.iter().any(|l| l.ticker == code))
 }
 
+fn starter_issuer(label: &str) -> Option<&'static Issuer> {
+    let norm = key(label);
+    let mut matched: Option<&Issuer> = None;
+    for issuer in PACK.iter() {
+        if issuer.aliases.iter().any(|a| key(&a.name) == norm) {
+            if matched.is_some() {
+                return None;
+            }
+            matched = Some(issuer);
+        }
+    }
+    matched
+}
+
+pub(crate) fn starter_issuer_id(label: &str) -> Option<String> {
+    starter_issuer(label).map(|issuer| id("issuer", &[&issuer.lei]))
+}
+
+pub(crate) fn starter_aliases(label: &str) -> Option<(String, Vec<String>)> {
+    let issuer = starter_issuer(label)?;
+    let mut aliases: Vec<String> = issuer.aliases.iter().map(|a| a.name.clone()).collect();
+    for l in &issuer.listings {
+        if !aliases.contains(&l.symbol) {
+            aliases.push(l.symbol.clone());
+        }
+    }
+    Some((id("issuer", &[&issuer.lei]), aliases))
+}
+
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Subject {

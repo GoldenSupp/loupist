@@ -5,9 +5,11 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { test, expect } from 'vitest'
 import { key } from './contract'
-import { worldDestination } from './investment-storage'
+import { watchlistScope, worldDestination } from './investment-storage'
 import { createRequire } from 'node:module'
-import { encode, evidence } from './world/history'
+import { evidence } from './world/history'
+import { encode } from './world/upgrade-codec'
+import { upgradeKnowledgeStage } from './knowledge-upgrade'
 import { closeProfileReceipts } from './receipt-client'
 import { authorized, importWorld, initializeWorld } from './world/publisher'
 import { worldStorageState } from './knowledge/builtin-processing'
@@ -18,6 +20,9 @@ import { WorldBindingAdapter } from './knowledge/world-binding-adapter'
 import { watchEntityRef } from './asset-cache/entity-ref'
 import { lensCheck } from '../../shared/loupist/lens-wiki'
 import { evaluateCheck } from './lens-wiki/checks'
+import { discoverLensSources, upgradeLens } from './lens-wiki/upgrade'
+import { openWritableProfileStateDatabase } from '../persistence/profile-state/database/profile-state-database'
+import { importProfileStateJson } from '../persistence/profile-state/documents/profile-state-documents'
 import {
   encodeWorldHits,
   decodeWorldBundle,
@@ -26,6 +31,8 @@ import {
   listWorldImports
 } from './knowledge/world-exchange'
 import { retireStorage } from './storage/client'
+
+const desktopCaller = { desktop: true, chat: false } as const
 
 nativeTest(
   'binds verified World witnesses locally without exporting restricted rows or local identities',
@@ -48,12 +55,12 @@ nativeTest(
         start: 17,
         end: 37
       } as const
-      await authorized(ctx, { scope, purpose: 'editor', edit }, ctx.signal)
+      await authorized(ctx, { scope, purpose: 'editor', ...desktopCaller, edit }, ctx.signal)
       const input = {
         raw: 'symbol,period,metric,unit,currency,basis,scope,lang,scale,value\r\n005930,2024-Q1,매출액,통화,KRW,reported,group,ko,억,7.010\r\n'
       }
-      const preview = await importWorld(ctx, { input })
-      await importWorld(ctx, { input, review: preview.review })
+      const preview = await importWorld(ctx, { ...desktopCaller, input })
+      await importWorld(ctx, { ...desktopCaller, input, review: preview.review })
       const read = (desktop: boolean) =>
         authorizedWorldHits((_view, run) => run(ctx), ctx.signal, desktop)
       const hits = await read(true)
@@ -121,7 +128,7 @@ nativeTest(
         relation: 'supplies',
         to: 'SK하이닉스'
       } as const
-      await authorized(ctx, { scope, purpose: 'editor', edit }, ctx.signal)
+      await authorized(ctx, { scope, purpose: 'editor', ...desktopCaller, edit }, ctx.signal)
       const input = {
         raw: `[
           {"entity":"주성엔지니어링","ticker":"036930","venue":"XKOS","quoteCurrency":"KRW","terms":"ordinary","period":"2024","metric":"revenue","unit":"KRW","currency":"KRW","scope":"group","basis":"reported","value":"12"},
@@ -130,8 +137,8 @@ nativeTest(
           {"instrument":"crypto","symbol":"BTC","period":"2024","metric":"tvl","unit":"USDT","currency":"USDT","scope":"network","basis":"reported","value":"14"}
         ]`
       }
-      const preview = await importWorld(ctx, { input })
-      await importWorld(ctx, { input, review: preview.review })
+      const preview = await importWorld(ctx, { ...desktopCaller, input })
+      await importWorld(ctx, { ...desktopCaller, input, review: preview.review })
       await closeProfileReceipts(directory)
       const reopened = start()
       const hits = await authorizedWorldHits((_view, run) => run(reopened), reopened.signal, true)
@@ -233,15 +240,16 @@ nativeTest(
         relation: 'makes',
         to: 'Y'
       } as const
-      expect((await authorized(ctx, { ...editor, edit }, ctx.signal)).receipt?.requestId).toBe(
-        edit.requestId
-      )
+      expect(
+        (await authorized(ctx, { ...editor, ...desktopCaller, edit }, ctx.signal)).receipt
+          ?.requestId
+      ).toBe(edit.requestId)
       const input = {
         raw: 'symbol,period,metric,unit,currency,basis,scope,lang,scale,value\r\n005930,2024-Q1,매출액,통화,KRW,reported,group,ko,억,7.010\r\n'
       }
-      const preview = await importWorld(ctx, { input })
+      const preview = await importWorld(ctx, { ...desktopCaller, input })
       expect(preview.batch.figures).toHaveLength(1)
-      await importWorld(ctx, { input, review: preview.review })
+      await importWorld(ctx, { ...desktopCaller, input, review: preview.review })
       expect(await status()).toBe('ready')
       await closeProfileReceipts(directory)
       const next = start()
@@ -306,7 +314,7 @@ test.skipIf(!existsSync(addonPath) || process.platform !== 'darwin')(
     const { directory, scope, start, prepare, close } = fixture()
     try {
       await prepare()
-      const ctx = start()
+      let ctx = start()
       const destination = worldDestination('local', 'test', 'a'.repeat(64), scope)
       const root = join(directory, 'loupist', `world-${destination}`)
       mkdirSync(root, { recursive: true, mode: 0o700 })
@@ -328,6 +336,26 @@ test.skipIf(!existsSync(addonPath) || process.platform !== 'darwin')(
       }
       chmodSync(path, 0o600)
       await initializeWorld(ctx, () => {})
+      await closeProfileReceipts(directory)
+      const store = join(directory, 'loupist', 'knowledge-v1.sqlite')
+      const prior = new Database(store)
+      try {
+        prior.exec(
+          'DELETE FROM journal_import; DELETE FROM world_head; DROP TABLE revision_access; PRAGMA user_version=5'
+        )
+      } finally {
+        prior.close()
+      }
+      await upgradeKnowledgeStage(
+        store,
+        directory,
+        {
+          addonPath,
+          addonSha256: createHash('sha256').update(readFileSync(addonPath)).digest('hex')
+        },
+        'test'
+      )
+      ctx = start()
       const editor = { purpose: 'editor', scope } as const
       const edit = {
         op: 'save',
@@ -342,7 +370,7 @@ test.skipIf(!existsSync(addonPath) || process.platform !== 'darwin')(
         relation: 'makes',
         to: 'Y'
       } as const
-      const first = await authorized(ctx, { ...editor, edit }, ctx.signal)
+      const first = await authorized(ctx, { ...editor, ...desktopCaller, edit }, ctx.signal)
       expect(first.revisions).toHaveLength(1)
       const divergent = new Database(path)
       try {
@@ -350,11 +378,13 @@ test.skipIf(!existsSync(addonPath) || process.platform !== 'darwin')(
       } finally {
         divergent.close()
       }
-      await expect(authorized(ctx, editor, ctx.signal)).rejects.toThrow('conflict')
+      expect((await authorized(ctx, editor, ctx.signal)).revisions).toEqual(first.revisions)
       await closeProfileReceipts(directory)
       rmSync(path)
       const fresh = start()
-      expect(await authorized(fresh, { ...editor, edit }, fresh.signal)).toEqual(first)
+      expect(await authorized(fresh, { ...editor, ...desktopCaller, edit }, fresh.signal)).toEqual(
+        first
+      )
       const db = new Database(join(directory, 'loupist', 'knowledge-v1.sqlite'))
       try {
         expect(
@@ -415,12 +445,29 @@ nativeTest(
       await prepare()
       const storage = await openStorage(directory)
       const ctx = start()
+      const profile = { id: 'test', createdAt: 1 }
+      const project = { id: 'project', createdAt: 2 }
+      ctx.identity.principal.viewerId = key(
+        'knowledge.local.viewer',
+        profile.id,
+        profile.createdAt,
+        'local'
+      )
+      const corePath = join(directory, 'profile-state.db')
+      const { db: core } = openWritableProfileStateDatabase(corePath, profile.id)
+      try {
+        importProfileStateJson(core, JSON.stringify({ projects: [project] }))
+      } finally {
+        core.close()
+      }
       await initializeWorld(ctx, () => {})
       await closeProfileReceipts(directory)
       const path = join(directory, 'loupist', 'knowledge-v1.sqlite')
       const viewer = ctx.identity.principal.viewerId
       const destination = worldDestination('local', 'test', viewer, { ...ctx.scope, view: 'lens' })
-      const legacy = {
+      const scopeKey = watchlistScope('local', profile, 'project', project)
+      const source = {
+        scopeKey,
         scope: JSON.stringify({ hostId: 'local', owner: { project: 'project' } }),
         viewer,
         destination
@@ -441,7 +488,6 @@ nativeTest(
       } as const
       const { object, selection } = evidence(destination, edit)
       const ref = object.revision
-      // Seed v5 through the original native format. The World writer no longer accepts this edit.
       const addon = createRequire(import.meta.url)(addonPath)
       const session = randomUUID()
       const word = new Int32Array(new SharedArrayBuffer(4))
@@ -469,14 +515,11 @@ nativeTest(
         })
       invoke({ op: 'open', path })
       try {
-        journal({
-          kind: 'import',
-          source: '',
-          digest: createHash('sha256').update('').digest('hex')
-        })
+        journal({ kind: 'create' })
         const { generation, stamp } = journal({ kind: 'manifest' })
         journal({
           kind: 'commit',
+          ...desktopCaller,
           generation,
           stamp,
           restricted: false,
@@ -484,21 +527,43 @@ nativeTest(
           change: {
             author: viewer,
             recordedAt: '2026-01-01T00:00:00Z',
-            edit,
-            provenance: { origin: 'user-entered', unitBasis: 'user-declared-literal' }
+            edit
           },
           capture: { object, selection }
         })
       } finally {
         invoke({ op: 'close' })
       }
+      const predecessor = new Database(path)
+      try {
+        const row = predecessor
+          .prepare('SELECT body FROM world_revision WHERE destination=?')
+          .get(destination)
+        const body = JSON.stringify({
+          ...JSON.parse(String(row?.body)),
+          provenance: { origin: 'user-entered', unitBasis: 'user-declared-literal' }
+        })
+        predecessor.exec('DROP TABLE revision_access; PRAGMA user_version=5')
+        predecessor
+          .prepare('UPDATE world_revision SET body=?, checksum=? WHERE destination=?')
+          .run(body, createHash('sha256').update(body).digest('hex'), destination)
+      } finally {
+        predecessor.close()
+      }
+      invoke({ op: 'upgrade', path })
+      invoke({ op: 'close' })
       const original = readFileSync(path)
+      const sources = discoverLensSources(path, profile, corePath)
+      expect(sources.get(scopeKey)).toEqual(source)
+      const root = join(directory, 'loupist', 'lens', scopeKey)
+      expect(upgradeLens(root, 1, path, source)).toEqual({ rebuilt: true })
+      expect(upgradeLens(root, 1, path, source)).toEqual({ rebuilt: false })
       const show = (actor: 'user' | 'agent') =>
         storage.lens(
           {
-            scopeKey: 'f'.repeat(64),
+            scopeKey,
             actor,
-            legacy,
+            source,
             request: { action: 'page.show', id: ref }
           },
           () => true,
@@ -506,6 +571,7 @@ nativeTest(
         )
       const migrated = await show('user')
       expect(migrated).toMatchObject({
+        readOnly: true,
         page: { revision: 1, restricted: true, body: expect.stringContaining('2.00 %') },
         citations: [{ quote: '2.00 %' }],
         checks: [
@@ -517,7 +583,7 @@ nativeTest(
         ]
       })
       expect(await show('user')).toEqual(migrated)
-      await expect(show('agent')).rejects.toThrow('missing')
+      await expect(show('agent')).rejects.toThrow('page_not_found')
 
       const unchanged = readFileSync(path)
       expect(unchanged.length).toBe(original.length)
@@ -528,7 +594,7 @@ nativeTest(
       } finally {
         db.close()
       }
-      await expect(show('user')).rejects.toThrow('missing')
+      await expect(show('user')).rejects.toThrow('page_not_found')
     } finally {
       await retireStorage(directory)
       await close()
@@ -635,10 +701,8 @@ nativeTest(
           to: 'Y'
         })
       } as const
-      const owner = 'b'.repeat(64)
       const run = (request: Parameters<typeof service.run>[1], desktop = false) => {
-        const chatScope = desktop ? undefined : owner
-        return service.run((_view, fn) => fn(ctx), request, undefined, desktop, chatScope)
+        return service.run((_view, fn) => fn(ctx), request, undefined, desktop, !desktop)
       }
       const receipt = await run(proposal)
       expect(receipt).toMatchObject({ status: 'committed' })
@@ -649,8 +713,12 @@ nativeTest(
         connector: 'mcp:verified',
         rank: 40 as const
       }
-      const preview = await importWorld(ctx, { input: trusted })
-      const imported = await importWorld(ctx, { input: trusted, review: preview.review })
+      const preview = await importWorld(ctx, { ...desktopCaller, input: trusted })
+      const imported = await importWorld(ctx, {
+        ...desktopCaller,
+        input: trusted,
+        review: preview.review
+      })
       const ref = imported.revisionIds![0]
       const replace = {
         ...proposal,
@@ -665,7 +733,8 @@ nativeTest(
       const ingest = (input: string) =>
         importQueue(storage, 'fixture', () => {}).run(
           { selector, action: 'ingest', requestId: 'batch', input },
-          (input, requestId) => importWorld(ctx, { input, requestId, immediate: true }),
+          false,
+          (structured) => importWorld(ctx, structured),
           () => true
         )
       const invalid = raw.replace('symbol,', 'symbol,venue,').replace('005930,', '036930.KQ,XKRX,')
@@ -680,16 +749,16 @@ nativeTest(
       await closeProfileReceipts(directory)
       ctx = start()
       expect(await run(proposal)).toEqual(receipt)
-      const hits = async (chatScope: string) => {
+      const hits = async (chat: boolean) => {
         const request = { mode: 'neighborhood' } as const
-        const retrieval = { desktop: false, chatScope, request }
+        const retrieval = { desktop: false, chat, request }
         return (await authorized(ctx, { scope, purpose: 'graph', retrieval }, ctx.signal)).page
           ?.hits
       }
-      expect(await hits(owner)).toContainEqual(
+      expect(await hits(true)).toContainEqual(
         expect.objectContaining({ originTaintJson: ['chat_authored'], excerpt: 'X makes Y' })
       )
-      expect(await hits('c'.repeat(64))).not.toContainEqual(
+      expect(await hits(false)).not.toContainEqual(
         expect.objectContaining({ excerpt: 'X makes Y' })
       )
       expect(await ingest(raw)).toEqual(batch)

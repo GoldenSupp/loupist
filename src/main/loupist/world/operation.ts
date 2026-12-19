@@ -1,5 +1,5 @@
 import type { WorldPage, WorldQuery } from '../../../shared/loupist/world-query'
-import type { StructuredInput, ImportPreview } from '../../../shared/loupist/import'
+import type { StructuredInput, ImportPreview, ReplayedImport } from '../../../shared/loupist/import'
 import type { Change, PassagePin } from './history'
 import type { WorldEdit, WorldRevision } from '../../../shared/world-editor'
 import type { GraphDestination } from '../graph/desktop'
@@ -11,10 +11,21 @@ import { execute } from './journal'
 export type JournalOperation =
   | { kind: 'manifest' }
   | { kind: 'transition'; review: string }
-  | { kind: 'query'; request: WorldQuery; desktop: boolean; chatScope?: string }
+  | { kind: 'query'; request: WorldQuery; desktop: boolean; chat?: boolean }
+  | { kind: 'receipt'; request: string }
+  | {
+      kind: 'deduplicate'
+      generation: number
+      stamp: string
+      request: string
+      fingerprint: string
+      revisionId: string
+    }
   | {
       kind: 'structured'
-      chatScope?: string
+      desktop: boolean
+      chat: boolean
+      requestId?: string
       generation: number
       input: StructuredInput
       approval?: {
@@ -28,14 +39,16 @@ export type JournalOperation =
       }
     }
   | { kind: 'page'; after: number; generation?: number }
-  | { kind: 'import'; source: string; digest: string }
+  | { kind: 'create' }
   | {
       kind: 'commit'
-      chatScope?: string
+      desktop: boolean
+      chat: boolean
+      promote?: true
       restricted: boolean
       generation: number
       stamp: string
-      change: Omit<Change, 'pin' | 'chatScope'>
+      change: Omit<Change, 'pin' | 'audience' | 'canReview' | 'promoted'>
       fingerprint: string
       capture?: {
         object: PassagePin['object']
@@ -52,26 +65,30 @@ export type AuthorNativeCommand = { op: 'author'; version: 1; identity: Identity
     })
 )
 export type AuthorCommand = { scope: GraphDestination } & (
-  | {
+  | ({
       purpose: 'editor' | 'graph'
       passive?: true
       initialize?: true
       transition?: 'inspect' | { review: string }
-      chatScope?: string
-      retrieval?: { request: WorldQuery; desktop: boolean; chatScope?: string }
+      retrieval?: { request: WorldQuery; desktop: boolean; chat?: boolean }
       structured?: {
         input: StructuredInput
         review?: string
         requestId?: string
-        chatScope?: string
+        desktop: boolean
+        chat: boolean
         immediate?: true
       }
-      edit?: WorldEdit
       expectedRevision?: number
+      deduplicate?: true
       freshExtraction?: true
       review?: Review
+      promote?: true
       restricted?: boolean
-    }
+    } & (
+      | { edit: WorldEdit; desktop: boolean; chat: boolean }
+      | { edit?: never; desktop?: never; chat?: never }
+    ))
   | { purpose: 'processing'; edit?: never; command: ProcessingCommand }
 )
 export type AuthorResult = {
@@ -79,7 +96,7 @@ export type AuthorResult = {
   transition?: Header & { review: string; seq: number }
   page?: WorldPage
   preview?: ImportPreview & { revisionIds?: string[] }
-  reusable?: string[]
+  replayedImport?: ReplayedImport
   origins?: Record<string, string[]>
   processing?: ProcessingSnapshot
   reviewHead?: string

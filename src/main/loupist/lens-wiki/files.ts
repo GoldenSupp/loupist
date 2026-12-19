@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join } from 'node:path'
 import { z } from 'zod'
+import { checkDatabasePath } from '../sqlite-format'
 import { pageId } from '../../../shared/loupist/lens-page'
 
 export const digest = (s: string) => createHash('sha256').update(s).digest('hex')
@@ -36,6 +37,19 @@ export function lensRoot(path: string, create = true) {
   )
 }
 
+export const pageKinds = ['entity', 'theme', 'thesis', 'method', 'comparison', 'note']
+
+export function prepareLensDirectories(root: string) {
+  lensRoot(root)
+  const directories = ['.local', 'pages', 'meta', 'meta/revisions', 'meta/suggestions']
+  for (const path of [...directories, ...pageKinds.map((kind) => `pages/${kind}`)]) {
+    directory(join(root, path))
+  }
+  const path = join(root, '.local', 'index.sqlite')
+  checkDatabasePath(path)
+  return path
+}
+
 export function readFile(path: string) {
   const file = stat(path)
   if (!file) {
@@ -66,7 +80,7 @@ function safePath(path: string) {
   if (match) {
     return pageId.safeParse(match[1]).success
   }
-  return /^(manifest\.json|meta\/(rules\.md|citations\.json|checks\.json|legacy\.jsonl|evolution\.jsonl|revisions\/[a-f0-9]{64}\.jsonl|suggestions\/[a-f0-9]{64}\.json))$/.test(
+  return /^(manifest\.json|meta\/(rules\.md|access\.json|citations\.json|checks\.json|legacy\.jsonl|evolution\.jsonl|revisions\/[a-f0-9]{64}\.jsonl|suggestions\/[a-f0-9]{64}\.json))$/.test(
     path
   )
 }
@@ -88,7 +102,7 @@ function target(root: string, path: string) {
   return join(root, path)
 }
 
-export function commit(root: string, original?: FileTree, changed?: FileTree) {
+export function commit(root: string, original?: FileTree, changed?: FileTree): string[] {
   const journal = join(root, '.transaction.json')
   const writes: Write[] = []
   if (original && changed) {
@@ -107,7 +121,7 @@ export function commit(root: string, original?: FileTree, changed?: FileTree) {
   } else {
     const recorded = readFile(journal)
     if (recorded === undefined) {
-      return
+      return []
     }
     writes.push(
       ...z
@@ -122,7 +136,10 @@ export function commit(root: string, original?: FileTree, changed?: FileTree) {
     )
   }
   if (!writes.length) {
-    return
+    if (!original) {
+      throw new Error('invalid_lens_journal')
+    }
+    return []
   }
   // A recorder survives process death. Never roll it over a subsequent external edit.
   const pending = writes.filter(({ path, before, after }) => {
@@ -151,4 +168,5 @@ export function commit(root: string, original?: FileTree, changed?: FileTree) {
     }
   }
   rmSync(journal)
+  return pending.filter((write) => write.after === null).map((write) => write.path)
 }

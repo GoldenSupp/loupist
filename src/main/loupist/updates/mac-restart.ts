@@ -6,7 +6,8 @@ type NativeUpdater = NodeJS.EventEmitter & {
 }
 
 export type MacRestart = {
-  stage(): Promise<void>
+  version?: string
+  stage(beforeSubmit?: () => Promise<void>, onSubmit?: () => void): Promise<void>
   quitAndInstall(): void
 }
 
@@ -17,26 +18,46 @@ export function macRestart(
   install: () => void
 ): MacRestart {
   const feed = native.getFeedURL()
-  let phase: 'downloaded' | 'staging' | 'ready' | 'finished' = 'downloaded'
+  const assertFeed = () => {
+    if (!/^http:\/\/127\.0\.0\.1:\d+\/?$/.test(feed) || native.getFeedURL() !== feed) {
+      throw new Error('stage_invalid')
+    }
+  }
+  let phase: 'downloaded' | 'checking' | 'staging' | 'ready' | 'finished' = 'downloaded'
   return {
-    async stage() {
-      if (phase !== 'downloaded' || !/^http:\/\/127\.0\.0\.1:\d+\/?$/.test(feed)) {
+    async stage(beforeSubmit, onSubmit) {
+      if (phase !== 'downloaded') {
         throw new Error('Loupist update cannot be staged')
       }
-      phase = 'staging'
-      await verify()
-      if (native.getFeedURL() !== feed) {
-        throw new Error('Loupist update changed')
-      }
+      phase = 'checking'
       const abort = new AbortController()
       const cancel = (): void => abort.abort()
-      const timer = setTimeout(cancel, 120_000)
-      native.once('update-not-available', cancel)
+      let timer: NodeJS.Timeout | undefined
       try {
+        try {
+          await verify()
+        } catch (cause) {
+          throw new Error('stage_invalid', { cause })
+        }
+        assertFeed()
+        await beforeSubmit?.()
+        timer = setTimeout(cancel, 120_000)
+        native.once('update-not-available', cancel)
         const ready = once(native, 'update-downloaded', { signal: abort.signal })
-        await Promise.all([ready, Promise.resolve().then(() => native.checkForUpdates())])
+        await Promise.all([
+          ready,
+          Promise.resolve().then(() => {
+            assertFeed()
+            onSubmit?.()
+            phase = 'staging'
+            native.checkForUpdates()
+          })
+        ])
         phase = 'ready'
       } finally {
+        if (phase === 'checking') {
+          phase = 'downloaded'
+        }
         clearTimeout(timer)
         native.removeListener('update-not-available', cancel)
         cancel()

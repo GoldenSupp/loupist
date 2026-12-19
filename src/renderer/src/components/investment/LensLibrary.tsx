@@ -12,7 +12,7 @@ import {
 import { viewLabels } from './investment-labels'
 import { useTranslate } from '@/i18n/use-translate'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
-import { pageId } from '../../../../shared/loupist/lens-id'
+import { isReservedLensId, pageId } from '../../../../shared/loupist/lens-id'
 import { Button } from '../ui/button'
 import { Textarea } from '../ui/textarea'
 import { Input } from '../ui/input'
@@ -66,7 +66,7 @@ export function NewLensPage({
   const prefix = `${kind}/`
   const address = `loupist:lens/${prefix}`
   const id = prefix + path
-  const valid = pageId.safeParse(id).success && !id.startsWith('thesis/migrated-')
+  const valid = pageId.safeParse(id).success && !isReservedLensId(id)
   const entity = (name: string) => ({ key: name, name })
   return (
     <form
@@ -126,6 +126,7 @@ export function NewLensPage({
           {address}
           <Input
             variant="code"
+            spellCheck={false}
             value={path}
             aria-invalid={!valid}
             onChange={(e) => setSlug(e.target.value)}
@@ -143,7 +144,7 @@ export function NewLensPage({
       {(kind === 'entity' || kind === 'comparison') && (
         <label className="grid gap-1">
           {t('investment.wiki.peers', 'Peers, one per line')}
-          <Textarea value={peers} onChange={(e) => setPeers(e.target.value)} />
+          <Textarea spellCheck={false} value={peers} onChange={(e) => setPeers(e.target.value)} />
         </label>
       )}
       <div className="flex gap-1">
@@ -234,7 +235,7 @@ export function LensLibrary({
         {library.alertsUnavailable && (
           <p>{t('investment.wiki.alertsUnavailable', 'Check alerts are unavailable.')}</p>
         )}
-        {library.legacyUnavailable && (
+        {library.recoveryRequired && (
           <p className="text-muted-foreground">
             {t(
               'investment.wiki.revoked',

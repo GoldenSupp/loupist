@@ -3,6 +3,8 @@ use std::time::Instant;
 
 fn assertion(n: usize, from: usize, to: usize) -> Fact {
     Fact {
+        promoted: false,
+        can_review: false,
         checksum: format!("{n:064x}"),
         span: format!("span{n}"),
         citation: Citation {
@@ -29,8 +31,10 @@ fn assertion(n: usize, from: usize, to: usize) -> Fact {
 }
 
 fn entry(facts: Facts) -> Entry {
+    let len = facts.len() as i64;
+    let graph = Arc::new(WorldCsr::build(facts).unwrap());
     let mut index = Index::new().unwrap();
-    index.update(&facts).unwrap();
+    index.update(&graph).unwrap();
     Entry {
         cut: Cut {
             grant_epoch: "fixture".into(),
@@ -43,14 +47,14 @@ fn entry(facts: Facts) -> Entry {
             valid_at: None,
         },
         stamp: Stamp {
-            sequence: facts.len() as i64,
+            sequence: len,
             external: 1,
             local: 0,
             generation: 1,
         },
         index,
         restricted: vec![],
-        graph: Arc::new(WorldCsr::build(facts).unwrap()),
+        graph,
     }
 }
 fn read(e: &Entry, q: Value) -> Value {
@@ -62,9 +66,10 @@ fn script_runs_and_bm25_are_local_to_the_cut() {
     let mut row = assertion(1, 1, 2);
     row.from = "臺灣積體電路 SK하이닉스".into();
     row.excerpt = "電機メーカー Straße société inversión".into();
-    let mut facts = BTreeMap::from([(1, row), (2, assertion(2, 2, 3))]);
+    let facts = BTreeMap::from([(1, row), (2, assertion(2, 2, 3))]);
+    let graph = WorldCsr::build(facts).unwrap();
     let mut index = Index::new().unwrap();
-    index.update(&facts).unwrap();
+    index.update(&graph).unwrap();
     for q in [
         "台湾积体",
         "臺灣",
@@ -93,16 +98,16 @@ fn script_runs_and_bm25_are_local_to_the_cut() {
             (n as i64, row)
         })
         .collect();
-    other.update(&hidden).unwrap();
+    other.update(&WorldCsr::build(hidden).unwrap()).unwrap();
     assert_eq!(scores(&index), baseline);
-    facts.remove(&1);
-    index.update(&facts).unwrap();
+    let remaining = BTreeMap::from([(2, assertion(2, 2, 3))]);
+    index.update(&WorldCsr::build(remaining).unwrap()).unwrap();
     assert!(index.search("societe", 4).unwrap().is_empty());
 }
 
 #[test]
 fn collapse_precedes_paging_and_dense_drilldown_is_bounded() {
-    for count in [119, 120, 121] {
+    for count in [131, 499, 500, 501] {
         let facts = (1..=count * 4)
             .map(|i| (i as i64, assertion(i, 0, 1 + i % (count - 1))))
             .collect();
@@ -112,19 +117,19 @@ fn collapse_precedes_paging_and_dense_drilldown_is_bounded() {
         let size =
             |p: &Value| p["nodes"].as_array().unwrap().len() + p["edges"].as_array().unwrap().len();
         assert_eq!(page["entityCount"], count);
-        assert_eq!(page["collapsed"], count >= 120);
+        assert_eq!(page["collapsed"], count >= 500);
         assert!(size(&page) <= 350);
-        if count == 119 {
-            assert_eq!(nodes.len(), 119);
+        if count < 500 {
+            assert_eq!(nodes.len(), 120);
             assert_eq!(size(&page), 350);
-            assert_eq!(page["canvas"], json!({"cursor":null,"truncated":true}));
+            assert_eq!(page["canvas"], json!({"cursor":120,"truncated":true}));
         } else {
             assert_eq!(nodes[0]["kind"], "supernode");
             let small = read(&e, json!({"mode":"neighborhood","limit":1}));
             assert_eq!(small["nodes"][0], nodes[0]);
             let drill = read(
                 &e,
-                json!({"mode":"neighborhood","communityId":nodes[0]["communityId"]}),
+                json!({"mode":"neighborhood","communityId":nodes[0]["communityId"],"viewMode":"grouped"}),
             );
             assert_eq!(drill["collapsed"], false);
             assert_eq!(drill["nodes"][0]["kind"], "entity");
@@ -132,6 +137,30 @@ fn collapse_precedes_paging_and_dense_drilldown_is_bounded() {
             assert_eq!(read(&e, json!({"mode":"neighborhood"})), page);
         }
     }
+}
+
+#[test]
+fn overview_pages_nodes_independently_of_evidence_and_honors_all_nodes() {
+    let mut q = json!({"mode":"neighborhood","canvasLimit":500,"limit":150});
+    let e = entry((1..300).map(|i| (i as i64, assertion(i, 0, i))).collect());
+    let page = read(&e, q.clone());
+    assert_eq!(page["collapsed"], false);
+    assert_eq!(page["nodes"].as_array().unwrap().len(), 300);
+    assert_eq!(page["edges"].as_array().unwrap().len(), 299);
+    assert_eq!(page["canvas"], json!({"cursor":null,"truncated":false}));
+    assert_eq!(page["hits"].as_array().unwrap().len(), 150);
+    assert_eq!(page["cursor"], 150);
+
+    let e = entry((1..502).map(|i| (i as i64, assertion(i, 0, i))).collect());
+    q["viewMode"] = json!("all");
+    let first = read(&e, q.clone());
+    assert_eq!(first["collapsed"], false);
+    assert_eq!(first["nodes"].as_array().unwrap().len(), 500);
+    assert_eq!(first["canvas"], json!({"cursor":500,"truncated":true}));
+    q["cursor"] = first["canvas"]["cursor"].clone();
+    let last = read(&e, q);
+    assert_eq!(last["nodes"].as_array().unwrap().len(), 2);
+    assert_eq!(last["canvas"], json!({"cursor":null,"truncated":false}));
 }
 
 #[test]
@@ -320,4 +349,125 @@ fn comparison_keeps_periods_currency_and_metric_definitions_separate() {
             .len(),
         4
     );
+}
+
+#[test]
+fn starter_aliases_merge_text_nodes_and_multi_word_search_prefers_all_terms() {
+    let mut ko = assertion(1, 1, 2);
+    ko.from = "삼성전자".into();
+    ko.to = "HBM4".into();
+    ko.relation = "develops".into();
+    ko.excerpt = "삼성전자 HBM4 양산 계획".into();
+    let mut en = assertion(2, 3, 4);
+    en.from = "Samsung Electronics".into();
+    en.to = "Foundry".into();
+    en.relation = "data_center_revenue".into();
+    en.excerpt = "Foundry roadmap update".into();
+    let mut other = assertion(3, 5, 6);
+    other.from = "OtherCorp".into();
+    other.to = "Roadmap".into();
+    other.relation = "updates".into();
+    other.excerpt = "general roadmap note".into();
+    let e = entry(BTreeMap::from([(1, ko), (2, en), (3, other)]));
+    let ko_lookup = read(
+        &e,
+        json!({"mode":"neighborhood","from":"Samsung Electronics"}),
+    );
+    assert_eq!(ko_lookup["hits"].as_array().unwrap().len(), 2);
+    let multi = read(&e, json!({"mode":"search","query":"Samsung roadmap"}));
+    assert_eq!(multi["hits"][0]["revisionId"], format!("{:064x}", 2));
+    let underscore = read(&e, json!({"mode":"search","query":"data center revenue"}));
+    assert_eq!(underscore["hits"][0]["revisionId"], format!("{:064x}", 2));
+}
+
+#[test]
+fn starter_issuer_id_redirects_only_when_bound_listing_is_unambiguous() {
+    let edge = || {
+        let mut f = assertion(1, 1, 2);
+        f.from = "Samsung Electronics".into();
+        f.to = "Beryl".into();
+        f.relation = "supplies".into();
+        f
+    };
+    let initial = entry(BTreeMap::from([(1, edge())]));
+    let starter_from_id = read(&initial, json!({"mode":"neighborhood"}))["hits"][0]["fromId"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    let figure = |n: usize, ticker: &str, asset_id: &str| {
+        let mut f = assertion(n, 3, 0);
+        f.from = ticker.into();
+        f.to = "10 USD".into();
+        f.relation = "revenue".into();
+        f.aliases = vec!["Samsung Electronics".into(), asset_id.into()];
+        f.observation = Some(
+            serde_json::from_value(json!({
+                "version": 1,
+                "complete": true,
+                "value": { "value": "10", "scale": 0 },
+                "measurement": {
+                    "assetId": asset_id,
+                    "metric": "revenue",
+                    "startUs": 1,
+                    "endUs": 2,
+                    "basis": "reported",
+                    "measurementScope": "group",
+                    "unit": "money",
+                    "denomination": { "currency": "USD" }
+                }
+            }))
+            .unwrap(),
+        );
+        f
+    };
+
+    let bound = entry(BTreeMap::from([
+        (1, edge()),
+        (2, figure(2, "005930", "listing-005930")),
+    ]));
+    let hits = read(
+        &bound,
+        json!({"mode":"neighborhood","from":starter_from_id}),
+    );
+    assert_eq!(hits["hits"].as_array().unwrap().len(), 2);
+
+    let ambiguous = entry(BTreeMap::from([
+        (1, edge()),
+        (2, figure(2, "005930", "listing-005930")),
+        (3, figure(3, "005935", "listing-005935")),
+    ]));
+    let err = ambiguous
+        .page(
+            &serde_json::from_value(json!({"mode":"neighborhood","from":starter_from_id})).unwrap(),
+        )
+        .unwrap_err();
+    assert_eq!(err, Error::EntityNotFound);
+
+    // A listing redirect must never overwrite or hide a real issuer-level primary node.
+    let issuer_node = || {
+        let mut f = figure(4, "Samsung Electronics", "issuer-direct");
+        f.aliases = vec!["Samsung Electronics".into()];
+        f
+    };
+    let issuer_id = crate::ingest::starter_issuer_id("Samsung Electronics").unwrap();
+    let real_issuer_node_id = digest(format!("asset:{issuer_id}").as_bytes());
+    let mut issuer_primary = issuer_node();
+    issuer_primary
+        .observation
+        .as_mut()
+        .unwrap()
+        .measurement
+        .asset_id = issuer_id.clone();
+    issuer_primary.aliases = vec!["Samsung Electronics".into(), issuer_id];
+    let with_issuer_first = entry(BTreeMap::from([
+        (1, issuer_primary),
+        (2, figure(2, "005930", "listing-005930")),
+    ]));
+    let issuer_lookup = read(
+        &with_issuer_first,
+        json!({"mode":"neighborhood","from":real_issuer_node_id}),
+    );
+    assert_eq!(issuer_lookup["hits"].as_array().unwrap().len(), 1);
+    assert_eq!(issuer_lookup["hits"][0]["fromId"], real_issuer_node_id);
 }

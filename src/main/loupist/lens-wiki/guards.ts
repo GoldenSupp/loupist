@@ -1,5 +1,7 @@
+import { isReservedLensId } from '../../../shared/loupist/lens-id'
 import type { CitationSnapshot, PageDraft } from '../../../shared/loupist/lens-page'
 import type { EntityRef } from '../../../shared/loupist/lens-wiki'
+import { canonicalSourceUrl } from '../../../shared/loupist/public-source-url'
 import { listingIdentity } from '../asset-cache/entity-ref'
 import type { LensLibrary } from './store'
 import { omitUserSections } from './markdown'
@@ -73,6 +75,10 @@ export function citationRefs(body: string) {
   return [...new Set(Array.from(body.matchAll(/\[\^([a-zA-Z0-9_-]{1,96})\]/g), (m) => m[1]))]
 }
 
+export function citationForPage(citation: CitationSnapshot, id: string) {
+  return citation.pageIds.includes(id) && (citation.origin !== 'legacy' || isReservedLensId(id))
+}
+
 export function guardEvidence(
   library: LensLibrary,
   draft: PageDraft,
@@ -86,7 +92,7 @@ export function guardEvidence(
     : undefined
   const available = new Map(
     library.citations
-      .filter((item) => item.pageIds.includes(draft.id) && (!visible || visible.includes(item.id)))
+      .filter((item) => citationForPage(item, draft.id) && (!visible || visible.includes(item.id)))
       .map((item) => [item.id, item])
   )
   for (const item of incoming) {
@@ -112,26 +118,31 @@ export function guardEvidence(
         .map((page) => key(omitUserSections(page.body)))
     : []
   // An original excerpt can recur in a synthesis after a subject page quoted it verbatim.
-  const alreadySourced = (item: CitationSnapshot) =>
-    !automaticMethod &&
-    item.url &&
-    item.origin === 'external_source' &&
-    library.citations.some(
-      (previous) =>
-        previous.origin === 'external_source' &&
-        previous.url === item.url &&
-        previous.sourceType === item.sourceType &&
-        previous.publisher === item.publisher &&
-        previous.quote.includes(item.quote) &&
-        library.pages.some(
-          (page) =>
-            previous.pageIds.includes(page.id) &&
-            !page.archived &&
-            !page.restricted &&
-            page.kind !== 'method' &&
-            citationRefs(omitUserSections(page.body)).includes(previous.id)
-        )
+  const alreadySourced = (item: CitationSnapshot) => {
+    const incomingUrl = item.url ? canonicalSourceUrl(item.url) : undefined
+    return (
+      !automaticMethod &&
+      !!incomingUrl &&
+      item.origin === 'external_source' &&
+      library.citations.some(
+        (previous) =>
+          previous.origin === 'external_source' &&
+          !!previous.url &&
+          canonicalSourceUrl(previous.url) === incomingUrl &&
+          previous.sourceType === item.sourceType &&
+          previous.publisher === item.publisher &&
+          previous.quote.includes(item.quote) &&
+          library.pages.some(
+            (page) =>
+              previous.pageIds.includes(page.id) &&
+              !page.archived &&
+              !page.restricted &&
+              page.kind !== 'method' &&
+              citationRefs(omitUserSections(page.body)).includes(previous.id)
+          )
+      )
     )
+  }
   for (const item of evidence) {
     const quote = key(item.quote)
     if (

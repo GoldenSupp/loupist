@@ -1,8 +1,7 @@
-import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { useAppStoreEntry, useAppStoreKey } from '@/store/use-app-store-keys'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store'
 import { cn } from '@/lib/class-names'
 import { Button } from '../ui/button'
 import { useInvestment, type Context } from './investment-context'
@@ -13,6 +12,7 @@ import { formatWatchQuote } from './watch-quote-format'
 import type { WorkspaceObjectRef } from './workspace-object-ref'
 import { buildWorkspaceTreeRows, type WorkspaceTreeChartItem } from './workspace-object-tree-rows'
 import { WorkspaceObjectTreeHeader } from './WorkspaceObjectTreeHeader'
+import { useWorldQueue, worldQueueSize } from './world-processor/use-world-queue'
 import { WorkspaceObjectTreeRow } from './WorkspaceObjectTreeRow'
 import {
   useWorkspaceTreeResize,
@@ -42,6 +42,7 @@ export function WorkspaceObjectTree({
     knowledge: true
   })
 
+  const queue = useWorldQueue(scope.host === 'local' ? scope.workspace : '')
   const count = useWorkspaceAutomationCount(scope)
   const automationsActive = useAppStoreKey('activeView', (view) => view === 'automations')
   const { containerRef, isResizing, startResize, normalizedSaved } = useWorkspaceTreeResize({
@@ -122,24 +123,32 @@ export function WorkspaceObjectTree({
       stop()
     }
   }, [scope.host, scope.workspace])
+  const tabs = useAppStoreEntry('unifiedTabsByWorktree', scope.workspace)
+  const activeGroup = useAppStoreEntry('activeGroupIdByWorktree', scope.workspace)
   const { directory, watch } = useSavedCharts(scope, ({ objectRef, reveal, summary }) => {
-    if (!reveal) {
+    if (!reveal || (reveal.reply && Date.now() >= reveal.reply.expiresAt)) {
       return
     }
-    const state = useAppStore.getState()
-    const sessionId = reveal.sessionId
+    const { sessionId, reply } = reveal
     const sourceGroupId = sessionId
-      ? state.unifiedTabsByWorktree[scope.workspace]?.find((tab) => tab.entityId === sessionId)
-          ?.groupId
-      : state.activeGroupIdByWorktree[scope.workspace]
-    if (sourceGroupId) {
-      model.openObject(
-        { kind: 'chart', objectId: objectRef.id, revision: reveal.revision, label: summary?.name },
-        'reveal',
-        sessionId
-          ? { kind: 'agent', sessionId, sourceGroupId }
-          : { kind: 'local-cli', sourceGroupId }
-      )
+      ? tabs?.find((tab) => tab.entityId === sessionId)?.groupId
+      : activeGroup
+    const placement = sourceGroupId
+      ? model.openObject(
+          {
+            kind: 'chart',
+            objectId: objectRef.id,
+            revision: reveal.revision,
+            label: summary?.name
+          },
+          'reveal',
+          sessionId
+            ? { kind: 'agent', sessionId, sourceGroupId }
+            : { kind: 'local-cli', sourceGroupId }
+        )
+      : ({ status: 'rejected', reason: 'invalid-origin' } as const)
+    if (reply) {
+      window.api?.assets?.replyChartPlacement(reply.requestId, placement)
     }
   })
   const recover = directory?.recover
@@ -176,6 +185,7 @@ export function WorkspaceObjectTree({
     sessions,
     chartItems,
     assetCount: watch && typeof watch === 'object' ? watch.entries.length : assets.length,
+    worldProcessing: worldQueueSize(queue) > 0,
     knowledgeEntityCount:
       scope.host === 'local' && knowledgeEntityState?.workspace === scope.workspace
         ? knowledgeEntityState.count

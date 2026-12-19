@@ -1,10 +1,11 @@
+import { upgradeInvestment } from '../upgrade/investment'
+import { createInvestmentV1 } from '../upgrade/investment.test-fixture'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, afterEach, expect, it } from 'vitest'
 import { PortfolioParams, portfolioFrame } from '../../../shared/rpc-contract/loupist-params'
-import Database from '../../sqlite/sync-database'
 import { connect } from '../storage/database'
 
 let directory: string
@@ -56,6 +57,43 @@ const first = {
   kind: 'snapshot',
   complete: true
 }
+
+it('replays the original resnapshot decision after a replacement stream advances the book', async () => {
+  await reopen()
+  const book = first.book
+  run('create', { book, mode: 'paper' })
+  const delta = { ...header, kind: 'delta', baseRevision: 1, removed: [], upserts: [row('a')] }
+  const missing = { requestId: 'initial', frame: delta }
+  const failure = send('ingest', missing)
+  expect(failure.result).toMatchObject({
+    status: 'resnapshot_required',
+    reason: 'initial_snapshot_required',
+    currentRevision: 1,
+    currentStream: '',
+    currentSeq: 0,
+    expectedKind: 'snapshot',
+    cursor: 2
+  })
+  expect(run('list')).toMatchObject({ books: [{ positions: [], stale: false }] })
+  run('stream', { frame: { ...first, holdings: [row('b')], baseRevision: 1 } })
+  const gap = { requestId: 'gap', frame: { ...delta, baseRevision: 2, seq: 3 } }
+  const rejected = send('stream', gap)
+  expect(rejected.result).toMatchObject({
+    status: 'resnapshot_required',
+    reason: 'sequence_gap',
+    currentRevision: 2,
+    currentStream: 'prices',
+    currentSeq: 1,
+    expectedKind: 'snapshot',
+    cursor: 4
+  })
+  expect(run('list')).toMatchObject({ books: [{ positions: [row('b')], stale: true }] })
+  run('stream', { frame: { ...first, stream: 'recovery', holdings: [row('a')], baseRevision: 2 } })
+  await reopen()
+  expect(send('ingest', missing)).toEqual({ result: failure.result, change: undefined })
+  expect(send('stream', gap)).toEqual({ result: rejected.result, change: undefined })
+  expect(run('list')).toMatchObject({ cursor: 5, books: [{ positions: [row('a')], stale: false }] })
+})
 
 it('publishes a change per new mark and keeps revision and history flat across restart', async () => {
   await reopen()
@@ -236,7 +274,10 @@ it('keeps deletion reversible when restoring a book would exceed the active limi
 })
 
 it('migrates colliding project books once without merging positions, stream receipts or undo history', async () => {
-  const db = new Database(join(directory, 'loupist.sqlite'))
+  profile.close()
+  const path = join(directory, 'loupist.sqlite')
+  await rm(path)
+  const db = createInvestmentV1(path)
   try {
     for (const project of ['a', 'b']) {
       const head = {
@@ -284,7 +325,10 @@ it('migrates colliding project books once without merging positions, stream rece
   } finally {
     db.close()
   }
-  await reopen()
+  expect(() => upgradeInvestment(path)).toThrow('recovery_required')
+  upgradeInvestment(path, { approvedBookScopes: new Set(['a', 'b']) })
+  profile = await connect(directory)
+
   expect(run('list')).toMatchObject({
     books: [
       { book: 'demo', positions: [row('a')] },

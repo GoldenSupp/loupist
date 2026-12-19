@@ -29134,6 +29134,23 @@
       "publicationNeedsHardLinks": "この場所はハードリンクをサポートしている必要があり、Orca にはその作成権限が必要です。",
       "publicationMoveData": "フォルダーの権限を確認したり、Orca のデータディレクトリ全体を、APFS、NTFS、ext4 などのハードリンクをサポートする書き込み可能なローカルファイルシステムに移動したりする前に、Orca と orcad を終了してください。",
       "publicationKeepFiles": "元のディレクトリとすべての復旧用ファイルを保持してください。"
+    },
+    "upgrade": {
+      "title": "Loupist のデータをアップグレードしています",
+      "backup": "復元用のコピーを保存しています…",
+      "restore": "以前のファイルを復元しています…",
+      "prepare": "ファイルを準備しています…",
+      "finish": "アップグレードの最終処理を行っています…",
+      "quit": "終了",
+      "retry": "再試行",
+      "undo": "未完了のアップグレードを元に戻す",
+      "newer": "これらのファイルには、より新しいバージョンの Loupist が必要です。",
+      "failed": "Loupist はファイルのアップグレードを完了できませんでした。",
+      "reopen": "ファイルを保存したときと同じか、それ以降のバージョンで開いてください。",
+      "guidance": "空き容量を確認し、ほかに起動している Loupist を終了してから再試行してください。プロファイルフォルダーと復元用のファイルは一緒に保管してください。",
+      "share": "このプロファイルのすべてのワークスペースでポートフォリオの閲覧を許可しますか？",
+      "portfolios": "Loupist は以前のポートフォリオと提案をこのプロファイルに統合します。非公開のままアップグレードを一時停止するには、終了してください。",
+      "allow": "許可して続ける"
     }
   },
   "startupFailure": {
@@ -35170,13 +35187,62 @@
     "pairing": {
       "repair": "ご自身のクライアントの場合は、設定 → リモート Orca サーバーで再度ペアリングしてください。",
       "openServers": "サーバー設定を開く"
+    },
+    "updates": {
+      "deferred": "再起動を一時停止しました。実行中のタスクを完了し、作業内容を保存してから再試行してください。",
+      "uncertain": "Loupist はアップデートを確認できませんでした。終了時にインストールされる可能性があります。先に作業内容を保存してください。"
     }
   },
   "investment": {
+    "chart": {
+      "syntheticData": "合成データ"
+    },
+    "unavailable": "現在のワークスペースではこのビューを利用できません。",
+    "cancel": "キャンセル",
+    "processor": {
+      "queueTitle": "World の処理状況",
+      "running": "処理中",
+      "waiting": "待機中 · {{count}} 件",
+      "idle": "キューは空です。",
+      "otherWorkspace": "別のワークスペースの項目",
+      "cancelFailed": "この項目をキャンセルできませんでした。キューを確認して、もう一度お試しください。",
+      "sectionTitle": "抽出用 AI モデル",
+      "choice": "World のモデル",
+      "backgroundHint": "Knowledge がオンのチャットでは、抜粋をこのモデルに送信して事実を自動保存できます。料金が発生する場合があります。",
+      "unavailable": "利用不可",
+      "host": "ローカルホストへのアクセスを確認し、設定を開き直してください。",
+      "account": "接続済みのアカウントを確認し、モデルを選び直してください。",
+      "model": "保存済みのモデルを利用できません。別のモデルかチャットの Agent を選んでください。",
+      "stale": "モデルを保存できませんでした。設定を開き直して、もう一度お試しください。",
+      "noNew": "新しい事実なし",
+      "cancelled": "キャンセル済み",
+      "failed": "抽出に失敗しました。出典を確認して、もう一度お試しください。",
+      "unknown": "モデルの応答を確認できませんでした。",
+      "modelUnavailable": "モデルを利用できません。Knowledge の設定を確認してください。",
+      "changed": "設定またはアクセス権が変更されました。もう一度お試しください。",
+      "added": "事実を {{count}} 件追加",
+      "recent": "最近の結果",
+      "unset": "未設定",
+      "chat": "チャットの Agent",
+      "unsetHint": "チャットの Agent が事実を直接保存し、専用モデルの設定を提案することがあります。",
+      "chatHint": "チャットの Agent が案内を表示せず、事実を直接保存します。",
+      "connect": "専用モデルを選ぶにはアカウントを接続してください。",
+      "approveBackground": "Knowledge がオンのチャットで抜粋をモデルに送信して事実を自動保存できるようにするには、モデルを選び直してください。料金が発生する場合があります。"
+    },
     "knowledgeHub": {
       "chatKnowledgeLabel": "チャットで Knowledge を使う",
-      "chatKnowledgeHint": "チャットでこのワークスペースの World と Lens に情報を保存し、再利用できます。Knowledge がオンの他のローカルワークスペースの情報も参照できます。チャットごとにオフにできます。",
-      "settingsFailed": "設定を保存できませんでした。もう一度お試しください。"
+      "chatKnowledgeHint": "チャットでは、ここで World と Lens の記録を保存して再利用したり、Knowledge がオンの他のローカルワークスペースの記録を読んだり、選択した World モデルに抜粋を送信したりできます。Knowledge はチャットごとにオフにできます。",
+      "settingsFailed": "設定を保存できませんでした。もう一度お試しください。",
+      "showDates": "イベントの日付を表示",
+      "showRevisions": "改訂履歴を表示",
+      "viewMode": "表示形式",
+      "settings": "Knowledge の設定",
+      "requestFailed": "保留中のリクエストを更新できませんでした。再読み込みしてもう一度お試しください。",
+      "configureRequest": "World の抽出用 AI モデルを変更しますか？",
+      "extractRequest": "World に抽出する箇所を確認",
+      "configureAction": "変更を適用",
+      "extractAction": "送信前に確認",
+      "external": "外部ブラウザーで開く"
     },
     "extraction": {
       "project": "プロジェクト",
@@ -35253,7 +35319,53 @@
       }
     },
     "worldCanvas": {
-      "chatAuthored": "チャットで保存"
+      "legacyPrivate": "過去の記録 · チャットには非公開",
+      "shareFact": "プロジェクトのチャットに共有",
+      "confirmShare": "この事実をプロジェクトのチャットに共有しますか？",
+      "shareWarning": "このプロジェクトでナレッジがオンのチャットから、この事実と出典の抜粋を読めるようになります。元のバージョンは World で非公開のまま保持されます。",
+      "sharedFact": "プロジェクトのチャットに共有済み",
+      "shareFailed": "この事実を共有できませんでした。World を更新してもう一度お試しください。",
+      "grouping": "ノードの表示方法",
+      "allNodes": "すべてのノード",
+      "grouped": "グループ表示",
+      "chatAuthored": "チャットで保存",
+      "setupHint": "このプロジェクトの履歴を復元する前にアクセス権を確認してください。",
+      "setupAction": "プロジェクトの履歴を復元",
+      "setupFailed": "プロジェクトの履歴を復元できませんでした。もう一度お試しください。",
+      "missingBinary": "World と Lens が見つからないか破損しています。Loupist を再インストールしてください。",
+      "storageError": "World と Lens で記録を開けませんでした。",
+      "storageDisabled": "このプロジェクトでは World と Lens がオフになっています。",
+      "localOnly": "World と Lens を使うには、ローカルワークスペースを開いてください。",
+      "loadingWorld": "World のグラフを読み込み中…",
+      "noFilterMatches": "一致するエンティティや接続がありません",
+      "resetFilters": "フィルターをリセット",
+      "retry": "再試行",
+      "queryFailed": "一致する World の記録を読み込めませんでした。",
+      "emptySummary": "Agent と調査して、World でエンティティ、出典、数値をつなげましょう。",
+      "starterAgentTitle": "Agent と調査を開始",
+      "entityTotal": "World のエンティティ {{count}} 件",
+      "updating": "グラフを更新中…",
+      "searchPlaceholder": "企業、指標、引用を検索…",
+      "findPath": "経路を検索",
+      "timeSliceLabel": "基準日",
+      "asOfLatest": "最新",
+      "contestedOnly": "異論ありのみ",
+      "graphView": "グラフ表示",
+      "graphViewShort": "グラフ",
+      "listView": "リスト表示",
+      "listViewShort": "リスト",
+      "zoomOut": "縮小",
+      "zoomIn": "拡大",
+      "fitView": "グラフ全体を表示",
+      "subject": "主体",
+      "connector": "仲介者",
+      "counterpart": "相手方",
+      "hasFigures": "数値あり",
+      "contestedLabel": "異論あり"
+    },
+    "viewOptions": "表示オプション",
+    "data": {
+      "discard": "破棄"
     }
   },
   "wslRuntimeRetired": {

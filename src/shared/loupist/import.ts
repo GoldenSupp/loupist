@@ -1,9 +1,17 @@
 import { z } from 'zod'
+import { label } from './world-fields'
 import { ChartBarSchema } from '../rpc-contract/chart-params'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 
 export type ConnectorRank = 15 | 30 | 40
-export type StructuredInput = { raw: string; connector?: string; rank?: ConnectorRank }
+export type StructuredInput = {
+  raw: string
+  connector?: string
+  rank?: ConnectorRank
+  url?: string
+  publisher?: string
+  title?: string
+}
 
 export const importPreview = lazyZodSchema(() => {
   const hash = z.string().regex(/^[0-9a-f]{64}$/)
@@ -15,17 +23,17 @@ export const importPreview = lazyZodSchema(() => {
     period: z.string(),
     label: z.string(),
     power: z.int().nonnegative(),
-    title: z.string(),
-    amount: z.string(),
+    title: label,
+    amount: label,
     rawValue: z.string(),
     subject: z.object({
-      name: z.string(),
-      symbol: z.string().nullable(),
+      name: label,
+      symbol: label.nullable(),
       aliases: z.array(z.strictObject({ lang: z.string(), script: z.string(), name: z.string() }))
     }),
     observation: z.object({
       measurement: z.object({
-        metric: z.string(),
+        metric: label,
         unit: z.string(),
         measurementScope: z.string(),
         basis: z.string(),
@@ -37,6 +45,7 @@ export const importPreview = lazyZodSchema(() => {
   return z.strictObject({
     review: hash,
     conflicts: z.array(z.string().nullable()),
+    existingRevisions: z.array(hash.nullable()).optional(),
     batch: z.strictObject({
       digest: hash,
       authorityRank: z.union([z.literal(10), z.literal(15), z.literal(30), z.literal(40)]),
@@ -44,7 +53,13 @@ export const importPreview = lazyZodSchema(() => {
       figures: z.array(figure).max(2048),
       identityReview: z.array(z.string()),
       issues: z
-        .array(z.strictObject({ row: z.int().positive(), reason: z.string().min(1).max(512) }))
+        .array(
+          z.strictObject({
+            row: z.int().positive(),
+            field: z.string().min(1).max(64),
+            reason: z.string().min(1).max(512)
+          })
+        )
         .optional(),
       blocks: z.array(z.string()),
       chart: z
@@ -58,3 +73,15 @@ export const importPreview = lazyZodSchema(() => {
   })
 })
 export type ImportPreview = z.infer<typeof importPreview>
+
+export const replayedImport = lazyZodSchema(() => {
+  const hash = z.string().regex(/^[0-9a-f]{64}$/)
+  return z.strictObject({
+    replayed: z.literal(true),
+    digest: hash,
+    revisionIds: z.array(hash).min(1),
+    existingRevisions: z.array(hash.nullable()).optional(),
+    conflicts: z.array(z.string().nullable())
+  })
+})
+export type ReplayedImport = z.infer<typeof replayedImport>

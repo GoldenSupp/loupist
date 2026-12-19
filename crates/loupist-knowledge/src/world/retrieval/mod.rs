@@ -6,9 +6,10 @@ mod search;
 mod tests;
 
 use crate::{
+    access::{self, Audience, Reader},
     belief::{AuthorityTier, TaintClass, Trust},
     digest,
-    journal::{parse_pin, revision_access, Visibility},
+    journal::parse_pin,
     scope::Session,
     Error, ObservationRecord, Result,
 };
@@ -32,6 +33,13 @@ enum Mode {
     Compare,
 }
 
+#[derive(Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+enum ViewMode {
+    All,
+    Grouped,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Request {
@@ -42,6 +50,8 @@ pub struct Request {
     from: Option<String>,
     to: Option<String>,
     community_id: Option<String>,
+    view_mode: Option<ViewMode>,
+    canvas_limit: Option<usize>,
     as_of: Option<String>,
     valid_at: Option<String>,
     cursor: Option<usize>,
@@ -60,6 +70,7 @@ impl Request {
             return Err(Error::HeadConflict);
         }
         if self.limit.is_some_and(|n| !(1..=150).contains(&n))
+            || self.canvas_limit.is_some_and(|n| !(1..=500).contains(&n))
             || self.hops.is_some_and(|n| !(1..=8).contains(&n))
             || self.cursor.unwrap_or(0) > 1_000_000
             || [&self.query, &self.from, &self.to, &self.community_id]
@@ -97,6 +108,8 @@ enum Origin {
 }
 
 struct Fact {
+    can_review: bool,
+    promoted: bool,
     span: String,
     citation: Citation,
     recorded_at: String,
@@ -118,24 +131,17 @@ struct Fact {
 type Facts = BTreeMap<i64, Fact>;
 type Head = ((i64, i64), i64, i64);
 
-#[derive(PartialEq)]
-enum Reader {
-    Desktop,
-    Chat(String),
-    Public,
-}
-
 impl Reader {
-    fn origins(&self, visibility: Visibility<'_>, trust: Trust) -> Option<BTreeSet<Origin>> {
+    fn origins(&self, visibility: Audience, trust: Trust) -> Option<BTreeSet<Origin>> {
         match visibility {
-            Visibility::ChatAuthored(owner) => {
-                if *self == Self::Desktop || matches!(self, Self::Chat(scope) if scope == owner) {
+            Audience::Project => {
+                if *self != Self::Public {
                     Some(BTreeSet::from([Origin::ChatAuthored]))
                 } else {
                     None
                 }
             }
-            Visibility::Private if *self != Self::Desktop => None,
+            Audience::Desktop if *self != Self::Desktop => None,
             _ => Some(trust.origins.into_iter().map(Origin::Source).collect()),
         }
     }
@@ -184,7 +190,7 @@ impl Cache {
         session: &Session<'_>,
         destination: &str,
         (config, sequence, generation): Head,
-        (desktop, chat_scope): (bool, Option<String>),
+        reader: Reader,
         request: Request,
         live: &impl Fn() -> bool,
     ) -> Result<Value> {
@@ -195,11 +201,7 @@ impl Cache {
             scope: session.scope.clone(),
             destination: destination.into(),
             config,
-            reader: match (desktop, chat_scope) {
-                (true, _) => Reader::Desktop,
-                (_, Some(scope)) if request.as_of.is_none() => Reader::Chat(scope),
-                _ => Reader::Public,
-            },
+            reader,
             as_of: request.as_of.as_deref().map(micros).transpose()?,
             valid_at: request.valid_at.as_deref().map(micros).transpose()?,
         };
@@ -225,12 +227,13 @@ impl Cache {
                     Some(e) => e.index,
                     None => Index::new()?,
                 };
-                index.update(&facts)?;
+                let graph = Arc::new(WorldCsr::build(facts)?);
+                index.update(&graph)?;
                 Entry {
                     cut,
                     stamp,
                     index,
-                    graph: Arc::new(WorldCsr::build(facts)?),
+                    graph,
                     restricted,
                 }
             }
@@ -269,13 +272,12 @@ impl Cut {
             let previous: Option<String> = row.get(2)?;
             let body: String = row.get(4)?;
             let checksum: String = row.get(5)?;
-            if seq != count || digest(body.as_bytes()) != checksum {
+            if seq != count {
                 return Err(Error::Storage);
             }
-            let change: Value = serde_json::from_str(&body).map_err(|_| Error::Storage)?;
-            if change["author"] != s.ctx.viewer_id {
-                return Err(Error::Denied);
-            }
+            let stored = Trust::stored(row.get::<_, Option<String>>(6)?.as_deref(), row.get(7)?);
+            let (change, access) =
+                access::read(s, &self.destination, seq, &body, &checksum, stored)?;
             if self.reader == Reader::Desktop {
                 if let Some(raw) = change["importSource"].as_str() {
                     batch = crate::ingest::SourceRows::read(raw)
@@ -289,13 +291,15 @@ impl Cut {
             };
             roots.insert(revision.clone(), root);
             let recorded_at = field(&change, "recordedAt")?;
+            let withdrawn = row.get::<_, bool>(3)?;
+            // A withdrawal revokes the entire chat lineage, including earlier historical cuts.
             if let Some(at) = self.as_of {
-                if micros(recorded_at)? > at {
+                if micros(recorded_at)? > at && !(withdrawn && self.reader == Reader::Chat) {
                     continue;
                 }
             }
             let edit = &change["edit"];
-            if row.get::<_, bool>(3)? {
+            if withdrawn {
                 restricted.remove(&root);
                 heads.remove(&root);
                 continue;
@@ -306,7 +310,6 @@ impl Cut {
             // An inaccessible successor must still shadow the old assertion.
             heads.remove(&root);
             restricted.remove(&root);
-            let stored = Trust::stored(row.get::<_, Option<String>>(6)?.as_deref(), row.get(7)?);
             let pin = parse_pin(&change["pin"])?;
             if pin.object.revision != revision
                 || pin.object.author_route(pin.selection)? != pin.route_id
@@ -319,14 +322,14 @@ impl Cut {
                 Err(Error::Denied | Error::Missing | Error::Unavailable) => continue,
                 Err(e) => return Err(e),
             }
-            let (trust, visibility) =
-                revision_access(&change, stored, s.stored_trust(&pin.object)?);
-            let rank = trust.rank;
-            let Some(origins) = self.reader.origins(visibility, trust) else {
-                restricted.insert(
-                    root,
-                    json!({"revisionId":revision,"recordedAt":recorded_at}),
-                );
+            let rank = access.trust.rank;
+            let Some(origins) = self.reader.origins(access.audience, access.trust) else {
+                if self.reader == Reader::Public {
+                    restricted.insert(
+                        root,
+                        json!({"revisionId":revision,"recordedAt":recorded_at}),
+                    );
+                }
                 continue;
             };
             let record = &change["figure"]["record"];
@@ -405,6 +408,11 @@ impl Cut {
                     Fact {
                         origins,
                         rank,
+                        can_review: access.can_review
+                            && self.as_of.is_none()
+                            && self.valid_at.is_none(),
+                        promoted: access.audience == Audience::Project
+                            && change["promoted"] == true,
                         span: match &cell {
                             Some(c) => crate::json(c)?,
                             None => format!("{}:{byte_start}:{byte_end}", pin.digest),
@@ -482,7 +490,10 @@ impl Entry {
                 hit
             })
             .collect();
-        let canvas = graph.canvas(q, &result, offset, limit)?;
+        let canvas_limit = q
+            .canvas_limit
+            .filter(|_| result.overview && self.cut.reader == Reader::Desktop);
+        let canvas = graph.canvas(q, &result, offset, limit, canvas_limit)?;
         let refs: Vec<_> = if result.overview {
             self.restricted.iter().skip(offset).take(limit).collect()
         } else if let Some(id) = q.query.as_deref().filter(|s| s.len() == 64) {
@@ -500,20 +511,23 @@ impl Entry {
             0
         };
         let next = offset + limit;
-        let more_canvas = next < canvas.total;
-        let more = more_canvas || next < result.rows.len().max(refs_len);
+        let next_canvas = offset + canvas_limit.unwrap_or(limit);
+        let more_canvas = next_canvas < canvas.total;
+        let more =
+            (canvas_limit.is_none() && more_canvas) || next < result.rows.len().max(refs_len);
         let truncated = canvas.truncated || result.truncated;
         Ok(json!({
+            "timeBasis":"recorded_at",
             "restrictedRefs": refs,
             "generation": self.stamp.generation,
             "entityCount": graph.entities.len(),
             "cursor": more.then_some(next),
-            "canvas": { "cursor": more_canvas.then_some(next), "truncated": more_canvas || truncated },
+            "canvas": { "cursor": more_canvas.then_some(next_canvas), "truncated": more_canvas || truncated },
             "hits": hits,
             "nodes": canvas.nodes,
             "edges": canvas.edges,
             "collapsed": canvas.collapsed,
-            "truncated": more || truncated,
+            "truncated": more || more_canvas || truncated,
             "sharedNeighbors": result.shared,
             "sharedRelations": result.relations,
             "alignedMetrics": result.metrics,

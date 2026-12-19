@@ -3,6 +3,7 @@
 //! Local Loupist setup store. The host supplies authenticated context, grants, the private
 //! database path, verified source bindings and user decisions outside request JSON.
 
+mod access;
 mod assets;
 pub mod belief;
 mod config;
@@ -36,6 +37,10 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum Error {
+    #[error("upgrade_required")]
+    UpgradeRequired,
+    #[error("newer_data")]
+    NewerData,
     #[error("access denied")]
     Denied,
     #[error("unsupported version or capability")]
@@ -44,6 +49,10 @@ pub enum Error {
     Invalid,
     #[error("draft or revision not found")]
     Missing,
+    #[error("entity_not_found")]
+    EntityNotFound,
+    #[error("community_not_found")]
+    CommunityNotFound,
     #[error("draft changed")]
     DraftConflict,
     #[error("current revision changed")]

@@ -1,5 +1,7 @@
+import { admitWork } from './updates/drain'
 import { programView, readPrograms, type StoredProgram } from './program-view'
 import { randomUUID } from 'node:crypto'
+import { win32 } from 'node:path'
 import { nextTime } from './program-schedule'
 import type {
   Program,
@@ -10,6 +12,14 @@ import { requireThat } from './contract'
 import type { StorageClient } from './storage/client'
 import { programTarget } from './program-process'
 import { programRuntime, type Owner } from './program-runtime'
+
+function checkCommand(command: string) {
+  const executable = win32.basename(command.trim())
+  requireThat(
+    !/^(?:launchctl|crontab|schtasks|systemctl)(?:\.exe)?$/i.test(executable),
+    'Loupist cannot register a host scheduler. Use a scheduled program in Automations.'
+  )
+}
 
 export function localPrograms(
   storage: StorageClient,
@@ -57,6 +67,7 @@ export function localPrograms(
       return items.map((p) => view(p))
     }
     if (req.program === 'register') {
+      checkCommand(req.definition.command)
       requireThat(items.length < 64, 'program_limit')
       const p: Program = {
         ...req.definition,
@@ -106,6 +117,7 @@ export function localPrograms(
         runtime.unwatch(owner, p.id)
         return []
       case 'edit': {
+        checkCommand(req.changes.command ?? p.command)
         Object.assign(p, req.changes, { revision: randomUUID(), status: 'stopped' })
         if (p.kind === 'daemon') {
           delete p.schedule
@@ -183,11 +195,12 @@ export function localPrograms(
     }
   }
   return {
-    restore: (owner: Owner) => enqueue(owner.scope, () => runtime.restore(owner)),
+    busy: () => queues.size > 0 || runtime.busy(),
+    restore: (owner: Owner) => admitWork(() => enqueue(owner.scope, () => runtime.restore(owner))),
     request: (owner: Owner, req: ProgramRequest) =>
-      enqueue(owner.scope, () => dispatch(owner, req)),
+      admitWork(() => enqueue(owner.scope, () => dispatch(owner, req))),
     control: (owner: Owner, req: ProgramControl, confirm: () => void) =>
-      enqueue(owner.scope, () => dispatch(owner, req, confirm)),
+      admitWork(() => enqueue(owner.scope, () => dispatch(owner, req, confirm))),
     tick: runtime.tick,
     async close() {
       closed = true

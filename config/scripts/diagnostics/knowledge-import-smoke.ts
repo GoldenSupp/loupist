@@ -1,18 +1,17 @@
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
 import type { JournalOperation } from '../../../src/main/loupist/world/operation.ts'
 import { importPreview } from '../../../src/shared/loupist/import.ts'
 
 export function verifyImportPreviews(journal: (operation: JournalOperation) => unknown) {
   const generation = journal({
-    kind: 'import',
-    source: '',
-    digest: createHash('sha256').update('').digest('hex')
+    kind: 'create'
   })
   assert.equal(generation, 1)
   const preview = (data: object) => {
     const input = { raw: JSON.stringify(data) }
-    return importPreview.parse(journal({ kind: 'structured', generation, input })).batch
+    return importPreview.parse(
+      journal({ kind: 'structured', desktop: true, chat: false, generation, input })
+    ).batch
   }
 
   const dimensions = { symbol: 'GOOG', unit: 'USD', currency: 'USD', basis: 'GAAP', scope: 'group' }

@@ -22,6 +22,7 @@ export type MainChunkGraphSets = {
   zodFreeWorkerIds: Set<string>
   lensOnly: Set<string>
   zodLightWorkerIds: Set<string>
+  foreignSqliteStaticIds: Set<string>
   zodIsolatedWorkerIds: Set<string>
   zodIsolatedStaticIds: Set<string>
   daemonIds: Set<string>
@@ -29,6 +30,7 @@ export type MainChunkGraphSets = {
   profileIndexIds: Set<string>
   unpackedWorkerIds: Set<string>
   packedWorkerIds: Set<string>
+  upgradeWorkerIds: Set<string>
   backendIds: Set<string>
   backendStaticIds: Set<string>
   backendUsageIds: Set<string>
@@ -117,7 +119,7 @@ export function classifyMainBuildModule(
     return `${UNPACKED_CHUNK_PREFIX}workers-zod-lazy`
   }
   if (sets.zodLightWorkerIds.has(id)) {
-    return isMainStatic || sets.zodIsolatedStaticIds.has(id)
+    return isMainStatic || sets.zodIsolatedStaticIds.has(id) || sets.foreignSqliteStaticIds.has(id)
       ? `${UNPACKED_CHUNK_PREFIX}workers-zod-light-startup`
       : `${UNPACKED_CHUNK_PREFIX}workers-zod-light`
   }
@@ -182,6 +184,9 @@ export function classifyMainBuildModule(
       return 'packed-workers-pdf'
     }
     return isMainStatic ? 'packed-workers-startup' : 'packed-workers'
+  }
+  if (sets.upgradeWorkerIds.has(id)) {
+    return isMainStatic ? 'packed-workers-startup' : 'packed-worker-upgrade'
   }
   if (sets.backendIds.has(id)) {
     if (sets.backendStaticIds.has(id)) {

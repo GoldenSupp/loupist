@@ -17,6 +17,7 @@ import {
 import { KnowledgeRequests } from './WorkspaceData'
 
 import { ChatKnowledgeSettingsControl } from './ChatKnowledgeSettingsControl'
+import { WorldQueue } from './world-processor/WorldQueue'
 import { WorldProcessingSettingsControl } from './world-processor/WorldProcessingSettingsControl'
 import { WorldExplorer } from './world-canvas/WorldExplorer'
 import {
@@ -53,7 +54,9 @@ export function KnowledgeHub({
   const [lensSeed, setLensSeed] = useState(saved?.seed ?? null)
   const [prefs, setPrefs] = useInvestmentViewPrefs(KNOWLEDGE_PREFS_KEY, DEFAULT_KNOWLEDGE_PREFS)
   const [reopened, reopen] = useReducer((n) => n + 1, 0)
-  const [forceGraph, setForceGraph] = useState(initialGraph)
+  // The first saved fact moves these controls from the empty state into the graph toolbar.
+  const [queueOpen, setQueueOpen] = useState(false)
+  const [forceGraph, setForceGraph] = useState(saved?.forceGraph ?? initialGraph)
   const [worldState, dispatchWorld] = useReducer(
     worldExplorerReducer,
     saved?.world ?? INITIAL_WORLD_EXPLORER_STATE,
@@ -74,6 +77,7 @@ export function KnowledgeHub({
     return window.api?.loupist?.subscribe((notice) => {
       if (notice.workspace === model.scope.workspace && notice.revoked) {
         setLensSeed(null)
+        setQueueOpen(false)
         dispatchWorld({ type: 'resetFilters' })
       }
       if (notice.workspace === model.scope.workspace && notice.lensAlert) {
@@ -91,31 +95,35 @@ export function KnowledgeHub({
     if (tab === 'lens' && initialPageId) {
       return onWorkspaceObjectReopen(tabId, reopen)
     }
-    if (tab === 'world' && initialEntityId) {
+    if (tab === 'world') {
       return onWorkspaceObjectReopen(tabId, () => {
         dispatchWorld({ type: 'resetFilters' })
-        dispatchWorld({ type: 'focusEntity', id: initialEntityId, label: initialEntityId })
-        setForceGraph(initialGraph)
+        if (initialEntityId) {
+          dispatchWorld({ type: 'focusEntity', id: initialEntityId, label: initialEntityId })
+        }
+        setForceGraph(true)
       })
     }
     return undefined
-  }, [tab, tabId, initialPageId, initialEntityId, initialGraph])
+  }, [tab, tabId, initialPageId, initialEntityId])
   useLayoutEffect(() => {
     if (tab === 'world' && tabId) {
-      rememberKnowledgeTab(scope, tabId, { world: worldState })
+      rememberKnowledgeTab(scope, tabId, { world: worldState, forceGraph })
     }
-  }, [tab, scope, tabId, worldState])
+  }, [tab, scope, tabId, worldState, forceGraph])
   const request = useLensCall(model.scope.workspace)
   const settings = t('investment.knowledgeHub.settings', 'Knowledge settings')
   const actions = (
     <div className="flex items-center gap-1">
       {tab === 'world' && model.scope.host === 'local' && (
-        <LensExchange
-          workspace={model.scope.workspace}
-          domain="world"
-          request={request}
-          refresh={() => dispatchWorld({ type: 'selectItem', selection: null })}
-        />
+        <>
+          <WorldQueue
+            workspace={model.scope.workspace}
+            open={queueOpen}
+            onOpenChange={setQueueOpen}
+          />
+          <LensExchange workspace={model.scope.workspace} domain="world" request={request} />
+        </>
       )}
       <Popover>
         <Tooltip>
@@ -145,7 +153,10 @@ export function KnowledgeHub({
             {model.scope.host === 'local' ? (
               <div className="space-y-3">
                 {tab === 'world' && (
-                  <WorldProcessingSettingsControl workspace={model.scope.workspace} />
+                  <WorldProcessingSettingsControl
+                    key={model.scope.workspace}
+                    workspace={model.scope.workspace}
+                  />
                 )}
                 <ChatKnowledgeSettingsControl workspace={model.scope.workspace} />
               </div>

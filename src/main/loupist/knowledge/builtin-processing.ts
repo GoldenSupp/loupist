@@ -1,3 +1,4 @@
+import { worldProcessor } from './desktop-processor'
 import { worldSummary } from './world-summary'
 import type { KnowledgeRequest } from '../../../shared/rpc-contract/loupist-params'
 import { authorized, inspectWorld } from '../world/publisher'
@@ -36,6 +37,7 @@ export async function pendingDrafts(drafts: Draft[], reader?: ReturnType<typeof 
           id,
           view: r.action,
           operation: r.verb,
+          processingMode: r.verb === 'configure' ? processingMode(r.agent, r.model) : undefined,
           summary:
             r.verb === 'extract'
               ? (r.input ?? '')
@@ -62,7 +64,6 @@ async function blockedExtractions(
   }
   try {
     await reader('world', async (context) => {
-      const { worldProcessor } = await import('../processing/desktop')
       const head = await inspectWorld(context)
       const states = await worldProcessor.reviews(
         context,
@@ -90,16 +91,30 @@ async function blockedExtractions(
   return blocked
 }
 
+function processingMode(agent?: string, model?: string): 'unset' | 'chat' | 'model' {
+  if (!model || model === agent) {
+    if (agent === 'unset' || agent === 'auto') {
+      return 'unset'
+    }
+    if (agent === 'chat' || agent === 'off') {
+      return 'chat'
+    }
+  }
+  return 'model'
+}
+
 export function resolveProcessingChoice(
   choices: readonly WorldProcessingRoute[],
   agent: string | undefined,
   model: string | undefined,
   effort?: string
-): WorldProcessingRoute | null {
-  if (agent === 'off' && model === 'off') {
+): WorldProcessingRoute | null | 'unset' {
+  const mode = processingMode(agent, model)
+  if (mode !== 'model') {
     requireThat(effort === undefined, 'invalid_request')
-    return null
+    return mode === 'unset' ? 'unset' : null
   }
+  requireThat(agent && model, 'invalid_request')
   const matching = choices.filter((row) => row.agent === agent)
   const exact = matching.filter((row) => row.option === model)
   const options = exact.length ? exact : matching.filter((row) => row.model === model)
@@ -116,7 +131,8 @@ export function resolveProcessingChoice(
 }
 
 export async function worldStorageState(
-  reader: ReturnType<typeof desktopReader>
+  reader: ReturnType<typeof desktopReader>,
+  chat = false
 ): Promise<WorldStorageState> {
   try {
     return await reader('world', async (context) => {
@@ -125,7 +141,7 @@ export async function worldStorageState(
         {
           scope: context.scope,
           purpose: 'graph',
-          retrieval: { desktop: false, request: { mode: 'neighborhood', limit: 1 } }
+          retrieval: { desktop: false, chat, request: { mode: 'neighborhood', limit: 1 } }
         },
         context.signal
       )
@@ -148,21 +164,31 @@ export async function worldStorageState(
 }
 
 export async function readDesktopModelsOrStatus(
-  reader: ReturnType<typeof desktopReader>
+  reader: ReturnType<typeof desktopReader>,
+  chat = false,
+  refresh = false
 ): Promise<WorldProcessingState> {
-  const world = await worldStorageState(reader)
+  const world = await worldStorageState(reader, chat)
   if (world !== 'ready' && world !== 'empty') {
     return { world, status: 'unavailable', revision: '', choices: [], preference: null }
   }
   return reader('world', async (context) => {
-    const { worldProcessor } = await import('../processing/desktop')
     context.check()
-    return { ...(await worldProcessor.state(context)), world }
+    return { ...(await worldProcessor.state(context, undefined, refresh)), world }
   })
 }
 
 export function describeProcessing(state: WorldProcessingState, operation: 'models' | 'status') {
-  const { world, revision, preference, automatic, status, choices } = state
-  const processing = !revision ? 'unknown' : automatic ? 'auto' : preference ? 'manual' : 'off'
-  return { world, processing, status, revision, ...(operation === 'models' && { choices }) }
+  const { world, revision, preference, mode, status, choices } = state
+  const processing = mode ?? 'unknown'
+  return {
+    world,
+    processing,
+    status,
+    revision,
+    preference,
+    reason: state.reason,
+    ...(state.needsBackgroundApproval && { needsBackgroundApproval: true }),
+    ...(operation === 'models' && { choices })
+  }
 }

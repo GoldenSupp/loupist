@@ -12,7 +12,7 @@ import { isKnowledgeLookup } from './context/knowledge-access-policy'
 
 export const control = lazyZodSchema(() =>
   z.strictObject({
-    action: z.enum(['initializeWorld', 'access', 'accept', 'reject']),
+    action: z.enum(['initializeWorld', 'promoteWorld', 'access', 'accept', 'reject']),
     selector: z.string().min(1).max(4096),
     domain: z.enum(['portfolio', 'knowledge']),
     id: z.string().max(128).optional()
@@ -29,6 +29,13 @@ export function focused() {
 }
 
 export type ControlInput = z.infer<typeof control>
+
+export const worldQueueControl = lazyZodSchema(() =>
+  z.strictObject({
+    selector: z.string().min(1).max(4096),
+    cancelRunId: z.uuidv4().optional()
+  })
+)
 
 export const chatKnowledgeControl = lazyZodSchema(() => {
   const sessionId = z
@@ -57,11 +64,15 @@ export const chatKnowledgeControl = lazyZodSchema(() => {
   ])
 })
 
-export const notify = (notice: Notice) => {
+export const notify = (notice: Notice | { domain: 'worldQueue'; workspace: string }) => {
   const sender = mainWindowWebContents()
   if (sender && !sender.isDestroyed()) {
     try {
-      sender.send('loupist:changed', notice)
+      if (notice.domain === 'worldQueue') {
+        sender.send('loupist:worldQueueChanged', notice.workspace)
+      } else {
+        sender.send('loupist:changed', notice)
+      }
     } catch {
       /* The frame detached after commit. */
     }

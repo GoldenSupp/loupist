@@ -29699,6 +29699,23 @@
       "publicationNeedsHardLinks": "Este local precisa oferecer suporte a links físicos, e o Orca precisa de permissão para criá-los.",
       "publicationMoveData": "Feche o Orca e o orcad antes de verificar as permissões da pasta ou mover todo o diretório de dados do Orca para um sistema de arquivos local gravável que ofereça suporte a links físicos, como APFS, NTFS ou ext4.",
       "publicationKeepFiles": "Mantenha o diretório original e todos os arquivos de recuperação."
+    },
+    "upgrade": {
+      "title": "Atualizando seus dados do Loupist",
+      "backup": "Salvando uma cópia de recuperação…",
+      "restore": "Restaurando os arquivos anteriores…",
+      "prepare": "Preparando seus arquivos…",
+      "finish": "Concluindo a atualização…",
+      "quit": "Sair",
+      "retry": "Tentar novamente",
+      "undo": "Desfazer a atualização incompleta",
+      "newer": "Estes arquivos exigem uma versão mais recente do Loupist.",
+      "failed": "O Loupist não conseguiu concluir a atualização dos seus arquivos.",
+      "reopen": "Abra os arquivos com a versão que os salvou ou com uma versão posterior.",
+      "guidance": "Verifique o espaço livre e feche as outras instâncias do Loupist antes de tentar novamente. Mantenha a pasta do perfil e os arquivos de recuperação juntos.",
+      "share": "Permitir que todos os espaços de trabalho deste perfil vejam suas carteiras?",
+      "portfolios": "O Loupist reunirá as carteiras e propostas anteriores neste perfil. Saia para mantê-las privadas e pausar a atualização.",
+      "allow": "Permitir e continuar"
     }
   },
   "startupFailure": {
@@ -35811,13 +35828,62 @@
     "pairing": {
       "repair": "Se esse era seu cliente, emparelhe-o novamente em Configurações → Servidores Orca Remotos.",
       "openServers": "Abrir configurações do servidor"
+    },
+    "updates": {
+      "deferred": "A reinicialização foi pausada. Conclua as tarefas em andamento e salve seu trabalho antes de tentar novamente.",
+      "uncertain": "O Loupist não conseguiu confirmar a atualização. Ela pode ser instalada quando você sair. Salve seu trabalho primeiro."
     }
   },
   "investment": {
+    "chart": {
+      "syntheticData": "Dados sintéticos"
+    },
+    "unavailable": "Esta visualização não está disponível no espaço de trabalho atual.",
+    "cancel": "Cancelar",
+    "processor": {
+      "queueTitle": "Processamento no World",
+      "running": "Em andamento",
+      "waiting": "Na fila · {{count}}",
+      "idle": "A fila está vazia.",
+      "otherWorkspace": "De outro espaço de trabalho",
+      "cancelFailed": "Não foi possível cancelar este item. Verifique a fila e tente novamente.",
+      "sectionTitle": "Modelo de IA para extração",
+      "choice": "Modelo do World",
+      "backgroundHint": "As conversas com o Knowledge ativado podem enviar trechos para este modelo e salvar fatos automaticamente. Pode haver cobrança.",
+      "unavailable": "Indisponível",
+      "host": "Verifique o acesso ao host local e reabra as configurações.",
+      "account": "Verifique a conta conectada e selecione um modelo de novo.",
+      "model": "O modelo salvo está indisponível. Escolha outro ou use o agente do chat.",
+      "stale": "Não foi possível salvar o modelo. Reabra as configurações e tente novamente.",
+      "noNew": "Nenhum fato novo",
+      "cancelled": "Cancelado",
+      "failed": "Falha na extração. Verifique a fonte e tente novamente.",
+      "unknown": "Não foi possível confirmar a resposta do modelo.",
+      "modelUnavailable": "Modelo indisponível. Verifique as configurações do Knowledge.",
+      "changed": "As configurações ou permissões mudaram. Tente novamente.",
+      "added": "Fatos adicionados · +{{count}}",
+      "recent": "Resultados recentes",
+      "unset": "Não definido",
+      "chat": "Agente do chat",
+      "unsetHint": "O agente do chat salva fatos diretamente e pode sugerir um modelo dedicado.",
+      "chatHint": "O agente do chat salva fatos diretamente, sem lembretes.",
+      "connect": "Conecte uma conta para escolher um modelo dedicado.",
+      "approveBackground": "Selecione um modelo novamente para que as conversas com o Knowledge ativado possam enviar trechos para ele e salvar fatos automaticamente. Pode haver cobrança."
+    },
     "knowledgeHub": {
       "chatKnowledgeLabel": "Usar o Knowledge nas conversas",
-      "chatKnowledgeHint": "As conversas podem salvar e reutilizar registros do World e do Lens aqui. Também podem consultar registros dos seus outros espaços de trabalho locais com o Knowledge ativado. Você pode desativar essa opção em cada conversa.",
-      "settingsFailed": "Não foi possível salvar esta configuração. Tente novamente."
+      "chatKnowledgeHint": "As conversas podem salvar e reutilizar registros do World e do Lens aqui, ler registros de outros espaços locais com o Knowledge ativado e enviar trechos ao modelo do World que você escolher. Você pode desativar o Knowledge em cada conversa.",
+      "settingsFailed": "Não foi possível salvar esta configuração. Tente novamente.",
+      "showDates": "Mostrar datas dos eventos",
+      "showRevisions": "Mostrar revisões",
+      "viewMode": "Layout da visualização",
+      "settings": "Configurações do Knowledge",
+      "requestFailed": "Não foi possível atualizar as solicitações pendentes. Atualize a página e tente novamente.",
+      "configureRequest": "Alterar o modelo de IA para extração no World?",
+      "extractRequest": "Revisar um trecho para extração no World",
+      "configureAction": "Aplicar alteração",
+      "extractAction": "Revisar antes de enviar",
+      "external": "Abrir em navegador externo"
     },
     "extraction": {
       "project": "Projeto",
@@ -35894,7 +35960,53 @@
       }
     },
     "worldCanvas": {
-      "chatAuthored": "Salvo no chat"
+      "legacyPrivate": "Registro antigo · oculto nos chats",
+      "shareFact": "Compartilhar com os chats do projeto",
+      "confirmShare": "Compartilhar este fato com os chats do projeto?",
+      "shareWarning": "Os chats deste projeto com o conhecimento ativado poderão ler este fato e o trecho da fonte. O World manterá a versão original privada.",
+      "sharedFact": "Compartilhado com os chats do projeto",
+      "shareFailed": "Não foi possível compartilhar este fato. Atualize o World e tente de novo.",
+      "grouping": "Agrupamento de nós",
+      "allNodes": "Todos os nós",
+      "grouped": "Agrupados",
+      "chatAuthored": "Salvo no chat",
+      "setupHint": "Revise o acesso antes de restaurar o histórico deste projeto.",
+      "setupAction": "Restaurar histórico do projeto",
+      "setupFailed": "Não foi possível restaurar o histórico do projeto. Tente novamente.",
+      "missingBinary": "O World e o Lens estão ausentes ou danificados. Reinstale o Loupist.",
+      "storageError": "O World e o Lens não conseguiram abrir seus registros.",
+      "storageDisabled": "O World e o Lens estão desativados neste projeto.",
+      "localOnly": "Abra um espaço de trabalho local para usar o World e o Lens.",
+      "loadingWorld": "Carregando grafo do World…",
+      "noFilterMatches": "Nenhuma entidade ou conexão correspondente",
+      "resetFilters": "Redefinir filtros",
+      "retry": "Tentar novamente",
+      "queryFailed": "Não foi possível carregar os registros correspondentes do World.",
+      "emptySummary": "Pesquise com um agente para conectar entidades, fontes e números no World.",
+      "starterAgentTitle": "Iniciar pesquisa com um agente",
+      "entityTotal": "Entidades no World · {{count}}",
+      "updating": "Atualizando grafo…",
+      "searchPlaceholder": "Buscar empresas, métricas ou citações…",
+      "findPath": "Encontrar caminho",
+      "timeSliceLabel": "Data de referência",
+      "asOfLatest": "Mais recente",
+      "contestedOnly": "Só contestados",
+      "graphView": "Visualização em grafo",
+      "graphViewShort": "Grafo",
+      "listView": "Visualização em lista",
+      "listViewShort": "Lista",
+      "zoomOut": "Reduzir",
+      "zoomIn": "Ampliar",
+      "fitView": "Ajustar grafo à tela",
+      "subject": "Sujeito",
+      "connector": "Intermediário",
+      "counterpart": "Contraparte",
+      "hasFigures": "Com números",
+      "contestedLabel": "Contestado"
+    },
+    "viewOptions": "Opções de visualização",
+    "data": {
+      "discard": "Descartar"
     }
   },
   "wslRuntimeRetired": {

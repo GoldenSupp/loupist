@@ -4,7 +4,8 @@ import { wikiCommands } from './lens'
 
 const portfolioHelp: Record<string, string> = {
   list: 'List portfolios and revisions in this profile, including deleted books available for undo.',
-  create: 'Create a profile portfolio with --book <id> and --mode live or paper.',
+  create:
+    'Create a profile portfolio with --book <id> and --mode live or paper. Use --cash <amount> with --currency <code> for an initial balance. Each position has its own currency.',
   rename: 'Change the display name. The book ID and history are preserved.',
   delete: 'Remove a portfolio from the active list. Undo restores its positions.',
   undo: 'Revert the latest recorded revision. Live marks do not create undo steps.',
@@ -38,25 +39,25 @@ function summary(path: string, verb: string) {
     return 'Find World relationships and Lens pages with source excerpts. Use --library world or lens to search only one.'
   }
   if (path === 'knowledge record') {
-    return 'Save one source to World, Lens or both. Each item has a separate receipt. Reuse --request-id only for an identical retry.'
+    return 'Save one source to World (structured figures and/or relationships), Lens (synthesis or claims), or both. Each destination has a separate receipt. Reuse --request-id only for an identical retry.'
   }
   if (path === 'knowledge ingest') {
-    return 'Save eligible CSV or JSON findings to World. Price series create a separate chart.'
+    return 'Save eligible CSV or JSON structured observations to World (with optional --title, --url, --publisher provenance). Price series create a separate chart.'
   }
   if (verb === 'propose') {
-    return 'Save a sourced relationship between two named entities. Include an optional public http(s) url in the JSON. Use knowledge ingest for structured figures.'
+    return 'Save a sourced relationship between two named subjects (companies, products, facilities, regulators, funds, protocols, etc.). Include an optional public http(s) url in the JSON. Use knowledge record figures or knowledge ingest for standalone metrics.'
   }
   if (verb === 'models') {
     return 'List available extraction agents, model options and supported reasoning efforts.'
   }
   if (verb === 'configure') {
-    return 'Choose a World extraction model, --agent auto --model auto (default), or --agent off --model off. The chat model stays unchanged.'
+    return 'Choose --agent <agent> --model <option> for background extraction, --agent chat for direct writes, or --agent unset to restore the default.'
   }
   if (verb === 'graph') {
     return 'Read the World graph. Use --from with a visible entity ID to inspect its neighborhood.'
   }
   if (verb === 'extract') {
-    return 'Request approval to send a selected passage to the extraction model for one World relationship.'
+    return 'Queue a public article for background World extraction in an enabled owner chat. A queued receipt confirms submission only.'
   }
   if (verb === 'withdraw') {
     return 'Retract a saved revision and retain its history.'
@@ -80,7 +81,7 @@ function requiredFlag(path: string, key: string): boolean {
     )
   }
   return (
-    (path.endsWith(' configure') && key !== 'effort') ||
+    (path.endsWith(' configure') && key === 'agent') ||
     (/ (paths|compare)$/.test(path) && (key === 'from' || key === 'to'))
   )
 }
@@ -140,7 +141,7 @@ function command(
                 'Totals include only reported valuations. For cash in its own currency, supply the balance as both quantity and valuation amount.'
               ]
             : []),
-          ...(verb === 'stream'
+          ...(canMark
             ? [
                 'Read each receipt. On resnapshot_required, reread the book and restart from a complete source snapshot. Use separate live books per account.'
               ]
@@ -149,6 +150,12 @@ function command(
         ]
       : [
           ...(path === 'knowledge ingest' ? ingestNotes : []),
+          ...(verb === 'extract'
+            ? [
+                'Pipe plain UTF-8 text up to 16 KiB. Provide a public source URL, title, publisher and YYYY-MM-DD publication date when known. Use the speaking organization as publisher for official first-person releases.',
+                'Outside a chat, a selected passage up to 1 KiB requires desktop approval. Configuration changes always require owner approval.'
+              ]
+            : []),
           'See loupist skills get loupist-research for World, Lens and structured imports.'
         ],
     positionalArgs: position ? [position] : [],
@@ -164,6 +171,7 @@ function command(
       'delete',
       'undo',
       'ingest',
+      'extract',
       'stream',
       'rename',
       'propose',
@@ -181,6 +189,7 @@ function worldCommands(verbs: string[]) {
     paths: worldGraphFlags,
     compare: worldGraphFlags,
     configure: ['agent', 'model', 'effort'],
+    extract: ['title', 'url', 'publisher', 'date'],
     propose: ['expected-revision'],
     withdraw: ['expected-revision'],
     apply: ['expected-revision']
@@ -238,7 +247,7 @@ export const workspaceCommands = [
   ...programCommands('automations'),
   ...programCommands('automation'),
   command('portfolio list', ['book']),
-  command('portfolio create', ['book', 'name', 'mode']),
+  command('portfolio create', ['book', 'name', 'mode', 'cash', 'currency']),
   command('portfolio rename', ['book', 'name', 'expected-revision']),
   command('portfolio delete', ['book', 'expected-revision']),
   command('portfolio history', ['book', 'limit', 'before-revision']),
@@ -251,7 +260,7 @@ export const workspaceCommands = [
   command('portfolio undo', ['book', 'expected-revision']),
   command('knowledge recall', ['library'], 'query'),
   command('knowledge record', [], undefined, true),
-  command('knowledge ingest', [], undefined, true),
+  command('knowledge ingest', ['title', 'url', 'publisher'], undefined, true),
   ...worldCommands([
     'list',
     'show',

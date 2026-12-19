@@ -1,28 +1,26 @@
+import { restricted } from '../../../shared/loupist/world-disclosure'
 import { completedImport, journalManifest } from './transition'
 import { checkedHistory } from './checkpoint'
 import { worldPage } from '../../../shared/loupist/world-query'
-import { importPreview } from '../../../shared/loupist/import'
-import { reviewedChanges } from './structured'
-import { createHash } from 'node:crypto'
+import { recordDuplicateChatEdge, resolveDurableReceipt } from './journal-receipts'
+import { executeStructured, hasDuplicateEdge } from './structured'
 import { isDeepStrictEqual as same } from 'node:util'
 import { isMainThread } from 'node:worker_threads'
 import { key, requireThat } from '../contract'
 import { graphScope } from '../graph/desktop'
 import { worldDestination } from '../investment-storage'
 import { identity } from '../knowledge-boundary'
-import { decode, evidence, header, replay } from './history'
+import { evidence, header } from './history'
 import type { AuthorResult, AuthorTurn, JournalOperation } from './operation'
-import { withLegacySnapshot } from './storage'
 import { review, verifyProposal } from './proposal'
 import { processingTurn } from '../processing/settings'
-import { editSchema } from './validation'
 
 export async function execute(turn: AuthorTurn): Promise<AuthorResult> {
   const { directory, profileId, value, native, revoked } = turn
   const actor = identity.parse(turn.identity)
   const scope = graphScope.parse(value.scope)
   const { purpose } = value
-  const edit = value.edit === undefined ? undefined : editSchema.parse(value.edit)
+  const edit = value.edit
   if (edit?.op === 'save') {
     if (edit.previousRevisionId === undefined) {
       delete edit.previousRevisionId
@@ -106,26 +104,9 @@ export async function execute(turn: AuthorTurn): Promise<AuthorResult> {
   if (manifest && 'revisions' in manifest) {
     return manifest
   }
-  await withLegacySnapshot(
-    directory,
-    destination,
-    (bytes) => {
-      if (manifest && !bytes) {
-        return
-      }
-      const digest = createHash('sha256')
-        .update(bytes ?? '')
-        .digest('hex')
-      if (manifest) {
-        requireThat(manifest.digest === digest, 'conflict')
-        return
-      }
-      const legacy = decode(bytes, destination, config)
-      replay(destination, author, legacy.changes)
-      journal({ kind: 'import', source: bytes?.toString('utf8') ?? '', digest })
-    },
-    !!manifest
-  )
+  if (!manifest) {
+    journal({ kind: 'create' })
+  }
   if (purpose === 'graph' || value.retrieval) {
     requireThat(purpose === 'graph' && value.retrieval && !value.structured, 'denied')
     const page = worldPage.parse(journal({ kind: 'query', ...value.retrieval }))
@@ -146,61 +127,78 @@ export async function execute(turn: AuthorTurn): Promise<AuthorResult> {
 
   if (value.structured) {
     requireThat(!edit && !approvalInput, 'denied')
-    const { input, requestId, chatScope, immediate } = value.structured
-    let { review } = value.structured
-    const operation = { kind: 'structured' as const, generation, input, chatScope }
-    const preview = importPreview.parse(journal(operation))
-    const { batch } = preview
-    // Automatic CLI imports preview and approve one generation in the same worker turn.
-    if (immediate) {
-      requireThat(
-        requestId &&
-          review === undefined &&
-          input.connector === undefined &&
-          input.rank === undefined,
-        'denied'
-      )
-      requireThat(batch.digest === createHash('sha256').update(input.raw).digest('hex'), 'stale')
-      if (!batch.chart && !batch.issues?.length && batch.figures.length) {
-        review = preview.review
-      }
-    }
-    if (review !== undefined) {
-      requireThat(review === preview.review && batch.figures.length > 0, 'stale')
-      const changes = reviewedChanges(input, preview, author, destination, history, requestId)
-      verify()
-      const replayed = changes.every(({ edit }) => history.receipts.has(edit.requestId))
-      if (replayed) {
-        retain()
-      } else {
-        requireThat(
-          journal({ ...operation, approval: { review, changes } }) === generation + 1,
-          'conflict'
-        )
-      }
-      return {
-        revisions: [],
-        ...(replayed ? { replayed } : {}),
-        preview: { ...preview, revisionIds: changes.map(({ object }) => object.revision) }
-      }
-    }
-    retain()
-    return { revisions: [], preview }
+    return executeStructured(
+      value.structured,
+      generation,
+      author,
+      destination,
+      history,
+      journal,
+      verify,
+      retain
+    )
   }
   let receipt: AuthorResult['receipt']
   const previous = edit && history.receipts.get(edit.requestId)
   if (edit) {
-    if (previous) {
+    requireThat(!(value.desktop && value.chat), 'denied')
+    const cli = !value.desktop && !value.chat
+    const intent = key(cli ? 'world.cli.intent' : 'world.intent', destination, edit)
+    const canReplay = (id: string) =>
+      !value.chat || history.records.get(id)?.revision.audience === 'project'
+    // A desktop-only row cannot prove which legacy caller submitted it.
+    if (previous && !cli) {
       requireThat(
-        same(previous.edit, edit) && previous.proposalId === approvalInput?.proposalId,
+        same(previous.edit, edit) &&
+          previous.proposalId === approvalInput?.proposalId &&
+          canReplay(previous.revisionId),
         'conflict'
       )
     } else {
+      const durable = resolveDurableReceipt(
+        journal,
+        history,
+        origins,
+        reviewHead,
+        edit.requestId,
+        approvalInput ? undefined : intent,
+        authorize,
+        retain
+      )
+      if (durable) {
+        requireThat(durable.receipt && canReplay(durable.receipt.revisionId), 'conflict')
+        return durable
+      }
       requireThat(
         value.expectedRevision === undefined || value.expectedRevision === history.records.size,
         'stale'
       )
+      if (
+        value.deduplicate &&
+        edit.op === 'save' &&
+        hasDuplicateEdge(history.records, origins, edit, restricted)
+      ) {
+        retain()
+        return { revisions: [] }
+      }
       history.check(edit)
+      if (value.chat && !value.deduplicate && edit.op === 'save' && !edit.previousRevisionId) {
+        const duplicate = recordDuplicateChatEdge(
+          journal,
+          history,
+          origins,
+          reviewHead,
+          extend,
+          destination,
+          head,
+          edit,
+          authorize,
+          retain
+        )
+        if (duplicate) {
+          return duplicate
+        }
+      }
       const trace = approvalInput?.trace
       if (approvalInput) {
         requireThat(
@@ -229,9 +227,7 @@ export async function execute(turn: AuthorTurn): Promise<AuthorResult> {
         verifyProposal(actor, snapshot, trace, edit, currentHead)
         history.checkTrace(trace, edit)
       }
-      const fingerprint = trace
-        ? key('world.reviewed.intent', destination, edit, trace)
-        : key('world.intent', destination, edit)
+      const fingerprint = trace ? key('world.reviewed.intent', destination, edit, trace) : intent
       let capture
       if (edit.op === 'save') {
         const { object, selection } = evidence(destination, edit, trace)
@@ -246,7 +242,9 @@ export async function execute(turn: AuthorTurn): Promise<AuthorResult> {
       const next = completedImport.parse(
         journal({
           kind: 'commit',
-          chatScope: value.chatScope,
+          desktop: value.desktop,
+          chat: value.chat,
+          promote: value.promote,
           restricted: value.restricted === true,
           generation,
           stamp,
@@ -271,14 +269,6 @@ export async function execute(turn: AuthorTurn): Promise<AuthorResult> {
   retain()
   return {
     origins,
-    ...(value.chatScope &&
-      !edit && {
-        reusable: Array.from(history.records.values()).flatMap(({ revision, chatScope }) =>
-          chatScope === value.chatScope && revision.available && revision.current
-            ? [revision.revisionId]
-            : []
-        )
-      }),
     reviewHead: reviewHead(),
     revisions: Array.from(history.records.values(), ({ revision }) => revision).toReversed(),
     ...(previous ? { replayed: true } : {}),

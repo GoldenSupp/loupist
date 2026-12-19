@@ -1,74 +1,30 @@
+import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual as same } from 'node:util'
+import type { ImportPreview, ReplayedImport } from '../../../shared/loupist/import'
 import type { WorldEdit } from '../../../shared/world-editor'
-import { key, requireThat } from '../contract'
+import { requireThat } from '../contract'
 import type { WorldContext } from '../desktop-knowledge-graph'
 import { runDesktopKnowledge } from '../lifetime'
 import { freeze } from '../graph/desktop'
-import type { KnowledgeSession, Scope } from '../knowledge-operations'
+import type { KnowledgeSession } from '../knowledge-operations'
+import {
+  configurationLifetime,
+  invalidateWorldConfiguration,
+  lifetime,
+  notifyKnowledgeCommit,
+  onKnowledgeCommit,
+  readLifetime,
+  withdraw,
+  worldReadLifetime
+} from './lifetime'
 import type { AuthorCommand, AuthorResult } from './operation'
 import type { Review, Trace } from './proposal'
+import { editSchema } from './validation'
 
-type Lifetime = {
-  configuration: AbortController
-  visibility: AbortController
-  published: WeakMap<WorldContext['client'], string>
-}
-const lifetimes = new Map<string, Lifetime>()
-const committed = new Set<(scope: WorldContext['scope']) => void>()
-
-function lifetime(owner: string) {
-  let active = lifetimes.get(owner)
-  if (!active) {
-    active = {
-      configuration: new AbortController(),
-      visibility: new AbortController(),
-      published: new WeakMap()
-    }
-    lifetimes.set(owner, active)
-  }
-  return active
-}
-
-export function onKnowledgeCommit(listener: (scope: WorldContext['scope']) => void) {
-  committed.add(listener)
-  return () => committed.delete(listener)
-}
-
-function withdraw(owner: string) {
-  const active = lifetime(owner)
-  const previous = active.visibility
-  active.visibility = new AbortController()
-  previous.abort()
-}
+export { configurationLifetime, invalidateWorldConfiguration, onKnowledgeCommit, worldReadLifetime }
 
 function supersedes(edit: WorldEdit) {
   return edit.op === 'remove' || !!edit.previousRevisionId
-}
-
-export function configurationLifetime(owner: string) {
-  return lifetime(owner).configuration.signal
-}
-
-function readLifetime(signal: AbortSignal, owner: string) {
-  const { visibility, configuration } = lifetime(owner)
-  return AbortSignal.any([signal, visibility.signal, configuration.signal])
-}
-
-export function worldReadLifetime(signal: AbortSignal, projectId: string) {
-  return readLifetime(signal, JSON.stringify(['project', projectId]))
-}
-
-export function invalidateWorldConfiguration(heads: Set<string>) {
-  return (scope: Scope, revision: number) => {
-    if (revision > 0) {
-      heads.add(key('knowledge.configured', scope))
-    }
-    const owner =
-      scope.ownerKind === 'project' ? JSON.stringify(['project', scope.projectId]) : scope.projectId
-    const previous = lifetimes.get(owner)
-    lifetimes.delete(owner)
-    previous?.configuration.abort()
-  }
 }
 
 async function authorizeTurn(context: WorldContext, input: AuthorCommand, signal: AbortSignal) {
@@ -133,6 +89,7 @@ async function authorizeTurn(context: WorldContext, input: AuthorCommand, signal
     writing &&
     (answer.receipt ||
       answer.preview?.revisionIds ||
+      answer.replayedImport ||
       value.initialize ||
       typeof value.transition === 'object')
   ) {
@@ -146,9 +103,7 @@ async function authorizeTurn(context: WorldContext, input: AuthorCommand, signal
     if (additive) {
       withdraw(scope.owner)
     }
-    for (const listener of committed) {
-      listener(scope)
-    }
+    notifyKnowledgeCommit(scope)
     if (requestId) {
       published.set(client, requestId)
     }
@@ -166,32 +121,32 @@ export type HistorySummary = Pick<
   'seq' | 'configRevision' | 'scopeEpoch'
 >
 
-export async function initializeWorld(
-  context: WorldContext,
-  assertFocused: () => void,
-  confirm?: (detail: HistorySummary[]) => Promise<boolean>
-) {
-  const checked = {
+function focusedContext(context: WorldContext, assertFocused: () => void) {
+  return {
     ...context,
     check() {
       context.check()
       assertFocused()
     }
   }
+}
+
+export async function initializeWorld(
+  context: WorldContext,
+  assertFocused: () => void,
+  confirm?: (detail: HistorySummary[]) => Promise<boolean>
+) {
+  const checked = focusedContext(context, assertFocused)
+  const { scope, signal } = context
   await runDesktopKnowledge(context.scope.owner, async () => {
     try {
-      await authorized(
-        checked,
-        { purpose: 'editor', scope: context.scope, initialize: true },
-        context.signal
-      )
+      await authorized(checked, { purpose: 'editor', scope, initialize: true }, signal)
       return
     } catch (error) {
       if (!confirm || !(error instanceof Error) || error.message !== 'conflict') {
         throw error
       }
     }
-    const { scope, signal } = context
     const { transition } = await authorized(
       checked,
       { purpose: 'editor', scope, transition: 'inspect' },
@@ -205,16 +160,31 @@ export async function initializeWorld(
   })
 }
 
+export function importWorld(
+  context: WorldContext,
+  structured: NonNullable<Extract<AuthorCommand, { purpose: 'editor' | 'graph' }>['structured']> & {
+    requestId: string
+  }
+): Promise<(ImportPreview & { revisionIds?: string[]; replayed?: true }) | ReplayedImport>
+export function importWorld(
+  context: WorldContext,
+  structured: NonNullable<Extract<AuthorCommand, { purpose: 'editor' | 'graph' }>['structured']> & {
+    requestId?: undefined
+  }
+): Promise<ImportPreview & { revisionIds?: string[]; replayed?: true }>
 export async function importWorld(
   context: WorldContext,
   structured: NonNullable<Extract<AuthorCommand, { purpose: 'editor' | 'graph' }>['structured']>
-) {
+): Promise<(ImportPreview & { revisionIds?: string[]; replayed?: true }) | ReplayedImport> {
   return runDesktopKnowledge(context.scope.owner, async () => {
     const answer = await authorizeTurn(
       context,
       { scope: context.scope, purpose: 'editor', structured },
       context.signal
     )
+    if (answer.replayedImport) {
+      return answer.replayedImport
+    }
     requireThat(answer.preview, 'unavailable')
     return answer.replayed ? { ...answer.preview, replayed: answer.replayed } : answer.preview
   })
@@ -230,10 +200,38 @@ export async function inspectWorld(context: WorldContext) {
   return reviewHead
 }
 
+export async function promoteWorld(context: WorldContext, id: string, assertFocused: () => void) {
+  const checked = focusedContext(context, assertFocused)
+  const { scope, signal } = context
+  const { revisions } = await authorized(checked, { scope, purpose: 'editor' }, signal)
+  const row = revisions.find((candidate) => candidate.revisionId === id)
+  requireThat(row?.canReview && row.current && row.available, 'stale')
+  const { source, start, end, title, url, publisher, from, relation, to } = row
+  const edit = editSchema.parse({
+    op: 'save',
+    requestId: randomUUID(),
+    previousRevisionId: id,
+    reviewed: true,
+    available: true,
+    source,
+    start,
+    end,
+    title,
+    ...(url && { url }),
+    ...(publisher && { publisher }),
+    from,
+    relation,
+    to
+  })
+  return editWorld(checked, edit, true, { desktop: true, chat: false, promote: true })
+}
+
 type EditOptions = {
+  promote?: true
   review?: Review
   recheck?: (context: WorldContext, trace: Trace) => Promise<void>
-  chatScope?: string
+  desktop: boolean
+  chat: boolean
   expectedRevision?: number
   freshExtraction?: true
 }
@@ -242,9 +240,9 @@ export function editWorld(
   context: WorldContext,
   edit: WorldEdit,
   restricted: boolean,
-  options: EditOptions = {}
+  options: EditOptions
 ) {
-  const { review, recheck, chatScope, expectedRevision, freshExtraction } = options
+  const { review, recheck, desktop, chat, expectedRevision, freshExtraction } = options
   return runDesktopKnowledge(context.scope.owner, async () => {
     context.check()
     if (review?.trace) {
@@ -266,7 +264,9 @@ export function editWorld(
           restricted,
           expectedRevision,
           freshExtraction,
-          ...(chatScope && { chatScope }),
+          promote: options.promote,
+          desktop,
+          chat,
           ...(review ? { review } : {})
         },
         signal
