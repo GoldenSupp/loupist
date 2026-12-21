@@ -9,6 +9,12 @@ import { programKey, revoke, type EnqueueProgram, type LoadPrograms } from './pr
 import { programView, type StoredProgram } from './program-view'
 import type { Owner, programRuntime } from './program-runtime'
 
+export function needsProgramReview(request: ProgramControl) {
+  return !['stop', 'disconnect', 'disable-auto-start', 'disable-background'].includes(
+    request.program
+  )
+}
+
 type Runtime = ReturnType<typeof programRuntime>
 export type Approve = (program: Program, autoStart: boolean) => Promise<boolean>
 export type ProgramPolicy = {
@@ -170,19 +176,27 @@ export function programControls(
         requireThat(!grant || target.canAutoStart, 'file_required')
         requireThat(!background || policy?.available(), 'background_unavailable')
         requireThat(!grant || !entry?.child || entry.digest === target.digest, 'stale')
-        const previouslyApproved = (p.approvedDigest ?? p.pausedDigest) === target.digest
+        const savedDigest = p.approvedDigest ?? p.pausedDigest
+        const codeChanged =
+          p.status === 'modified' ||
+          (savedDigest !== undefined && savedDigest !== target.digest) ||
+          (entry?.digest !== undefined && entry.digest !== target.digest)
+        const previouslyApproved = savedDigest === target.digest
         const needsReview =
           grant ||
+          codeChanged ||
           (target.mutable && !previouslyApproved) ||
           (p.connection?.writes && !previouslyApproved && !p.remoteSession) ||
           (managedServer(p) && !previouslyApproved && !p.remoteSession)
+        const viewProgram = programView(p, entry)
         return {
           digest: target.digest,
           needsReview,
           program: {
-            ...programView(p, entry),
+            ...viewProgram,
+            status: codeChanged ? 'modified' : viewProgram.status,
             file: target.file,
-            background: background || p.background
+            background: background || (!codeChanged && Boolean(p.background))
           }
         }
       })

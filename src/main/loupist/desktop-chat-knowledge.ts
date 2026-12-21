@@ -6,8 +6,7 @@ import type {
 } from '../../shared/rpc-contract/loupist-params'
 import { requireThat } from './contract'
 import { enqueueArticle } from './knowledge/chat-extraction'
-import { workspaceKnowledgeClient } from './desktop-knowledge-graph'
-import { authorized, onKnowledgeCommit } from './world/publisher'
+import { watchWorldContent } from './desktop-knowledge-events'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { RpcContext } from '../runtime/rpc/core'
 import type { mainProcessState } from '../startup/main-process-state'
@@ -57,43 +56,11 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
       return host ? host.deps.store.getConversation(sessionId) !== undefined : true
     }
   })
-  const worldContentCache = new Map<string, { owner: string; scope: string; value?: boolean }>()
+  const content = watchWorldContent()
   const active = new Map<AbortController, () => boolean>()
-
-  const invalidateContent = (workspace?: string) => {
-    if (workspace) {
-      worldContentCache.delete(workspace)
-    } else {
-      worldContentCache.clear()
-    }
-  }
 
   const checkAccess = (event?: IpcMainInvokeEvent) =>
     !signal().aborted && current() && (!event || trusted(event))
-
-  async function hasWorldContent(a: Access, liveSignal: AbortSignal): Promise<boolean> {
-    const cached = worldContentCache.get(a.workspace)
-    if (cached?.scope === a.scope && cached.value !== undefined) {
-      return cached.value
-    }
-    if (!workspaceKnowledgeClient()) {
-      return false
-    }
-    const entry = { owner: JSON.stringify(['project', a.projectId]), scope: a.scope }
-    worldContentCache.set(a.workspace, entry)
-    const has = await desktopReader(a, liveSignal)('world', async (context) => {
-      const { revisions } = await authorized(
-        context,
-        { scope: context.scope, purpose: 'editor', passive: true },
-        context.signal
-      )
-      return revisions.some((row) => row.available && row.current)
-    })
-    if (worldContentCache.get(a.workspace) === entry) {
-      worldContentCache.set(a.workspace, { ...entry, value: has })
-    }
-    return has
-  }
 
   const unregisterPort = registerChatKnowledgeSettingsPort({
     isEnabled: (workspaceId, sessionId) =>
@@ -111,17 +78,9 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
         } catch {
           // An unreadable wiki must not hide available World records.
         }
-        return await hasWorldContent(a, liveSignal)
+        return await content.hasWorldContent(a, liveSignal)
       } catch {
         return false
-      }
-    }
-  })
-
-  const uncommit = onKnowledgeCommit(({ owner }) => {
-    for (const [workspace, cached] of worldContentCache) {
-      if (cached.owner === owner) {
-        invalidateContent(workspace)
       }
     }
   })
@@ -179,14 +138,23 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
     const extract =
       caller?.kind !== 'peer' && !!caller?.sessionId && 'verb' in req && req.verb === 'extract'
     let accepted = false
+    const admitted = () => extract && accepted
     const accessContext = extract ? { ...ctx, signal: undefined } : ctx
     const source = await workspaceAccess(
       state,
       from,
       extract ? () => attached() && (accepted || !ctx.signal?.aborted) : attached,
-      accessContext
+      accessContext,
+      admitted
     )
     const { session } = source
+    const coordinator = source.coordinator
+    if (coordinator) {
+      requireThat(
+        await store.isEnabled(coordinator.workspace, coordinator.session, source.current),
+        CHAT_KNOWLEDGE_DISABLED_ERROR
+      )
+    }
     if (session) {
       requireThat(source.sessionAuthenticated(), 'denied')
       requireThat(
@@ -197,7 +165,14 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
     const destination =
       from === req.selector
         ? source
-        : await workspaceRoomAccess(state, req.selector, attached, accessContext, action)
+        : await workspaceRoomAccess(state, req.selector, attached, accessContext, action, admitted)
+    const peer = destination.coordinator
+    if (peer && peer !== coordinator) {
+      requireThat(
+        await store.isEnabled(peer.workspace, peer.session, destination.current),
+        CHAT_KNOWLEDGE_DISABLED_ERROR
+      )
+    }
     const cross = destination.scope !== source.scope
     if (cross) {
       requireThat(
@@ -216,6 +191,9 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
       )
     }
     const enabled = () =>
+      (!peer || store.isEnabledCached(peer.workspace, peer.session) === true) &&
+      (!coordinator ||
+        store.isEnabledCached(coordinator.workspace, coordinator.session) === true) &&
       store.isEnabledCached(source.workspace, session) === true &&
       (!cross || store.isEnabledCached(destination.workspace) === true)
     const scope = destination.scope
@@ -234,16 +212,31 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
         rooms.set(scope, target)
       }
     }
-    if (!session) {
+    const backtest = 'audience' in req && req.audience === 'project'
+    if (!session && !backtest) {
       return target.dispatch(req, source, ctx)
     }
+    if (backtest) {
+      requireThat(
+        !session && (await store.isEnabled(source.workspace, undefined, source.current)),
+        CHAT_KNOWLEDGE_DISABLED_ERROR
+      )
+    }
     requireThat(enabled(), CHAT_KNOWLEDGE_DISABLED_ERROR)
-    const live = () => source.sessionAuthenticated() && destination.current() && enabled()
+    const live = () =>
+      (backtest ? source.current() : source.sessionAuthenticated()) &&
+      destination.current() &&
+      enabled()
     requireThat(live(), 'denied')
-    const access = { ...destination, session, current: live, sessionAuthenticated: live }
+    const access = {
+      ...destination,
+      session,
+      current: live,
+      sessionAuthenticated: () => !!session && live()
+    }
     const stop = new AbortController()
     active.set(stop, enabled)
-    if (extract) {
+    if (extract && session) {
       const reader = desktopReader(access, AbortSignal.any([lifetime, stop.signal]))
       const result = await enqueueArticle(reader, req, session, () => active.delete(stop))
       accepted = true
@@ -273,16 +266,15 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
       }
       return enabled
     },
-    invalidateContent,
+    invalidateContent: content.invalidateContent,
     dispose: () => {
       clearLensInstruction()
-      uncommit()
+      content.dispose()
       unregisterPort()
       for (const stop of active.keys()) {
         stop.abort()
       }
       active.clear()
-      worldContentCache.clear()
       store.invalidate()
       ipcMain.removeHandler('loupist:chatKnowledge')
     }

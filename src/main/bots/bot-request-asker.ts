@@ -1,5 +1,7 @@
 // Who a bot's running turn acts for: whom its conversation acts for (recorded when it started), and any
 // person the cloud stamped on a message the turn took, or another bot's request. Never the model's say-so.
+import { botGroupSendOperation } from '../../shared/bots/bot-group-turn-takeovers'
+import { agentJournalSubmissionKey } from '../../shared/agent-session/journal/agent-session-journal-item-key'
 import type { AutomationRunMessage } from '../../shared/automations/automation-run-message'
 import type {
   AgentJournalRenderItem,
@@ -45,6 +47,9 @@ export type BotActingTurn = {
   /** The message this turn answers: the person's, or the bot request it was woken by. */
   rootItemId: string | null
   rootObservedAt?: number
+  singleMessage?: true
+  rootOperation?: string
+  queuedUserPost?: true
   /** The turn record that was newest when this was read: the turn running a send, never a later one. */
   turnItemId?: string
   askers: BotRequestAsker[]
@@ -164,6 +169,31 @@ export function readBotActingTurnWithin(
   for (const [index, window] of turnWindows(items, submissions, newestTurns).entries()) {
     const turn = readTurnWindow(window, index, lookups, sends)
     if (turn) {
+      const root = window.length === 1 && window[0]
+      const mail = root && root.body.kind === 'message' && root.body.from?.orchestration
+      if (root && (!mail || (mail.message === 'mail-notice' && mail.messages.length === 1))) {
+        turn.singleMessage = true
+        const sent = submissions.find(
+          (s) =>
+            s.providerItemId === root.itemId ||
+            agentJournalSubmissionKey(s.clientMessageId) === root.itemId
+        )
+        if (sent) {
+          turn.rootOperation = botGroupSendOperation(sent)
+          if (
+            sent.queuedMessageId &&
+            root.body.kind === 'message' &&
+            !root.body.from &&
+            !root.body.typedBy &&
+            !root.body.origin &&
+            !root.body.asker &&
+            !root.body.memorySource &&
+            !root.body.automationRun
+          ) {
+            turn.queuedUserPost = true
+          }
+        }
+      }
       return turn
     }
   }

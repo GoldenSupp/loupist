@@ -24833,8 +24833,8 @@
         "loading": "Wird geladen",
         "deleted": "Diese Automatisierung wurde gelöscht",
         "loadFailed": "Diese Automatisierung konnte nicht geladen werden",
-        "openFullPage": "Seite öffnen",
-        "onAgent": "mit {{name}}"
+        "onAgent": "mit {{name}}",
+        "openPanel": "Details"
       },
       "botContext": {
         "soul": "Aktualisierte Seele angewendet",
@@ -35739,9 +35739,10 @@
     },
     "whatsNew": {
       "label": "Neues in Loupist",
-      "linked": "Öffne die Daten des verknüpften Projekts direkt unter der Bot-Liste.",
-      "watchlist": "Wähle in der Watchlist „Bot zuweisen“, um für jeden neuen Eintrag eine Aufgabe festzulegen. Lass Loupist geöffnet, damit die Automatisierung läuft.",
-      "team": "Wähle ein vorgefertigtes Bot-Team mit gemeinsamem Raum oder eine Vorlage für einen einzelnen Bot."
+      "title": "Gemeinsam im privaten Raum recherchieren",
+      "team": "Wähle ein Starter-Team und verknüpfe seine Bots mit einem lokalen Projekt.",
+      "watchlist": "Bitte einen Bot im privaten Raum, eine Aktie auf die Watchlist zu setzen und mit einem anderen Bot zu prüfen.",
+      "automation": "Teilt ein Bot eine Automatisierung, kannst du im Chat die Details ansehen oder sie pausieren."
     }
   },
   "investment": {
@@ -35806,7 +35807,7 @@
       "connections": "Investmentverbindungen",
       "reuse": "Verwende die gespeicherte Verbindung aus den Einstellungen. Sie bleibt erhalten, wenn du den Zugriff dieses Bots entfernst.",
       "saveBot": "Speichere die Verbindung zur Wiederverwendung. Projekte erhalten erst Zugriff, wenn du ihn in den Einstellungen aktivierst.",
-      "replace": "Beim Ersetzen verlieren verknüpfte Bots den Zugriff. Verbinde jeden Bot erneut.",
+      "replace": "Wähle Bots aus, um den Lesezugriff für dasselbe Konto und dieselbe Umgebung zu erneuern. Andere Bots verlieren die Verbindung. Bestätige Orders separat.",
       "projectOrders": "Erlaube Orders für jeden Bot einzeln.",
       "projects": "Alle Projektarbeitsbereiche erhalten Lesezugriff. Das kannst du in den Einstellungen ändern.",
       "use": "Gespeicherte Verbindung nutzen",
@@ -35819,7 +35820,10 @@
         "buy": "Kaufen",
         "sell": "Verkaufen",
         "details": "{{broker}} · {{account}}\n{{side}} {{quantity}} × {{symbol}}\nLimitpreis {{price}}\nGeschätzter Gesamtwert {{notional}}"
-      }
+      },
+      "readAccess": "Lesezugriff",
+      "allExcept": "Alle Arbeitsbereiche außer {{names}}",
+      "selectedOnly": "Ausgewählte Arbeitsbereiche · {{names}}"
     },
     "chart": {
       "syntheticData": "Synthetische Daten",
@@ -36073,7 +36077,7 @@
       "less": "Weniger anzeigen",
       "confirmAutoStart": "Darf dieser Code bei jedem Start von Loupist ausgeführt werden?",
       "autoStartRisk": "Loupist prüft die freigegebenen Dateien vor dem Start. Importierte Abhängigkeiten können sich ändern. Mit „Stoppen“ pausierst du weitere Starts bis zur Fortsetzung. Deaktiviere den Autostart, um die Freigabe zu widerrufen.",
-      "fileRequired": "Der Autostart erfordert eine ausführbare Datei im Arbeitsbereich oder ein direkt aufgerufenes Node- oder Python-Skript.",
+      "fileRequired": "Manuell starten oder für den Autostart eine ausführbare Datei im Arbeitsbereich oder ein direktes Skript mit unterstützten Optionen verwenden.",
       "missingChart": "Dieser Chart ist nicht mehr im Arbeitsbereich gespeichert.",
       "noTargets": "Speichere einen Chart oder erstelle ein Portfolio. Anschließend kannst du hier eine Verknüpfung hinzufügen.",
       "linkError": "Charts und Portfolios konnten nicht geladen werden.",
@@ -36176,7 +36180,18 @@
       "confirmStopped": "Ich habe geprüft, dass der letzte lokale Lauf beendet ist",
       "mutable": "Das Programm oder seine Abhängigkeiten können sich ändern. Prüfe jede Ausführung vor dem Start.",
       "pinned": "Änderungen an dieser Datei erfordern deine Zustimmung. Importierte Dateien können sich weiterhin ändern.",
-      "serverRisk": "Über diese Verbindung kannst du das Programm auf dem Server starten, prüfen und stoppen. Beim Schließen von Loupist wird die Verbindung getrennt, sofern der Hintergrundbetrieb deaktiviert ist. Der Server kann weiterlaufen."
+      "serverRisk": "Über diese Verbindung kannst du das Programm auf dem Server starten, prüfen und stoppen. Beim Schließen von Loupist wird die Verbindung getrennt, sofern der Hintergrundbetrieb deaktiviert ist. Der Server kann weiterlaufen.",
+      "details": "Details",
+      "refreshLogs": "Aktualisieren",
+      "loadingLogs": "Protokolle werden geladen…",
+      "logsFailed": "Protokolle konnten nicht geladen werden.",
+      "closeDrawer": "Schließen",
+      "openInAutomations": "In Automatisierungen öffnen",
+      "drawerDescription": "Steuerung, Ziele und Protokolle dieses Programms ansehen, ohne den Chat zu verlassen.",
+      "approveRestart": "Genehmigen und neu starten",
+      "linkedTargets": "Verknüpfte Ziele",
+      "commandDetails": "Befehl",
+      "confirmModified": "Geänderten Code genehmigen und dieses Programm ausführen?"
     },
     "automations": {
       "scopeLabel": "Automatisierungsbereich",
@@ -36217,7 +36232,9 @@
         }
       },
       "folderRuns": "Mehrere Läufe können dieselben Dateien in diesem Ordner ändern.",
-      "folder": "Ordner"
+      "folder": "Ordner",
+      "label": "Automatisierung",
+      "drawerDescription": "Zeitplan, Ausführungen und Steuerung dieser Automatisierung ansehen, ohne den Chat zu verlassen."
     },
     "lens": {
       "forecasts": {
@@ -36576,7 +36593,7 @@
       "sortSymbol": "Tickersymbol",
       "ticker": "Tickersymbol"
     },
-    "watchSearchPlaceholder": "Bezeichnung hinzufügen oder lokal nach einer exakten FIGI suchen…",
+    "watchSearchPlaceholder": "Gespeicherte Titel per Kürzel oder FIGI suchen oder Label hinzufügen…",
     "portfolioView": {
       "connectGuide": "Importiere Bestände über den Chat, per CSV oder über eine MCP-Verbindung mit Lesezugriff.",
       "kpi": {
@@ -36651,7 +36668,7 @@
     "portfolioHeading": "Portfolio",
     "watchCustomCurrencyPlaceholder": "z. B. KRW",
     "watchCustomExchangePlaceholder": "Marktcode",
-    "watchLocalLookup": "Auf diesem Gerät gespeicherte Werte lassen sich nur über eine exakt übereinstimmende FIGI finden.",
+    "watchLocalLookup": "Die Suche nach Kürzeln und FIGIs verwendet lokale Daten.",
     "watchManualPlaceholder": "Tickersymbol oder Namen als Bezeichnung hinzufügen…",
     "watchMissing": "Dieser Eintrag ist nicht mehr auf der Watchlist.",
     "watchInvalidQuery": "Gib höchstens 256 Zeichen ohne Steuerzeichen oder unsichtbare Formatierungszeichen ein.",

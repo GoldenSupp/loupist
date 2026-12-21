@@ -20,7 +20,9 @@ import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire
 import { hasActiveSessionCallerCredential } from '../runtime/agent-session/environment/session-caller-tokens'
 import { agentSessionOwnerObservationIsLive } from '../../shared/agent-session/lifecycle/leases/agent-session-lease-adjudication'
 
-export type Access = Awaited<ReturnType<typeof workspaceAccess>>
+type ResolvedAccess = Awaited<ReturnType<typeof workspaceAccess>>
+export type Access = Omit<ResolvedAccess, 'direct' | 'coordinator'> &
+  Pick<MarketReader, 'direct' | 'coordinator'>
 
 async function resolveWorkspaceBinding(
   state: typeof mainProcessState,
@@ -64,9 +66,10 @@ export async function workspaceRoomAccess(
   selector: string,
   attached: () => boolean,
   lookup?: RpcContext,
-  action: RoomAction = 'source-lookup'
+  action: RoomAction = 'source-lookup',
+  admitted?: () => boolean
 ): Promise<Access> {
-  const reader = lookup ? await marketReader(lookup, { action, selector }) : undefined
+  const reader = lookup ? await marketReader(lookup, { action, selector }, admitted) : undefined
   return boundRoomAccess(state, selector, attached, reader)
 }
 
@@ -89,6 +92,8 @@ export async function boundRoomAccess(
   return {
     ...base,
     current,
+    direct: reader?.direct,
+    coordinator: reader?.coordinator,
     sessionAuthenticated: () => false,
     session: undefined
   }
@@ -98,7 +103,8 @@ export async function workspaceAccess(
   state: typeof mainProcessState,
   selector: string,
   attached: () => boolean,
-  ctx?: RpcContext
+  ctx?: RpcContext,
+  admitted?: () => boolean
 ) {
   requireThat(selector !== 'id:@source', 'This command must run inside the linked project.')
   const { runtime, binding, ...base } = await resolveWorkspaceBinding(state, selector, attached)
@@ -107,7 +113,8 @@ export async function workspaceAccess(
   const caller = ctx && investmentCaller(ctx)
   const session = caller?.sessionId
   const verifiedLaunch = caller?.verifiedLaunch
-  const authorized = caller && workspaceSessionCheck(runtime, workspace, caller.sessionId, caller)
+  const authorized =
+    caller && (await workspaceSessionCheck(runtime, workspace, caller.sessionId, caller))
   const record = session
     ? getStructuredAgentSessionHost()?.deps.store.getConversation(session)
     : undefined
@@ -131,7 +138,7 @@ export async function workspaceAccess(
       hasActiveSessionCallerCredential(session, verifiedLaunch.spawnToken) &&
       caller?.workspaceId === workspace &&
       row.location.workspaceId === workspace &&
-      authorized?.()
+      authorized?.(admitted?.())
     )
   }
   requireThat(current(), 'denied')
@@ -140,6 +147,8 @@ export async function workspaceAccess(
     ...base,
     current,
     sessionAuthenticated,
+    direct: authorized?.direct,
+    coordinator: authorized?.coordinator,
     session
   }
 }

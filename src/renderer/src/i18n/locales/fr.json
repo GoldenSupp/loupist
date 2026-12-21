@@ -24819,8 +24819,8 @@
         "loading": "Chargement",
         "deleted": "Cette automatisation a été supprimée",
         "loadFailed": "Impossible de lire cette automatisation",
-        "openFullPage": "Ouvrir la page",
-        "onAgent": "avec {{name}}"
+        "onAgent": "avec {{name}}",
+        "openPanel": "Détails"
       },
       "botContext": {
         "soul": "Mise à jour de l’âme prise en compte",
@@ -36375,9 +36375,10 @@
     },
     "whatsNew": {
       "label": "Quoi de neuf dans Loupist",
-      "linked": "Ouvrez les données du projet lié directement sous la liste des bots.",
-      "watchlist": "Dans Liste de suivi, choisissez « Attribuer au bot » pour définir une tâche à chaque ajout d’un titre. Gardez Loupist ouvert pour permettre l’exécution de l’automatisation.",
-      "team": "Choisissez une équipe de départ pour créer les bots et leur salon partagé en une seule étape. Vous pouvez aussi commencer par un seul bot à partir d’un modèle."
+      "title": "Faites vos recherches en privé",
+      "team": "Choisissez une équipe de départ et associez ses bots à un projet local.",
+      "watchlist": "Dans le salon privé, demandez à un bot d’ajouter une action à votre liste de suivi et de l’étudier avec un autre bot.",
+      "automation": "Quand un bot partage une automatisation, consultez ses détails ou mettez-la en pause dans le chat."
     }
   },
   "investment": {
@@ -36442,7 +36443,7 @@
       "connections": "Connexions d’investissement",
       "reuse": "Utilisez la connexion enregistrée dans les réglages. Retirer l’accès de ce bot conserve la connexion.",
       "saveBot": "Enregistrez la connexion pour la réutiliser. Les projets y auront accès une fois l’option activée dans les réglages.",
-      "replace": "Le remplacement déconnecte les bots liés. Reconnectez chaque bot pour rétablir l’accès.",
+      "replace": "Choisissez les bots dont vous renouvelez l’accès en lecture au même compte et environnement. Les autres seront déconnectés. Autorisez les ordres séparément.",
       "projectOrders": "Autorisez les ordres pour chaque bot séparément.",
       "projects": "Tous les espaces de projet auront un accès en lecture seule, modifiable dans les réglages.",
       "use": "Utiliser la connexion enregistrée",
@@ -36455,7 +36456,10 @@
         "buy": "Acheter",
         "sell": "Vendre",
         "details": "{{broker}} · {{account}}\n{{side}} {{quantity}} × {{symbol}}\nCours limite {{price}}\nMontant estimé {{notional}}"
-      }
+      },
+      "readAccess": "Accès en lecture",
+      "allExcept": "Tous les espaces de travail sauf {{names}}",
+      "selectedOnly": "Espaces sélectionnés · {{names}}"
     },
     "chart": {
       "syntheticData": "Données synthétiques",
@@ -36709,7 +36713,7 @@
       "less": "Afficher moins",
       "confirmAutoStart": "Autoriser ce code à démarrer à chaque lancement de Loupist ?",
       "autoStartRisk": "Loupist vérifie les fichiers approuvés avant le démarrage. Les dépendances importées peuvent changer. L’arrêt suspend les prochains lancements jusqu’à la reprise. Désactivez le démarrage automatique pour révoquer l’autorisation.",
-      "fileRequired": "Le démarrage automatique exige un exécutable de l’espace de travail ou un script Node ou Python lancé directement.",
+      "fileRequired": "Démarrez manuellement. Pour le démarrage automatique, utilisez un exécutable de l’espace de travail ou lancez directement un script avec des options compatibles.",
       "missingChart": "Ce graphique n’est plus enregistré dans l’espace de travail.",
       "noTargets": "Enregistrez un graphique ou créez un portefeuille pour le lier ici.",
       "linkError": "Impossible de charger les graphiques et les portefeuilles.",
@@ -36812,7 +36816,18 @@
       "confirmStopped": "J’ai vérifié que l’exécution locale précédente est terminée",
       "mutable": "Le programme ou ses dépendances peuvent changer. Vérifiez chaque exécution avant de la lancer.",
       "pinned": "Toute modification de ce fichier nécessite votre accord. Les fichiers importés peuvent encore changer.",
-      "serverRisk": "Cette connexion permet de lancer, vérifier et arrêter le programme sur le serveur. Fermer Loupist coupe la connexion, sauf si l’exécution en arrière-plan est activée. Le serveur peut rester actif."
+      "serverRisk": "Cette connexion permet de lancer, vérifier et arrêter le programme sur le serveur. Fermer Loupist coupe la connexion, sauf si l’exécution en arrière-plan est activée. Le serveur peut rester actif.",
+      "details": "Détails",
+      "refreshLogs": "Actualiser",
+      "loadingLogs": "Chargement des journaux…",
+      "logsFailed": "Impossible de charger les journaux.",
+      "closeDrawer": "Fermer",
+      "openInAutomations": "Ouvrir dans Automatisations",
+      "drawerDescription": "Consultez les commandes, cibles et journaux de ce programme sans quitter la discussion.",
+      "approveRestart": "Approuver et redémarrer",
+      "linkedTargets": "Cibles liées",
+      "commandDetails": "Commande",
+      "confirmModified": "Approuver le code modifié et exécuter ce programme ?"
     },
     "automations": {
       "scopeLabel": "Portée de l’automatisation",
@@ -36853,7 +36868,9 @@
         }
       },
       "folderRuns": "Des exécutions distinctes peuvent modifier les mêmes fichiers dans ce dossier.",
-      "folder": "Dossier"
+      "folder": "Dossier",
+      "label": "Automatisation",
+      "drawerDescription": "Consultez la planification, les exécutions et les commandes de cette automatisation sans quitter la discussion."
     },
     "lens": {
       "forecasts": {
@@ -37212,7 +37229,7 @@
       "sortSymbol": "Symbole boursier",
       "ticker": "Symbole boursier"
     },
-    "watchSearchPlaceholder": "Ajoutez une étiquette ou recherchez un FIGI exact en local…",
+    "watchSearchPlaceholder": "Chercher un titre enregistré par symbole ou FIGI, ou ajouter un libellé…",
     "portfolioView": {
       "connectGuide": "Importez des positions via la discussion, un CSV ou une connexion MCP en lecture seule.",
       "kpi": {
@@ -37287,7 +37304,7 @@
     "portfolioHeading": "Portefeuille",
     "watchCustomCurrencyPlaceholder": "Par ex. KRW",
     "watchCustomExchangePlaceholder": "Code du marché",
-    "watchLocalLookup": "Seul un FIGI exact permet de retrouver un actif enregistré sur cet appareil.",
+    "watchLocalLookup": "La recherche par symbole ou FIGI utilise les données locales.",
     "watchManualPlaceholder": "Ajoutez un symbole ou un nom comme étiquette…",
     "watchMissing": "Cet élément ne figure plus dans la liste de suivi.",
     "watchInvalidQuery": "Saisissez au maximum 256 caractères, sans caractères de contrôle ni de mise en forme invisibles.",

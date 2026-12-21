@@ -37,9 +37,12 @@ export function rememberLensInstruction(sessionId: string, message: AgentJournal
   ) {
     return
   }
-  const toggle = /^(?:My Rules|내 규칙|나의 규칙) (on|off|켜기|끄기)$/i.exec(block.text)
+  const toggle =
+    /^(?:My Rules|내 규칙|나의 규칙)(?:을|를)?\s+(on|off|켜기|끄기|(?:켜|꺼)\s*줘(?:요)?|(?:켜|꺼)\s*주세요)[.!]?$/i.exec(
+      block.text.trim()
+    )
   if (toggle) {
-    pending.set(sessionId, { digest: fingerprint('rules.toggle', /^(on|켜기)$/i.test(toggle[1])) })
+    pending.set(sessionId, { digest: fingerprint('rules.toggle', /^(on$|켜)/i.test(toggle[1])) })
     return
   }
   const command =
@@ -49,6 +52,11 @@ export function rememberLensInstruction(sessionId: string, message: AgentJournal
   if (command && command[2].trim()) {
     pending.set(sessionId, { digest: fingerprint(command[1] ? 'rules.set' : 'method', command[2]) })
   }
+}
+
+export function hasLensInstruction(sessionId: string | undefined, request: LensRequest) {
+  const token = sessionId && pending.peek(sessionId)
+  return !!token && !token.inFlight && matches(token.digest, request)
 }
 
 export async function withLensInstruction<T>(

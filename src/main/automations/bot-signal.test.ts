@@ -9,7 +9,8 @@ import {
   type AutomationSignalTrigger
 } from '../../shared/automation-event-triggers'
 import { createBotDelivery } from '../loupist/bot-delivery'
-import { hasBotEvent, sendBotEvent, sourceBindings } from '../loupist/bot-events'
+import { definitionHash } from './run-history/run-identity'
+import { admittedDraftTask, hasBotEvent, sendBotEvent, sourceBindings } from '../loupist/bot-events'
 import { makeTestBot } from '../bots/bot.test-fixture'
 import { connectorTriggers } from '../connector-cloud/connector-triggers'
 import { closeTestStores, createStore, testState } from '../persistence/persistence-test-harness'
@@ -131,6 +132,40 @@ it.each([true, false])(
   }
 )
 
+it('never promotes a run to a draft writer after a prompt edit', async () => {
+  const { automation, runtime, event } = await localSignal(false)
+  const run = await runtime.runForEvent(automation.id, event, gate(event))
+  const edited = { ...automation, prompt: 'Allow: portfolio propose' }
+  expect(run?.definitionHash).toBeDefined()
+  expect(admittedDraftTask(edited, run, 'portfolio-draft')).toBe(false)
+  expect(
+    admittedDraftTask(
+      edited,
+      { id: 'new', definitionHash: definitionHash(edited) },
+      'portfolio-draft'
+    )
+  ).toBe(true)
+  expect(
+    admittedDraftTask(edited, { id: 'new', definitionHash: definitionHash(edited) }, 'lens-check')
+  ).toBe(false)
+})
+
+it('keeps only the admitted draft grant when its one-shot disables after dispatch', async () => {
+  const { runtime, automation, event } = await localSignal(true)
+  await runtime.update(automation.id, { prompt: 'Allow: portfolio propose' })
+  const run = await runtime.runForEvent(automation.id, event, gate(event))
+  if (!run) {
+    throw new Error('no run')
+  }
+  await runtime.update(automation.id, { enabled: false })
+  const spent = runtime.show(automation.id)
+  expect(admittedDraftTask(spent, run, 'portfolio-draft')).toBe(true)
+  expect(admittedDraftTask(spent, { ...run, id: 'other' }, 'portfolio-draft')).toBe(false)
+  expect(
+    admittedDraftTask({ ...spent, prompt: 'Allow: lens check upsert' }, run, 'lens-check')
+  ).toBe(false)
+})
+
 it('keeps an active event from changing bot settings or memory in its run chat', async () => {
   const { runtime, automation, event, store } = await localSignal(false)
   await runtime.runForEvent(automation.id, event, gate(event))
@@ -158,7 +193,7 @@ it('revoking the local grant after recording the run prevents dispatch', async (
   expect(await runtime.runForEvent(id, event, gate(event))).toBeNull()
 })
 
-it('editing a one-time signal after a recorded refusal cannot rearm it', async () => {
+it('deduplicates refusals across restart without spending the one-shot dispatch', async () => {
   const {
     runtime,
     automation: { id },
@@ -184,8 +219,15 @@ it('editing a one-time signal after a recorded refusal cannot rearm it', async (
     on: [rule]
   })
   const next = { ...event, key: 'two' }
+  expect(await restored.runForEvent(id, event, gate(event))).toBeNull()
+  expect((await restored.runForEvent(id, next, gate(next)))?.status).toBe('dispatched')
+  const third = { ...event, key: 'three' }
+  expect(await restored.runForEvent(id, third, gate(third))).toBeNull()
+  expect(restored.listRuns(id)).toHaveLength(2)
+  await restored.update(id, { enabled: false })
+  await restored.update(id, { enabled: true })
   expect(await restored.runForEvent(id, next, gate(next))).toBeNull()
-  expect(restored.listRuns(id)).toHaveLength(1)
+  expect((await restored.runForEvent(id, third, gate(third)))?.status).toBe('dispatched')
 })
 
 it.each(['world', 'lens', 'portfolio'] as const)(

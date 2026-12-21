@@ -7,6 +7,10 @@ import {
 import { isKnowledgeLookup } from './context/knowledge-access-policy'
 import type { RoomAction } from './bot-market-read'
 import { botOfHomeWorkspace } from '../../shared/bots/bot-homes'
+import { bindInvestmentAudience } from './investment-apps'
+import { investmentGrants } from './investment-apps/grants'
+import { investmentAudience } from './investment-apps/audience'
+import { macLocalQa } from '../startup/mac-local-build'
 import { confirm } from './investment-apps/desktop'
 import { setDesktopOrderReview } from './investment-apps/orders'
 import { requireThat } from './contract'
@@ -17,7 +21,7 @@ import { bindChatKnowledge } from './desktop-chat-knowledge'
 import { clearLensInstruction } from './context/lens-instruction'
 import { control, focused, notify, worldQueueControl } from './desktop-controls'
 import { worldProcessor } from './knowledge/desktop-processor'
-import { onKnowledgeCommit } from './world/publisher'
+import { watchRoomCommits } from './desktop-knowledge-events'
 import { bindDesktopCharts } from './desktop-charts'
 import { desktopPrograms } from './desktop-programs'
 import { registerBotRules } from './desktop-bot-rules'
@@ -54,6 +58,15 @@ function bind(
   const account = state.core.orcaAccount
   const directory = state.activeOrcaProfile?.profileDirectory
   requireThat(account && directory, 'denied')
+  bindInvestmentAudience(investmentAudience(state, current))
+  ipcMain.handle('loupist:investmentGrants', async (event, input) => {
+    const runtime = state.core.runtime
+    const store = state.store
+    const live = () =>
+      store === state.store && current() && trusted(event) && runtime === state.core.runtime
+    requireThat(!macLocalQa && live() && runtime && store, 'denied')
+    return investmentGrants(runtime, store, input, live, lifetime.signal)
+  })
   const storage = profileStorage(directory)
   let lifetime = new AbortController()
   const programs = desktopPrograms(state, storage, current, trusted, async (scope, req, valid) => {
@@ -131,22 +144,41 @@ function bind(
       caller.kind !== 'peer' &&
       botOfHomeWorkspace(ctx.runtime.requireStore().getBots?.() ?? [], caller.workspaceId)
     if ('server' in req) {
+      requireThat(!home && !ctx.signal?.aborted, 'denied')
       const active = lifetime
       const access = await workspaceAccess(
         state,
         `id:${req.workspaceId}`,
         () => active === lifetime && current(),
-        ctx
+        { ...ctx, signal: undefined },
+        () => true
       )
       const { addWorkspaceMcpServer } = await import('./desktop-mcp')
       return addWorkspaceMcpServer(
         req,
         access,
-        AbortSignal.any([active.signal, ...(ctx.signal ? [ctx.signal] : [])])
+        AbortSignal.any([active.signal, ...(ctx.signal ? [ctx.signal] : [])]),
+        undefined,
+        active.signal
       )
     }
     if ('program' in req) {
-      requireThat(!home, 'Use a project worker for My code.')
+      if (home) {
+        requireThat(
+          req.selector === 'id:@source' && req.program !== 'remove',
+          'Use the linked project for My code.'
+        )
+        const active = lifetime
+        const status = req.program === 'list' || req.program === 'show'
+        const a = await workspaceRoomAccess(
+          state,
+          req.selector,
+          () => active === lifetime && current(),
+          ctx,
+          status ? 'source-lookup' : 'source-update'
+        )
+        return programs.linked(a, req)
+      }
       return programs.request(req, ctx)
     }
     if ('lens' in req || 'verb' in req || 'input' in req) {
@@ -172,36 +204,12 @@ function bind(
       req.selector,
       undefined,
       ctx,
-      read ? 'source-lookup' : 'source-update'
+      read ? 'source-lookup' : req.action === 'propose' ? 'portfolio-draft' : 'source-update'
     )
     return target.dispatch(req, a, ctx)
   })
 
-  const uncommit = onKnowledgeCommit((scope, cause) => {
-    if (scope.kind !== 'project') {
-      return
-    }
-    let refresh: Promise<boolean> | undefined
-    if (cause) {
-      const source = Array.from(rooms.values()).find(
-        (r) => r.current() && r.worldOwner === scope.owner && r.workspace === scope.workspace
-      )
-      refresh = source?.refreshChecks(cause).catch(() => false)
-    }
-    for (const target of rooms.values()) {
-      if (target.current() && target.worldOwner === scope.owner) {
-        const { workspace } = target
-        notify({ workspace, domain: 'knowledge' })
-        refresh ??= target.refreshChecks().catch(() => false)
-        void refresh.then((alert) => {
-          if (alert && target.current()) {
-            notify({ workspace, domain: 'knowledge', lensAlert: true })
-          }
-        })
-      }
-    }
-  })
-
+  const uncommit = watchRoomCommits(rooms)
   const unsubscribeQueue = worldProcessor.onQueueChanged((owner) => {
     for (const target of rooms.values()) {
       if (target.worldOwner === owner && target.current()) {
@@ -221,6 +229,15 @@ function bind(
     })
   })
 
+  ipcMain.handle('loupist:reviewMcp', async (event, id: unknown, workspace: unknown) => {
+    const active = lifetime
+    const valid = () => active === lifetime && current() && trusted(event)
+    requireThat(valid() && typeof id === 'string' && typeof workspace === 'string', 'denied')
+    const { resumeWorkspaceMcpReview } = await import('./desktop-mcp')
+    await resumeWorkspaceMcpReview(id, workspace, valid)
+    state.core.runtime?.notifyMcpServersChanged()
+    return true
+  })
   ipcMain.handle('loupist:lens', async (event, input) => {
     const req = LensParams.parse(input)
     const { a, target } = await resolve(req.selector, event)
@@ -259,15 +276,22 @@ function bind(
   return async () => {
     uncommit()
     unsubscribeQueue()
+    bindInvestmentAudience()
     removeBotRules()
     removeCharts()
     chatKnowledgeHost.dispose()
     signOut()
     reset()
     remove()
-    ;['control', 'portfolio', 'knowledge', 'lens', 'worldQueue'].forEach((k) =>
-      ipcMain.removeHandler(`loupist:${k}`)
-    )
+    ;[
+      'reviewMcp',
+      'investmentGrants',
+      'control',
+      'portfolio',
+      'knowledge',
+      'lens',
+      'worldQueue'
+    ].forEach((k) => ipcMain.removeHandler(`loupist:${k}`))
     try {
       await programs.retire()
     } finally {

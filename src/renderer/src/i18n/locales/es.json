@@ -24196,8 +24196,8 @@
         "loading": "Cargando",
         "deleted": "Esta automatización se eliminó",
         "loadFailed": "No se pudo leer esta automatización",
-        "openFullPage": "Abrir página",
-        "onAgent": "con {{name}}"
+        "onAgent": "con {{name}}",
+        "openPanel": "Detalles"
       },
       "botContext": {
         "soul": "Se aplicó el alma actualizada",
@@ -36375,9 +36375,10 @@
     },
     "whatsNew": {
       "label": "Novedades de Loupist",
-      "linked": "Abre los datos del proyecto vinculado justo debajo de la lista de bots.",
-      "watchlist": "En Lista de seguimiento, elige «Asignar al bot» para definir una tarea por cada valor nuevo. Mantén Loupist abierto para que se ejecute la automatización.",
-      "team": "Elige un equipo inicial para crear un grupo de bots y una sala compartida en un solo paso. También puedes empezar con una plantilla para un solo bot."
+      "title": "Investiga en una sala privada",
+      "team": "Elige un equipo inicial y vincula sus bots a un proyecto local.",
+      "watchlist": "En la sala privada, pide a un bot que añada una acción a tu lista de seguimiento y la analice con otro bot.",
+      "automation": "Si un bot comparte una automatización, puedes consultar los detalles o pausarla en el chat."
     }
   },
   "investment": {
@@ -36442,7 +36443,7 @@
       "connections": "Conexiones de inversión",
       "reuse": "Usa la conexión guardada en Configuración. Se conserva al quitarle el acceso al bot.",
       "saveBot": "Guarda la conexión para reutilizarla. Los proyectos solo tendrán acceso si lo activas en Configuración.",
-      "replace": "Al sustituir la conexión, los bots vinculados perderán el acceso. Vuelve a conectar cada bot.",
+      "replace": "Selecciona los bots para renovar el acceso de lectura en la misma cuenta y entorno. Los demás se desconectarán. Autoriza las órdenes por separado.",
       "projectOrders": "Habilita las órdenes para cada bot por separado.",
       "projects": "Todos los espacios de proyecto tendrán acceso de solo lectura. Puedes cambiarlo en Configuración.",
       "use": "Usar conexión guardada",
@@ -36455,7 +36456,10 @@
         "buy": "Comprar",
         "sell": "Vender",
         "details": "{{broker}} · {{account}}\n{{side}} {{quantity}} × {{symbol}}\nPrecio límite {{price}}\nTotal estimado {{notional}}"
-      }
+      },
+      "readAccess": "Acceso de lectura",
+      "allExcept": "Todos los espacios de trabajo excepto {{names}}",
+      "selectedOnly": "Espacios seleccionados · {{names}}"
     },
     "chart": {
       "syntheticData": "Datos sintéticos",
@@ -36709,7 +36713,7 @@
       "less": "Ver menos",
       "confirmAutoStart": "¿Permitir que este código se ejecute cada vez que se inicie Loupist?",
       "autoStartRisk": "Loupist comprueba los archivos aprobados antes de iniciar el programa. Las dependencias importadas pueden cambiar. Al detenerlo, se pausan los próximos inicios hasta que lo reanudes. Desactiva el inicio automático para revocar la autorización.",
-      "fileRequired": "El inicio automático requiere un ejecutable del espacio de trabajo o un script que se ejecute directamente con Node o Python.",
+      "fileRequired": "Inicia manualmente. Para el inicio automático, usa un ejecutable del espacio de trabajo o ejecuta un script directamente con opciones compatibles.",
       "missingChart": "El gráfico ya no está guardado en este espacio de trabajo.",
       "noTargets": "Guarda un gráfico o crea una cartera para vincularlo aquí.",
       "linkError": "No se pudieron cargar los gráficos y las carteras.",
@@ -36812,7 +36816,18 @@
       "confirmStopped": "He comprobado que se detuvo la ejecución local anterior",
       "mutable": "El programa o sus dependencias pueden cambiar. Revisa cada ejecución antes de iniciarla.",
       "pinned": "Los cambios en este archivo requieren tu aprobación. Los archivos importados pueden cambiar.",
-      "serverRisk": "Esta conexión permite iniciar, comprobar y detener el programa en el servidor. Al cerrar Loupist se desconecta, salvo que esté activada la ejecución en segundo plano. El servidor puede seguir funcionando."
+      "serverRisk": "Esta conexión permite iniciar, comprobar y detener el programa en el servidor. Al cerrar Loupist se desconecta, salvo que esté activada la ejecución en segundo plano. El servidor puede seguir funcionando.",
+      "details": "Detalles",
+      "refreshLogs": "Actualizar",
+      "loadingLogs": "Cargando registros…",
+      "logsFailed": "No se pudieron cargar los registros.",
+      "closeDrawer": "Cerrar",
+      "openInAutomations": "Abrir en Automatizaciones",
+      "drawerDescription": "Consulta controles, destinos y registros de este programa sin salir del chat.",
+      "approveRestart": "Aprobar y reiniciar",
+      "linkedTargets": "Destinos vinculados",
+      "commandDetails": "Comando",
+      "confirmModified": "¿Aprobar el código modificado y ejecutar este programa?"
     },
     "automations": {
       "scopeLabel": "Alcance de automatización",
@@ -36853,7 +36868,9 @@
         }
       },
       "folderRuns": "Varias ejecuciones pueden modificar los mismos archivos de esta carpeta.",
-      "folder": "Carpeta"
+      "folder": "Carpeta",
+      "label": "Automatización",
+      "drawerDescription": "Consulta la programación, ejecuciones y controles de esta automatización sin salir del chat."
     },
     "lens": {
       "forecasts": {
@@ -37212,7 +37229,7 @@
       "sortSymbol": "Símbolo bursátil",
       "ticker": "Símbolo bursátil"
     },
-    "watchSearchPlaceholder": "Añade una etiqueta o busca un FIGI exacto en este equipo…",
+    "watchSearchPlaceholder": "Buscar valores guardados por símbolo o FIGI, o añadir una etiqueta…",
     "portfolioView": {
       "connectGuide": "Importa posiciones mediante el chat, un archivo CSV o una conexión MCP de solo lectura.",
       "kpi": {
@@ -37287,7 +37304,7 @@
     "portfolioHeading": "Cartera",
     "watchCustomCurrencyPlaceholder": "P. ej., KRW",
     "watchCustomExchangePlaceholder": "Código de mercado",
-    "watchLocalLookup": "Solo un FIGI exacto permite identificar un activo guardado en este dispositivo.",
+    "watchLocalLookup": "La búsqueda por símbolo y FIGI usa registros locales.",
     "watchManualPlaceholder": "Añade un símbolo bursátil o un nombre como etiqueta…",
     "watchMissing": "Este elemento ya no está en la lista de seguimiento.",
     "watchInvalidQuery": "Introduce hasta 256 caracteres sin incluir caracteres de control ni de formato invisibles.",
