@@ -28,6 +28,7 @@ function investment(
   const values = [
     ...(positional ? [positional] : []),
     ...(workspace ? ['workspace'] : []),
+    ...(path === 'bot source set' ? ['remember'] : []),
     ...(path === 'watchlist add' ? ['market', 'currency'] : []),
     ...(write ? ['expected-revision'] : [])
   ]
@@ -39,6 +40,7 @@ function investment(
       path,
       positional && `<${positional}>`,
       workspace && '[--workspace <id>]',
+      path === 'bot source set' && '[--remember <criterion>]',
       path === 'watchlist add' && '[--market <venue>] [--currency <unit>]',
       write && '[--expected-revision <number>]',
       '[--json]'
@@ -54,7 +56,7 @@ function investment(
           'See loupist skills get loupist-assets.'
         ]
       : [],
-    destructive: write
+    destructive: write || path === 'bot source set' || path === 'bot source clear'
   }
 }
 
@@ -72,7 +74,7 @@ export const chartFlags = {
   clear: [],
   'read-selection': ['revision'],
   load: ['tf', 'source', 'symbol', 'mode'],
-  stream: ['stream-id', 'seq', 'tf']
+  stream: ['stream-id', 'seq', 'tf', 'targets']
 }
 const patchFlags = ['params', 'styles', 'label', 'visible', 'timeframes']
 export const studyCommands = [
@@ -209,7 +211,7 @@ const chartHelp: Record<string, string> = {
 
 function chart(action: string, extra: string[]): CommandSpec {
   const values = ['workspace', 'object', ...extra]
-  const booleanFlags = action === 'load' ? ['synthetic'] : []
+  const booleanFlags = action === 'load' ? ['synthetic'] : action === 'stream' ? ['recovery'] : []
   return {
     path: ['chart', action],
     summary:
@@ -224,16 +226,20 @@ function chart(action: string, extra: string[]): CommandSpec {
     usage: [
       'loupist chart',
       action,
-      action !== 'list' && '--object <id>',
+      action !== 'list' && action !== 'stream' && '--object <id>',
       action === 'load' && '[--synthetic]',
-      ...(action === 'indicator'
-        ? ['(--add <study> | --remove <study>)']
-        : extra.map((f) =>
-            ['stream-id', 'points', 'kind', 'source'].includes(f) ||
-            ['timeframe', 'rename', 'delete', 'mode'].includes(action)
-              ? `--${f} <value>`
-              : `[--${f} <value>]`
-          )),
+      ...(action === 'stream'
+        ? [
+            '(--object <id> --stream-id <value> [--seq <n>] [--tf <interval>] [--recovery] | --targets <json>)'
+          ]
+        : action === 'indicator'
+          ? ['(--add <study> | --remove <study>)']
+          : extra.map((f) =>
+              ['stream-id', 'points', 'kind', 'source'].includes(f) ||
+              ['timeframe', 'rename', 'delete', 'mode'].includes(action)
+                ? `--${f} <value>`
+                : `[--${f} <value>]`
+            )),
       '[--workspace <id>] [--json]'
     ]
       .filter(Boolean)
@@ -241,6 +247,9 @@ function chart(action: string, extra: string[]): CommandSpec {
     notes: [
       ...(action === 'stream'
         ? [
+            'Finalize the last saved candle before appending a new one. Use --recovery only for historical backfill. Send the latest open bar or tick separately without it to resume live quotes and automations. Check feed.recovering is clear.',
+            'Use --targets with a JSON map such as {"btc":{"chart":"btc","streamId":"prices","tf":"1m"},"cash":{"book":"demo","streamId":"account","marksOnly":true}}. Each line supplies target and either seq plus frames (optional recovery) or frame (portfolio.v1).',
+            'Each destination has its own queue. Match replies by target and row. Check ok and result.status, retry busy rows in order and verify uncertain results before resuming. Account changes require marksOnly set to false.',
             'Pass --tf to choose a stored resolution on the first frame and guard it on later frames. Start at 1. Backfill missing bars and resume at feed.seq + 1 after chart read-selection. Use exponential backoff on disconnect.'
           ]
         : []),
@@ -254,6 +263,13 @@ function chart(action: string, extra: string[]): CommandSpec {
 }
 export const LOUPIST_COMMAND_SPECS = [
   ...workspaceCommands,
+  investment('bot source list', 'List the bot’s available projects and workspaces.'),
+  investment(
+    'bot source set',
+    'Save a source for this bot. Use --remember only for a criterion the owner asked to keep across chats.',
+    'choice'
+  ),
+  investment('bot source clear', 'Forget this bot’s source. Keep its event rules.'),
   ...studyCommands.map(studyCommand),
   ...Object.entries(chartFlags).map(([name, flags]) => chart(name, flags)),
   investment('asset search', 'Search the cached OpenFIGI asset catalog.', 'query'),

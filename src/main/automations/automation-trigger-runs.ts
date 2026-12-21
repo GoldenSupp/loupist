@@ -1,6 +1,14 @@
+import { admitBotSignal } from './bot-signal'
+import { hasUnsettledRun, mayRunHere } from './run-history/run-admission'
+import { requestKey } from './run-history/run-identity'
 import type { Automation } from '../../shared/automations/automation-definition'
 import type { AutomationRun } from '../../shared/automations/history/automation-run'
-import { runHasEvent, type AutomationRunEvent } from '../../shared/automation-event-triggers'
+import {
+  runHasEvent,
+  hasSignalTrigger,
+  isHostLocalEventSource,
+  type AutomationRunEvent
+} from '../../shared/automation-event-triggers'
 import type { Store } from '../persistence/loading-store/store'
 import type { AutomationRunWriter } from './run-history/run-writer'
 import type { AutomationRunTargetResult } from './ownership/run-target-resolution'
@@ -30,6 +38,7 @@ export type AutomationTriggerRunContext = {
   > &
     Partial<Pick<Store, 'listAutomationRunsByAutomation'>>
   runs: AutomationRunWriter
+  isBackgroundSuspended?: () => boolean
   /** The wait the wake gate imposed before this scheduler pass. */
   wakeGateDelayMs: number
   /** The automation's dispatch lane; the operation must not dispatch itself. */
@@ -59,6 +68,24 @@ export async function runScheduledOccurrence(
   const scheduledFor = ctx.store.getLatestAutomationOccurrence(automation, now)
   if (scheduledFor === null) {
     await ctx.runs.advanceNextRun(automation.id, now)
+    return
+  }
+  // Leave the durable cursor due. Each check resolves it to just the latest slot, even after restart.
+  const busy = () =>
+    automation.overlap === 'latest' &&
+    hasUnsettledRun(
+      ctx.store
+        .listAutomationRuns(automation.id)
+        .filter(
+          (run) =>
+            !(
+              run.trigger === 'scheduled' &&
+              run.status === 'pending' &&
+              run.scheduledFor === scheduledFor
+            )
+        )
+    )
+  if (busy()) {
     return
   }
   // After a missed tick, the latest occurrence can be newer than the one the due pass checked.
@@ -100,7 +127,20 @@ export async function runScheduledOccurrence(
     return
   }
 
-  const run = await ctx.runs.createRun(automation, scheduledFor)
+  if (busy() || !mayRunHere(automation, ctx)) {
+    return
+  }
+  const run = await ctx.runs.createRun(
+    automation,
+    scheduledFor,
+    'scheduled',
+    undefined,
+    undefined,
+    undefined,
+    automation.overlap === 'latest' && automation.nextRunAt < scheduledFor
+      ? { replacedFrom: automation.nextRunAt }
+      : undefined
+  )
   ctx.launch(automation, run, target, () => ctx.runs.advanceNextRun(automation.id, now))
 }
 
@@ -148,9 +188,14 @@ async function recordQueuedSkip(
  * created sees the run before it is launched.
  */
 export type EventStartGate = {
+  current?: () => boolean
   reserve(
     automation: Automation
-  ): Promise<{ retryAt: number } | { refused: true } | { event: AutomationRunEvent; runId: string }>
+  ): Promise<
+    | { retryAt: number }
+    | { refused: true; reason?: string }
+    | { event: AutomationRunEvent; runId: string }
+  >
   created(run: AutomationRun): void
 }
 
@@ -159,7 +204,7 @@ export type EventInTurn = { inTurn: { worktreeId: string; sessionId: string } | 
 
 export type EventRunOptions = EventStartGate | EventInTurn
 
-type EventAdmission = {
+export type EventAdmission = {
   run: AutomationRun
   launch?: { automation: Automation; target: AutomationRunTargetResult }
 }
@@ -172,7 +217,9 @@ export async function runForEvent(
   gate?: EventRunOptions
 ): Promise<AutomationRun | null> {
   if (gate && 'inTurn' in gate) {
-    return await recordRunInTurn(ctx, automationId, event, gate.inTurn)
+    return isHostLocalEventSource(event.source)
+      ? null
+      : await recordRunInTurn(ctx, automationId, event, gate.inTurn)
   }
   // Admit one event at a time, so two on one subject cannot both miss the run to fold into.
   const admitted = await ctx.inLane(automationId, () => admitEvent(ctx, automationId, event, gate))
@@ -196,6 +243,17 @@ async function admitEvent(
     (existingRuns && (onceClaimed(existingRuns) || onceHasRetryableStartFailure(existingRuns)))
   ) {
     return null
+  }
+  const key = requestKey({}, event.key)
+  const prior = !automation.once && automation.requestReceipts?.find((entry) => entry.key === key)
+  if (isHostLocalEventSource(event.source)) {
+    return prior || eventRun(ctx.store, automationId, event)
+      ? null
+      : admitBotSignal(ctx, automation, event, gate)
+  }
+  if (prior) {
+    const run = ctx.store.listAutomationRuns(automationId).find((r) => r.id === prior.runId)
+    return run ? { run } : null
   }
   const seen = eventRun(ctx.store, automationId, event)
   const folded = seen ?? (await ctx.runs.foldEvent(automationId, event))
@@ -241,6 +299,7 @@ export function takingAutomation(
   const automation = store.listAutomations().find((entry) => entry.id === automationId)
   return automation?.enabled &&
     event.occurredAt >= automation.createdAt &&
+    hasSignalTrigger(automation) === isHostLocalEventSource(event.source) &&
     automation.on?.some((trigger) => trigger.id === event.triggerId)
     ? automation
     : null
@@ -270,7 +329,11 @@ async function recordRunInTurn(
 ): Promise<AutomationRun | null> {
   return await ctx.inLane(automationId, async () => {
     const automation = takingAutomation(ctx.store, automationId, event)
-    if (!automation || eventRun(ctx.store, automationId, event)) {
+    if (
+      !automation ||
+      eventRun(ctx.store, automationId, event) ||
+      automation.requestReceipts?.some((receipt) => receipt.key === requestKey({}, event.key))
+    ) {
       return null
     }
     const run = await ctx.runs.createRun(automation, event.occurredAt, 'event', event)
@@ -283,23 +346,4 @@ async function recordRunInTurn(
         : {})
     })
   })
-}
-
-/** Run now on an event automation replays its latest event, so it does what the next event would. */
-export function latestAutomationEvent(
-  store: Pick<Store, 'listAutomationRuns'>,
-  automation: Automation
-): AutomationRunEvent | undefined {
-  if (!automation.on) {
-    return undefined
-  }
-  // A run's event is the latest one folded into it, so pick by when events happened.
-  return store
-    .listAutomationRuns(automation.id)
-    .map((run) => run.event)
-    .reduce<AutomationRunEvent | undefined>(
-      (latest, event) =>
-        event && (!latest || event.occurredAt > latest.occurredAt) ? event : latest,
-      undefined
-    )
 }

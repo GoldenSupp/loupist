@@ -173,6 +173,22 @@ export function chartReceipt(
     resolutions: view.resolutions,
     feedResolution: view.feedResolution,
     updatedAt: view.updatedAt,
+    ...(!cited && state.signalLinks?.length
+      ? {
+          signals: state.signalLinks.map((link) => ({
+            studyId: link.studyId,
+            key: link.key,
+            tf: link.tf,
+            through: link.through,
+            missed: link.missed,
+            lastMissed: link.lastMissed,
+            unresolvedThrough: link.unresolvedThrough,
+            blocked: link.blocked,
+            lastWake: link.lastWake,
+            earlierWakes: link.earlierWakes
+          }))
+        }
+      : {}),
     link: chartLink(objectRef.id, cited),
     selectionLink: state.selection && chartLink(objectRef.id, state.selection.id),
     cursor,
@@ -206,6 +222,7 @@ export function chartReceipt(
     selectionId: state.selection?.id,
     ...(command.action === 'read-selection'
       ? {
+          previous: bars.at(-2),
           selection: evidence(state.selection),
           drawings: view.drawings,
           events: view.events,

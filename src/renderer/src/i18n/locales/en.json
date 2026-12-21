@@ -1,5 +1,81 @@
 {
   "investment": {
+    "apps": {
+      "coinGeckoPro": "Use CoinGecko Pro",
+      "title": "Investing",
+      "korea": "Regional · Korea",
+      "coingecko": "Crypto prices · Free or Pro",
+      "binance": "Crypto markets · Regional restrictions apply",
+      "defillama": "DeFi protocols and liquidity",
+      "eodhd": "Market history · Sign in or use an API key",
+      "markets": "Market data and company financials",
+      "quartr": "Earnings calls and presentations",
+      "ibkr": "Use an AI Partition with Review & Approve",
+      "sec": "US filings, XBRL facts and 13F holdings",
+      "fred": "US economic data",
+      "alpaca": "Local app · Paper trading",
+      "ccxt": "Local app · Crypto exchanges",
+      "dart": "Korean company filings",
+      "ecos": "Korean economic data",
+      "krx": "Korean stock market data",
+      "crypto": "Public quotes · Add both keys for account access",
+      "stocks": "Korean stocks · Quotes, balances and orders",
+      "liveOrders": "Live trading · Orders allowed",
+      "paperOrders": "Paper trading · Orders allowed",
+      "paperRead": "Paper trading · Read only",
+      "liveRead": "Live trading · Read only",
+      "contact": "Contact email sent to the SEC",
+      "tossAccount": "Account sequence number",
+      "account": "Account number",
+      "appKey": "App key",
+      "accessKey": "Access key",
+      "clientId": "Client ID",
+      "clientSecret": "Client secret",
+      "appSecret": "App secret",
+      "secret": "Secret key",
+      "key": "API key",
+      "dartHint": "40 letters or digits",
+      "fredHint": "32 lowercase letters or digits",
+      "tossHint": "Use the account sequence, e.g. 1",
+      "accountHint": "10 digits without dashes",
+      "invalid": "Check the format and remove spaces.",
+      "optional": "Optional",
+      "reconnect": "Reconnect",
+      "environment": "Environment",
+      "paper": "Paper trading",
+      "live": "Live trading",
+      "orders": "Allow orders",
+      "guide": "Setup guide",
+      "cooldown": "KIS issues one token per minute. Wait a minute and try again.",
+      "quota": "The provider’s request limit blocked verification. Check your quota and reset time before trying again.",
+      "verifyError": "Verification failed. Check your details and try again.",
+      "connectError": "Couldn’t connect. Check the setup guide and try again.",
+      "install": "Install and configure {{command}} on the bot’s computer first. Loupist will run it for read-only requests.",
+      "warning": "Only the owner can place live orders. Each order requires confirmation in Loupist.",
+      "remote": "Enable live orders on the computer running this bot.",
+      "connections": "Investment connections",
+      "reuse": "Use the connection saved in Settings. Removing this bot’s access keeps the connection.",
+      "saveBot": "Save this connection for reuse. Projects have no access until you enable it in Settings.",
+      "replace": "Replacing this connection disconnects linked bots. Reconnect each bot to restore access.",
+      "projectOrders": "Enable orders separately for each bot.",
+      "projects": "All project workspaces get read-only access. You can change this in Settings.",
+      "use": "Use saved connection",
+      "remove": "This deletes the saved connection. Linked bots and projects lose access.",
+      "unlink": "{{bot}} loses access. The saved connection remains available for other bots and projects.",
+      "order": {
+        "title": "Confirm live order",
+        "confirm": "Place order",
+        "cancel": "Cancel",
+        "buy": "Buy",
+        "sell": "Sell",
+        "details": "{{broker}} · {{account}}\n{{side}} {{quantity}} × {{symbol}}\nLimit price {{price}}\nEstimated total {{notional}}"
+      },
+      "authError": "The provider rejected the credentials. Check the key and its activation status.",
+      "accessError": "Access denied. Check API permissions and allowed IP addresses.",
+      "networkError": "Couldn’t reach the provider securely. Check your network and proxy settings.",
+      "serviceError": "The provider couldn’t complete verification. Try again later.",
+      "keyringError": "Couldn’t save credentials securely. Unlock the system keyring and try again."
+    },
     "extraction": {
       "project": "Project",
       "bot": "Standalone bot",
@@ -17,16 +93,15 @@
       "autoStart": "Auto-start on launch",
       "links": "Link charts and portfolios",
       "confirmAutoStart": "Allow this code to start whenever Loupist launches?",
-      "autoStartRisk": "Loupist will start this program or resume its schedule after checking the approved files. Changes require approval again. Imported dependencies can change without warning. Stop ends the current run. Turn off Auto-start to prevent future launches.",
+      "autoStartRisk": "Loupist checks approved files before starting. Imported dependencies can change. Stop pauses future launches until you resume. Turn off auto-start to revoke approval.",
       "fileRequired": "Auto-start requires a workspace executable or a direct Node or Python script.",
       "missingChart": "This chart is no longer saved in the workspace.",
       "noTargets": "Save a chart or create a portfolio to link it here.",
       "linkError": "Could not load charts and portfolios.",
-      "linkWarning": "Saving links stops the program and turns off Auto-start.",
       "saveLinks": "Save links",
       "loading": "Loading…",
-      "mutable": "Command resolution or dependencies can change. Separate approval required.",
-      "pinned": "Direct file changes require approval. Imported dependencies can change.",
+      "mutable": "The program or its dependencies can change. Review each run before it starts.",
+      "pinned": "Changes to this file need your approval. Imported files can still change.",
       "scheduleExample": "*/5 * * * * or 5m",
       "commandExample": "Example · python3",
       "argsExample": "Example · collector.py",
@@ -71,11 +146,11 @@
       "emptyLog": "No output yet",
       "add": "Add code",
       "title": "My code",
-      "hint": "Runs locally while the app is open. Review code before starting.",
+      "hint": "Review the code and choose when it runs.",
       "here": "This workspace",
       "all": "All",
-      "searchEmpty": "No local programs match your search.",
-      "empty": "No local programs registered in this workspace yet.",
+      "searchEmpty": "No programs match your search.",
+      "empty": "No programs registered in this workspace yet.",
       "cancelled": "Approval cancelled. No new run started.",
       "focusRequired": "Return to the Loupist window and try again.",
       "changed": "The program changed. Check its details before trying again.",
@@ -83,7 +158,49 @@
       "confirmCommand": "Allow this program to run even if its dependencies change?",
       "cancelRun": "Cancel",
       "allowRun": "Approve",
-      "commandRisk": "Loupist checks known local files before scheduled runs. Commands found on PATH, package scripts and dependencies can change without another prompt. Approval continues until you stop the program."
+      "commandRisk": "Loupist checks known local files before scheduled runs. Commands found on PATH, package scripts and dependencies can change without another prompt. Approval continues until you stop the program.",
+      "linkHint": "Shortcuts keep the program running. Sending data requires a separate connection.",
+      "linkFailed": "Could not load programs.",
+      "tryAgain": "Try again",
+      "tryFiles": "Waiting for access to the approved files. Loupist will check again.",
+      "retrying": "Restart pending. Stop to cancel.",
+      "exhausted": "Automatic retries stopped. Check logs before starting again.",
+      "unconfirmed": "Stop not confirmed. Check the program before trying again.",
+      "pauseHint": "Automatic starts are paused until you resume.",
+      "server": "Server",
+      "thisComputer": "This computer",
+      "independent": "Disconnecting leaves the program running.",
+      "managed": "Managed by Loupist",
+      "noReport": "No recent update",
+      "connected": "Connected",
+      "connecting": "Waiting for data",
+      "disconnected": "Disconnected",
+      "unknown": "Status unknown",
+      "reported": "Last report",
+      "observed": "Observed",
+      "applied": "Applied",
+      "paused": "Paused",
+      "approved": "Approved files are checked before each start.",
+      "backgroundUnavailable": "Check whether this installation and profile can start at login.",
+      "serverConnected": "Stop the server program before changing its command or removing it.",
+      "disconnect": "Disconnect",
+      "stopServer": "Stop on server",
+      "checkServer": "Reconnect",
+      "connect": "Connect",
+      "resume": "Resume",
+      "connectAuto": "Connect and auto-connect",
+      "startAuto": "Start and enable auto-start",
+      "autoConnect": "Connect on launch",
+      "runBackground": "Keep running after quit and resume at login",
+      "confirmBackground": "Run this program after quitting Loupist and at login?",
+      "backgroundRisk": "Starts now, continues in the background and resumes after login. Failed continuous programs may restart up to five times. Make sure repeating work is safe.",
+      "writeChart": "Update chart prices",
+      "writeMarks": "Update valuations only",
+      "writePositions": "Sync all holdings, including removals",
+      "writerBusy": "A connected program is already updating this chart or account. Stop it before switching.",
+      "outputRisk": "These limits apply to data received through this connection. The program still has your operating system permissions.",
+      "confirmStopped": "I verified the previous local run stopped",
+      "serverRisk": "This connection can start, check and stop the program on the server. Closing Loupist disconnects it unless background operation is enabled. The server may keep running."
     },
     "version": "v{{number}}",
     "watch": "Watchlist",
@@ -110,7 +227,7 @@
     "unwatch": "Remove",
     "holdingDiscard": "Discard",
     "record": "Describe holdings in chat",
-    "connect": "Connect MCP / CSV / Script",
+    "connect": "Plan a read-only connection",
     "statement": "Describe holdings, changes, or quantities to summarize.",
     "recordPrompt": "Record the holdings or changes I specify in my Loupist portfolio. Ask if the portfolio or changes are unclear. Leave unknowns blank. Do not trade or connect to any account.",
     "connectPrompt": "Help me plan a read-only portfolio connection. Explain the required fields and permissions without requesting secrets, connecting or placing orders.",
@@ -222,7 +339,8 @@
         "snapshot": "Snapshot",
         "stale": "Delayed",
         "offline": "Offline",
-        "simulation": "Simulation"
+        "simulation": "Simulation",
+        "waitingForPrice": "Waiting for price"
       },
       "note": "Note",
       "eventDates": "{{text}} · Event {{event}} · Published {{published}}",
@@ -321,12 +439,20 @@
       "saveLayoutHint": "Save the indicators, pane layout, chart type and price scale for charts in this workspace.",
       "applyLayoutHint": "Replace the indicators, pane layout, chart type and price scale. Prices, drawings and citations stay unchanged.",
       "increaseHeight": "Increase pane height",
-      "decreaseHeight": "Decrease pane height"
+      "decreaseHeight": "Decrease pane height",
+      "sourcePortfolio": "Portfolio · {{price}} at {{time}}",
+      "activity": "Data and signals",
+      "quoteTime": "Price observed {{time}}",
+      "priceReceived": "Price received {{time}}",
+      "messageReceived": "Last message {{time}}"
     },
     "knowledge": "Knowledge",
     "ledger": {
-      "source": "Source",
-      "apply": "Apply"
+      "source": "Update times",
+      "apply": "Apply",
+      "priceFromChart": "Chart · {{time}}",
+      "sourceTime": "Data observed {{time}}",
+      "changedTime": "Holdings updated {{time}}"
     },
     "alertRule": {
       "manage": "Open Automations"
@@ -345,8 +471,16 @@
       "hideInspector": "Hide inspector",
       "showInspector": "Show inspector",
       "visibleSections": "Sidebar sections",
-      "workspacePrefix": "Workspace",
-      "resize": "Resize workspace tree"
+      "resize": "Resize workspace tree",
+      "openSource": "Open {{workspace}}",
+      "retrySource": "Source unavailable · Retry",
+      "chooseSource": "Link project",
+      "changeSource": "Switch workspace",
+      "sourceUnavailable": "Could not load project choices. Try again.",
+      "sourceNotSaved": "Could not save this link. Try again.",
+      "noSources": "No local projects available.",
+      "sourceHint": "Linking gives this bot access to the project context for chats and private runs.",
+      "switchHint": "This bot will use the selected workspace for chats and private runs."
     },
     "inThisWorkspace": "In this workspace",
     "palette": {
@@ -455,10 +589,10 @@
         "create": "Created",
         "rename": "Renamed",
         "delete": "Deleted",
-        "snapshot": "Snapshot",
+        "snapshot": "Full update",
         "delta": "Update",
         "legacy": "Imported",
-        "revertedFrom": "← r{{revision}}",
+        "revertedFrom": "From version {{revision}}",
         "restored": "Restored"
       },
       "historyLoading": "Loading history…",
@@ -484,11 +618,13 @@
       "partialCoverage": "Includes {{covered}} of {{total}} positions",
       "notReported": "Not reported",
       "singlePosition": "1 position",
-      "staleTotals": "Totals include outdated holdings. Import a full snapshot for each flagged portfolio.",
+      "staleTotals": "Totals include outdated holdings. Update all holdings in each flagged portfolio.",
       "renderError": "Could not display the portfolio.",
-      "missingBook": "Portfolio {{id}} is unavailable in this workspace.",
+      "missingBook": "Portfolio {{id}} is unavailable.",
       "recordInBook": "Use portfolio ID {{id}}.",
-      "changeFailed": "Could not save the change. Check the latest portfolio and try again."
+      "changeFailed": "Could not save the change. Check the latest portfolio and try again.",
+      "version": "Version {{revision}}",
+      "sharedAcrossProjects": "Portfolios are shared across all projects in this profile."
     },
     "portfolioEmptyHint": "Create a portfolio, record holdings in chat, or connect a read-only CSV or MCP source.",
     "portfolioHeading": "Portfolio",
@@ -590,7 +726,7 @@
       "apply": "Apply changes",
       "discard": "Discard",
       "revision": "Revision",
-      "stale": "Snapshot required",
+      "stale": "Full holdings update needed",
       "failed": "Workspace data unavailable. Refresh and try again.",
       "restoreChartTitle": "Restore charts from this path?",
       "restoreChartDetail": "These charts may belong to an earlier workspace at this path. Loupist will move charts and citations into this workspace, skipping names already in use. Local agents with chart access can read the restored data.",
@@ -682,7 +818,7 @@
       "pathFrom": "Start entity",
       "pathTo": "Target entity",
       "tracePath": "Trace path",
-      "entityTotal": "{{count}} entities in World",
+      "entityTotal": "Entities in World · {{count}}",
       "updating": "Updating graph…",
       "retry": "Retry",
       "queryFailed": "Could not load matching World records.",
@@ -889,9 +1025,7 @@
       "signalOff": "Off",
       "signalLoading": "Loading automations…",
       "signalMissing": "Paused or unavailable",
-      "signalError": "Could not load automations. Reopen settings to retry.",
       "signalEmpty": "Enable an Agent Automation that runs in this existing workspace to link it here.",
-      "signalHelp": "When the signal switches on at the close of a new {{tf}} bar, the agent can run once every five minutes. Each run can count toward model usage. Scheduled runs continue. Editing the script disconnects it.",
       "allIntervals": "Select all intervals",
       "changed": "The chart or template changed. Close this dialog and review the changes.",
       "adopt": "Applying changes makes this indicator yours. Agents can no longer edit it.",
@@ -1036,7 +1170,26 @@
         "Dashed": "Dashed",
         "Dotted": "Dotted"
       },
-      "hex": "Hex (#RRGGBB)"
+      "hex": "Hex (#RRGGBB)",
+      "signalLoadFailure": "Could not load automations.",
+      "retrySignalList": "Retry",
+      "reconnectSignal": "Use the current chart source",
+      "timeAndSignal": "Runs on signals and on schedule. Next scheduled run {{at}}.",
+      "signalOnly": "Runs on signals only.",
+      "signalBackground": "Also runs in the background.",
+      "signalForeground": "Requires Loupist to be open.",
+      "signalRecoveryHelp": "When the signal switches on at the close of a new {{tf}} bar, the agent can run once every five minutes. Each run can count toward model usage. Recovered signals are summarized without starting the agent. Editing the script disconnects it.",
+      "signalRecorded": "Run recorded",
+      "signalLimited": "Skipped to limit frequent runs",
+      "signalBusy": "Skipped while running or cooling down",
+      "signalPaused": "Background execution is off",
+      "signalUnavailable": "Automation unavailable",
+      "signalUnknown": "Run unconfirmed",
+      "recoveredCount": "Missed signals · {{number}}",
+      "signalRebind": "Source changed. Reconnect this signal in study settings.",
+      "earlierSignals": "Earlier signals",
+      "signalRecovered": "Missed {{number}}. Last at {{time}}. No delayed runs.",
+      "signalIncomplete": "Could not verify signals through {{time}}."
     },
     "wiki": {
       "alert": "A Lens check needs attention.",
@@ -1149,6 +1302,59 @@
       "worldSummary": "{{entities}} entities · {{facts}} facts · {{observations}} figures",
       "contents": "View file contents",
       "collections": "Imported collections"
+    },
+    "botRules": {
+      "chart": "Apply the indicator settings to notify the bot when the signal turns on at a bar close. Share the bar interval and start time.",
+      "program": "Share up to 1,024 characters from matching events. Keep secrets out of events. Run the program separately. If its code changes, replace the automation.",
+      "watchlist": "New automations notify the bot when you add a listing in any workspace in this project. The bot receives the verified ticker when available.",
+      "portfolio": "After the first live sync, notify the bot when a new holding appears in this portfolio across the project. The notification omits quantities and values.",
+      "world": "Notify the bot when you save public evidence in World anywhere in this project. The notification omits the source text.",
+      "lens": "Notify the bot when a public update in World or a manual check triggers this alert anywhere in the project. The notification omits page contents.",
+      "unavailable": "Bot unavailable",
+      "enabled": "Enabled",
+      "paused": "Paused",
+      "once": "Run on the next event only",
+      "last": "Last run {{time}}",
+      "cancel": "Cancel",
+      "confirm": "Delete automation",
+      "pause": "Pause",
+      "enable": "Enable",
+      "remove": "Delete",
+      "assign": "Assign to bot",
+      "failed": "Could not confirm the current automations. Reload the list before making another change.",
+      "loading": "Loading automations…",
+      "disclosure": "While Loupist is open, each matching event can start a new bot chat, use tools and count toward model usage. Results go to the bot’s Home Chat.",
+      "noBots": "Create or resume a private bot on this computer, then reopen this dialog. Shared bots and bots with chat mirroring are unavailable.",
+      "done": "Done",
+      "add": "New automation",
+      "templates": "Browse bot templates",
+      "check": "Check now",
+      "checkHelp": "Checking now can wake linked bots if public figures change the result from clear to triggered.",
+      "bot": "Bot",
+      "choose": "Choose a bot on this computer",
+      "topic": "Event name",
+      "topicHelp": "Match the name sent by the program exactly. Use English letters, numbers, periods, underscores or hyphens.",
+      "name": "Automation name",
+      "task": "What should the bot do?",
+      "create": "Create and enable",
+      "target": "Run an automation",
+      "apply": "Apply the indicator settings to connect this signal. The bot can use tools and sends results to its Home Chat.",
+      "reconnect": "The program changed or is unavailable. Check the program and replace this automation to receive events.",
+      "home": "View bot chat",
+      "example": "Show a Python example",
+      "format": "Print one line for each new event. Use a stable ID and the time it happened in milliseconds. Events older than two minutes are ignored.",
+      "workspaceOnly": "This workspace only",
+      "received": "Event received",
+      "signalOnly": "{{name}} · Events only",
+      "signalOnlyHelp": "This bot can receive events. Choose an investment bot to save a workspace as its data source."
+    },
+    "watchTemporary": "This watchlist is temporary. Closing or reloading this window clears it.",
+    "botKnowledge": {
+      "on": "Knowledge on",
+      "off": "Knowledge off",
+      "thisChat": "Use Knowledge in this chat",
+      "workspace": "Settings · {{name}}",
+      "hint": "This sets the default for chats here. Turn it off to block this bot’s access to World, Lens and My Rules."
     }
   },
   "queueBatch": {
@@ -20556,10 +20762,10 @@
             "864e2db28f": "“When the agent in",
             "4795ac2d4a": "Try asking:",
             "53905bd076": "Development preview: opening skills setup terminal.",
-            "1da82af45b": "Orca CLI needs attention",
-            "ce13a742d0": "Registered `orca` in PATH.",
+            "1da82af45b": "Loupist CLI needs attention",
+            "ce13a742d0": "Registered `loupist` in PATH.",
             "d1a86c7eb5": "Open Settings to finish CLI setup.",
-            "cliInstallFailed": "Failed to install Orca CLI.",
+            "cliInstallFailed": "Failed to install Loupist CLI.",
             "splitPrPrompt": "“Split this PR into two <term>worktrees</term> and create PRs for each.”"
           },
           "CmdJPaletteFeatureTipVisual": {
@@ -20567,13 +20773,13 @@
           },
           "CliSkillSetupPanel": {
             "title": "Skill setup",
-            "description": "Install the Orca CLI and orchestration skills for your agents."
+            "description": "Install the Loupist CLI and orchestration skills for your agents."
           },
           "CliSkillSetupTerminal": {
             "6ff813fc1d": "Failed to copy skill command.",
-            "1953e90447": "Press Enter to install the Orca CLI orchestration skill for your agents.",
+            "1953e90447": "Press Enter to install the Loupist CLI orchestration skill for your agents.",
             "84e9576dac": "Skill setup",
-            "43b60ec5c3": "Orca CLI and orchestration skill install terminal",
+            "43b60ec5c3": "Loupist CLI and orchestration skill install terminal",
             "5c3aee22c0": "Copy command",
             "5eca672aac": "Copy skill install command",
             "b8ad063571": "Copied the skill install command."
@@ -20584,7 +20790,7 @@
                 "f98e9d1bad": "Search every agent session",
                 "990cc29865": "Find any past conversation by what was said in it, then pick up where the agent left off.",
                 "91e2719807": "Enable session search",
-                "3eacedec93": "Let agents drive Orca with the Orca CLI",
+                "3eacedec93": "Let agents drive Loupist with the Loupist CLI",
                 "8d54d0ff53": "Enable agents to coordinate child worktrees and communicate between worktrees.",
                 "0080bc86eb": "Install CLI & Skills",
                 "9b58bc5d7a": "Jump to a worktree with <shortcut>",
@@ -22300,7 +22506,6 @@
           "5ad314118e": "Session"
         },
         "AutomationsPage": {
-          "295698292f": "Rerun",
           "0e110a3469": "Runs",
           "15e0bfb13b": "Delete",
           "f4612e3f78": "Edit",
@@ -23200,8 +23405,8 @@
       },
       "LinuxPackageInstallRecoveryCard": {
         "title": "Install update manually",
-        "body": "Quit Orca, then run it in a terminal.",
-        "bodyCommandUnavailable": "Quit Orca, then install the package.",
+        "body": "Quit Loupist, then run it in a terminal.",
+        "bodyCommandUnavailable": "Quit Loupist, then install the package.",
         "copyCommand": "Copy command",
         "showPackage": "Show package",
         "download": "Download",
@@ -24531,7 +24736,7 @@
         "uploadTooLarge": "{{name}} is too large (max {{limit}})",
         "uploadMissing": "{{name}} can't be found",
         "uploadUnreadable": "Can't read {{name}}",
-        "uploadOldHost": "{{host}} can't receive files. Update Orca on it.",
+        "uploadOldHost": "{{host}} can't receive files. Update Loupist on it.",
         "uploadMoreNotAttached": "{{count}} more files weren't attached"
       },
       "tool": {
@@ -25910,7 +26115,10 @@
           "calendar": {
             "starting_soon": "Meeting starting soon"
           },
-          "other": "Event"
+          "other": "Event",
+          "loupist": {
+            "signal": "Signal received"
+          }
         },
         "afterThirtyDays": "After 30 days",
         "cancel": "Cancel",
@@ -25932,7 +26140,8 @@
         "until": "Until {{time}}",
         "updatedAutomation": "Updated automation",
         "waiting": "Waiting",
-        "waitsFor": "Waits for"
+        "waitsFor": "Waits for",
+        "loupist": "Loupist"
       },
       "slackMirror": {
         "ownDm": "Also posts to your DM with {{bot}}",
@@ -27928,7 +28137,7 @@
       "progressStarting": "Finding your sessions…",
       "agentsInstruction": "Your agents can search it too. Ask one to “find the session where we fixed the login timeout.”",
       "readyDescription": "Every agent session on this computer can now be found by what was said in it.",
-      "indexingDescription": "Orca is reading your past agent transcripts so you can search them. This can take a few minutes.",
+      "indexingDescription": "Loupist is reading your past agent transcripts so you can search them. This can take a few minutes.",
       "indexingTitle": "Indexing your agent sessions",
       "readyTitle": "Session search is ready",
       "continueInBackground": "Continue in background",
@@ -27974,7 +28183,7 @@
     "eyebrowNew": "New",
     "eyebrowTip": "Tip",
     "orcaCli": {
-      "title": "Let agents drive Orca with the Orca CLI",
+      "title": "Let agents drive Loupist with the Loupist CLI",
       "description": "Enable agents to coordinate child worktrees and communicate between worktrees.",
       "cta": "Install CLI & Skills"
     },
@@ -27987,7 +28196,7 @@
       "title": "Chat UI is here",
       "offIntro": "Agents can now open as a chat, with rich messages, visuals and images.",
       "offTerminal": "Prefer the terminal? It stays fully supported. Your agents keep opening there until you choose Chat.",
-      "onIntro": "Chat UI is out of Experimental and now part of Orca. Your agents keep opening as chats, with rich messages, visuals and images.",
+      "onIntro": "Chat UI is out of Experimental and now part of Loupist. Your agents keep opening as chats, with rich messages, visuals and images.",
       "onTerminal": "The terminal stays fully supported too. Switch any agent back anytime.",
       "changeInSettings": "Change anytime in <link>Settings → Chat UI</link>.",
       "stayInTerminal": "Stay in terminal",
@@ -28014,7 +28223,7 @@
       "itemsTitle": "Its work, in one list",
       "groupTitle": "Bots work together",
       "pageAnnounce": "Page {{number}} of {{count}}: {{title}}",
-      "product": "Orca Bots",
+      "product": "Loupist Bots",
       "groupName": "Launch crew",
       "releaseBot": "Release bot",
       "reviewBot": "Review bot",
@@ -30541,13 +30750,9 @@
     "confirm": "Stop & Quit",
     "cancel": "Cancel",
     "title": "Quit Completely",
-    "message": "Stop all terminal sessions and quit Orca?",
-    "detail": "Orca closes every terminal tab and stops its session, including agents running in terminals, then quits. Plain Quit keeps them running so Orca reattaches on next launch. Terminal sessions on remote hosts may keep running there. Unsaved terminal work is lost, and the closed tabs don't come back on next launch. This can't be undone.",
     "failed": "Couldn't stop every terminal session, so Orca stayed open.",
     "stopping": "Stopping terminal sessions, then quitting…",
-    "ok": "OK",
-    "unavailableMessage": "Orca can't stop every terminal session right now.",
-    "unavailableDetail": "Nothing was stopped. Try again once your terminals have opened. If a terminal says it was opened in a newer version of Orca, reopen it first. If your terminals are already open, quit and reopen Orca, then try again."
+    "ok": "OK"
   },
   "keybindings": {
     "title": {
@@ -31374,7 +31579,25 @@
     "webhooksOff": "Won’t run: Orca Cloud doesn’t support webhooks yet",
     "webhooksOffScheduled": "Runs on its schedule only: Orca Cloud doesn’t support webhooks yet",
     "openConnectors": "Open connectors",
-    "hostUnreachable": "Couldn't reach {{host}}. Try again once it's back."
+    "hostUnreachable": "Couldn't reach {{host}}. Try again once it's back.",
+    "runWithoutCheck": "Run without precheck",
+    "chartOnly": "Chart signal only",
+    "reviewBeforeResuming": "Loupist could not confirm that the previous run ended. Check its result before resuming.",
+    "reviewRun": "Review run",
+    "releaseHold": "I verified it stopped. Resume schedule",
+    "replacedSlot": "Skipped the time at {{time}} in favor of the latest scheduled run.",
+    "retryUnavailable": "Retry once if the agent cannot start",
+    "retryUnavailableNote": "Retries a scheduled run only if the host was unavailable before launch, within its grace period and before the next scheduled run.",
+    "background": "Continue after closing Loupist",
+    "backgroundNote": "Resumes at login. Runs can use your agent and precheck while the app is closed. Review this option after editing the automation.",
+    "backgroundFailed": "Could not save this setting. Refresh the automation and try again.",
+    "latestOnlyPending": "Waiting for the current run. Only the latest eligible time will run next.",
+    "chartOnlyHint": "Link this automation from a chart in the same workspace. It has no time schedule.",
+    "nextThree": "Upcoming times · {{zone}}",
+    "retryOriginal": "Retry original run",
+    "retryNumber": "Retry · attempt {{attempt}}",
+    "chartSignal": "Chart signal",
+    "signalOnlyBot": "Only a new Loupist signal can start this bot."
   },
   "codeHost": {
     "errors": {
@@ -31860,7 +32083,7 @@
         "updateOrca": "Update Orca"
       },
       "parts": {
-        "olderHost": "{{host}} needs an Orca update to add skills and schedules",
+        "olderHost": "{{host}} needs a Loupist update to add skills and schedules",
         "skillsKept_one": "{{kept}}/{{count}} skill",
         "skillsKept_other": "{{kept}}/{{count}} skills",
         "skills_one": "{{count}} skill",
@@ -32542,7 +32765,8 @@
         "linearIssueMoved": "When a Linear issue moves",
         "webhookCall": "When its webhook is called",
         "gmailNewEmail": "On a new email",
-        "calendarStartingSoon": "Before a meeting starts"
+        "calendarStartingSoon": "Before a meeting starts",
+        "loupistSignal": "On a Loupist signal"
       },
       "google": {
         "minutesBefore": "{{count}} min before",
@@ -33562,8 +33786,9 @@
         "planning": "Planning & docs",
         "ops": "Ops",
         "personal": "Personal assistant",
-        "markets": "Markets",
-        "research": "Research & follow-up"
+        "markets": "Markets team",
+        "research": "Research team",
+        "portfolio": "Portfolio team"
       },
       "paletteLine": "Bot template",
       "pr-review": {
@@ -34020,6 +34245,177 @@
             "what": "Open item reminder"
           }
         }
+      },
+      "thesis-tracker": {
+        "name": "Thesis tracker",
+        "line": "Checks a question you choose when a linked event arrives.",
+        "firstChat": "Asks what you want to verify and which evidence to use.",
+        "watches": "Events you link in Loupist",
+        "does": "Reports what changed, cites the available evidence and identifies what is still unknown. Ask before updating records.",
+        "reports": "In this chat when you connect a signal and it fires",
+        "example1": "The new notice changes the opening date from March to May.",
+        "example2": "The notice does not say whether the project budget changed.",
+        "needsSetup": "After creating the bot, choose Assign to bot in Watchlist, Charts, Portfolio, World, Lens or My code. Only the signals you connect will wake it."
+      },
+      "teamTitle": "Build your investment team",
+      "fundamental-analyst": {
+        "name": "Earnings & Filings Decoder",
+        "watches": "Earnings and guidance",
+        "line": "Find the guidance change buried in a filing.",
+        "firstChat": "Send a ticker or a filing. I’ll compare results with prior guidance and update Lens.",
+        "does": "Checks reporting periods and footnotes, saves dated figures in World and cites the changes in Lens.",
+        "example1": "Sales beat guidance by 3%, but management cut its margin forecast by 140 basis points.",
+        "example2": "The footnote in Lens shows which costs moved.",
+        "reports": "In chat on request",
+        "needsSetup": "For alerts, choose Assign to bot on the signal you want to follow. Keep Loupist open."
+      },
+      "company-tracker": {
+        "name": "Thesis & Catalyst Tracker",
+        "watches": "Promises and milestones",
+        "line": "Track when a company delivers on its promises.",
+        "firstChat": "Send me a company pledge. I’ll build a timeline and a forecast log in Lens.",
+        "does": "Tracks dated milestones in Lens and checks outcomes against the original forecast.",
+        "example1": "The first shipment slipped from September to November, then to Q1.",
+        "example2": "The factory still opens in September. Two of three milestones are on track.",
+        "reports": "In chat on request",
+        "needsSetup": "For alerts, choose Assign to bot on the signal you want to follow. Keep Loupist open."
+      },
+      "macro-strategist": {
+        "name": "Macro & Liquidity Strategist",
+        "watches": "Rates, inflation and currencies",
+        "line": "See how a revised economic figure changes the picture for your holdings.",
+        "firstChat": "Pick an indicator. I’ll separate the new reading from revisions and check your Watchlist.",
+        "does": "Saves official releases by date in World and links affected holdings in Lens.",
+        "example1": "May added 90,000 jobs. Revisions erased 48,000 from March and April.",
+        "example2": "Two holdings in your rate review report this week.",
+        "reports": "In chat on request or on a schedule you enable",
+        "schedules": {
+          "macro-brief": {
+            "when": "Mondays at 8 AM",
+            "what": "Macro releases, revisions, and watchlist impact"
+          }
+        }
+      },
+      "industry-analyst": {
+        "name": "Supply Chain & Peer Mapper",
+        "watches": "Suppliers and peers",
+        "line": "See where suppliers and customers tell different stories.",
+        "firstChat": "Name a sector or two companies. I’ll map verified links in World and compare peers in Lens.",
+        "does": "Connects suppliers to customers in World and compares like periods and definitions in Lens.",
+        "example1": "Orders rose 28% while customers expect flat deliveries this quarter.",
+        "example2": "The new orders are for next year. I linked both reports in World.",
+        "reports": "In chat on request"
+      },
+      "technical-analyst": {
+        "name": "Chart & Signal Lab",
+        "watches": "Price levels and signals",
+        "line": "Turn a chart idea into a signal you can verify at the close.",
+        "firstChat": "Give me a symbol and a condition. I’ll check the chart and help test a Chart Script.",
+        "does": "Checks signals on closed bars, with exact prices, volume and time frames.",
+        "example1": "The close was 2.4% above your breakout level on 1.8 times average volume.",
+        "example2": "The prior bar crossed the level only during trading.",
+        "reports": "In chat on request",
+        "needsSetup": "For alerts, choose Assign to bot on the signal you want to follow. Keep Loupist open."
+      },
+      "crypto-analyst": {
+        "name": "Crypto & On-Chain Desk",
+        "watches": "Exchange prices and liquidity",
+        "line": "Compare venue spreads with changes in on-chain activity.",
+        "firstChat": "Name a pair and two exchanges. I’ll align the quotes and check the spread.",
+        "does": "Matches quote times and currencies, flags stale prices and tracks protocol liquidity.",
+        "example1": "After currency conversion, the Kimchi premium on BTC was 3.4%.",
+        "example2": "The protocol’s deposits fell 9% this week while its token rose 14%.",
+        "reports": "In chat on request or on a schedule you enable",
+        "schedules": {
+          "pair-update": {
+            "when": "Every day at 9 AM",
+            "what": "24/7 venue, spread, and on-chain brief"
+          }
+        }
+      },
+      "opportunity-scout": {
+        "name": "Opportunity & Catalyst Scout",
+        "watches": "Watchlist filters",
+        "line": "See which names meet your criteria and why.",
+        "firstChat": "Share one condition. I’ll scan your Watchlist and link each match to its chart.",
+        "does": "Separates verified matches from misses and stale quotes using your rules.",
+        "example1": "Two of 14 stocks met your margin floor and closed within 4% of support.",
+        "example2": "One quote was stale. I left that stock pending.",
+        "reports": "In chat on request or on a schedule you enable",
+        "needsSetup": "For alerts, choose Assign to bot on the signal you want to follow. Keep Loupist open.",
+        "schedules": {
+          "watchlist-scan": {
+            "when": "Weekdays at 9 AM",
+            "what": "Watchlist opportunity scan"
+          }
+        }
+      },
+      "portfolio-manager": {
+        "name": "Portfolio Manager",
+        "watches": "Holdings and investment theses",
+        "line": "See where a growing position has outpaced its thesis.",
+        "firstChat": "Choose a portfolio or paste your holdings. I’ll check weights against your Lens notes.",
+        "does": "Separates live and paper holdings by currency and links each position to open decisions.",
+        "example1": "Your second-largest position reached 16% of the dollar portfolio.",
+        "example2": "The margin concern in its Lens review remains open.",
+        "reports": "In chat on request or on a schedule you enable",
+        "schedules": {
+          "portfolio-review": {
+            "when": "Fridays at 4 PM",
+            "what": "Weekly holdings, thesis drift, and open decisions"
+          }
+        }
+      },
+      "risk-manager": {
+        "name": "Risk Guard",
+        "watches": "Exposure limits",
+        "line": "Spot overlapping risks across funds and individual stocks.",
+        "firstChat": "Share an exposure limit. I’ll check your portfolio for hidden overlap.",
+        "does": "Checks concentration against My Rules and identifies gaps in prices or fund holdings.",
+        "example1": "Five stocks and one fund put 62% of the portfolio in one theme.",
+        "example2": "Your cap is 40%. The fund accounts for 12 percentage points.",
+        "reports": "In chat on request",
+        "needsSetup": "For alerts, choose Assign to bot on the signal you want to follow. Keep Loupist open."
+      },
+      "devils-advocate": {
+        "name": "Devil’s Advocate",
+        "watches": "Thesis assumptions",
+        "line": "Find the evidence that could overturn your investment thesis.",
+        "firstChat": "Share a thesis. I’ll check its assumptions against original sources and flag three ways it could fail.",
+        "does": "Tests claims against My Rules and records contradictions and open questions in Lens.",
+        "example1": "Inquiries doubled. The order backlog rose just 6%.",
+        "example2": "I added three conditions for revisiting the thesis to Lens.",
+        "reports": "In chat on request"
+      },
+      "firstQuestion": "First question",
+      "eventUpdates": "Optional alerts",
+      "firstMission": "First mission",
+      "morning-brief": {
+        "name": "Morning Market Brief",
+        "watches": "Overnight moves",
+        "line": "Start the day with a one-minute brief on your holdings.",
+        "firstChat": "Give me three tickers or ask me to use your Watchlist for today’s brief.",
+        "does": "Links overnight moves, filings and today’s events to your holdings, charts and Lens pages.",
+        "example1": "Before the open, USD/KRW rose 0.8% and two chipmakers revised guidance.",
+        "example2": "One company on your list reports tonight.",
+        "reports": "In chat on request or on a schedule you enable",
+        "schedules": {
+          "premarket-brief": {
+            "when": "Weekdays at 7:30 AM",
+            "what": "Personalized 60-second market brief"
+          }
+        }
+      },
+      "quant-lab": {
+        "name": "Quant & Backtest Lab",
+        "watches": "Strategy tests",
+        "line": "See whether your rule holds up on unseen data after costs.",
+        "firstChat": "Describe your rule. I’ll outline a reproducible backtest with costs and a separate test period.",
+        "does": "Records data, fees and test periods in Lens and checks for use of future information.",
+        "example1": "With 15 basis points in costs, the Sharpe ratio fell from 1.31 to 0.64 on unseen data.",
+        "example2": "The trade log shows where costs changed the result.",
+        "reports": "In chat on request",
+        "needsSetup": "Review the draft in My code before starting a recurring scan."
       }
     },
     "options": {
@@ -34375,7 +34771,6 @@
       "setUp": "Set up",
       "couldNotConnect": "Couldn’t connect {{app}}",
       "unknownEventRelay": "This host hasn’t reported its event relay status. Setup for incoming webhooks and Slack, Discord, GitHub and Linear events is unavailable.",
-      "noEventRelay": "This host has no relay for incoming webhooks or Slack, Discord, GitHub and Linear events. Direct tools depend on the bot’s agent and host.",
       "setupUnavailable": "Setup unavailable on this host",
       "hostRelayUnavailable": "Event relay unavailable on this host",
       "hostRelayUnknown": "Event relay status unknown on this host",
@@ -35078,10 +35473,10 @@
       "openHome": "Open {{name}}’s Home"
     },
     "failures": {
-      "itemsReadOnly": "This Orca is older than the one that last changed your items. Update Orca to edit them.",
+      "itemsReadOnly": "A newer version of Loupist changed your items. Update Loupist to edit them.",
       "lookUnfinished": "The last look didn't finish.",
       "lookTimedOut": "The last look was stopped after {{minutes}} min.",
-      "lookInterrupted": "Orca stopped during the last look.",
+      "lookInterrupted": "Loupist stopped during the last look.",
       "lookCouldNotStart": "The last look couldn't start.",
       "lookAsleep": "The last look was missed because this computer was asleep.",
       "tidyUpUnfinished": "The last tidy-up didn't finish.",
@@ -35090,11 +35485,11 @@
       "tidyUpAsleep": "The last tidy-up was missed because this computer was asleep.",
       "tidyUpUnreadChats": "The last tidy-up couldn't read its chats, so it didn't run.",
       "tidyUpNoDraft": "The last tidy-up didn't reply with a new MEMORY.md.",
-      "tidyUpNoOps": "The last tidy-up's reply wasn't a list of changes Orca could read.",
-      "tidyUpAllSkipped": "Orca skipped every change the last tidy-up asked for, so nothing changed. ({{detail}})",
+      "tidyUpNoOps": "The last tidy-up's reply wasn't a list of changes Loupist could read.",
+      "tidyUpAllSkipped": "Loupist skipped every change the last tidy-up asked for, so nothing changed. ({{detail}})",
       "tidyUpNotListLines": "The last tidy-up didn't run: MEMORY.md has more than a few lines that aren't list lines, and ops Tidy-up reads only list lines.",
-      "tidyUpMovedOnly": "The last tidy-up moved status lines to memory/journal/, but Orca could not use the rest of its reply. ({{detail}})",
-      "tidyUpBadTopic": "The last tidy-up named a topic file Orca can't write, so nothing changed.",
+      "tidyUpMovedOnly": "The last tidy-up moved status lines to memory/journal/, but Loupist could not use the rest of its reply. ({{detail}})",
+      "tidyUpBadTopic": "The last tidy-up named a topic file Loupist can't write, so nothing changed.",
       "tidyUpTooLong": "The last tidy-up's MEMORY.md was over {{max}} lines and no shorter, so nothing changed.",
       "tidyUpTooManyRemoved": "The last tidy-up took out too many lines at once, so nothing changed.",
       "tidyUpTooManyAdded": "The last tidy-up added too many new lines at once, so nothing changed.",
@@ -35108,9 +35503,9 @@
       "toolSavedValueGone": "That saved value is no longer available. Re-enter it or remove its row.",
       "toolValueMissing": "Enter a value for each row, or remove the row.",
       "toolCredentialsUnreadable": "The bot’s saved tool credentials are unreadable. Re-enter the tool’s values.",
-      "toolSignInManaged": "Orca signs in to this tool. Sign it in or out instead.",
-      "toolCredentialsRaced": "The bot’s tool credentials changed in another Orca. Try again.",
-      "toolSourceManaged": "Orca manages this tool. Change it where you set it up.",
+      "toolSignInManaged": "Loupist signs in to this tool. Sign it in or out instead.",
+      "toolCredentialsRaced": "The bot’s tool credentials changed in another Loupist window. Try again.",
+      "toolSourceManaged": "Loupist manages this tool. Change it where you set it up.",
       "toolValuesUnmoved": "A tool still holds its saved values. Reopen the bot’s tools to move them.",
       "googleAccountsChanged": "Its Google accounts changed since you opened them. Check them and save again.",
       "toolCodexCheckFailed": "Codex could not check or connect the tools. Check its setup and try again.",
@@ -35126,7 +35521,7 @@
       "toolSignInEnded": "The sign-in had already ended or timed out. Start it again with Connect.",
       "toolNotFound": "This bot has no tool named {{name}}.",
       "toolNeedsNoSignIn": "{{name}} uses its saved values and needs no sign-in.",
-      "toolSignInAgentUnsupported": "Orca signs {{name}} in only for Claude Code and Codex. Add it with its sign-in values instead.",
+      "toolSignInAgentUnsupported": "Loupist signs {{name}} in only for Claude Code and Codex. Add it with its sign-in values instead.",
       "toolCodexNoSignInPage": "Codex gave no sign-in page for {{name}}.",
       "toolClaudeSignInFailed": "Claude couldn't start signing in to {{name}}.",
       "toolClaudeNoSignInPage": "Claude didn't open a sign-in page for {{name}}.",
@@ -35145,7 +35540,7 @@
       "groupNeedsLocalBot": "This group needs at least one bot on this computer.",
       "groupNameTaken": "{{name}} is already in this group. Members need different names so mentions stay unambiguous.",
       "groupPostFromHost": "To post in a group with bots on other computers, use {{host}}.",
-      "groupPeerTooOld": "Update Orca on {{host}} to add its bots to a group.",
+      "groupPeerTooOld": "Update Loupist on {{host}} to add its bots to a group.",
       "attachmentUnreadable": "{{name}} can't be read.",
       "attachmentTooLarge": "{{name}} is over {{maxMb}} MB.",
       "attachmentUploading": "{{name}} is still uploading.",
@@ -35171,7 +35566,7 @@
       "groupRemoteUnreachableRetry": "Couldn't reach {{host}}. {{detail}} Post again to retry.",
       "composioKeyCantCreateSessions": "This Composio key can’t create sessions. It needs {{permission}}.",
       "composioKeyNeedsPermission": "This Composio key is missing a permission. It needs {{permission}}.",
-      "composioKeyMissingPermission": "This Composio key is missing a permission Orca needs."
+      "composioKeyMissingPermission": "This Composio key is missing a permission Loupist needs."
     },
     "lookAroundEvery": {
       "every4h": "Every 4 hours, 8 AM to 8 PM",
@@ -35207,7 +35602,33 @@
         "status-brief": "Changed, blocked, needs a decision: a brief in under ten lines.",
         "spec-format": "A one-page spec: problem, decision, scope, open questions.",
         "incident-timeline": "Keep a timestamped timeline, then draft a blameless write-up.",
-        "workspace-hygiene": "When a workspace is done or abandoned, and what to check before removing it."
+        "workspace-hygiene": "When a workspace is done or abandoned, and what to check before removing it.",
+        "earnings-filing-diff": "Checks reporting periods and footnotes, saves dated figures in World and cites the changes in Lens.",
+        "red-team-kill-switch": "Tests claims against My Rules and records contradictions and open questions in Lens.",
+        "morning-desk-brief": "Links overnight moves, filings and today’s events to your holdings, charts and Lens pages.",
+        "thesis-and-forecasts": "Tracks dated milestones in Lens and checks outcomes against the original forecast.",
+        "supply-chain-graph": "Connects suppliers to customers in World and compares like periods and definitions in Lens.",
+        "macro-revision-watch": "Saves official releases by date in World and links affected holdings in Lens.",
+        "chart-script-lab": "Checks signals on closed bars, with exact prices, volume and time frames.",
+        "crypto-venue-onchain": "Matches quote times and currencies, flags stale prices and tracks protocol liquidity.",
+        "watchlist-signal-scout": "Separates verified matches from misses and stale quotes using your rules.",
+        "portfolio-thesis-review": "Separates live and paper holdings by currency and links each position to open decisions.",
+        "risk-exposure-xray": "Checks concentration against My Rules and identifies gaps in prices or fund holdings.",
+        "quant-rule-test": "Records data, fees and test periods in Lens and checks for use of future information."
+      },
+      "names": {
+        "earnings-filing-diff": "Earnings and guidance",
+        "red-team-kill-switch": "Thesis assumptions",
+        "morning-desk-brief": "Overnight moves",
+        "thesis-and-forecasts": "Promises and milestones",
+        "supply-chain-graph": "Suppliers and peers",
+        "macro-revision-watch": "Rates, inflation and currencies",
+        "chart-script-lab": "Price levels and signals",
+        "crypto-venue-onchain": "Exchange prices and liquidity",
+        "watchlist-signal-scout": "Watchlist filters",
+        "portfolio-thesis-review": "Holdings and investment theses",
+        "risk-exposure-xray": "Exposure limits",
+        "quant-rule-test": "Strategy tests"
       }
     },
     "notices": {
@@ -35785,6 +36206,43 @@
       "footnote": "Slack messages aren’t affected. You can change this anytime in Settings › Bots.",
       "usePrevious": "Use previous",
       "keepNew": "Keep new default"
+    },
+    "desk": {
+      "us": "Global / US",
+      "korea": "Korea",
+      "crypto": "Crypto",
+      "public": "Public feeds",
+      "optional": "Optional sources",
+      "accounts": "Accounts and brokers · Read-only · Opt-in",
+      "later": "Add later",
+      "hint": "You can add more sources in the bot’s Apps at any time.",
+      "sources": "Data sources",
+      "filings": "Filings",
+      "market": "Market data",
+      "macro": "Economic data",
+      "broker": "Accounts",
+      "rules": "My Rules",
+      "needs": "Needs you",
+      "watch": "Watchlist",
+      "portfolio": "Portfolio",
+      "code": "My code",
+      "chart": "Chart",
+      "free": "No keys needed to start",
+      "pairs": "Pairs well with",
+      "title": "Starter desks",
+      "count": "{{number}} bots",
+      "reuse": "Reuses existing private bots. No broker connections added.",
+      "project": "Open a local project to create a desk.",
+      "creating": "Setting up the team…",
+      "create": "Create team & shared room",
+      "equityName": "Core Equity Desk",
+      "equityLine": "Check results, challenge a thesis and prepare for the open.",
+      "activeName": "Active Trader & Quant Desk",
+      "activeLine": "Find a signal and test it against past prices.",
+      "digitalName": "Crypto 24/7 Desk",
+      "digitalLine": "Compare exchanges, liquidity and exposure.",
+      "committeeName": "Full Investment Committee",
+      "committeeLine": "Review positions, risks and upcoming milestones."
     }
   },
   "plugins": {
@@ -36287,7 +36745,7 @@
     "hide": "Hide rail",
     "intro": {
       "notNow": "Not now",
-      "eyebrow": "New in Orca",
+      "eyebrow": "New in Loupist",
       "title": "Meet the App rail",
       "body": "Every page one click away, and an Activity inbox that tells you the moment an agent needs you.",
       "preview": "Preview it",
@@ -36634,7 +37092,22 @@
       "frequency": "Check GitHub at launch and every 4 hours. Downloads are always manual.",
       "snoozed": "This version is hidden for 24 hours. Newer releases can still appear.",
       "deferred": "Restart was paused. Finish active tasks and save your work before trying again.",
-      "uncertain": "Loupist could not confirm the update. It may install when you quit. Save your work first."
+      "uncertain": "Loupist could not confirm the update. It may install when you quit. Save your work first.",
+      "waitingDetail": "Save your work. Choose Later to cancel this restart and keep the update for another time.",
+      "waiting": "Loupist will restart after active work finishes.",
+      "pausedVersion": "Update {{version}} was paused to keep your work running."
+    },
+    "quitAll": {
+      "message": "Stop terminal sessions and background work, then quit Loupist?",
+      "detail": "This stops programs and automations managed by Loupist until the next launch. It also closes all terminal tabs and stops local terminal sessions, including agents. Unsaved terminal work is lost and closed tabs cannot be restored. Remote sessions and independent programs may keep running. Choose Quit to keep background work running.",
+      "unavailableMessage": "Loupist can't stop every terminal session right now.",
+      "unavailableDetail": "Nothing was stopped. Wait for your terminals to open and try again. If a terminal was opened in a newer version of Loupist, reopen that terminal first."
+    },
+    "whatsNew": {
+      "label": "What’s new in Loupist",
+      "linked": "Open the linked project’s data right below the bot list.",
+      "watchlist": "In Watchlist, choose “Assign to bot” to set a task for each new listing. Keep Loupist open for the automation to run.",
+      "team": "Choose a starter desk to create a team of bots and a shared room in one step. Or start with a single bot template."
     }
   },
   "rightSidebar": {

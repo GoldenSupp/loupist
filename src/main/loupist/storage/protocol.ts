@@ -32,6 +32,7 @@ export type BooksOperation = {
   policy: Omit<Authority, 'current' | 'signal'>
 }
 export type BooksResult = {
+  newPositionAt?: number
   result:
     | PortfolioSnapshot
     | PortfolioHistory
@@ -41,7 +42,7 @@ export type BooksResult = {
 }
 export type Operation =
   | { op: 'lens'; work: LensWork }
-  | { op: 'programWorkspaces' }
+  | { op: 'programWorkspaces'; backgroundOnly?: boolean }
   | { op: 'watchCharts'; scope: string; ids: string[] }
   | BooksOperation
   | { op: 'close' }

@@ -1,8 +1,10 @@
 import { ipcRenderer } from 'electron'
 import type { WorkspaceApi, Notice } from '../../shared/loupist/bridge'
 export const workspaceApi: WorkspaceApi = {
+  botRules: (input) => ipcRenderer.invoke('loupist:botRules', input),
   lens: (input) => ipcRenderer.invoke('loupist:lens', input),
   programListings: (selector) => ipcRenderer.invoke('loupist:programListings', selector),
+  automationBackground: (input) => ipcRenderer.invoke('loupist:automationBackground', input),
   programWorkspaces: () => ipcRenderer.invoke('loupist:programWorkspaces'),
   programs: (input) => ipcRenderer.invoke('loupist:programs', input),
   portfolio: (input) => ipcRenderer.invoke('loupist:portfolio', input),

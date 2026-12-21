@@ -1,3 +1,4 @@
+import type { MarketReader } from './bot-market-read'
 import type { ChartSummary } from '../../shared/chart'
 import { chartLink } from '../../shared/loupist/object-link'
 import { watchChartId } from '../../shared/watch-listing'
@@ -8,7 +9,11 @@ import { candidateRef, watchEntityRef } from './asset-cache/entity-ref'
 import { requireThat } from './contract'
 
 type Session = NonNullable<ReturnType<ReturnType<typeof createAssetProfile>['connect']>>
-type Control = (request: InvestmentRequest) => ReturnType<typeof runWatchCommand>
+type Control = (
+  request: InvestmentRequest,
+  reader?: MarketReader,
+  ownerAdd?: boolean
+) => ReturnType<typeof runWatchCommand>
 let control: Control | undefined
 
 export function registerInvestmentControl(handler: Control) {
@@ -20,15 +25,20 @@ export function registerInvestmentControl(handler: Control) {
   }
 }
 
-export async function runInvestmentRequest(request: InvestmentRequest) {
+export async function runInvestmentRequest(
+  request: InvestmentRequest,
+  reader?: MarketReader,
+  ownerAdd = false
+) {
   requireThat(control, 'Desktop investment service unavailable')
-  return control(request)
+  return control(request, reader, ownerAdd)
 }
 
 export async function runWatchCommand(
   session: Session,
   command: InvestmentRequest,
-  readCharts: (ids: string[]) => Promise<Map<string, ChartSummary>>
+  readCharts: (ids: string[]) => Promise<Map<string, ChartSummary>>,
+  localLinks: boolean
 ) {
   const { grantId } = session
   const requestId = 'requestId' in command ? command.requestId : randomUUID()
@@ -91,11 +101,11 @@ export async function runWatchCommand(
         ...entry,
         entityRef: watchEntityRef(entry),
         chartId,
-        link: `loupist:watchlist/${entry.id}`,
+        link: localLinks ? `loupist:watchlist/${entry.id}` : undefined,
         hasChart: !!chart,
         barCount: chart?.barCount ?? 0,
         synthetic: chart?.synthetic,
-        chartLink: chart && chartLink(chartId)
+        chartLink: chart && localLinks ? chartLink(chartId) : undefined
       }
     })
   }

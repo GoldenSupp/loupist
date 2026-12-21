@@ -143,7 +143,20 @@ export function WatchEditor({
 
   return (
     <div className="space-y-4">
+      {!session && (
+        <p role="status" className="text-xs text-muted-foreground">
+          {t(
+            'investment.watchTemporary',
+            'This watchlist is temporary. Closing or reloading this window clears it.'
+          )}
+        </p>
+      )}
       <WatchlistControls
+        botWorkspace={
+          saved && model.scope.host === 'local' && model.scope.kind === 'project'
+            ? model.scope.workspace
+            : undefined
+        }
         count={assets.length}
         query={query}
         setQuery={(next) => {
@@ -213,7 +226,7 @@ export function WatchEditor({
                 selected={entry.id === initialEntryId}
                 model={model}
                 destination={destination}
-                keepFocus={!!session}
+                temporary={!session}
                 prefs={prefs}
                 busy={busy}
                 disabled={needsRead}

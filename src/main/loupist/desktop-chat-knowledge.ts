@@ -1,11 +1,9 @@
+import { sessionRules } from './session-rules'
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import type {
   KnowledgeRequest,
   LensWorkspaceRequest
 } from '../../shared/rpc-contract/loupist-params'
-import { isRecordedStructuredWorkerSession } from '../runtime/orchestration/terminal-authority/structured-sessions/structured-worker-authority'
-import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
-import { isOrcaSessionId } from '../../shared/agent-session/identity/orca-session-address'
 import { requireThat } from './contract'
 import { enqueueArticle } from './knowledge/chat-extraction'
 import { workspaceKnowledgeClient } from './desktop-knowledge-graph'
@@ -17,7 +15,11 @@ import {
   createChatKnowledgeStore,
   registerChatKnowledgeSettingsPort
 } from './context/chat-knowledge-settings'
-import { CHAT_KNOWLEDGE_DISABLED_ERROR, isKnowledgeLookup } from './context/knowledge-access-policy'
+import {
+  CHAT_KNOWLEDGE_DISABLED_ERROR,
+  isKnowledgeLookup,
+  linkedKnowledgeAction
+} from './context/knowledge-access-policy'
 import { clearLensInstruction } from './context/lens-instruction'
 import { chatKnowledgeControl, notify } from './desktop-controls'
 import type { StorageClient } from './storage/client'
@@ -96,34 +98,7 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
   const unregisterPort = registerChatKnowledgeSettingsPort({
     isEnabled: (workspaceId, sessionId) =>
       store.isEnabled(workspaceId, sessionId, () => checkAccess()),
-    readRules: async (workspaceId, sessionId) => {
-      const liveSignal = signal()
-      const a = await workspaceRoomAccess(state, `id:${workspaceId}`, () => checkAccess())
-      const { readLensRules } = await import('./lens-wiki/service')
-      const allowed = () => {
-        const runtime = state.core.runtime
-        const db = runtime?.getOrchestrationDb()
-        const row = getStructuredAgentSessionHost()?.deps.store.getConversation(sessionId)
-        return Boolean(
-          runtime &&
-          db &&
-          a.current() &&
-          !liveSignal.aborted &&
-          isOrcaSessionId(sessionId) &&
-          row?.location.workspaceId === workspaceId &&
-          row.location.executionHostId === LOCAL_EXECUTION_HOST_ID &&
-          runtime.chatTabPersonOf(sessionId) === 'owner' &&
-          !runtime.teammateChatTabSessionIds().has(sessionId) &&
-          !isRecordedStructuredWorkerSession(sessionId, db) &&
-          store.isEnabledCached(workspaceId, sessionId)
-        )
-      }
-      if (!allowed()) {
-        return
-      }
-      const rules = await readLensRules(lensHost(a, liveSignal, 'agent', allowed))
-      return allowed() ? rules : undefined
-    },
+    ...sessionRules(state, store, signal, checkAccess),
     hasKnowledgeContent: async (workspaceId) => {
       try {
         const liveSignal = signal()
@@ -194,18 +169,22 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
     const lifetime = signal()
     const attached = () => !lifetime.aborted && checkAccess()
     const caller = ctx.orchestrationCaller
+    const linked = req.selector === 'id:@source'
+    const action = linked ? linkedKnowledgeAction(req) : 'source-lookup'
+    requireThat(action, 'denied')
     const from =
-      caller && caller.kind !== 'peer' && caller.sessionId && isKnowledgeLookup(req)
+      caller && caller.kind !== 'peer' && caller.sessionId && (linked || isKnowledgeLookup(req))
         ? `id:${caller.workspaceId}`
         : req.selector
     const extract =
       caller?.kind !== 'peer' && !!caller?.sessionId && 'verb' in req && req.verb === 'extract'
     let accepted = false
+    const accessContext = extract ? { ...ctx, signal: undefined } : ctx
     const source = await workspaceAccess(
       state,
       from,
       extract ? () => attached() && (accepted || !ctx.signal?.aborted) : attached,
-      extract ? { ...ctx, signal: undefined } : ctx
+      accessContext
     )
     const { session } = source
     if (session) {
@@ -216,11 +195,14 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
       )
     }
     const destination =
-      from === req.selector ? source : await workspaceRoomAccess(state, req.selector, attached)
+      from === req.selector
+        ? source
+        : await workspaceRoomAccess(state, req.selector, attached, accessContext, action)
     const cross = destination.scope !== source.scope
     if (cross) {
       requireThat(
         session &&
+          !caller?.terminalHandle &&
           source.sessionAuthenticated() &&
           destination.installation === source.installation &&
           destination.directory === source.directory &&
@@ -239,7 +221,11 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
     const scope = destination.scope
     let target = rooms.get(scope)
     if (!target?.current()) {
-      const owner = cross ? destination : await workspaceRoomAccess(state, req.selector, attached)
+      // A shared room must outlive the bot turn that opened it.
+      const owner =
+        cross && req.selector !== 'id:@source'
+          ? destination
+          : await workspaceRoomAccess(state, `id:${destination.workspace}`, attached)
       requireThat(owner.scope === scope && owner.current() && source.current(), 'denied')
       target = rooms.get(scope)
       if (!target?.current()) {
@@ -276,6 +262,17 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
 
   return {
     dispatchRpc,
+    async botKnowledge(source: string, home: string, current: () => boolean) {
+      const enabled = () =>
+        current() && store.isEnabledCached(source) === true && store.isEnabledCached(home) === true
+      if (
+        !(await store.isEnabled(source, undefined, current)) ||
+        !(await store.isEnabled(home, undefined, current))
+      ) {
+        return () => false
+      }
+      return enabled
+    },
     invalidateContent,
     dispose: () => {
       clearLensInstruction()

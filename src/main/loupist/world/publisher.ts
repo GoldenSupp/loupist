@@ -13,6 +13,7 @@ import {
   lifetime,
   notifyKnowledgeCommit,
   onKnowledgeCommit,
+  publicSave,
   readLifetime,
   withdraw,
   worldReadLifetime
@@ -27,7 +28,12 @@ function supersedes(edit: WorldEdit) {
   return edit.op === 'remove' || !!edit.previousRevisionId
 }
 
-async function authorizeTurn(context: WorldContext, input: AuthorCommand, signal: AbortSignal) {
+async function authorizeTurn(
+  context: WorldContext,
+  input: AuthorCommand,
+  signal: AbortSignal,
+  publish = notifyKnowledgeCommit
+) {
   const { identity, scope, profileId, client, check } = context
   if (input.purpose === 'graph' && input.retrieval) {
     signal = readLifetime(signal, scope.owner)
@@ -103,7 +109,7 @@ async function authorizeTurn(context: WorldContext, input: AuthorCommand, signal
     if (additive) {
       withdraw(scope.owner)
     }
-    notifyKnowledgeCommit(scope)
+    publish(scope, publicSave(value, answer))
     if (requestId) {
       published.set(client, requestId)
     }
@@ -111,8 +117,13 @@ async function authorizeTurn(context: WorldContext, input: AuthorCommand, signal
   return answer
 }
 
-export async function authorized(context: WorldContext, input: AuthorCommand, signal: AbortSignal) {
-  const { replayed: _, ...result } = await authorizeTurn(context, input, signal)
+export async function authorized(
+  context: WorldContext,
+  input: AuthorCommand,
+  signal: AbortSignal,
+  publish?: typeof notifyKnowledgeCommit
+) {
+  const { replayed: _, ...result } = await authorizeTurn(context, input, signal, publish)
   return result
 }
 

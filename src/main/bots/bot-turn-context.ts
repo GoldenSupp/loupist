@@ -65,7 +65,12 @@ export function createBotTurnContext(
   unansweredQuestionNote: BotTurnNoteRead = async () => null,
   /** Current metadata, so a rename also reaches an already-running chat. */
   currentBotName: (botId: string) => string | null = () => null,
-  turnEndWaitMs?: number
+  turnEndWaitMs?: number,
+  roleNote?: (
+    botId: string,
+    sessionId: string,
+    message: AgentJournalMessageItem
+  ) => Promise<string | null>
 ): BotTurnContext {
   const readTopics = (folder: string): Promise<BotMemoryTopics> => readBotMemoryTopics(fs, folder)
   // Per session, in memory: after a host restart, `launched` says what the relaunched agent read.
@@ -146,11 +151,12 @@ export function createBotTurnContext(
       }
       update(sessionId, rewoundBotTurnFiles(stored, held))
       const receiptVersion = record.version(stored.botId)
-      const [entry, files, topics, unanswered] = await Promise.all([
+      const [entry, files, topics, unanswered, role] = await Promise.all([
         relinked(sessionId, stored),
         readBotHomeFiles(fs, stored.folder),
         readTopics(stored.folder),
-        unansweredQuestionNote(sessionId, stored.botId, message).catch(() => null)
+        unansweredQuestionNote(sessionId, stored.botId, message).catch(() => null),
+        roleNote?.(stored.botId, sessionId, message)
       ])
       update(sessionId, {
         memoryAtStart: fingerprint(files.memory),
@@ -159,9 +165,9 @@ export function createBotTurnContext(
         ...(entry.topics ? {} : { topics })
       })
       const home = botTurnHomeUpdate(entry, files, topics, receiptVersion, false)
-      const rules = await botTurnFirstRunRules(fs, firstRun, sessionId, entry, files.soul)
+      const rules = await botTurnFirstRunRules(fs, firstRun, sessionId, entry, files.soul, !!role)
       const skillsNow = skillsUpdate(entry)
-      const text = [rules, ...home.updates, skillsNow?.text, unanswered?.text].filter(Boolean)
+      const text = [rules, ...home.updates, skillsNow?.text, unanswered?.text, role].filter(Boolean)
       const taken = withNoteGiven(unanswered, () =>
         update(sessionId, { ...home.given(), ...(skillsNow ? { skills: skillsNow.skills } : {}) })
       )
@@ -178,13 +184,14 @@ export function createBotTurnContext(
       }
       update(sessionId, rewoundBotTurnFiles(stored, held))
       const receiptVersion = record.version(stored.botId)
-      const [entry, files, work, topics, recent, unanswered] = await Promise.all([
+      const [entry, files, work, topics, otherChats, unanswered, role] = await Promise.all([
         relinked(sessionId, stored),
         readBotHomeFiles(fs, stored.folder),
         workNote(sessionId, message).catch(() => null),
         readTopics(stored.folder),
         recentChats(stored.botId, sessionId).catch(() => null),
-        unansweredQuestionNote(sessionId, stored.botId, message, clientMessageId).catch(() => null)
+        unansweredQuestionNote(sessionId, stored.botId, message, clientMessageId).catch(() => null),
+        roleNote?.(stored.botId, sessionId, message)
       ])
       update(sessionId, {
         memoryAtStart: fingerprint(files.memory),
@@ -194,9 +201,11 @@ export function createBotTurnContext(
       })
       const home = botTurnHomeUpdate(entry, files, topics, receiptVersion, true)
       const skillsNow = skillsUpdate(entry)
-      const rules = await botTurnFirstRunRules(fs, firstRun, sessionId, entry, files.soul)
+      const rules = await botTurnFirstRunRules(fs, firstRun, sessionId, entry, files.soul, !!role)
+      // A private role run must not inherit conclusions from earlier reports.
+      const recent = role && message.automationRun?.privateResults ? null : otherChats
       const others = recent && recent.key !== entry.recentChats ? recent.text : null
-      const workNotes = [work, unanswered?.text].filter(Boolean)
+      const workNotes = [work, unanswered?.text, role].filter(Boolean)
       const updates = [...home.updates, skillsNow?.text, others].filter(Boolean)
       if (updates.length === 0 && !rules && workNotes.length === 0) {
         return withOrcaRules(sessionId, entry, held, null)

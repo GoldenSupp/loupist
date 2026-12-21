@@ -1,10 +1,11 @@
-import { useAppStoreEntry, useAppStoreKey } from '@/store/use-app-store-keys'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { Button } from '../ui/button'
 import { useInvestment, type Context } from './investment-context'
+import { useProjectWorkspaceCount } from './investment-bot-project'
 import { viewLabels } from './investment-labels'
 import { useSidebarTreePrefs } from './investment-view-prefs'
 import { useSavedCharts } from './use-saved-charts'
@@ -23,16 +24,25 @@ import { useWorkspaceAutomationCount } from '../automations/workspace-automation
 
 export function WorkspaceObjectTree({
   scope,
+  linked,
   onOpen
 }: {
   scope: Context
-  onOpen: () => void
+  linked?: { projectOnly: boolean; picker: React.ReactNode }
+  onOpen: (open?: () => void) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const locale = useIntlLocale()
   const model = useInvestment(scope)
   const { active, sessions, assets } = model
   const labels = viewLabels(t)
+  const workspaceCount = useProjectWorkspaceCount(
+    scope.host === 'local' && !linked?.projectOnly && scope.title !== scope.workspaceName
+      ? scope.projectId
+      : undefined
+  )
+  const projectOnly =
+    linked?.projectOnly || workspaceCount === 1 || scope.title === scope.workspaceName
   const treeRef = useRef<HTMLDivElement>(null)
   const [treeOpen, setTreeOpen] = useState(true)
   const [treePrefs, setTreePrefs] = useSidebarTreePrefs()
@@ -56,8 +66,7 @@ export function WorkspaceObjectTree({
   }
 
   const openRef = (ref: WorkspaceObjectRef, beside = false): void => {
-    onOpen()
-    model.openObject(ref, beside ? 'open-beside' : 'focus', { kind: 'user' })
+    onOpen(() => model.openObject(ref, beside ? 'open-beside' : 'focus', { kind: 'user' }))
   }
 
   const [lensState, setLensState] = useState<{ workspace: string; count: number }>()
@@ -123,34 +132,7 @@ export function WorkspaceObjectTree({
       stop()
     }
   }, [scope.host, scope.workspace])
-  const tabs = useAppStoreEntry('unifiedTabsByWorktree', scope.workspace)
-  const activeGroup = useAppStoreEntry('activeGroupIdByWorktree', scope.workspace)
-  const { directory, watch } = useSavedCharts(scope, ({ objectRef, reveal, summary }) => {
-    if (!reveal || (reveal.reply && Date.now() >= reveal.reply.expiresAt)) {
-      return
-    }
-    const { sessionId, reply } = reveal
-    const sourceGroupId = sessionId
-      ? tabs?.find((tab) => tab.entityId === sessionId)?.groupId
-      : activeGroup
-    const placement = sourceGroupId
-      ? model.openObject(
-          {
-            kind: 'chart',
-            objectId: objectRef.id,
-            revision: reveal.revision,
-            label: summary?.name
-          },
-          'reveal',
-          sessionId
-            ? { kind: 'agent', sessionId, sourceGroupId }
-            : { kind: 'local-cli', sourceGroupId }
-        )
-      : ({ status: 'rejected', reason: 'invalid-origin' } as const)
-    if (reply) {
-      window.api?.assets?.replyChartPlacement(reply.requestId, placement)
-    }
-  })
+  const { directory, watch } = useSavedCharts(scope)
   const recover = directory?.recover
   const chartItems = useMemo((): WorkspaceTreeChartItem[] => {
     return (directory?.charts ?? []).map((chart) => {
@@ -181,7 +163,7 @@ export function WorkspaceObjectTree({
       scope.host === 'local' && lensState?.workspace === scope.workspace
         ? lensState.count
         : undefined,
-    active: automationsActive ? null : active,
+    active: linked || automationsActive ? null : active,
     sessions,
     chartItems,
     assetCount: watch && typeof watch === 'object' ? watch.entries.length : assets.length,
@@ -191,19 +173,13 @@ export function WorkspaceObjectTree({
         ? knowledgeEntityState.count
         : undefined,
     automationsCount: count,
-    automationsActive,
-    hiddenSections: treePrefs,
+    automationsActive: !linked && automationsActive,
+    hiddenSections: linked ? { ...treePrefs, hideSessions: true } : treePrefs,
     expandedSections,
     toggleSection,
     openRef,
-    openSession: (sessionId) => {
-      onOpen()
-      model.returnTo(sessionId)
-    },
-    openAutomations: () => {
-      onOpen()
-      openWorkspaceAutomations()
-    }
+    openSession: (sessionId) => onOpen(() => model.returnTo(sessionId)),
+    openAutomations: () => onOpen(() => openWorkspaceAutomations())
   })
 
   const handleTreeKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
@@ -236,7 +212,7 @@ export function WorkspaceObjectTree({
   return (
     <nav
       ref={containerRef}
-      aria-label={t('investment.inThisWorkspace', 'In this workspace')}
+      aria-label={projectOnly ? scope.title : t('investment.inThisWorkspace', 'In this workspace')}
       data-workspace-object-tree=""
       className="relative flex shrink-0 flex-col border-t border-worktree-sidebar-section-divider px-2 py-2 text-worktree-sidebar-foreground"
     >
@@ -250,7 +226,9 @@ export function WorkspaceObjectTree({
         />
       ) : null}
       <WorkspaceObjectTreeHeader
-        scopeTitle={scope.title}
+        workspacePicker={linked?.picker}
+        onOpenWorkspace={linked ? () => onOpen() : undefined}
+        scopeTitle={projectOnly ? scope.title : `${scope.title} › ${scope.workspaceName}`}
         setupLabel={labels.setup}
         treeOpen={treeOpen}
         onToggleTreeOpen={() => setTreeOpen((prev) => !prev)}
@@ -259,7 +237,7 @@ export function WorkspaceObjectTree({
         onOpenRef={(ref) => openRef(ref)}
       />
 
-      {treeOpen && recover && (
+      {treeOpen && !linked && recover && (
         <Button variant="ghost" size="xs" onClick={recover}>
           {t('investment.data.restoreCharts', 'Review charts from this path')}
         </Button>

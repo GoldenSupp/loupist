@@ -13,7 +13,7 @@ import {
 import { parseOrcaSessionAddress } from '../../shared/agent-session/identity/orca-session-address'
 import type { CommandHandler } from '../dispatch/dispatch'
 import { RuntimeClientError } from '../runtime/connection/types'
-import { getRequiredStringFlag } from '../arguments/flags'
+import { getOptionalStringFlagAllowingEmpty, getRequiredStringFlag } from '../arguments/flags'
 import { writeStdoutLine } from '../output/stdout-line'
 
 function invalid(): never {
@@ -138,9 +138,27 @@ function investment(action: InvestmentRequest['action']): CommandHandler {
   }
 }
 
+function source(action: 'source-list' | 'source-set' | 'source-clear'): CommandHandler {
+  return async ({ client, flags, json }) => {
+    const request =
+      action === 'source-set'
+        ? {
+            action,
+            choice: getRequiredStringFlag(flags, 'choice'),
+            remember: getOptionalStringFlagAllowingEmpty(flags, 'remember')
+          }
+        : { action }
+    const result = await client.call('investment.command', request)
+    writeStdoutLine(JSON.stringify(result, null, json ? undefined : 2))
+  }
+}
+
 export const LOUPIST_HANDLERS: Record<string, CommandHandler> = {
   ...workspaceHandlers,
   ...chartHandlers,
+  'bot source list': source('source-list'),
+  'bot source set': source('source-set'),
+  'bot source clear': source('source-clear'),
   'asset search': investment('search'),
   'watchlist list': investment('list'),
   'watchlist add': investment('add'),

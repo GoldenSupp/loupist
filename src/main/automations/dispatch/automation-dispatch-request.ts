@@ -1,3 +1,6 @@
+import { signalLaunchAllowed } from '../bot-signal'
+import { mayRunHere } from '../run-history/run-admission'
+import { configuredAutomation as definition } from '../run-history/run-identity'
 import { failedPrecheckResult, runAutomationPrecheck } from './precheck-runner'
 import { isDeepStrictEqual } from 'node:util'
 import type { Automation } from '../../../shared/automations/automation-definition'
@@ -48,6 +51,8 @@ type DispatchContext = Pick<
   'runPrecheck' | 'markDispatchResult' | 'watchRun' | 'onLaunchTimedOut'
 > & {
   store: Store
+  signalCurrent?: () => boolean
+  isBackgroundSuspended?: () => boolean
   runs: AutomationRunWriter
   isActive(): boolean
   /** Read at each check: a window graph can close while the claim is acknowledged. */
@@ -57,11 +62,6 @@ type DispatchContext = Pick<
   resolveTarget(automation: Automation): AutomationRunTargetResult
   /** A claimed run skipped before launch; repeats of one refusal fold before the claim. */
   onRunRefused?(automation: Automation, error: string): void
-}
-
-function definition(automation: Automation) {
-  const { lastRunAt: _last, updatedAt: _updated, nextRunAt: _next, ...configured } = automation
-  return configured
 }
 
 function destination(target: RunTarget) {
@@ -106,7 +106,12 @@ export async function requestAutomationDispatch(
   }
   const resolveCurrentTarget = (): AutomationRunTargetResult => {
     const current = ctx.store.listAutomations().find((entry) => entry.id === automation.id)
-    if (!current || !isDeepStrictEqual(expectedDefinition, definition(current))) {
+    if (
+      !current ||
+      !mayRunHere(current, ctx) ||
+      !signalLaunchAllowed(current, run, ctx.signalCurrent) ||
+      !isDeepStrictEqual(expectedDefinition, definition(current))
+    ) {
       return { ok: false, ...automationRunFailure('automationChanged') }
     }
     const target = ctx.resolveTarget(current)
@@ -192,10 +197,10 @@ export async function requestAutomationDispatch(
           ? { applied: true, run: ctx.runs.updateRun({ runId: run.id, ...result }) }
           : { applied: false, run: returnDurable(current) }
       },
-      // A stopped service or a removed automation reads as no longer dispatching.
+      // A queued prompt can outlive the grant or the foreground window.
       isDispatching: () => {
         try {
-          return readRun().status === 'dispatching'
+          return readRun().status === 'dispatching' && resolveCurrentTarget().ok
         } catch {
           return false
         }

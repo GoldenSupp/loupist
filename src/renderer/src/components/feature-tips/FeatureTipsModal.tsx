@@ -9,6 +9,8 @@ import {
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { ChatUiHereTipDialog } from './ChatUiHereTipDialog'
 import { BotsTeammateTipDialog } from './BotsTeammateTipDialog'
+import { LoupistWhatsNewDialog } from './LoupistWhatsNewDialog'
+import { openBotTemplates } from '../bots/templates/bot-templates-open'
 import { NewBotDialog } from '../bots/NewBotDialog'
 import { useBotsEnabled, useHasBot } from '@/lib/bot-catalog'
 import {
@@ -18,6 +20,7 @@ import {
 import { CliSetupTipDialog } from './CliSetupTipDialog'
 import { CmdJPaletteTipDialog } from './CmdJPaletteTipDialog'
 import { installCliFromFeatureTip } from './feature-tip-cli-install-action'
+import { botsTipAudience, canBrowseBotTemplates } from './feature-tip-startup-gate'
 import { getFeatureTipForModal } from './feature-tip-modal-state'
 import { localizeFeatureTip } from './feature-tip-copy'
 import {
@@ -59,7 +62,7 @@ export default function FeatureTipsModal(): JSX.Element | null {
   const [newBotOpen, setNewBotOpen] = useState(false)
   const isOpen = activeModal === 'feature-tips'
   const botsEnabled = useBotsEnabled()
-  const hasBot = useHasBot(botsEnabled && !isWebClientLocation())
+  const hasBot = useHasBot(botsTipAudience(settings, isWebClientLocation(), botsEnabled))
   const rawTip = getFeatureTipForModal({
     cliInstalled: true,
     hasBot,
@@ -173,6 +176,10 @@ export default function FeatureTipsModal(): JSX.Element | null {
         await setAgentDefaultSurfaceFromFeatureTip('chat')
         break
       }
+      case 'browse-bot-templates': {
+        openBotTemplates()
+        break
+      }
       case 'create-bot': {
         closeModal()
         setNewBotOpen(true)
@@ -234,7 +241,7 @@ export default function FeatureTipsModal(): JSX.Element | null {
             toast.success(
               t(
                 'auto.components.feature.tips.FeatureTipsModal.ce13a742d0',
-                'Registered `orca` in PATH.'
+                'Registered `loupist` in PATH.'
               )
             )
             setSkillTerminalOpen(true)
@@ -248,7 +255,7 @@ export default function FeatureTipsModal(): JSX.Element | null {
           toast.warning(
             t(
               'auto.components.feature.tips.FeatureTipsModal.1da82af45b',
-              'Orca CLI needs attention'
+              'Loupist CLI needs attention'
             ),
             {
               description:
@@ -267,7 +274,7 @@ export default function FeatureTipsModal(): JSX.Element | null {
               ? error.message
               : t(
                   'auto.components.feature.tips.FeatureTipsModal.cliInstallFailed',
-                  'Failed to install Orca CLI.'
+                  'Failed to install Loupist CLI.'
                 )
           if (
             import.meta.env.DEV &&
@@ -307,6 +314,20 @@ export default function FeatureTipsModal(): JSX.Element | null {
 
   if (!isOpen || !currentTip) {
     return null
+  }
+
+  if (currentTip.action === 'browse-bot-templates') {
+    return (
+      <LoupistWhatsNewDialog
+        tip={currentTip}
+        onOpenChange={handleOpenChange}
+        onBrowse={
+          canBrowseBotTemplates(settings, isWebClientLocation(), botsEnabled)
+            ? () => void handlePrimaryAction()
+            : undefined
+        }
+      />
+    )
   }
 
   if (currentTip.action === 'setup-cli') {

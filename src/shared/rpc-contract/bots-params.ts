@@ -163,10 +163,9 @@ export const BotTakeOverParams = lazyZodSchema(() =>
 
 export type BotCreateParams = z.infer<typeof BotCreate>
 export type BotUpdateParams = z.infer<typeof BotUpdate>
-/** What the host itself may change: an update, the Google toggle, which only google.bot.set sets,
- *  or the host MCP list, which only bots.tools.setHostMcpServers sets. */
+/** Host-only changes include Google, host MCP servers and a private bot's saved data source. */
 export type BotHostUpdates = BotUpdateParams['updates'] &
-  Pick<Bot, 'google' | 'googleAccounts' | 'hostMcpServers'> &
+  Pick<Bot, 'google' | 'googleAccounts' | 'hostMcpServers' | 'investmentSource'> &
   Pick<
     Bot,
     | 'acceptedOffers'
@@ -233,6 +232,9 @@ export function applyBotUpdates(bot: Bot, updates: BotHostUpdates): Bot {
     delete next.projectId
   } else if (projectId !== undefined) {
     next.projectId = projectId
+  }
+  if (next.projectId !== bot.projectId && !updates.investmentSource) {
+    delete next.investmentSource
   }
   if (
     bot.generatedOverMascot &&

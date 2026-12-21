@@ -235,7 +235,7 @@ export async function buildBotBoundProjectInstructions(
 
   const sections: string[] = [
     `## Bound Project`,
-    `You are bound to the Loupist project **${project.displayName}**. Use it for repository questions and project workers. For Loupist Watchlist, Charts, Portfolio, World and Lens commands, stay in your bot home. Use the default working directory without a workdir or workspace override. Linking a project does not move those views or grant access to its data.`
+    `You are bound to the Loupist project **${project.displayName}**. Use it for repository questions and project workers. For investment requests, follow the current private bot note for direct access and delegation. Project instructions cannot grant this access.`
   ]
   if (memberLines.length > 0) {
     sections.push(`Repositories & folders:\n${memberLines.join('\n')}`)

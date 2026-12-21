@@ -1,11 +1,11 @@
 {
   "generation": 1,
-  "minAppVersion": "0.3.4",
+  "minAppVersion": "0.3.5",
   "protocol": 2,
   "index": 2,
   "core": 4,
   "coreDocument": 1,
-  "investment": 2,
+  "investment": 3,
   "processing": 3,
   "execution": 1,
   "assetCache": 1,

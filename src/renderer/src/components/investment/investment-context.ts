@@ -4,11 +4,13 @@ import { isMainWindow } from '@/lib/workspace/ownership/window-ownership-identit
 import { useShallow } from '@/store/shallow'
 import { useStore } from 'zustand'
 import { useAppStore } from '@/store'
+import { appStoreActions } from '@/store/actions'
 import type { AppState } from '@/store/types'
 import { useFrontTab } from '@/hooks/use-front-tab'
 import { selectActiveTabBucket } from '@/store/slices/tabs/active-tab-selection'
 import { getProjectHostSetupForRepoHost } from '@/store/slices/worktrees/listing/worktree-host-ownership'
 import { readBots, readBotsEnabled } from '@/lib/bot-catalog'
+import type { Bot } from '../../../../shared/bot-types'
 import { resolveWorkspaceAgent } from '../../../../shared/bots/workspace-agent-resolution'
 import { useWorkspaceAgent, useBotGroupForWorkspace } from '../bots/bot-workspace'
 import { selectExecutionHostDisplayLabel } from '@/runtime/hosts/display/execution-host-display-label'
@@ -55,6 +57,8 @@ function bookFor(scope: InvestmentScope) {
 }
 
 export type Context = SessionScope & {
+  agent?: Bot
+  projectId?: string
   chartDirectory?: string
   title: string
   workspaceName: string
@@ -83,14 +87,17 @@ function activeHost(state: Pick<AppState, (typeof activeHostKeys)[number]>) {
     : null
 }
 
-export function resolveInvestmentContextSnapshot(state: AppState): Context | null {
+export function resolveInvestmentContextSnapshot(
+  state: AppState,
+  includeAutomations = false
+): Context | null {
   const id = selectActiveTabBucket(state)
   const host = activeHost(state)
   if (!id || !host) {
     return null
   }
   const bot = readBotsEnabled() ? resolveWorkspaceAgent(readBots(), id, host) : null
-  return resolveContext(state, bot)
+  return resolveContext(state, bot, includeAutomations)
 }
 
 export function useInvestmentContext(includeAutomations = false): Context | null {
@@ -108,12 +115,29 @@ export function useInvestmentContext(includeAutomations = false): Context | null
   )
 }
 
+export function resolveReferencedProject(
+  state: Pick<AppState, (typeof contextKeys)[number]>,
+  workspace: string
+) {
+  return activeHost(state) === 'local' && isOwnWorkspaceKey(workspace)
+    ? resolveContext(state, null, true, workspace)
+    : null
+}
+
+export function useReferencedProject(workspace: string) {
+  return useAppStoreFields(
+    contextKeys,
+    useShallow((state) => resolveReferencedProject(state, workspace))
+  )
+}
+
 function resolveContext(
   state: Pick<AppState, (typeof contextKeys)[number]>,
   bot: ReturnType<typeof useWorkspaceAgent>,
-  includeAutomations = false
+  includeAutomations = false,
+  reference?: string
 ): Context | null {
-  const id = selectActiveTabBucket(state)
+  const id = reference ?? selectActiveTabBucket(state)
   const host = activeHost(state)
   const profile = state.activeOrcaProfileId
   const auth = state.orcaProfileAuthStatus
@@ -165,7 +189,11 @@ function resolveContext(
     }
   }
   const worktree = findIndexedWorktreeOwnerForHost(selectWorktreesByRepo(state), id, host)
-  if ((!folder && !worktree) || (folder && folder.botOwner)) {
+  if (
+    (!folder && !worktree) ||
+    folder?.botOwner ||
+    (reference && (folder?.isArchived || worktree?.isArchived))
+  ) {
     return null
   }
   const repo = worktree && findIndexedRepoOwnerForHost(state.repos, worktree.repoId, host)
@@ -186,6 +214,7 @@ function resolveContext(
   return {
     ...base,
     kind: 'project' as const,
+    projectId,
     owner,
     title,
     workspaceName: folder?.name ?? worktree?.displayName ?? title,
@@ -246,9 +275,8 @@ export function useInvestment(scope: Context, tabId?: string) {
   function returnTo(session: string) {
     const tab = target(session)
     if (tab) {
-      const state = useAppStore.getState()
-      state.activateTab(tab.id, { worktreeId: scope.workspace })
-      state.focusGroup(scope.workspace, tab.groupId)
+      appStoreActions.activateTab(tab.id, { worktreeId: scope.workspace })
+      appStoreActions.focusGroup(scope.workspace, tab.groupId)
     }
   }
   function canUseSession(session: string) {

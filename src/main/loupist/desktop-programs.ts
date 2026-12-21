@@ -16,14 +16,42 @@ import { workspaceAccess } from './workspace-access'
 import { chartScope } from './investment-storage'
 import { runInvestmentRequest } from './watchlist-control'
 import { localPrograms } from './programs'
+import {
+  canProgramLogin,
+  isProgramBackground,
+  registerProgramLifetime,
+  setProgramLogin
+} from './program-lifetime'
+import { registerBackgroundAutomations } from './desktop-automations'
+import { managedServer } from './program-connection'
+import { programWriters, type AccountStream } from './program-data'
 
 export function desktopPrograms(
   state: typeof mainProcessState,
   storage: StorageClient,
   current: () => boolean,
-  trusted: (event: IpcMainInvokeEvent) => boolean
+  trusted: (event: IpcMainInvokeEvent) => boolean,
+  account: AccountStream
 ) {
-  let lifetime = new AbortController()
+  const writers = programWriters(account)
+  const unregisterBackground = registerBackgroundAutomations(state, current, trusted)
+  let loginSync = Promise.resolve()
+  const reconcileLogin = () => {
+    if (!canProgramLogin()) {
+      return
+    }
+    loginSync = loginSync
+      .then(async () => {
+        if (!current() || !canProgramLogin()) {
+          return
+        }
+        const count = (await storage.programWorkspaces(current, true)).length
+        if (current() && !count) {
+          await setProgramLogin(false)
+        }
+      })
+      .catch(() => console.warn('[Loupist] Could not check login restoration for My code.'))
+  }
   const createPrograms = () =>
     localPrograms(
       storage,
@@ -31,15 +59,20 @@ export function desktopPrograms(
       async (p, autoStart) => {
         const result = await dialog.showMessageBox(focused(), {
           type: 'warning',
-          message: autoStart
+          message: p.background
             ? translateMain(
-                'investment.programs.confirmAutoStart',
-                'Allow this code to start whenever Loupist launches?'
+                'investment.programs.confirmBackground',
+                'Run this program after quitting Loupist and at login?'
               )
-            : translateMain(
-                'investment.programs.confirmCommand',
-                'Allow this program to run even if its dependencies change?'
-              ),
+            : autoStart
+              ? translateMain(
+                  'investment.programs.confirmAutoStart',
+                  'Allow this code to start whenever Loupist launches?'
+                )
+              : translateMain(
+                  'investment.programs.confirmCommand',
+                  'Allow this program to run even if its dependencies change?'
+                ),
           buttons: [
             translateMain('investment.programs.cancelRun', 'Cancel'),
             translateMain('investment.programs.allowRun', 'Approve')
@@ -51,10 +84,43 @@ export function desktopPrograms(
             p.cwd,
             p.schedule,
             p.file,
+            p.connection?.name,
+            ...Object.values(p.connection?.writes ?? {}).map((route) => {
+              const access =
+                'chart' in route
+                  ? translateMain('investment.programs.writeChart', 'Update chart prices')
+                  : route.marksOnly
+                    ? translateMain('investment.programs.writeMarks', 'Update valuations only')
+                    : translateMain(
+                        'investment.programs.writePositions',
+                        'Sync all holdings, including removals'
+                      )
+              return [access, JSON.stringify('chart' in route ? route.chart : route.book)].join(
+                ' · '
+              )
+            }),
+            p.connection?.writes
+              ? translateMain(
+                  'investment.programs.outputRisk',
+                  'These limits apply to data received through this connection. The program still has your operating system permissions.'
+                )
+              : undefined,
+            managedServer(p)
+              ? translateMain(
+                  'investment.programs.serverRisk',
+                  'This connection can start, check and stop the program on the server. Closing Loupist disconnects it unless background operation is enabled. The server may keep running.'
+                )
+              : undefined,
+            p.background
+              ? translateMain(
+                  'investment.programs.backgroundRisk',
+                  'Starts now, continues in the background and resumes after login. Failed continuous programs may restart up to five times. Make sure repeating work is safe.'
+                )
+              : undefined,
             autoStart
               ? translateMain(
                   'investment.programs.autoStartRisk',
-                  'Loupist will start this program or resume its schedule after checking the approved files. Changes require approval again. Imported dependencies can change without warning. Stop ends the current run. Turn off Auto-start to prevent future launches.'
+                  'Loupist checks approved files before starting. Imported dependencies can change. Stop pauses future launches until you resume. Turn off auto-start to revoke approval.'
                 )
               : translateMain(
                   'investment.programs.commandRisk',
@@ -65,45 +131,77 @@ export function desktopPrograms(
             .join('\n')
         })
         return result.response === 1
+      },
+      {
+        available: canProgramLogin,
+        backgroundOnly: isProgramBackground,
+        login: setProgramLogin,
+        reconcileLogin
       }
     )
   let programs = createPrograms()
   const retiring = new Set<Promise<void>>()
   const releaseCheck = onRestartCheck(() => programs.busy() || retiring.size > 0)
   async function programOwner(selector: string, event?: IpcMainInvokeEvent, ctx?: RpcContext) {
-    const active = lifetime
-    return workspaceAccess(
+    const active = programs
+    await Promise.allSettled(retiring)
+    const owner = await workspaceAccess(
       state,
       selector,
       () =>
         !desktopKnowledgeSignal.aborted &&
-        active === lifetime &&
-        !active.signal.aborted &&
+        active === programs &&
         current() &&
         (!event || trusted(event)),
       ctx
     )
+    return { ...owner, writes: writers(owner) }
   }
-  async function restore() {
+  const pending = new Map<string, ReturnType<typeof setTimeout>>()
+  function cancelPending() {
+    pending.forEach((timer) => clearTimeout(timer))
+    pending.clear()
+  }
+  async function restore(foregroundOnly = false) {
     const initial = programs
     const valid = () => initial === programs && !desktopKnowledgeSignal.aborted && current()
-    const workspaces = await storage.programWorkspaces(valid)
+    const workspaces = await storage.programWorkspaces(valid, isProgramBackground())
     for (const workspace of workspaces) {
       if (!valid()) {
         return
       }
-      const owner = await programOwner(`id:${workspace}`).catch(() => null)
-      if (owner?.current() && owner.workspace === workspace) {
-        await initial.restore(owner).catch(() => {
-          console.warn('[Loupist] Could not restore My code for a workspace.')
-        })
+      const tryRestore = async (attempt: number) => {
+        if (!valid()) {
+          return
+        }
+        const owner = await programOwner(`id:${workspace}`).catch(() => null)
+        if (owner?.current() && owner.workspace === workspace) {
+          await initial.restore(owner, foregroundOnly).catch(() => {
+            console.warn('[Loupist] Could not restore My code for a workspace.')
+          })
+        } else if (valid() && attempt < 6 && isProgramBackground() && !foregroundOnly) {
+          const timer = setTimeout(
+            () => {
+              void tryRestore(attempt + 1).finally(() => {
+                if (pending.get(workspace) === timer) {
+                  pending.delete(workspace)
+                }
+              })
+            },
+            1000 * 2 ** attempt
+          )
+          clearTimeout(pending.get(workspace))
+          pending.set(workspace, timer)
+        }
       }
+      await tryRestore(0)
     }
   }
-  void restore().catch(() => {
-    if (!desktopKnowledgeSignal.aborted) {
-      console.warn('[Loupist] Could not check My code for automatic starts.')
-    }
+  const unregister = registerProgramLifetime({
+    hasBackground: () => pending.size > 0 || programs.hasBackground(),
+    start: () => restore(),
+    enterBackground: () => programs.enterBackground(),
+    enterForeground: () => restore(true)
   })
   ipcMain.handle('loupist:programWorkspaces', async (event) => {
     const valid = () => current() && trusted(event)
@@ -133,21 +231,32 @@ export function desktopPrograms(
       return programs.request(owner, draft.data)
     }
     const request = DesktopProgramControl.parse(input)
-    const owner = await programOwner(request.selector, event)
-    return programs.control(owner, request, focused)
+    const sender = await programOwner(request.selector, event)
+    const owner = await programOwner(request.selector)
+    return programs.control(owner, request, () => {
+      requireThat(
+        sender.current() &&
+          owner.current() &&
+          owner.scope === sender.scope &&
+          owner.workspace === sender.workspace,
+        'denied'
+      )
+      focused()
+    })
   })
 
   function reset() {
-    lifetime.abort()
+    cancelPending()
     const close = programs.close()
     retiring.add(close)
     void close.then(
       () => retiring.delete(close),
-      () => {}
+      () => {
+        retiring.delete(close)
+        console.warn('[Loupist] Could not finish closing My code.')
+      }
     )
     programs = createPrograms()
-
-    lifetime = new AbortController()
   }
   desktopKnowledgeSignal.addEventListener('abort', reset, { once: true })
   return {
@@ -164,15 +273,21 @@ export function desktopPrograms(
     },
     async request(req: ProgramRequest, ctx: RpcContext) {
       const owner = await programOwner(req.selector, undefined, ctx)
-      return programs.request(owner, req)
+      const result = await programs.request(owner, req)
+      requireThat(owner.current(), 'denied')
+      return result
     },
     async retire() {
+      cancelPending()
+      unregister()
+      unregisterBackground()
       releaseCheck()
       desktopKnowledgeSignal.removeEventListener('abort', reset)
       ipcMain.removeHandler('loupist:programListings')
       ipcMain.removeHandler('loupist:programs')
       ipcMain.removeHandler('loupist:programWorkspaces')
-      await Promise.all(retiring)
+      await Promise.allSettled(retiring)
+      await loginSync
     }
   }
 }

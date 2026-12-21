@@ -1,5 +1,6 @@
 // The bot part of an update to a bot's automation: its agent and folder follow the bot, and its
 // rules, places and chosen chat are looked up as on create.
+import { hasSignalTrigger } from '../../../../shared/automation-event-triggers'
 import type {
   Automation,
   AutomationBotTarget,
@@ -76,6 +77,14 @@ export async function patchBotAutomationUpdate(
   updates: RuntimeAutomationUpdateInput,
   patch: AutomationUpdateInput
 ): Promise<void> {
+  if (
+    hasSignalTrigger(current) &&
+    Object.entries(updates).some(
+      ([key, value]) => value !== undefined && !['enabled', 'name', 'prompt'].includes(key)
+    )
+  ) {
+    throw new Error('To change the bot or source, replace this Loupist signal.')
+  }
   // A deleted bot still lets its automation be paused or renamed.
   const bot = updates.bot
     ? requireAutomationBot(store, updates.bot)

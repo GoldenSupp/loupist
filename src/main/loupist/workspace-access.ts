@@ -1,16 +1,21 @@
+import { workspaceSessionCheck } from './workspace-session-check'
 import type { LensHost } from './lens-wiki/service'
 import { randomUUID } from 'node:crypto'
 import { key, requireThat } from './contract'
 import { watchlistScope } from './investment-storage'
 import { resolveWatchOwner } from './watchlist-owner'
+import {
+  investmentCaller,
+  marketReader,
+  type MarketReader,
+  type RoomAction
+} from './bot-market-read'
 import { workspaceKnowledgeClient, type WorldContext } from './desktop-knowledge-graph'
 import { configurationLifetime } from './world/publisher'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
 import { readStoreInstallationId } from '../runtime/hosts/platform-probe/host-descriptor'
 import type { mainProcessState } from '../startup/main-process-state'
 import type { RpcContext } from '../runtime/rpc/core'
-import { getActiveRpcAgentSessionId } from '../runtime/rpc/callers/active-call'
-import { isRecordedStructuredWorkerSession } from '../runtime/orchestration/terminal-authority/structured-sessions/structured-worker-authority'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { hasActiveSessionCallerCredential } from '../runtime/agent-session/environment/session-caller-tokens'
 import { agentSessionOwnerObservationIsLive } from '../../shared/agent-session/lifecycle/leases/agent-session-lease-adjudication'
@@ -20,12 +25,13 @@ export type Access = Awaited<ReturnType<typeof workspaceAccess>>
 async function resolveWorkspaceBinding(
   state: typeof mainProcessState,
   selector: string,
-  attached: () => boolean
+  attached: () => boolean,
+  reader?: MarketReader
 ) {
   const { store, activeOrcaProfile: active } = state
   const { runtime } = state.core
   requireThat(active && store && runtime && attached(), 'denied')
-  const binding = await resolveWatchOwner(runtime, store, selector)
+  const binding = await resolveWatchOwner(runtime, store, selector, reader)
   const { workspace, owner, instance } = binding
   const { profile, profileDirectory: directory } = active
   const installation = await readStoreInstallationId(
@@ -52,17 +58,32 @@ async function resolveWorkspaceBinding(
   }
 }
 
-/** Internal desktop/room ownership handle without RPC session attribution or caller validation. */
+/** Room ownership has no session attribution. A saved source is resolved for the calling bot. */
 export async function workspaceRoomAccess(
   state: typeof mainProcessState,
   selector: string,
-  attached: () => boolean
+  attached: () => boolean,
+  lookup?: RpcContext,
+  action: RoomAction = 'source-lookup'
 ): Promise<Access> {
+  const reader = lookup ? await marketReader(lookup, { action, selector }) : undefined
+  return boundRoomAccess(state, selector, attached, reader)
+}
+
+export async function boundRoomAccess(
+  state: typeof mainProcessState,
+  selector: string,
+  attached: () => boolean,
+  reader?: MarketReader
+): Promise<Access> {
+  if (selector === 'id:@source') {
+    requireThat(reader?.source, 'No linked project is available for this bot.')
+  }
   const {
     runtime: _runtime,
     binding,
     ...base
-  } = await resolveWorkspaceBinding(state, selector, attached)
+  } = await resolveWorkspaceBinding(state, selector, attached, reader)
   const current = () => Boolean(attached() && binding.current())
   requireThat(current(), 'denied')
   return {
@@ -79,30 +100,14 @@ export async function workspaceAccess(
   attached: () => boolean,
   ctx?: RpcContext
 ) {
+  requireThat(selector !== 'id:@source', 'This command must run inside the linked project.')
   const { runtime, binding, ...base } = await resolveWorkspaceBinding(state, selector, attached)
   const { workspace } = base
-  const caller = ctx?.orchestrationCaller
-  const hasSessionClaim = Boolean(
-    ctx &&
-    (getActiveRpcAgentSessionId() ||
-      ctx.orchestrationCompatibilityEvidence?.structuredSession ||
-      ctx.orchestrationCompatibilityEvidence?.sessionCallerToken)
-  )
-  requireThat(
-    !ctx ||
-      (!ctx.plugin &&
-        ctx.runtime === runtime &&
-        !ctx.signal?.aborted &&
-        caller?.kind !== 'peer' &&
-        (!hasSessionClaim || caller)),
-    'denied'
-  )
-  requireThat(caller?.kind !== 'peer', 'denied')
+  requireThat(!ctx || ctx.runtime === runtime, 'denied')
+  const caller = ctx && investmentCaller(ctx)
   const session = caller?.sessionId
-  const verifiedLaunch = caller?.kind !== 'peer' ? caller?.verifiedLaunch : undefined
-  // Never let an incomplete chat claim fall through to local CLI access.
-  requireThat(!hasSessionClaim || (session && verifiedLaunch), 'denied')
-  requireThat(!session || verifiedLaunch, 'denied')
+  const verifiedLaunch = caller?.verifiedLaunch
+  const authorized = caller && workspaceSessionCheck(runtime, workspace, caller.sessionId, caller)
   const record = session
     ? getStructuredAgentSessionHost()?.deps.store.getConversation(session)
     : undefined
@@ -114,9 +119,7 @@ export async function workspaceAccess(
       return true
     }
     const row = getStructuredAgentSessionHost()?.deps.store.getConversation(session)
-    const db = runtime.getOrchestrationDb()
     return !!(
-      db &&
       record &&
       verifiedLaunch &&
       row &&
@@ -128,9 +131,7 @@ export async function workspaceAccess(
       hasActiveSessionCallerCredential(session, verifiedLaunch.spawnToken) &&
       caller?.workspaceId === workspace &&
       row.location.workspaceId === workspace &&
-      runtime.chatTabPersonOf(session) === 'owner' &&
-      !runtime.teammateChatTabSessionIds().has(session) &&
-      !isRecordedStructuredWorkerSession(session, db)
+      authorized?.()
     )
   }
   requireThat(current(), 'denied')

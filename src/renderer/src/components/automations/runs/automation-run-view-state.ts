@@ -1,3 +1,4 @@
+import { isHostLocalEventSource } from '../../../../../shared/automation-signals'
 import type { Automation } from '../../../../../shared/automations/automation-definition'
 import type { AutomationRun } from '../../../../../shared/automations/history/automation-run'
 import { translate } from '@/i18n/i18n'
@@ -59,11 +60,23 @@ export function canRerunAutomationRun({
   automation: Automation | null
   run: AutomationRun
 }): boolean {
-  if (!automation || run.automationId !== automation.id) {
+  if (
+    !automation ||
+    run.automationId !== automation.id ||
+    !automation.enabled ||
+    automation.once ||
+    !run.definitionHash ||
+    run.signalId ||
+    isHostLocalEventSource(run.event?.source) ||
+    run.unconfirmed ||
+    run.launchedAt != null ||
+    run.dispatchedAt != null ||
+    (run.occurrenceCount ?? 1) > 1
+  ) {
     return false
   }
   return (
-    run.status === 'dispatch_failed' ||
+    (run.status === 'dispatch_failed' && !!run.notStarted) ||
     run.status === 'skipped_unavailable' ||
     run.status === 'skipped_needs_interactive_auth'
   )

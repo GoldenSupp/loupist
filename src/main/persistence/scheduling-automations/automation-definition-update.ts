@@ -1,3 +1,4 @@
+import { hasSignalTrigger, isSignalTrigger } from '../../../shared/automation-event-triggers'
 import { retainAutomationReselectionContexts } from './automation-host-reselection'
 import { getRepoSshConnectionId } from '../../../shared/execution-host/execution-host'
 import type { Repo } from '../../../shared/repository/repo-types'
@@ -122,6 +123,26 @@ export function mergeAutomationUpdate(
     assertAutomationDestination(options.destination, projectionContext)
   }
   assertAutomationWorkspaceModePrecondition(current, options?.expectedWorkspaceMode)
+  if (
+    updates.on?.some(isSignalTrigger) ||
+    (hasSignalTrigger(current) &&
+      Object.entries(updates).some(
+        ([key, value]) =>
+          value !== undefined &&
+          !['enabled', 'name', 'prompt'].includes(key) &&
+          key !== 'agentId' &&
+          !(key === 'workspaceId' && value === current.workspaceId)
+      ))
+  ) {
+    throw new Error('To change the bot or source, replace this Loupist signal.')
+  }
+  if (
+    updates.enabled &&
+    current.on?.find(isSignalTrigger)?.single &&
+    current.requestReceipts?.length
+  ) {
+    throw new Error('This one-time Loupist signal has already fired.')
+  }
   const retainContexts = retainAutomationReselectionContexts(
     operations.state,
     current,
@@ -209,6 +230,14 @@ export function mergeAutomationUpdate(
   }
   applyAutomationSetupTrust(merged, definedUpdates, current)
   delete merged.launchSetup
+  if (!current.retryUnavailable || Object.keys(definedUpdates).some((key) => key !== 'name')) {
+    delete merged.retryUnavailable
+  }
+  if (current.runInBackground && Object.keys(definedUpdates).some((key) => key !== 'name')) {
+    delete merged.runInBackground
+  } else if (!current.runInBackground) {
+    delete merged.runInBackground
+  }
   for (const key of ['surface', 'launchPreferences', 'agentArgs', 'extraAgentArgs'] as const) {
     delete merged[key]
   }

@@ -1,4 +1,5 @@
 import { parseInput } from '../../../shared/loupist/input-issue'
+import { lensCheck } from '../../../shared/loupist/lens-wiki'
 import {
   lensRequest,
   validateLensInput,
@@ -49,9 +50,8 @@ async function dispatch(host: LensHost, request: LensWork['request'], instructed
   }
   const storage = profileStorage(host.profileDir)
   if (
-    !['worldCommit', 'page.show', 'check.evaluate', 'check.upsert', 'compare'].includes(
-      request.action
-    )
+    (request.action !== 'page.show' || request.input?.excerptOnly === true) &&
+    !['worldCommit', 'check.evaluate', 'check.upsert', 'compare'].includes(request.action)
   ) {
     return storage.lens(work, host.current, host.signal)
   }
@@ -93,6 +93,23 @@ export async function hasLensContent(host: LensHost) {
 }
 export async function onWorldCommit(host: LensHost) {
   return (await dispatch(host, { action: 'worldCommit' })) === true
+}
+
+export async function collectLensAlerts(host: LensHost, selected?: { pageId: string; id: string }) {
+  requireThat(host.actor === 'user' && !host.passive, 'denied')
+  const result = await dispatch(host, { action: 'worldCommit', collectTriggers: selected ?? true })
+  check(host)
+  if (!result) {
+    return { alert: false, triggered: [] }
+  }
+  requireThat(
+    typeof result === 'object' && 'alert' in result && 'triggered' in result,
+    'invalid_result'
+  )
+  return {
+    alert: result.alert === true,
+    triggered: lensCheck.pick({ id: true, createdAt: true }).array().parse(result.triggered)
+  }
 }
 
 export async function executeLens(host: LensHost, input: unknown): Promise<unknown> {

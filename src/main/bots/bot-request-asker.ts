@@ -44,6 +44,7 @@ export type BotWakingPlace = {
 export type BotActingTurn = {
   /** The message this turn answers: the person's, or the bot request it was woken by. */
   rootItemId: string | null
+  rootObservedAt?: number
   /** The turn record that was newest when this was read: the turn running a send, never a later one. */
   turnItemId?: string
   askers: BotRequestAsker[]
@@ -61,11 +62,15 @@ export type BotActingTurn = {
   /** The owner typed every message this turn took at the host's own window: it acts for the owner,
    *  whomever its conversation acts for. */
   typedByOwner?: true
+  /** A person sent every message in this turn. The conversation still determines whom it acts for. */
+  typedByPerson?: true
   /** A paired device Orca can't place as the owner typed a message this turn took: it never acts
    *  for the owner, though its conversation does (Home Chat, a chat the owner started). */
   typedByAnother?: true
   /** An automation's run opened it: it acts for the owner, whomever its conversation acts for. */
   automationRun?: true
+  /** Only a single, host-recorded run with private results can read for the owner. */
+  privateRunId?: string
   /** Its newest turn only a worker's report opened, so this is the earlier turn it read back to. */
   readBack?: true
   /** Who did the event behind the automation prompt that opened the turn, for the record only. */

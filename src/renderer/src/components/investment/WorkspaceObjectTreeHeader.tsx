@@ -3,6 +3,7 @@ import { appStoreActions } from '@/store/actions'
 import {
   BookOpen,
   ChevronRight,
+  FolderSymlink,
   LineChart,
   ListChecks,
   PanelRight,
@@ -27,6 +28,8 @@ import { defaultChartRef, type WorkspaceObjectRef } from './workspace-object-ref
 
 export function WorkspaceObjectTreeHeader({
   scopeTitle,
+  workspacePicker,
+  onOpenWorkspace,
   setupLabel,
   treeOpen,
   onToggleTreeOpen,
@@ -35,6 +38,8 @@ export function WorkspaceObjectTreeHeader({
   onOpenRef
 }: {
   scopeTitle: string
+  workspacePicker?: React.ReactNode
+  onOpenWorkspace?: () => void
   setupLabel: string
   treeOpen: boolean
   onToggleTreeOpen: () => void
@@ -43,6 +48,9 @@ export function WorkspaceObjectTreeHeader({
   onOpenRef: (ref: WorkspaceObjectRef) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const openSourceLabel = t('investment.tree.openSource', 'Open {{workspace}}', {
+    workspace: scopeTitle
+  })
   const rightSidebarOpen = useAppStoreKey('rightSidebarOpen')
   const setRightSidebarOpen = appStoreActions.setRightSidebarOpen
   const setRightSidebarTab = appStoreActions.setRightSidebarTab
@@ -62,10 +70,29 @@ export function WorkspaceObjectTreeHeader({
           )}
         />
         <span className="min-w-0 truncate text-xs font-medium text-worktree-sidebar-foreground/70">
-          {t('investment.tree.workspacePrefix', 'Workspace')} · {scopeTitle}
+          {scopeTitle}
         </span>
       </button>
       <div className="flex shrink-0 items-center gap-0.5">
+        {workspacePicker}
+        {onOpenWorkspace && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost-muted-inset"
+                size="icon-xs"
+                aria-label={openSourceLabel}
+                onClick={onOpenWorkspace}
+              >
+                <FolderSymlink className="size-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="top" sideOffset={4}>
+              {openSourceLabel}
+            </TooltipContent>
+          </Tooltip>
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -144,14 +171,16 @@ export function WorkspaceObjectTreeHeader({
               <p className="text-2xs font-medium text-muted-foreground">
                 {t('investment.tree.visibleSections', 'Sidebar sections')}
               </p>
-              <label className="flex cursor-pointer items-center gap-2">
-                <Checkbox
-                  size="sm"
-                  checked={!treePrefs.hideSessions}
-                  onCheckedChange={(checked) => setTreePrefs({ hideSessions: checked !== true })}
-                />
-                <span>{t('investment.tree.sessions', 'Sessions')}</span>
-              </label>
+              {!onOpenWorkspace && (
+                <label className="flex cursor-pointer items-center gap-2">
+                  <Checkbox
+                    size="sm"
+                    checked={!treePrefs.hideSessions}
+                    onCheckedChange={(checked) => setTreePrefs({ hideSessions: checked !== true })}
+                  />
+                  <span>{t('investment.tree.sessions', 'Sessions')}</span>
+                </label>
+              )}
               <label className="flex cursor-pointer items-center gap-2">
                 <Checkbox
                   size="sm"

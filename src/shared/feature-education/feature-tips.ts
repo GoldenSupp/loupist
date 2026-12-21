@@ -5,7 +5,11 @@ import {
 import type { FeatureInteractionId } from './interactions/feature-interaction-catalog'
 import type { TelemetrySettings } from '../telemetry/telemetry-settings-types'
 
+// Change this id with the guide, so maintenance releases keep the same seen mark.
+export const LOUPIST_WHATS_NEW_ID = 'loupist-investment-team'
+
 export type FeatureTipId =
+  | typeof LOUPIST_WHATS_NEW_ID
   | 'chat-ui-here'
   | 'bots-teammate'
   | 'voice-dictation'
@@ -64,6 +68,7 @@ export function getFeatureTipSeenId(
 export type FeatureTipPriority = 'new' | 'unseen'
 
 export type FeatureTipAction =
+  | 'browse-bot-templates'
   | 'use-chat-ui'
   | 'create-bot'
   | 'enable-voice'
@@ -95,7 +100,16 @@ export type CompletedFeatureTipState = {
 
 export const FEATURE_TIPS = [
   {
-    // First, so upgraded profiles meet it on their first launch after Chat UI left Experimental.
+    id: LOUPIST_WHATS_NEW_ID,
+    priority: 'new',
+    title: 'Build your investment team',
+    description:
+      'Choose a starter desk to create a team of bots and a shared room in one step. Or start with a single bot template.',
+    action: 'browse-bot-templates',
+    ctaLabel: 'Browse bot templates',
+    completedByFeatureInteractions: []
+  },
+  {
     id: 'chat-ui-here',
     priority: 'new',
     title: 'Chat UI is here',
@@ -127,7 +141,7 @@ export const FEATURE_TIPS = [
   {
     id: 'orca-cli',
     priority: 'new',
-    title: 'Let agents drive Orca with the Orca CLI',
+    title: 'Let agents drive Loupist with the Loupist CLI',
     description: 'Enable agents to coordinate child worktrees and communicate between worktrees.',
     action: 'setup-cli',
     ctaLabel: 'Install CLI & Skills',

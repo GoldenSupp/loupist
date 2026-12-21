@@ -4,6 +4,11 @@ import {
   LensParams,
   PortfolioParams
 } from '../../shared/rpc-contract/loupist-params'
+import { isKnowledgeLookup } from './context/knowledge-access-policy'
+import type { RoomAction } from './bot-market-read'
+import { botOfHomeWorkspace } from '../../shared/bots/bot-homes'
+import { confirm } from './investment-apps/desktop'
+import { setDesktopOrderReview } from './investment-apps/orders'
 import { requireThat } from './contract'
 import { registerDesktopAssets } from './desktop-assets'
 import type { RpcContext } from '../runtime/rpc/core'
@@ -15,6 +20,7 @@ import { worldProcessor } from './knowledge/desktop-processor'
 import { onKnowledgeCommit } from './world/publisher'
 import { bindDesktopCharts } from './desktop-charts'
 import { desktopPrograms } from './desktop-programs'
+import { registerBotRules } from './desktop-bot-rules'
 import { createWorkspaceRoom } from './desktop-room'
 import type { LiveQuotes } from './live-quotes'
 import { ownDesktopAssets } from './lifetime'
@@ -28,6 +34,7 @@ import {
 } from './workspace-access'
 
 export async function registerLoupist(state: typeof mainProcessState) {
+  setDesktopOrderReview(confirm)
   const { registerDesktopKnowledge } = await import('./desktop-knowledge')
   await registerDesktopKnowledge(state)
   const assets = registerDesktopAssets(state)
@@ -49,7 +56,11 @@ function bind(
   requireThat(account && directory, 'denied')
   const storage = profileStorage(directory)
   let lifetime = new AbortController()
-  const programs = desktopPrograms(state, storage, current, trusted)
+  const programs = desktopPrograms(state, storage, current, trusted, async (scope, req, valid) => {
+    const { a, target } = await resolve(req.selector)
+    requireThat(a.scope === scope && valid() && a.current(), 'denied')
+    return target.streamAccount(req, () => valid() && a.current())
+  })
   const removeCharts = bindDesktopCharts(state, quotes, current, trusted, programs.list)
   const rooms = new Map<string, ReturnType<typeof createWorkspaceRoom>>()
   let chatKnowledgeHost: ReturnType<typeof bindChatKnowledge>
@@ -62,17 +73,25 @@ function bind(
       onKnowledgeChanged: (workspace) => chatKnowledgeHost.invalidateContent(workspace)
     })
 
-  async function resolve(selector: string, event?: IpcMainInvokeEvent, ctx?: RpcContext) {
+  async function resolve(
+    selector: string,
+    event?: IpcMainInvokeEvent,
+    ctx?: RpcContext,
+    action?: RoomAction
+  ) {
     const active = lifetime
-    const a = await workspaceAccess(
-      state,
-      selector,
-      () => active === lifetime && current() && (!event || trusted(event)),
-      ctx
-    )
+    const attached = () => active === lifetime && current() && (!event || trusted(event))
+    const a =
+      ctx && selector === 'id:@source'
+        ? await workspaceRoomAccess(state, selector, attached, ctx, action)
+        : await workspaceAccess(state, selector, attached, ctx)
     const owner =
       ctx && !rooms.get(a.scope)?.current()
-        ? await workspaceRoomAccess(state, selector, () => active === lifetime && current())
+        ? await workspaceRoomAccess(
+            state,
+            `id:${a.workspace}`,
+            () => active === lifetime && current()
+          )
         : a
     requireThat(a.current() && owner.scope === a.scope, 'denied')
     let target = rooms.get(a.scope)
@@ -97,7 +116,20 @@ function bind(
     createRoom: room
   })
 
+  const removeBotRules = registerBotRules(
+    state,
+    current,
+    trusted,
+    () => lifetime.signal,
+    programs,
+    chatKnowledgeHost
+  )
   const remove = registerWorkspaceService(async (req, ctx) => {
+    const caller = ctx.orchestrationCaller
+    const home =
+      caller &&
+      caller.kind !== 'peer' &&
+      botOfHomeWorkspace(ctx.runtime.requireStore().getBots?.() ?? [], caller.workspaceId)
     if ('server' in req) {
       const active = lifetime
       const access = await workspaceAccess(
@@ -114,20 +146,48 @@ function bind(
       )
     }
     if ('program' in req) {
+      requireThat(!home, 'Use a project worker for My code.')
       return programs.request(req, ctx)
     }
     if ('lens' in req || 'verb' in req || 'input' in req) {
+      if (home && req.selector !== 'id:@source') {
+        requireThat(
+          isKnowledgeLookup(req) && req.selector !== `id:${caller.workspaceId}`,
+          'Use the linked project for Knowledge.'
+        )
+      }
       return chatKnowledgeHost.dispatchRpc(req, ctx)
     }
-    const { a, target } = await resolve(req.selector, undefined, ctx)
+    if (home) {
+      requireThat(req.selector === 'id:@source', 'Use the linked project for portfolio access.')
+      if (req.action === 'delete' || req.action === 'undo') {
+        requireThat(
+          req.expectedRevision !== undefined,
+          'Check the current portfolio and pass --expected-revision before deleting or undoing changes.'
+        )
+      }
+    }
+    const read = req.action === 'list' || req.action === 'summary' || req.action === 'history'
+    const { a, target } = await resolve(
+      req.selector,
+      undefined,
+      ctx,
+      read ? 'source-lookup' : 'source-update'
+    )
     return target.dispatch(req, a, ctx)
   })
 
-  const uncommit = onKnowledgeCommit((scope) => {
+  const uncommit = onKnowledgeCommit((scope, cause) => {
     if (scope.kind !== 'project') {
       return
     }
     let refresh: Promise<boolean> | undefined
+    if (cause) {
+      const source = Array.from(rooms.values()).find(
+        (r) => r.current() && r.worldOwner === scope.owner && r.workspace === scope.workspace
+      )
+      refresh = source?.refreshChecks(cause).catch(() => false)
+    }
     for (const target of rooms.values()) {
       if (target.current() && target.worldOwner === scope.owner) {
         const { workspace } = target
@@ -199,6 +259,7 @@ function bind(
   return async () => {
     uncommit()
     unsubscribeQueue()
+    removeBotRules()
     removeCharts()
     chatKnowledgeHost.dispose()
     signOut()

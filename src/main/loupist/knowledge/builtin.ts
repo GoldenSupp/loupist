@@ -13,6 +13,7 @@ import type { BrowserWindow } from 'electron'
 import { requireThat } from '../contract'
 import { journalRequestId } from '../world/structured'
 import { authorized, editWorld, inspectWorld } from '../world/publisher'
+import { readWorldPage } from '../world/refresh'
 import { validateWorldFact } from '../../../shared/loupist/world-relationship'
 import { parseInput } from '../../../shared/loupist/input-issue'
 import { editSchema } from '../world/validation'
@@ -73,12 +74,7 @@ export function builtin(
         ...pageOptions
       } as const
       return reader('world', async (context) => {
-        const retrieval = { desktop, request: options, chat }
-        const { page } = await authorized(
-          context,
-          { scope: context.scope, purpose: 'graph', retrieval, ...(passive && { passive }) },
-          context.signal
-        )
+        const page = await readWorldPage(context, { desktop, request: options, chat }, passive)
         context.check()
         requireThat(page, 'unavailable')
         return discloseWorldPage(page, desktop)
@@ -107,7 +103,7 @@ export function builtin(
     if (operation === 'cancel') {
       requireThat(ref, 'invalid_request')
       const target = drafts.find((d) => d.id === request.ref && d.request.verb === 'extract')
-      if (target) {
+      if (target && request.selector !== 'id:@source') {
         return reader('world', (context) => worldProcessor.cancel(context, ref))
       }
       requireThat(chat && session, 'stale')
@@ -177,7 +173,8 @@ export function builtin(
             expires: Date.now() + 900000
           }
           check()
-          const state = await worldProcessor.state(context)
+          const catalog = verb === 'extract' ? 'selected' : 'saved'
+          const state = await worldProcessor.state(context, undefined, catalog)
           if (verb === 'configure') {
             const choice = resolveProcessingChoice(state.choices, req.agent, req.model, req.effort)
             if (!approve && !desktop) {

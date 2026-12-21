@@ -18,6 +18,7 @@ import { carriedAskersOf, stampedPerson } from './bot-stamped-askers'
 import {
   botMessageTypist,
   typedInOrcaByOwner,
+  typedInOrcaByPerson,
   typedOnAnotherDevice,
   type PersonSends
 } from './bot-typed-in-orca'
@@ -189,8 +190,14 @@ export function readTurnWindow(
           : lookups.conversationActsFor
     )
     const ran = openers.some((entry) => entry.reading.kind === 'conversation' && entry.reading.run)
+    const run =
+      openers.length === 1 && opener.item.body.kind === 'message'
+        ? opener.item.body.automationRun
+        : undefined
     // Only the newest turn: one a worker's report reads back to is not the turn now running.
     const typedByOwner = index === 0 && window.every((item) => typedInOrcaByOwner(item, sends))
+    const typedByPerson =
+      typedByOwner || (index === 0 && window.every((item) => typedInOrcaByPerson(item, sends)))
     // An unstamped message is the owner's own; a paired device Orca can't place as the owner asked
     // as someone it can't name.
     const askedBy = openers.flatMap((entry): readonly BotRequestAsker[] =>
@@ -219,8 +226,10 @@ export function readTurnWindow(
       wokenAt: opener.reading.wokenAt ?? null,
       ...(index === 0 ? originOf(openers.map((entry) => entry.reading.wokenAt ?? undefined)) : {}),
       ...(typedByOwner ? { typedByOwner: true as const } : {}),
+      ...(typedByPerson ? { typedByPerson: true as const } : {}),
       ...(typedByAnother ? { typedByAnother: true as const } : {}),
       ...(ran ? { automationRun: true as const } : {}),
+      ...(ran && run?.privateResults ? { privateRunId: run.runId } : {}),
       ...(index > 0 ? { readBack: true as const } : {}),
       ...(opener.reading.kind === 'conversation' && opener.reading.triggeredBy
         ? { triggeredBy: opener.reading.triggeredBy }

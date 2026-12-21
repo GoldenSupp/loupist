@@ -1,6 +1,10 @@
+import { getMainSystemLocale } from '../i18n/main-i18n'
+import type { MarketReader } from './bot-market-read'
 import { profileStorage } from './storage/client'
 import { resolveWatchOwner } from './watchlist-owner'
+import { registerBotSources } from './bot-source'
 import { registerInvestmentControl, runWatchCommand } from './watchlist-control'
+import { investmentEvents } from './investment-events'
 import { requireThat } from './contract'
 import type { LiveQuotes } from './live-quotes'
 import { chartScope, watchlistScope } from './investment-storage'
@@ -45,10 +49,12 @@ export function bindWorkspaceAssets(
     selector: string | undefined,
     attached: () => boolean,
     controller: AbortController,
-    close: () => void
+    close: () => void,
+    notify: boolean | 'owner-cli' = false,
+    reader?: MarketReader
   ) => {
     requireThat(attached(), 'Profile unavailable')
-    const binding = selector ? await resolveWatchOwner(runtime, store, selector) : undefined
+    const binding = selector ? await resolveWatchOwner(runtime, store, selector, reader) : undefined
     const installation = await readStoreInstallationId(
       runtime.getRuntimeId(),
       getCanonicalUserDataPath()
@@ -61,30 +67,54 @@ export function bindWorkspaceAssets(
       binding && chartScope(scope, binding.workspace, binding.instance, binding.directory)
     const session = assets.connect({
       scope,
+      onAdded:
+        notify && binding
+          ? investmentEvents(
+              binding.workspace,
+              () => profileCurrent() && binding.current(),
+              binding.owner.id,
+              notify === 'owner-cli'
+            ).watchlist
+          : undefined,
       quotes: chart ? (entries) => quotes.snapshot(chart, entries) : undefined,
       signal: controller.signal,
-      current: () => attached() && (!binding || binding.current()),
+      current: () => attached() && (binding ? binding.current() : !reader || reader.current()),
       close
     })
     return session && { ...session, chartScope: chart }
   }
-  const unregister = registerInvestmentControl(async (command) => {
+  const stopSources = registerBotSources(runtime, store, profileCurrent, getMainSystemLocale())
+  const stopControl = registerInvestmentControl(async (command, reader, ownerAdd) => {
     const controller = new AbortController()
     const session = await workspaceSession(
       command.action === 'search' ? undefined : command.selector,
       profileCurrent,
       controller,
-      () => controller.abort()
+      () => controller.abort(),
+      ownerAdd ? 'owner-cli' : false,
+      reader
     )
     requireThat(session, 'Investment service unavailable')
     try {
-      return await runWatchCommand(session, command, (ids) => {
-        requireThat(session.chartScope, 'Workspace unavailable')
-        return profileStorage(directory).watchCharts(session.chartScope, ids, session.current)
-      })
+      return await runWatchCommand(
+        session,
+        command,
+        (ids) => {
+          requireThat(session.chartScope, 'Workspace unavailable')
+          return profileStorage(directory).watchCharts(session.chartScope, ids, session.current)
+        },
+        !reader || Boolean(reader.workspaceId || reader.source)
+      )
     } finally {
       session.close()
     }
   })
-  return { profileCurrent, workspaceSession, unregister }
+  return {
+    profileCurrent,
+    workspaceSession,
+    unregister: () => {
+      stopSources()
+      stopControl()
+    }
+  }
 }

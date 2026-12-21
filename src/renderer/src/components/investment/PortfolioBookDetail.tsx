@@ -1,9 +1,14 @@
+import { isListingId, watchChartId } from '../../../../shared/watch-listing'
+import type { InvestmentScope } from './investment-state'
+import { useProjectWatch } from './use-project-watch'
 import { useState } from 'react'
 import { History, Pencil, Trash2 } from 'lucide-react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { Book, BookInfo, PortfolioCommit } from '../../../../shared/loupist/portfolio'
 import type { Position } from '../../../../shared/rpc-contract/loupist-params'
+import { BotRuleButton } from './BotRuleButton'
+import { LinkedPrograms } from './programs/LinkedPrograms'
 import { Badge } from '../ui/badge'
 import { Button } from '../ui/button'
 import { formatPortfolioAmount, portfolioUnit } from './portfolio-review'
@@ -20,12 +25,47 @@ function PositionValue({ label, children }: { label: string; children: React.Rea
   )
 }
 
-function Positions({ positions }: { positions: Position[] }) {
+function Positions({
+  positions,
+  scope,
+  live
+}: {
+  positions: Position[]
+  scope: InvestmentScope
+  live: boolean
+}) {
+  const watch = useProjectWatch(scope)
+  const entries = watch && typeof watch === 'object' ? watch.entries : []
+  const charts = new Map(entries.map((entry) => [watchChartId(entry), entry]))
+  const fromChart = (row: Position) => {
+    if (!live || row.isCash || row.quote || !row.assetId || !isListingId(row.assetId)) {
+      return
+    }
+    const entry = charts.get(row.assetId)
+    const market = entry?.asset.market || entry?.asset.candidate?.exchCode
+    const quote = entry?.quote
+    if (
+      entry &&
+      quote?.source === 'chart' &&
+      entry.status !== 'changed' &&
+      entry.status !== 'missing' &&
+      row.currency &&
+      quote.currency === row.currency &&
+      market &&
+      row.market &&
+      market.toUpperCase() === row.market.toUpperCase()
+    ) {
+      return quote
+    }
+    return undefined
+  }
   const t = useTranslate()
   const locale = useIntlLocale()
   const labels = {
     quantity: t('investment.portfolioView.quantity', 'Quantity'),
-    price: positions.some((row) => row.quote) && t('investment.portfolioView.price', 'Price'),
+    price:
+      positions.some((row) => row.quote || fromChart(row)) &&
+      t('investment.portfolioView.price', 'Price'),
     valuation:
       positions.some((row) => row.valuation) &&
       t('investment.portfolioView.valuation', 'Valuation'),
@@ -52,6 +92,7 @@ function Positions({ positions }: { positions: Position[] }) {
       </thead>
       <tbody className="block divide-y divide-border @2xl:table-row-group">
         {positions.map((row) => {
+          const chartQuote = fromChart(row)
           const quote = formatWatchQuote(
             row.quote
               ? {
@@ -59,7 +100,7 @@ function Positions({ positions }: { positions: Position[] }) {
                   changePercent: row.quote.changePercent,
                   currency: row.currency ?? undefined
                 }
-              : undefined,
+              : chartQuote,
             locale
           )
 
@@ -108,6 +149,13 @@ function Positions({ positions }: { positions: Position[] }) {
                   {quote && (
                     <>
                       {quote.priceText}
+                      {chartQuote && (
+                        <span className="ml-1 font-sans text-2xs text-muted-foreground">
+                          {t('investment.ledger.priceFromChart', 'Chart · {{time}}', {
+                            time: new Date(chartQuote.observedMs).toLocaleTimeString(locale)
+                          })}
+                        </span>
+                      )}
                       {quote.deltaText && (
                         <span className={cn('ml-1.5', watchDeltaToneClass(quote.direction))}>
                           {quote.deltaText}
@@ -136,6 +184,7 @@ function Positions({ positions }: { positions: Position[] }) {
 }
 
 export function PortfolioBookDetail({
+  scope,
   book,
   busy,
   onRename,
@@ -144,6 +193,7 @@ export function PortfolioBookDetail({
   onOpenRecord,
   onOpenConnect
 }: {
+  scope: InvestmentScope
   book: Book
   busy: boolean
   onRename: (book: BookInfo, name: string) => Promise<boolean>
@@ -153,6 +203,7 @@ export function PortfolioBookDetail({
   onOpenConnect: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const locale = useIntlLocale()
   const [historyOpen, setHistoryOpen] = useState(false)
   const [editing, setEditing] = useState<{ action: 'rename' | 'delete'; book: BookInfo } | null>(
     null
@@ -171,9 +222,24 @@ export function PortfolioBookDetail({
               ? t('investment.programs.paper', 'Paper')
               : t('investment.chart.status.live', 'Live')}
           </Badge>
-          <Badge variant="outline">r{book.revision}</Badge>
+          <Badge variant="outline">
+            {t('investment.portfolioView.version', 'Version {{revision}}', {
+              revision: book.revision
+            })}
+          </Badge>
+          {scope.kind === 'project' && scope.host === 'local' && book.mode === 'live' && (
+            <BotRuleButton
+              workspace={scope.workspace}
+              source={{ kind: 'portfolio', target: book.book }}
+              label={book.name}
+              disabled={busy}
+            />
+          )}
+          <LinkedPrograms scope={scope} target={{ kind: 'portfolio', id: book.book }} />
           {book.stale ? (
-            <Badge variant="warning">{t('investment.data.stale', 'Snapshot required')}</Badge>
+            <Badge variant="warning">
+              {t('investment.data.stale', 'Full holdings update needed')}
+            </Badge>
           ) : null}
         </div>
 
@@ -238,25 +304,42 @@ export function PortfolioBookDetail({
               className="h-auto min-h-6 max-w-full whitespace-normal"
               onClick={onOpenConnect}
             >
-              {t('investment.connect', 'Connect MCP / CSV / Script')}
+              {t('investment.connect', 'Plan a read-only connection')}
             </Button>
           </div>
         </div>
       ) : (
-        <Positions positions={book.positions} />
+        <Positions
+          positions={book.positions}
+          scope={scope}
+          live={book.mode === 'live' && !book.stale}
+        />
       )}
 
       {historyOpen && (
         <PortfolioHistoryList key={book.revision} bookId={book.book} loadHistory={loadHistory} />
       )}
-      <details className="text-2xs text-muted-foreground">
-        <summary className="cursor-pointer">{t('investment.ledger.source', 'Source')}</summary>
-        <p className="mt-1 wrap-anywhere">
-          {t('investment.portfolioView.portfolioId', 'Portfolio ID')}{' '}
-          <span className="font-mono">{book.book}</span>
-        </p>
-        {book.stream && <p className="mt-1 font-mono wrap-anywhere">{book.stream}</p>}
-      </details>
+      {(!!book.observedUs || !!book.committedUs) && (
+        <details className="text-2xs text-muted-foreground">
+          <summary className="cursor-pointer">
+            {t('investment.ledger.source', 'Update times')}
+          </summary>
+          {!!book.observedUs && (
+            <p className="mt-1">
+              {t('investment.ledger.sourceTime', 'Data observed {{time}}', {
+                time: new Date(book.observedUs / 1000).toLocaleString(locale)
+              })}
+            </p>
+          )}
+          {!!book.committedUs && (
+            <p className="mt-1">
+              {t('investment.ledger.changedTime', 'Holdings updated {{time}}', {
+                time: new Date(book.committedUs / 1000).toLocaleString(locale)
+              })}
+            </p>
+          )}
+        </details>
+      )}
       {editing?.action === 'rename' && (
         <RenamePortfolioDialog
           book={editing.book}

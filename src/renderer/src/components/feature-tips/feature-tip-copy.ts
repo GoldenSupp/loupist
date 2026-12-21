@@ -1,4 +1,8 @@
-import type { FeatureTip, FeatureTipId } from '../../../../shared/feature-education/feature-tips'
+import {
+  LOUPIST_WHATS_NEW_ID,
+  type FeatureTip,
+  type FeatureTipId
+} from '../../../../shared/feature-education/feature-tips'
 import { translate } from '@/i18n/i18n'
 
 const FEATURE_TIP_COPY: Record<
@@ -9,6 +13,15 @@ const FEATURE_TIP_COPY: Record<
     ctaLabel: () => string
   }
 > = {
+  [LOUPIST_WHATS_NEW_ID]: {
+    title: () => translate('bots.templates.teamTitle', 'Build your investment team'),
+    description: () =>
+      translate(
+        'loupist.whatsNew.team',
+        'Choose a starter desk to create a team of bots and a shared room in one step. Or start with a single bot template.'
+      ),
+    ctaLabel: () => translate('investment.botRules.templates', 'Browse bot templates')
+  },
   'chat-ui-here': {
     title: () => translate('featureTips.chatUiHere.title', 'Chat UI is here'),
     description: () =>
@@ -45,7 +58,7 @@ const FEATURE_TIP_COPY: Record<
     title: () =>
       translate(
         'auto.components.feature.tips.feature.tip.copy.3eacedec93',
-        'Let agents drive Orca with the Orca CLI'
+        'Let agents drive Loupist with the Loupist CLI'
       ),
     description: () =>
       translate(

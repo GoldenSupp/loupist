@@ -13,8 +13,8 @@ type Hooks = {
   preserveState: () => Promise<void>
 }
 
-// Require an unmodified published ZIP to pass ShipIt installation before enabling Mac restarts.
-const signedUpgradeRehearsed = false
+// ShipIt replaced the signed 0.3.3 bundle with the published 0.3.4 arm64 ZIP.
+const signedUpgradeRehearsed = true
 const unavailable: LoupistUpdateState = { channel: 'disabled', status: 'idle' }
 let service: Promise<LoupistUpdates> | undefined
 
@@ -32,6 +32,16 @@ export function attachLoupistUpdates(hooks: Hooks): void {
       install:
         channel === 'mac' && signedUpgradeRehearsed
           ? {
+              captureApproval: () => {
+                const contents = mainWindow()?.webContents
+                const frame = contents?.mainFrame
+                return () =>
+                  !!contents &&
+                  !contents.isDestroyed() &&
+                  !contents.isCrashed() &&
+                  contents.mainFrame === frame &&
+                  mainWindow()?.webContents === contents
+              },
               download: async (version, assets) => {
                 const { downloadMacUpdate } = await import('./mac')
                 return downloadMacUpdate(version, assets)

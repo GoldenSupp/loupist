@@ -1,3 +1,4 @@
+import { isProgramBackground } from '../loupist/program-mode'
 import { isolatedDesktop, macLocalQa } from '../startup/mac-local-build'
 import { registerAgentCliConsent } from '../runtime/host-runtime-capabilities'
 import { randomUUID } from 'node:crypto'
@@ -255,6 +256,7 @@ export async function composeDesktopCore(
     }
   )
   core.automations = createRuntimeAutomationService({
+    isBackgroundSuspended: isProgramBackground,
     store,
     runtime,
     claudeUsage: core.claudeUsage!,
@@ -277,11 +279,9 @@ export async function composeDesktopCore(
   if (!macLocalQa) {
     startBrowserAutomation(core, runtime, native, paths.userData)
   }
-  // Provider maintenance also installs hooks and syncs files outside the local profile.
-  if (!isolatedDesktop) {
-    const { promise: maintenance, resolve: releaseMaintenance } = Promise.withResolvers<void>()
+  const maintenance = scheduleDeferredMaintenance(runtime, store, deps)
+  if (maintenance) {
     registerDeferredDesktopCoreServices(core, runtime, store, native.isQuitting, maintenance)
-    scheduleDeferredMaintenance(runtime, store, deps, releaseMaintenance)
     native.startThemeAndSpeech(WORKTREE_TRASH_SWEEP_FALLBACK_MS)
     startDeferredProviderSync(maintenance, deps)
     // Register launch reconciliation now; defer background probes and scratch cleanup until first paint.

@@ -58,6 +58,23 @@ const first = {
   complete: true
 }
 
+it('reports new live positions once across replay and stream recovery', async () => {
+  const initial = { ...first, holdings: [row('a')] }
+  expect(send('stream', { frame: initial }).newPositionAt).toBeUndefined()
+  const frame = {
+    ...initial,
+    seq: 2,
+    baseRevision: 1,
+    observedUs: 12000,
+    holdings: [row('a'), row('b')]
+  }
+  expect(send('stream', { frame }).newPositionAt).toBe(12)
+  await reopen()
+  expect(send('stream', { frame }).newPositionAt).toBeUndefined()
+  const recovery = { ...frame, seq: 4, baseRevision: 2, holdings: [row('b'), row('c')] }
+  expect(send('stream', { frame: recovery }).newPositionAt).toBeUndefined()
+})
+
 it('replays the original resnapshot decision after a replacement stream advances the book', async () => {
   await reopen()
   const book = first.book
@@ -361,4 +378,35 @@ it('migrates colliding project books once without merging positions, stream rece
       { book: 'demo-2', revision: 2, positions: [] }
     ]
   })
+})
+
+it('keeps the latest full account when empty or older snapshots arrive after a price change', async () => {
+  const holdings = Array.from({ length: 1025 }, (_, index) => row(String(index)))
+  const initial = run('stream', { frame: { ...first, holdings } })
+  expect(initial).toMatchObject({ status: 'committed', revision: 1 })
+  const newer = {
+    ...header,
+    kind: 'delta',
+    baseRevision: 1,
+    seq: 2,
+    observedUs: 43,
+    upserts: [{ ...row('0'), quote: { price: 7 } }],
+    removed: []
+  }
+  expect(run('stream', { frame: newer })).toMatchObject({ status: 'committed', revision: 1 })
+  const stale = { ...first, baseRevision: 1, seq: 3 }
+  expect(() => run('stream', { frame: { ...stale, observedUs: 44, holdings: [] } })).toThrow(
+    'empty_snapshot_requires_explicit_removals'
+  )
+  expect(run('stream', { frame: { ...stale, holdings: [row('0')] } })).toMatchObject({
+    status: 'resnapshot_required',
+    reason: 'timestamp_regression'
+  })
+  await reopen()
+  const snapshot = run('list')
+  if (!('books' in snapshot)) {
+    throw new Error('missing book')
+  }
+  expect(snapshot.books[0].positions).toHaveLength(1025)
+  expect(snapshot.books[0].positions[0].quote?.price).toBe(7)
 })
