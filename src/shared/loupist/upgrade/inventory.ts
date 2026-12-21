@@ -216,7 +216,8 @@ function inspect(root: string): Inventory {
     }
     if (
       versions.investment === undefined &&
-      (entry(join(dir, 'charts-v1.sqlite')) ||
+      (versions.knowledge !== undefined ||
+        entry(join(dir, 'charts-v1.sqlite')) ||
         list(source('loupist-watchlists')).some((name) => /^[a-f0-9]{64}\.json$/.test(name)) ||
         list(source('loupist')).some((name) => /^world-[a-f0-9]{64}$/.test(name)))
     ) {
@@ -230,13 +231,16 @@ function inspect(root: string): Inventory {
       const library = join(libraries, scope)
       entry(library, true)
       const manifest = metadata(join(library, 'manifest.json'))
+      if (
+        !manifest &&
+        !entry(join(library, '.transaction.json')) &&
+        !populated(join(library, 'pages')) &&
+        !populated(join(library, 'meta'))
+      ) {
+        continue
+      }
       if (!manifest) {
-        if (
-          entry(join(library, '.transaction.json')) ||
-          list(library).some((name) => name === 'pages' || name === 'meta')
-        ) {
-          plan.lens.push(scope)
-        }
+        plan.lens.push(scope)
         continue
       }
       const match = /^loupist\.lens\.v(\d+)$/.exec(String(manifest.format))
@@ -249,6 +253,9 @@ function inspect(root: string): Inventory {
             !older(manifest.minReader, formats.lens)
         )
       }
+    }
+    if (plan.lens.length && versions.investment === undefined) {
+      plan.stores.investment = 0
     }
     const dirty = !!(plan.legacy.length || plan.lens.length || Object.keys(plan.stores).length)
     if (moving.has(id)) {

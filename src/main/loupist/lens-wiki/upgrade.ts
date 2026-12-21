@@ -8,7 +8,7 @@ import { readProfileStateDomains } from '../../persistence/profile-state/documen
 import { key } from '../contract'
 import { watchlistScope } from '../investment-storage'
 import { withLensKnowledge, type LensAccess } from './access'
-import { commit, lensRoot, readFile, prepareLensDirectories, type FileTree } from './files'
+import { commit, lensRoot, readFile, prepareLensIndex, type FileTree } from './files'
 import { ensureIndex } from './index'
 import { omitUserSections } from './markdown'
 import { projectLensHistory } from './migration'
@@ -73,9 +73,14 @@ function owners(path: string, profile: Generation) {
   return result
 }
 
-export function discoverLensSources(knowledgePath: string, profile: Generation, corePath?: string) {
+export function discoverLensSources(
+  knowledgePath: string,
+  profile: Generation,
+  corePath?: string,
+  history: Generation[] = []
+) {
   const sources = new Map<string, LensSource>()
-  if (!corePath || !existsSync(corePath) || !existsSync(knowledgePath)) {
+  if ((!history.length && (!corePath || !existsSync(corePath))) || !existsSync(knowledgePath)) {
     return sources
   }
   return withLensKnowledge(knowledgePath, (db) => {
@@ -98,10 +103,13 @@ export function discoverLensSources(knowledgePath: string, profile: Generation, 
     if (!hosts.size) {
       return sources
     }
-    const projects = owners(corePath, profile)
+    const active = corePath && existsSync(corePath) ? owners(corePath, profile) : []
+    const projects = new Map(
+      [...active, ...history].map((p) => [JSON.stringify([p.id, p.createdAt]), p])
+    )
     const matches = new Map<string, LensSource | undefined>()
     for (const installation of hosts) {
-      for (const project of projects) {
+      for (const project of projects.values()) {
         const scope = watchlistScope(installation, profile, 'project', project)
         const id = project.id.startsWith('[') ? key('workspace.project', scope) : project.id
         const source = lensSource(installation, profile, id, scope)
@@ -223,7 +231,7 @@ export function upgradeLens(
   staging?: { scope: string; deleted: Set<string> }
 ) {
   if (lensRoot(root, false) && readFile(join(root, '.transaction.json')) !== undefined) {
-    prepareLensDirectories(root)
+    prepareLensIndex(root)
     const deleted = commit(root)
     if (staging) {
       staging.deleted.add('.transaction.json')
@@ -235,7 +243,7 @@ export function upgradeLens(
   if (probeLens(root) === 2) {
     return { rebuilt: false }
   }
-  const path = prepareLensDirectories(root)
+  const path = prepareLensIndex(root)
   const original = readTree(root)
   verify(!original.size || original.has(manifestFile))
   const { next, library } = upgradeTree(

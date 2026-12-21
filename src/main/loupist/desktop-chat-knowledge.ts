@@ -19,7 +19,6 @@ import {
   isKnowledgeLookup,
   linkedKnowledgeAction
 } from './context/knowledge-access-policy'
-import { clearLensInstruction } from './context/lens-instruction'
 import { chatKnowledgeControl, notify } from './desktop-controls'
 import type { StorageClient } from './storage/client'
 import {
@@ -51,6 +50,11 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
 }) {
   const { state, storage, current, signal, rooms, trusted, createRoom } = deps
   const store = createChatKnowledgeStore(storage, {
+    defaults: async (workspace) => {
+      const a = await workspaceRoomAccess(state, `id:${workspace}`, () => checkAccess())
+      requireThat(a.workspace === workspace && a.current(), 'denied')
+      return { scope: a.data.chatDefaults, current: a.current }
+    },
     isSessionRetained: (sessionId) => {
       const host = getStructuredAgentSessionHost()
       return host ? host.deps.store.getConversation(sessionId) !== undefined : true
@@ -110,7 +114,6 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
       )
     }
     if (request.action !== 'get') {
-      clearLensInstruction(request.action === 'setSessionOverride' ? request.sessionId : undefined)
       for (const [stop, enabled] of active) {
         if (!enabled()) {
           stop.abort()
@@ -268,7 +271,6 @@ export function bindChatKnowledge<R extends ChatKnowledgeRoom>(deps: {
     },
     invalidateContent: content.invalidateContent,
     dispose: () => {
-      clearLensInstruction()
       content.dispose()
       unregisterPort()
       for (const stop of active.keys()) {

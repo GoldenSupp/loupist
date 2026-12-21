@@ -3,6 +3,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   realpathSync,
   rmSync,
   writeFileSync
@@ -13,6 +14,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { forecastPreview } from '../../../shared/loupist/forecast-history'
 import { testDecimal } from '../../../shared/loupist/decimal-check'
 import { lensCheck, type PortableDimension } from '../../../shared/loupist/lens-wiki'
+import { requireCurrentRoot } from '../../../shared/loupist/upgrade/inventory'
 import { WorldBindingAdapter } from '../knowledge/world-binding-adapter'
 import { decodeWorldBundle, encodeWorldBundle } from '../knowledge/world-exchange'
 import { runLens, type LensWork } from './worker'
@@ -71,7 +73,7 @@ function fixture() {
     world?: WorldBindingAdapter,
     actor: LensWork['actor'] = 'user',
     passive?: true,
-    review?: LensWork['review']
+    direct?: boolean
   ) =>
     runLens(
       dir,
@@ -79,7 +81,7 @@ function fixture() {
         scopeKey: 'a'.repeat(64),
         actor,
         passive,
-        review,
+        direct,
         request,
         world: world?.toSnapshot()
       },
@@ -167,7 +169,7 @@ it('preserves exact readings offline, redacts private dependencies and late bind
       undefined,
       'agent'
     )
-  ).toThrow('user_instruction_required')
+  ).toThrow('denied')
   const show = { action: 'page.show', id: page } as const
   const agent = JSON.stringify(run(show, undefined, 'agent'))
   expect(agent).not.toContain('PRIVATE')
@@ -290,6 +292,55 @@ it('uses exact signed cross-products for bounds and derived values and refuses m
   })
 })
 
+it('denies an indirect first edit without leaving a partial Lens library for upgrade', () => {
+  const { run, dir } = fixture()
+  const request = {
+    action: 'rules.set',
+    input: { expectedRevision: 0, markdown: 'Use dates' }
+  } as const
+  expect(() => run(request, undefined, 'agent')).toThrow('denied')
+  expect(existsSync(join(dir, 'loupist', 'lens'))).toBe(false)
+})
+
+it.each([0, 1])(
+  'keeps a fresh profile usable after a first Lens write at revision %i',
+  (expectedRevision) => {
+    const { dir } = fixture()
+    const profile = { id: 'local-default', createdAt: 1 }
+    const directory = join(dir, 'profiles', profile.id)
+    mkdirSync(directory, { recursive: true })
+    writeFileSync(
+      join(dir, 'orca-profile-index.json'),
+      JSON.stringify({
+        schemaVersion: 2,
+        generation: 1,
+        activeProfileId: profile.id,
+        profiles: [profile]
+      })
+    )
+    const scopeKey = 'a'.repeat(64)
+    const root = join(directory, 'loupist', 'lens', scopeKey)
+    const work: LensWork = {
+      scopeKey,
+      actor: 'agent',
+      direct: true,
+      request: { action: 'rules.set', input: { expectedRevision, markdown: 'Use dates' } }
+    }
+    if (expectedRevision === 0) {
+      runLens(directory, work, () => {})
+      expect(JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8')).format).toBe(
+        'loupist.lens.v2'
+      )
+      expect(existsSync(join(directory, 'loupist.sqlite'))).toBe(false)
+    } else {
+      expect(() => runLens(directory, work, () => {})).toThrow('lens_revision_conflict')
+      expect(existsSync(join(root, 'meta'))).toBe(false)
+      expect(existsSync(join(root, 'pages'))).toBe(false)
+    }
+    expect(() => requireCurrentRoot(dir)).not.toThrow()
+  }
+)
+
 it('reads passive Lens snapshots without initializing or repairing the target library', () => {
   const { run, dir } = fixture()
   const root = join(dir, 'loupist', 'lens', 'a'.repeat(64))
@@ -347,7 +398,7 @@ it('keeps forecast reviews append-only, respects the recording cutoff and redact
       'agent'
     )
     const add = (input: Record<string, unknown>) =>
-      run({ action: 'evolution.add', id, input }, undefined, 'agent')
+      run({ action: 'evolution.add', id, input }, undefined, 'agent', undefined, true)
     const forecast = add({
       summary: 'Subject to permit',
       revision: 1,
@@ -434,39 +485,18 @@ it('keeps forecast reviews append-only, respects the recording cutoff and redact
   }
 })
 
-it('binds owner review to an immutable request and current page, retaining private note bytes', () => {
+it('requires a direct owner turn to change an existing check without changing authorship', () => {
   const { run } = fixture()
-  const notes = '## My Notes\nPRIVATE TEXT  \n\n'
   run({
     action: 'page.create',
-    input: { id: page, kind: 'entity', title: 'Aster', body: `Public\n${notes}` }
+    input: { id: page, kind: 'entity', title: 'Aster', body: 'Public' }
   })
   run({ action: 'check.upsert', id: page, input: check }, native('1'))
   const edit = { action: 'check.upsert', id: page, input: { ...check, label: 'Updated' } } as const
-  const review = (request: LensWork['request'], approved?: string) =>
-    run(request, native('1'), 'agent', undefined, approved ? { approved } : 'preview')
-  const token = (request: LensWork['request']) => {
-    const preview = review(request)
-    if (!preview || typeof preview !== 'object' || !('ownerReview' in preview)) {
-      throw new Error('approval required')
-    }
-    return preview.ownerReview
-  }
-  const key = token(edit)
-  expect(() => review({ ...edit, input: check }, key)).toThrow('lens_revision_conflict')
-  expect(review(edit, key)).toMatchObject({ check: { createdBy: 'user', label: 'Updated' } })
-  expect(() => review(edit, key)).toThrow('lens_revision_conflict')
-  const archive = { action: 'page.archive', id: page, expectedRevision: 1 } as const
-  const old = token(archive)
-  run({ action: 'page.patch', id: page, expectedRevision: 1, input: { body: `Updated\n${notes}` } })
-  expect(() => review(archive, old)).toThrow('lens_revision_conflict')
-  const show = { action: 'page.show', id: page, includeHistory: true } as const
-  const shown = run(show, undefined, 'agent')
-  expect(shown).toMatchObject({ revisions: [{ revision: 1 }, { revision: 2 }] })
-  expect(JSON.stringify(shown)).not.toContain('PRIVATE')
-  const second = { ...archive, expectedRevision: 2 }
-  review(second, token(second))
-  expect(run(show)).toMatchObject({ page: { archived: true, body: `Updated\n${notes}` } })
+  expect(() => run(edit, native('1'), 'agent')).toThrow('denied')
+  expect(run(edit, native('1'), 'agent', undefined, true)).toMatchObject({
+    check: { createdBy: 'user', label: 'Updated' }
+  })
 })
 
 it('recognizes a verified verbatim source across citation metadata changes only at its original URL', () => {
