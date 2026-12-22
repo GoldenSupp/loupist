@@ -1,4 +1,4 @@
-import type { LensRequest } from '../../../shared/loupist/lens-request'
+import { lensHistoryLimit, type LensRequest } from '../../../shared/loupist/lens-request'
 import type { LensPage } from '../../../shared/loupist/lens-page'
 import type { LensLibrary } from './store'
 import { pickDraft } from './page-input'
@@ -11,16 +11,42 @@ export function pageHistory(
   desktop: boolean
 ) {
   const rows = lib.revisions.filter((p) => p.id === head.id && (desktop || !p.restricted))
-  if (desktop) {
-    return rows
+  if (request.historyRevision !== undefined) {
+    const selected = rows.find((p) => p.revision === request.historyRevision)
+    if (!selected) {
+      return []
+    }
+    return [
+      desktop
+        ? selected
+        : {
+            ...pickDraft(selected, false),
+            revision: selected.revision,
+            updatedBy: selected.updatedBy,
+            updatedAt: selected.updatedAt
+          }
+    ]
   }
   const start = request.offset ?? 0
-  return rows.slice(start, start + (request.limit ?? 10)).map((p) => ({
-    ...pickDraft(p, false),
-    revision: p.revision,
-    updatedBy: p.updatedBy,
-    updatedAt: p.updatedAt
-  }))
+  if (request.historyBodies && !desktop) {
+    return rows.slice(start, start + Math.min(lensHistoryLimit, request.limit ?? 10)).map((p) => ({
+      ...pickDraft(p, false),
+      revision: p.revision,
+      updatedBy: p.updatedBy,
+      updatedAt: p.updatedAt
+    }))
+  }
+  return rows
+    .toReversed()
+    .slice(start, start + Math.min(lensHistoryLimit, request.limit ?? lensHistoryLimit))
+    .map(({ id, revision, updatedBy, updatedAt, title, archived }) => ({
+      id,
+      revision,
+      updatedBy,
+      updatedAt,
+      title,
+      archived
+    }))
 }
 
 export function suggestionPreviews(

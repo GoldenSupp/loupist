@@ -323,12 +323,12 @@ it('keeps an evicted decision newer than late lookups, atomic snapshots after re
     { status: 'miss' },
     { status: 'miss' }
   ])
-  const fill = Array.from({ length: 256 }, (_, n): MappingQuery => ({
+  const fill = Array.from({ length: 2048 }, (_, n): MappingQuery => ({
     kind: 'ticker',
     value: `ZZMISS${n}`
   }))
-  for (let i = 0; i < fill.length; i += 5) {
-    await cache.map(grant, fill.slice(i, i + 5), 'public')
+  for (let i = 0; i < fill.length; i += 10) {
+    await cache.map(grant, fill.slice(i, i + 10), 'public')
   }
   expect(await cache.history(grant, query)).toEqual([])
   expect(await cache.history(grant, seed)).toEqual([])
@@ -408,7 +408,7 @@ it('adopts a populated R1 store atomically and retains its stale history across 
   await cache.close()
   const stored = new Database(path)
   expect(stored.pragma('application_id', { simple: true })).toBe(0x41494546)
-  expect(stored.pragma('user_version', { simple: true })).toBe(1)
+  expect(stored.pragma('user_version', { simple: true })).toBe(2)
   stored.exec('DROP TABLE evicted_heads')
   stored.close()
   const damaged = await readFile(path)
@@ -418,7 +418,7 @@ it('adopts a populated R1 store atomically and retains its stale history across 
 })
 
 it.each([
-  'PRAGMA application_id=0x41494546; PRAGMA user_version=2',
+  'PRAGMA application_id=0x41494546; PRAGMA user_version=3',
   'PRAGMA application_id=0x41494552; PRAGMA user_version=1',
   'CREATE TABLE assets(name TEXT)',
   'CREATE TABLE observations(scope TEXT,revision INTEGER)',

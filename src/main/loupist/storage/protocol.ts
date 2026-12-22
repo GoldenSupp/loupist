@@ -11,6 +11,7 @@ import type {
   Proposal
 } from '../../../shared/loupist/portfolio'
 import type { Authority } from '../portfolio/books'
+import type { SignalResult, SignalSnapshot } from '../chart-signals'
 import type { ChartReply } from '../chart-receipt'
 import type { ChartRequest } from '../../../shared/rpc-contract/chart-params'
 
@@ -49,6 +50,8 @@ export type Operation =
   | { op: 'knowledge'; provision: Provision; turn: Omit<Begin, 'revoked'> }
   | { op: 'releaseKnowledge' }
   | { op: 'lens'; work: LensWork }
+  | { op: 'chartSignalsWarm' }
+  | { op: 'chartSignals'; scope: string; snapshot: SignalSnapshot }
   | { op: 'programWorkspaces'; backgroundOnly?: boolean }
   | { op: 'watchCharts'; scope: string; ids: string[] }
   | BooksOperation
@@ -75,6 +78,7 @@ export type Reply = {
   error?: SerializedDomainError
   row?: Version
   chart?: ChartReply
+  computed?: SignalResult
   workspaces?: { workspace: string; scope: string }[]
   books?: BooksResult
 }

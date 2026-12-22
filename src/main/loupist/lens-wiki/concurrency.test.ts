@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync, rmSync } from 'node:fs'
+import { existsSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Worker } from 'node:worker_threads'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 import { createOrcaSessionId } from '../../../shared/agent-session/identity/orca-session-address'
 import { createDefaultLocalOrcaProfile } from '../../../shared/orca-profiles/orca-profiles'
 import type { LensRequest } from '../../../shared/loupist/lens-request'
@@ -12,7 +13,9 @@ import {
 } from '../../runtime/rpc/callers/active-call'
 import { profileStorage, retireStorage } from '../storage/client'
 import { buildWorker, workerDirectory } from '../worker-directory.test-fixture'
-import { executeLens, type LensHost } from './service'
+import * as exchange from '../knowledge/world-exchange'
+import { executeLens, onWorldCommit, type LensHost } from './service'
+import { encodeWorldBundle, importWorldBundle } from '../knowledge/world-exchange'
 import { savePage } from './authoring'
 import { readLensSnapshot, withLens } from './store'
 
@@ -22,6 +25,21 @@ const id = 'note/supply'
 const create: LensRequest = {
   action: 'page.create',
   input: { id, kind: 'note', title: 'Supply', body: '## Updates\nInitial' }
+}
+
+const addCheck: LensRequest = {
+  action: 'check.upsert',
+  id,
+  input: {
+    id: 'volume',
+    label: 'Supply',
+    target: {
+      kind: 'metric',
+      entity: { key: 'issuer', name: 'Issuer' },
+      dimension: { metric: 'Supply', unit: 'units', periodSelector: { mode: 'latest' } }
+    },
+    triggerWhen: { op: 'gt', decimal: '10' }
+  }
 }
 
 let directory: string
@@ -40,10 +58,13 @@ afterEach(async () => {
   rmSync(directory, { recursive: true, force: true })
 })
 
-function chat(project = first, passive?: true, direct = true) {
-  const session = createOrcaSessionId(randomUUID)
-  const current = () => getActiveRpcAgentSessionId() === session
-  const access: LensHost['access'] = {
+function fixtureAccess(
+  project: string,
+  direct: boolean,
+  session = createOrcaSessionId(randomUUID),
+  current = () => true
+): LensHost['access'] {
+  return {
     directory,
     current,
     session,
@@ -69,6 +90,12 @@ function chat(project = first, passive?: true, direct = true) {
     profile: createDefaultLocalOrcaProfile(1),
     owner: { id: project, createdAt: 1 }
   }
+}
+
+function chat(project = first, passive?: true, direct = true) {
+  const session = createOrcaSessionId(randomUUID)
+  const current = () => getActiveRpcAgentSessionId() === session
+  const access = fixtureAccess(project, direct, session, current)
   return (request: LensRequest, signal = new AbortController().signal) =>
     runWithActiveRpcCaller(
       { kind: 'local-cli' },
@@ -183,20 +210,7 @@ it('orders World-backed check creation before removal and withdraws a cancelled 
   const b = chat()
   await a(create)
   const stop = new AbortController()
-  const add = a({
-    action: 'check.upsert',
-    id,
-    input: {
-      id: 'volume',
-      label: 'Supply',
-      target: {
-        kind: 'metric',
-        entity: { key: 'issuer', name: 'Issuer' },
-        dimension: { metric: 'Supply', unit: 'units', periodSelector: { mode: 'latest' } }
-      },
-      triggerWhen: { op: 'gt', decimal: '10' }
-    }
-  })
+  const add = a(addCheck)
   const cancelled = b({ action: 'page.archive', id, expectedRevision: 1 }, stop.signal)
   const remove = b({ action: 'check.remove', id: 'volume' })
   stop.abort(new Error('cancelled'))
@@ -219,7 +233,9 @@ it('keeps passive lookups side-effect free before and after a queued write', asy
     Promise.all([chat()(create), read({ action: 'page.show', id })])
   ).resolves.toMatchObject([{ status: 'saved' }, { page: { revision: 1 } }])
   const index = join(root(), '.local')
+  await retireStorage(directory)
   rmSync(index, { recursive: true })
+  openStorage()
   await expect(read({ action: 'search', query: 'Initial' })).resolves.toMatchObject([{ id }])
   expect(existsSync(index)).toBe(false)
 })
@@ -278,4 +294,168 @@ it('drains pending work on profile retirement before reopening the same root', a
   expect((await results).map((r) => r.status)).toEqual(['rejected', 'rejected'])
   openStorage()
   await expect(b({ action: 'page.show', id })).resolves.toMatchObject({ page: { archived: false } })
+})
+
+it('pages long histories without serializing private notes or the entire revision chain', async () => {
+  const owner = chat()
+  await owner(create)
+  withLens(root(), (lib) => {
+    const head = lib.pages[0]
+    for (let revision = 2; revision <= 64; revision++) {
+      const next = {
+        ...head,
+        revision,
+        body: `## Updates\n${revision} ${'x'.repeat(128 * 1024)}\n## My Notes\nSECRET\n`
+      }
+      lib.pages[0] = next
+      lib.revisions.push(next)
+    }
+  })
+  const head = { action: 'page.show', id } as const
+  const list = z
+    .object({ historyCount: z.number(), revisions: z.array(z.unknown()) })
+    .parse(await owner({ ...head, includeHistory: true }))
+  expect(list.historyCount).toBe(64)
+  expect(list.revisions).toHaveLength(50)
+  expect(list.revisions[0]).not.toHaveProperty('body')
+  const revisionBodies = z.looseObject({
+    revisions: z.array(z.looseObject({ revision: z.number(), body: z.string() }))
+  })
+  const prior = revisionBodies.parse(
+    await owner({
+      ...head,
+      includeHistory: true,
+      historyBodies: true,
+      offset: 6,
+      limit: 1
+    })
+  )
+  expect(prior.revisions[0]).toMatchObject({ revision: 7 })
+  expect(prior.revisions[0].body).toContain('7 xxx')
+  expect(JSON.stringify(prior)).not.toContain('SECRET')
+  const legacy = revisionBodies.extend({ revisionMetadata: z.array(z.unknown()) }).parse(
+    await profileStorage(directory).lens(
+      {
+        scopeKey: first,
+        actor: 'user',
+        legacyHistory: true,
+        request: { ...head, includeHistory: true }
+      },
+      () => true,
+      new AbortController().signal
+    )
+  )
+  expect(legacy.revisionMetadata).toHaveLength(50)
+  expect(legacy.revisions.at(-2)).toMatchObject({ revision: 63 })
+  expect(legacy.revisions.at(-2)?.body).toContain('63 xxx')
+  expect(Buffer.byteLength(JSON.stringify(legacy))).toBeLessThanOrEqual(8 * 1024 * 1024)
+  const row = revisionBodies.parse(await owner({ ...head, historyRevision: 7 }))
+  expect(row.revisions).toHaveLength(1)
+  expect(row.revisions[0].body).toContain('7 xxx')
+  expect(JSON.stringify(row)).not.toContain('SECRET')
+})
+
+it('reports unavailable World bindings independently of the current page', async () => {
+  const owner = chat()
+  await owner({
+    ...create,
+    input: { ...create.input, entities: [{ key: 'aster', name: 'Aster' }] }
+  })
+  writeFileSync(join(directory, 'loupist', 'knowledge-v1.sqlite'), 'invalid')
+  await expect(owner({ action: 'page.show', id })).resolves.toMatchObject({
+    worldBindingStatus: { status: 'degraded' }
+  })
+})
+
+it('keeps imported World bindings available when the native store cannot be read', async () => {
+  const owner = chat()
+  const ref = { key: 'aster', name: 'Aster' }
+  await owner({ ...create, input: { ...create.input, entities: [ref] } })
+  const access = fixtureAccess(first, true)
+  const signal = new AbortController().signal
+  const host: LensHost = {
+    access,
+    profileDir: directory,
+    scopeKey: first,
+    actor: 'user',
+    signal,
+    current: access.current
+  }
+  await importWorldBundle(
+    access,
+    signal,
+    encodeWorldBundle({ entities: [ref], facts: [], observations: [] })
+  )
+  writeFileSync(join(directory, 'loupist', 'knowledge-v1.sqlite'), 'invalid')
+  await expect(executeLens(host, { action: 'page.show', id })).resolves.toMatchObject({
+    worldBindingStatus: { status: 'degraded' },
+    bindings: [{ status: 'bound', key: 'aster' }]
+  })
+  await expect(
+    executeLens(host, { action: 'check.evaluate', input: { alertsOnly: true } })
+  ).resolves.toEqual([])
+  await expect(owner({ action: 'page.show', id })).resolves.toMatchObject({
+    bindings: [{ status: 'unbound' }]
+  })
+})
+
+it('lets excerpts and edits pass a pending World lookup and rebinds the edited page', async () => {
+  const owner = chat()
+  await owner({
+    ...create,
+    input: { ...create.input, entities: [{ key: 'aster', name: 'Aster' }] }
+  })
+  const access = fixtureAccess(first, true)
+  const host: LensHost = {
+    access,
+    profileDir: directory,
+    scopeKey: first,
+    actor: 'user',
+    signal: new AbortController().signal,
+    current: access.current
+  }
+  await expect(onWorldCommit(host)).resolves.toBe(false)
+  await owner(addCheck)
+  const checking = Promise.withResolvers<void>()
+  const started = Promise.withResolvers<void>()
+  const resume = Promise.withResolvers<void>()
+  const binding = vi
+    .spyOn(exchange, 'openWorldBinding')
+    .mockImplementation(async (_access, signal, _desktop, refs) => {
+      signal.addEventListener('abort', () => resume.resolve(), { once: true })
+      if (refs.some((ref) => ref.key === 'aster')) {
+        started.resolve()
+      } else {
+        checking.resolve()
+      }
+      await resume.promise
+      return {
+        world: [refs.map((ref) => ({ ref, localWorldId: ref.key, observations: [] }))],
+        worldBindingStatus: { status: 'ok' }
+      }
+    })
+  try {
+    const page = executeLens(host, { action: 'page.show', id })
+    await Promise.race([started.promise, page])
+    const commit = onWorldCommit(host)
+    await Promise.race([checking.promise, page, commit])
+    await expect(
+      owner({ action: 'page.show', id, input: { excerptOnly: true } })
+    ).resolves.toMatchObject({ page: { revision: 1 } })
+    await executeLens(host, {
+      action: 'page.patch',
+      id,
+      expectedRevision: 1,
+      input: { entities: [{ key: 'cedar', name: 'Cedar' }] }
+    })
+    resume.resolve()
+    await expect(commit).resolves.toBe(false)
+    await expect(page).resolves.toMatchObject({
+      page: { revision: 2 },
+      bindings: [{ key: 'cedar', status: 'bound' }]
+    })
+  } finally {
+    resume.resolve()
+    binding.mockRestore()
+  }
 })

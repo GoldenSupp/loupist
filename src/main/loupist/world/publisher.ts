@@ -14,7 +14,8 @@ import {
   notifyKnowledgeCommit,
   onKnowledgeCommit,
   publicSave,
-  readLifetime,
+  advanceWorld,
+  snapshotLifetime,
   withdraw,
   worldReadLifetime
 } from './lifetime'
@@ -36,7 +37,7 @@ async function authorizeTurn(
 ) {
   const { identity, scope, profileId, client, check } = context
   if (input.purpose === 'graph' && input.retrieval) {
-    signal = readLifetime(signal, scope.owner)
+    signal = snapshotLifetime(signal, scope.owner)
   }
   const value = freeze(structuredClone(input))
   const writing =
@@ -44,6 +45,7 @@ async function authorizeTurn(
     (!!value.transition ||
       !!value.initialize ||
       !!value.edit ||
+      !!value.article ||
       !!value.structured?.review ||
       !!value.structured?.immediate)
   const current = () => {
@@ -94,20 +96,21 @@ async function authorizeTurn(
   if (
     writing &&
     (answer.receipt ||
+      answer.added ||
       answer.preview?.revisionIds ||
       answer.replayedImport ||
       value.initialize ||
       typeof value.transition === 'object')
   ) {
     const requestId = value.edit?.requestId ?? value.structured?.requestId
-    const additive = value.edit ? !supersedes(value.edit) : !!value.structured
+    const additive = value.edit ? !supersedes(value.edit) : !!value.structured || !!value.article
     // An unacknowledged commit may still need its first refresh after a lost reply.
     const { published } = lifetime(scope.owner)
     if (additive && answer.replayed && requestId && published.get(client) === requestId) {
       return answer
     }
     if (additive) {
-      withdraw(scope.owner)
+      advanceWorld(scope.owner)
     }
     publish(scope, publicSave(value, answer))
     if (requestId) {
@@ -192,7 +195,7 @@ export async function importWorld(
 export async function inspectWorld(context: WorldContext) {
   const { reviewHead } = await authorized(
     context,
-    { scope: context.scope, purpose: 'editor' },
+    { scope: context.scope, purpose: 'editor', includeRevisions: false },
     context.signal
   )
   requireThat(reviewHead, 'unavailable')

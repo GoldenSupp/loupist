@@ -36408,14 +36408,12 @@
     },
     "whatsNew": {
       "label": "Quoi de neuf dans Loupist",
-      "title": "Modifiez vos graphiques avec votre agent",
-      "editing": "Ouvrez un graphique et demandez à votre agent local de modifier un indicateur que vous avez ajouté. Il peut aussi modifier les modèles, scripts, dessins et signaux.",
-      "count": "Le compteur Agents inclut les indicateurs et les dessins.",
-      "control": "L’agent peut modifier les pages Lens et les brouillons de Mon code. Les sections privées ## My Notes restent intactes. Vous validez la configuration MCP.",
-      "windows": "Utilisez les graphiques, la liste de suivi, le portefeuille, World et Lens dans plusieurs fenêtres. Moins de lectures répétées accélèrent l’affichage.",
-      "restart": "Sur Mac, « Redémarrer et installer » fonctionne même avec des discussions inactives, des terminaux ouverts, des programmes en arrière-plan et plusieurs fenêtres.",
-      "diagnostics": "Vous pouvez à nouveau quitter complètement l’application et redémarrer depuis les réglages. En cas d’échec de la mise à jour, l’étape concernée s’affiche.",
-      "macUpgrade": "Si la mise à jour Mac se bloque en 0.3.7 ou 0.3.8, installez le DMG une fois. Le problème est corrigé dès la version 0.3.9."
+      "title": "Suivez vos graphiques en direct",
+      "liveCharts": "Ouvrez un graphique, passez à World ou Lens, puis revenez au graphique pour voir le dernier cours et les indicateurs.",
+      "history": "Affichez jusqu’à 100 000 barres par série et 64 indicateurs par graphique.",
+      "articles": "World extrait les relations à partir d’articles de 512 Kio maximum chacun.",
+      "preview": "Dans Lens, prévisualisez les pages liées pendant le traitement des articles.",
+      "navigation": "Même pendant le chargement, vous pouvez avancer et reculer dans votre historique."
     }
   },
   "investment": {
@@ -36532,7 +36530,7 @@
       "utc": "UTC",
       "local": "Les graphiques nécessitent un projet local ou un espace de travail de type dossier.",
       "loading": "Chargement du graphique…",
-      "large": "Le fichier dépasse 2 Mio.",
+      "large": "Le fichier dépasse 32 Mio.",
       "keys": "Graphique. Utilisez Maj et les flèches pour sélectionner des barres.",
       "openCsv": "Ouvrir un CSV",
       "prices": "Cours",
@@ -36563,7 +36561,7 @@
       "chat": "Ouvrir une discussion dans l’espace de travail pour y joindre cette plage",
       "copy": "Copier la citation et la question",
       "unavailable": "La discussion n’est plus disponible.",
-      "expected": "Le fichier doit contenir de 1 à 10 000 lignes quotidiennes avec la date et le cours de clôture.",
+      "expected": "Le fichier doit contenir de 1 à 100 000 lignes quotidiennes avec la date et le cours de clôture.",
       "badFile": "Fichier CSV ou JSON de données quotidiennes non valide.",
       "paneTitle": "{{symbol}} · Graphique",
       "status": {
@@ -36617,7 +36615,7 @@
       "limit": "Limite de dessins atteinte. Retirez un dessin et réessayez.",
       "selectAgain": "Le graphique a changé. Sélectionnez de nouveau les barres.",
       "updateFailed": "Impossible de mettre à jour ce graphique. Réessayez.",
-      "studyError": "Impossible de calculer les indicateurs. Rouvrez le graphique pour réessayer.",
+      "studyError": "Les valeurs des indicateurs peuvent être obsolètes.",
       "compareUnavailable": "Les derniers cours sont indisponibles pour cet intervalle.",
       "compareHistory": "L’historique des cours commence désormais le {{date}}. Les cours antérieurs peuvent influer sur les valeurs des indicateurs.",
       "seriesFailed": "Heikin Ashi est indisponible. Choisissez un autre type de graphique.",
@@ -36970,6 +36968,8 @@
       "importAlertsOff": "Alertes indisponibles"
     },
     "worldCanvas": {
+      "omitted": "{{count}} liens omis. Affinez la recherche pour en voir plus.",
+      "partial": "Certains liens sont masqués. Affinez la recherche pour en voir plus.",
       "legacyPrivate": "Privé · masqué dans les chats",
       "citedSource": "Source citée",
       "shareFact": "Partager avec les chats du projet",
@@ -37331,7 +37331,7 @@
     "watchInvalidQuery": "Saisissez au maximum 256 caractères, sans caractères de contrôle ni de mise en forme invisibles.",
     "script": {
       "changed": "Ce script a changé ou a été supprimé. Consultez Mes scripts pour obtenir la dernière version ou enregistrez une copie sous un nouveau nom.",
-      "chartLimit": "Un graphique peut contenir jusqu’à 8 scripts et 48 sorties de script.",
+      "chartLimit": "Un graphique peut contenir jusqu’à 24 scripts et 128 sorties de script.",
       "confirm": "Retirer ce script de Mes scripts ? Vous pourrez le récupérer dans l’historique récent. Les graphiques, modèles et citations en conserveront une copie.",
       "delete": "Supprimer {{name}}",
       "drawer": {
@@ -37428,7 +37428,7 @@
       "noTemplates": "Enregistrez les indicateurs de ce graphique comme modèle.",
       "noResults": "Aucun résultat",
       "saveTemplate": "Enregistrer le modèle",
-      "limit": "Retirez un indicateur avant d’en ajouter un autre. Ce graphique contient 24 indicateurs.",
+      "limit": "Retirez un indicateur avant d’en ajouter un autre. Ce graphique contient 64 indicateurs.",
       "integerRange": "{{label}} doit être un entier compris entre {{min}} et {{max}}.",
       "range": "{{label}} doit être compris entre {{min}} et {{max}}.",
       "fastSlow": "La période rapide doit être plus courte que la période lente.",
@@ -37679,6 +37679,10 @@
       "signalIncomplete": "Impossible de vérifier les signaux jusqu’à {{time}}."
     },
     "wiki": {
+      "bindingDisabled": "World est désactivé. Activez-le pour actualiser les liens.",
+      "bindingSetup": "Configurez World pour actualiser les liens.",
+      "bindingUnavailable": "Les liens World sont indisponibles. Vous pouvez continuer à lire cette page.",
+      "partial": "Certains détails de la page n’ont pas pu être actualisés.",
       "alert": "Un contrôle Lens nécessite votre attention.",
       "local": "Ouvrez ce projet sur son hôte local pour utiliser Lens.",
       "entity": "Entité",

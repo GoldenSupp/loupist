@@ -35772,14 +35772,12 @@
     },
     "whatsNew": {
       "label": "Loupist’te neler yeni?",
-      "title": "Grafikleri ajanınızla düzenleyin",
-      "editing": "Bir grafik açın ve yerel ajanınızdan eklediğiniz bir göstergeyi değiştirmesini isteyin. Şablonları, betikleri, çizimleri ve sinyalleri de düzenleyebilir.",
-      "count": "Ajanlar sayacına göstergeler ve çizimler dahildir.",
-      "control": "Ajan, Lens sayfalarını ve Kodum taslaklarını düzenleyebilir. Özel ## My Notes bölümleri aynen korunur. MCP kurulumunu siz incelersiniz.",
-      "windows": "Grafikler, İzleme listesi, Portföy, World ve Lens’i birden çok pencerede kullanın. Daha az tekrarlanan okuma sayesinde görünümler daha hızlı yüklenir.",
-      "restart": "Mac’te “Yeniden başlat ve yükle” boşta sohbetler, açık terminaller, arka plan programları ve birden çok pencere varken de çalışır.",
-      "diagnostics": "Tamamen çıkış ve Ayarlar’dan yeniden başlatma yeniden çalışıyor. Güncelleme hataları hangi adımın başarısız olduğunu gösterir.",
-      "macUpgrade": "Mac’te 0.3.7 veya 0.3.8 güncellemesi durursa DMG ile bir kez yükleyin. Sorun 0.3.9’da giderildi."
+      "title": "Canlı grafikleri takip edin",
+      "liveCharts": "Bir grafik açın, World veya Lens’e geçin ve son fiyatı ve göstergeleri görmek için grafiğe dönün.",
+      "history": "Her seride 100.000 çubuğa ve her grafikte 64 göstergeye kadar görüntüleyebilirsiniz.",
+      "articles": "World, her biri 512 KiB’a kadar olan makalelerden ilişkileri çıkarabilir.",
+      "preview": "Makaleler işlenirken Lens’te bağlantılı sayfaları önizleyebilirsiniz.",
+      "navigation": "Sayfa yüklenirken bile Geri ve İleri düğmeleri ziyaret sıranızı izler."
     }
   },
   "investment": {
@@ -35896,7 +35894,7 @@
       "utc": "UTC",
       "local": "Grafikler için yerel bir proje veya klasör çalışma alanı gerekir.",
       "loading": "Grafik yükleniyor…",
-      "large": "Dosya 2 MiB sınırını aşıyor.",
+      "large": "Dosya 32 MiB sınırını aşıyor.",
       "keys": "Grafik. Çubukları seçmek için Shift ve yön tuşlarını kullanın.",
       "openCsv": "CSV aç",
       "prices": "Fiyatlar",
@@ -35927,7 +35925,7 @@
       "chat": "Bu aralığı eklemek için çalışma alanında bir sohbet açın",
       "copy": "Atfı ve soruyu kopyala",
       "unavailable": "Sohbet artık kullanılamıyor.",
-      "expected": "Tarih ve kapanış fiyatı içeren 1–10.000 günlük satır bekleniyor.",
+      "expected": "Tarih ve kapanış fiyatı içeren 1–100.000 günlük satır bekleniyor.",
       "badFile": "Geçersiz günlük CSV veya JSON verisi.",
       "paneTitle": "{{symbol}} · Grafik",
       "status": {
@@ -35981,7 +35979,7 @@
       "limit": "Çizim sınırına ulaşıldı. Bir çizimi kaldırıp tekrar deneyin.",
       "selectAgain": "Grafik değişti. Çubukları yeniden seçin.",
       "updateFailed": "Grafik güncellenemedi. Tekrar deneyin.",
-      "studyError": "Göstergeler hesaplanamadı. Tekrar denemek için grafiği yeniden açın.",
+      "studyError": "Gösterge değerleri güncel olmayabilir.",
       "compareUnavailable": "Bu aralık için güncel fiyatlar yok.",
       "compareHistory": "Fiyat geçmişi artık {{date}} tarihinde başlıyor. Önceki fiyatlar gösterge değerlerini etkileyebilir.",
       "seriesFailed": "Heikin Ashi kullanılamıyor. Başka bir grafik türü seçin.",
@@ -36334,6 +36332,8 @@
       "importAlertsOff": "Uyarılar kullanılamıyor"
     },
     "worldCanvas": {
+      "omitted": "{{count}} bağlantı atlandı. Daha fazlasını görmek için aramayı daraltın.",
+      "partial": "Bazı bağlantılar gizli. Daha fazlasını görmek için aramayı daraltın.",
       "legacyPrivate": "Özel · sohbetlerde gizli",
       "citedSource": "Kaynak belirtilmiş",
       "shareFact": "Proje sohbetleriyle paylaş",
@@ -36695,7 +36695,7 @@
     "watchInvalidQuery": "En fazla 256 karakter girin. Denetim veya görünmez biçimlendirme karakterleri kullanmayın.",
     "script": {
       "changed": "Bu betik değişti veya silindi. Son sürümü için Betiklerim bölümüne bakın veya farklı bir adla kopyasını kaydedin.",
-      "chartLimit": "Bir grafikte en fazla 8 betik ve 48 betik çıktısı olabilir.",
+      "chartLimit": "Bir grafikte en fazla 24 betik ve 128 betik çıktısı olabilir.",
       "confirm": "Bu betik Betiklerim bölümünden kaldırılsın mı? Yakın tarihli betik geçmişinden geri alabilirsiniz. Grafikler, şablonlar ve atıflardaki kopyaları korunur.",
       "delete": "{{name}} betiğini sil",
       "drawer": {
@@ -36792,7 +36792,7 @@
       "noTemplates": "Bu grafikteki göstergeleri şablon olarak kaydedin.",
       "noResults": "Eşleşme yok",
       "saveTemplate": "Şablonu kaydet",
-      "limit": "Yeni bir gösterge eklemeden önce bir göstergeyi kaldırın. Bu grafikte 24 gösterge var.",
+      "limit": "Yeni bir gösterge eklemeden önce bir göstergeyi kaldırın. Bu grafikte 64 gösterge var.",
       "integerRange": "{{label}}, {{min}} ile {{max}} arasında bir tam sayı olmalıdır.",
       "range": "{{label}}, {{min}} ile {{max}} arasında olmalıdır.",
       "fastSlow": "Hızlı dönem yavaş dönemden kısa olmalıdır.",
@@ -37043,6 +37043,10 @@
       "signalIncomplete": "{{time}} zamanına kadarki sinyaller doğrulanamadı."
     },
     "wiki": {
+      "bindingDisabled": "World kapalı. Bağlantıları yenilemek için World’ü açın.",
+      "bindingSetup": "Bağlantıları yenilemek için World’ü kurun.",
+      "bindingUnavailable": "World bağlantıları kullanılamıyor. Bu sayfayı okumaya devam edebilirsiniz.",
+      "partial": "Bazı sayfa ayrıntıları yenilenemedi.",
       "alert": "Bir Lens kontrolü ilgilenmenizi gerektiriyor.",
       "local": "Lens’i kullanmak için projeyi yerel ana makinesinde açın.",
       "entity": "Varlık",
