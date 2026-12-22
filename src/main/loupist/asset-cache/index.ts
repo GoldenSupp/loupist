@@ -1,5 +1,5 @@
 import type { WorkerThreadFactory } from '../../worker-threads/worker-thread-transport'
-import { AssetStore } from './store'
+import { AssetStore, type AssetStorage } from './store'
 import { OpenFigiRefresh, type Item, type Check } from './refresh'
 import {
   normalizeAssetQuery,
@@ -26,8 +26,7 @@ export type AssetGrant = Readonly<{ scope: string; signal: AbortSignal }>
 export type LookupMode = 'local' | 'public' | 'refresh'
 export type MappingMode = LookupMode | 'refresh-snapshot'
 export type AssetCacheOptions = {
-  /** Spawn asset-cache-worker-entry with workerData.directory set to the private profile root. */
-  worker: WorkerThreadFactory
+  worker: WorkerThreadFactory | AssetStorage
   /** Resolve the live host grant by identity. Approve exact public fields for each outbound mode. */
   authorize: (
     grant: AssetGrant,
@@ -53,7 +52,7 @@ function isLookupMode(mode: unknown): mode is LookupMode {
 }
 
 export class AssetCache {
-  private readonly store: AssetStore
+  private readonly store: AssetStorage
   private readonly now: () => number
   private readonly lifetime = new AbortController()
   private readonly active = new Set<Batch>()
@@ -61,7 +60,8 @@ export class AssetCache {
   private closing?: Promise<void>
 
   constructor(private readonly options: AssetCacheOptions) {
-    this.store = new AssetStore(options.worker)
+    this.store =
+      typeof options.worker === 'function' ? new AssetStore(options.worker) : options.worker
     const now = options.now ?? Date.now
     this.now = () => {
       const at = now()
@@ -144,6 +144,17 @@ export class AssetCache {
       check.signal
     )
     check.verify()
+  }
+
+  async lookupBatch(grant: AssetGrant, inputs: readonly NormalizedQuery[]) {
+    if (inputs.length > 256) {
+      throw new Error('Too many asset lookups')
+    }
+    const queries = inputs.map(normalizeAssetQuery)
+    const check = this.guard(grant, queries, 'local')
+    const results = await this.run(grant, queries, 'local', check)
+    check.verify()
+    return results
   }
 
   async lookup(
@@ -232,10 +243,18 @@ export class AssetCache {
   }
 
   private async resolve(batch: Batch, entries: [string, NormalizedQuery][], check: Check) {
+    const { batch: reads } = await this.store.request(
+      { op: 'readBatch', scope: batch.scope, queries: entries.map(([encoded]) => encoded) },
+      check.signal
+    )
+    if (!reads || reads.length !== entries.length) {
+      throw new Error('Asset cache unavailable')
+    }
+    check.verify()
     const items = await Promise.all(
-      entries.map(async ([encoded, query]): Promise<Item> => {
+      entries.map(async ([encoded, query], index): Promise<Item> => {
         const key = { scope: batch.scope, query: encoded }
-        const { rows, evicted } = await this.store.request({ ...key, op: 'read' }, check.signal)
+        const { rows, evicted } = reads[index]
         const local = await localLookup(query, rows, this.now(), evicted !== undefined)
         return { key, query, expected: evicted ?? rows[0]?.revision ?? 0, local }
       })

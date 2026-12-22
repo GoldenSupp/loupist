@@ -90,7 +90,7 @@ export const ChartParams = lazyZodSchema(() => {
         revision: z.uuid().optional(),
         sessionId: label.optional()
       }),
-      z.strictObject({ action: z.literal('list'), recoverLegacy: z.literal(true).optional() }),
+      z.strictObject({ action: z.literal('list') }),
       z.strictObject({ action: z.literal('rename'), name }),
       z.strictObject({ action: z.literal('mode'), mode }),
       z.strictObject({ action: z.literal('delete'), expectedCursor: z.int().positive() }),
@@ -154,8 +154,7 @@ export const ChartParams = lazyZodSchema(() => {
       z.strictObject({
         action: z.literal('template-save'),
         name,
-        layoutRevision,
-        legacyStudies: z.array(z.enum(studies)).max(studies.length).optional()
+        layoutRevision
       }),
       z.strictObject({
         action: z.literal('template-delete'),
@@ -202,7 +201,12 @@ export const ChartParams = lazyZodSchema(() => {
       z.strictObject({ action: z.literal('draw-delete'), id: label, layoutRevision }),
       z.strictObject({ action: z.literal('draw-dismiss'), id: label, layoutRevision }),
       z.strictObject({
-        action: z.enum(['undo', 'redo', 'clear']),
+        action: z.literal('clear'),
+        scope: z.literal('all').optional(),
+        layoutRevision: layoutRevision.optional()
+      }),
+      z.strictObject({
+        action: z.enum(['undo', 'redo']),
         layoutRevision: layoutRevision.optional()
       }),
       z.strictObject({ action: z.literal('restart-replay') }),
@@ -215,6 +219,7 @@ export const ChartParams = lazyZodSchema(() => {
         source: z.string().trim().min(1).max(512),
         synthetic: z.boolean().optional(),
         expectedCursor: z.int().nonnegative().optional(),
+        replace: z.literal(true).optional(),
         events: z.array(event).max(128).optional()
       }),
       z.strictObject({

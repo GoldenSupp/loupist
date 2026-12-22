@@ -11,7 +11,7 @@ export type WatchChange = {
   revision: number
   requestId: string
 }
-export type WatchTarget = { workspace: string }
+export type WatchTarget = { workspace: string; host?: string }
 
 export type AssetFields = { name: string; ticker?: string; market: string; currency: string }
 export type AssetMatch = { candidate: CatalogAsset; token: string; stale: boolean }
@@ -56,8 +56,6 @@ export type AssetReply =
     })
   | { action: 'matches'; grantId: string; matches: AssetMatch[]; lookup?: string }
   | { action: 'changed' | 'unavailable'; grantId: string }
-
-export type AssetDelivery = { requestId: string; deliveryId: string; reply: AssetReply }
 
 export type DesktopAssets = {
   chart: (request: ChartRequest) => Promise<ChartResult & { scopeKey: string }>

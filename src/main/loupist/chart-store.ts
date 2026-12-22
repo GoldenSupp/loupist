@@ -1,3 +1,4 @@
+import { LoupistDomainError } from '../../shared/loupist/domain-error'
 import Database from '../sqlite/sync-database'
 import { chartAndRecordTables, citationViews } from './storage/table-schema'
 import {
@@ -55,20 +56,10 @@ export class ChartStore {
     scope: string,
     { objectId: id, command: c }: ChartRequest,
     author: Actor,
-    check?: () => void,
-    legacyScope?: string
+    check?: () => void
   ): ChartResult {
     if (c.action === 'list') {
-      if (c.recoverLegacy) {
-        this.hot = undefined
-      }
-      return listCharts(
-        this.db,
-        scope,
-        author === 'user' ? legacyScope : undefined,
-        c.recoverLegacy,
-        check
-      )
+      return listCharts(this.db, scope)
     }
     if (c.action === 'study-catalog') {
       return { objects: [] }
@@ -126,7 +117,7 @@ export class ChartStore {
         }
         requireThat(valid, 'Invalid script version')
         if (isNew && state.cursor && c.action === 'stream') {
-          throw new Error('Load a new snapshot before streaming to a deleted chart')
+          throw new LoupistDomainError('Load a new snapshot before streaming to a deleted chart')
         }
       }
       if (selection) {
@@ -180,14 +171,14 @@ export class ChartStore {
         c.action !== 'template-delete' &&
         !(isScriptCommand(c) && c.action !== 'script-attach' && c.action !== 'script-revise')
       ) {
-        throw new Error('Unknown chart')
+        throw new LoupistDomainError('Unknown chart')
       }
       if (c.action === 'delete' || c.action === 'mode' || c.action === 'rename') {
         requireThat(!isNew, 'Unknown chart')
       }
       if (c.action === 'delete') {
         requireThat(c.expectedCursor === state.cursor, 'Chart changed before deletion')
-        const deleted = deleteChart(this.db, scope, state, author)
+        const deleted = deleteChart(this.db, scope, state)
         check?.()
         this.db.exec('COMMIT')
         this.hot = undefined
@@ -224,12 +215,12 @@ export class ChartStore {
       } else {
         const command =
           isNew && c.action === 'load' && c.expectedCursor === 0
-            ? { ...c, expectedCursor: undefined }
+            ? { ...c, expectedCursor: undefined, replace: undefined }
             : c
         changed = update(state, command, author, saved?.templates ?? [])
       }
       const next = changed === state && isNew ? { ...state } : changed
-      const signals = advanceChartSignals(scope, state, next, c, author)
+      const signals = advanceChartSignals(scope, state, next, c)
       if (next !== state) {
         next.cursor = state.cursor + 1
         next.updatedAt = Date.now()

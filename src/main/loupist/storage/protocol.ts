@@ -1,3 +1,6 @@
+import type { SerializedDomainError } from '../../../shared/loupist/domain-error'
+import type { Operation as AssetOperation, Stored, CacheRead } from '../asset-cache/store'
+import type { Begin, KnowledgeResult, Provision } from '../knowledge-operations'
 import type { LensWork } from '../lens-wiki/worker'
 import type { PortfolioRequest } from '../../../shared/rpc-contract/loupist-params'
 import type {
@@ -42,6 +45,9 @@ export type BooksResult = {
   change?: PortfolioReceipt
 }
 export type Operation =
+  | { op: 'assets'; input: AssetOperation }
+  | { op: 'knowledge'; provision: Provision; turn: Omit<Begin, 'revoked'> }
+  | { op: 'releaseKnowledge' }
   | { op: 'lens'; work: LensWork }
   | { op: 'programWorkspaces'; backgroundOnly?: boolean }
   | { op: 'watchCharts'; scope: string; ids: string[] }
@@ -50,7 +56,6 @@ export type Operation =
   | {
       op: 'chart'
       scope: string
-      legacyScope?: string
       request: ChartRequest
       author: 'user' | 'agent'
     }
@@ -65,8 +70,9 @@ export type Request = { id: number; cancelled?: Int32Array } & Operation
 export type Reply = {
   lens?: unknown
   id: number
-  verdict?: Int32Array
-  error?: string
+  knowledge?: KnowledgeResult
+  assets?: { rows: Stored[]; batch: CacheRead[] | undefined }
+  error?: SerializedDomainError
   row?: Version
   chart?: ChartReply
   workspaces?: { workspace: string; scope: string }[]

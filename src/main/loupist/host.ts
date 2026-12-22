@@ -4,13 +4,13 @@ import {
   LensParams,
   PortfolioParams
 } from '../../shared/rpc-contract/loupist-params'
+import { rendererRequest } from './renderer-request'
 import { isKnowledgeLookup } from './context/knowledge-access-policy'
 import type { RoomAction } from './bot-market-read'
 import { botOfHomeWorkspace } from '../../shared/bots/bot-homes'
 import { bindInvestmentAudience } from './investment-apps'
 import { investmentGrants } from './investment-apps/grants'
 import { investmentAudience } from './investment-apps/audience'
-import { macLocalQa } from '../startup/mac-local-build'
 import { confirm } from './investment-apps/desktop'
 import { setDesktopOrderReview } from './investment-apps/orders'
 import { requireThat } from './contract'
@@ -18,7 +18,7 @@ import { registerDesktopAssets } from './desktop-assets'
 import type { RpcContext } from '../runtime/rpc/core'
 import type { mainProcessState } from '../startup/main-process-state'
 import { bindChatKnowledge } from './desktop-chat-knowledge'
-import { control, focused, notify, worldQueueControl } from './desktop-controls'
+import { control, notify, worldQueueControl } from './desktop-controls'
 import { worldProcessor } from './knowledge/desktop-processor'
 import { watchRoomCommits } from './desktop-knowledge-events'
 import { bindDesktopCharts } from './desktop-charts'
@@ -26,7 +26,7 @@ import { desktopPrograms } from './desktop-programs'
 import { registerBotRules } from './desktop-bot-rules'
 import { createWorkspaceRoom } from './desktop-room'
 import type { LiveQuotes } from './live-quotes'
-import { ownDesktopAssets } from './lifetime'
+import { desktopKnowledgeSignal, ownDesktopAssets } from './lifetime'
 import { registerWorkspaceService } from './rpc'
 import { profileStorage, retireStorage } from './storage/client'
 import {
@@ -45,7 +45,16 @@ export async function registerLoupist(state: typeof mainProcessState) {
     return
   }
   const retire = bind(state, assets.current, assets.trusted, assets.quotes)
-  ownDesktopAssets(() => assets.close().then(retire))
+  ownDesktopAssets(async () => {
+    const results = await Promise.allSettled([
+      Promise.resolve().then(() => assets.close()),
+      retire()
+    ])
+    const failure = results.find((r) => r.status === 'rejected')
+    if (failure) {
+      throw failure.reason
+    }
+  })
 }
 
 function bind(
@@ -63,7 +72,7 @@ function bind(
     const store = state.store
     const live = () =>
       store === state.store && current() && trusted(event) && runtime === state.core.runtime
-    requireThat(!macLocalQa && live() && runtime && store, 'denied')
+    requireThat(live() && runtime && store, 'denied')
     return investmentGrants(runtime, store, input, live, lifetime.signal)
   })
   const storage = profileStorage(directory)
@@ -73,7 +82,14 @@ function bind(
     requireThat(a.scope === scope && valid() && a.current(), 'denied')
     return target.streamAccount(req, () => valid() && a.current())
   })
-  const removeCharts = bindDesktopCharts(state, quotes, current, trusted, programs.list)
+  const removeCharts = bindDesktopCharts(
+    state,
+    quotes,
+    current,
+    trusted,
+    programs.list,
+    () => lifetime.signal
+  )
   const rooms = new Map<string, ReturnType<typeof createWorkspaceRoom>>()
   let chatKnowledgeHost: ReturnType<typeof bindChatKnowledge>
   const room = (access: Access) =>
@@ -143,18 +159,21 @@ function bind(
       caller.kind !== 'peer' &&
       botOfHomeWorkspace(ctx.runtime.requireStore().getBots?.() ?? [], caller.workspaceId)
     if ('server' in req) {
-      requireThat(!home && !ctx.signal?.aborted, 'denied')
+      requireThat(!ctx.signal?.aborted, 'denied')
       const active = lifetime
-      const access = await workspaceAccess(
-        state,
-        `id:${req.workspaceId}`,
-        () => active === lifetime && current(),
-        { ...ctx, signal: undefined },
-        () => true
-      )
-      const { addWorkspaceMcpServer } = await import('./desktop-mcp')
+      const attached = () => active === lifetime && current()
+      const { addWorkspaceMcpServer, botMcpReviewAccess } = await import('./desktop-mcp')
+      const access = home
+        ? await botMcpReviewAccess(ctx, home, req.workspaceId, attached)
+        : await workspaceAccess(
+            state,
+            `id:${req.workspaceId}`,
+            attached,
+            { ...ctx, signal: undefined },
+            () => true
+          )
       return addWorkspaceMcpServer(
-        req,
+        { ...req, workspaceId: access.workspace },
         access,
         AbortSignal.any([active.signal, ...(ctx.signal ? [ctx.signal] : [])]),
         undefined,
@@ -163,10 +182,7 @@ function bind(
     }
     if ('program' in req) {
       if (home) {
-        requireThat(
-          req.selector === 'id:@source' && req.program !== 'remove',
-          'Use the linked project for My code.'
-        )
+        requireThat(req.selector === 'id:@source', 'Use the linked project for My code.')
         const active = lifetime
         const status = req.program === 'list' || req.program === 'show'
         const a = await workspaceRoomAccess(
@@ -176,7 +192,7 @@ function bind(
           ctx,
           status ? 'source-lookup' : 'source-update'
         )
-        return programs.linked(a, req)
+        return programs.linked(a, req, ctx.signal)
       }
       return programs.request(req, ctx)
     }
@@ -217,13 +233,10 @@ function bind(
     }
   })
 
-  ipcMain.handle('loupist:worldQueue', async (event, input) => {
+  rendererRequest('loupist:worldQueue', async (event, input, caller) => {
     const { selector, cancelRunId } = worldQueueControl.parse(input)
     const { a } = await resolve(selector, event)
-    return desktopReader(a, lifetime.signal)('world', (context) => {
-      if (cancelRunId) {
-        focused()
-      }
+    return desktopReader(a, AbortSignal.any([lifetime.signal, caller]))('world', (context) => {
       return worldProcessor.activity(context, cancelRunId)
     })
   })
@@ -233,29 +246,24 @@ function bind(
     const valid = () => active === lifetime && current() && trusted(event)
     requireThat(valid() && typeof id === 'string' && typeof workspace === 'string', 'denied')
     const { resumeWorkspaceMcpReview } = await import('./desktop-mcp')
-    await resumeWorkspaceMcpReview(id, workspace, valid)
+    await resumeWorkspaceMcpReview(id, workspace, valid, event.sender)
     state.core.runtime?.notifyMcpServersChanged()
     return true
   })
-  ipcMain.handle('loupist:lens', async (event, input) => {
-    const req = LensParams.parse(input)
-    const { a, target } = await resolve(req.selector, event)
-    return target.dispatch(req, a)
-  })
-
-  ipcMain.handle('loupist:control', async (event, input) => {
+  rendererRequest('loupist:control', async (event, input, caller) => {
     const request = control.parse(input)
     const { target, a } = await resolve(request.selector, event)
-    const status = await target.manage(request)
+    const status = await target.manage(request, event.sender, caller)
     requireThat(a.current(), 'denied')
     return status
   })
 
-  for (const domain of ['portfolio', 'knowledge'] as const) {
-    ipcMain.handle(`loupist:${domain}`, async (event, input) => {
-      const req = (domain === 'portfolio' ? PortfolioParams : KnowledgeParams).parse(input)
+  const requests = { portfolio: PortfolioParams, knowledge: KnowledgeParams, lens: LensParams }
+  for (const [domain, schema] of Object.entries(requests)) {
+    rendererRequest(`loupist:${domain}`, async (event, input, caller) => {
+      const req = schema.parse(input)
       const { a, target } = await resolve(req.selector, event)
-      return target.dispatch(req, a)
+      return target.dispatch(req, a, undefined, caller)
     })
   }
 
@@ -264,7 +272,9 @@ function bind(
     worldProcessor.clearHistory()
     quotes.clear()
     chatKnowledgeHost.invalidateContent()
-    programs.reset()
+    if (!desktopKnowledgeSignal.aborted) {
+      programs.reset()
+    }
     rooms.forEach((target) => target.close())
     rooms.clear()
     lifetime = new AbortController()

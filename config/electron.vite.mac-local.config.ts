@@ -13,7 +13,7 @@ export default defineConfig(({ command, mode }) => {
     product.globalCliEnabled !== true ||
     product.mobileCompanionEnabled !== false ||
     product.hostedServicesEnabled !== false ||
-    product.updatesEnabled !== false ||
+    product.orcaReleaseServicesEnabled !== false ||
     process.env.ORCA_BUILD_IDENTITY ||
     process.env.ORCA_POSTHOG_WRITE_KEY ||
     process.env.ORCA_DIAGNOSTICS_TOKEN_URL ||
@@ -33,7 +33,7 @@ export default defineConfig(({ command, mode }) => {
     main: {
       ...main,
       publicDir,
-      define: { ...main.define, LOUPIST_DESKTOP_TARGET: JSON.stringify('mac-local') },
+      define: { ...main.define, LOUPIST_MAC_LOCAL_BUILD: 'true' },
       build: {
         ...main.build,
         outDir: resolve(output, 'main'),

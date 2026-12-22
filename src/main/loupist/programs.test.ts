@@ -1,3 +1,4 @@
+import { lifecycle } from '../core-desktop/lifecycle-coordinator'
 import { mkdtemp, readFile, rm, writeFile, rename } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Worker } from 'node:worker_threads'
@@ -6,7 +7,7 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { localPrograms } from './programs'
 import { linkedProgramAllowed } from './program-view'
 import { mayBeRunning } from './program-recovery'
-import { admitWork, drainForRestart, restartBlocked } from './updates/drain'
+import { admitWork, sealWrites } from './write-barrier'
 import type { Approve } from './program-controls'
 import { programWriters } from './program-data'
 import { portfolio } from './portfolio/books'
@@ -83,6 +84,23 @@ async function setup(approve: Approve = async () => true, login = async () => {}
   }
 }
 
+it('removes only a stopped linked draft at its current revision', async () => {
+  const s = await setup()
+  try {
+    const { id, revision: expectedRevision } = s.control
+    const remove = { program: 'remove' as const, selector: 'id:@source', id, expectedRevision }
+    expect(linkedProgramAllowed(remove, false)).toBe(false)
+    expect(linkedProgramAllowed(remove, true)).toBe(true)
+    await expect(
+      s.jobs.request(s.owner, { ...remove, expectedRevision: 'old' }, true)
+    ).rejects.toThrow('stale')
+    await s.jobs.request(s.owner, remove, true)
+    expect(await s.jobs.request(s.owner, { program: 'list', selector })).toEqual([])
+  } finally {
+    await s.close()
+  }
+})
+
 it('retires a live daemon without revoking approval and restores it after abort or relaunch', async () => {
   const s = await setup()
   const read = async () => {
@@ -95,10 +113,10 @@ it('retires a live daemon without revoking approval and restores it after abort 
     for (const abort of [true, false]) {
       const { processId, approvedDigest } = await read()
       expect(mayBeRunning(processId)).toBe(true)
-      expect(s.jobs.busy('automatic')).toBe(true)
-      expect(s.jobs.busy('update')).toBe(false)
+      expect(s.jobs.impacts()).toEqual([])
       const programs = s.jobs.prepareUpdate()
-      const resume = await drainForRestart(programs.stop)
+      await programs.stop()
+      const resume = await sealWrites()
       try {
         expect(mayBeRunning(processId)).toBe(false)
         await expect(admitWork(read)).rejects.toThrow('restart')
@@ -169,11 +187,13 @@ it('does not let a late approval override a stop saved without a child', async (
   try {
     const pending = s.jobs.control(s.owner, { ...s.control, program: 'start-and-enable' }, current)
     await entered.promise
-    expect(restartBlocked('update')).toBe(true)
+    expect(lifecycle.inspect('manual-update')).toMatchObject([
+      { severity: 'confirm-interrupt', code: 'approval' }
+    ])
     await s.jobs.control(s.owner, { ...s.control, program: 'stop' }, current)
     reply.resolve(true)
     await expect(pending).rejects.toThrow('stale')
-    expect(restartBlocked('update')).toBe(false)
+    expect(lifecycle.inspect('manual-update')).toEqual([])
     await s.restart()
     expect(await s.read()).toMatchObject({ autoStart: false, status: 'stopped' })
     expect((await s.read()).last).toBeUndefined()
@@ -350,7 +370,7 @@ it('drains admitted adapter writes only to the approved account even if another 
       current
     )
     await admitted.promise
-    const draining = drainForRestart()
+    const draining = sealWrites()
     commit.resolve()
     const resume = await draining
     resume()
@@ -547,7 +567,10 @@ it('requires fresh approval before restarting or resuming changed code on disk',
     expect(prompts).toEqual([{ status: 'modified', background: false }])
     expect(await paused.count()).toBe('x')
 
-    // 4. Running unapproved daemon edited on disk requires approval on immediate restart.
+    await expect(
+      manual.jobs.control(manual.owner, { ...manual.control, program: 'start' }, current)
+    ).rejects.toThrow('approval_required')
+    await expect(manual.count()).rejects.toMatchObject({ code: 'ENOENT' })
     allow = true
     await manual.jobs.control(manual.owner, { ...manual.control, program: 'start' }, current)
     await vi.waitFor(async () => expect(await manual.count()).toBe('x'), { timeout: 5000 })

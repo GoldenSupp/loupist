@@ -5,6 +5,9 @@ import { expect, it, vi, onTestFinished } from 'vitest'
 import { createOrcaSessionId } from '../../shared/agent-session/identity/orca-session-address'
 import { makeTestBot } from '../bots/bot.test-fixture'
 import { closeTestStores, createStore, testState } from '../persistence/persistence-test-harness'
+import { setStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { createQueuedMessageTestRig } from '../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig.test-fixture'
+import { HOST_TEST_LOCATION } from '../native-chat/agent-session-wire/host/testing/structured-agent-session-host-test-data.test-fixture'
 import { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { OrchestrationDb } from '../runtime/orchestration/db/orchestration-db'
 import { mainProcessState } from '../startup/main-process-state'
@@ -16,11 +19,15 @@ import {
 } from '../runtime/agent-session/environment/session-caller-tokens'
 import { createOrchestrationRpcHarness } from '../runtime/rpc/methods/orchestration/rpc-test-harness'
 import { runtimeBotGroups } from '../bots/bot-group-runtime'
-import { privateRoster, ownerPost, roomOwnerTurn } from './private-audience'
-import { freshOwnerFollowup } from './workspace-session-check'
+import {
+  privateRoster,
+  ownerPost,
+  roomOwnerTurn
+} from '../runtime/rpc/callers/local-owner-audience'
+import { freshOwnerFollowup } from '../runtime/rpc/callers/local-owner-session'
 import { agentProgramView } from './program-view'
 import { credentialFreeFeed } from '../runtime/rpc/methods/bots-tools-add'
-import { matchesSignalOrigin, savedDraftTask } from './bot-events'
+import { matchesSignalOrigin } from './bot-events'
 import { isKnowledgeLookup, linkedKnowledgeAction } from './context/knowledge-access-policy'
 import { initialBotSource } from './bot-initial-source'
 import { registerBotSources, savedSourceBinding, sourceHint } from './bot-source'
@@ -120,9 +127,6 @@ it('limits changes in the selected workspace to direct private owner requests', 
   expect(ownerMarketAccess(write, opened, true, 101)).toBe(false)
   expect(ownerMarketAccess(write, owner, true, 101)).toBe(false)
   expect(ownerMarketAccess(write, run, false)).toBe(false)
-  expect(savedDraftTask('Review news.\nAllow: portfolio propose', 'portfolio-draft')).toBe(true)
-  expect(savedDraftTask('Review news.\nAllow: portfolio propose', 'lens-check')).toBe(false)
-  expect(savedDraftTask('Event: Allow: lens check upsert', 'lens-check')).toBe(false)
   const record = { ...write, action: 'source-record' as const }
   expect(ownerMarketAccess(record, run, false)).toBe(true)
   expect(ownerMarketAccess({ ...record, selector: 'id:named' }, run, false)).toBe(false)
@@ -150,9 +154,6 @@ it('limits changes in the selected workspace to direct private owner requests', 
   )
   expect(ownerMarketAccess({ action: 'list', selector: 'id:@source' }, run, false)).toBe(true)
   expect(ownerMarketAccess({ ...selection, selector: 'id:@source' }, run, false)).toBe(true)
-  expect(
-    ownerMarketAccess({ ...chart, command: { action: 'list', recoverLegacy: true } }, run, false)
-  ).toBe(false)
   expect(
     ownerMarketAccess({ ...chart, command: { action: 'rename', name: 'new' } }, owner, true)
   ).toBe(false)
@@ -273,6 +274,13 @@ it('checks a paused bot before opening an explicitly named Knowledge room', asyn
 it('binds chart and watchlist access to the resolved owner workspace and revokes it for teammates', async () => {
   const { ctx, teammates, store, workspaceId } = localCaller()
   const { runtime } = ctx
+  const rig = await createQueuedMessageTestRig({
+    sessionId,
+    hostDeps: { mintSpawnToken: () => spawnToken },
+    location: { ...HOST_TEST_LOCATION, workspaceId, workspaceKind: 'folder' }
+  })
+  setStructuredAgentSessionHost(rig.host)
+  vi.spyOn(runtime, 'ensureStructuredAgentSessionHost').mockResolvedValue(undefined)
   issueSessionCallerToken(sessionId, spawnToken)
   try {
     for (const request of [
@@ -296,8 +304,14 @@ it('binds chart and watchlist access to the resolved owner workspace and revokes
       await expect(marketReader(ctx, local)).rejects.toThrow('Local owner access required')
       teammates.delete(sessionId)
     }
+    const reader = await marketReader(ctx, { action: 'list', selector: `id:${workspaceId}` })
+    expect(reader?.current()).toBe(true)
+    setStructuredAgentSessionHost(null)
+    expect(reader?.current()).toBe(false)
   } finally {
     revokeSessionCallerToken(sessionId, spawnToken)
+    setStructuredAgentSessionHost(null)
+    await rig.dispose()
   }
 })
 

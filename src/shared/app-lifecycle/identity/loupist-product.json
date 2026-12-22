@@ -8,7 +8,12 @@
   "nativeLaunchEnabled": true,
   "globalCliEnabled": true,
   "mobileCompanionEnabled": false,
-  "updatesEnabled": false,
+  "updateEngineEnabled": true,
+  "orcaReleaseServicesEnabled": false,
   "desktopServeEnabled": false,
-  "hostedServicesEnabled": false
+  "hostedServicesEnabled": false,
+  "strictLocalProfiles": true,
+  "providerHomeIntegrationEnabled": false,
+  "persistentTerminalDaemonEnabled": false,
+  "upstreamTelemetryEnabled": false
 }

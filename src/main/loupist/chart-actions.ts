@@ -16,11 +16,9 @@ export function isScriptWrite({ action }: ScriptCommand) {
 
 export function linkedChartAccess(request: ChartRequest, direct: boolean) {
   const cmd = request.command
-  if (cmd.action === 'list') {
-    return !cmd.recoverLegacy
-  }
   if (
     [
+      'list',
       'read-selection',
       'study-list',
       'study-values',
@@ -31,24 +29,8 @@ export function linkedChartAccess(request: ChartRequest, direct: boolean) {
   ) {
     return true
   }
-  if (isScriptCommand(cmd)) {
-    return !isScriptWrite(cmd) || (direct && request.selector === 'id:@source')
+  if (isScriptCommand(cmd) && !isScriptWrite(cmd)) {
+    return true
   }
-  return (
-    direct &&
-    request.selector === 'id:@source' &&
-    ([
-      'open',
-      'load',
-      'stream',
-      'timeframe',
-      'indicator',
-      'study-add',
-      'study-move',
-      'study-remove',
-      'draw',
-      'draw-update'
-    ].includes(cmd.action) ||
-      (cmd.action === 'study-update' && cmd.signal === undefined))
-  )
+  return direct && request.selector === 'id:@source' && cmd.action !== 'draw-dismiss'
 }

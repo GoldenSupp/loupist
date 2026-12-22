@@ -1,24 +1,16 @@
 import { dialog } from 'electron'
-import { mainWindow } from '../../window/app-window-registry'
+import { reviewWindow } from '../review-window'
 import { translateMain } from '../../i18n/main-i18n'
-import { onRestartCheck } from '../updates/drain'
 import type { Review } from './orders'
 
 let pending = false
-onRestartCheck(() => pending)
 
 export async function confirm(review: Review, signal: AbortSignal) {
-  if (process.env.ORCA_BACKGROUND_LAUNCH === '1' || pending) {
+  if (pending) {
     return false
   }
-  const window = mainWindow()
-  if (
-    !window ||
-    window.isDestroyed() ||
-    !window.isVisible() ||
-    window.isMinimized() ||
-    !window.isFocused()
-  ) {
+  const window = reviewWindow()
+  if (!window) {
     return false
   }
   const { order, broker, account, notional } = review
@@ -54,7 +46,7 @@ export async function confirm(review: Review, signal: AbortSignal) {
       noLink: true,
       signal
     })
-    return answer.response === 1 && !window.isDestroyed() && mainWindow() === window
+    return answer.response === 1 && !window.isDestroyed()
   } finally {
     pending = false
   }

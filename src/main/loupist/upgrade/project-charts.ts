@@ -8,7 +8,7 @@ import { save } from './investment'
 function mergeLibrary(db: Database, target: string, source: string) {
   const scripts = readScripts(db, target)
   const other = readScripts(db, source)
-  for (const { slug, author } of other.list()) {
+  for (const { slug } of other.list()) {
     if (scripts.find(slug)) {
       continue
     }
@@ -19,7 +19,7 @@ function mergeLibrary(db: Database, target: string, source: string) {
       items.length < 64 &&
       Buffer.byteLength(JSON.stringify([...items, item])) <= 4 * 1024 * 1024
     ) {
-      existing.write(slug, undefined, author, item)
+      existing.write(slug, undefined, item)
     }
   }
   const history = scripts.history().map((v) => scripts.archived(v.slug, v.versionHash))
@@ -86,7 +86,7 @@ function mergeCharts(db: Database, target: string, source: string) {
 export function attachCharts(
   db: Database,
   address: string,
-  sources: { chart: string; legacy: string }[]
+  sources: { chart: string }[]
 ): Locations {
   const present = db.prepare('SELECT 1 FROM charts WHERE scope=? LIMIT 1')
   const scripts = db.prepare(
@@ -102,6 +102,27 @@ export function attachCharts(
       mergeCharts(db, chart, source.chart)
     }
   }
-  const legacyChart = sources.find(({ legacy }) => present.get(legacy))?.legacy
-  return { chart, legacyChart }
+  return { chart }
+}
+
+export function restoreCharts(
+  db: Database,
+  target: string,
+  source: string,
+  approve: () => boolean
+) {
+  if (
+    target === source ||
+    !db
+      .prepare('SELECT id FROM charts WHERE scope=? EXCEPT SELECT id FROM charts WHERE scope=?')
+      .get(source, target) ||
+    !approve()
+  ) {
+    return
+  }
+  for (const table of ['tails', 'citations', 'charts']) {
+    db.prepare(
+      `UPDATE ${table} SET scope=? WHERE scope=? AND id IN (SELECT id FROM charts WHERE scope=? EXCEPT SELECT id FROM charts WHERE scope=?)`
+    ).run(target, source, source, target)
+  }
 }

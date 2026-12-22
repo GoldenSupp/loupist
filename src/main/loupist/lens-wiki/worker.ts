@@ -1,3 +1,4 @@
+import { LoupistDomainError } from '../../../shared/loupist/domain-error'
 import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
@@ -21,7 +22,8 @@ import { addEvolution, readForecasts, visibleEvolution } from './forecasts'
 import { citationForPage, citationRefs } from './guards'
 import { pageHistory, suggestionPreviews } from './agent-review'
 import { lensRoot } from './files'
-import { listPages, rebuildIndex } from './index'
+import { listPages } from './index'
+import { passiveIndex } from './passive-index'
 import { authorizedPages } from './access'
 import type { LensSource } from './source'
 import { isReservedLensId } from '../../../shared/loupist/lens-id'
@@ -73,7 +75,6 @@ function runRequest(
             desktop &&
             c.pageId === selected.pageId &&
             c.id === selected.id &&
-            c.createdBy === 'user' &&
             publicPages.has(c.pageId) &&
             evaluateCheck(c, world).save
         )
@@ -91,7 +92,7 @@ function runRequest(
     request.action === 'hasContent' ||
     request.action === 'hasEnabledChecks'
   ) {
-    throw new Error('invalid')
+    throw new LoupistDomainError('invalid')
   }
   const { action, input, id: requested, expectedRevision } = request
   const direct = work.direct === true && !work.passive
@@ -224,12 +225,11 @@ function runRequest(
       return { bundle: exportLens(lib, request) }
     case 'import':
       requireThat(request.bundle, 'invalid')
-      requireThat(desktop || input?.previewOnly !== true, 'denied')
       return importLens(lib, request.bundle, desktop, input?.previewOnly === true)
     case 'world.export':
     case 'world.import':
     case 'world.imports':
-      throw new Error('invalid_lens_request')
+      throw new LoupistDomainError('invalid_lens_request')
   }
 }
 
@@ -278,22 +278,18 @@ export function runLens(directory: string, work: LensWork, live: () => void): Le
     const lookup = work.actor === 'agent' && isLensLookup(work.request)
     requireThat(!work.passive || lookup, 'denied')
     if (lookup && (work.passive || !lensRoot(root, false))) {
-      const { DatabaseSync } = process.getBuiltinModule('node:sqlite')
-      const db = new DatabaseSync(':memory:')
-      try {
-        const library = readLensSnapshot(root)
-        if (action === 'search' || action === 'backlinks') {
-          rebuildIndex(db, library)
-        }
-        return run(library, db)
-      } finally {
-        db.close()
-      }
+      const library = readLensSnapshot(root)
+      return run(
+        library,
+        passiveIndex(root, library, action === 'search' || action === 'backlinks')
+      )
     }
     return withLens(root, run, live)
   } catch (error) {
     if (error instanceof z.ZodError || error instanceof SyntaxError) {
-      throw new Error(action === 'import' ? 'invalid_lens_bundle' : 'invalid_lens_request')
+      throw new LoupistDomainError(
+        action === 'import' ? 'invalid_lens_bundle' : 'invalid_lens_request'
+      )
     }
     throw error
   }

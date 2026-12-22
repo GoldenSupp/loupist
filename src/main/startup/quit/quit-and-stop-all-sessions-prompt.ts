@@ -1,3 +1,8 @@
+import product from '../../../shared/app-lifecycle/identity/loupist-product.json'
+import { app } from 'electron'
+import { mainProcessState as state } from '../main-process-state'
+import { quitTeardownStartGate } from './quit-teardown-start-gate'
+import { isNativeUpdateInstallUnderWay } from '../../updater/updater-service-slot'
 import type { MessageBoxOptions, MessageBoxReturnValue } from 'electron'
 import { translateMain } from '../../i18n/main-i18n'
 
@@ -53,4 +58,37 @@ export async function explainStopAllSessionsUnavailable(
     )
   })
   return false
+}
+
+export function quitIsolatedDesktopCompletely(): void {
+  if (
+    product.persistentTerminalDaemonEnabled ||
+    state.isServeMode ||
+    isNativeUpdateInstallUnderWay() ||
+    quitTeardownStartGate.hasStarted()
+  ) {
+    return
+  }
+  state.stopBackgroundOnQuit = true
+  app.quit()
+}
+
+export async function requestCompleteQuit(
+  show: Parameters<typeof confirmQuitAndStopAllSessions>[0]
+) {
+  if (!product.persistentTerminalDaemonEnabled) {
+    if (await confirmQuitAndStopAllSessions(show)) {
+      quitIsolatedDesktopCompletely()
+    }
+    return false
+  }
+  const [daemon, hold] = await Promise.all([
+    import('../../daemon/providers/lifecycle/daemon-provider-state'),
+    import('../../daemon/providers/routing/daemon-newer-protocol-hold')
+  ])
+  if (!daemon.getDaemonProvider() || hold.isHoldingForNewerProtocolDaemon()) {
+    await explainStopAllSessionsUnavailable(show)
+    return false
+  }
+  return confirmQuitAndStopAllSessions(show)
 }

@@ -7,10 +7,9 @@ import {
   localAutomationControlTarget,
   updateLocalAutomationControl
 } from '../persistence/loading-store/automation-state/automation-local-controls'
-import { focused } from './desktop-controls'
 import { requireThat } from './contract'
 import { canProgramLogin, registerAutomationLifetime, setProgramLogin } from './program-lifetime'
-import { admitWork } from './updates/drain'
+import { admitOperation } from './write-barrier'
 
 const channel = 'loupist:automationBackground'
 
@@ -57,7 +56,7 @@ export function registerBackgroundAutomations(
     }
   })
   ipcMain.handle(channel, (event, input) =>
-    admitWork(async () => {
+    admitOperation(async () => {
       const { id, updatedAt, enabled, retryUnavailable, reviewedRunId } = z
         .strictObject({
           id: z.string().min(1).max(256),
@@ -82,9 +81,6 @@ export function registerBackgroundAutomations(
           automation.updatedAt === updatedAt,
         'stale'
       )
-      if (enabled) {
-        focused()
-      }
       writing = true
       try {
         if (enabled) {
@@ -93,7 +89,6 @@ export function registerBackgroundAutomations(
             state.store === store && current() && trusted(event) && canProgramLogin(),
             'stale'
           )
-          focused()
         }
         await updateLocalAutomationControl(
           store,

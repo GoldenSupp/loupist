@@ -1,3 +1,4 @@
+import { lifecycle } from '../core-desktop/lifecycle-coordinator'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,17 +10,19 @@ import { InvalidArgumentError, type RpcContext } from '../runtime/rpc/core'
 import { MCP_SERVER_METHODS } from '../runtime/rpc/methods/mcp-servers'
 import { addWorkspaceMcpServer, resumeWorkspaceMcpReview } from './desktop-mcp'
 import { runWorkspaceRequest } from './rpc'
-import { drainForRestart, restartBlocked } from './updates/drain'
+import { sealWrites } from './write-barrier'
 
 const desktop = vi.hoisted(() => ({
-  focused: true,
+  visible: true,
   answer: async () => ({ response: 0 }),
-  isFocused: () => desktop.focused,
   isDestroyed: () => false,
-  isVisible: () => true,
+  isVisible: () => desktop.visible,
   isMinimized: () => false
 }))
-vi.mock('../window/app-window-registry', () => ({ mainWindow: () => desktop }))
+vi.mock('../window/app-window-registry', () => ({
+  focusedFullWindow: () => ({ trust: 'full', window: desktop }),
+  fullAppWindows: () => []
+}))
 vi.mock('electron', () => ({
   dialog: { showMessageBox: () => desktop.answer() }
 }))
@@ -31,7 +34,7 @@ const request = { workspaceId, server }
 let folder: string
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'loupist-mcp-'))
-  desktop.focused = true
+  desktop.visible = true
   desktop.answer = async () => ({ response: 1 })
 })
 afterEach(() => {
@@ -83,14 +86,14 @@ test('only live desktop consent persists the reviewed argv, limited to this repo
   const controller = new AbortController()
   const add = () =>
     addWorkspaceMcpServer(McpServerRequestAdd.parse(request), access, controller.signal, folder)
-  desktop.focused = false
+  desktop.visible = false
   const deferred = await add()
   if (!('link' in deferred) || !deferred.link) {
     throw new Error('missing link')
   }
   const id = deferred.link.split('/')[1]
   expect((await readHostEntries(folder)).entries).toEqual([])
-  desktop.focused = true
+  desktop.visible = true
   await expect(resumeWorkspaceMcpReview(id, 'folder:elsewhere', () => true)).rejects.toThrow()
   await expect(resumeWorkspaceMcpReview(id, workspaceId, () => false)).rejects.toThrow()
   desktop.answer = async () => ({ response: 0 })
@@ -103,7 +106,7 @@ test('only live desktop consent persists the reviewed argv, limited to this repo
   expect((await readHostEntries(folder)).entries).toEqual([])
   desktop.answer = async () => ({ response: 1 })
   await expect(resumeWorkspaceMcpReview(id, workspaceId, () => true)).rejects.toThrow()
-  desktop.focused = false
+  desktop.visible = false
   const review = await addWorkspaceMcpServer(
     McpServerRequestAdd.parse(request),
     access,
@@ -115,7 +118,7 @@ test('only live desktop consent persists the reviewed argv, limited to this repo
   }
   const validId = review.link.split('/')[1]
   await expect(resumeWorkspaceMcpReview(validId, workspaceId, () => true)).rejects.toThrow()
-  desktop.focused = true
+  desktop.visible = true
   const result = await resumeWorkspaceMcpReview(validId, workspaceId, () => true)
   await expect(resumeWorkspaceMcpReview(validId, workspaceId, () => true)).rejects.toThrow()
   expect(result).toEqual({
@@ -140,7 +143,7 @@ test('MCP approval and restart exclude each other until the server has been save
       new AbortController().signal,
       folder
     )
-  const resume = await drainForRestart()
+  const resume = await sealWrites()
   try {
     await expect(add()).rejects.toThrow(/restart/)
     expect((await readHostEntries(folder)).entries).toEqual([])
@@ -148,13 +151,13 @@ test('MCP approval and restart exclude each other until the server has been save
     resume()
   }
   desktop.answer = async () => {
-    expect(restartBlocked()).toBe(true)
-    await expect(drainForRestart()).rejects.toThrow()
+    expect(lifecycle.inspect('unattended-auto').length).toBeGreaterThan(0)
+    expect(() => lifecycle.reserve('manual-update')).toThrow()
     return { response: 1 }
   }
   await add()
   expect((await readHostEntries(folder)).entries).toHaveLength(1)
-  expect(restartBlocked()).toBe(false)
+  expect(lifecycle.inspect('manual-update')).toEqual([])
 })
 
 test('URL discovery waits for approval and a workspace revoked during discovery cannot save a server', async () => {

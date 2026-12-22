@@ -1,4 +1,4 @@
-import { isolatedDesktop } from '../startup/mac-local-build'
+import product from '../../shared/app-lifecycle/identity/loupist-product.json'
 import { ipcMain, nativeTheme, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
 
 // oxlint-disable-next-line no-restricted-imports -- application handlers installed here move with the IPC registry, not the native window
@@ -33,7 +33,6 @@ import {
   requestSystemMediaAccess
 } from '../browser/site-settings/permissions/browser-media-access'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
-import { hasWorkingUpdateAgents } from '../updater/lifecycle/update-agent-activity'
 import type { RuntimeWorktreeLifecycleEvent } from '../runtime/workspaces/lifecycle/worktree-lifecycle-event'
 import type {
   PreQuitCleanupFailureMode,
@@ -143,7 +142,7 @@ export async function attachMainWindowServices(
       }
     })
   })
-  if (!isolatedDesktop && !openCodeConfigDirGcScheduled) {
+  if (product.providerHomeIntegrationEnabled && !openCodeConfigDirGcScheduled) {
     openCodeConfigDirGcScheduled = true
     // Defer loading opencode hook service until the 3-minute overlay GC delay actually elapses.
     const openCodeGcTimer = setTimeout(() => {
@@ -207,7 +206,7 @@ export async function attachMainWindowServices(
       await options?.onBeforeUpdateQuit?.()
       await nativeSettings.requestCoreWrite({ kind: 'flush-pending' })
     },
-    hasWorkingAgents: () => hasWorkingUpdateAgents(runtime.getAgentStatusSnapshotFn?.() ?? [])
+    agents: () => runtime.getAgentStatusSnapshotFn?.() ?? []
   })
   registerRuntimeWindowLifecycle(mainWindow, runtime)
 

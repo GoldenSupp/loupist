@@ -28,7 +28,6 @@ import {
 } from './runs-in-caller-chat'
 import type { Automation } from '../../../../../shared/automations/automation-definition'
 import { hasSignalTrigger } from '../../../../../shared/automation-signals'
-import { savedDraftTask } from '../../../../loupist/bot-events'
 import { onceClaimed } from '../../../../../shared/automation-once'
 
 function mutationOwner(
@@ -81,23 +80,12 @@ function refuseFromLookAround(callerSessionId: string | undefined, context: RpcC
   }
 }
 
-function draftGrant(prompt?: string) {
-  return savedDraftTask(prompt, 'portfolio-draft') || savedDraftTask(prompt, 'lens-check')
-}
-
-async function requireAutomationOwner(context: RpcContext, botId?: string) {
+async function requireAutomationOwner(context: RpcContext, botId: string) {
   if (!context.plugin && context.caller?.kind === 'desktop') {
     return
   }
-  const { marketReader } = await import('../../../../loupist/bot-market-read')
-  const reader = await marketReader(context, { action: 'source-list' })
-  if (
-    !reader ||
-    !('bot' in reader) ||
-    !reader.direct ||
-    reader.bot.id !== botId ||
-    !reader.current()
-  ) {
+  const { canEditBotAutomation } = await import('../../../../loupist/bot-market-read')
+  if (!(await canEditBotAutomation(context, botId))) {
     throw new InvalidArgumentError(
       'Change this schedule in Loupist or in a direct owner message to its bot.'
     )
@@ -158,8 +146,11 @@ export const AUTOMATION_METHODS = [
       const bot = inChat && withCallerHome(context.runtime, caller, inChat)
       assertBotGroupRoomAutomationCaller(bot, caller, context)
       const { plugin } = context
-      if (draftGrant(params.prompt)) {
-        await requireAutomationOwner(context, bot?.botId)
+      if (params.allowPortfolioDrafts) {
+        if (!bot) {
+          throw new InvalidArgumentError('Choose a bot for portfolio drafts.')
+        }
+        await requireAutomationOwner(context, bot.botId)
       }
       const input = { ...params, bot }
       const automation = plugin
@@ -189,10 +180,13 @@ export const AUTOMATION_METHODS = [
       assertBotGroupRoomAutomationCaller(current.bot, caller, context)
       if (
         hasSignalTrigger(current) ||
-        draftGrant(current.prompt) ||
-        draftGrant(params.updates.prompt)
+        current.allowPortfolioDrafts ||
+        params.updates.allowPortfolioDrafts
       ) {
-        await requireAutomationOwner(context, current.bot?.botId)
+        if (!current.bot) {
+          throw new InvalidArgumentError('Choose a bot for portfolio drafts.')
+        }
+        await requireAutomationOwner(context, current.bot.botId)
         if (params.updates.bot && params.updates.bot.botId !== current.bot?.botId) {
           await requireAutomationOwner(context, params.updates.bot.botId)
         }

@@ -7,17 +7,73 @@ import {
   mcpServerWorkspaceKeyOf
 } from '../../shared/mcp-servers/mcp-servers'
 import type { McpServerAddRequest } from '../../shared/rpc-contract/mcp-servers-params'
-import { mainWindow } from '../window/app-window-registry'
-import { requireMacLocalTools } from '../mcp-servers/mac-local-tools'
+import { reviewWindow } from './review-window'
 import { addMcpServers } from '../mcp-servers/mcp-host-list-add'
 import { mcpHostListFolder } from '../mcp-servers/mcp-host-list-folder'
 import { blockedUpstream } from '../network/upstream-policy'
-import { macLocalQa } from '../startup/mac-local-build'
 import { requireThat } from './contract'
-import { admitWork, onRestartCheck } from './updates/drain'
+import { lifecycle } from '../core-desktop/lifecycle-coordinator'
+import { admitOperation } from './write-barrier'
 import type { Access } from './workspace-access'
+import type { RpcContext } from '../runtime/rpc/core'
+import type { Bot } from '../../shared/bot-types'
+import { isBotHome } from '../../shared/bots/bot-homes'
+import { savedSourceBinding } from './bot-source'
+import { marketReader } from './bot-market-read'
+import { privateAudience } from '../runtime/rpc/callers/local-owner-audience'
 
 type ReviewAccess = Pick<Access, 'workspace' | 'cwd' | 'current'>
+export async function botMcpReviewAccess(
+  ctx: RpcContext,
+  bot: Bot,
+  workspace: string,
+  attached: () => boolean
+): Promise<ReviewAccess> {
+  const { runtime, orchestrationCaller: caller } = ctx
+  const source = bot.investmentSource
+  requireThat(
+    caller &&
+      caller.kind !== 'peer' &&
+      (workspace === caller.workspaceId || workspace === source?.workspace),
+    'denied'
+  )
+  const reader = await marketReader(
+    ctx,
+    source ? { action: 'source-update', selector: 'id:@source' } : { action: 'source-list' }
+  )
+  requireThat(reader && 'bot' in reader && reader.bot.id === bot.id && reader.direct, 'denied')
+  // The owner can review after the requesting turn ends. Keep the original audience and binding.
+  const current = () => attached() && privateAudience(runtime, bot, caller.sessionId)
+  if (source) {
+    const binding = await savedSourceBinding(runtime, bot)
+    requireThat(binding && reader.current() && current(), 'denied')
+    return {
+      workspace: binding.workspace,
+      cwd: binding.directory,
+      current: () => current() && binding.current()
+    }
+  }
+  const home = () => runtime.requireStore().getFolderWorkspace?.(bot.folderWorkspaceId)
+  const folder = home()
+  requireThat(folder && reader.current() && current(), 'denied')
+  return {
+    workspace: caller.workspaceId,
+    cwd: folder.folderPath,
+    current: () => {
+      const live = home()
+      return (
+        !!live &&
+        isBotHome(live, bot) &&
+        !live.isArchived &&
+        !live.connectionId &&
+        live.folderPath === folder.folderPath &&
+        live.createdAt === folder.createdAt &&
+        current()
+      )
+    }
+  }
+}
+
 const reviews = new BoundedMap<
   string,
   {
@@ -29,10 +85,12 @@ const reviews = new BoundedMap<
   }
 >({ maxEntries: 32 })
 let pending = false
-onRestartCheck(() => pending)
+lifecycle.register({
+  inspect: () => (pending ? [{ severity: 'hard-safety', code: 'mcp-review' }] : [])
+})
 
 export function addWorkspaceMcpServer(...args: Parameters<typeof reviewAndAdd>) {
-  return admitWork(() => reviewAndAdd(...args))
+  return admitOperation(() => reviewAndAdd(...args))
 }
 
 async function reviewAndAdd(
@@ -41,7 +99,8 @@ async function reviewAndAdd(
   lifetime: AbortSignal,
   folder = mcpHostListFolder(),
   deferredLifetime = lifetime,
-  resume?: () => boolean
+  resume?: () => boolean,
+  sender?: Electron.WebContents
 ) {
   const { workspaceId } = request
   const server =
@@ -61,23 +120,13 @@ async function reviewAndAdd(
       'Workspace no longer available.'
     )
   }
-  if (macLocalQa) {
-    await requireMacLocalTools([server])
-  }
   const remote = server.url !== undefined
   if (remote) {
     requireThat(!blockedUpstream(server.url), 'This MCP address is blocked in Loupist.')
   }
   check()
-  const window = mainWindow()
-  if (
-    !window ||
-    window.isDestroyed() ||
-    !window.isVisible() ||
-    window.isMinimized() ||
-    !window.isFocused() ||
-    pending
-  ) {
+  const window = reviewWindow(sender)
+  if (!window || pending) {
     requireThat(!resume, 'Review this server in the active Loupist window.')
     const id = randomUUID()
     reviews.set(id, {
@@ -104,6 +153,7 @@ async function reviewAndAdd(
     detail.length <= 1600 && !/[\p{Cf}\p{Zl}\p{Zp}]/u.test(detail),
     'This request is too long or contains hidden characters. Ask the user to review it in Loupist Settings.'
   )
+  lifecycle.assertOpen()
   requireThat(!resume || resume(), 'denied')
   pending = true
   try {
@@ -123,7 +173,7 @@ async function reviewAndAdd(
       signal
     })
     requireThat(response === 1, 'MCP server addition cancelled.')
-    requireThat(!window.isDestroyed() && mainWindow() === window, 'Desktop window changed.')
+    requireThat(!window.isDestroyed(), 'Desktop window changed.')
     check()
     const [{ id, name, transport }] = await addMcpServers(
       [server],
@@ -144,7 +194,8 @@ async function reviewAndAdd(
 export async function resumeWorkspaceMcpReview(
   id: string,
   workspace: string,
-  trusted: () => boolean
+  trusted: () => boolean,
+  sender?: Electron.WebContents
 ) {
   const review = reviews.peek(id)
   requireThat(
@@ -152,7 +203,7 @@ export async function resumeWorkspaceMcpReview(
     'denied'
   )
   const { request, access, lifetime, folder } = review
-  return admitWork(() =>
+  return admitOperation(() =>
     reviewAndAdd(
       request,
       { ...access, current: () => trusted() && access.current() },
@@ -165,7 +216,8 @@ export async function resumeWorkspaceMcpReview(
         }
         reviews.delete(id)
         return true
-      }
+      },
+      sender
     )
   )
 }

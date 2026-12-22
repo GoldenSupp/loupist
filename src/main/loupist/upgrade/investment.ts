@@ -2,12 +2,12 @@ import { createHash } from 'node:crypto'
 import { lstatSync, readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import Database from '../../sqlite/sync-database'
+import { scopeKey } from '../../../shared/loupist/upgrade/compatibility'
 import formats from '../../../shared/loupist/upgrade/formats.json'
 import { initializeCache } from '../asset-cache/format'
 import { watchlist } from '../asset-watchlist'
 import { ChatKnowledgeWorkspaceRecordSchema } from '../context/chat-knowledge-record'
-import { initializeExecution } from '../execution-format'
-import { runReceipt } from '../receipts'
+import { upgradeRuns } from './execution'
 import { checkDatabasePath, checkFormat, verifyCatalog } from '../sqlite-format'
 import {
   investmentV1,
@@ -41,7 +41,7 @@ function stage(path: string, apply: (db: Database) => void, create = false) {
 }
 
 export function upgradeExecution(path: string) {
-  stage(path, (db) => initializeExecution(db, (input) => runReceipt.parse(input), true))
+  stage(path, upgradeRuns)
 }
 
 export function upgradeAssetCache(path: string) {
@@ -51,7 +51,10 @@ export function upgradeAssetCache(path: string) {
 export function verifyInvestmentSource(db: Database) {
   const id = db.pragma('application_id', { simple: true })
   const version = db.pragma('user_version', { simple: true })
-  if (id === investmentId && (version === formats.investment || version === 3 || version === 2)) {
+  if (
+    id === investmentId &&
+    (version === formats.investment || version === 4 || version === 3 || version === 2)
+  ) {
     const tables = verifyCatalog(db, investmentSchema, false)
     verifyInvestmentFormat(db, version)
     return tables
@@ -76,7 +79,6 @@ export function save(db: Database, family: string, scope: string, version: numbe
   db.prepare(
     'INSERT INTO records VALUES(?,?,?,?) ON CONFLICT(family,scope) DO UPDATE SET version=excluded.version,body=excluded.body'
   ).run(family, scope, version, body)
-  db.prepare('INSERT INTO changes(family,scope,version) VALUES(?,?,?)').run(family, scope, version)
 }
 
 const decode = (bytes: Buffer) =>
@@ -208,6 +210,7 @@ function convertRecords(db: Database) {
 }
 
 export function upgradeInvestment(path: string, sources: Sources = {}) {
+  const legacyCharts = new Map<string, string>()
   stage(
     path,
     (db) => {
@@ -223,7 +226,7 @@ export function upgradeInvestment(path: string, sources: Sources = {}) {
             db.exec(sql)
           }
         }
-        if (prior === 2 || prior === 3) {
+        if (prior === 2 || prior === 3 || prior === 4) {
           db.exec("DELETE FROM imports WHERE family='investment' AND scope='*'")
         } else {
           if (sources.charts) {
@@ -256,9 +259,26 @@ export function upgradeInvestment(path: string, sources: Sources = {}) {
           convertProcessing(db, sources.journals ?? [])
           convertCharts(db)
         }
-        if (prior !== 3) {
+        if (prior !== 3 && prior !== 4) {
           convertPrograms(db)
         }
+        if (prior === 4) {
+          for (const { scope, legacy } of db
+            .prepare(`SELECT scope,json_extract(CAST(body AS TEXT),'$.legacyChart') AS legacy
+            FROM records WHERE family='project_data' AND json_type(CAST(body AS TEXT),'$.legacyChart') IS NOT NULL`)
+            .iterate()) {
+            checkFormat(
+              typeof scope === 'string' &&
+                scopeKey.test(scope) &&
+                typeof legacy === 'string' &&
+                scopeKey.test(legacy)
+            )
+            legacyCharts.set(scope, legacy)
+          }
+          db.exec(`UPDATE records SET body=CAST(json_remove(CAST(body AS TEXT),'$.legacyChart') AS BLOB),version=version+1
+             WHERE family='project_data' AND json_type(CAST(body AS TEXT),'$.legacyChart') IS NOT NULL`)
+        }
+        db.exec("DELETE FROM changes WHERE family IS NOT 'portfolio'")
         recordInvestmentFormat(db)
         db.exec(`PRAGMA application_id=${investmentId}; PRAGMA user_version=${formats.investment}`)
         verifyInvestmentSource(db)
@@ -272,4 +292,5 @@ export function upgradeInvestment(path: string, sources: Sources = {}) {
     },
     true
   )
+  return legacyCharts
 }

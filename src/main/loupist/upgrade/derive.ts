@@ -14,7 +14,9 @@ export async function deriveProfile(
   work: ReturnType<typeof workingTree>,
   root: string,
   profile: ProfilePlan,
-  deletions: Set<string>
+  deletions: Set<string>,
+  previousCharts?: ReadonlyMap<string, string>,
+  approveCharts?: (path: string) => boolean
 ) {
   const dir = work.profileDir(profile.id)
   const live = join(root, 'profiles', profile.id)
@@ -29,17 +31,25 @@ export async function deriveProfile(
   const rebuilt = await derive(work, root, profile, deletions, catalog)
   if (catalog.length) {
     const { attachProjectData } = await import('./project-ownership')
-    attachProjectData(dir, profile, installation, catalog, (scope) => {
-      const staged = dirname(
-        work.path(`profiles/${profile.id}/loupist/lens/${scope}/manifest.json`)
-      )
-      if (entry(staged, true)) {
-        return staged
-      }
-      const path = join(live, 'loupist', 'lens', scope)
-      entry(path, true)
-      return path
-    })
+    attachProjectData(
+      dir,
+      profile,
+      installation,
+      catalog,
+      (scope) => {
+        const staged = dirname(
+          work.path(`profiles/${profile.id}/loupist/lens/${scope}/manifest.json`)
+        )
+        if (entry(staged, true)) {
+          return staged
+        }
+        const path = join(live, 'loupist', 'lens', scope)
+        entry(path, true)
+        return path
+      },
+      previousCharts,
+      approveCharts
+    )
   }
   return rebuilt
 }

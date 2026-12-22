@@ -169,41 +169,6 @@ it('keeps recreated worktrees out of a previous chart scope', () => {
     expect(
       store.run(scope('new'), { ...base, command: { action: 'list' } }, 'user').objects
     ).toEqual([])
-    const legacy = 'legacy'
-    store.run(
-      legacy,
-      {
-        ...base,
-        command: { action: 'load', tf: '1D', source: 'legacy', bars: [{ timestamp: 0, close: 2 }] }
-      },
-      'user'
-    )
-    const revision = store.run(
-      legacy,
-      {
-        ...base,
-        command: { action: 'select', tf: '1D', revision: 1, layoutRevision: 1, from: 0, to: 0 }
-      },
-      'user'
-    ).state!.selection!.id
-    const restore = { ...base, command: { action: 'list', recoverLegacy: true } } as const
-    expect(store.run(scope('new'), restore, 'agent', undefined, legacy).objects).toEqual([])
-    expect(() =>
-      store.run(
-        scope('new'),
-        restore,
-        'user',
-        () => {
-          throw new Error('denied')
-        },
-        legacy
-      )
-    ).toThrow('denied')
-    expect(store.run(scope('new'), restore, 'user', undefined, legacy).objects).toEqual(['test'])
-    expect(
-      store.run(scope('new'), { ...base, command: { action: 'read-selection', revision } }, 'user')
-        .state?.bars[0].close
-    ).toBe(2)
   } finally {
     store.close()
   }
@@ -317,15 +282,12 @@ it('keeps a Watchlist ID and immutable citation through rename and deletion, fen
     ])
     const remove = { action: 'delete', expectedCursor: renamed.cursor } satisfies ChartCommand
     expect(() =>
-      store.run('work', { selector: 'id:work', objectId: 'watch:abc', command: remove }, 'agent')
-    ).toThrow('user edits')
-    expect(() =>
       run(remove, () => {
         throw new Error('detached')
       })
     ).toThrow('detached')
     expect(run({ action: 'list' }).objects).toEqual(['watch:abc'])
-    run(remove)
+    store.run('work', { selector: 'id:work', objectId: 'watch:abc', command: remove }, 'agent')
     expect(run({ action: 'open', revision }).state?.bars[0].close).toBe(41)
     expect(() => run({ action: 'open' })).toThrow('Unknown chart')
     expect(() => run({ action: 'timeframe', tf: '1D' })).toThrow('Unknown chart')

@@ -1,5 +1,5 @@
+import product from '../../shared/app-lifecycle/identity/loupist-product.json'
 import { isProgramBackground } from '../loupist/program-mode'
-import { isolatedDesktop, macLocalQa } from '../startup/mac-local-build'
 import { registerAgentCliConsent } from '../runtime/host-runtime-capabilities'
 import { randomUUID } from 'node:crypto'
 import { readdir } from 'node:fs/promises'
@@ -219,13 +219,11 @@ export async function composeDesktopCore(
   const { store, paths, native } = deps
   // Load interrupted deletion records before listings so first paint shows Deleting.
   await prepareWorktreeRemovalsForStore(store)
-  if (!macLocalQa) {
-    native.startObservers()
-  }
+  native.startObservers()
   startCoreObservers(core, store, deps)
   await initializeMainProcessAccountServices(core, {
     store,
-    homePath: isolatedDesktop ? paths.userData : paths.home,
+    homePath: product.strictLocalProfiles ? paths.userData : paths.home,
     isQuitting: native.isQuitting,
     openExternal: native.openExternal
   })
@@ -268,17 +266,13 @@ export async function composeDesktopCore(
   })
   const { userData: userDataPath, isPackaged } = paths
   configureRuntimeServices(core, runtime, { store, userDataPath, isPackaged })
-  if (!macLocalQa) {
-    installFirstWorkRenameHookSubscription(firstWorkRenameDeps(store, runtime))
-    installAgentTurnWorktreeActivity()
-  }
-  const setupPlugins = isolatedDesktop
+  installFirstWorkRenameHookSubscription(firstWorkRenameDeps(store, runtime))
+  installAgentTurnWorktreeActivity()
+  const setupPlugins = !product.hostedServicesEnabled
     ? (await import('../startup/plugin-startup/mac-local-plugins')).initializeMacLocalPlugins
     : setupMainProcessPlugins
   await setupPlugins(core, store)
-  if (!macLocalQa) {
-    startBrowserAutomation(core, runtime, native, paths.userData)
-  }
+  startBrowserAutomation(core, runtime, native, paths.userData)
   const maintenance = scheduleDeferredMaintenance(runtime, store, deps)
   if (maintenance) {
     registerDeferredDesktopCoreServices(core, runtime, store, native.isQuitting, maintenance)
@@ -306,10 +300,8 @@ export async function composeDesktopCore(
   }
   native.startCrashObservers()
   // Await duplicate-pane repair behind queued writes; all later phases must read the repaired tree.
-  if (!macLocalQa) {
-    await repairDuplicatePtyPanesOnStart(store, runtime)
-  }
-  if (!isolatedDesktop) {
+  await repairDuplicatePtyPanesOnStart(store, runtime)
+  if (product.providerHomeIntegrationEnabled) {
     registerAgentCliConsent(runtime, store)
     runtime.agentCliAutoUpdate().activate()
   }

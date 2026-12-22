@@ -1,10 +1,23 @@
-// Both Electron targets use profile-local services. The Finder bundle also verifies its archive.
-declare const LOUPIST_DESKTOP_TARGET: 'standard' | 'mac-local'
-// oxlint-disable-next-line unicorn/no-typeof-undefined -- Only Electron bundles define this constant.
-export const isolatedDesktop = typeof LOUPIST_DESKTOP_TARGET !== 'undefined'
-export const macLocalBuild = isolatedDesktop && LOUPIST_DESKTOP_TARGET === 'mac-local'
+import { userInfo } from 'node:os'
+
+// Only the archive admission policy depends on the Finder bundle.
+declare const LOUPIST_MAC_LOCAL_BUILD: boolean
+export const macLocalBuild =
+  // oxlint-disable-next-line unicorn/no-typeof-undefined -- Only the Finder bundle defines this flag.
+  typeof LOUPIST_MAC_LOCAL_BUILD !== 'undefined' && LOUPIST_MAC_LOCAL_BUILD
 export const macLocalQa =
-  isolatedDesktop && process.platform === 'darwin' && process.env.ORCA_BACKGROUND_LAUNCH === '1'
+  process.platform === 'darwin' && process.env.ORCA_BACKGROUND_LAUNCH === '1'
 
 export const macLocalId = 'ai.loupist.desktop.local'
 export const macLocalName = 'Loupist Local'
+
+let loginHome: string | undefined
+
+// OpenSSH and provider helpers may use the login account even when HOME is redirected.
+export function hasIsolatedMacHome() {
+  if (process.platform !== 'darwin' || process.env.HOME === undefined) {
+    return false
+  }
+  loginHome ??= userInfo().homedir
+  return !!loginHome && process.env.HOME !== loginHome
+}

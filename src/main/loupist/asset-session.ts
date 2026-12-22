@@ -10,9 +10,8 @@ import type {
   QuoteSnapshot
 } from '../../shared/desktop-assets'
 import { assetCommand } from './asset-command'
-import type { WorkerThreadFactory } from '../worker-threads/worker-thread-transport'
-import { choiceMatches, choiceForReuse, presentWatchEntry, type Choice } from './asset-selection'
-import { AssetCache, type AssetGrant } from './asset-cache'
+import { choiceMatches, choiceForReuse, watchEntries, type Choice } from './asset-selection'
+import { AssetCache, type AssetCacheOptions, type AssetGrant } from './asset-cache'
 import { accessWatchlist, StaleRevision, type SavedAsset } from './asset-watchlist'
 
 export type AssetRoute = {
@@ -28,7 +27,7 @@ class WithdrawnReference extends Error {}
 
 export function createAssetProfile(
   directory: string,
-  worker: WorkerThreadFactory,
+  worker: AssetCacheOptions['worker'],
   publish?: (change: WatchChange) => void,
   transport: OpenFigiTransport = openFigiPost
 ) {
@@ -73,7 +72,7 @@ export function createAssetProfile(
     grants.set(grant, { current, close })
     route.signal.addEventListener('abort', close, { once: true })
 
-    async function lookup(query: NormalizedQuery, online = false) {
+    function assetCache() {
       if (!current()) {
         throw new Error('Denied')
       }
@@ -83,7 +82,10 @@ export function createAssetProfile(
         authorize: (request, _query, action) =>
           (action === 'local' || action === 'public') && grants.get(request)?.current() === true
       })
-      const result = await cache.lookup(grant, query, online ? 'public' : 'local')
+      return cache
+    }
+    async function lookup(query: NormalizedQuery, online = false) {
+      const result = await assetCache().lookup(grant, query, online ? 'public' : 'local')
       if (!current()) {
         throw new Error('Denied')
       }
@@ -196,7 +198,8 @@ export function createAssetProfile(
           current,
           requestId,
           change,
-          'expectedRevision' in request ? request.expectedRevision : undefined
+          'expectedRevision' in request ? request.expectedRevision : undefined,
+          grant.signal
         )
       } catch (error) {
         if (error instanceof WithdrawnReference || error instanceof StaleRevision) {
@@ -216,12 +219,11 @@ export function createAssetProfile(
           route.onAdded?.(receipt.requestId, addedId, ticker)
         }
       }
-      const entries: WatchEntry[] = []
-      for (const row of book.rows) {
-        if (!current()) {
-          return null
-        }
-        entries.push(await presentWatchEntry(grant.scope, row, evidence))
+      const entries = await watchEntries(grant.scope, book.rows, (queries) =>
+        assetCache().lookupBatch(grant, queries)
+      )
+      if (!current()) {
+        return null
       }
       watched = entries
       const snapshot = quotes()

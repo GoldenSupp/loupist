@@ -1,3 +1,4 @@
+import { LoupistDomainError } from '../../../shared/loupist/domain-error'
 import { isReservedLensId } from '../../../shared/loupist/lens-id'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
@@ -14,7 +15,6 @@ import type { LensLibrary } from './store'
 import { digest } from './files'
 import { citationRefs, guardEvidence } from './guards'
 import {
-  changesHumanText,
   mergeAppend,
   mergeText,
   omitUserSections,
@@ -48,7 +48,7 @@ function stage(
       })
     )
   }
-  return { status: 'staged_conflict', suggestionId: id, reason: 'user_edit_conflict' } as const
+  return { status: 'staged_conflict', suggestionId: id, reason: 'revision_conflict' } as const
 }
 
 function mergeDraft(
@@ -68,7 +68,7 @@ function mergeDraft(
   ) {
     next = mergeAppend(original, current, append)
   }
-  if (next === undefined || changesHumanText(history, next)) {
+  if (next === undefined) {
     return
   }
   const updated = { ...draft, body: next }
@@ -76,12 +76,7 @@ function mergeDraft(
     if (isDeepStrictEqual(draft[field], base[field])) {
       Object.assign(updated, { [field]: head[field] })
     } else if (!isDeepStrictEqual(draft[field], head[field])) {
-      if (
-        !isDeepStrictEqual(base[field], head[field]) ||
-        history.some(
-          (p, i) => p.updatedBy !== 'agent' && !isDeepStrictEqual(p[field], history[i - 1]?.[field])
-        )
-      ) {
+      if (!isDeepStrictEqual(base[field], head[field])) {
         return
       }
     }
@@ -95,7 +90,7 @@ export function savePage(
   expectedRevision: number,
   citations: CitationSnapshot[],
   actor: Actor,
-  userInstructed = false,
+  direct = false,
   summary = '',
   append?: SectionPatch
 ) {
@@ -108,13 +103,13 @@ export function savePage(
     (!head && (expectedRevision !== 0 || history.length)) ||
     (head && (!base || head.archived || (agent && head.restricted)))
   ) {
-    throw new Error('lens_revision_conflict')
+    throw new LoupistDomainError('lens_revision_conflict')
   }
   if (!agent && head && head.revision !== expectedRevision) {
-    throw new Error('lens_revision_conflict')
+    throw new LoupistDomainError('lens_revision_conflict')
   }
   if (agent && omitUserSections(draft.body) !== draft.body) {
-    throw new Error('user_owned_section_protected')
+    throw new LoupistDomainError('user_owned_section_protected')
   }
   const merged = !!head && head.revision !== expectedRevision
   let candidate = draft
@@ -123,20 +118,13 @@ export function savePage(
     const references = safe && citationRefs(safe.body)
     if (
       !safe ||
-      (!userInstructed &&
-        citationRefs(omitUserSections(head.body)).some((id) => !references?.includes(id)))
+      (!direct && citationRefs(omitUserSections(head.body)).some((id) => !references?.includes(id)))
     ) {
       return stage(library, draft, expectedRevision, head.revision, citations, summary)
     }
     candidate = safe
   }
-  guardEvidence(
-    library,
-    candidate,
-    citations,
-    agent && draft.kind === 'method' && !userInstructed,
-    agent
-  )
+  guardEvidence(library, candidate, citations, agent && draft.kind === 'method' && !direct, agent)
   const body = agent && head ? restoreUserSections(head.body, candidate.body) : candidate.body
   if (head && !citations.length && isDeepStrictEqual({ ...head, ...candidate, body }, head)) {
     return { status: 'unchanged', id: draft.id, revision: head.revision, merged } as const
@@ -187,16 +175,13 @@ export function archivePage(
 ) {
   const head = library.pages.find((p) => p.id === id)
   if (!head || head.revision !== expectedRevision || head.archived) {
-    throw new Error('lens_revision_conflict')
+    throw new LoupistDomainError('lens_revision_conflict')
   }
   if (
     actor === 'agent' &&
-    (head.restricted ||
-      (!approved &&
-        (omitUserSections(head.body) !== head.body ||
-          library.revisions.some((p) => p.id === id && p.updatedBy !== 'agent'))))
+    (head.restricted || (!approved && omitUserSections(head.body) !== head.body))
   ) {
-    throw new Error('user_owned_section_protected')
+    throw new LoupistDomainError('user_owned_section_protected')
   }
   return publish(
     library,
@@ -229,7 +214,7 @@ export function resolveSuggestion(
     head.revision !== expectedRevision ||
     (accept && suggestion.headRevision !== head.revision)
   ) {
-    throw new Error('lens_revision_conflict')
+    throw new LoupistDomainError('lens_revision_conflict')
   }
   const result = accept
     ? savePage(
@@ -254,7 +239,7 @@ export function saveRules(
 ) {
   const rules = library.rules
   if (rules.revision !== expectedRevision) {
-    throw new Error('lens_revision_conflict')
+    throw new LoupistDomainError('lens_revision_conflict')
   }
   if (rules.body !== body || rules.enabled !== enabled) {
     library.rules = lensRules.parse({ body, enabled, revision: rules.revision + 1 })

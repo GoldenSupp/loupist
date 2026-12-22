@@ -16,13 +16,7 @@ import type {
   PortfolioRequest
 } from '../../shared/rpc-contract/loupist-params'
 import type { Access as WorkspaceStatus, Domain } from '../../shared/loupist/bridge'
-import {
-  confirmTransition,
-  focused,
-  needsFocus,
-  notify,
-  type ControlInput
-} from './desktop-controls'
+import { confirmTransition, notify, type ControlInput } from './desktop-controls'
 import type { LiveQuotes } from './live-quotes'
 import type { PortfolioReceipt } from '../../shared/loupist/portfolio'
 import { builtin } from './knowledge/builtin'
@@ -43,7 +37,6 @@ export function createWorkspaceRoom(
 ) {
   const { scope, workspace, project } = access
   const { storage, signal } = deps
-  const editor = desktopReader(access, signal)
   const changed = (domain: Domain, revoked = false) => {
     if (domain === 'knowledge') {
       deps.onKnowledgeChanged(workspace)
@@ -71,7 +64,6 @@ export function createWorkspaceRoom(
   )
   const active = () => access.current() && !signal.aborted
   const events = investmentEvents(workspace, active, access.owner.id)
-  const research = builtin(storage, scope, active, signal, publish)
   const bookChange = (
     receipt: PortfolioReceipt,
     request: PortfolioRequest,
@@ -109,7 +101,8 @@ export function createWorkspaceRoom(
         chat,
         (structured) => guarded('world', (context) => importWorld(context, structured)),
         live,
-        !cross || direct
+        !cross || direct,
+        lifetime
       )
     }
     const result = await builtin(storage, scope, live, lifetime, publish, session).run(
@@ -129,11 +122,12 @@ export function createWorkspaceRoom(
   async function dispatch(
     req: PortfolioRequest | KnowledgeRequest | LensWorkspaceRequest,
     a: Access,
-    ctx?: RpcContext
+    ctx?: RpcContext,
+    callerSignal = ctx?.signal
   ) {
     const caller = ctx?.orchestrationCaller
     const cross = !!a.session && caller?.kind !== 'peer' && caller?.workspaceId !== workspace
-    const live = ctx?.signal ? AbortSignal.any([signal, ctx.signal]) : signal
+    const live = callerSignal ? AbortSignal.any([signal, callerSignal]) : signal
     const valid = () => !live.aborted && a.current() && access.current()
     requireThat(valid(), 'denied')
     if ('lens' in req) {
@@ -143,7 +137,6 @@ export function createWorkspaceRoom(
       const id = req.lens.input?.observeCheck
       if (action === 'check.evaluate' && id !== undefined) {
         requireThat(!ctx && req.lens.id && typeof id === 'string', 'denied')
-        focused()
         const result = await collectLensAlerts(lensHost(a, live, 'user', valid), {
           pageId: req.lens.id,
           id
@@ -156,9 +149,6 @@ export function createWorkspaceRoom(
       const read =
         isLensLookup(req.lens) ||
         ['status', 'rules.get', 'suggestion.list', 'world.imports'].includes(action)
-      if (!ctx && !read) {
-        focused()
-      }
       const result = await executeLens(
         {
           ...lensHost(a, live, ctx ? 'agent' : 'user', valid),
@@ -180,9 +170,6 @@ export function createWorkspaceRoom(
         notifyProject(lensAlert)
       }
       return result
-    }
-    if (!ctx && needsFocus(req)) {
-      focused()
     }
     const result =
       'verb' in req || 'input' in req
@@ -215,19 +202,25 @@ export function createWorkspaceRoom(
     return result
   }
 
-  async function manage(input: ControlInput): Promise<WorkspaceStatus> {
+  async function manage(
+    input: ControlInput,
+    sender: Electron.WebContents,
+    caller: AbortSignal
+  ): Promise<WorkspaceStatus> {
+    const live = AbortSignal.any([signal, caller])
+    const valid = () => !live.aborted && active()
+    requireThat(valid(), 'denied')
+    const editor = desktopReader(access, live)
+    const research = builtin(storage, scope, valid, live, publish)
     const { domain, action, id } = input
-    if (action !== 'access') {
-      focused()
-    }
     if (action === 'promoteWorld') {
       requireThat(domain === 'knowledge' && id && /^[0-9a-f]{64}$/.test(id), 'denied')
-      await editor('world', (context) => promoteWorld(context, id, focused))
+      await editor('world', (context) => promoteWorld(context, id))
     }
     if (action === 'initializeWorld') {
       requireThat(domain === 'knowledge', 'denied')
       await editor('world', (context) =>
-        initializeWorld(context, focused, (detail) => confirmTransition(access.projectName, detail))
+        initializeWorld(context, (detail) => confirmTransition(sender, access.projectName, detail))
       )
       changed('knowledge')
     }
@@ -244,7 +237,7 @@ export function createWorkspaceRoom(
           verb: action === 'accept' ? 'apply' : 'discard',
           ref: id
         },
-        focused(),
+        true,
         true
       )
       if (action === 'accept' && draft.operation === 'configure') {

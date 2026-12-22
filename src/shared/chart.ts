@@ -80,6 +80,7 @@ export type ChartView = {
   events: ChartEvent[]
 }
 export type CitationSnapshot = ChartView & {
+  selectedBy?: 'agent' | 'user'
   id: string
   from: number
   to: number
@@ -171,7 +172,6 @@ export type ChartResult = {
     values: { timestamp: number; plots: PlotRow }[]
     previousTo?: number
   }
-  legacyAvailable?: boolean
 }
 
 export function feedStatus(feed: Feed | undefined, now: number) {

@@ -1,11 +1,9 @@
-use super::{
-    world::{decimal, Passage},
-    Identity, Role, Store,
-};
-use loupist_knowledge::{ObjectRef, Pin, Selection};
-use loupist_knowledge_boundary::Failure;
-use serde::Deserialize;
+use super::{Identity, Role, Store};
+use loupist_knowledge::Failure;
+use loupist_knowledge::{ObjectRef, Selection};
+use serde::{de::Error, Deserialize, Deserializer};
 use serde_json::{json, Value};
+use std::str::FromStr;
 use std::sync::atomic::{AtomicI32, Ordering};
 
 #[derive(Deserialize)]
@@ -42,15 +40,6 @@ pub(super) enum Request {
         source: String,
         selection: Selection,
     },
-    Verify {
-        version: u32,
-        identity: Identity,
-        #[serde(deserialize_with = "decimal")]
-        scope_epoch: i64,
-        #[serde(deserialize_with = "decimal")]
-        config_revision: i64,
-        pins: Vec<Passage>,
-    },
 }
 
 impl Request {
@@ -61,9 +50,6 @@ impl Request {
                 version, identity, ..
             }
             | Self::Capture {
-                version, identity, ..
-            }
-            | Self::Verify {
                 version, identity, ..
             } => (*version, identity),
         };
@@ -119,17 +105,6 @@ impl Request {
                 )?;
                 (head, Some(pin))
             }
-            Self::Verify {
-                scope_epoch,
-                config_revision,
-                pins,
-                ..
-            } => {
-                let head = (scope_epoch, config_revision);
-                let pins: Vec<_> = pins.into_iter().map(Pin::from).collect();
-                store.verify_author_pins(&ctx, head, &pins, live)?;
-                (head, None)
-            }
         };
         if !live() {
             return Err(Failure::Denied);
@@ -143,4 +118,14 @@ impl Request {
         }
         Ok(reply)
     }
+}
+
+fn decimal<'de, D: Deserializer<'de>, T: FromStr>(d: D) -> std::result::Result<T, D::Error> {
+    let digits = String::deserialize(d)?;
+    if digits.starts_with('0') || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(D::Error::custom("invalid revision"));
+    }
+    digits
+        .parse()
+        .map_err(|_| D::Error::custom("invalid revision"))
 }

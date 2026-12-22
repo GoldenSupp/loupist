@@ -1,3 +1,4 @@
+import { LoupistDomainError } from '../../../shared/loupist/domain-error'
 import formats from '../../../shared/loupist/upgrade/formats.json'
 import {
   investmentSchema,
@@ -40,7 +41,8 @@ async function enableWal(db: Database) {
 
 export async function openProfileDatabase(
   directory: string,
-  purpose: { ChartStore: typeof ChartStore } | 'journal'
+  purpose: { ChartStore: typeof ChartStore } | 'journal',
+  pin: boolean
 ) {
   checkFormat(
     isSqliteAvailable() && isAbsolute(directory) && (await realpath(directory)) === directory
@@ -71,7 +73,7 @@ export async function openProfileDatabase(
     }
   }
   await sides()
-  const lease = purpose === 'journal' ? pinKnowledgeFile(path) : undefined
+  const lease = pin ? pinKnowledgeFile(path) : undefined
   let db: Database | undefined
   try {
     db = new Database(path, { fileMustExist: true, timeout: 5000 })
@@ -149,13 +151,19 @@ class ProfileDatabase {
         ?.version ?? 0
     )
   }
-  run(request: Exclude<Request, { op: 'close' | 'lens' }>, live?: () => void): Reply {
+  run(
+    request: Exclude<
+      Request,
+      { op: 'close' | 'lens' | 'assets' | 'knowledge' | 'releaseKnowledge' }
+    >,
+    live?: () => void
+  ): Reply {
     const { id } = request
     const check = () => {
       this.check()
       live?.()
       if (request.cancelled && Atomics.load(request.cancelled, 0)) {
-        throw new Error('denied')
+        throw new LoupistDomainError('denied')
       }
     }
     check()
@@ -183,13 +191,7 @@ class ProfileDatabase {
     }
     if (request.op === 'chart') {
       checkFormat(this.charts)
-      const chart = this.charts.run(
-        scope,
-        request.request,
-        request.author,
-        check,
-        request.legacyScope
-      )
+      const chart = this.charts.run(scope, request.request, request.author, check)
       return { id, chart: chartReply(chart, request.request.command, request.author) }
     }
     const { db } = this
@@ -212,7 +214,7 @@ class ProfileDatabase {
     db.exec('BEGIN IMMEDIATE')
     try {
       if (this.version(request) !== expected || (guard && this.version(guard) !== guard.version)) {
-        throw new Error('conflict')
+        throw new LoupistDomainError('conflict')
       }
       const version = expected + 1
       db.prepare('INSERT OR REPLACE INTO records VALUES (?,?,?,?)').run(
@@ -220,11 +222,6 @@ class ProfileDatabase {
         scope,
         version,
         body
-      )
-      db.prepare('INSERT INTO changes(family,scope,version) VALUES (?,?,?)').run(
-        family,
-        scope,
-        version
       )
       check()
       db.exec('COMMIT')

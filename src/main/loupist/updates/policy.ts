@@ -1,11 +1,12 @@
+import product from '../../../shared/app-lifecycle/identity/loupist-product.json'
 import { constants } from 'node:fs'
 import { access, readFile, realpath } from 'node:fs/promises'
 import { dirname, join, win32 } from 'node:path'
 import type { App } from 'electron'
 import type { LoupistUpdateState } from '../../../shared/loupist/updates'
 import { desktopProfileCandidate } from '../../../shared/app-lifecycle/identity/loupist-profile'
-import { isolatedDesktop, macLocalBuild } from '../../startup/mac-local-build'
-import { isBackgroundLaunch } from '../../window/activation/foreground-activation-policy'
+import { macLocalBuild } from '../../startup/mac-local-build'
+import { isOrcadSidecarLaunch } from '../../window/activation/foreground-activation-policy'
 import { resolveOrcaInstallIdentity } from '../../uninstall/orca-install-identity'
 
 declare const LOUPIST_RELEASE_TAG: string | null
@@ -36,7 +37,7 @@ export async function resolveUpdateChannel(host: Host): Promise<Channel> {
     !host.packaged ||
     !host.standardDesktop ||
     host.serve ||
-    isBackgroundLaunch(host.env) ||
+    isOrcadSidecarLaunch(host.env) ||
     host.env.ELECTRON_RENDERER_URL ||
     host.env.ORCA_DEV_CLI_INVOCATION ||
     Object.keys(host.env).some((key) => /^(?:LOUPIST|ORCA)_(?:E2E|QA)(?:_|$)/i.test(key)) ||
@@ -99,7 +100,7 @@ export async function requireWritableMacBundle(exe: string): Promise<string> {
   return bundle
 }
 
-async function verifyMacHost(exe: string): Promise<boolean> {
+export async function verifyMacHost(exe: string): Promise<boolean> {
   const bundle = await requireWritableMacBundle(exe)
   const { runProcess } = await import('@orca/process-host')
   const requirement =
@@ -135,13 +136,17 @@ async function verifyWindowsInstaller(exe: string): Promise<boolean> {
   return identity.installKind === 'windows-installer'
 }
 
-export function desktopUpdateChannel(app: App, serve: boolean): Promise<Channel> {
+export function desktopUpdateChannel(
+  app: App,
+  serve: boolean,
+  refused?: (code: 'writable' | 'signature') => void
+): Promise<Channel> {
   return resolveUpdateChannel({
     platform: process.platform,
     arch: process.arch,
     packaged: app.isPackaged && !process.defaultApp,
     standardDesktop:
-      isolatedDesktop &&
+      product.nativeLaunchEnabled &&
       !macLocalBuild &&
       process.type === 'browser' &&
       app.getName() === 'Loupist' &&
@@ -162,6 +167,19 @@ export function desktopUpdateChannel(app: App, serve: boolean): Promise<Channel>
       return 'addon' in probe && probe.addon.hasNoPackageIdentity?.() === true
     },
     verifiedInstaller: () => verifyWindowsInstaller(app.getPath('exe')),
-    verifiedMac: () => verifyMacHost(app.getPath('exe'))
+    verifiedMac: async () => {
+      const exe = app.getPath('exe')
+      try {
+        await requireWritableMacBundle(exe)
+      } catch {
+        refused?.('writable')
+        return false
+      }
+      const signed = await verifyMacHost(exe).catch(() => false)
+      if (!signed) {
+        refused?.('signature')
+      }
+      return signed
+    }
   })
 }
