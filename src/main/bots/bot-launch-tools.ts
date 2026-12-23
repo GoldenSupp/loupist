@@ -1,7 +1,9 @@
 // A bot's tools as its agent CLI gets them for Orca's own checks and sign-ins, and the words a bot
 // session hears when its tools are off. The launch shape itself is `SessionMcpTools`.
+import { UNSAFE_SHIM, windowsShim } from './bot-tools-claude'
+import { managedTool } from './bot-tool-extensions'
 import type { BotToolProblem, BotToolServer } from '../../shared/bot-tools'
-import type { BotToolsCli } from './bot-tools-host'
+import type { BotToolsCli, BotToolsHome } from './bot-tools-host'
 import { botToolRelay, MCP_HOST_LIST_RELAY_OWNER } from './tool-relay/bot-tool-relay'
 import { SessionMcpTools, withSessionMcpToolsEnv } from '../mcp-servers/session-mcp-tools'
 import { botHostMcpAccess } from '../mcp-servers/bot-host-mcp-access'
@@ -43,17 +45,26 @@ export async function cliWithLaunchTools(
 
 /** A relayed tool's server that refused its saved values says so on the row. */
 export function withRelayProblems(
-  cli: BotToolsCli,
+  cli: BotToolsHome,
   servers: readonly BotToolServer[],
   problems: Record<string, BotToolProblem>
 ): Record<string, BotToolProblem> {
   const out = { ...problems }
   for (const server of servers) {
+    if (
+      process.platform === 'win32' &&
+      cli.agent === 'claude' &&
+      'command' in server &&
+      windowsShim(server) === 'unsafe'
+    ) {
+      out[server.name] = { kind: 'failed', detail: UNSAFE_SHIM }
+      continue
+    }
     const detail =
       'url' in server && server.credential
         ? botToolRelay.lastProblem(cli.folder, server.credential)
         : null
-    if (detail && out[server.name]) {
+    if (detail && (out[server.name] || managedTool(server))) {
       out[server.name] = { kind: 'failed', detail }
     }
   }

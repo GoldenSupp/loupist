@@ -39,11 +39,11 @@ export function useInvestmentGrid({
   const [prefs, setPrefs] = useInvestmentViewPrefs('loupist:prefs:bot-apps:v1', DEFAULTS)
   const installed = new Map(tools.map((tool) => [investmentAppOf(tool)?.id, tool]))
   const visible = investmentApps(locale, prefs.korea === true)
-  const apps = (
-    profiles
-      ? investmentApps(locale, true).filter((app) => visible.includes(app) || installed.has(app.id))
-      : visible
-  ).filter((app) => matchesAppQuery(query, app.id, app.name, app.aliases ?? '', appLine(app, t)))
+  const apps = investmentApps(locale, true).filter(
+    (app) =>
+      (visible.includes(app) || query.trim() || (profiles && installed.has(app.id))) &&
+      matchesAppQuery(query, app.id, app.name, app.aliases ?? '', appLine(app, t))
+  )
   const region = t('investment.apps.korea', 'Regional · Korea')
   const regional = apps.filter((app) => app.region === 'kr')
   const global = apps.filter((app) => app.region === 'global')
@@ -61,7 +61,18 @@ export function useInvestmentGrid({
             line={badge ?? appLine(app, t)}
             action={
               tool ? (
-                <ManageButton name={app.name} onClick={() => onManage(app.id)} />
+                <>
+                  {profiles && app.fields.length > 0 ? (
+                    <BotAppRowButton onClick={() => onSetup(app.id)}>
+                      {t('settings.bots.edit', 'Edit')}
+                    </BotAppRowButton>
+                  ) : null}
+                  <ManageButton name={app.name} onClick={() => onManage(app.id)} />
+                </>
+              ) : !visible.includes(app) ? (
+                <BotAppRowButton onClick={() => setPrefs({ korea: true })}>
+                  {t('investment.apps.enableKorea', 'Enable Korea')}
+                </BotAppRowButton>
               ) : (
                 <BotAppRowButton
                   aria-label={t('bots.connectors.addNamed', 'Add {{name}}', { name: app.name })}
@@ -82,7 +93,7 @@ export function useInvestmentGrid({
       <section aria-label={title(t)}>
         <BotAppCaption
           title={title(t)}
-          count={global.length}
+          count={apps.length}
           action={
             !/^ko(-|$)/i.test(locale) ? (
               <div className="flex items-center gap-2">

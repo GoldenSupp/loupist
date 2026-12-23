@@ -7,23 +7,35 @@ import type { ManagedToolCall } from '../../bots/bot-tool-extensions'
 import * as brokers from './brokers'
 import { dataTools, verifyData } from './data'
 import { tool, type AdapterTool } from './adapter-tool'
+import { hasBrokerAccount } from '../../../shared/loupist/investment-fields'
 import type { Connection } from './index'
 import { RateLimit } from './limits'
 import { OrderDenied, submitOrder } from './orders'
 import { context, protection } from './transport'
-import { isResponseObject, type Context } from './types'
+import { NoTossQuote } from './brokers/toss'
+import {
+  investmentProblems,
+  type InvestmentProblem
+} from '../../../shared/loupist/investment-problems'
+import { denied, isResponseObject, VerificationError, type Context } from './types'
 
 export function adapterTools(
   c: Connection,
   ctx: Context,
   signal: AbortSignal,
-  session?: string
+  grantActive?: () => Promise<boolean>
 ): AdapterTool[] {
   if (!c.app.orders) {
     return dataTools(ctx)
   }
   const crypto = ctx.id === 'upbit' || ctx.id === 'bithumb'
   const symbol = z.string().regex(crypto ? /^KRW-[A-Z0-9]{1,16}$/ : /^\d{6}$/)
+  const toss = ctx.id === 'toss'
+  const quoteSymbol = z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(crypto ? /^KRW-[A-Z0-9]{1,16}$/ : /^[0-9A-Z]{6}$/)
   const amount = z
     .string()
     .regex(crypto ? /^(?:0|[1-9]\d{0,14})(?:\.\d{1,8})?$/ : /^[1-9]\d{0,11}$/)
@@ -31,18 +43,22 @@ export function adapterTools(
   const tools = [
     tool(
       'quote',
-      crypto ? 'KRW market quote, e.g. KRW-BTC.' : 'KRX quote for a six-digit stock symbol.',
-      z.strictObject({ symbol }),
+      crypto
+        ? 'KRW market quote, e.g. KRW-BTC.'
+        : 'KRX quote for a six-character Korean symbol, e.g. 0101N0.',
+      z.strictObject({ symbol: quoteSymbol }),
       (p) => brokers.quote(ctx, p.symbol)
     )
   ]
-  if (!c.app.fields.every((field) => ctx.fields[field.key])) {
+  if (!hasBrokerAccount(c.app, ctx.fields)) {
     return tools
   }
   tools.push(
     tool(
       'account',
-      'Balances and holdings. KIS and Kiwoom return the first page only.',
+      toss
+        ? 'Holdings and valuation. Cash balance is excluded.'
+        : 'Balances and holdings. KIS and Kiwoom return the first page only.',
       z.strictObject({}),
       () => brokers.balance(ctx)
     )
@@ -51,9 +67,9 @@ export function adapterTools(
     tools.push(
       tool(
         'limit_order',
-        `Submit one ${c.environment} KRW limit order. Live orders require desktop approval.`,
+        `Submit one ${c.environment} KRW limit order. Only submit an order on a direct owner request. Do not retry automatically.`,
         z.strictObject({ symbol, side: z.enum(['buy', 'sell']), quantity: amount, price: amount }),
-        (order) => submitOrder(c, ctx, order, session, signal),
+        (order) => submitOrder(c, ctx, order, signal, grantActive),
         true
       )
     )
@@ -80,7 +96,7 @@ function content(text: string, isError = false) {
 }
 function failure(error: unknown, order: boolean) {
   if (error instanceof OrderDenied) {
-    return 'Live order not approved. Only an interactive owner turn can request confirmation in Loupist.'
+    return 'Order refused. An active local owner connection with orders enabled is required.'
   }
   if (order) {
     return 'Order status unknown. Check the account’s order history before submitting again.'
@@ -91,7 +107,7 @@ function failure(error: unknown, order: boolean) {
 export async function serveInvestment(
   call: ManagedToolCall,
   c: Connection,
-  session?: string,
+  grantActive?: () => Promise<boolean>,
   probe = false
 ): Promise<Response> {
   if (call.method !== 'POST') {
@@ -103,6 +119,7 @@ export async function serveInvestment(
   let id: string | number | null = null
   let order = false
   let calling = false
+  let managedProblem: InvestmentProblem | undefined
   const broker = c.app.orders || ['alpaca', 'binance', 'ibkr', 'ccxt'].includes(c.app.id)
   const label = broker ? (c.environment === 'paper' ? 'Paper (simulated)' : 'Live') : ''
   const meta = {
@@ -124,10 +141,15 @@ export async function serveInvestment(
         }
       }
     }
-    return Response.json({ jsonrpc: '2.0', id, result: data })
+    return Object.assign(Response.json({ jsonrpc: '2.0', id, result: data }), {
+      managedProblem,
+      managedCall: calling
+    })
   }
   const refuse = (message: string, code = -32602) =>
-    Response.json({ jsonrpc: '2.0', id, error: { code, message } })
+    Object.assign(Response.json({ jsonrpc: '2.0', id, error: { code, message } }), {
+      managedProblem
+    })
   try {
     const request = z
       .object({
@@ -161,7 +183,7 @@ export async function serveInvestment(
     }
     calling = method === 'tools/call'
     if (probe && calling) {
-      return new Response(null, { status: 403 })
+      return denied('workspace', 'probe-only')
     }
     const target = calling
       ? z
@@ -173,7 +195,7 @@ export async function serveInvestment(
       const { external } = await import('./external')
       return reply(scrub(await external(c, fields, call.answer.bearer, signal, protect, target)))
     }
-    const tools = adapterTools(c, context(c, fields, protect, signal), signal, session)
+    const tools = adapterTools(c, context(c, fields, protect, signal), signal, grantActive)
     if (!target) {
       return reply({
         tools: tools.map((t) => ({
@@ -186,7 +208,19 @@ export async function serveInvestment(
     }
     const selected = tools.find((t) => t.name === target.name)
     if (!selected) {
-      return refuse('Unknown or disabled tool.')
+      if (
+        (target.name === 'account' || target.name === 'limit_order') &&
+        c.app.fields.some((field) => field.key.endsWith('_ACCOUNT')) &&
+        !hasBrokerAccount(c.app, fields)
+      ) {
+        managedProblem = 'ACCOUNT'
+        return refuse(investmentProblems.ACCOUNT)
+      }
+      return refuse(
+        target.name === 'limit_order'
+          ? 'Orders are disabled for this connection.'
+          : 'Unknown or disabled tool.'
+      )
     }
     if (!selected.schema.safeParse(target.arguments).success) {
       return refuse('Invalid tool arguments.')
@@ -199,15 +233,30 @@ export async function serveInvestment(
       return new Response(null, { status: 401 })
     }
     if (error instanceof RateLimit || (error instanceof Error && error.message === 'EGW00133')) {
+      managedProblem = 'quota'
       const retryAfterSeconds = error instanceof RateLimit ? error.retryAfterSeconds : 60
       const code = error instanceof RateLimit ? error.code : 'EGW00133'
       const message = `${c.app.name} ${code}. Do not retry automatically. Retry-After: ${retryAfterSeconds} seconds.${order ? ' Check order history first.' : ''}`
       const data = { code, retryable: false, retryAfterSeconds }
       return calling
         ? reply({ ...content(message, true), structuredContent: data })
-        : Response.json({ jsonrpc: '2.0', id, error: { code: -32000, message, data } })
+        : Object.assign(
+            Response.json({ jsonrpc: '2.0', id, error: { code: -32000, message, data } }),
+            { managedProblem }
+          )
     }
-    const message = failure(error, order)
+    if (error instanceof NoTossQuote) {
+      return reply(content('Toss returned no matching KRX quote. Check the symbol.', true))
+    }
+    if (!order) {
+      managedProblem =
+        error instanceof VerificationError
+          ? error.reason
+          : error instanceof Error && error.message === 'Unauthorized'
+            ? 'AUTH'
+            : undefined
+    }
+    const message = managedProblem ? investmentProblems[managedProblem] : failure(error, order)
     return calling ? reply(content(message, true)) : refuse(message, -32000)
   }
 }
