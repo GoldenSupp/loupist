@@ -1,18 +1,20 @@
 import { useChartSelection } from './use-chart-selection'
 import { useTranslate } from '@/i18n/use-translate'
-import { lazy, Suspense, useCallback, useState } from 'react'
+import { lazy, Suspense, useCallback, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import { useLatestHandler } from '@/lib/use-latest-handler'
-import { supportsStudy } from '../../../../shared/chart-compute'
+import { resolveMaximizedPane } from './chart-pane-sync'
+import type { Timeframe } from '../../../../shared/rpc-contract/chart-params'
+import type { ChartCanvasControls } from './ChartCanvas'
+import { formatChartTime } from './chart-headline-format'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { ChartTools } from './ChartTools'
 import { ChartToolbar } from './ChartToolbar'
 import { ChartStudyLegends } from './ChartStudyLegends'
 import { ChartDataWindow } from './ChartDataWindow'
-import { hasVisiblePlots, studyVisible } from './chart-studies'
 import type { PaneBounds } from './chart-viewport'
 import { ChartHeader } from './ChartTitle'
-import { useChartImport } from './ChartImport'
 import type { InvestmentModel } from './investment-context'
 import { useStudyPanels } from './use-study-panels'
 import { useChart } from './use-chart'
@@ -28,25 +30,25 @@ const Canvas = lazy(() => import('./ChartCanvas'))
 export function ChartSurface({
   model,
   symbol,
-  revision,
-  openCsvOnMount = false
+  revision
 }: {
   model: InvestmentModel
   symbol: string
   revision?: string
-  openCsvOnMount?: boolean
 }) {
   const t = useTranslate()
   const { workspace, host } = model.scope
   const api = host === 'local' ? window.api?.assets : undefined
-  const pinned = openCsvOnMount ? undefined : revision
-  const { state, program, deleted, stale, retry, error, setError, selector, run } = useChart(
+  const pinned = revision
+  const [paneTf, setPaneTf] = useState<Timeframe | undefined>(undefined)
+  const canvasControls = useRef<ChartCanvasControls | null>(null)
+  const { state, program, deleted, stale, retry, error, setError, run } = useChart(
     api,
     workspace,
     symbol,
-    pinned
+    pinned,
+    paneTf
   )
-  const { load, confirmation } = useChartImport(model, api, selector, setError)
   const [table, setTable] = useState(false)
   const [dataWindow, setDataWindow] = useState(false)
   const [panes, setPanes] = useState<Record<string, PaneBounds>>({})
@@ -90,7 +92,7 @@ export function ChartSurface({
   } = tools
   const send = useLatestHandler(run)
   const inspect = useCallback(() => setDataWindow(true), [])
-  const { select, cite, key, clearCursor } = useChartSelection(
+  const { select, cite, key, switchTimeframe } = useChartSelection(
     data,
     !!pinned,
     table,
@@ -98,7 +100,8 @@ export function ChartSurface({
     run,
     setError,
     tools,
-    openPicker
+    openPicker,
+    setPaneTf
   )
   if (!api) {
     return (
@@ -108,17 +111,7 @@ export function ChartSurface({
     )
   }
   if (isEmptyChartObjectId(symbol)) {
-    return (
-      <>
-        <ChartEmptyState
-          model={model}
-          openCsvOnMount={openCsvOnMount}
-          error={error}
-          onSelectFile={(file) => void load(file)}
-        />
-        {confirmation}
-      </>
-    )
+    return <ChartEmptyState model={model} error={error} />
   }
   if (deleted) {
     return (
@@ -153,25 +146,13 @@ export function ChartSurface({
   }
   const { tf, bars, drawings, revision: dataRevision } = data
   const layoutRevision = data.layoutRevision
-  const zoom = layout.maximized
-  const maximized =
-    zoom &&
-    (zoom === 'candle_pane' ||
-      (zoom !== layout.leftAxis &&
-        data.studies.some(
-          (s) =>
-            s.paneId === zoom &&
-            studyVisible(s, tf) &&
-            supportsStudy(s, coverage) &&
-            hasVisiblePlots(s)
-        )))
-      ? zoom
-      : undefined
+  const maximized = resolveMaximizedPane(data, layout.maximized, layout.leftAxis, coverage)
   const selected = snapshot?.tf === tf ? snapshot : undefined
   return (
     <div
       className="flex min-h-0 flex-1 flex-col outline-none focus-visible:ring-1 focus-visible:ring-ring"
       tabIndex={0}
+      data-chart-surface=""
       aria-label={t('investment.chart.keys', 'Chart. Shift and arrow keys select bars.')}
       onKeyDown={key}
       onKeyDownCapture={(e) => {
@@ -196,11 +177,10 @@ export function ChartSurface({
         program={program}
         pinned={!!pinned}
         run={run}
-        load={load}
-        openCsvOnMount={openCsvOnMount}
       />
-      {confirmation}
       <ChartToolbar
+        model={model}
+        program={program}
         data={fullView}
         coverage={coverage}
         pinned={!!pinned}
@@ -226,12 +206,7 @@ export function ChartSurface({
             changeLayout({ series: view })
           }
         }}
-        setTimeframe={(value) => {
-          setTool('pan')
-          clearCursor()
-          readout.hover(-1)
-          run({ action: 'timeframe', tf: value })
-        }}
+        setTimeframe={switchTimeframe}
       />
       {dialogs}
       {tool === 'text' && (
@@ -254,14 +229,14 @@ export function ChartSurface({
           )}
         </p>
       )}
-      <div className="flex flex-wrap items-center">
+      <div className="flex flex-nowrap items-center overflow-x-auto scrollbar-none">
         {data.synthetic && (
-          <Badge variant="compactOutline" className="ml-3">
+          <Badge variant="compactOutline" className="ml-3 shrink-0">
             {t('investment.chart.syntheticData', 'Synthetic data')}
           </Badge>
         )}
         {!table && layout.series === 'heikin' && (
-          <Badge variant="compactOutline" className="ml-3">
+          <Badge variant="compactOutline" className="ml-3 shrink-0">
             {t('investment.chart.synthetic', 'Heikin Ashi · Synthetic candles, raw OHLC')}
           </Badge>
         )}
@@ -316,6 +291,19 @@ export function ChartSurface({
                   tool={tool}
                   note={note}
                   range={selected ? [selected.from, selected.to] : undefined}
+                  controlsRef={canvasControls}
+                  onRangeClamped={(clampedTf, startsAt) =>
+                    toast.message(
+                      t(
+                        'investment.chart.rangeClamped',
+                        '{{tf}} data starts {{date}} · Showing latest bars',
+                        {
+                          tf: clampedTf,
+                          date: formatChartTime(startsAt, clampedTf, data.sessionTimezone)
+                        }
+                      )
+                    )
+                  }
                   hover={(i) => {
                     if (i >= 0 || !dataWindow) {
                       readout.hover(i)
@@ -369,6 +357,7 @@ export function ChartSurface({
         events={data.events}
         drawings={drawings}
         revision={dataRevision}
+        onRangeJump={table ? undefined : (range) => canvasControls.current?.zoomToRange(range)}
       />
       {editor}
       {snapshot && (

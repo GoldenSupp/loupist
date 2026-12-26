@@ -24760,7 +24760,6 @@
         "failedCount": "{{count}} 個失敗",
         "needsYouCount": "{{count}} 個需要你",
         "newQuestions_other": "{{count}} 個新的工作者問題等待你回覆",
-        "waitingOnYouName": "{{name}} · 等待你處理",
         "moreQuestions": "還有 {{count}} 個等待你處理",
         "questions": "{{count}} 個等待你處理",
         "queuedQuestions": "排隊的工作者問題",
@@ -24804,7 +24803,8 @@
         "elsewhereRow_one": "{{chat}}，{{count}} 個工作者正在執行，開啟聊天",
         "elsewhereRowStatic_one": "{{chat}}，{{count}} 個工作者正在執行",
         "elsewhereSpoken_one": "其他聊天中有 {{count}} 個工作者正在執行",
-        "unknownAgent": "代理程式"
+        "unknownAgent": "代理程式",
+        "waitingOnYouName": "{{name}} · 等待你處理"
       },
       "webhookSetup": {
         "heading": "設定 Webhook",
@@ -28890,7 +28890,6 @@
       "scanning": "正在檢查…",
       "noAgents": "無需本地智慧體 CLI 即可開始。你可以隨時在設定中連線 Codex、Claude、Gemini、Grok 或 Pi。",
       "optional": "可選",
-      "openCsv": "開啟 CSV",
       "startBlank": "從空白開始"
     }
   },
@@ -31640,7 +31639,7 @@
         "name": "投資組合經理",
         "watches": "持股、權重與待決事項",
         "line": "找出哪些持股權重已偏離既有研究與上限。",
-        "firstChat": "先檢查關聯的投資組合帳本、Lens 筆記及已連接的市場或券商資料流，協助先接入常用券商、MCP 伺服器或 CSV 匯出檔，再依幣別檢視持股權重與待決研究筆記。",
+        "firstChat": "先檢查關聯的投資組合帳本、Lens 筆記及已連接的市場或券商資料流，協助先接入常用券商、MCP 伺服器或聊天中貼上的對帳單，再依幣別檢視持股權重與待決研究筆記。",
         "does": "按幣別區分實際與模擬持股，彙整各檔持股的待決事項。",
         "example1": "美元組合中第二大持股的比重升至 16%。",
         "example2": "Lens 裡記錄的利潤率隱憂尚未消除。",
@@ -31656,7 +31655,7 @@
         "name": "風險管理專員",
         "watches": "風險曝險上限",
         "line": "找出基金與個股重疊的風險曝險。",
-        "firstChat": "先檢查關聯的投資組合帳本、World 連結、我的規則及已連接的市場或帳戶資料流，協助先接入缺少的報價或基金成分股連接器、MCP 伺服器或本地 CSV，再檢視個股與基金之間的集中度與重疊曝險。",
+        "firstChat": "先檢查關聯的投資組合帳本、World 連結、我的規則及已連接的市場或帳戶資料流，協助先接入缺少的報價或基金成分股連接器、MCP 伺服器或我的程式碼載入腳本，再檢視個股與基金之間的集中度與重疊曝險。",
         "does": "根據我的規則檢查集中度，標示缺少的價格或基金持股資料。",
         "example1": "五檔股票與一檔基金在同一主題的合計曝險為 62%。",
         "example2": "你的上限是 40%，其中基金占了 12 個百分點。",
@@ -31696,7 +31695,7 @@
         "name": "量化與回測實驗室",
         "watches": "策略驗證",
         "line": "檢驗扣除成本後策略在樣本外的表現。",
-        "firstChat": "先檢查已連接的歷史行情資料流、圖表、Chart Script 和我的程式碼腳本，協助先接入歷史資料來源、API 或本地 CSV，再規劃納入交易成本與獨立樣本外測試期的可重現規則測試。",
+        "firstChat": "先檢查已連接的歷史行情資料流、圖表、Chart Script 和我的程式碼腳本，協助先接入歷史資料來源、API 或我的程式碼下載腳本，再規劃納入交易成本與獨立樣本外測試期的可重現規則測試。",
         "does": "在 Lens 記錄資料、費用與測試區間，檢查是否使用未來資訊。",
         "example1": "計入 15 個基點的成本後，夏普比率在樣本外從 1.31 降至 0.64。",
         "example2": "交易紀錄顯示了成本如何影響結果。",
@@ -35778,12 +35777,12 @@
     },
     "whatsNew": {
       "label": "Loupist 新功能",
-      "title": "在 World 處理文章時追蹤即時圖表",
-      "liveCharts": "開啟圖表，切換到 World 或 Lens，再回到圖表查看最新價格和指標。",
-      "history": "每個序列最多可顯示 100,000 根價格棒，每張圖表最多可加入 64 個指標。",
-      "articles": "World 可從每篇最大 512 KiB 的文章中擷取關係。",
-      "preview": "處理文章期間，你可以在 Lens 中預覽連結指向的頁面。",
-      "navigation": "即使頁面仍在載入，也能依照瀏覽順序返回或前進。"
+      "title": "整合研究、即時圖表與清爽工作區",
+      "description": "透過清晰易讀的差異檢視審核 World 與 Lens 更新，流暢切換即時圖表週期，簡潔追蹤多幣別部位。",
+      "worldLensIdentity": "在 World 中合併或保持實體分離，在保留我的筆記原樣的同時審核清晰易讀的 Lens 差異。",
+      "chartTimeframes": "讓圖表與自選列表的漲跌幅保持一致，同時將即時 1m 行情無縫銜接至 1D、1W 與 1M 價格棒。",
+      "portfolioCurrency": "在精簡的單欄投資組合中以原始幣別精確彙總多幣別部位，並透過沉穩的核准卡片確認變更。",
+      "automationsMyCode": "在我的程式碼中將本機腳本與機器人及自動化分開執行，並在自動啟動前自動檢查檔案變更。"
     }
   },
   "investment": {
@@ -35914,9 +35913,7 @@
       "utc": "UTC",
       "local": "圖表需要本地專案或資料夾工作區。",
       "loading": "正在載入圖表…",
-      "large": "檔案大小超過 32 MiB。",
       "keys": "圖表。按住 Shift 並使用方向鍵可選擇 K 線。",
-      "openCsv": "開啟 CSV",
       "prices": "價格",
       "indicators": "指標",
       "agents": "智慧體",
@@ -35945,8 +35942,6 @@
       "chat": "開啟工作區聊天以附加此區間",
       "copy": "複製引用和問題",
       "unavailable": "此聊天已不可用。",
-      "expected": "應包含 1 至 100,000 行日線資料，每行均需提供日期和收盤價。",
-      "badFile": "日線 CSV 或 JSON 無效。",
       "paneTitle": "{{symbol}} · 圖表",
       "status": {
         "batch": "批次更新",
@@ -35976,12 +35971,6 @@
       "compareLimit": "最多顯示 500 處價格變動和 500 處指標變動。",
       "compare": "與最新資料比較",
       "compareOne": "與最新資料比較 · 1 處變動",
-      "importFailed": "無法匯入此圖表。請檢查檔案後重試。",
-      "importChanged": "圖表已更改。請重新開啟檔案檢視。",
-      "importConflict": "名為“{{name}}”的圖表已存在",
-      "replaceWarning": "替換後，此圖表將變為固定快照。其他週期的資料、繪圖、選區和訊號關聯將被移除。已儲存的引用仍可使用。",
-      "replace": "替換圖表",
-      "keepBoth": "兩者均保留",
       "restart": "重新回放",
       "openLatest": "開啟最新圖表",
       "lineHint": "當前顯示收盤價。要繪製蠟燭圖，每根 K 線都需有開盤價、最高價和最低價。",
@@ -35993,7 +35982,6 @@
       "added": "已新增",
       "simulatedMinutes": "模擬分鐘 K 線",
       "simulatedDays": "示例資料 · 美元",
-      "invalidPriceRow": "請檢查第 {{row}} 行。日期須按升序排列且格式為 YYYY-MM-DD，並需提供收盤價和有效的價格範圍。",
       "snapshotUnavailable": "此圖表引用不可用。請開啟最新圖表。",
       "readFailed": "無法開啟此圖表。請檢查工作區和圖表名稱。",
       "limit": "繪圖數量已達上限。請移除一個繪圖後重試。",
@@ -36062,7 +36050,40 @@
       "activity": "資料與訊號",
       "quoteTime": "價格觀測時間 {{time}}",
       "priceReceived": "價格接收時間 {{time}}",
-      "messageReceived": "最後一條訊息 {{time}}"
+      "messageReceived": "最後一條訊息 {{time}}",
+      "rangeClamped": "{{tf}} 資料始於 {{date}} · 目前顯示最新 K 線",
+      "percentVisible": "% (可見)",
+      "percentVisibleHint": "相對於首根可見 K 線的漲跌幅",
+      "rangeJump": "範圍",
+      "tfPinned": "固定快照會保留原有週期。",
+      "tfFixedOnly": "固定快照僅包含 {{range}} K 線。",
+      "tfEmpty": "請先載入價格資料，再切換週期。",
+      "tfUnloaded": "尚未載入 {{tf}} K 線 · 點擊載入",
+      "tfWeeklyMonthly": "週線無法合併為月線。",
+      "loadLabel": "載入…",
+      "timeframe": "週期",
+      "moreTimeframes": "更多週期",
+      "loadTfTitle": "尚未載入 {{tf}} K 線",
+      "loadTfBody": "本機已有週期：{{min}}–{{max}}。載入 {{tf}} K 線以檢視盤中走勢（原有日線歷史與繪圖會完整保留）。",
+      "askLoadTf": "請智慧體載入 {{tf}} K 線",
+      "barChange": "漲跌",
+      "sessionPre": "盤前",
+      "sessionPost": "盤後",
+      "basis24h": "24小時",
+      "basisUtc": "UTC",
+      "basisPeriod": "週期",
+      "basisOpen": "開盤",
+      "ref24h": "滾動 24 小時基準",
+      "refUtcDay": "前一 UTC 日收盤價",
+      "refPriorDay": "前一日收盤價",
+      "refPeriod": "前一 {{period}} 收盤價",
+      "refOpen": "開盤價",
+      "refPrevClose": "昨收",
+      "sessionPreLong": "盤前交易",
+      "sessionPostLong": "盤後交易",
+      "sessionClosed": "休市",
+      "sessionRegular": "常規交易",
+      "latest": "最新"
     },
     "unavailable": "目前的工作區不支援此檢視。",
     "cancel": "取消",
@@ -36109,14 +36130,15 @@
       "extractRequest": "檢查要擷取到 World 的段落",
       "configureAction": "套用變更",
       "extractAction": "傳送前檢查",
-      "external": "在外部瀏覽器開啟"
+      "external": "在外部瀏覽器開啟",
+      "extractHint": "在您檢視並確認此段落前，不會傳送任何內容。",
+      "viewPassage": "顯示完整段落"
     },
     "programs": {
       "autoStart": "應用程式啟動時自動執行",
       "links": "連結圖表和投資組合",
       "title": "我的程式碼",
       "searchEmpty": "沒有符合搜尋條件的本機程式。",
-      "empty": "此工作區尚未註冊任何本機程式。",
       "view": "在自動化中檢視",
       "more": "另有 {{count}} 項",
       "less": "收起",
@@ -36131,7 +36153,6 @@
       "scheduleExample": "*/5 * * * * 或 5m",
       "commandExample": "示例 · python3",
       "argsExample": "示例 · collector.py",
-      "native": "智慧體自動化",
       "paper": "模擬交易",
       "live": "實盤交易",
       "data": "資料",
@@ -36171,7 +36192,6 @@
       "remove": "移除",
       "emptyLog": "暫無輸出",
       "add": "新增程式碼",
-      "hint": "檢查程式碼並選擇執行時間。",
       "here": "當前工作區",
       "all": "全部",
       "cancelled": "已取消授權，未啟動新的執行。",
@@ -36235,8 +36255,35 @@
       "drawerDescription": "無須離開對話即可檢視此程式的控制項、關聯目標與日誌。",
       "approveRestart": "核准並重新啟動",
       "linkedTargets": "關聯目標",
-      "commandDetails": "指令",
-      "confirmModified": "是否核准變更後的程式碼並執行此程式？"
+      "confirmModified": "是否核准變更後的程式碼並執行此程式？",
+      "logsCopied": "已複製輸出記錄。",
+      "logsCopyFailed": "無法複製記錄。",
+      "copyLogs": "複製",
+      "fileChangedBadge": "檔案已變更 · 需重新確認",
+      "subtitle": "直接在你電腦上執行的個人指令碼與本機工具，與機器人及 AI 排程彼此獨立。",
+      "emptyHeading": "此工作區尚無本機指令碼",
+      "emptyBody": "註冊 Python、Node 或 Shell 指令碼，用於收集自訂行情、同步投資組合持倉或執行排程篩選。",
+      "addScript": "新增本機指令碼",
+      "highlightLocalTitle": "本機執行，而非機器人",
+      "highlightLocalDesc": "直接在你的裝置上執行，完整掌控執行狀態與即時輸出記錄。",
+      "highlightVerifyTitle": "自動啟動前進行驗證",
+      "highlightVerifyDesc": "自動執行前檢查已核准的指令碼檔案是否有變更。",
+      "highlightLinksTitle": "連結圖表與投資組合",
+      "highlightLinksDesc": "將指令碼作為捷徑連結至特定圖表或投資組合。",
+      "nameExample": "例如：KRX 行情收集器",
+      "formDesc": "註冊此工作區中的本機指令碼。在你檢視並啟動之前，將儲存為已停止的草稿。",
+      "modifiedDetail": "自上次核准以來，指令碼檔案已變更。請先檢視程式碼，再核准並重新啟動。",
+      "autoStartDesc": "每次啟動前自動檢查已核准的指令碼檔案。",
+      "runOptionsAndDetails": "執行選項與詳情",
+      "autoStartOnShort": "自動啟動已開啟",
+      "autoStartOffShort": "手動啟動",
+      "backgroundOnShort": "結束後繼續執行",
+      "moreActions": "更多操作",
+      "confirmRemovePrompt": "要停止此腳本並從我的程式碼中移除嗎？",
+      "noLinkedTargets": "未連結圖表或投資組合",
+      "editLinks": "編輯連結",
+      "linkTargetsAction": "連結",
+      "errorBanner": "上次執行因錯誤結束。重新啟動前請查看記錄。"
     },
     "automations": {
       "scopeLabel": "自動化範圍",
@@ -36245,7 +36292,6 @@
         "promptPlaceholder": "摘要此追蹤清單的隔夜價格變動、申報公告與重點新聞。",
         "precheckPlaceholder": "python3 scripts/check_updates.py"
       },
-      "templatesSubtitle": "使用代理程式排程定期研究簡報與監控任務。",
       "templates": {
         "watchlistBrief": {
           "category": "追蹤清單",
@@ -36279,7 +36325,14 @@
       "folderRuns": "不同的執行可能會更改此資料夾中的同一檔案。",
       "folder": "資料夾",
       "label": "自動化",
-      "drawerDescription": "無須離開對話即可檢視此自動化的排程、執行紀錄與控制項。"
+      "drawerDescription": "無須離開對話即可檢視此自動化的排程、執行紀錄與控制項。",
+      "starterPickHint": "選擇入門範本即可預填排程，再依需求調整提示詞與頻率。",
+      "customSchedule": "建立自訂排程",
+      "heroTitle": "自動化定期研究與監控",
+      "heroDescription": "依任意週期安排代理檢查觀察清單、公告、World 證據或投資組合，也可由圖表訊號與工作區事件自動觸發。",
+      "starterTemplatesTitle": "入門範本",
+      "templatesClickHint": "點擊任一張卡片即可自訂",
+      "summaryCue": "定期排程與事件觸發器"
     },
     "lens": {
       "forecasts": {
@@ -36352,6 +36405,15 @@
       "importAlertsOff": "提醒不可用"
     },
     "worldCanvas": {
+      "identitySaved": "已儲存實體比對決定。",
+      "identityFailed": "請確認名稱是否正確，並核對先前的決定。",
+      "identityTitle": "核對實體名稱",
+      "identityHelp": "輸入兩個完整名稱。合併會彙整雙方的佐證，保持分開則可避免日後自動配對。",
+      "identityFirst": "第一個名稱",
+      "identityOther": "第二個名稱",
+      "identityMerge": "合併",
+      "identitySplit": "保持分開",
+      "clearIdentity": "復原決定",
       "omitted": "已略過 {{count}} 個連結。請縮小搜尋範圍以查看更多。",
       "partial": "部分連結已隱藏。請縮小搜尋範圍以查看更多。",
       "legacyPrivate": "私人 · 對聊天隱藏",
@@ -36484,9 +36546,6 @@
       "resetClock": "批准後會重置投資組合的事件時間。歷史記錄將保留。",
       "superseded": "已被版本 {{revision}} 取代。請基於最新的投資組合重新提交變更建議。",
       "review": "待稽核",
-      "before": "當前持倉",
-      "after": "擬變更後的持倉",
-      "frame": "完整變更",
       "apply": "應用更改",
       "revision": "版本",
       "failed": "工作區資料不可用。請重新整理後重試。",
@@ -36585,7 +36644,6 @@
     "kw": {
       "chart": "圖表",
       "ticker": "證券代號",
-      "csv": "CSV",
       "price": "價格",
       "world": "World",
       "graph": "圖譜",
@@ -36599,7 +36657,6 @@
       "watch": "關注",
       "symbols": "代號"
     },
-    "addAction": "新增",
     "addCustomInline": "將“{{name}}”新增為自定義標籤",
     "addShort": "新增",
     "citeInChat": "在聊天中引用",
@@ -36609,7 +36666,6 @@
     "kind": {
       "chart": "圖表"
     },
-    "noHoldingsTitle": "投資組合中暫無持倉",
     "openChartForAsset": "開啟圖表",
     "searching": "正在檢查本地記錄…",
     "watchAppendedShort": "已新增到草稿",
@@ -36636,7 +36692,7 @@
     },
     "watchSearchPlaceholder": "依代碼或 FIGI 搜尋已儲存的標的，或新增標籤…",
     "portfolioView": {
-      "connectGuide": "透過聊天、CSV 或只讀 MCP 連線匯入持倉。",
+      "connectGuide": "在聊天中貼上持倉、連線唯讀 MCP 伺服器，或透過我的程式碼同步。",
       "kpi": {
         "cash": "現金",
         "pendingChanges": "{{count}} 項待稽核",
@@ -36672,7 +36728,9 @@
         "legacy": "已匯入",
         "restored": "已恢復",
         "revertedFrom": "從版本 {{revision}} 恢復",
-        "snapshot": "全量更新"
+        "snapshot": "全量更新",
+        "updatedCount": "{{count}} 項已更新",
+        "removedCount": "{{count}} 項已移除"
       },
       "historyLoading": "正在載入歷史記錄…",
       "historyEmpty": "暫無變動記錄。",
@@ -36703,9 +36761,43 @@
       "version": "版本 {{revision}}",
       "sharedAcrossProjects": "此個人資料的所有專案共享投資組合。",
       "missingBook": "投資組合 {{id}} 不可用。",
-      "staleTotals": "彙總包含過期持倉。請更新每個標記的投資組合中的全部持倉。"
+      "staleTotals": "彙總包含過期持倉。請更新每個標記的投資組合中的全部持倉。",
+      "liveModeHint": "實際持股 · 唯讀",
+      "paperModeHint": "模擬練習帳本",
+      "costBasis": "成本基礎",
+      "weight": "權重",
+      "recordUpdate": "記錄更新",
+      "noCashRecorded": "尚未記錄現金",
+      "excludesCash": "不含現金餘額",
+      "holdingAndCashMeta": "{{holdings}} 項持股 · {{cash}} 項現金",
+      "currencyCount": "追蹤 {{count}} 種貨幣",
+      "allocationByCurrency": "依貨幣配置",
+      "noFxConversion": "依原幣別精確彙總 · 不進行跨幣別換算",
+      "investedLabel": "已投資",
+      "activityTitle": "活動與變更歷史",
+      "emptyHeroTitle": "集中追蹤你的持股",
+      "emptyHeroDesc": "建立支援 USD、KRW、JPY、EUR、TWD 等任意市場與貨幣的實盤或模擬組合。透過在聊天中貼上對帳單、連線唯讀券商或 MCP 伺服器，或執行我的程式碼腳本更新持倉，Loupist 不會自動下單。",
+      "emptyCreateDesc": "建立實盤或模擬投資組合以整理持股與現金。",
+      "emptyRecordDesc": "貼上股數、現金或券商摘要，檢視確認後再儲存。",
+      "emptyConnectDesc": "與代理一起設定唯讀券商、MCP 或我的程式碼同步。",
+      "reviewPrompt": "請彙總我已記錄的 Loupist 投資組合持股、現金餘額、貨幣分佈與待檢視更新。僅陳述事實，請勿提供交易建議。",
+      "subtitle": "跨全球市場與貨幣追蹤持股、現金與未實現損益，並於此設定檔的所有專案中共用。",
+      "subtitleReadOnly": "檢視全球市場與貨幣的持股、現金餘額與未實現損益。",
+      "updateViaChat": "透過聊天更新",
+      "askReview": "請代理檢視投資組合",
+      "singleHoldingAndCashMeta": "1 項持股 · {{cash}} 項現金",
+      "proposal": {
+        "added": "新增",
+        "updated": "更新",
+        "removed": "移除",
+        "addedCount": "+{{count}} 新增",
+        "updatedCount": "{{count}} 更新",
+        "removedCount": "−{{count}} 移除",
+        "unchanged": "{{count}} 項未變更",
+        "reviewHint": "儲存前請核對部位變動。歷史紀錄會保留。",
+        "technicalDetails": "技術詳情"
+      }
     },
-    "portfolioEmptyHint": "建立投資組合，在聊天中記錄持倉，或連線只讀 CSV 或 MCP 資料來源。",
     "portfolioHeading": "投資組合",
     "watchCustomCurrencyPlaceholder": "例如 KRW",
     "watchCustomExchangePlaceholder": "市場程式碼",
@@ -37144,7 +37236,21 @@
       "connections": "反向連結和區域性圖譜",
       "timeline": "演變與歷史記錄",
       "noHeadings": "新增標題可方便地瀏覽此頁面。",
-      "noCitations": "此頁面尚未引用任何來源。"
+      "noCitations": "此頁面尚未引用任何來源。",
+      "unsavedIdentityChange": "草稿未儲存。請先檢查現有頁面，再套用變更。",
+      "curation": "AI 審閱建議",
+      "curationFailed": "無法儲存審閱設定。",
+      "curationHelp": "閒置時，會將公開頁面文字和引用的 World 摘錄傳送給所選模型，每天最多三頁。每項變更均由你審核。我的筆記不會傳送。",
+      "curationSetup": "若要接收建議，請啟用知識功能並在 World 中選擇背景模型。",
+      "suggestionDismissed": "已忽略建議。",
+      "suggestionWorldDistillation": "依據近期 World 證據的更新建議。",
+      "suggestionStaleRefresh": "針對已過時或待複核項目的更新建議。",
+      "suggestionContradictionReview": "存在相互衝突的證據，需要你審核。",
+      "suggestionSplitProposal": "建議審核是否拆分此頁面。",
+      "suggestionDuplicateMerge": "可能存在重複頁面，需要你審核。",
+      "acceptSuggestion": "套用建議",
+      "dismissSuggestion": "忽略",
+      "conflictHint": "您的筆記將保持不變。接受前請比較變更。"
     },
     "exchange": {
       "choose": "請選擇不超過 8 MiB 的檔案。",
@@ -37231,6 +37337,9 @@
       "thisChat": "在此聊天中使用知識",
       "workspace": "{{name}} 的設定",
       "hint": "這是此處聊天的預設設定。關閉後，此機器人將無法訪問 World、Lens 和“我的規則”。"
+    },
+    "watchQuote": {
+      "lastChartClose": "最近圖表收盤價 · {{detail}}"
     }
   },
   "wslRuntimeRetired": {
@@ -37406,7 +37515,7 @@
     "loadingPanel": "正在載入面板…"
   },
   "landing": {
-    "welcomeSubtitle": "與智慧體一起開始研究、開啟本地 CSV 檔案，或開啟資料夾。",
+    "welcomeSubtitle": "與智慧體一起開始研究，或開啟資料夾。",
     "openFolder": "開啟資料夾"
   }
 }

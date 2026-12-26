@@ -24120,7 +24120,6 @@
         "newQuestions_one": "{{count}} pregunta nueva de un trabajador espera tu respuesta",
         "newQuestions_other": "{{count}} preguntas nuevas de trabajadores esperan tu respuesta",
         "newQuestions_many": "{{count}} preguntas nuevas de trabajadores esperan tu respuesta",
-        "waitingOnYouName": "{{name}} · Esperando tu respuesta",
         "moreQuestions": "{{count}} más esperando tu respuesta",
         "questions": "{{count}} esperando tu respuesta",
         "queuedQuestions": "Preguntas de trabajadores en cola",
@@ -24167,7 +24166,8 @@
         "subagentsAndCommandsRegion": "Subagentes y comandos en segundo plano",
         "allMixedRegion": "Trabajadores, subagentes y comandos en segundo plano",
         "subagentCount_many": "{{count}} subagentes",
-        "unknownAgent": "Agente"
+        "unknownAgent": "Agente",
+        "waitingOnYouName": "{{name}} · Esperando tu respuesta"
       },
       "webhookSetup": {
         "heading": "Configura un webhook",
@@ -29486,7 +29486,6 @@
       "scanning": "Comprobando…",
       "noAgents": "Para empezar no necesitas una CLI de agente local. Puedes conectar Codex, Claude, Gemini, Grok o Pi en cualquier momento desde Configuración.",
       "optional": "Opcional",
-      "openCsv": "Abrir CSV",
       "startBlank": "Empezar en blanco"
     }
   },
@@ -32303,7 +32302,7 @@
         "name": "Gestor de cartera",
         "watches": "Posiciones, pesos y decisiones pendientes",
         "line": "Detecta dónde el peso de una posición se ha alejado de tu análisis y tus límites.",
-        "firstChat": "Revisa los libros vinculados de Cartera, las notas de Lens y los feeds conectados de mercado o bróker, ayuda primero a conectar tu bróker preferido, servidor MCP o archivo CSV y luego compara los pesos por divisa frente a las notas de análisis pendientes.",
+        "firstChat": "Revisa los libros vinculados de Cartera, las notas de Lens y los feeds conectados de mercado o bróker, ayuda primero a conectar tu bróker preferido, servidor MCP o extractos pegados en el chat y luego compara los pesos por divisa frente a las notas de análisis pendientes.",
         "does": "Separa posiciones reales y simuladas por divisa y reúne las decisiones pendientes.",
         "example1": "Tu segunda posición ya pesa un 16% en la cartera en dólares.",
         "example2": "La duda sobre el margen sigue abierta en Lens.",
@@ -32319,7 +32318,7 @@
         "name": "Control de riesgos",
         "watches": "Límites de exposición",
         "line": "Identifica riesgos comunes a fondos y acciones.",
-        "firstChat": "Revisa los libros vinculados de Cartera, los vínculos de World, Mis reglas y los feeds conectados de mercado o cuentas, ayuda primero a conectar conectores faltantes de precios o composición de fondos, servidores MCP o CSV locales y luego evalúa la concentración y el solapamiento entre acciones y fondos.",
+        "firstChat": "Revisa los libros vinculados de Cartera, los vínculos de World, Mis reglas y los feeds conectados de mercado o cuentas, ayuda primero a conectar conectores faltantes de precios o composición de fondos, servidores MCP o cargadores de Mi código y luego evalúa la concentración y el solapamiento entre acciones y fondos.",
         "does": "Contrasta la concentración con Mis reglas e identifica precios o composiciones que faltan.",
         "example1": "Cinco acciones y un fondo suman un 62% de exposición al mismo tema.",
         "example2": "Tu límite es el 40%. El fondo aporta 12 puntos porcentuales.",
@@ -32359,7 +32358,7 @@
         "name": "Laboratorio cuantitativo y de pruebas históricas",
         "watches": "Pruebas de estrategias",
         "line": "Comprueba tu regla fuera de muestra tras descontar costes.",
-        "firstChat": "Revisa los feeds conectados de datos históricos, Gráficos, Chart Scripts y scripts de Mi código, ayuda primero a conectar fuentes históricas, API o CSV locales y luego diseña una prueba reproducible de reglas con costes y un periodo de validación fuera de muestra.",
+        "firstChat": "Revisa los feeds conectados de datos históricos, Gráficos, Chart Scripts y scripts de Mi código, ayuda primero a conectar fuentes históricas, API o descargadores de Mi código y luego diseña una prueba reproducible de reglas con costes y un periodo de validación fuera de muestra.",
         "does": "Registra datos, costes y periodos en Lens y busca sesgos por información futura.",
         "example1": "Con 15 puntos básicos de costes, el índice de Sharpe bajó de 1,31 a 0,64 fuera de muestra.",
         "example2": "El registro de operaciones muestra el impacto de los costes.",
@@ -36414,12 +36413,12 @@
     },
     "whatsNew": {
       "label": "Novedades de Loupist",
-      "title": "Sigue los gráficos mientras trabaja World",
-      "liveCharts": "Abre un gráfico, cambia a World o Lens y vuelve al gráfico para consultar el último precio y los indicadores.",
-      "history": "Puedes ver hasta 100.000 barras por serie y 64 indicadores por gráfico.",
-      "articles": "World extrae relaciones de artículos de hasta 512 KiB cada uno.",
-      "preview": "Mientras se procesan los artículos, puedes ver una vista previa de las páginas enlazadas en Lens.",
-      "navigation": "Atrás y Adelante siguen el orden de tus visitas aunque la página aún se esté cargando."
+      "title": "Investigación, gráficos en vivo y espacios limpios",
+      "description": "Revisa cambios de World y Lens con comparaciones claras, cambia marcos temporales en vivo con fluidez y sigue posiciones multidivisa sin ruido.",
+      "worldLensIdentity": "Combina o mantén separadas entidades en World y revisa diferencias legibles en Lens sin tocar Tus notas.",
+      "chartTimeframes": "Mantén alineado el porcentaje de cambio entre gráficos y Lista de seguimiento mientras los datos de 1m en vivo se integran en barras 1D, 1W y 1M.",
+      "portfolioCurrency": "Sigue posiciones multidivisa en una Cartera enfocada de una sola columna con totales exactos en cada moneda y tarjetas de aprobación claras.",
+      "automationsMyCode": "Ejecuta scripts locales en Mi código por separado de Bots y Automatizaciones, con verificación automática de cambios antes del inicio automático."
     }
   },
   "investment": {
@@ -36550,9 +36549,7 @@
       "utc": "UTC",
       "local": "Los gráficos requieren un espacio de trabajo local de proyecto o carpeta.",
       "loading": "Cargando gráfico…",
-      "large": "El archivo supera los 32 MiB.",
       "keys": "Gráfico. Usa Mayús y las flechas para seleccionar barras.",
-      "openCsv": "Abrir CSV",
       "prices": "Precios",
       "indicators": "Indicadores",
       "agents": "Agentes",
@@ -36581,8 +36578,6 @@
       "chat": "Abre un chat del espacio de trabajo para adjuntar este intervalo",
       "copy": "Copiar cita y pregunta",
       "unavailable": "El chat ya no está disponible.",
-      "expected": "Se esperan entre 1 y 100 000 filas diarias con fecha y precio de cierre.",
-      "badFile": "El archivo CSV o JSON de datos diarios no es válido.",
       "paneTitle": "{{symbol}} · Gráfico",
       "status": {
         "batch": "Por lotes",
@@ -36612,12 +36607,6 @@
       "compareLimit": "Se muestran hasta 500 cambios de precios y 500 cambios de indicadores.",
       "compare": "Comparar con lo último",
       "compareOne": "Comparar con lo último · 1 cambio",
-      "importFailed": "No se pudo importar el gráfico. Revisa el archivo e inténtalo de nuevo.",
-      "importChanged": "El gráfico cambió. Vuelve a abrir el archivo para revisarlo.",
-      "importConflict": "Ya existe un gráfico llamado «{{name}}»",
-      "replaceWarning": "Al reemplazar este gráfico se convertirá en una instantánea fija. Se eliminarán las demás resoluciones, los dibujos, la selección y los vínculos con señales. Las citas guardadas seguirán disponibles.",
-      "replace": "Reemplazar gráfico",
-      "keepBoth": "Conservar ambos",
       "restart": "Reiniciar la reproducción",
       "openLatest": "Abrir el gráfico más reciente",
       "lineHint": "Se muestran precios de cierre. Las velas requieren el precio de apertura, el máximo y el mínimo de cada barra.",
@@ -36629,7 +36618,6 @@
       "added": "Añadido",
       "simulatedMinutes": "Barras simuladas de un minuto",
       "simulatedDays": "Datos de muestra · USD",
-      "invalidPriceRow": "Revisa la fila {{row}}. Las fechas deben ir en orden ascendente con el formato YYYY-MM-DD. Incluye el precio de cierre y límites de precio válidos.",
       "snapshotUnavailable": "Esta cita del gráfico no está disponible. Abre el gráfico más reciente.",
       "readFailed": "No se pudo abrir el gráfico. Comprueba el espacio de trabajo y el nombre del gráfico.",
       "limit": "Se alcanzó el límite de dibujos. Elimina uno e inténtalo de nuevo.",
@@ -36698,7 +36686,40 @@
       "activity": "Datos y señales",
       "quoteTime": "Precio observado a las {{time}}",
       "priceReceived": "Precio recibido a las {{time}}",
-      "messageReceived": "Último mensaje a las {{time}}"
+      "messageReceived": "Último mensaje a las {{time}}",
+      "rangeClamped": "Los datos de {{tf}} comienzan el {{date}} · Mostrando las barras más recientes",
+      "percentVisible": "% (visible)",
+      "percentVisibleHint": "Variación porcentual desde la primera barra visible",
+      "rangeJump": "Rango",
+      "tfPinned": "Las instantáneas fijadas conservan su intervalo original.",
+      "tfFixedOnly": "La instantánea fija solo incluye barras de {{range}}.",
+      "tfEmpty": "Carga datos de precios antes de cambiar de intervalo.",
+      "tfUnloaded": "Barras de {{tf}} sin cargar · Haz clic para cargar",
+      "tfWeeklyMonthly": "Las barras semanales no pueden agruparse en velas mensuales.",
+      "loadLabel": "Cargar…",
+      "timeframe": "Intervalo",
+      "moreTimeframes": "Más intervalos",
+      "loadTfTitle": "Las barras de {{tf}} aún no están cargadas",
+      "loadTfBody": "Disponible localmente: {{min}}–{{max}}. Carga barras de {{tf}} para ver velas intradía (tu historial diario y tus dibujos se mantienen intactos).",
+      "askLoadTf": "Pedir al agente que cargue barras de {{tf}}",
+      "barChange": "Cambio",
+      "sessionPre": "Pre",
+      "sessionPost": "Post",
+      "basis24h": "24h",
+      "basisUtc": "UTC",
+      "basisPeriod": "Período",
+      "basisOpen": "Apertura",
+      "ref24h": "Referencia móvil de 24 h",
+      "refUtcDay": "Cierre del día UTC anterior",
+      "refPriorDay": "Cierre del día anterior",
+      "refPeriod": "Cierre de {{period}} anterior",
+      "refOpen": "Apertura de sesión",
+      "refPrevClose": "Cierre anterior",
+      "sessionPreLong": "Premercado",
+      "sessionPostLong": "Posmercado",
+      "sessionClosed": "Cerrado",
+      "sessionRegular": "Sesión regular",
+      "latest": "Último"
     },
     "unavailable": "Esta vista no está disponible en el espacio de trabajo actual.",
     "cancel": "Cancelar",
@@ -36745,14 +36766,15 @@
       "extractRequest": "Revisar un fragmento para extraer datos en World",
       "configureAction": "Aplicar cambio",
       "extractAction": "Revisar antes de enviar",
-      "external": "Abrir en navegador externo"
+      "external": "Abrir en navegador externo",
+      "extractHint": "No se envía nada hasta que revises y confirmes este fragmento.",
+      "viewPassage": "Mostrar fragmento completo"
     },
     "programs": {
       "autoStart": "Iniciar al abrir la aplicación",
       "links": "Vincular gráficos y carteras",
       "title": "Mi código",
       "searchEmpty": "Ningún programa local coincide con tu búsqueda.",
-      "empty": "Todavía no hay programas locales registrados en este espacio de trabajo.",
       "view": "Ver en Automatizaciones",
       "more": "+{{count}} más",
       "less": "Ver menos",
@@ -36767,7 +36789,6 @@
       "scheduleExample": "*/5 * * * * o 5m",
       "commandExample": "Ejemplo · python3",
       "argsExample": "Ejemplo · collector.py",
-      "native": "Automatizaciones de agentes",
       "paper": "Simulación",
       "live": "Operaciones reales",
       "data": "Datos",
@@ -36807,7 +36828,6 @@
       "remove": "Eliminar",
       "emptyLog": "Aún no hay salida",
       "add": "Añadir código",
-      "hint": "Revisa el código y elige cuándo se ejecuta.",
       "here": "Este espacio de trabajo",
       "all": "Todo",
       "cancelled": "Autorización cancelada. No se inició ninguna ejecución nueva.",
@@ -36871,8 +36891,35 @@
       "drawerDescription": "Consulta controles, destinos y registros de este programa sin salir del chat.",
       "approveRestart": "Aprobar y reiniciar",
       "linkedTargets": "Destinos vinculados",
-      "commandDetails": "Comando",
-      "confirmModified": "¿Aprobar el código modificado y ejecutar este programa?"
+      "confirmModified": "¿Aprobar el código modificado y ejecutar este programa?",
+      "logsCopied": "Registros de salida copiados.",
+      "logsCopyFailed": "No se pudieron copiar los registros.",
+      "copyLogs": "Copiar",
+      "fileChangedBadge": "Archivo modificado · Revisión requerida",
+      "subtitle": "Scripts personales y herramientas locales que se ejecutan directamente en tu equipo, aparte de Bots y tareas de IA.",
+      "emptyHeading": "Aún no hay scripts locales en este espacio de trabajo",
+      "emptyBody": "Registra scripts de Python, Node o shell para recopilar datos propios, sincronizar posiciones de cartera o ejecutar filtros programados.",
+      "addScript": "Añadir script local",
+      "highlightLocalTitle": "Ejecución local, no es un Bot",
+      "highlightLocalDesc": "Se ejecuta en tu equipo con control total y registros en vivo.",
+      "highlightVerifyTitle": "Verificado antes del inicio automático",
+      "highlightVerifyDesc": "Los archivos aprobados se comprueban en busca de cambios antes de iniciarse automáticamente.",
+      "highlightLinksTitle": "Vinculable a Gráficos y Cartera",
+      "highlightLinksDesc": "Adjunta scripts como accesos rápidos en gráficos o carteras concretas.",
+      "nameExample": "p. ej., Recolector de precios KRX",
+      "formDesc": "Registra un script local de este espacio de trabajo. Se guarda como borrador detenido hasta que lo revises e inicies.",
+      "modifiedDetail": "El archivo del script cambió desde tu última aprobación. Revisa el código antes de aprobar y reiniciar.",
+      "autoStartDesc": "Comprueba automáticamente los archivos aprobados antes de cada inicio.",
+      "runOptionsAndDetails": "Opciones de ejecución y detalles",
+      "autoStartOnShort": "Inicio automático activo",
+      "autoStartOffShort": "Inicio manual",
+      "backgroundOnShort": "Sigue al salir",
+      "moreActions": "Más acciones",
+      "confirmRemovePrompt": "¿Detener y eliminar este script de Mi código?",
+      "noLinkedTargets": "No hay gráficos ni carteras vinculados",
+      "editLinks": "Editar enlaces",
+      "linkTargetsAction": "Vincular",
+      "errorBanner": "La última ejecución terminó con un error. Revisa los registros antes de volver a iniciar."
     },
     "automations": {
       "scopeLabel": "Alcance de automatización",
@@ -36881,7 +36928,6 @@
         "promptPlaceholder": "Resume movimientos de precios nocturnos, presentaciones regulatorias y noticias clave de esta lista de seguimiento.",
         "precheckPlaceholder": "python3 scripts/check_updates.py"
       },
-      "templatesSubtitle": "Programa resúmenes periódicos de análisis y seguimiento con un agente.",
       "templates": {
         "watchlistBrief": {
           "category": "Lista de seguimiento",
@@ -36915,7 +36961,14 @@
       "folderRuns": "Varias ejecuciones pueden modificar los mismos archivos de esta carpeta.",
       "folder": "Carpeta",
       "label": "Automatización",
-      "drawerDescription": "Consulta la programación, ejecuciones y controles de esta automatización sin salir del chat."
+      "drawerDescription": "Consulta la programación, ejecuciones y controles de esta automatización sin salir del chat.",
+      "starterPickHint": "Elige una plantilla inicial para rellenar el horario y ajusta la instrucción y la frecuencia.",
+      "customSchedule": "Crear horario personalizado",
+      "heroTitle": "Automatiza la investigación y el seguimiento recurrentes",
+      "heroDescription": "Programa agentes para revisar tu lista de seguimiento, presentaciones, evidencias de World o cartera en cualquier cadencia, o activa ejecuciones por señales y eventos.",
+      "starterTemplatesTitle": "Plantillas iniciales",
+      "templatesClickHint": "Haz clic en una tarjeta para personalizarla",
+      "summaryCue": "Horarios recurrentes y activadores por eventos"
     },
     "lens": {
       "forecasts": {
@@ -36988,6 +37041,15 @@
       "importAlertsOff": "Alertas no disponibles"
     },
     "worldCanvas": {
+      "identitySaved": "Se guardó la decisión.",
+      "identityFailed": "Comprueba los nombres exactos y las decisiones anteriores.",
+      "identityTitle": "Revisar nombres de entidades",
+      "identityHelp": "Escribe dos nombres exactos. Combinar agrupa las pruebas. Mantener separados evita que se asocien automáticamente en el futuro.",
+      "identityFirst": "Primer nombre",
+      "identityOther": "Segundo nombre",
+      "identityMerge": "Combinar",
+      "identitySplit": "Mantener separados",
+      "clearIdentity": "Deshacer decisión",
       "omitted": "Se omitieron {{count}} enlaces. Acota la búsqueda para ver más.",
       "partial": "Algunos enlaces están ocultos. Acota la búsqueda para ver más.",
       "legacyPrivate": "Privado · oculto en los chats",
@@ -37120,9 +37182,6 @@
       "resetClock": "La aprobación restablece la hora del evento de la cartera. El historial se conserva.",
       "superseded": "La revisión {{revision}} sustituyó esta propuesta. Envía otra con la versión más reciente de la cartera.",
       "review": "Pendiente de revisión",
-      "before": "Posiciones actuales",
-      "after": "Posiciones propuestas",
-      "frame": "Cambio completo",
       "apply": "Aplicar cambios",
       "revision": "Revisión",
       "failed": "Los datos del espacio de trabajo no están disponibles. Actualiza la vista e inténtalo de nuevo.",
@@ -37221,7 +37280,6 @@
     "kw": {
       "chart": "gráfico",
       "ticker": "símbolo bursátil",
-      "csv": "csv",
       "price": "precio",
       "world": "World",
       "graph": "grafo",
@@ -37235,7 +37293,6 @@
       "watch": "seguir",
       "symbols": "símbolos"
     },
-    "addAction": "Añadir",
     "addCustomInline": "Añadir «{{name}}» como etiqueta manual",
     "addShort": "Añadir",
     "citeInChat": "Citar en el chat",
@@ -37245,7 +37302,6 @@
     "kind": {
       "chart": "Gráfico"
     },
-    "noHoldingsTitle": "Aún no hay posiciones en la cartera",
     "openChartForAsset": "Abrir gráfico",
     "searching": "Comprobando los registros locales…",
     "watchAppendedShort": "Añadido al borrador",
@@ -37272,7 +37328,7 @@
     },
     "watchSearchPlaceholder": "Buscar valores guardados por símbolo o FIGI, o añadir una etiqueta…",
     "portfolioView": {
-      "connectGuide": "Importa posiciones mediante el chat, un archivo CSV o una conexión MCP de solo lectura.",
+      "connectGuide": "Pega posiciones en el chat, conecta un servidor MCP de solo lectura o sincroniza con Mi código.",
       "kpi": {
         "cash": "Efectivo",
         "pendingChanges": "{{count}} pendientes de revisión",
@@ -37308,7 +37364,9 @@
         "legacy": "Importado",
         "restored": "Restaurada",
         "revertedFrom": "De la versión {{revision}}",
-        "snapshot": "Actualización completa"
+        "snapshot": "Actualización completa",
+        "updatedCount": "{{count}} actualizadas",
+        "removedCount": "{{count}} eliminadas"
       },
       "historyLoading": "Cargando historial…",
       "historyEmpty": "Aún no hay cambios registrados.",
@@ -37339,9 +37397,43 @@
       "version": "Versión {{revision}}",
       "sharedAcrossProjects": "Las carteras se comparten entre todos los proyectos de este perfil.",
       "missingBook": "La cartera {{id}} no está disponible.",
-      "staleTotals": "Los totales incluyen posiciones desactualizadas. Actualiza todas las posiciones de cada cartera marcada."
+      "staleTotals": "Los totales incluyen posiciones desactualizadas. Actualiza todas las posiciones de cada cartera marcada.",
+      "liveModeHint": "Posiciones reales, solo lectura",
+      "paperModeHint": "Cartera simulada de práctica",
+      "costBasis": "Costo base",
+      "weight": "Peso",
+      "recordUpdate": "Registrar cambio",
+      "noCashRecorded": "Sin efectivo registrado",
+      "excludesCash": "Excluye saldos en efectivo",
+      "holdingAndCashMeta": "{{holdings}} posiciones, {{cash}} efectivo",
+      "currencyCount": "{{count}} divisas seguidas",
+      "allocationByCurrency": "Asignación por divisa",
+      "noFxConversion": "Totales exactos en origen — sin conversión de divisas",
+      "investedLabel": "Invertido",
+      "activityTitle": "Actividad e historial de cambios",
+      "emptyHeroTitle": "Controla tus posiciones en un solo lugar",
+      "emptyHeroDesc": "Crea carteras reales o simuladas en cualquier mercado y divisa (USD, KRW, JPY, EUR, TWD y más). Actualiza posiciones pegando extractos en el chat, con un bróker o servidor MCP de solo lectura, o con scripts de Mi código; Loupist nunca ejecuta órdenes automáticamente.",
+      "emptyCreateDesc": "Crea una cartera real o simulada para organizar posiciones y efectivo.",
+      "emptyRecordDesc": "Pega acciones, efectivo o un resumen del bróker y revísalo antes de guardar.",
+      "emptyConnectDesc": "Configura con tu agente una sincronización de solo lectura con bróker, MCP o Mi código.",
+      "reviewPrompt": "Resume mis posiciones, saldos en efectivo, exposición por divisa y cambios pendientes registrados en Loupist. Informa solo hechos sin recomendar operaciones.",
+      "subtitle": "Sigue posiciones, efectivo y P&G no realizada en mercados y divisas globales — compartido entre proyectos de este perfil.",
+      "subtitleReadOnly": "Revisa posiciones, saldos en efectivo y P&G no realizada en mercados y divisas globales.",
+      "updateViaChat": "Actualizar por chat",
+      "askReview": "Pedir revisión al agente",
+      "singleHoldingAndCashMeta": "1 posición, {{cash}} efectivo",
+      "proposal": {
+        "added": "Añadido",
+        "updated": "Actualizado",
+        "removed": "Eliminado",
+        "addedCount": "+{{count}} añadidos",
+        "updatedCount": "{{count}} actualizados",
+        "removedCount": "−{{count}} eliminados",
+        "unchanged": "{{count}} sin cambios",
+        "reviewHint": "Revisa los cambios de posiciones antes de guardar. El historial se conserva.",
+        "technicalDetails": "Detalles técnicos"
+      }
     },
-    "portfolioEmptyHint": "Crea una cartera, registra posiciones en el chat o conecta una fuente CSV o MCP de solo lectura.",
     "portfolioHeading": "Cartera",
     "watchCustomCurrencyPlaceholder": "P. ej., KRW",
     "watchCustomExchangePlaceholder": "Código de mercado",
@@ -37780,7 +37872,21 @@
       "connections": "Enlaces entrantes y grafo local",
       "timeline": "Evolución e historial",
       "noHeadings": "Añade encabezados para navegar por esta página.",
-      "noCitations": "Esta página no cita ninguna fuente."
+      "noCitations": "Esta página no cita ninguna fuente.",
+      "unsavedIdentityChange": "No se guardó el borrador. Revisa la página existente antes de aplicar los cambios.",
+      "curation": "Sugerencias de la IA",
+      "curationFailed": "No se pudo guardar la configuración de revisión.",
+      "curationHelp": "Durante la inactividad se enviarán al modelo elegido el texto público y los fragmentos citados de World de hasta tres páginas al día. Tú revisas cada cambio. Tus notas siguen siendo privadas.",
+      "curationSetup": "Activa Conocimiento y elige un modelo en segundo plano en World para recibir sugerencias.",
+      "suggestionDismissed": "Sugerencia descartada.",
+      "suggestionWorldDistillation": "Actualización sugerida a partir de evidencia reciente de World.",
+      "suggestionStaleRefresh": "Actualización sugerida para un elemento desactualizado o pendiente.",
+      "suggestionContradictionReview": "Hay evidencia contradictoria que requiere tu revisión.",
+      "suggestionSplitProposal": "Se sugiere revisar la división de esta página.",
+      "suggestionDuplicateMerge": "Una posible página duplicada requiere tu revisión.",
+      "acceptSuggestion": "Aplicar sugerencia",
+      "dismissSuggestion": "Descartar",
+      "conflictHint": "Tus notas permanecen intactas. Compara los cambios antes de aceptar."
     },
     "exchange": {
       "choose": "Elige un archivo de hasta 8 MiB.",
@@ -37867,6 +37973,9 @@
       "thisChat": "Usar Conocimiento en este chat",
       "workspace": "Ajustes · {{name}}",
       "hint": "Es el ajuste predeterminado de los chats de aquí. Desactívalo para impedir que este bot acceda a World, Lens y Mis reglas."
+    },
+    "watchQuote": {
+      "lastChartClose": "Último cierre del gráfico · {{detail}}"
     }
   },
   "wslRuntimeRetired": {
@@ -38043,7 +38152,7 @@
     "loadingPanel": "Cargando panel…"
   },
   "landing": {
-    "welcomeSubtitle": "Empieza a investigar con un agente, abre un CSV local o abre una carpeta.",
+    "welcomeSubtitle": "Empieza a investigar con un agente o abre una carpeta.",
     "openFolder": "Abrir carpeta"
   }
 }

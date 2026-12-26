@@ -128,9 +128,13 @@ function Surface({
     .join(' · ')
   useLayoutEffect(() => {
     if (isFocused && section.current && !section.current.contains(document.activeElement)) {
-      section.current.focus({ preventScroll: true })
+      const target =
+        (objectRef.kind === 'chart'
+          ? section.current.querySelector<HTMLElement>('[data-chart-surface]')
+          : null) ?? section.current
+      target.focus({ preventScroll: true })
     }
-  }, [isFocused])
+  }, [isFocused, objectRef.kind])
   return (
     <section
       tabIndex={-1}
@@ -168,7 +172,9 @@ function Surface({
                 objectRef.kind === 'lens' ||
                 objectRef.kind === 'setup'
               ? 'flex h-full min-h-0 w-full flex-col wrap-anywhere'
-              : 'mx-auto flex max-w-4xl flex-col gap-5 p-4 wrap-anywhere @md:p-6'
+              : objectRef.kind === 'portfolio'
+                ? 'mx-auto flex max-w-5xl flex-col gap-5 p-4 wrap-anywhere @md:p-6'
+                : 'mx-auto flex max-w-4xl flex-col gap-5 p-4 wrap-anywhere @md:p-6'
         }
       >
         <header className={hasOwnHeader ? 'sr-only' : 'space-y-0.5'}>
@@ -183,7 +189,6 @@ function Surface({
             model={model}
             symbol={objectRef.objectId}
             revision={objectRef.revision}
-            openCsvOnMount={objectRef.revision === 'csv-pending'}
           />
         ) : objectRef.kind === 'knowledge' ? (
           <KnowledgeHub key="knowledge" model={model} initialTab="world" />

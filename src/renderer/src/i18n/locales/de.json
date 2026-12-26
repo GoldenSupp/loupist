@@ -24763,7 +24763,6 @@
         "needsYouCount": "{{count}} mit Rückfrage",
         "newQuestions_one": "{{count}} neue Worker-Frage wartet auf dich",
         "newQuestions_other": "{{count}} neue Worker-Fragen warten auf dich",
-        "waitingOnYouName": "{{name}} · Wartet auf dich",
         "moreQuestions": "{{count}} weitere auf dich wartend",
         "questions": "{{count}} auf dich wartend",
         "queuedQuestions": "Wartende Worker-Fragen",
@@ -24804,7 +24803,8 @@
         "subagentCount_other": "{{count}} Unteragenten",
         "subagentsAndCommandsRegion": "Unteragenten und Hintergrundbefehle",
         "allMixedRegion": "Worker, Unteragenten und Hintergrundbefehle",
-        "unknownAgent": "Agent"
+        "unknownAgent": "Agent",
+        "waitingOnYouName": "{{name}} · Wartet auf dich"
       },
       "webhookSetup": {
         "heading": "Webhook einrichten",
@@ -29156,7 +29156,6 @@
       "scanning": "Wird geprüft…",
       "noAgents": "Für den Einstieg brauchst du keine lokale Agenten-CLI. Du kannst Codex, Claude, Gemini, Grok oder Pi jederzeit in den Einstellungen verbinden.",
       "optional": "Optional",
-      "openCsv": "CSV öffnen",
       "startBlank": "Leer starten"
     }
   },
@@ -31577,7 +31576,7 @@
         "name": "Portfoliomanagement",
         "watches": "Bestände, Gewichte und offene Entscheidungen",
         "line": "Zeigt, wo Positionsgewichte von Ihrer Analyse und Ihren Grenzen abweichen.",
-        "firstChat": "Prüft verknüpfte Portfolio-Bücher, Lens-Notizen sowie verbundene Markt- oder Broker-Feeds, hilft zuerst beim Verbinden von Broker, MCP-Server oder CSV-Export und vergleicht danach die Gewichte je Währung mit offenen Analysepunkten.",
+        "firstChat": "Prüft verknüpfte Portfolio-Bücher, Lens-Notizen sowie verbundene Markt- oder Broker-Feeds, hilft zuerst beim Verbinden von Broker, MCP-Server oder im Chat eingefügten Auszügen und vergleicht danach die Gewichte je Währung mit offenen Analysepunkten.",
         "does": "Trennt echte und simulierte Bestände nach Währung und sammelt offene Entscheidungen.",
         "example1": "Ihre zweitgrößte Position erreicht 16 % des Dollardepots.",
         "example2": "Die Margenfrage in Lens ist weiterhin offen.",
@@ -31593,7 +31592,7 @@
         "name": "Risikokontrolle",
         "watches": "Risikogrenzen",
         "line": "Erkennen Sie gemeinsame Risiken in Fonds und Einzelaktien.",
-        "firstChat": "Prüft verknüpfte Portfolio-Bücher, World-Verknüpfungen, Meine Regeln sowie verbundene Markt- oder Kontofeeds, hilft zuerst beim Ergänzen fehlender Kurs- oder Fondsbestands-Konnektoren, MCP-Server oder lokaler CSV-Dateien und prüft danach Konzentration und Überschneidungen über Aktien und Fonds.",
+        "firstChat": "Prüft verknüpfte Portfolio-Bücher, World-Verknüpfungen, Meine Regeln sowie verbundene Markt- oder Kontofeeds, hilft zuerst beim Ergänzen fehlender Kurs- oder Fondsbestands-Konnektoren, MCP-Server oder Mein-Code-Skripte und prüft danach Konzentration und Überschneidungen über Aktien und Fonds.",
         "does": "Prüft Konzentration anhand Ihrer Regeln und markiert fehlende Preise oder Fondsanteile.",
         "example1": "Fünf Aktien und ein Fonds ergeben 62 % in einem Thema.",
         "example2": "Ihre Grenze liegt bei 40 %. Der Fonds trägt 12 Prozentpunkte bei.",
@@ -31633,7 +31632,7 @@
         "name": "Quant- und Backtest-Labor",
         "watches": "Strategietests",
         "line": "Prüfen Sie Ihre Regel nach Kosten an unbekannten Daten.",
-        "firstChat": "Prüft verbundene historische Markt-Feeds, Charts, Chart Scripts und Mein-Code-Skripte, hilft zuerst beim Verbinden historischer Datenquellen, APIs oder lokaler CSV-Dateien und entwirft dann einen reproduzierbaren Regeltest mit Kosten und getrenntem Testzeitraum.",
+        "firstChat": "Prüft verbundene historische Markt-Feeds, Charts, Chart Scripts und Mein-Code-Skripte, hilft zuerst beim Verbinden historischer Datenquellen, APIs oder Mein-Code-Downloader und entwirft dann einen reproduzierbaren Regeltest mit Kosten und getrenntem Testzeitraum.",
         "does": "Erfasst Daten, Gebühren und Zeiträume in Lens und prüft auf vorweggenommene Informationen.",
         "example1": "Mit 15 Basispunkten Kosten fiel die Sharpe-Ratio im Prüfzeitraum von 1,31 auf 0,64.",
         "example2": "Das Handelsprotokoll zeigt den Kosteneffekt.",
@@ -35778,12 +35777,12 @@
     },
     "whatsNew": {
       "label": "Neues in Loupist",
-      "title": "Live-Charts im Blick behalten",
-      "liveCharts": "Öffne einen Chart und wechsle zu World oder Lens. Kehre zum Chart zurück, um den aktuellen Kurs und die Indikatoren zu sehen.",
-      "history": "Bis zu 100.000 Balken pro Datenreihe und 64 Indikatoren pro Chart.",
-      "articles": "World extrahiert Beziehungen aus Artikeln mit bis zu 512 KiB Text pro Artikel.",
-      "preview": "Während der Verarbeitung kannst du verlinkte Seiten in Lens als Vorschau öffnen.",
-      "navigation": "Auch beim Laden einer Seite kannst du im Verlauf vor- und zurückgehen."
+      "title": "Recherche, Live-Charts und klare Arbeitsbereiche",
+      "description": "Prüfe Änderungen in World und Lens mit gut lesbaren Diffs, wechsle Live-Zeitrahmen reibungslos und behalte Bestände in mehreren Währungen im Blick.",
+      "worldLensIdentity": "Führe Einträge in World zusammen oder halte sie getrennt und prüfe verständliche Lens-Diffs, während Meine Notizen unverändert bleiben.",
+      "chartTimeframes": "Halte die prozentuale Veränderung zwischen Charts und Watchlist einheitlich, während Live-1m-Feeds nahtlos in 1D-, 1W- und 1M-Balken einfließen.",
+      "portfolioCurrency": "Verfolge Bestände in mehreren Währungen in einem übersichtlichen einspaltigen Portfolio mit exakten Originalwährungssummen und ruhigen Freigabekarten.",
+      "automationsMyCode": "Führe lokale Skripte in Mein Code getrennt von Bots und Automatisierungen aus – mit automatischer Dateiänderungsprüfung vor dem Autostart."
     }
   },
   "investment": {
@@ -35914,9 +35913,7 @@
       "utc": "UTC",
       "local": "Für Charts ist ein lokales Projekt oder ein lokaler Ordner als Arbeitsbereich erforderlich.",
       "loading": "Chart wird geladen…",
-      "large": "Datei ist größer als 32 MiB.",
       "keys": "Chart. Mit Umschalt- und Pfeiltasten wählst du Balken aus.",
-      "openCsv": "CSV öffnen",
       "prices": "Kurse",
       "indicators": "Indikatoren",
       "agents": "Agenten",
@@ -35945,8 +35942,6 @@
       "chat": "Öffne einen Chat im Arbeitsbereich, um diesen Bereich anzuhängen",
       "copy": "Quellenverweis und Frage kopieren",
       "unavailable": "Der Chat ist nicht mehr verfügbar.",
-      "expected": "Erwartet werden 1 bis 100.000 Tagesdatensätze mit Datum und Schlusskurs.",
-      "badFile": "Ungültige Tagesdaten im CSV- oder JSON-Format.",
       "paneTitle": "{{symbol}} · Chart",
       "status": {
         "batch": "Stapelimport",
@@ -35976,12 +35971,6 @@
       "compareLimit": "Angezeigt werden bis zu 500 Kursänderungen und 500 Änderungen an Indikatoren.",
       "compare": "Mit aktuellem Stand vergleichen",
       "compareOne": "Mit aktuellem Stand vergleichen · 1 Änderung",
-      "importFailed": "Chart konnte nicht importiert werden. Prüfe die Datei und versuche es erneut.",
-      "importChanged": "Der Chart hat sich geändert. Öffne die Datei erneut, um ihn zu prüfen.",
-      "importConflict": "Ein Chart mit dem Namen „{{name}}“ ist bereits vorhanden",
-      "replaceWarning": "Beim Ersetzen wird der Chart als feste Momentaufnahme gespeichert. Andere Zeitauflösungen, Zeichnungen, die Auswahl und Signalverknüpfungen werden entfernt. Gespeicherte Quellenverweise bleiben erhalten.",
-      "replace": "Chart ersetzen",
-      "keepBoth": "Beide behalten",
       "restart": "Wiedergabe neu starten",
       "openLatest": "Aktuellen Chart öffnen",
       "lineHint": "Schlusskurse werden angezeigt. Für Kerzen sind Eröffnungskurs, Hoch und Tief für jeden Balken erforderlich.",
@@ -35993,7 +35982,6 @@
       "added": "Hinzugefügt",
       "simulatedMinutes": "Simulierte Minutenbalken",
       "simulatedDays": "Beispieldaten · USD",
-      "invalidPriceRow": "Prüfe Zeile {{row}}. Verwende aufsteigende Datumswerte im Format YYYY-MM-DD, einen Schlusskurs und gültige Kursgrenzen.",
       "snapshotUnavailable": "Dieser Chartverweis ist nicht verfügbar. Öffne den aktuellen Chart.",
       "readFailed": "Chart konnte nicht geöffnet werden. Prüfe Arbeitsbereich und Chartnamen.",
       "limit": "Maximale Anzahl an Zeichnungen erreicht. Entferne eine Zeichnung und versuche es erneut.",
@@ -36062,7 +36050,40 @@
       "activity": "Daten und Signale",
       "quoteTime": "Kurs erfasst um {{time}}",
       "priceReceived": "Kurs empfangen um {{time}}",
-      "messageReceived": "Letzte Nachricht um {{time}}"
+      "messageReceived": "Letzte Nachricht um {{time}}",
+      "rangeClamped": "{{tf}}-Daten beginnen am {{date}} · Aktuellste Balken werden angezeigt",
+      "percentVisible": "% (sichtbar)",
+      "percentVisibleHint": "Prozentuale Änderung ab dem ersten sichtbaren Balken",
+      "rangeJump": "Zeitraum",
+      "tfPinned": "Angeheftete Snapshots behalten ihr ursprüngliches Zeitintervall.",
+      "tfFixedOnly": "Der feste Snapshot enthält nur {{range}}-Balken.",
+      "tfEmpty": "Lade zuerst Kursdaten, bevor du das Zeitintervall wechselst.",
+      "tfUnloaded": "{{tf}}-Balken nicht geladen · Zum Laden klicken",
+      "tfWeeklyMonthly": "Wochenbalken können nicht zu Monatskerzen zusammengefasst werden.",
+      "loadLabel": "Laden…",
+      "timeframe": "Zeitintervall",
+      "moreTimeframes": "Weitere Zeitintervalle",
+      "loadTfTitle": "{{tf}}-Balken sind noch nicht geladen",
+      "loadTfBody": "Lokal verfügbar: {{min}}–{{max}}. Lade {{tf}}-Balken für Intraday-Kerzen (dein Tagesverlauf und deine Zeichnungen bleiben erhalten).",
+      "askLoadTf": "Agenten bitten, {{tf}}-Balken zu laden",
+      "barChange": "Änderung",
+      "sessionPre": "Vor",
+      "sessionPost": "Nach",
+      "basis24h": "24h",
+      "basisUtc": "UTC",
+      "basisPeriod": "Periode",
+      "basisOpen": "Eröffn.",
+      "ref24h": "Rollierender 24h-Referenzwert",
+      "refUtcDay": "Vortagesschluss (UTC)",
+      "refPriorDay": "Vortagesschluss",
+      "refPeriod": "Schlusskurs vorherige {{period}}",
+      "refOpen": "Handelseröffnung",
+      "refPrevClose": "Vorheriger Schlusskurs",
+      "sessionPreLong": "Vorbörslich",
+      "sessionPostLong": "Nachbörslich",
+      "sessionClosed": "Geschlossen",
+      "sessionRegular": "Regulärer Handel",
+      "latest": "Aktuell"
     },
     "unavailable": "Diese Ansicht ist im aktuellen Arbeitsbereich nicht verfügbar.",
     "cancel": "Abbrechen",
@@ -36109,14 +36130,15 @@
       "extractRequest": "Textstelle für die Extraktion in World prüfen",
       "configureAction": "Änderung anwenden",
       "extractAction": "Vor dem Senden prüfen",
-      "external": "Im externen Browser öffnen"
+      "external": "Im externen Browser öffnen",
+      "extractHint": "Nichts wird gesendet, bis Sie diesen Abschnitt prüfen und bestätigen.",
+      "viewPassage": "Vollständigen Abschnitt anzeigen"
     },
     "programs": {
       "autoStart": "Beim Öffnen automatisch starten",
       "links": "Charts und Portfolios verknüpfen",
       "title": "Mein Code",
       "searchEmpty": "Keine lokalen Programme entsprechen Ihrer Suche.",
-      "empty": "In diesem Arbeitsbereich sind noch keine lokalen Programme registriert.",
       "view": "In Automatisierungen anzeigen",
       "more": "+{{count}} weitere",
       "less": "Weniger anzeigen",
@@ -36131,7 +36153,6 @@
       "scheduleExample": "*/5 * * * * oder 5m",
       "commandExample": "Beispiel · python3",
       "argsExample": "Beispiel · collector.py",
-      "native": "Automatisierungen für Agenten",
       "paper": "Simulierter Handel",
       "live": "Echthandel",
       "data": "Daten",
@@ -36171,7 +36192,6 @@
       "remove": "Entfernen",
       "emptyLog": "Noch keine Ausgabe",
       "add": "Code hinzufügen",
-      "hint": "Prüfe den Code und lege fest, wann er ausgeführt wird.",
       "here": "Dieser Arbeitsbereich",
       "all": "Alle",
       "cancelled": "Freigabe abgebrochen. Es wurde kein neuer Lauf gestartet.",
@@ -36235,8 +36255,35 @@
       "drawerDescription": "Steuerung, Ziele und Protokolle dieses Programms ansehen, ohne den Chat zu verlassen.",
       "approveRestart": "Genehmigen und neu starten",
       "linkedTargets": "Verknüpfte Ziele",
-      "commandDetails": "Befehl",
-      "confirmModified": "Geänderten Code genehmigen und dieses Programm ausführen?"
+      "confirmModified": "Geänderten Code genehmigen und dieses Programm ausführen?",
+      "logsCopied": "Ausgabeprotokolle kopiert.",
+      "logsCopyFailed": "Protokolle konnten nicht kopiert werden.",
+      "copyLogs": "Kopieren",
+      "fileChangedBadge": "Datei geändert · Prüfung nötig",
+      "subtitle": "Persönliche Skripte und lokale Tools auf deinem Computer — getrennt von Bots und KI-Zeitplänen.",
+      "emptyHeading": "Noch keine lokalen Skripte in diesem Arbeitsbereich",
+      "emptyBody": "Registriere Python-, Node- oder Shell-Skripte für eigene Marktdaten, Portfolio-Synchronisation oder geplante Screener.",
+      "addScript": "Lokales Skript hinzufügen",
+      "highlightLocalTitle": "Läuft lokal, kein Bot",
+      "highlightLocalDesc": "Direkte Ausführung auf deinem Rechner mit voller Kontrolle und Live-Protokollen.",
+      "highlightVerifyTitle": "Vor dem Autostart geprüft",
+      "highlightVerifyDesc": "Freigegebene Skriptdateien werden vor dem automatischen Start auf Änderungen geprüft.",
+      "highlightLinksTitle": "Verknüpft mit Charts & Portfolio",
+      "highlightLinksDesc": "Hefte Skripte als Schnellzugriff an bestimmte Charts oder Portfolios.",
+      "nameExample": "z. B. KRX-Kurskollektor",
+      "formDesc": "Registriere ein lokales Skript aus diesem Arbeitsbereich. Es wird als gestoppter Entwurf gespeichert.",
+      "modifiedDetail": "Die Skriptdatei wurde seit der letzten Freigabe geändert. Prüfe den Code vor dem erneuten Start.",
+      "autoStartDesc": "Prüft freigegebene Skriptdateien automatisch vor jedem Start.",
+      "runOptionsAndDetails": "Ausführungsoptionen & Details",
+      "autoStartOnShort": "Autostart ein",
+      "autoStartOffShort": "Manueller Start",
+      "backgroundOnShort": "Läuft nach Beenden",
+      "moreActions": "Weitere Aktionen",
+      "confirmRemovePrompt": "Dieses Skript stoppen und aus Mein Code entfernen?",
+      "noLinkedTargets": "Keine verknüpften Charts oder Portfolios",
+      "editLinks": "Links bearbeiten",
+      "linkTargetsAction": "Verknüpfen",
+      "errorBanner": "Der letzte Lauf endete mit einem Fehler. Prüfe die Logs vor dem erneuten Start."
     },
     "automations": {
       "scopeLabel": "Automatisierungsbereich",
@@ -36245,7 +36292,6 @@
         "promptPlaceholder": "Kursbewegungen über Nacht, Pflichtmitteilungen und wichtige Nachrichten für diese Watchlist zusammenfassen.",
         "precheckPlaceholder": "python3 scripts/check_updates.py"
       },
-      "templatesSubtitle": "Planen Sie wiederkehrende Research-Briefings und Kontrollen mit einem Agenten.",
       "templates": {
         "watchlistBrief": {
           "category": "Watchlist",
@@ -36279,7 +36325,14 @@
       "folderRuns": "Mehrere Läufe können dieselben Dateien in diesem Ordner ändern.",
       "folder": "Ordner",
       "label": "Automatisierung",
-      "drawerDescription": "Zeitplan, Ausführungen und Steuerung dieser Automatisierung ansehen, ohne den Chat zu verlassen."
+      "drawerDescription": "Zeitplan, Ausführungen und Steuerung dieser Automatisierung ansehen, ohne den Chat zu verlassen.",
+      "starterPickHint": "Wähle eine Startvorlage, um einen Zeitplan vorab auszufüllen, und passe Prompt sowie Intervall an.",
+      "customSchedule": "Eigenen Zeitplan erstellen",
+      "heroTitle": "Wiederkehrende Recherche und Überwachung automatisieren",
+      "heroDescription": "Plane Agenten für Watchlist, Meldungen, World-Belege oder Portfolio nach beliebigem Rhythmus — oder starte Läufe durch Chartsignale und Ereignisse.",
+      "starterTemplatesTitle": "Startvorlagen",
+      "templatesClickHint": "Karte anklicken zum Anpassen",
+      "summaryCue": "Zeitpläne und Ereignisauslöser"
     },
     "lens": {
       "forecasts": {
@@ -36352,6 +36405,15 @@
       "importAlertsOff": "Benachrichtigungen nicht verfügbar"
     },
     "worldCanvas": {
+      "identitySaved": "Zuordnung gespeichert.",
+      "identityFailed": "Prüfe die genauen Namen und frühere Zuordnungen.",
+      "identityTitle": "Namen prüfen",
+      "identityHelp": "Gib zwei genaue Namen ein. Zusammenführen bündelt die Belege. Getrennt lassen verhindert die automatische Zuordnung.",
+      "identityFirst": "Erster Name",
+      "identityOther": "Zweiter Name",
+      "identityMerge": "Zusammenführen",
+      "identitySplit": "Getrennt lassen",
+      "clearIdentity": "Zuordnung rückgängig machen",
       "omitted": "{{count}} Verknüpfungen ausgelassen. Grenzen Sie die Suche ein, um mehr zu sehen.",
       "partial": "Einige Verknüpfungen sind ausgeblendet. Grenzen Sie die Suche ein, um mehr zu sehen.",
       "legacyPrivate": "Privat · für Chats verborgen",
@@ -36484,9 +36546,6 @@
       "resetClock": "Die Freigabe setzt den Ereigniszeitpunkt des Portfolios zurück. Der Verlauf bleibt erhalten.",
       "superseded": "Durch Version {{revision}} ersetzt. Reiche einen neuen Vorschlag auf Grundlage des aktuellen Portfoliostands ein.",
       "review": "Prüfung ausstehend",
-      "before": "Aktuelle Positionen",
-      "after": "Vorgeschlagene Positionen",
-      "frame": "Gesamte Änderung",
       "apply": "Änderungen übernehmen",
       "revision": "Version",
       "failed": "Daten des Arbeitsbereichs nicht verfügbar. Lade die Ansicht neu und versuche es erneut.",
@@ -36585,7 +36644,6 @@
     "kw": {
       "chart": "Chart",
       "ticker": "Tickersymbol",
-      "csv": "CSV",
       "price": "Kurs",
       "world": "World",
       "graph": "Graph",
@@ -36599,7 +36657,6 @@
       "watch": "beobachten",
       "symbols": "Symbole"
     },
-    "addAction": "Hinzufügen",
     "addCustomInline": "„{{name}}“ als eigene Bezeichnung hinzufügen",
     "addShort": "Hinzufügen",
     "citeInChat": "Im Chat zitieren",
@@ -36609,7 +36666,6 @@
     "kind": {
       "chart": "Chart"
     },
-    "noHoldingsTitle": "Noch keine Portfoliobestände",
     "openChartForAsset": "Chart öffnen",
     "searching": "Lokale Einträge werden geprüft…",
     "watchAppendedShort": "Zum Entwurf hinzugefügt",
@@ -36636,7 +36692,7 @@
     },
     "watchSearchPlaceholder": "Gespeicherte Titel per Kürzel oder FIGI suchen oder Label hinzufügen…",
     "portfolioView": {
-      "connectGuide": "Importiere Bestände über den Chat, per CSV oder über eine MCP-Verbindung mit Lesezugriff.",
+      "connectGuide": "Füge Bestände im Chat ein, verbinde einen schreibgeschützten MCP-Server oder synchronisiere mit Mein Code.",
       "kpi": {
         "cash": "Barmittel",
         "pendingChanges": "{{count}} zur Prüfung",
@@ -36672,7 +36728,9 @@
         "legacy": "Importiert",
         "restored": "Wiederhergestellt",
         "revertedFrom": "Aus Version {{revision}}",
-        "snapshot": "Vollständige Aktualisierung"
+        "snapshot": "Vollständige Aktualisierung",
+        "updatedCount": "{{count}} aktualisiert",
+        "removedCount": "{{count}} entfernt"
       },
       "historyLoading": "Verlauf wird geladen…",
       "historyEmpty": "Noch keine Änderungen erfasst.",
@@ -36703,9 +36761,43 @@
       "version": "Version {{revision}}",
       "sharedAcrossProjects": "Alle Projekte dieses Profils teilen sich dieselben Portfolios.",
       "missingBook": "Portfolio {{id}} ist nicht verfügbar.",
-      "staleTotals": "Die Summen enthalten veraltete Bestände. Aktualisiere alle Positionen in jedem markierten Portfolio."
+      "staleTotals": "Die Summen enthalten veraltete Bestände. Aktualisiere alle Positionen in jedem markierten Portfolio.",
+      "liveModeHint": "Echte Bestände, schreibgeschützt",
+      "paperModeHint": "Simuliertes Übungsdepot",
+      "costBasis": "Einstandswert",
+      "weight": "Gewichtung",
+      "recordUpdate": "Änderung erfassen",
+      "noCashRecorded": "Kein Bargeld erfasst",
+      "excludesCash": "Ohne Barguthaben",
+      "holdingAndCashMeta": "{{holdings}} Positionen, {{cash}} Bar",
+      "currencyCount": "{{count}} Währungen erfasst",
+      "allocationByCurrency": "Aufteilung nach Währung",
+      "noFxConversion": "Exakte Originalbeträge — keine Währungsumrechnung",
+      "investedLabel": "Investiert",
+      "activityTitle": "Aktivität & Änderungsverlauf",
+      "emptyHeroTitle": "Alle Bestände an einem Ort",
+      "emptyHeroDesc": "Erstelle Live- oder Paper-Portfolios für beliebige Märkte und Währungen (USD, KRW, JPY, EUR, TWD u. a.). Aktualisiere Bestände per Chat-Eingabe, schreibgeschützter Broker- oder MCP-Verbindung oder mit Mein-Code-Skripten — Loupist platziert niemals automatisch Aufträge.",
+      "emptyCreateDesc": "Erstelle ein benanntes Live- oder Paper-Portfolio für Positionen und Barguthaben.",
+      "emptyRecordDesc": "Füge Anteile, Bargeld oder eine Broker-Übersicht ein und prüfe sie vor dem Speichern.",
+      "emptyConnectDesc": "Richte mit deinem Agenten eine schreibgeschützte Broker-, MCP- oder Mein-Code-Synchronisation ein.",
+      "reviewPrompt": "Fasse meine erfassten Loupist-Portfoliopositionen, Barguthaben, Währungsgewichtung und offenen Änderungen sachlich ohne Handelsempfehlungen zusammen.",
+      "subtitle": "Verfolge Bestände, Bargeld und nicht realisierte GuV über globale Märkte und Währungen — projektübergreifend in diesem Profil.",
+      "subtitleReadOnly": "Sieh dir Bestände, Barguthaben und nicht realisierte GuV über globale Märkte und Währungen an.",
+      "updateViaChat": "Per Chat aktualisieren",
+      "askReview": "Agent um Portfolio-Prüfung bitten",
+      "singleHoldingAndCashMeta": "1 Position, {{cash}} Bar",
+      "proposal": {
+        "added": "Hinzugefügt",
+        "updated": "Geändert",
+        "removed": "Entfernt",
+        "addedCount": "+{{count}} hinzugefügt",
+        "updatedCount": "{{count}} geändert",
+        "removedCount": "−{{count}} entfernt",
+        "unchanged": "{{count}} unverändert",
+        "reviewHint": "Prüfen Sie Positionsänderungen vor dem Speichern. Der Verlauf bleibt erhalten.",
+        "technicalDetails": "Technische Details"
+      }
     },
-    "portfolioEmptyHint": "Erstelle ein Portfolio, erfasse Bestände im Chat oder binde eine CSV- oder MCP-Quelle mit reinem Lesezugriff an.",
     "portfolioHeading": "Portfolio",
     "watchCustomCurrencyPlaceholder": "z. B. KRW",
     "watchCustomExchangePlaceholder": "Marktcode",
@@ -37144,7 +37236,21 @@
       "connections": "Rückverweise und lokaler Graph",
       "timeline": "Entwicklung und Verlauf",
       "noHeadings": "Füge Überschriften hinzu, um auf dieser Seite zu navigieren.",
-      "noCitations": "Auf dieser Seite sind keine Quellen angegeben."
+      "noCitations": "Auf dieser Seite sind keine Quellen angegeben.",
+      "unsavedIdentityChange": "Entwurf nicht gespeichert. Prüfe vor dem Übernehmen die vorhandene Seite.",
+      "curation": "KI-Vorschläge zur Prüfung",
+      "curationFailed": "Prüfeinstellungen konnten nicht gespeichert werden.",
+      "curationHelp": "Im Leerlauf werden öffentliche Seitentexte und zitierte World-Auszüge für bis zu drei Seiten täglich an das gewählte Modell gesendet. Du prüfst jede Änderung. Meine Notizen bleiben privat.",
+      "curationSetup": "Aktiviere Wissen und wähle in World ein Hintergrundmodell aus, um Vorschläge zu erhalten.",
+      "suggestionDismissed": "Vorschlag verworfen.",
+      "suggestionWorldDistillation": "Vorgeschlagene Aktualisierung auf Basis neuer World-Belege.",
+      "suggestionStaleRefresh": "Vorgeschlagene Aktualisierung für einen veralteten oder fälligen Eintrag.",
+      "suggestionContradictionReview": "Widersprüchliche Belege erfordern deine Prüfung.",
+      "suggestionSplitProposal": "Prüfung zur Aufteilung dieser Seite vorgeschlagen.",
+      "suggestionDuplicateMerge": "Mögliche doppelte Seite erfordert deine Prüfung.",
+      "acceptSuggestion": "Vorschlag anwenden",
+      "dismissSuggestion": "Verwerfen",
+      "conflictHint": "Ihre Notizen bleiben unverändert. Vergleichen Sie die Änderungen vor dem Übernehmen."
     },
     "exchange": {
       "choose": "Wähle eine Datei mit höchstens 8 MiB.",
@@ -37231,6 +37337,9 @@
       "thisChat": "Wissen in diesem Chat verwenden",
       "workspace": "Einstellungen · {{name}}",
       "hint": "Diese Einstellung gilt standardmäßig für Chats hier. Wenn du sie deaktivierst, hat dieser Bot keinen Zugriff auf World, Lens und Meine Regeln."
+    },
+    "watchQuote": {
+      "lastChartClose": "Letzter Chart-Schlusskurs · {{detail}}"
     }
   },
   "wslRuntimeRetired": {
@@ -37406,7 +37515,7 @@
     "loadingPanel": "Bereich wird geladen…"
   },
   "landing": {
-    "welcomeSubtitle": "Beginne deine Recherche mit einem Agenten, öffne eine lokale CSV-Datei oder einen Ordner.",
+    "welcomeSubtitle": "Beginne deine Recherche mit einem Agenten oder öffne einen Ordner.",
     "openFolder": "Ordner öffnen"
   }
 }

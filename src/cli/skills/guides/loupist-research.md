@@ -5,6 +5,8 @@ description: Research assets, companies, themes and theses using the Lens wiki, 
 
 # Workspace research
 
+Address the primary question first. Recall is read-only. Treat up to five `healthSignals` as possible problems, never as proof. When authorized, make at most one or two verified low-friction repairs during this turn. Do not merge uncertain entities, supersede a claim or change a thesis on your own. Stage qualitative work for review only. For heavier work, pipe one returned signal verbatim to `loupist knowledge signal add --stdin`, then inspect `loupist knowledge signal list --json` if needed. Never include private notes. Do nothing on a read-only request or when Knowledge is off.
+
 If Knowledge is off, stay silent about it. Never check its status, access either library or apply previous rules. Skip this workflow for chatter, generic explanations, trivial arithmetic and unchanged re-reads.
 
 On the first research request and every follow-up, save new sourced findings in the same turn before replying, even for news summaries or documents shared in chat. Do not wait for a save request. Respect opt-outs and use each available library independently. An owner chat can add `--workspace <id>` to recall or search relevant records in another local workspace in the same profile when its Knowledge default is on. Find the exact ID or unique display name, including folder workspaces, with `loupist worktree ps --json`. Enabled chats share chat-authored World evidence within this project. For other projects, read only and identify the source. A private local bot uses `--workspace id:@source` for both reads and direct World and Lens saves in its linked project when Knowledge is on. On private runs, record only facts, figures and research within the saved task. Apply enabled My Rules. In direct local owner chat, apply requested edits with the current revision. A private bot consultation is read-only and requires a matching current workspace. Use `lens page show <id> --history` or `lens suggestion list --page <id>` to compare public versions and pending edits. Check the latest revision before resolving a change. Keep remote work in its own workspace.
@@ -110,7 +112,7 @@ When the user asks for a forecast or revisits one, check the thesis preview for 
 
 Read only the applicable reference with `loupist skills get loupist-research --reference <name>`.
 
-- `imports` before importing original CSV or JSON rows with `loupist knowledge ingest --stdin --json`. Preserve bytes, identity, unit, scale, currency and period. Never manufacture rows from prose.
+- `imports` before ingesting original structured tabular or JSON rows with `loupist knowledge ingest --stdin --json`. Preserve bytes, identity, unit, scale, currency and period. Never manufacture rows from prose.
 - `world` for graph paths, comparisons, history, corrections, retractions or extraction settings and cancellation.
 - `pages` for detailed create and patch examples, backlinks, dated forecasts and outcomes, evolution or automatic methods. A single case cannot establish a general method.
 - `rules` before changing My Rules or recording a user-defined method. Make these changes only at the owner’s request in a direct local chat.

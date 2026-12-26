@@ -2,12 +2,8 @@ import { LoupistDomainError } from '../../shared/loupist/domain-error'
 import { BoundedMap } from '../../shared/collections/bounded-map'
 import Database from '../sqlite/sync-database'
 import { chartAndRecordTables, citationViews } from './storage/table-schema'
-import {
-  chartCoverage,
-  scopeChartCitation,
-  type CitationSnapshot,
-  type ChartResult
-} from '../../shared/chart'
+import { scopeChartCitation, type CitationSnapshot, type ChartResult } from '../../shared/chart'
+import { supportsTimeframe } from '../../shared/chart-series-resolve'
 import type { ChartRequest } from '../../shared/rpc-contract/chart-params'
 import { compareObservations, studyPage } from './chart-observations'
 import {
@@ -21,7 +17,6 @@ import { isScriptCommand, isScriptWrite } from './chart-actions'
 import { scriptCommand } from './chart-script'
 import { retainScriptVersions, scriptHash, scriptVersion } from './chart-script-store'
 import { chartStream } from './chart-receipt'
-import { chartTail } from './chart-feed'
 import {
   advanceChartSignals,
   prepareSignalSnapshot,
@@ -31,7 +26,7 @@ import {
 } from './chart-signals'
 import { requireThat } from './contract'
 import { chartSummary } from './chart-summary'
-import { update, view } from './chart-commands'
+import { streamPayload, update, view } from './chart-commands'
 import type { StoredChart } from './chart-drawings'
 import {
   chartRows,
@@ -84,12 +79,8 @@ export class ChartStore {
       return { objects: [], ...readTemplates(this.db, scope) }
     }
     const read =
-      c.action === 'read-selection' ||
-      c.action === 'study-list' ||
-      c.action === 'study-values' ||
-      c.action === 'compare' ||
-      (isScriptCommand(c) && !isScriptWrite(c)) ||
-      c.action === 'open'
+      ['read-selection', 'study-list', 'study-values', 'compare', 'open'].includes(c.action) ||
+      (isScriptCommand(c) && !isScriptWrite(c))
     const cacheKey = JSON.stringify([scope, id])
     let loaded: CachedChart | undefined
     this.db.exec(read ? 'BEGIN' : 'BEGIN IMMEDIATE')
@@ -162,13 +153,10 @@ export class ChartStore {
       if (c.action === 'open' || (c.action === 'read-selection' && author === 'agent')) {
         requireThat(!isNew, 'Unknown chart')
       }
-      if (
-        c.action === 'open' ||
-        c.action === 'study-list' ||
-        c.action === 'study-values' ||
-        c.action === 'read-selection'
-      ) {
-        const display = view(state, state.tf, author)
+      if (['open', 'study-list', 'study-values', 'read-selection'].includes(c.action)) {
+        const tf =
+          c.action === 'read-selection' && c.tf && supportsTimeframe(state, c.tf) ? c.tf : state.tf
+        const display = view(state, tf, author)
         if (c.action === 'open') {
           return { objects: [], state: display, summary: chartSummary(display) }
         }
@@ -254,8 +242,10 @@ export class ChartStore {
       }
       if (next !== state) {
         next.cursor = state.cursor + 1
-        next.updatedAt = Date.now()
-        if (changed !== state && c.action !== 'select' && c.action !== 'stream') {
+        if (c.action !== 'timeframe') {
+          next.updatedAt = Date.now()
+        }
+        if (changed !== state && !['select', 'stream', 'timeframe'].includes(c.action)) {
           next.layoutRevision++
         }
         if (c.action === 'select' && next.selection) {
@@ -274,12 +264,7 @@ export class ChartStore {
       this.db.exec('COMMIT')
       this.hot.set(cacheKey, { ...rows, state: next, version })
       if (c.action === 'stream') {
-        const before = state.resolution === next.resolution ? view(state, result.tf) : undefined
-        const coverage = chartCoverage(
-          result.bars,
-          c.frames.some((f) => f.type === 'correct') ? undefined : before?.bars
-        )
-        const tail = before && chartTail(before, result, c, coverage)
+        const { coverage, tail } = streamPayload(state, next, result, c)
         return {
           objects: [],
           state: result,

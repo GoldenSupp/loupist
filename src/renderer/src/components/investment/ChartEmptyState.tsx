@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { ChartCandlestick, ListChecks, MessageSquarePlus, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
@@ -14,6 +14,7 @@ import { SessionChoices } from './SessionChoices'
 import { investmentSessionTabs } from './investment-sessions'
 import type { InvestmentModel } from './investment-context'
 import { useSavedCharts } from './use-saved-charts'
+import { formatHeadlineBasisTag } from './chart-headline-format'
 import { formatWatchQuote, watchDeltaToneClass } from './watch-quote-format'
 
 function AskForChart({ model }: { model: InvestmentModel }) {
@@ -73,22 +74,11 @@ function AskForChart({ model }: { model: InvestmentModel }) {
   )
 }
 
-export function ChartEmptyState({
-  model,
-  openCsvOnMount,
-  error,
-  onSelectFile
-}: {
-  model: InvestmentModel
-  openCsvOnMount: boolean
-  error: string
-  onSelectFile: (file: File) => void
-}) {
+export function ChartEmptyState({ model, error }: { model: InvestmentModel; error: string }) {
   const t = useTranslate()
   const locale = useIntlLocale()
   const { directory, failed, retry } = useSavedCharts(model.scope)
   const [search, setSearch] = useState('')
-  const input = useRef<HTMLInputElement>(null)
   const query = search.trim().toLocaleLowerCase(locale)
   const charts = directory?.charts ?? []
   const visible = query
@@ -179,6 +169,12 @@ export function ChartEmptyState({
                     : { price: chart.close, changePercent: chart.delta },
                   locale
                 )
+                const basisTag = formatHeadlineBasisTag(
+                  t,
+                  chart.deltaBasis,
+                  chart.deltaSession,
+                  chart.deltaPeriod
+                )
                 const detail = [
                   chart.symbol !== chart.name && chart.symbol,
                   chart.tf,
@@ -214,6 +210,11 @@ export function ChartEmptyState({
                             className={cn('truncate text-xs', watchDeltaToneClass(price.direction))}
                           >
                             {price.deltaText}
+                            {basisTag && (
+                              <span className="ml-1 font-sans text-3xs text-muted-foreground">
+                                {basisTag}
+                              </span>
+                            )}
                           </span>
                         )}
                       </span>
@@ -236,27 +237,6 @@ export function ChartEmptyState({
             </ul>
           </div>
         )}
-        <input
-          ref={input}
-          type="file"
-          accept=".csv,.json"
-          className="hidden"
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            event.target.value = ''
-            if (file) {
-              onSelectFile(file)
-            }
-          }}
-        />
-        <Button
-          variant={openCsvOnMount ? 'outline' : 'link-muted'}
-          size="xs"
-          className="self-start"
-          onClick={() => input.current?.click()}
-        >
-          {t('investment.chart.openCsv', 'Open CSV')}
-        </Button>
       </div>
     </div>
   )
