@@ -128,18 +128,18 @@ function stoppedHeadline(view: ResumeToastView, t: Translate, machineName?: stri
   return view.interruptedByUpdate
     ? t(
         'auto.components.NativeChatResumeToast.stoppedUpdate',
-        '{{count}} agents stopped when Loupist updated.',
+        '{{count}} agents stopped when Orca updated.',
         {
           count: counts.total,
-          defaultValue_one: '{{count}} agent stopped when Loupist updated.'
+          defaultValue_one: '{{count}} agent stopped when Orca updated.'
         }
       )
     : t(
         'auto.components.NativeChatResumeToast.stoppedRestart',
-        '{{count}} agents stopped when Loupist closed.',
+        '{{count}} agents stopped when Orca closed.',
         {
           count: counts.total,
-          defaultValue_one: '{{count}} agent stopped when Loupist closed.'
+          defaultValue_one: '{{count}} agent stopped when Orca closed.'
         }
       )
 }
@@ -232,7 +232,7 @@ export function NativeChatResumeToast({
         onClick={onClose}
       />
       <div
-        className={`flex min-w-0 py-2 pl-3 ${!stacked && showDetails ? 'pr-5' : 'pr-3'} ${stacked ? 'items-start gap-2' : 'items-center gap-1.5'}`}
+        className={`flex min-w-0 py-2 pr-5 pl-3 ${stacked ? 'items-start gap-2' : 'items-center gap-1.5'}`}
       >
         <span className={`inline-flex shrink-0 ${stacked ? 'mt-0.5' : 'mr-0.5'}`}>
           <HeadlineIcon view={view} />

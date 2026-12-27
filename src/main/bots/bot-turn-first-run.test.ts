@@ -1,250 +1,176 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+// First-run rules ask a bot to write SOUL.md only while it is confirmed missing or Orca's seed (#52596);
+// any other SOUL.md, or one that could not be read, gets the append-only rule.
 import { join } from 'node:path'
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { AgentJournalMessageItem } from '../../shared/agent-session/journal/agent-session-journal-types'
-import { soulDescription, starterSoul } from '../../shared/bot-soul'
-import { isProposalSoul, proposalSoul, templateProposal } from '../../shared/bots/bot-proposal'
-import { INVESTMENT_BOUNDARY_LINE } from '../../shared/bots/bot-template-catalog/loupist-souls'
-import { LOUPIST_BOT_TEMPLATES } from '../../shared/bots/bot-template-catalog/loupist'
-import { botTemplate, botTemplateKickoff } from '../../shared/bots/bot-templates'
-import { localBotHomeFilesystem } from './bot-home'
-import { botKickoffFingerprint, kickoffNeedsRetry } from './bot-kickoff-retry'
-import { APPEND_SOUL_RULE, WRITE_SOUL_RULE } from './bot-preamble'
+import { BOT_CREATED_KICKOFF } from '../../shared/bot-created-kickoff'
+import { starterSoul } from '../../shared/bot-soul'
+import { proposalSoul, templateProposal } from '../../shared/bots/bot-proposal'
+import { BOT_TEMPLATES } from '../../shared/bots/bot-templates'
+import { createBotMemoryRecord } from './bot-memory-record'
 import { createBotTurnContext } from './bot-turn-context'
-import { botTurnFirstRunRules } from './bot-turn-first-run'
+import { HELD_BOT_RULES, TAKEN } from './bot-turn-rules.test-fixture'
 
-// Frozen pre-overhaul (9590f2f8215) kickoff openings; kept literal so retry compatibility is proved against history.
-const FROZEN_PRIOR_KICKOFFS: readonly (readonly [id: string, firstChat: string])[] = [
+const FOLDER = '/home/me/.orca/bots/scout'
+const SOUL = join(FOLDER, 'SOUL.md')
+const MEMORY = join(FOLDER, 'MEMORY.md')
+const WRITE_SOUL = 'Read it first and preserve all other instructions'
+const APPEND_SOUL = 'Read it first and add only the requested instructions'
+const KICKOFF: AgentJournalMessageItem = {
+  kind: 'message',
+  role: 'user',
+  origin: 'bot-created',
+  blocks: [{ type: 'text', text: BOT_CREATED_KICKOFF }]
+}
+const OWNER: AgentJournalMessageItem = {
+  kind: 'message',
+  role: 'user',
+  blocks: [{ type: 'text', text: 'Is the build green?' }]
+}
+const MAIL: AgentJournalMessageItem = {
+  kind: 'message',
+  role: 'user',
+  from: { kind: 'agent', senders: [], orchestration: null },
+  blocks: [{ type: 'text', text: '[Worker report] The build is green.' }]
+}
+
+/** A first-run Home chat. SOUL.md is the given text; null: missing. An `unreadable` SOUL.md exists
+ *  but its read fails. */
+function firstRunChat(soul: string | null, { unreadable = false } = {}) {
+  const files = new Map([[MEMORY, '']])
+  if (soul !== null) {
+    files.set(SOUL, soul)
+  }
+  const fs = {
+    readText: async (path: string) =>
+      unreadable && path === SOUL ? null : (files.get(path) ?? null),
+    fileMissing: async (path: string) => !files.has(path),
+    replaceText: async () => true,
+    writeText: async () => true
+  }
+  const context = createBotTurnContext(
+    fs,
+    { active: () => true, turnReplied: () => null },
+    undefined,
+    undefined,
+    createBotMemoryRecord(fs)
+  )
+  context.launched('s1', 'bot-1', FOLDER, { soul, memory: '' }, true, HELD_BOT_RULES, false)
+  return {
+    write: (path: string, text: string) => files.set(path, text),
+    /** The text a turn is sent, by a person's message (`plan`) or an uncarried one (`launchUpdate`). */
+    turn: async (message: AgentJournalMessageItem | null): Promise<string> => {
+      const plan = message
+        ? await context.plan('s1', message)
+        : await context.launchUpdate?.('s1', MAIL)
+      plan?.given(TAKEN)
+      return plan?.text ?? ''
+    },
+    launchUpdate: async (message: AgentJournalMessageItem): Promise<string> => {
+      const plan = await context.launchUpdate?.('s1', message)
+      plan?.given(TAKEN)
+      return plan?.text ?? ''
+    }
+  }
+}
+
+/** The rules a first-run Chat turn is sent, by a person's words or by an uncarried turn. */
+async function firstRunTurn(
+  soul: string | null,
+  carried: boolean,
+  options?: { unreadable?: boolean }
+): Promise<string> {
+  return firstRunChat(soul, options).turn(carried ? OWNER : null)
+}
+
+const OWNERS_SOULS = [
   [
-    'fundamental-analyst',
-    'Send a ticker or a filing. I’ll compare results with prior guidance and update Lens.'
+    'edited',
+    '# Scout\n\nI triage the queue.\n\n## Nightly\n\n1. Read new issues.\n2. Label them.\n'
   ],
+  ['the starter with notes added', `${starterSoul('Scout')}\n## Nightly\n\n1. Read new issues.\n`],
+  ['written right under its heading', '# Scout\r\nI triage the queue.\r\n'],
   [
-    'devils-advocate',
-    'Share a thesis. I’ll check its assumptions against original sources and flag three ways it could fail.'
-  ],
-  ['morning-brief', 'Give me three tickers or ask me to use your Watchlist for today’s brief.'],
-  [
-    'company-tracker',
-    'Send me a company pledge. I’ll build a timeline and a forecast log in Lens.'
-  ],
-  [
-    'industry-analyst',
-    'Name a sector or two companies. I’ll map verified links in World and compare peers in Lens.'
-  ],
-  [
-    'macro-strategist',
-    'Pick an indicator. I’ll separate the new reading from revisions and check your Watchlist.'
-  ],
-  [
-    'technical-analyst',
-    'Give me a symbol and a condition. I’ll check the chart and help test a Chart Script.'
-  ],
-  ['crypto-analyst', 'Name a pair and two exchanges. I’ll align the quotes and check the spread.'],
-  [
-    'opportunity-scout',
-    'Share one condition. I’ll scan your Watchlist and link each match to its chart.'
-  ],
-  [
-    'portfolio-manager',
-    'Choose a portfolio or paste your holdings. I’ll check weights against your Lens notes.'
-  ],
-  ['risk-manager', 'Share an exposure limit. I’ll check your portfolio for hidden overlap.'],
-  [
-    'quant-lab',
-    'Describe your rule. I’ll outline a reproducible backtest with costs and a separate test period.'
+    'from a template with a section added',
+    `${proposalSoul('Scout', templateProposal(BOT_TEMPLATES[0]))}\n## Nightly\n\n1. Read new issues.\n`
   ]
 ]
 
-it('treats an unreadable or edited identity as owner content on the next turn', async () => {
-  const rules = (soul: string | null, missing = false) =>
-    botTurnFirstRunRules(
-      { fileMissing: async () => missing },
-      { active: () => true },
-      'session',
-      { botId: 'bot', folder: 'scout' },
-      soul
-    )
-  const fresh = await rules(null, true)
-  const owned = await rules('# Scout\n\nKeep the original sources.')
-  expect(owned).toBeTruthy()
-  expect(fresh).toBeTruthy()
-  expect(owned).not.toBe(fresh)
-  expect(await rules(null)).toBe(owned)
-  for (const seed of [
-    starterSoul('Scout'),
-    proposalSoul('Scout', { purpose: 'Review filings', templateId: 'fundamental-analyst' }),
-    proposalSoul('Scout', { purpose: 'Review sources' })
-  ]) {
-    expect(await rules(seed)).toBe(fresh)
-    expect(await rules(`${seed}\n## Notes\nKeep the original sources.\n`)).toBe(owned)
-  }
-
-  for (const template of LOUPIST_BOT_TEMPLATES) {
-    const seed = proposalSoul(template.name, templateProposal(template))
-    expect(soulDescription(seed)).toBe(template.line)
-    expect(isProposalSoul(seed)).toBe(true)
-    expect(await rules(seed)).toBe(fresh)
-    expect(
-      await rules(
-        seed.replace(
-          '\n\n## Focus & data setup\n\n',
-          '\n\n## Custom\n\nOwner note.\n\n## Focus & data setup\n\n'
-        )
-      )
-    ).toBe(owned)
-    expect(
-      await rules(seed.replace(`- Watches: ${template.watches}`, '- Watches: OWNER EDIT'))
-    ).toBe(owned)
-    expect(await rules(seed.replace(`- Watches: ${template.watches}\n`, ''))).toBe(owned)
-    expect(await rules(seed.replace(template.line, 'Owner edited purpose.'))).toBe(owned)
-    expect(
-      await rules(
-        seed.replace(
-          `- Watches: ${template.watches}`,
-          `- Watches: ${template.watches}\n- Watches: ${template.watches}`
-        )
-      )
-    ).toBe(owned)
-  }
-
-  const filings = proposalSoul(
-    'Earnings & Filings Decoder',
-    templateProposal(botTemplate('fundamental-analyst')!)
+describe('first run and SOUL.md', () => {
+  it.each(OWNERS_SOULS)(
+    'only lets the bot append "## How I work" to a SOUL.md that is %s',
+    async (_label, soul) => {
+      const text = await firstRunTurn(soul, true)
+      expect(text).toContain('## First run')
+      expect(text).toContain(APPEND_SOUL)
+      expect(text).not.toContain(WRITE_SOUL)
+    }
   )
-  const risk = proposalSoul('Risk Guard', templateProposal(botTemplate('risk-manager')!))
-  const riskTail = risk.slice(risk.indexOf('## Focus & data setup'))
-  const mismatched = `${filings.slice(0, filings.indexOf('## Focus & data setup'))}${riskTail}`
-  expect(await rules(mismatched)).toBe(owned)
 
-  const withoutHow = `${filings.slice(0, filings.indexOf('## How I work'))}${filings.slice(filings.indexOf('## Focus & data setup'))}`
-  expect(await rules(withoutHow)).toBe(owned)
+  it('asks to write a SOUL.md that is confirmed missing', async () => {
+    const text = await firstRunTurn(null, true)
+    expect(text).toContain(WRITE_SOUL)
+    expect(text).not.toContain(APPEND_SOUL)
+  })
 
-  const strippedRoleSections = `${filings.slice(0, filings.indexOf('## Focus & data setup'))}## Never\n\n${INVESTMENT_BOUNDARY_LINE}\n`
-  expect(isProposalSoul(strippedRoleSections)).toBe(false)
-  expect(await rules(strippedRoleSections)).toBe(owned)
+  it('only lets the bot append to a SOUL.md that exists but could not be read', async () => {
+    const text = await firstRunTurn('# Scout\n\nI triage the queue.\n', true, { unreadable: true })
+    expect(text).toContain(APPEND_SOUL)
+    expect(text).not.toContain(WRITE_SOUL)
+  })
 
-  for (const id of ['constructor', 'toString', '__proto__']) {
-    const fallback = proposalSoul('Scout', { purpose: 'Review sources', templateId: id })
-    expect(soulDescription(fallback)).toBe('Review sources')
-    expect(isProposalSoul(fallback)).toBe(true)
-  }
-})
-
-it('switches a custom-purpose template bot to append-only once the owner edits SOUL.md', async () => {
-  const folder = mkdtempSync(join(tmpdir(), 'loupist-soul-edit-'))
-  try {
-    const template = botTemplate('risk-manager')!
-    const customSeed = proposalSoul(template.name, {
-      purpose: 'Report currency risk only.',
-      templateId: template.id
-    })
-    writeFileSync(join(folder, 'SOUL.md'), customSeed)
-    writeFileSync(join(folder, 'MEMORY.md'), '# Memory\n')
-    const sessionId = 'chat-1'
-    const context = createBotTurnContext(
-      localBotHomeFilesystem,
-      { active: () => true, turnReplied: () => null },
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      async () => '[Loupist] Private role note.'
+  it('does not prepend first-run rules on mail, automation, connector, or restart-continuation turns', async () => {
+    expect(await firstRunTurn(starterSoul('Scout'), false)).toBe('')
+    const chat = firstRunChat(starterSoul('Scout'))
+    expect(await chat.turn({ ...OWNER, memorySource: 'automation:nightly' })).not.toContain(
+      '## First run'
     )
-    context.launched(
-      sessionId,
-      'bot-1',
-      folder,
-      { soul: customSeed, memory: '# Memory\n' },
-      true,
-      { block: '', name: template.name, delivered: true, rebuilt: false, recorded: null },
-      false
+    expect(await chat.turn({ ...OWNER, origin: 'connector' })).not.toContain('## First run')
+    expect(await chat.launchUpdate({ ...OWNER, origin: 'automation-run' })).not.toContain(
+      '## First run'
     )
-    const kickoffMsg: AgentJournalMessageItem = {
-      kind: 'message',
-      role: 'user',
-      origin: 'bot-created',
-      blocks: [{ type: 'text', text: botTemplateKickoff(template) }]
-    }
-    const greetingPlan = await context.plan(sessionId, kickoffMsg, undefined)
-    expect(greetingPlan?.text).toContain(WRITE_SOUL_RULE)
-    greetingPlan?.given({ instructionsRecorded: false })
-
-    const editedSoul = customSeed.replace('Report currency risk only.', 'Keep my FX notes private.')
-    writeFileSync(join(folder, 'SOUL.md'), editedSoul)
-    const ownerMsg: AgentJournalMessageItem = {
-      kind: 'message',
-      role: 'user',
-      typedBy: { by: 'host' },
-      blocks: [{ type: 'text', text: 'Change how you work.' }]
-    }
-    const ownerPlan = await context.plan(sessionId, ownerMsg, undefined)
-    expect(ownerPlan?.text).toContain(APPEND_SOUL_RULE)
-    expect(ownerPlan?.text).not.toContain(WRITE_SOUL_RULE)
-    ownerPlan?.given({ instructionsRecorded: false })
-
-    // Even a subsequent turn in the same first run stays append-only.
-    const followUp = await context.plan(sessionId, ownerMsg, undefined)
-    expect(followUp?.text).toContain(APPEND_SOUL_RULE)
-    expect(followUp?.text).not.toContain(WRITE_SOUL_RULE)
-
-    // After a host restart (fresh turn context, resumed session), first run conservatively appends.
-    const restarted = createBotTurnContext(
-      localBotHomeFilesystem,
-      { active: () => true, turnReplied: () => null },
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      async () => '[Loupist] Private role note.'
+    expect(await chat.launchUpdate({ ...OWNER, origin: 'restart-continuation' })).not.toContain(
+      '## First run'
     )
-    restarted.launched(
-      sessionId,
-      'bot-1',
-      folder,
-      { soul: editedSoul, memory: '# Memory\n' },
-      false,
-      { block: '', name: template.name, delivered: false, rebuilt: false, recorded: null },
-      true
-    )
-    const afterRestart = await restarted.plan(sessionId, ownerMsg, undefined)
-    expect(afterRestart?.text).toContain(APPEND_SOUL_RULE)
-    expect(afterRestart?.text).not.toContain(WRITE_SOUL_RULE)
-  } finally {
-    rmSync(folder, { recursive: true, force: true })
-  }
-})
+  })
 
-it('retries frozen pre-overhaul Loupist template kickoffs automatically and on Try again', () => {
-  for (const [id, priorFirstChat] of FROZEN_PRIOR_KICKOFFS) {
-    const template = botTemplate(id)!
-    const priorPrompt = `Loupist: welcome your owner. Respond with just this opening in their language, respecting their edits to your role: “${priorFirstChat}”`
-    const snapshot = {
-      items: [],
-      submissions: [
-        {
-          clientMessageId: `kickoff-${id}`,
-          fence: 1,
-          payloadFingerprint: botKickoffFingerprint('session-1', priorPrompt),
-          providerItemId: null,
-          submittedAt: 1,
-          resolvedAt: 2,
-          dispatchState: 'rejected' as const,
-          reason: 'setup failed'
-        }
-      ]
-    }
-    const currentKickoff = botTemplateKickoff(template)
-    expect(kickoffNeedsRetry('session-1', snapshot, false, currentKickoff)).toBe(true)
-    expect(kickoffNeedsRetry('session-1', snapshot, true, currentKickoff)).toBe(true)
-  }
+  it('picks the rule from SOUL.md as each turn starts', async () => {
+    const chat = firstRunChat(starterSoul('Scout'))
+    expect(await chat.launchUpdate(KICKOFF)).toContain(WRITE_SOUL)
+    chat.write(SOUL, '# Scout\n\nI watch the build.\n')
+    expect(await chat.turn(OWNER)).toContain(APPEND_SOUL)
+    chat.write(SOUL, starterSoul('Scout'))
+    expect(await chat.turn(OWNER)).toContain(APPEND_SOUL)
+  })
+
+  it.each([
+    ['the starter', starterSoul('Scout')],
+    ['the starter saved with CRLF', starterSoul('Scout').replace(/\n/g, '\r\n')],
+    ['the starter of a bot since renamed', starterSoul('Old name')],
+    [
+      'the starter with only its heading renamed',
+      starterSoul('Old name').replace('Old name', 'Scout')
+    ],
+    ['only its heading', '# Scout\n'],
+    ['seeded from a purpose', proposalSoul('Scout', { purpose: 'Watch app startup time' })],
+    [
+      'seeded from a purpose naming a channel',
+      proposalSoul('Scout', { purpose: '#eng-alerts triage' })
+    ],
+    [
+      'seeded from an offer card',
+      proposalSoul('Scout', {
+        purpose: 'Triage relay issues',
+        watches: 'GitHub issues labelled relay',
+        reports: 'Here, weekday mornings',
+        automations: ['Weekdays 9:00: triage new relay issues', 'Fridays: summary']
+      }).replace(/\n/g, '\r\n')
+    ],
+    ...BOT_TEMPLATES.map((template): [string, string] => [
+      `seeded from the ${template.id} template`,
+      proposalSoul(template.name, templateProposal(template))
+    ])
+  ])('still asks to write SOUL.md while it is %s', async (_label, soul) => {
+    expect(await firstRunTurn(soul, true)).toContain(WRITE_SOUL)
+  })
 })

@@ -21,7 +21,6 @@ const SQLITE_HARNESSES = new Set([
   'structured-agent-session-queued-message-rig.test-fixture',
   'journal-host-database-test-support',
   'terminal-topology-profile-fixture',
-  'acknowledged-terminal-tab-retirement-fixture',
   'last-status.test-fixtures',
   'structured-agent-session-tab-authority.test-support',
   // Opens the index read-only after the indexer closes; Bun's macOS SQLite refuses a WAL file then.
@@ -41,7 +40,22 @@ export const SQLITE_MODULES = [
   'src/main/runtime/agent-session/installation/structured-agent-session-runtime',
   'src/main/runtime/agent-session/records/agent-session-record-store-slot'
 ]
-const SQLITE_MODULE_PATHS = new Set(SQLITE_MODULES.map((module) => resolve(root, module)))
+const LOUPIST_MODULES = [
+  'worker-directory.test-fixture',
+  'test-workers.test-fixture',
+  'cold-profile.test-fixture',
+  'storage/database',
+  'storage/client',
+  'chart-store',
+  'receipts',
+  'knowledge-native',
+  'lens-wiki/worker',
+  'lens-wiki/index',
+  'lens-wiki/store'
+].map((name) => `src/main/loupist/${name}`)
+const SQLITE_MODULE_PATHS = new Set(
+  [...SQLITE_MODULES, ...LOUPIST_MODULES].map((module) => resolve(root, module))
+)
 // A cheap superset of the parse below; a bare 'db' would match nearly every file.
 const SQLITE_MODULE_NAMES = [
   ...SQLITE_HARNESSES,
@@ -57,7 +71,11 @@ function namesSqliteModule(source) {
 
 /** Type-only names do not erase a default binding or an empty import's side effects. */
 export function importsSqliteRuntime(file, source) {
-  if (!namesSqliteModule(source)) {
+  const loupist = file.includes('/loupist/')
+  if (loupist && source.includes('node:sqlite')) {
+    return true
+  }
+  if (!loupist && !namesSqliteModule(source)) {
     return false
   }
   // Loaded on demand so a warm cache skips the compiler entirely.

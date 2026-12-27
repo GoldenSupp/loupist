@@ -1,3 +1,4 @@
+import { isCurrentRoot } from '../../loupist/upgrade/current-root'
 import { upgradeConsent } from './upgrade-consent'
 import { mainProcessState } from '../main-process-state'
 import { handleMainProcessPreflightFailure } from '../main-process-preflight-failure'
@@ -5,7 +6,7 @@ import { app, BrowserWindow, dialog } from 'electron'
 import { join } from 'node:path'
 import { upgradeDirectory, type UpgradeReason } from '../../../shared/loupist/upgrade/compatibility'
 import { lstat } from 'node:fs/promises'
-import { setJournalRetirementDesktop } from '../../native-chat/agent-session-journal/journal-legacy-retirement-desktop'
+import { setJournalRetirementDesktop } from '../../native-chat/agent-session-journal/legacy-retirement/journal-legacy-retirement-desktop'
 import { prepareEarlyMainUiLanguage, translateMain } from '../../i18n/main-i18n'
 import type { Phase } from '../../loupist/upgrade/session'
 import type { OrcadInstanceLock } from '../../orcad/instance-lock/orcad-instance-lock-hold'
@@ -51,7 +52,9 @@ export async function runLoupistUpgradePreflight(
 ) {
   try {
     if (owner !== true) {
-      const reason = await probe(root, owner)
+      const reason = (await isCurrentRoot(root, owner.path, owner.record.nonce))
+        ? undefined
+        : await probe(root, owner)
       admission.assertActive()
       const serve = mainProcessState.isServeMode
       if (reason) {
@@ -234,6 +237,15 @@ async function decideUpgrade(
       return 0
     }
     if (result) {
+      if (process.platform === 'darwin' && app.isPackaged) {
+        try {
+          const { releaseStoppedLegacyMacDaemonJobs } =
+            await import('../../loupist/upgrade/retired-mac-daemon-cleanup')
+          await releaseStoppedLegacyMacDaemonJobs(app.getPath('userData'))
+        } catch (error) {
+          console.warn('[Loupist] Could not inspect retired terminal services after upgrade', error)
+        }
+      }
       return 'relaunch'
     }
   }

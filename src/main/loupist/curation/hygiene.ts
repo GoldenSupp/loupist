@@ -23,12 +23,13 @@ export function recallIssues(pages: LensPage[], page: LensPage, history: Evoluti
   if (hasDueForecast(history, Date.now())) {
     issues.push('forecast_due')
   }
-  if (page.body.length > 12000) {
+  const body = omitUserSections(page.body)
+  if (body.length > 12000) {
     issues.push('long_page')
   }
-  if (pages.length <= 64 && page.body.includes('[[')) {
+  if (body.includes('[[')) {
     const ids = new Set(pages.map((p) => p.id))
-    for (const [, target] of page.body.slice(0, 4096).matchAll(links)) {
+    for (const [, target] of body.matchAll(links)) {
       if (target.includes('/') && !ids.has(target)) {
         issues.push('broken_link')
         break
@@ -110,20 +111,20 @@ export function hygiene(
 ) {
   const pages = lib.pages.filter(eligible)
   const selected = pages.slice(cursor, cursor + 5)
-  const first = pages.find((p) => priority.includes(p.id))
-  if (first) {
-    if (selected.includes(first)) {
-      selected.splice(selected.indexOf(first), 1)
-    }
+  const indexed = new Map(pages.map((page) => [page.id, page]))
+  const first = priority.map((id) => indexed.get(id)).find(Boolean)
+  if (first && !selected.includes(first)) {
     selected.unshift(first)
-    selected.length = Math.min(selected.length, 5)
   }
   const issues: HealthSignal[] = []
   const titles = linkTitles(pages)
   const inbound = new Set<string>()
-  const small = pages.length <= 256
-  if (small) {
+  const bounded = pages.length <= 2048
+  if (bounded) {
     for (const page of pages) {
+      if (!page.body.includes('[[')) {
+        continue
+      }
       for (const [, link] of omitUserSections(page.body).matchAll(links)) {
         const ids = titles.get(linkKey(link))
         if (ids?.size === 1 && !ids.has(page.id)) {
@@ -132,6 +133,12 @@ export function hygiene(
       }
     }
   }
+  const uniqueEntityTitles = pages
+    .slice(0, 2048)
+    .filter(
+      (p) => p.kind === 'entity' && p.title.length >= 4 && titles.get(linkKey(p.title))?.size === 1
+    )
+    .map((p) => ({ id: p.id, key: linkKey(p.title) }))
   const lint = lintPages(lib, pages, reviews, selected)
   let fix: Redirect | undefined
   const candidates = selected.map((page) => {
@@ -161,7 +168,7 @@ export function hygiene(
     if (hasDueForecast(visibleEvolution(lib, page, false), Date.now())) {
       add('forecast_due')
     }
-    if (small && pages.length > 1 && !inbound.has(page.id) && !body.includes('[[')) {
+    if (bounded && pages.length > 1 && !inbound.has(page.id) && !body.includes('[[')) {
       add('orphan')
     }
     if (
@@ -173,18 +180,7 @@ export function hygiene(
       add('relative_date')
     }
     const prose = linkKey(body.replace(links, ''))
-    if (
-      pages
-        .slice(0, 256)
-        .some(
-          (p) =>
-            p.kind === 'entity' &&
-            p.id !== pageId &&
-            p.title.length >= 4 &&
-            titles.get(linkKey(p.title))?.size === 1 &&
-            prose.includes(linkKey(p.title))
-        )
-    ) {
+    if (uniqueEntityTitles.some((e) => e.id !== pageId && prose.includes(e.key))) {
       add('unlinked_mention')
     }
     fix ??= redirect(lib, page)
@@ -209,6 +205,7 @@ export function hygiene(
     return {
       pageId,
       duplicate,
+      ...(duplicate && { duplicateRevision: indexed.get(duplicate)?.revision }),
       pending: lib.suggestions.some((s) => s.pageId === pageId),
       revision: page.revision,
       updatedAt: page.updatedAt,

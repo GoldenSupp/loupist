@@ -51,7 +51,6 @@ import { backgroundWorkerApi } from './api/diagnostics/background-worker-bridge'
 import { notificationsApi } from './api/notifications/notifications-bridge'
 import { onboardingApi } from './api/onboarding/onboarding-bridge'
 import { dashboardApi } from './api/window-ui/dashboard-bridge'
-import { workspaceApi } from './api/knowledge-bridge'
 import { terminalPreviewApi } from './api/terminal/terminal-preview-bridge'
 import { macosTccPromptsApi } from './api/desktop-permissions/macos-tcc-prompts-bridge'
 import { developerPermissionsApi } from './api/desktop-permissions/developer-permissions-bridge'
@@ -60,12 +59,12 @@ import { shellApi } from './api/terminal/shell-bridge'
 import { botChangesApi } from './api/bot-changes-bridge'
 import { googleSetupApi } from './api/google-setup-bridge'
 import { oauthLoopbackApi } from './api/oauth-loopback-bridge'
-import { assetsApi } from './api/assets-bridge'
 import { slackHandOffApi } from './api/slack-hand-off-bridge'
 import { sharedBotHostsApi } from './api/shared-bot-hosts-bridge'
 import { avatarGenerationApi } from './api/avatar-generation-bridge'
 import { skillsApi } from './api/skills/skills-bridge'
 import { petApi } from './api/pets/pet-bridge'
+import { petWindowApi } from './api/pets/pet-window-bridge'
 import { appIconApi } from './api/window-ui/app-icon-bridge'
 import { browserPasswordsApi } from './api/browser/browser-passwords-bridge'
 import { browserApi } from './api/browser/browser-bridge'
@@ -74,8 +73,9 @@ import { hooksApi } from './api/agent-hooks/hooks-bridge'
 import { ephemeralVmApi } from './api/cloud-workspaces/ephemeral-vm-bridge'
 import { cacheApi } from './api/github/cache-bridge'
 import { sessionApi } from './api/workspaces/session-bridge'
-import { loupistUpdatesApi } from './api/updater/loupist-updates-bridge'
 import { updaterApi } from './api/updater/updater-bridge'
+import product from '../shared/app-lifecycle/identity/loupist-product.json'
+import { loupistPreloadApi } from './loupist-preload-extension'
 import { docPreviewApi } from './api/document-preview/doc-preview-bridge'
 import { notebookApi } from './api/document-preview/notebook-bridge'
 import { fsApi } from './api/filesystem/fs-bridge'
@@ -121,6 +121,11 @@ const telemetryAssignBrowserExtensionsBannerApi: PreloadApi['telemetryAssignBrow
   () => ipcRenderer.invoke('telemetry:assignBrowserExtensionsBanner')
 const telemetryGetConsentStateApi: PreloadApi['telemetryGetConsentState'] = () =>
   ipcRenderer.invoke('telemetry:getConsentState')
+const healthSampled =
+  product.upstreamTelemetryEnabled && process.argv.includes('--orca-health-sample')
+const telemetryCountOpenApi: NonNullable<PreloadApi['telemetryCountOpen']> = (count) => {
+  void ipcRenderer.invoke('telemetry:countOpen', count).catch(() => {})
+}
 
 const api = {
   app: appApi,
@@ -159,6 +164,7 @@ const api = {
   telemetryAcknowledgeBanner: telemetryAcknowledgeBannerApi,
   telemetryGetConsentState: telemetryGetConsentStateApi,
   telemetryAssignBrowserExtensionsBanner: telemetryAssignBrowserExtensionsBannerApi,
+  ...(healthSampled ? { telemetryCountOpen: telemetryCountOpenApi } : {}),
   diagnostics: diagnosticsApi,
   agentCliAutoUpdate: agentCliAutoUpdateApi,
   settings: settingsApi,
@@ -176,7 +182,6 @@ const api = {
   notifications: notificationsApi,
   onboarding: onboardingApi,
   dashboard: dashboardApi,
-  loupist: workspaceApi,
   terminalPreview: terminalPreviewApi,
   macosTccPrompts: macosTccPromptsApi,
   developerPermissions: developerPermissionsApi,
@@ -185,12 +190,12 @@ const api = {
   botChanges: botChangesApi,
   googleSetup: googleSetupApi,
   oauthLoopback: oauthLoopbackApi,
-  assets: assetsApi,
   slackHandOff: slackHandOffApi,
   sharedBotHosts: sharedBotHostsApi,
   avatarGeneration: avatarGenerationApi,
   skills: skillsApi,
   pet: petApi,
+  petWindow: petWindowApi,
   appIcon: appIconApi,
   browser: browserApi,
   browserPasswords: browserPasswordsApi,
@@ -199,8 +204,8 @@ const api = {
   ephemeralVm: ephemeralVmApi,
   cache: cacheApi,
   session: sessionApi,
-  loupistUpdates: loupistUpdatesApi,
   updater: updaterApi,
+  ...loupistPreloadApi,
   docPreview: docPreviewApi,
   notebook: notebookApi,
   fs: fsApi,

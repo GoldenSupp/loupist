@@ -122,8 +122,8 @@ function HookPath({ entry }: { entry: OrcaUninstallPath }): React.JSX.Element {
   }
   const place =
     entry.orcaData.kind === 'codex-account'
-      ? t('settings.uninstall.path.codexAccount', 'Loupist-managed Codex account')
-      : t('settings.uninstall.path.appData', 'Loupist app data')
+      ? t('settings.uninstall.path.codexAccount', 'Orca-managed Codex account')
+      : t('settings.uninstall.path.appData', 'Orca app data')
   return (
     <span className="block" title={entry.path}>
       <span className="font-sans">{place}</span> · {entry.orcaData.relative}
@@ -232,7 +232,9 @@ function SimpleStepRow({
   if (!entry) {
     return null
   }
-  const showRetry = model.phase === 'done' && entry.state === 'error' && !isStepBusy(model, step)
+  const verifyDaemon = step === 'terminal-daemon' && entry.state === 'needs-user'
+  const showRetry =
+    model.phase === 'done' && (entry.state === 'error' || verifyDaemon) && !isStepBusy(model, step)
   return (
     <SimpleRow
       icon={icon}
@@ -241,7 +243,9 @@ function SimpleStepRow({
         <span className="flex items-center gap-2 justify-self-end">
           {showRetry ? (
             <Button variant="outline" size="xs" onClick={() => model.retry({ step })}>
-              {t('settings.uninstall.retry', 'Retry')}
+              {verifyDaemon
+                ? t('settings.uninstall.tryAgain', 'Try again')
+                : t('settings.uninstall.retry', 'Retry')}
             </Button>
           ) : null}
           <RowSlot
@@ -296,7 +300,7 @@ export function OrcaUninstallRows({ model }: { model: RowsModel }): React.JSX.El
         label={
           <Trans
             i18n={i18n}
-            defaults={t('settings.uninstall.rows.service', '<cmd>loupist serve</cmd> server')}
+            defaults={t('settings.uninstall.rows.service', '<cmd>orca serve</cmd> server')}
             components={{ cmd: <code className="font-mono text-xs" /> }}
           />
         }
@@ -307,8 +311,21 @@ export function OrcaUninstallRows({ model }: { model: RowsModel }): React.JSX.El
         step="terminal-daemon"
         entry={plan.terminalDaemon}
         icon={<SquareTerminal className="size-3.5" />}
-        label={t('settings.uninstall.rows.terminalDaemon', 'Terminal background process')}
-        meta={t('settings.uninstall.closesTerminals', 'Open terminals will close.')}
+        label={
+          <>
+            {t('settings.uninstall.rows.terminalDaemon', 'Terminal background process')}
+            {plan.terminalDaemon?.state === 'needs-user' ? (
+              <span className="block text-xs text-muted-foreground">
+                {plan.terminalDaemon.detail}
+              </span>
+            ) : null}
+          </>
+        }
+        meta={
+          plan.terminalDaemon?.state === 'needs-user'
+            ? ''
+            : t('settings.uninstall.closesTerminals', 'Open terminals will close.')
+        }
         mono={false}
       />
     </>

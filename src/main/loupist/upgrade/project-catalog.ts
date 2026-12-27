@@ -12,6 +12,7 @@ import { profileStateJsonExportPaths } from '../../persistence/profile-state/leg
 import { localBindingPath } from '../investment-storage'
 import type { Generation } from '../lens-wiki/source'
 import { localDirectory, localPath, outsideBotHomes } from '../project-data'
+import { sqliteSidecars } from '../sqlite-format'
 import { historicalCatalogs, readHistoricalDomains } from './project-history'
 
 type Row = Record<string, unknown>
@@ -239,12 +240,12 @@ export async function projectCatalog(
       if (!entry(path)) {
         continue
       }
-      if (db && ['-journal', '-wal', '-shm'].some((suffix) => entry(path + suffix))) {
+      if (db && sqliteSidecars.some((suffix) => entry(path + suffix))) {
         continue
       }
       const state = db
         ? readHistoricalDomains(path, profile.id, domains)
-        : JSON.parse(readFileSync(path, 'utf8'))
+        : z.record(z.string(), z.unknown()).parse(JSON.parse(readFileSync(path, 'utf8')))
       history.push(...registrations(state, bots))
     } catch {
       // A damaged optional backup cannot establish ownership.
@@ -253,11 +254,9 @@ export async function projectCatalog(
   const known = new Map<string, string>()
   async function canonical(path: string) {
     const normalized = localPath(path)
-    if (!known.has(normalized)) {
-      const value = await localDirectory(path).catch(() => normalized)
-      known.set(normalized, value)
-    }
-    return known.get(normalized)!
+    const result = known.get(normalized) ?? (await localDirectory(path).catch(() => normalized))
+    known.set(normalized, result)
+    return result
   }
   const result: Catalog = []
   const roots = new Map<string, string>()

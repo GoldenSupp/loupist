@@ -1,9 +1,9 @@
+import { workerPaths } from './test-workers.test-fixture'
 import { lifecycle } from '../core-desktop/lifecycle-coordinator'
 import { mkdtemp, readFile, rm, writeFile, rename } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Worker } from 'node:worker_threads'
-import { build } from 'esbuild'
-import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { afterAll, expect, it, vi } from 'vitest'
 import { localPrograms } from './programs'
 import { linkedProgramAllowed } from './program-view'
 import { mayBeRunning } from './program-recovery'
@@ -25,20 +25,6 @@ const definition = {
   cwd: '.'
 }
 const source = "require('node:fs').appendFileSync('count','x');setInterval(()=>{},1000)"
-beforeAll(async () => {
-  await build({
-    entryPoints: {
-      worker: join(__dirname, 'storage/loupist-worker-entry.ts'),
-      database: join(__dirname, 'storage/database.ts')
-    },
-    outdir: root,
-    outExtension: { '.js': '.cjs' },
-    bundle: true,
-    platform: 'node',
-    format: 'cjs',
-    logLevel: 'silent'
-  })
-})
 afterAll(() => rm(root, { recursive: true, force: true }))
 
 async function setup(approve: Approve = async () => true, login = async () => {}) {
@@ -47,10 +33,7 @@ async function setup(approve: Approve = async () => true, login = async () => {}
   await writeFile(file, source)
   const owner = { cwd, workspace: selector, scope: 'a'.repeat(64), current }
   const storage = () =>
-    profileStorage(
-      cwd,
-      () => new Worker(join(root, 'worker.cjs'), { workerData: { directory: cwd } })
-    )
+    profileStorage(cwd, () => new Worker(workerPaths.storage, { workerData: { directory: cwd } }))
   const open = () =>
     localPrograms(storage(), () => {}, approve, {
       available: current,
@@ -216,6 +199,39 @@ it('holds approval while a volume is unavailable and rechecks the bytes before r
     await s.jobs.tick(retry)
     expect(await s.read()).toMatchObject({ autoStart: false, status: 'modified' })
     expect((await s.read()).last).toBeUndefined()
+  } finally {
+    await s.close()
+  }
+})
+
+it('accepts a managed server stop acknowledgement with null adapter timestamps', async () => {
+  const s = await setup()
+  try {
+    await writeFile(
+      s.file,
+      `
+      const { LOUPIST_PROGRAM_ACTION:action, LOUPIST_PROGRAM_ID:id } = process.env
+      const status = action === 'stop' ? 'stopped' : 'connected'
+      console.log('LOUPIST_STATUS '+JSON.stringify({id,status,observed:null,applied:null}))
+      if (status === 'connected') setInterval(()=>{},1000)
+    `
+    )
+    const [linked] = await s.jobs.request(s.owner, {
+      program: 'edit',
+      id: s.control.id,
+      selector,
+      expectedRevision: s.control.revision,
+      changes: { connection: { location: 'server', management: 'managed', name: 'Synthetic' } }
+    })
+    const control = { ...s.control, revision: linked.revision }
+    const [started] = await s.jobs.control(s.owner, { ...control, program: 'start' }, current)
+    expect(started.remoteSession).toBeTruthy()
+    await s.jobs.control(s.owner, { ...control, program: 'stop' }, current)
+    await s.restart()
+    const saved = await s.read()
+    expect(saved.connectionState?.status).toBe('stopped')
+    expect(saved.remoteSession).toBeUndefined()
+    expect(saved.recovery).toBeUndefined()
   } finally {
     await s.close()
   }
@@ -490,7 +506,7 @@ it('clears the provisional process marker after a command fails to spawn', async
   }
 })
 
-// Waits for real fs.watchFile polling (~5s) across three isolated worker profiles.
+// Three isolated profiles launch real child processes and wait for filesystem notifications.
 it('requires fresh approval before restarting or resuming changed code on disk', async () => {
   let allow = true
   const prompts: { status: string; background?: boolean }[] = []
@@ -527,10 +543,9 @@ it('requires fresh approval before restarting or resuming changed code on disk',
     await vi.waitFor(async () => expect(await s.count()).toBe('xx'), { timeout: 5000 })
     expect((await s.read()).autoStart).toBe(true)
 
-    // 2. Running approved daemon edited on disk requires approval immediately before watcher fires.
-    await writeFile(s.file, source.replace("'x'", "'y'"))
     const beforeWatch = await s.read()
     expect(beforeWatch.status).toBe('running')
+    await writeFile(s.file, source.replace("'x'", "'y'"))
     prompts.length = 0
     allow = false
     await expect(

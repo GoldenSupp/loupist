@@ -28,10 +28,11 @@ export type HintOperation = {
   cooldown?: number
 }
 export type Operation =
+  | { op: 'issuers'; terms: string[] }
   | HintOperation
   | { op: 'readBatch'; scope: string; queries: string[] }
   | (CacheKey & { op: 'history'; before: number })
-  | { op: 'append'; scope: string; updates: Update[] }
+  | { op: 'append'; scope: string; updates: Update[]; independent?: boolean }
 export type Request = { id: number; cancelled?: Int32Array } & (Operation | { op: 'close' })
 export type CacheRead = { rows: Stored[]; evicted?: number }
 export type Reply = { retryAt?: number; id: number; rows?: Stored[]; batch?: CacheRead[] }

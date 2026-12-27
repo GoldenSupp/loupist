@@ -1,9 +1,9 @@
+import { workerPaths } from '../test-workers.test-fixture'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Worker } from 'node:worker_threads'
-import { build } from 'esbuild'
 import { expect, it } from 'vitest'
 import { workerDirectory } from '../worker-directory.test-fixture'
 import Database from '../../sqlite/sync-database'
@@ -64,15 +64,7 @@ it('compacts a full extraction journal without losing replay protection or unrev
       db.close()
     }
     upgradeInvestment(path)
-    const outfile = join(directory, 'settings.cjs')
-    await build({
-      entryPoints: [join(__dirname, 'settings.ts')],
-      outfile,
-      platform: 'node',
-      bundle: true,
-      format: 'cjs',
-      logLevel: 'silent'
-    })
+    const outfile = workerPaths.settings
     worker = new Worker(
       `
       const { parentPort, workerData } = require('node:worker_threads')
@@ -136,6 +128,24 @@ it('compacts a full extraction journal without losing replay protection or unrev
       }) as const
     await expect(turn(finish(first.runId), fresh)).rejects.toThrow('stale')
     await turn(finish(second.runId))
+    const batch: ProcessingCommand = {
+      op: 'readMany',
+      revision,
+      runIds: [second.runId, first.runId, randomUUID(), second.runId]
+    }
+    const statuses = async (user: Identity) =>
+      (await turn(batch, user)).reviews?.map((row) => row?.status)
+    expect(await statuses(actor)).toEqual(['completed', 'unknown', undefined, 'completed'])
+    expect(await statuses(fresh)).toEqual(['completed', undefined, undefined, 'completed'])
+    expect(await statuses({ ...fresh, storeWorkspaceId: 'other' })).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined
+    ])
+    await expect(
+      turn({ ...batch, runIds: Array.from({ length: 65 }, () => first.runId) })
+    ).rejects.toThrow()
     await turn(finish(first.runId))
     await expect(turn(finish(first.runId))).rejects.toThrow('stale')
     const lookup = { op: 'read', runId: first.runId } as const
@@ -160,6 +170,7 @@ it('compacts a full extraction journal without losing replay protection or unrev
       (await turn({ op: 'configure', mode: 'model', revision, preference })).backgroundGrant
     ).toBe(true)
     expect((await turn(lookup, fresh)).selected).toBeUndefined()
+    await expect(turn(batch)).rejects.toThrow('stale')
     const check = new Database(path, { readonly: true })
     try {
       expect(check.prepare('SELECT count(*) AS n FROM processing_receipts').get()?.n).toBe(1026)

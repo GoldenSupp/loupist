@@ -106,6 +106,10 @@ export async function recordResearch(
     receipt && citationIds && ['saved', 'unchanged'].includes(receipt.status)
       ? { ...receipt, citationIds }
       : receipt
+  // A record has a single source, including figures without a quote index.
+  if (receipt?.error === 'wiki_is_not_primary_evidence') {
+    stopped = true
+  }
   const figures =
     ingestRequest && (await save(() => client.call<Receipt>('investment.knowledge', ingestRequest)))
   const world: Receipt[] = []

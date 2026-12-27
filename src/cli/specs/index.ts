@@ -5,7 +5,6 @@ import { BROWSER_ADVANCED_COMMAND_SPECS } from './browser-advanced'
 import { BROWSER_BASIC_COMMAND_SPECS } from './browser-basic'
 import { BROWSER_MOUSE_COMMAND_SPECS } from './browser-mouse'
 import { BROWSER_TAB_PROFILE_COMMAND_SPECS } from './browser-tab-profile'
-import { LOUPIST_COMMAND_SPECS } from './loupist-investment'
 import { AUTOMATION_COMMAND_SPECS } from './automations'
 import { CORE_COMMAND_SPECS } from './core'
 import { CHAT_COMMAND_SPECS } from './chat'
@@ -19,11 +18,14 @@ import { MANAGED_SERVER_COMMAND_SPECS } from './managed-server'
 import { AGENT_HOOK_COMMAND_SPECS } from './agent-hooks'
 import { AGENT_LAUNCH_COMMAND_SPECS } from './agent-launch'
 import { SLACK_COMMAND_SPECS } from './slack'
+import { LARK_COMMAND_SPECS } from './lark'
+import { TELEGRAM_COMMAND_SPECS } from './telegram'
 import { GOOGLE_COMMAND_SPECS } from './google'
 import { GOOGLE_READ_COMMAND_SPECS } from './google-read'
 import { GOOGLE_FILES_COMMAND_SPECS } from './google-files'
 import { GOOGLE_WRITE_COMMAND_SPECS } from './google-write'
 import { BOT_COMMAND_SPECS } from './bot'
+import { BOT_POST_COMMAND_SPECS } from './bot-post'
 import { BOT_ITEM_COMMAND_SPECS } from './bot-items'
 import { BOT_GOOGLE_SETUP_COMMAND_SPECS } from './bot-google-setup'
 import { BOT_COMPOSIO_COMMAND_SPECS } from './bot-composio'
@@ -44,15 +46,17 @@ import { SEARCH_COMMAND_SPECS } from './search'
 import { PROFILE_STATE_COMMAND_SPECS } from './profile-state'
 import { REFERENCE_COMMAND_SPECS } from './reference'
 import { PORTS_COMMAND_SPECS } from './ports'
-import { PLUGIN_AUTHORING_COMMAND_SPECS, PLUGIN_RUNTIME_COMMAND_SPECS } from './plugin'
+import { PLUGIN_AUTHORING_COMMAND_SPECS } from './plugin'
+import { PLUGIN_RUNTIME_COMMAND_SPECS } from './plugin-runtime'
 import { PAIR_COMMAND_SPECS } from './pair'
 import { PLUGIN_VIEW_COMMAND_SPECS } from './plugin-view'
 import { PLUGIN_INSTALL_COMMAND_SPECS } from './plugin-install'
 import { WORKSPACE_CLEANUP_COMMAND_SPECS } from './workspace-cleanup'
 import { MCP_COMMAND_SPECS } from './mcp'
 import { WINDOW_COMMAND_SPECS } from './window'
+import { applyLoupistCommandSpecOverlay } from './loupist-spec-overlay'
 
-export const COMMAND_SPECS: CommandSpec[] = [
+export const COMMAND_SPECS: CommandSpec[] = applyLoupistCommandSpecOverlay([
   ...CORE_COMMAND_SPECS,
   ...REFERENCE_COMMAND_SPECS,
   ...ARTIFACT_COMMAND_SPECS,
@@ -61,7 +65,6 @@ export const COMMAND_SPECS: CommandSpec[] = [
   ...PROJECT_COMMAND_SPECS,
   ...FILE_COMMAND_SPECS,
   ...AUTOMATION_COMMAND_SPECS,
-  ...LOUPIST_COMMAND_SPECS,
   ...WORKSPACE_CLEANUP_COMMAND_SPECS,
   ...BROWSER_BASIC_COMMAND_SPECS,
   ...BROWSER_TAB_PROFILE_COMMAND_SPECS,
@@ -75,11 +78,14 @@ export const COMMAND_SPECS: CommandSpec[] = [
   ...AGENT_CONVERSATION_COMMAND_SPECS,
   ...CHAT_COMMAND_SPECS,
   ...SLACK_COMMAND_SPECS,
+  ...LARK_COMMAND_SPECS,
+  ...TELEGRAM_COMMAND_SPECS,
   ...GOOGLE_COMMAND_SPECS,
   ...GOOGLE_READ_COMMAND_SPECS,
   ...GOOGLE_FILES_COMMAND_SPECS,
   ...GOOGLE_WRITE_COMMAND_SPECS,
   ...BOT_COMMAND_SPECS,
+  ...BOT_POST_COMMAND_SPECS,
   ...BOT_ITEM_COMMAND_SPECS,
   ...BOT_GOOGLE_SETUP_COMMAND_SPECS,
   ...BOT_COMPOSIO_COMMAND_SPECS,
@@ -105,4 +111,4 @@ export const COMMAND_SPECS: CommandSpec[] = [
   ...PLUGIN_INSTALL_COMMAND_SPECS,
   ...PAIR_COMMAND_SPECS,
   ...WINDOW_COMMAND_SPECS
-]
+])

@@ -3,15 +3,10 @@ import { AssetCache, type AssetLookup, type MappingQuery, type NormalizedQuery }
 import { validFigi, validIsin } from '../../../shared/loupist/security-identifiers'
 import { readSessionKnowledgePolicy } from '../context/chat-knowledge-settings'
 import type { LocalHint } from './store'
-import {
-  expandPublicQueries,
-  listingQuery,
-  openFigiPost,
-  operatingMic,
-  verifiedMic
-} from './public-lookup'
+import { expandPublicQueries, listingQuery, openFigiPost } from './public-lookup'
+import { operatingMic, verifiedMic } from '../../../shared/loupist/venues'
 import { normalizeAssetQuery } from './openfigi'
-import { ambiguousName, issuerFor, prepareIssuers } from './issuers'
+import { ambiguousName, issuerFor, issuerBatch, type IssuerLookup } from './issuer-lookup'
 
 type Subject = {
   figi?: string
@@ -217,17 +212,19 @@ export async function lookupPublic(workspace: string, claims: Subject[]) {
 export async function activeHints(storage: StorageClient, scope: string, signal: AbortSignal) {
   try {
     const hints = (await storage.assets({ op: 'hints', scope }, signal)).hints ?? []
-    if (hints.length) {
-      await prepareIssuers()
-    }
-    return hints
+    const lookup = await issuerBatch(
+      storage,
+      signal,
+      hints.flatMap((h) => [h.name, `${h.mic}:${h.ticker}`])
+    )
+    return aliasHints(hints, lookup)
   } catch {
     signal.throwIfAborted()
     warn()
     return []
   }
 }
-export function aliasHints(rows: LocalHint[]) {
+export function aliasHints(rows: LocalHint[], lookup?: IssuerLookup) {
   const byListing = new Map<string, Set<string>>()
   const names = new Map<string, Set<string>>()
   const keys = new Map<string, string>()
@@ -246,9 +243,9 @@ export function aliasHints(rows: LocalHint[]) {
       keys.set(key, value)
     }
     const group = byListing.get(id) ?? new Set<string>()
-    const security = issuerFor(id)
-    const display = issuerFor(row.name)
-    if (security && display && security !== display) {
+    const security = issuerFor(id, lookup)
+    const display = issuerFor(row.name, lookup)
+    if (security && display && security[0] !== display[0]) {
       continue
     }
     const unique = !security || security[3].length === 1

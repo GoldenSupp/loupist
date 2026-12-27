@@ -2,12 +2,18 @@ import {
   CJK_CHAR_RE,
   SORTED_CURRENCY_MARKERS,
   SYMBOL_PREFIX_CHARS,
+  WORD_END,
+  WORD_START,
   isRateTokenUnit,
   type TokenUnit,
   type UnitKind
 } from './research-record-figures-tables'
-import { scaleEntriesForLang } from './research-record-figures-suffix'
-import { escapeRegex } from './research-record-figures-tokens'
+import {
+  matchUnitAtStart,
+  scaleEntriesForLang,
+  scanTokenSuffix
+} from './research-record-figures-suffix'
+import { escapeRegex } from '../../shared/text/regex-escaping'
 
 const HEADER_UNIT_PATTERNS: readonly [RegExp, TokenUnit][] = [
   [
@@ -15,7 +21,7 @@ const HEADER_UNIT_PATTERNS: readonly [RegExp, TokenUnit][] = [
     'percent'
   ],
   [
-    /(?:basis points?\b|bps\.?(?![a-z])|b\.p\.s\.?(?![a-z])|bp\.?(?![a-z])|베이시스\s*포인트)/i,
+    /(?:basis points?\b|puntos? básicos?\b|basispunkte?\b|points? de base\b|基点|基點|bps\.?(?![a-z])|b\.p\.s\.?(?![a-z])|bp\.?(?![a-z])|베이시스\s*포인트)/i,
     'bps'
   ],
   [
@@ -28,7 +34,29 @@ const HEADER_UNIT_PATTERNS: readonly [RegExp, TokenUnit][] = [
   ]
 ]
 
-const CJK_UNIT_HEADER_RE = /(?:단위|単位|单位|單位)\s*[:：]\s*([^\n,;()|]{1,40})/g
+const CJK_UNIT = /(?:단위|単位|单位|單位)/
+const UNIT_PREFIX = new RegExp(
+  String.raw`(?:${CJK_UNIT.source}|${WORD_START}(?:units?|unidad(?:es)?|unités?|einheit(?:en)?))\s*[:：]\s*`,
+  'iu'
+)
+const UNIT_HEADER_RE = new RegExp(UNIT_PREFIX.source + String.raw`([^\n,;()|]{1,40})`, 'giu')
+const IMPLICIT_PREFIX = new RegExp(
+  String.raw`(?:${WORD_START}(?:in|en)\s+|${CJK_UNIT.source}(?!\s*[:：])\s*)`,
+  'giu'
+)
+
+// Without an explicit label, only consume recognized tokens directly after the prefix.
+function* implicitHeaders(quote: string) {
+  for (const match of quote.matchAll(IMPLICIT_PREFIX)) {
+    const start = match.index + match[0].length
+    const header = scanTokenSuffix(quote.slice(start, start + 80), 'en')
+    const connector = header.scale && /^ +(?:(?:of|de) +|d['’])/i.exec(header.rest)
+    if (connector && !header.unit) {
+      header.unit = matchUnitAtStart(header.rest.slice(connector[0].length))?.unit
+    }
+    yield header
+  }
+}
 
 export function headerScales(quote: string, lang: string): number[] {
   const found = new Set<number>()
@@ -40,18 +68,16 @@ export function headerScales(quote: string, lang: string): number[] {
   // Mask longer matches first so CJK substrings like 백/만 inside 백만 do not trigger false conflicts.
   let remaining = quote
   for (const [word, power] of entries) {
-    const prefix = /^[a-z]/i.test(word) ? '\\b' : ''
-    const suffix = /[a-z0-9]$/i.test(word) ? '\\b' : ''
+    const prefix = /^[a-z]/i.test(word) ? WORD_START : ''
+    const suffix = /[\p{Script=Latin}\p{N}]$/u.test(word) ? WORD_END : ''
+    const token = `${prefix}${escapeRegex(word)}${suffix}`
     const re = new RegExp(
-      `(?:\\bin\\s+${prefix}${escapeRegex(word)}${suffix}|\\([^)]*${prefix}${escapeRegex(word)}${suffix}[^)]*\\)|(?:단위|単位|单位|單位)\\s*[:：]?\\s*${escapeRegex(word)})`,
-      'i'
+      `(?:(?:${IMPLICIT_PREFIX.source}|${UNIT_PREFIX.source})${token}|\\([^)]*${token}[^)]*\\))`,
+      'iu'
     )
     if (re.test(remaining)) {
       found.add(power)
-      remaining = remaining.replace(
-        new RegExp(`${prefix}${escapeRegex(word)}${suffix}`, 'gi'),
-        (match) => ' '.repeat(match.length)
-      )
+      remaining = remaining.replace(new RegExp(token, 'giu'), (match) => ' '.repeat(match.length))
     }
   }
   return [...found]
@@ -66,9 +92,9 @@ function matchSegmentCurrency(segment: string): readonly string[] | undefined {
       continue
     }
     if (/[a-z]/i.test(marker)) {
-      const startBoundary = /^[a-z0-9]/i.test(marker) ? '\\b' : ''
-      const endBoundary = /[a-z0-9]$/i.test(marker) ? '\\b' : ''
-      const flags = /^[A-Z]{3,}$/.test(marker) ? '' : 'i'
+      const startBoundary = /^[\p{L}\p{N}]/u.test(marker) ? WORD_START : ''
+      const endBoundary = /[\p{L}\p{N}]$/u.test(marker) ? WORD_END : ''
+      const flags = /^[A-Z]{3,}$/.test(marker) ? 'u' : 'iu'
       if (new RegExp(`${startBoundary}${escapeRegex(marker)}${endBoundary}`, flags).test(segment)) {
         return codes
       }
@@ -87,13 +113,12 @@ function matchSegmentCurrency(segment: string): readonly string[] | undefined {
   return undefined
 }
 
-export function headerCurrencies(quote: string): (readonly string[])[] {
+function headerCurrencies(quote: string): (readonly string[])[] {
   const found: (readonly string[])[] = []
-  const patterns = [
-    /\(\s*([^()]{1,80})\s*\)/g,
-    /\bin\s+((?:(?:thousands?|millions?|billions?|trillions?)\s+of\s+)?(?:[A-Za-z]{0,2}[$€£₩₹¥]|[A-Za-z.]+)(?:\s+[A-Za-z.]+){0,3})/gi,
-    new RegExp(CJK_UNIT_HEADER_RE.source, 'g')
-  ]
+  for (const header of implicitHeaders(quote)) {
+    found.push(...header.currencies, ...header.reportingCurrencies)
+  }
+  const patterns = [/\(\s*([^()]{1,80})\s*\)/g, UNIT_HEADER_RE]
   for (const re of patterns) {
     for (const match of quote.matchAll(re)) {
       const segment = (match[1] ?? '').trim()
@@ -118,7 +143,7 @@ function matchSegmentUnit(segment: string, allowBareCjkShare: boolean): TokenUni
   return undefined
 }
 
-export function headerUnits(quote: string): TokenUnit[] {
+function headerUnits(quote: string): TokenUnit[] {
   const found = new Set<TokenUnit>()
   for (const match of quote.matchAll(/\(\s*([^()]{1,80})\s*\)/g)) {
     const segment = match[1]
@@ -138,20 +163,16 @@ export function headerUnits(quote: string): TokenUnit[] {
       found.add(unit)
     }
   }
-  for (const match of quote.matchAll(new RegExp(CJK_UNIT_HEADER_RE.source, 'g'))) {
+  for (const match of quote.matchAll(UNIT_HEADER_RE)) {
     const unit = matchSegmentUnit(match[1].trim(), true)
     if (unit) {
       found.add(unit)
     }
   }
-  if (/\bin\s+(?:percent|pct\.?|per\s+cent)\b/i.test(quote)) {
-    found.add('percent')
-  }
-  if (/\bin\s+(?:basis\s+points?|bps)\b/i.test(quote)) {
-    found.add('bps')
-  }
-  if (/\bin\s+(?:(?:thousands?|millions?|billions?|trillions?)\s+of\s+)?shares\b/i.test(quote)) {
-    found.add('shares')
+  for (const { unit } of implicitHeaders(quote)) {
+    if (unit) {
+      found.add(unit)
+    }
   }
   return [...found]
 }
@@ -175,7 +196,7 @@ export function detectPrefixUnit(
   return undefined
 }
 
-export function unitMatchesExpected(
+function unitMatchesExpected(
   unit: TokenUnit,
   expectedUnitKind: UnitKind,
   expectedUnit: string
@@ -253,21 +274,21 @@ export function matchesUnitAndCurrencyHeaders(
       return false
     }
   }
+  const { expectedCurrency } = row
   if (effectiveCurrencyChecks.length > 0) {
     return (
-      Boolean(row.expectedCurrency) &&
-      effectiveCurrencyChecks.every((codes) => codes.includes(row.expectedCurrency!))
+      !!expectedCurrency &&
+      effectiveCurrencyChecks.every((codes) => codes.includes(expectedCurrency))
     )
   }
   if (optionalCurrencies.length > 0) {
     return (
-      !row.expectedCurrency ||
-      optionalCurrencies.every((codes) => codes.includes(row.expectedCurrency!))
+      !expectedCurrency || optionalCurrencies.every((codes) => codes.includes(expectedCurrency))
     )
   }
   const headers = headerCurrencies(quote)
-  if (row.expectedCurrency) {
-    return headers.length === 0 || headers.some((codes) => codes.includes(row.expectedCurrency!))
+  if (expectedCurrency) {
+    return headers.length === 0 || headers.some((codes) => codes.includes(expectedCurrency))
   }
   return effectiveUnit !== undefined || quoteHeaderUnits.length > 0 || headers.length === 0
 }

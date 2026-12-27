@@ -1,38 +1,56 @@
-import product from '../../../../../shared/app-lifecycle/identity/loupist-product.json'
-import { LOUPIST_WHATS_NEW_ID } from '../../../../../shared/feature-education/feature-tips'
 import React from 'react'
 import {
   BookOpen,
   ExternalLink,
   Github,
   Keyboard,
+  Loader2,
   MessageSquareText,
   RefreshCw,
   RotateCw,
   School,
-  Sparkles,
   ScrollText
 } from 'lucide-react'
-import { LoupistMark } from '../../icons/LoupistLogo'
+import logo from '../../../../../../resources/logo.svg'
 import { DiscordIcon } from '../../icons/DiscordIcon'
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
+import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { showOnboardingFromRenderer } from '../../onboarding/show-onboarding-event'
 import { SetupGuideProgressRing } from '../../setup-guide/SetupGuideProgressRing'
 import { useTranslate } from '@/i18n/use-translate'
 import {
-  useLoupistUpdateState,
-  canCheckForLoupistUpdates,
-  runLoupistUpdate
-} from '@/app-shell/updates/loupist-updates'
+  getUpdateCheckClickOptions,
+  getUpdateCheckHint
+} from '@/app-shell/updates/update-check-click-options'
 import { openHelpLink } from './help-link-open'
 import type { HelpMenuDividers, SetupMilestones } from './help-menu-controller'
 import { appStoreActions } from '@/store/actions'
+import {
+  LoupistHelpMenuItems,
+  LoupistMilestonesMenuItemContent,
+  isUpstreamHelpMenu
+} from './LoupistHelpMenuItems'
 
-const DOCS_URL = 'https://github.com/loupistai/loupist#readme'
-const CHANGELOG_URL = 'https://github.com/loupistai/loupist/releases'
-const GITHUB_URL = 'https://github.com/loupistai/loupist'
+const DOCS_URL = 'https://orca.dev/docs'
+const CHANGELOG_URL = 'https://orca.dev/changelog'
+const GITHUB_URL = 'https://github.com/stablyai/orca'
 const DISCORD_URL = 'https://discord.gg/fzjDKHxv8Q'
+const X_URL = 'https://x.com/orca_build'
+const NO_UPDATE_CHECK_MODIFIERS = {
+  altKey: false,
+  ctrlKey: false,
+  metaKey: false,
+  shiftKey: false
+}
+
+function XIcon(): React.JSX.Element {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="size-3.5 fill-current">
+      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+    </svg>
+  )
+}
 
 function ExternalMenuItem({
   label,
@@ -52,8 +70,58 @@ function ExternalMenuItem({
   )
 }
 
+/** External docs and community links shared between Help and the rail's Resources submenu. */
+export function HelpExternalMenuItems({
+  showInnerSeparator = false
+}: {
+  showInnerSeparator?: boolean
+} = {}): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <>
+      <ExternalMenuItem
+        label={t('auto.components.sidebar.SidebarSettingsHelpMenu.cdc87f897e', 'Docs')}
+        url={DOCS_URL}
+        icon={<BookOpen className="size-3.5" />}
+      />
+      <ExternalMenuItem
+        label={t('auto.components.sidebar.SidebarSettingsHelpMenu.5f83d86d92', 'Changelog')}
+        url={CHANGELOG_URL}
+        icon={<ScrollText className="size-3.5" />}
+      />
+      {showInnerSeparator ? <DropdownMenuSeparator /> : null}
+      <ExternalMenuItem
+        label={t('auto.components.sidebar.SidebarSettingsHelpMenu.5687ab246a', 'GitHub')}
+        url={GITHUB_URL}
+        icon={<Github className="size-3.5" />}
+      />
+      <ExternalMenuItem
+        label={t('auto.components.sidebar.SidebarSettingsHelpMenu.eb9884e55b', 'Discord')}
+        url={DISCORD_URL}
+        icon={<DiscordIcon className="size-3.5" />}
+      />
+      <ExternalMenuItem
+        label={t('auto.components.sidebar.SidebarSettingsHelpMenu.c4f8e1b72a', 'X')}
+        url={X_URL}
+        icon={<XIcon />}
+      />
+    </>
+  )
+}
+
 /** Help's Milestones row (opens the setup guide). `badge` shows done/total as text (the rail's account menu). */
-export function MilestonesMenuItemContent({
+export function MilestonesMenuItemContent(props: {
+  milestones: SetupMilestones
+  progress?: 'ring' | 'badge'
+}): React.JSX.Element {
+  return isUpstreamHelpMenu ? (
+    <UpstreamMilestonesMenuItemContent {...props} />
+  ) : (
+    <LoupistMilestonesMenuItemContent {...props} />
+  )
+}
+
+function UpstreamMilestonesMenuItemContent({
   milestones,
   progress = 'ring'
 }: {
@@ -63,9 +131,16 @@ export function MilestonesMenuItemContent({
   const t = useTranslate()
   return (
     <DropdownMenuItem
-      onSelect={() => appStoreActions.openModal('setup-guide', { telemetrySource: 'help_menu' })}
+      onSelect={() =>
+        useAppStore.getState().openModal('setup-guide', { telemetrySource: 'help_menu' })
+      }
     >
-      <LoupistMark className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <img
+        src={logo}
+        alt=""
+        aria-hidden="true"
+        className="size-3.5 object-contain invert opacity-55 dark:invert-0"
+      />
       {t('auto.components.sidebar.SidebarSettingsHelpMenu.f8a2c91d4e', 'Milestones')}
       {progress === 'badge' ? (
         <span className="ml-auto rounded-full bg-muted px-1.5 text-[10px] leading-4 text-muted-foreground tabular-nums">
@@ -83,7 +158,22 @@ export function MilestonesMenuItemContent({
   )
 }
 
-export function HelpMenuItems({
+export function HelpMenuItems(props: {
+  milestones: SetupMilestones | null
+  dividers: HelpMenuDividers
+  isRestartingOrca: boolean
+  onRestartOrca: () => void
+  onOpenFeedback: () => void
+  lastShowOnboardingAtRef: React.RefObject<number>
+}): React.JSX.Element {
+  return isUpstreamHelpMenu ? (
+    <UpstreamHelpMenuItems {...props} />
+  ) : (
+    <LoupistHelpMenuItems {...props} />
+  )
+}
+
+function UpstreamHelpMenuItems({
   milestones,
   dividers,
   isRestartingOrca,
@@ -101,9 +191,9 @@ export function HelpMenuItems({
   const t = useTranslate()
   const openSettingsPage = appStoreActions.openSettingsPage
   const openSettingsTarget = appStoreActions.openSettingsTarget
-  const updates = useLoupistUpdateState()
-  const manualUpdates = updates.channel !== 'disabled' && updates.canCheck !== false
-  const pending = updates.status === 'ready'
+  const updateStatus = useAppStoreKey('updateStatus')
+  const updateCheckModifiersRef = React.useRef(NO_UPDATE_CHECK_MODIFIERS)
+  const updateCheckHint = getUpdateCheckHint()
 
   const handleShowOnboarding = (): void => {
     const now = Date.now()
@@ -119,6 +209,21 @@ export function HelpMenuItems({
     openSettingsPage()
   }
 
+  const handleCheckForUpdatesPointerDown = (event: React.PointerEvent): void => {
+    updateCheckModifiersRef.current = {
+      altKey: event.altKey,
+      ctrlKey: event.ctrlKey,
+      metaKey: event.metaKey,
+      shiftKey: event.shiftKey
+    }
+  }
+
+  const handleCheckForUpdates = (): void => {
+    const modifiers = updateCheckModifiersRef.current
+    updateCheckModifiersRef.current = NO_UPDATE_CHECK_MODIFIERS
+    void window.api.updater.check(getUpdateCheckClickOptions(modifiers))
+  }
+
   // Dividers that only the standalone Help menu shows.
   const innerSeparator = dividers === 'default' ? <DropdownMenuSeparator /> : null
 
@@ -129,23 +234,9 @@ export function HelpMenuItems({
         {t('auto.components.sidebar.SidebarSettingsHelpMenu.e565171a7c', 'Keyboard Shortcuts')}
       </DropdownMenuItem>
       {innerSeparator}
-      {product.hostedServicesEnabled && (
-        <DropdownMenuItem onSelect={onOpenFeedback}>
-          <MessageSquareText className="size-3.5" />
-          {t('auto.components.sidebar.SidebarSettingsHelpMenu.4cf5b868d7', 'Send Feedback')}
-        </DropdownMenuItem>
-      )}
-      <DropdownMenuItem
-        onSelect={() => {
-          appStoreActions.markFeatureTipsSeen([LOUPIST_WHATS_NEW_ID])
-          appStoreActions.openModal('feature-tips', {
-            source: 'help_menu',
-            tipId: LOUPIST_WHATS_NEW_ID
-          })
-        }}
-      >
-        <Sparkles className="size-3.5" />
-        {t('loupist.whatsNew.label', 'What’s new in Loupist')}
+      <DropdownMenuItem onSelect={onOpenFeedback}>
+        <MessageSquareText className="size-3.5" />
+        {t('auto.components.sidebar.SidebarSettingsHelpMenu.4cf5b868d7', 'Send Feedback')}
       </DropdownMenuItem>
       {milestones ? <MilestonesMenuItemContent milestones={milestones} /> : null}
       <DropdownMenuItem
@@ -156,57 +247,25 @@ export function HelpMenuItems({
         <School className="size-3.5" />
         {t('auto.components.sidebar.SidebarSettingsHelpMenu.b7e4d2a19c', 'Onboarding')}
       </DropdownMenuItem>
-      <ExternalMenuItem
-        label={t('auto.components.sidebar.SidebarSettingsHelpMenu.cdc87f897e', 'Docs')}
-        url={DOCS_URL}
-        icon={<BookOpen className="size-3.5" />}
-      />
-      {(updates.channel === 'mac' || updates.channel === 'nsis') && (
-        <ExternalMenuItem
-          label={t('auto.components.sidebar.SidebarSettingsHelpMenu.5f83d86d92', 'Changelog')}
-          url={CHANGELOG_URL}
-          icon={<ScrollText className="size-3.5" />}
-        />
-      )}
-      {innerSeparator}
-      <ExternalMenuItem
-        label={t('auto.components.sidebar.SidebarSettingsHelpMenu.5687ab246a', 'GitHub')}
-        url={GITHUB_URL}
-        icon={<Github className="size-3.5" />}
-      />
-      {product.hostedServicesEnabled && (
-        <DropdownMenuItem onSelect={() => openHelpLink(DISCORD_URL)}>
-          <DiscordIcon className="size-3.5" />
-          {t('auto.components.sidebar.SidebarSettingsHelpMenu.eb9884e55b', 'Discord')}
-          <ExternalLink className="ml-auto size-3 text-muted-foreground" />
-        </DropdownMenuItem>
-      )}
-      {manualUpdates && (
-        <DropdownMenuItem
-          disabled={!canCheckForLoupistUpdates(updates) || (pending && !updates.dismissed)}
-          onSelect={() =>
-            void (pending ? runLoupistUpdate('show', updates.version) : runLoupistUpdate('check'))
-          }
-        >
-          {updates.status === 'checking' ? (
-            <LoadingSpinner className="size-3.5" />
-          ) : (
-            <RefreshCw className="size-3.5" />
-          )}
-          {pending
-            ? t('loupist.updates.show', 'Show update')
-            : t('auto.components.sidebar.SidebarSettingsHelpMenu.29c56f30ee', 'Check for Updates')}
-        </DropdownMenuItem>
-      )}
-      {product.hostedServicesEnabled || manualUpdates ? innerSeparator : null}
+      <HelpExternalMenuItems showInnerSeparator={dividers === 'default'} />
+      <DropdownMenuSeparator />
       <DropdownMenuItem
-        onSelect={onRestartOrca}
-        disabled={
-          isRestartingOrca || updates.status === 'restarting' || updates.status === 'downloading'
-        }
+        disabled={updateStatus.state === 'checking' || updateStatus.state === 'downloading'}
+        onPointerDown={handleCheckForUpdatesPointerDown}
+        onSelect={handleCheckForUpdates}
+        title={updateCheckHint}
       >
+        {updateStatus.state === 'checking' ? (
+          <Loader2 className="size-3.5 animate-spin" />
+        ) : (
+          <RefreshCw className="size-3.5" />
+        )}
+        {t('auto.components.sidebar.SidebarSettingsHelpMenu.29c56f30ee', 'Check for Updates')}
+      </DropdownMenuItem>
+      {innerSeparator}
+      <DropdownMenuItem onSelect={onRestartOrca} disabled={isRestartingOrca}>
         <RotateCw className="size-3.5" />
-        {t('auto.components.sidebar.SidebarSettingsHelpMenu.ad3d3ed7f1', 'Restart Loupist')}
+        {t('auto.components.sidebar.SidebarSettingsHelpMenu.ad3d3ed7f1', 'Restart Orca')}
       </DropdownMenuItem>
     </>
   )

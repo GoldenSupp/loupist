@@ -3,10 +3,12 @@ import { createOrcaSessionId } from '../../shared/agent-session/identity/orca-se
 import { agentJournalSubmissionKey } from '../../shared/agent-session/journal/agent-session-journal-item-key'
 import { AGENT_JOURNAL_THREAD_SCOPE } from '../../shared/agent-session/journal/agent-session-journal-types'
 import { agentSessionMessagePayload } from '../../shared/agent-session/requests/structured-agent-session-send-mutation'
+import { drainOwnerSession } from './owner-session.test-fixture'
 import { setStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import {
   createQueuedMessageTestRig,
-  QUEUED_RIG_CALLER
+  QUEUED_RIG_CALLER,
+  type QueuedMessageTestRig
 } from '../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig.test-fixture'
 import {
   HOST_TEST_NOW,
@@ -30,7 +32,7 @@ import type { RpcContext } from '../runtime/rpc/core'
 import { testState, createStore, closeTestStores } from '../persistence/persistence-test-harness'
 import { linkedQuestion, questionCurrent } from '../runtime/rpc/callers/local-owner-audience'
 import { makeTestBot } from '../bots/bot.test-fixture'
-import type { BotActingTurn } from '../bots/bot-request-asker'
+import type { BotActingTurn } from '../bots/access/bot-request-asker'
 import { canEditBotAutomation, marketReader } from './bot-market-read'
 import { workspaceSessionCheck } from '../runtime/rpc/callers/local-owner-session'
 import { botMcpReviewAccess } from './desktop-mcp'
@@ -39,6 +41,15 @@ import { resolveWatchOwner } from './watchlist-owner'
 import { StorageClient } from './storage/client'
 import { localPrograms } from './programs'
 import { programResults } from './program-view'
+
+async function disposeOwnerRig(rig: QueuedMessageTestRig, sessionId: string) {
+  try {
+    await drainOwnerSession(rig, sessionId)
+  } finally {
+    await closeTestStores()
+    await rig.dispose()
+  }
+}
 
 it('retires the worker grant, then authenticates only a new host-typed turn in the same tab', async () => {
   const h = createOrchestrationRpcHarness()
@@ -63,8 +74,7 @@ it('retires the worker grant, then authenticates only a new host-typed turn in t
     revokeSessionCallerToken(sessionId, spawnToken)
     setStructuredAgentSessionHost(null)
     structuredWorkerIdentities.forget(terminalHandle)
-    await closeTestStores()
-    await rig.dispose()
+    await disposeOwnerRig(rig, sessionId)
     h.cleanup()
     vi.restoreAllMocks()
   })
@@ -152,6 +162,7 @@ it('retires the worker grant, then authenticates only a new host-typed turn in t
   const id = 'script'
   const item = {
     id,
+    revision: 'first',
     name: 'feed',
     status: 'stopped',
     command: 'python',
@@ -190,7 +201,7 @@ it('binds an admitted consultation to the owner, both links, the return chat and
   setStructuredAgentSessionHost(rig.host)
   onTestFinished(async () => {
     setStructuredAgentSessionHost(null)
-    await rig.dispose()
+    await disposeOwnerRig(rig, sessionId)
     h.cleanup()
     vi.restoreAllMocks()
   })
@@ -264,10 +275,7 @@ it('binds an admitted consultation to the owner, both links, the return chat and
   expect(current()).toBe(false)
 })
 
-async function beginOwnerTurn(
-  rig: Awaited<ReturnType<typeof createQueuedMessageTestRig>>,
-  sessionId: string
-) {
+async function beginOwnerTurn(rig: QueuedMessageTestRig, sessionId: string) {
   const op = hostTestOperationId()
   const body = { ...hostTestMessage('Check the connection'), typedBy: { by: 'host' as const } }
   const envelope = rig.envelope({ body: agentSessionMessagePayload(body) }, 'agentSession.send', op)
@@ -332,8 +340,7 @@ it('keeps an owner-requested MCP review bound to the private project after the b
   onTestFinished(async () => {
     revokeSessionCallerToken(sessionId, spawnToken)
     setStructuredAgentSessionHost(null)
-    await closeTestStores()
-    await rig.dispose()
+    await disposeOwnerRig(rig, sessionId)
     h.cleanup()
     vi.restoreAllMocks()
   })

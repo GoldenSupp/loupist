@@ -14,6 +14,7 @@ import { reopenNativeChatCliForkOrigin } from './native-chat-cli-fork-run'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { AgentSessionConversationOwner } from '../../../../../shared/agent-session/failures/agent-session-refusal-details'
 import type { CliChatResumeSource } from './cli-chat-resume-source'
+import { isWorkerTaskOpenRefusal, workerTaskOpenToastMessage } from './cli-chat-resume-worker-guard'
 
 /** Main's answer to a chat that already holds the conversation: open it when openOwner, else say so. */
 export async function reportCliChatResumeOwner(
@@ -37,7 +38,7 @@ export function reportCliChatResumeTerminalChanged(source: CliChatResumeSource):
   toast.error(
     translate(
       'components.native-chat.resumeInNewChat.terminalChanged',
-      'The terminal running {{agent}} changed before it closed, so Loupist left it open. Try again.',
+      'The terminal running {{agent}} changed before it closed, so Orca left it open. Try again.',
       { agent: agentLabel(source.agent) }
     )
   )
@@ -107,7 +108,7 @@ export async function reportCliChatResumeFailure(
     toast.error(
       translate(
         'components.native-chat.resumeInNewChat.terminalExitUnproven',
-        "Loupist closed {{agent}}'s terminal but couldn't confirm it stopped, so the chat didn't open. Check the host connection, then open the conversation from Session History.",
+        "Orca closed {{agent}}'s terminal but couldn't confirm it stopped, so the chat didn't open. Check the host connection, then open the conversation from Session History.",
         values
       )
     )
@@ -137,6 +138,10 @@ export async function reportCliChatResumeFailure(
     refusal.details?.reason === 'conversationOpenInTerminal'
   ) {
     toast.error(cliConversationExitGuidance(source.agent, inThisTerminal))
+    return
+  }
+  if (isWorkerTaskOpenRefusal(refusal)) {
+    toast.error(workerTaskOpenToastMessage())
     return
   }
   if (refusal?.code === 'agent_session_identity_required') {

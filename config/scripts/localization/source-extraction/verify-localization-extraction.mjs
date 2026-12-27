@@ -1,16 +1,24 @@
+import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 
+import { mergeLocaleCatalogs } from '../../../../src/shared/i18n/catalog-merge.ts'
+import { brandCatalogValues } from '../catalog-validation/loupist-brand-copy.mjs'
 import { collectSourceFiles } from '../catalog-validation/verify-localization-catalog.mjs'
-import {
-  collectSearchKeywordDiagnostics,
-  reportSearchKeywordTranslatorAliases
-} from '../catalog-validation/verify-localization-catalog-search-keywords.mjs'
+import { collectSearchKeywordReferences } from '../catalog-validation/verify-localization-catalog-search-keywords.mjs'
 
 const EN_CATALOG_PATH = path.join('src', 'renderer', 'src', 'i18n', 'locales', 'en.json')
+const LOUPIST_EN_CATALOG_PATH = path.join(
+  'src',
+  'renderer',
+  'src',
+  'i18n',
+  'loupist-locales',
+  'en.json'
+)
 const PLACEHOLDER_RE = /\{\{[^}]+\}\}/g
 // Extraction misses keys held in data structures or passed as variables, so any literal naming a key keeps it.
 // Scoped to src/ so only changes that trigger this check can change its verdict.
@@ -66,17 +74,17 @@ function collapseCountOnlyKeys(extracted, english) {
   return extracted
 }
 
-export function compareExtraction(extractedCatalog, englishCatalog, keywordSpecs = []) {
+export function compareExtraction(extractedCatalog, englishCatalog, searchKeywords = []) {
   const english = flattenCatalog(englishCatalog)
   const extracted = collapseCountOnlyKeys(flattenCatalog(extractedCatalog), english)
-  for (const spec of keywordSpecs) {
-    if (typeof spec.fallback === 'string') {
-      const existing = extracted.get(spec.key)
-      if (existing === undefined || existing === '' || existing === english.get(spec.key)) {
-        extracted.set(spec.key, spec.fallback)
+  for (const { key, fallback } of searchKeywords) {
+    if (typeof fallback === 'string') {
+      const existing = extracted.get(key)
+      if (existing === undefined || existing === '' || existing === english.get(key)) {
+        extracted.set(key, fallback)
       }
-    } else if (!extracted.has(spec.key)) {
-      extracted.set(spec.key, '')
+    } else if (!extracted.has(key)) {
+      extracted.set(key, '')
     }
   }
   const dynamicDefaults = [...extracted.entries()]
@@ -129,8 +137,7 @@ async function collectSourceKeyEvidence(root) {
   const evidence = {
     literals: new Set(),
     dynamicPrefixes: new Set(),
-    translatorAliases: [],
-    keywordSpecs: []
+    searchKeywords: []
   }
   const files = await collectSourceFiles(root, path.join(root, KEY_LITERAL_SCAN_ROOT))
   let index = 0
@@ -140,9 +147,7 @@ async function collectSourceKeyEvidence(root) {
         const file = files[index++]
         const sourceText = await fs.readFile(file, 'utf8')
         collectKeyLiterals(sourceText, evidence)
-        const diagnostics = collectSearchKeywordDiagnostics(file, sourceText, root)
-        evidence.translatorAliases.push(...diagnostics.translatorAliases)
-        evidence.keywordSpecs.push(...diagnostics.keywordSpecs)
+        evidence.searchKeywords.push(...collectSearchKeywordReferences(file, sourceText, root))
       }
     })
   )
@@ -227,22 +232,43 @@ export async function main(root = process.cwd()) {
   const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'orca-i18next-extraction-'))
 
   try {
-    const [extractedCatalog, englishCatalog, keyEvidence] = await Promise.all([
+    const loupistEnPath = path.join(root, LOUPIST_EN_CATALOG_PATH)
+    const hasLoupistOverlay = existsSync(loupistEnPath)
+    const [extractedCatalog, englishCatalog, loupistKeys, keyEvidence] = await Promise.all([
       extractToTemporaryCatalog(root, tempDir),
-      fs.readFile(path.join(root, EN_CATALOG_PATH), 'utf8').then(JSON.parse),
+      Promise.all([
+        fs.readFile(path.join(root, EN_CATALOG_PATH), 'utf8').then(JSON.parse),
+        hasLoupistOverlay
+          ? fs.readFile(loupistEnPath, 'utf8').then(JSON.parse)
+          : Promise.resolve({})
+      ]).then(([base, overlay]) => mergeLocaleCatalogs(base, overlay)),
+      hasLoupistOverlay
+        ? fs
+            .readFile(loupistEnPath, 'utf8')
+            .then(JSON.parse)
+            .then((overlay) => new Set(flattenCatalog(overlay).keys()))
+        : Promise.resolve(null),
       collectSourceKeyEvidence(root)
     ])
-    const result = compareExtraction(extractedCatalog, englishCatalog, keyEvidence.keywordSpecs)
-    const unreferenced = findUnreferencedKeys(result.orphans, result.extracted, keyEvidence)
+    const result = compareExtraction(
+      brandCatalogValues(extractedCatalog),
+      brandCatalogValues(englishCatalog),
+      keyEvidence.searchKeywords.map((spec) => ({
+        ...spec,
+        ...(typeof spec.fallback === 'string'
+          ? { fallback: brandCatalogValues(spec.fallback) }
+          : {})
+      }))
+    )
+    const unreferenced = findUnreferencedKeys(result.orphans, result.extracted, keyEvidence).filter(
+      (key) => !loupistKeys || loupistKeys.has(key)
+    )
 
     console.log(
       `Extracted ${result.extracted.size} keys; ${result.dynamicDefaults.length} dynamic defaults are report-only, ${result.orphans.length} existing English entries are not statically referenced (${unreferenced.length} named nowhere in source), and ${result.fallbackDrift.length} inline defaults differ from en.json.`
     )
 
     let failed = false
-    if (reportSearchKeywordTranslatorAliases(keyEvidence.translatorAliases)) {
-      failed = true
-    }
     if (result.missingFromEnglish.length > 0 || result.placeholderMismatches.length > 0) {
       printKeys('Extracted keys missing from en.json', result.missingFromEnglish)
       printKeys('Extracted defaults with incompatible placeholders', result.placeholderMismatches)

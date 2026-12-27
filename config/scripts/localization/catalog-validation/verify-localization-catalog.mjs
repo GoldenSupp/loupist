@@ -6,6 +6,8 @@ import process from 'node:process'
 // TypeScript 7 is a native CLI; AST consumers still need the legacy JavaScript API.
 import ts from 'typescript-api'
 
+import * as overlayCatalogs from './loupist-overlay-catalog.mjs'
+import { productCopy } from './loupist-brand-copy.mjs'
 import { LOCALIZATION_SURFACES, readLocalizationSurface } from './localization-surfaces.mjs'
 import {
   collectGenericTermRegressions,
@@ -19,22 +21,16 @@ import {
   syncLocalePluralForms
 } from '../../locale-catalog/locale-plural-forms.mjs'
 import {
-  collectSearchKeywordFromCall,
-  createSearchKeywordImportTracker,
+  collectSearchKeywordTuples,
+  createSearchKeywordNames,
   expressionNameText,
-  recordSearchKeywordImport,
-  reportSearchKeywordTranslatorAliases
+  recordSearchKeywordImport
 } from './verify-localization-catalog-search-keywords.mjs'
 import * as rawElements from './verify-localization-catalog-raw-elements.mjs'
 
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mts', '.cts'])
 const SKIP_PATH_PARTS = new Set(['.git', 'dist', 'node_modules', 'out', '__snapshots__', 'assets'])
-const LOCALIZATION_FUNCTION_NAMES = new Set([
-  't',
-  'translate',
-  'translateMain',
-  'translateSearchKeyword'
-])
+const LOCALIZATION_FUNCTION_NAMES = new Set(['t', 'translate', 'translateMain'])
 const PLACEHOLDER_RE = /\{\{[^}]+\}\}/g
 export const LOCALIZATION_SOURCE_ROOTS = LOCALIZATION_SURFACES.desktop.sourceRoots
 
@@ -106,15 +102,19 @@ function reportAt(root, filePath, sourceFile, node, key, fallback) {
 
 export { reportRawElementTranslationViolations } from './verify-localization-catalog-raw-elements.mjs'
 
-function scanLocalizationFile(filePath, sourceText, root = process.cwd(), rawElementViolations) {
+export function collectLocalizationKeyReferences(
+  filePath,
+  sourceText,
+  root = process.cwd(),
+  rawElementViolations
+) {
   const references = []
-  const diagnostics = { translatorAliases: [], keywordSpecs: [] }
-  const tracker = createSearchKeywordImportTracker()
+  const searchKeywordNames = createSearchKeywordNames()
 
   rawElements.scanSourceFileWithRawElementGuard(ts, filePath, sourceText, root, {
     localizationFunctionNames: LOCALIZATION_FUNCTION_NAMES,
     violations: rawElementViolations,
-    onNode: (node) => recordSearchKeywordImport(node, tracker),
+    onNode: (node) => recordSearchKeywordImport(node, searchKeywordNames),
     onCall(node, sourceFile) {
       const name = expressionNameText(node.expression)
       const functionName = name?.split('.').at(-1)
@@ -134,28 +134,14 @@ function scanLocalizationFile(filePath, sourceText, root = process.cwd(), rawEle
           references.push(reportAt(root, filePath, sourceFile, firstArg, key, value))
         }
       } else {
-        const startLength = diagnostics.keywordSpecs.length
-        collectSearchKeywordFromCall(
-          node,
-          functionName,
-          tracker,
-          root,
-          filePath,
-          sourceFile,
-          diagnostics
+        references.push(
+          ...collectSearchKeywordTuples(node, searchKeywordNames, root, filePath, sourceFile)
         )
-        for (let index = startLength; index < diagnostics.keywordSpecs.length; index += 1) {
-          references.push(diagnostics.keywordSpecs[index])
-        }
       }
     }
   })
 
-  return { references, translatorAliases: diagnostics.translatorAliases }
-}
-
-export function collectLocalizationKeyReferences(filePath, sourceText, root, rawElementViolations) {
-  return scanLocalizationFile(filePath, sourceText, root, rawElementViolations).references
+  return references
 }
 
 function formatMissingReferences(missing) {
@@ -231,7 +217,9 @@ function groupFallbackReferencesByKey(references) {
 // Why: the catalog holds one value per key, so a second sentence on the same key never renders.
 function collectReusedFallbackKeys(references) {
   return [...groupFallbackReferencesByKey(references).entries()]
-    .filter(([, keyReferences]) => new Set(keyReferences.map((r) => r.fallback)).size > 1)
+    .filter(
+      ([, keyReferences]) => new Set(keyReferences.map((r) => productCopy(r.fallback))).size > 1
+    )
     .map(([key, keyReferences]) => ({ key, references: keyReferences }))
 }
 
@@ -500,33 +488,27 @@ async function reportPluginCatalog(root, catalog, pluginCatalogPath) {
   return interpolationMismatches.length > 0 ? 1 : 0
 }
 
-export async function collectLocalizationSourceScan(root, roots = LOCALIZATION_SOURCE_ROOTS) {
+export async function collectLocalizationReferences(root, roots = LOCALIZATION_SOURCE_ROOTS) {
   const sourceRoots = roots.map((sourceRoot) => path.join(root, sourceRoot))
   const references = []
-  const translatorAliases = []
   const rawElementViolations = []
 
   for (const sourceRoot of sourceRoots) {
     const files = await collectSourceFiles(root, sourceRoot)
     for (const filePath of files) {
-      const scan = scanLocalizationFile(
-        filePath,
-        await fs.readFile(filePath, 'utf8'),
-        root,
-        rawElementViolations
+      references.push(
+        ...collectLocalizationKeyReferences(
+          filePath,
+          await fs.readFile(filePath, 'utf8'),
+          root,
+          rawElementViolations
+        )
       )
-      references.push(...scan.references)
-      translatorAliases.push(...scan.translatorAliases)
     }
   }
 
-  const scan = { references, translatorAliases }
-  rawElements.attachRawElementScanViolations(scan, rawElementViolations)
-  return scan
-}
-
-export async function collectLocalizationReferences(root, roots = LOCALIZATION_SOURCE_ROOTS) {
-  return (await collectLocalizationSourceScan(root, roots)).references
+  rawElements.attachRawElementScanViolations(references, rawElementViolations)
+  return references
 }
 
 export async function main(
@@ -536,42 +518,30 @@ export async function main(
 ) {
   const surface = options.surface ?? LOCALIZATION_SURFACES.desktop
   const localesDir = path.join(root, surface.localesDir)
-  const catalogPath = path.join(localesDir, 'en.json')
-  const enCatalogLabel = normalizePath(root, catalogPath)
-  const catalog = await readCatalogFile(catalogPath)
-  if (catalog === undefined) {
+  const overlayLocalesDir = surface.overlayLocalesDir
+    ? path.join(root, surface.overlayLocalesDir)
+    : null
+  const enCatalogLabel = normalizePath(root, path.join(localesDir, 'en.json'))
+  const pair = await overlayCatalogs.loadEnglishCatalogPair({
+    localesDir,
+    overlayLocalesDir,
+    readCatalogFile,
+    reportDottedCatalogKeys
+  })
+  if (!pair) {
     return 1
   }
-  const pluginCatalogs = options.pluginCatalogs ?? []
-  if (pluginCatalogs.length > 0) {
-    if (options.fix) {
-      console.error('--fix cannot be combined with --plugin-catalog')
-      return 1
-    }
-    for (const pluginCatalogPath of pluginCatalogs) {
-      const result = await reportPluginCatalog(root, catalog, pluginCatalogPath)
-      if (result !== 0) {
-        return result
-      }
-    }
-    return 0
-  }
-  if (reportDottedCatalogKeys('en.json', catalog) !== 0) {
-    return 1
+  const { catalog } = pair
+  if (
+    await overlayCatalogs.maybeReportPluginCatalogs(root, catalog, options, reportPluginCatalog)
+  ) {
+    return overlayCatalogs.pluginCatalogExitCode
   }
   let catalogKeys = new Set(flattenCatalogKeys(catalog))
-  let references = sharedReferences
-  let translatorAliases = options.translatorAliases ?? []
-  if (references === undefined) {
-    const scan = await collectLocalizationSourceScan(root, surface.sourceRoots)
-    references = scan.references
-    translatorAliases = scan.translatorAliases
-  }
+  const references =
+    sharedReferences ?? (await collectLocalizationReferences(root, surface.sourceRoots))
 
-  if (
-    reportSearchKeywordTranslatorAliases(translatorAliases) ||
-    rawElements.reportRawElementTranslationViolations(references)
-  ) {
+  if (rawElements.reportRawElementTranslationViolations(references)) {
     return 1
   }
 
@@ -584,10 +554,12 @@ export async function main(
   if (missing.length > 0) {
     const missingFallbacks = referencesMissingFallbacks(missing)
     if (options.fix && missingFallbacks.length === 0) {
-      const added = applyMissingEnglishEntries(catalog, missing)
-      await fs.writeFile(catalogPath, `${JSON.stringify(catalog, null, 2)}\n`, 'utf8')
-      catalogKeys = new Set(flattenCatalogKeys(catalog))
-      console.log(`Added ${added} missing localization key(s) to en.json.`)
+      const merged = await overlayCatalogs.writeMissingEnglishEntries({
+        ...pair,
+        missing,
+        applyMissingEnglishEntries
+      })
+      catalogKeys = new Set(flattenCatalogKeys(merged))
     } else {
       if (options.fix && missingFallbacks.length > 0) {
         console.error('Some missing localization keys do not have string fallbacks to bootstrap.')
@@ -634,20 +606,18 @@ export async function main(
 
   for (const fileName of localeFiles) {
     const localeName = fileName.replace(/\.json$/, '')
-    const localeCatalogPath = path.join(localesDir, fileName)
-    let localeCatalog = await readCatalogFile(localeCatalogPath)
-    if (localeCatalog === undefined || reportDottedCatalogKeys(fileName, localeCatalog) !== 0) {
+    const localeCatalog = await overlayCatalogs.loadMergedLocaleCatalog({
+      fileName,
+      localesDir,
+      overlayLocalesDir,
+      surface,
+      fix: options.fix,
+      readCatalogFile,
+      reportDottedCatalogKeys,
+      syncLocalePluralForms
+    })
+    if (!localeCatalog) {
       return 1
-    }
-    if (surface.fillsPluralForms) {
-      const plural = await syncLocalePluralForms(localeCatalogPath, localeCatalog, options.fix)
-      if (!plural.ok) {
-        console.error(
-          `Run \`${surface.syncCatalogCommand}\` to copy them from each \`_other\` form.`
-        )
-        return 1
-      }
-      localeCatalog = plural.catalog
     }
     const exitCode = verifyLocaleCatalog(catalog, localeName, localeCatalog)
     if (exitCode !== 0) {

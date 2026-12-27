@@ -10,7 +10,10 @@ import {
   UNIT_SETUP_FILES
 } from './scripts/ci/unit-selection/dependency-graph/ci-unit-files.mjs'
 import TimingSequencer from './scripts/ci/sharding/ci-unit-sequencer.mjs'
-import { filesSafeToShareWorker } from './scripts/test-runtime/execution-policy/vitest-shared-worker-files.mjs'
+import {
+  filesSafeToShareWorker,
+  workerFilePatterns
+} from './scripts/test-runtime/execution-policy/vitest-shared-worker-files.mjs'
 import { gitSigningOffEnv } from './scripts/test-runtime/environment/vitest-git-signing-env.mjs'
 import RuntimeSequencer from './scripts/test-runtime/execution-policy/vitest-runtime-sequencer.mjs'
 import { getNodeRuntimeInclude } from './scripts/test-runtime/sqlite-admission/vitest-node-runtime-files.mjs'
@@ -26,9 +29,8 @@ const runFilters = readRunFilters()
 const scopeSharedWorkers =
   runFilters?.every((filter: string) => /^[\w./:@\\-]+$/.test(filter)) &&
   !process.argv.some((arg) => /^--(?:project|changed)(?:=|$)/.test(arg))
-const nodeRuntimeInclude = process.versions.bun
-  ? getNodeRuntimeInclude({ filters: runFilters })
-  : []
+const nodeRuntimePaths = process.versions.bun ? getNodeRuntimeInclude({ filters: runFilters }) : []
+const nodeRuntimeInclude = workerFilePatterns(nodeRuntimePaths)
 const balancedShards = process.env.ORCA_BALANCE_UNIT_SHARDS === '1'
 // An Orca terminal publishes its WSL hosts gate to children; empty reads as unset, so tests resolve their own.
 // Direct vitest runs must not reveal or focus windows, as `pnpm test` already ensures.
@@ -58,12 +60,12 @@ const transforms = {
           const restored = vitest.projects.map((project) => {
             const { include, exclude } = project.config
             if (include && include.length > UNIT_INCLUDE.length) {
-              project.config.include = [`(${include.length} worker-routed files)`]
+              project.config.include = [`(${include.length} worker routing patterns)`]
             }
             if (exclude && exclude.length > testOptions.exclude.length) {
               project.config.exclude = [
                 ...testOptions.exclude,
-                `(${exclude.length - testOptions.exclude.length} worker-routed files)`
+                `(${exclude.length - testOptions.exclude.length} worker routing patterns)`
               ]
             }
             return () => {
@@ -117,19 +119,22 @@ const transforms = {
             `export default require.resolve(${JSON.stringify(`@vscode/tree-sitter-wasm/wasm/${fileName}`)})`
           ].join('\n')
         }
-        if (/\/i18n\/locales\/[A-Za-z-]+\.json\?url$/.test(id)) {
+        if (/\/i18n\/(?:locales|loupist-locales)\/[A-Za-z-]+\.json\?url$/.test(id)) {
           const catalog = readFileSync(id.slice(0, -4)).toString('base64')
           return `export default ${JSON.stringify(`data:application/json;base64,${catalog}`)}`
         }
         // Main reads `?asset` catalogs from disk; emit no absolute path so cached transforms stay relocatable.
-        const asset = /[\\/]i18n[\\/]locales[\\/]([A-Za-z-]+\.json)\?asset$/.exec(id)
+        const asset = /[\\/]i18n[\\/](locales|loupist-locales)[\\/]([A-Za-z-]+\.json)\?asset$/.exec(
+          id
+        )
         if (asset) {
-          const file = JSON.stringify(asset[1])
+          const dir = asset[1]
+          const file = JSON.stringify(asset[2])
           return [
             `import { join } from 'node:path'`,
             `import { fileURLToPath } from 'node:url'`,
-            `const url = new URL(${JSON.stringify(`./${asset[1]}`)}, import.meta.url)`,
-            `export default url.protocol === 'file:' ? fileURLToPath(url) : join(process.cwd(), 'src/renderer/src/i18n/locales', ${file})`
+            `const url = new URL(${JSON.stringify(`./${asset[2]}`)}, import.meta.url)`,
+            `export default url.protocol === 'file:' ? fileURLToPath(url) : join(process.cwd(), 'src/renderer/src/i18n/${dir}', ${file})`
           ].join('\n')
         }
         return null
@@ -234,7 +239,7 @@ export default defineConfig(() => {
   // Windows workers that keep native addons (process tree, ConPTY) across files die of heap
   // corruption (0xC0000374); production code loads them lazily, so the file scan can't see them.
   const runtimeProject = process.versions.bun ? bunProject : nodeProject
-  const nodeRuntimeFiles = new Set(nodeRuntimeInclude.map((file) => file.replaceAll('\\', '/')))
+  const nodeRuntimeFiles = new Set(nodeRuntimePaths.map((file) => file.replaceAll('\\', '/')))
   const sharedWorkerFiles =
     process.env.ORCA_VITEST_ISOLATE_EVERY_FILE === '1' || process.platform === 'win32'
       ? []
@@ -248,19 +253,21 @@ export default defineConfig(() => {
                 (!scopeSharedWorkers || matchesRunFilter(file, runFilters))
             ),
           [
+            { find: '#shared', replacement: resolve('src/shared') },
             { find: '@renderer', replacement: resolve('src/renderer/src') },
             { find: '@', replacement: resolve('src/renderer/src') }
           ]
         )
+  const sharedPatterns = workerFilePatterns(sharedWorkerFiles)
   const sharedProjects =
-    sharedWorkerFiles.length > 0
+    sharedPatterns.length > 0
       ? [
           {
             ...runtimeProject,
             test: {
               ...runtimeProject.test,
               name: `${runtimeProject.test.name}-shared`,
-              include: sharedWorkerFiles,
+              include: sharedPatterns,
               isolate: false,
               runner: resolve(
                 'config/scripts/test-runtime/execution-policy/vitest-shared-worker-setup-runner.mjs'
@@ -277,7 +284,7 @@ export default defineConfig(() => {
       : []
   runtimeProject.test.exclude = [
     ...(runtimeProject.test.exclude ?? testOptions.exclude),
-    ...sharedWorkerFiles
+    ...sharedPatterns
   ]
   const projects = [...(process.versions.bun ? [bunProject] : []), nodeProject, ...sharedProjects]
 
@@ -285,6 +292,13 @@ export default defineConfig(() => {
     ...vitestBaseConfig,
     test: {
       ...vitestBaseConfig.test,
+      globalSetup:
+        !runFilters ||
+        globSync(['src/main/loupist/**/*.test.ts', 'src/integration/loupist/**/*.test.ts']).some(
+          (file) => matchesRunFilter(normalizePath(file), runFilters)
+        )
+          ? [resolve('config/scripts/test-runtime/environment/vitest-loupist-workers-setup.mjs')]
+          : [],
       forceRerunTriggers: [
         ...configDefaults.forceRerunTriggers,
         '**/pnpm-lock.yaml',

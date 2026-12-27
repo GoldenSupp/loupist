@@ -9,12 +9,13 @@ import {
   reviewMetadata,
   type Topic
 } from './provenance'
-import { hygiene, repair } from './hygiene'
+import { hygiene, recallIssues, repair } from './hygiene'
+import { passages, topicFor } from './topic'
 import { curate } from '../lens-wiki/curation'
 import { readManifest, manifestFile } from '../lens-wiki/probe'
 
 const pageId = 'entity/alpha'
-const quote = 'The first estimate fell by 0.30% in Q1 2025.'
+const quote = 'Alpha cut its estimate for Sierra by 0.30% in Q1 2025.'
 const notes = '## My Notes\nPRIVATE  \n### Child\n秘密\n'
 const topic: Topic = {
   pageId,
@@ -23,6 +24,8 @@ const topic: Topic = {
   evidence: [
     {
       revisionId: 'a'.repeat(64),
+      from: 'Alpha',
+      to: 'Sierra',
       url: 'https://www.bea.gov/news/example',
       title: 'Synthetic first estimate',
       excerpt: quote,
@@ -190,7 +193,10 @@ it('rejects clipped accounting negatives, currency, units and magnitude even wit
     expect(() => stageSuggestion(lib, next, result(text, excerpt))).toThrow()
   }
   expect(() => stageSuggestion(lib, next, result('margin +25', 'margin +25'))).toThrow()
-  expect(stageSuggestion(lib, next, result(excerpt, excerpt))).toBe(true)
+  expect(() => stageSuggestion(lib, next, result('EPS rose.', 'on revenue'))).toThrow()
+  expect(stageSuggestion(lib, next, result('EPS rose.', excerpt))).toBe(true)
+  expect(lib.suggestions[0].summary).toBe(excerpt)
+  expect(lib.suggestions[0].draft.body).toContain(excerpt)
 })
 it('allocates a new public citation after an accepted bullet is removed or moved to private notes', () => {
   for (const moved of [false, true]) {
@@ -230,4 +236,62 @@ it('allocates a new public citation after an accepted bullet is removed or moved
     expect(reopened.pages[0].body.endsWith(privateText)).toBe(true)
     expect(reopened.pages[0].body).toContain(`[^${fresh.id}]`)
   }
+})
+
+it('detects broken links above 64 pages and prioritizes contested evidence over long_page', () => {
+  const lib = fixture()
+  const basePage = lib.pages[0]
+  const many = Array.from({ length: 70 }, (_, i) => ({
+    ...basePage,
+    id: `entity/p-${i}`,
+    body: i === 0 ? 'Broken [[entity/missing-target]]' : 'Clean'
+  }))
+  expect(recallIssues(many, many[0], [])).toContain('broken_link')
+  const baseHit = {
+    revisionId: '1'.repeat(64),
+    recordedAt: '2026-01-01T00:00:00.000Z',
+    citation: {
+      revisionId: '1'.repeat(64),
+      byteStart: 0,
+      byteEnd: 10,
+      selectedDigest: '2'.repeat(64)
+    },
+    fromId: '3'.repeat(64),
+    toId: null,
+    from: 'Alpha',
+    relation: 'reports',
+    to: 'Beta',
+    title: 'Primary Filing',
+    url: 'https://www.bea.gov/news/older',
+    excerpt: 'Older uncontested background filing statement.',
+    contested: false,
+    historical: false,
+    authorityRank: 50 as const,
+    originTaintJson: ['clean' as const],
+    score: 1,
+    observation: null
+  }
+  const contestedHit = {
+    ...baseHit,
+    revisionId: '4'.repeat(64),
+    recordedAt: '2025-12-01T00:00:00.000Z',
+    url: 'https://www.bea.gov/news/contested',
+    excerpt: 'Contested margin figure 19.5% vs 14.8%.',
+    contested: true
+  }
+  const selected = passages([baseHit, contestedHit])
+  expect(selected[0].contested).toBe(true)
+  const picked = topicFor(
+    {
+      pageId,
+      duplicate: 'entity/dup',
+      pending: false,
+      revision: 1,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      ref: { key: 'alpha', name: 'Alpha' }
+    },
+    [baseHit, contestedHit],
+    [{ pageId, kind: 'long_page' }]
+  )
+  expect(picked?.kind).toBe('contradiction_review')
 })

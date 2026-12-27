@@ -1,4 +1,5 @@
 // A bot automation run's result: when its turn ends, its last message goes to the bot's Chat, a channel, a Linear issue, or nowhere.
+import product from '../../shared/app-lifecycle/identity/loupist-product.json'
 import type { AgentMessageSource } from '../../shared/agent-session/journal/agent-session-message-source'
 import type {
   Automation,
@@ -26,7 +27,7 @@ import {
   notifyBotCouldNotFinish,
   runtimeBotOwnerNotice,
   type BotOwnerNoticeDeps
-} from './bot-could-not-finish'
+} from './automations/bot-could-not-finish'
 import { chatTookRunResult } from './bot-automation-sessions'
 import { botSessionAgent } from './bot-preamble'
 import { requireStructuredHost, runtimeBotChats } from './bot-chat-session'
@@ -35,21 +36,23 @@ import { runtimeBotRunNotStarted, showBotRunNotStarted } from './bot-run-not-sta
 import { isQuietBotResult, quietBotResultText } from '../../shared/bot-quiet-result'
 import { structuredAgentSessionRefusalLine } from '../../shared/agent-session/requests/structured-agent-session-turn-failure'
 import { tuiAgentDisplayName } from '../../shared/agent-launch/catalog/tui-agent-display-names'
-import { ANSWERED_TOGETHER_NOTICE } from '../../shared/automations/history/automation-run-answered-together'
 import * as resultNote from './bot-run-result-note'
+import { BOT_RUN_RESULT_COPY as COPY } from './bot-run-result-note'
 import type { BotHomeOf } from '../../shared/bots/bot-home-of'
-import { automationHome } from './bot-conversation-acts-for'
+import { automationHome } from './access/bot-conversation-acts-for'
 import { writeStructuredAgentSessionOrcaNote } from '../native-chat/agent-session-wire/structured-agent-session-orca-note'
 import { resultPlaceValue } from '../automations/bot-automation-place-refs'
 import { botTurnFailureFields } from './bot-turn-failure-fields'
-import { watchBotTurnEnds, type BotRunUnavailable, type BotTurnEnd } from './bot-run-turn-watch'
-import { orcaSignInServer } from './orca-sign-in-server'
+import { automationRunProviderDetail } from '../../shared/automations/history/automation-run-failure-copy'
+import { watchBotTurnEnds, type BotTurnEnd } from './bot-run-turn-watch'
 import {
-  hostNotSignedIn,
-  orcaCloudNeedsSignIn,
-  serverSignInSteps,
-  type OrcaSignInServer
-} from '../../shared/bots/host-orca-sign-in'
+  postToOwner,
+  type PostToOwnerInput,
+  type PostToOwnerResult
+} from '../local-connectors/post-to-owner'
+import { orcaSignInServer } from './hosts/orca-sign-in-server'
+import { orcaCloudNeedsSignIn, type OrcaSignInServer } from '../../shared/bots/host-orca-sign-in'
+import { productCopy as copy } from '../../shared/i18n/product-copy'
 
 export type BotRunCompletion = Awaited<NonNullable<AutomationLaunch['completion']>>
 
@@ -83,6 +86,8 @@ export type BotRunDeliveryDependencies = BotOwnerNoticeDeps &
     ): Promise<ConnectorResult<{ notices?: string[] }>> | null
     /** Whom the run's conversation acts for, so its Slack post counts as them (bot-turn-for.ts). */
     turnForOf(sessionId: string): Promise<ConnectorTurnFor>
+    /** Posts directly to the bot's paired desktop owner DM through the shared reply outbox. */
+    postToOwner?(input: PostToOwnerInput): Promise<PostToOwnerResult>
     /** Live provider of the run's session; absent falls back to `bot.agent`. */
     sessionProvider?: (sessionId: string) => string | undefined
   }
@@ -100,34 +105,6 @@ export type BotRunResult = {
   ended: BotTurnEnd
 }
 
-const COPY = {
-  failed: (outcome: string) => `The bot's turn ended without finishing (${outcome}).`,
-  emptyResult: "The bot's turn ended with no message to deliver.",
-  chatResult: (automation: string, message: string) => `Result of "${automation}":\n\n${message}`,
-  cloudOff: "Loupist Cloud isn't connected, so the result wasn't posted.",
-  signedOut: (place: string, server: OrcaSignInServer, botName: string) => {
-    const steps = serverSignInSteps(server, botName, 'owner')
-    return steps
-      ? `Not posted to ${place}. ${hostNotSignedIn(server)}. ${steps}`
-      : `Not posted to ${place}: this computer isn't signed in to Loupist Cloud.`
-  },
-  postFailed: "The result couldn't be posted.",
-  chatFailed: "The result couldn't be sent to the bot's Chat.",
-  notInThread:
-    "Loupist Cloud didn't link this event to a thread, so the result stayed in this run's conversation.",
-  backgroundTimedOut:
-    'Background work did not finish within 30 minutes, so this run finished with its latest update.',
-  unavailable: {
-    removed:
-      "This run's message was removed from the Chat before it was sent, so no result was sent.",
-    edited: "This run's message was edited in the Chat before it was sent, so no result was sent.",
-    shared: ANSWERED_TOGETHER_NOTICE,
-    unattributed:
-      "Loupist couldn't tell which reply in the Chat was this run's, so no result was sent.",
-    unread: "Loupist couldn't read how this run's turn ended, so no result was sent."
-  } satisfies Record<BotRunUnavailable, string>
-}
-
 /** Delivers a finished run's result and says how the run ended. */
 export async function deliverBotRunResult(
   deps: BotRunDeliveryDependencies,
@@ -137,10 +114,10 @@ export async function deliverBotRunResult(
   // result_unavailable: never another turn's answer in its place.
   if ('unavailable' in ended && ended.unavailable === 'shared') {
     // Its prompt was handled in that turn; only its own result post is skipped.
-    return { status: 'completed', outputSnapshot: null, error: COPY.unavailable.shared }
+    return { status: 'completed', outputSnapshot: null, error: copy(COPY.unavailable.shared) }
   }
   if ('unavailable' in ended) {
-    return { status: 'dispatch_failed', error: COPY.unavailable[ended.unavailable] }
+    return { status: 'dispatch_failed', error: copy(COPY.unavailable[ended.unavailable]) }
   }
   if (ended.outcome !== 'success') {
     notifyBotCouldNotFinish(
@@ -160,7 +137,12 @@ export async function deliverBotRunResult(
     const why =
       ended.error ??
       structuredAgentSessionRefusalLine(ended.refusal, tuiAgentDisplayName(agent) ?? undefined)
-    return { status: 'dispatch_failed', ...failed, error: why ?? error }
+    return {
+      status: 'dispatch_failed',
+      ...failed,
+      error: why ?? error,
+      ...automationRunProviderDetail(ended.providerDetail, [why ?? error])
+    }
   }
   const raw = ended.message.trim()
   const quiet = isQuietBotResult(raw)
@@ -187,9 +169,9 @@ export async function deliverBotRunResult(
       result.sessionId
     )
     if (!options?.skipNote) {
-      await resultNote.leave(deps, result, 'couldNotFinish', error)
+      await resultNote.leave(deps, result, 'couldNotFinish', copy(error))
     }
-    return { status: 'dispatch_failed', outputSnapshot, error }
+    return { status: 'dispatch_failed', outputSnapshot, error: copy(error) }
   }
   if (ended.backgroundTimedOut) {
     return failNotDelivered(COPY.backgroundTimedOut)
@@ -245,6 +227,18 @@ export async function deliverBotRunResult(
   }
   const text = capAnswer(message, CONNECTOR_CLIENT_LIMITS.maxLastAssistantMessageBytes)
   const postId = result.run.id
+  if (resultsTo === 'owner') {
+    const posted = await deps.postToOwner?.({
+      botId: bot.id,
+      postId,
+      text,
+      sessionId: result.sessionId
+    })
+    return posted?.ok ? completed : failNotDelivered(posted?.message || COPY.postFailed)
+  }
+  if (typeof resultsTo !== 'object') {
+    return failNotDelivered(COPY.postFailed)
+  }
   // The ref where the host saved one; the id or key where it saved only that.
   const place = resultPlaceValue(resultsTo)
   // Said where the result shows, not only in run history afterwards.
@@ -255,10 +249,8 @@ export async function deliverBotRunResult(
       bot.name
     )
     await deps
-      .noteToRun(result.sessionId, `result-not-posted:${result.run.id}`, error)
-      .catch((noteError: unknown) =>
-        console.warn('[bots] could not note an unposted result in its run', noteError)
-      )
+      .noteToRun(result.sessionId, `result-not-posted:${result.run.id}`, copy(error))
+      .catch((e: unknown) => console.warn('[bots] could not note an unposted result in its run', e))
     return failNotDelivered(error)
   }
   const turnFor = 'channel' in resultsTo ? await deps.turnForOf(result.sessionId) : undefined
@@ -279,6 +271,7 @@ export async function deliverBotRunResult(
 
 export function runtimeBotRunResults(runtime: OrcaRuntimeService): BotRunResults {
   const chats = runtimeBotChats(runtime)
+  const cloud = () => (product.hostedServicesEnabled ? runtime.getConnectorCloud() : null)
   return {
     watch: async () =>
       watchBotTurnEnds(await requireStructuredHost(runtime), { waitForBackgroundWork: true }),
@@ -301,8 +294,8 @@ export function runtimeBotRunResults(runtime: OrcaRuntimeService): BotRunResults
             chatTookRunResult(chats.sendToChat(bot.id, home, text, from, { messageId }), messageId),
           noteToChat: resultNote.runtimeNoteToChat(runtime, chats),
           homeOf: (bot, target) => automationHome(runtime, bot, target),
-          postAsBot: (bot, body) => runtime.getConnectorCloud()?.postAsBot(bot.id, body) ?? null,
-          cloudSignedOut: () => orcaCloudNeedsSignIn(runtime.getConnectorCloud()?.status()),
+          postAsBot: (bot, body) => cloud()?.postAsBot(bot.id, body) ?? null,
+          cloudSignedOut: () => orcaCloudNeedsSignIn(cloud()?.status()),
           signInServer: () => orcaSignInServer(runtime),
           noteToRun: async (sessionId, noteId, text) =>
             writeStructuredAgentSessionOrcaNote(
@@ -312,8 +305,10 @@ export function runtimeBotRunResults(runtime: OrcaRuntimeService): BotRunResults
               { kind: 'status', text }
             ),
           replyInThread: resultNote.runtimeReplyInThread(runtime),
+          postToOwner: (input) => postToOwner(runtime, input),
           // The host delivers the run's own result: no request to verify.
-          turnForOf: (sessionId) => botTurnFor(runtime, sessionId, 'host'),
+          turnForOf: async (sessionId) =>
+            product.hostedServicesEnabled ? botTurnFor(runtime, sessionId, 'host') : 'none',
           sessionProvider: (id) =>
             getStructuredAgentSessionHost()?.deps.store.getConversation(id)?.provider,
           ...runtimeBotOwnerNotice(runtime)

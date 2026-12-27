@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { indirectFiles, hashPath, scriptInvocation, runnerConfigs } from './program-inputs'
 import { createHash } from 'node:crypto'
 import { constants } from 'node:fs'
@@ -97,7 +98,7 @@ export async function programTarget(workspace: string, p: Definition, approve: b
   const candidates = [...new Set([...args, ...indirect, ...configs, ...inputs])]
   const selected = commandPath
     ? resolve(cwd, p.command)
-    : await hashPath(hash, p, environment().PATH)
+    : await hashPath(hash, p, environment().PATH, files)
   let eligible = !!selected
   const eligibleRunner = async (path: string) => {
     const head = await readFileHead(path, 128)
@@ -108,7 +109,7 @@ export async function programTarget(workspace: string, p: Definition, approve: b
       /^tsx$/i.test(basename(p.command)) &&
       /^#!\/usr\/bin\/env node\r?\n/.test(head.toString())
     ) {
-      const node = await hashPath(hash, { ...p, command: 'node' }, environment().PATH)
+      const node = await hashPath(hash, { ...p, command: 'node' }, environment().PATH, files)
       if (node) {
         files.add(node)
         return hasNativeExecutableMagic(await readFileHead(node, NATIVE_EXECUTABLE_HEAD_BYTES))
@@ -188,6 +189,7 @@ export async function programTarget(workspace: string, p: Definition, approve: b
       requireThat(!command, 'invalid_script')
       continue
     }
+    files.add(target)
     if (!local || !within(root, target)) {
       // A virtualenv can link to a host interpreter. Never follow a script out of the workspace.
       requireThat(command && (local || isAbsolute(arg)), 'invalid_script')
@@ -243,7 +245,10 @@ export async function programTarget(workspace: string, p: Definition, approve: b
           invocation?.script
         ) {
           try {
-            if (Object.hasOwn(JSON.parse(bytes.toString()).scripts ?? {}, invocation.script)) {
+            const metadata = z
+              .object({ scripts: z.record(z.string(), z.unknown()).optional() })
+              .parse(JSON.parse(bytes.toString()))
+            if (Object.hasOwn(metadata.scripts ?? {}, invocation.script)) {
               eligible = false
             }
           } catch {

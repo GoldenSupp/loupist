@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
+import { closeIssuers, issuerEntries } from './issuers'
 import { openCache } from './open-cache'
 import type Database from '../../sqlite/sync-database'
 import { profileFolder } from '../profile-folders'
@@ -9,8 +10,7 @@ import { decode, initializeCache } from './format'
 import type { Operation, Reply, Stored, HintOperation, LocalHint } from './store'
 
 async function connect(directory: string, hints = false) {
-  const db = await openCache(directory, hints ? 'identity-hints-v1.sqlite' : 'openfigi-v3.sqlite')
-  try {
+  return openCache(directory, hints ? 'identity-hints-v1.sqlite' : 'openfigi-v3.sqlite', (db) => {
     if (hints) {
       initializeFormat(db, {
         version: 1,
@@ -27,11 +27,7 @@ async function connect(directory: string, hints = false) {
     } else {
       initializeCache(db)
     }
-    return db
-  } catch (error) {
-    db.close()
-    throw error
-  }
+  })
 }
 
 function digest(query: string) {
@@ -40,7 +36,7 @@ function digest(query: string) {
 
 function execute(
   db: Database,
-  input: Exclude<Operation, HintOperation> & { cancelled?: Int32Array },
+  input: Exclude<Operation, HintOperation | { op: 'issuers' }> & { cancelled?: Int32Array },
   reply: Reply
 ): Stored[] {
   const { scope } = input
@@ -64,8 +60,10 @@ function execute(
     try {
       reply.batch = input.queries.map((query) => {
         const rows = latest.all(scope, query, scope, digest(query))
-        const evicted = rows[0]?.kind === 'evicted' ? Number(rows.shift()!.revision) : undefined
-        return { rows: rows.map(decode), evicted }
+        const [first, ...rest] = rows
+        return first?.kind === 'evicted'
+          ? { rows: rest.map(decode), evicted: Number(first.revision) }
+          : { rows: rows.map(decode), evicted: undefined }
       })
       return []
     } finally {
@@ -75,6 +73,8 @@ function execute(
   db.exec('BEGIN IMMEDIATE')
   try {
     const written: Stored[] = []
+    // Independent jobs keep their position even when another writer won that key.
+    const batch: Reply['batch'] = input.independent ? [] : undefined
     for (const { query, observation, expected } of input.updates) {
       const key = digest(query)
       const head = latest.get(scope, query, scope, key)
@@ -82,6 +82,10 @@ function execute(
         expected !== undefined &&
         (expected !== (head?.revision ?? 0) || (head && observation.at < Number(head.at)))
       ) {
+        if (batch) {
+          batch.push({ rows: [] })
+          continue
+        }
         db.exec('ROLLBACK')
         return []
       }
@@ -125,7 +129,11 @@ function execute(
           )
         }
       }
-      written.push(row)
+      if (batch) {
+        batch.push({ rows: [row] })
+      } else {
+        written.push(row)
+      }
     }
     // The main thread can revoke a queued delivery even while SQLite is waiting on a lock.
     if (input.cancelled && Atomics.load(input.cancelled, 0)) {
@@ -133,6 +141,7 @@ function execute(
       return []
     }
     db.exec('COMMIT')
+    reply.batch = batch
     return written
   } catch (error) {
     if (db.isTransaction) {
@@ -227,6 +236,9 @@ export function assetDatabase(directory: string) {
   let hintsDb: Database | undefined
   return {
     async run(input: Operation, cancelled?: Int32Array) {
+      if (input.op === 'issuers') {
+        return { rows: [], batch: undefined, issuers: await issuerEntries(input.terms) }
+      }
       if (input.op === 'hints') {
         if (!hintsDb && !input.bucket && !input.items) {
           const path = join(
@@ -251,6 +263,7 @@ export function assetDatabase(directory: string) {
       return { rows, batch: reply.batch }
     },
     close() {
+      closeIssuers()
       hintsDb?.close()
       hintsDb = undefined
       db?.close()

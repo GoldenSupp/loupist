@@ -47,7 +47,7 @@ function getBatchDeleteDescription(
       {
         count,
         defaultValue_one:
-          'Remove <target>{{count}} workspace</target> from Loupist. Project folders on disk will not be deleted.'
+          'Remove <target>{{count}} workspace</target> from Orca. Project folders on disk will not be deleted.'
       }
     )
   }
@@ -58,7 +58,7 @@ function getBatchDeleteDescription(
       {
         count,
         defaultValue_one:
-          'Remove <target>{{count}} workspace</target> from Loupist. Git worktrees will also be removed from git and disk; folder workspaces will only remove the Loupist workspace entry.'
+          'Remove <target>{{count}} workspace</target> from Orca. Git worktrees will also be removed from git and disk; folder workspaces will only remove the Orca workspace entry.'
       }
     )
   }
@@ -134,16 +134,31 @@ export function getDeleteWorktreeDialogCopy(
 export function getDeleteWorktreeLineageDialogDescription(
   args: {
     childWorkspaceCount: number
+    keepChildren: boolean
+    isFolderWorkspaceDelete: boolean
     hasTaskFolder?: boolean
     deleteTargetCount: number
     folderWorkspaceDeleteCount: number
   },
   t: Translate = translate
-): string {
+): string | null {
+  const count = args.childWorkspaceCount
+  if (args.keepChildren) {
+    // Folder and task parents keep their own single-delete copy.
+    return args.isFolderWorkspaceDelete || args.hasTaskFolder
+      ? null
+      : t(
+          'auto.components.sidebar.DeleteWorktreeDialog.keepsChildren',
+          'Keeps {{count}} child workspaces.',
+          {
+            count,
+            defaultValue_one: 'Keeps {{count}} child workspace.'
+          }
+        )
+  }
   if (args.hasTaskFolder) {
     return taskDeletionDescription(true, t)
   }
-  const count = args.childWorkspaceCount
   const scope = getDeleteRemovalScope(args.deleteTargetCount, args.folderWorkspaceDeleteCount)
   if (scope === 'folder') {
     return t(
@@ -152,7 +167,7 @@ export function getDeleteWorktreeLineageDialogDescription(
       {
         count,
         defaultValue_one:
-          'Removes this workspace and {{count}} child from Loupist. Folders on disk are kept.'
+          'Removes this workspace and {{count}} child from Orca. Folders on disk are kept.'
       }
     )
   }
@@ -163,28 +178,22 @@ export function getDeleteWorktreeLineageDialogDescription(
       {
         count,
         defaultValue_one:
-          'Removes this workspace and {{count}} child from Loupist. Git worktrees and merged branches are deleted from disk; folder workspaces stay on disk.'
+          'Removes this workspace and {{count}} child from Orca. Git worktrees and merged branches are deleted from disk; folder workspaces stay on disk.'
       }
     )
   }
   return t(
-    'auto.components.sidebar.DeleteWorktreeDialog.removeWithChildrenGit',
-    'Deletes this workspace and {{count}} children from disk. Merged branches are deleted too.',
-    {
-      count,
-      defaultValue_one:
-        'Deletes this workspace and {{count}} child from disk. Merged branches are deleted too.'
-    }
+    'auto.components.sidebar.DeleteWorktreeDialog.alsoDeletesChildren',
+    'Also deletes {{count}} child workspaces.',
+    { count, defaultValue_one: 'Also deletes {{count}} child workspace.' }
   )
 }
 
 export function getDeleteWorktreeDialogTitle(
   args: {
     isBatchDelete: boolean
-    deleteAllLineage: boolean
     name: string
     worktreeCount: number
-    childWorkspaceCount: number
   },
   t: Translate = translate
 ): string {

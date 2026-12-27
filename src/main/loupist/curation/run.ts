@@ -1,11 +1,10 @@
 import { worldSignals, type HealthSignal } from '../../../shared/loupist/curation-signals'
 import type { WorldHit } from '../../../shared/loupist/world-query'
-import { bindingLinks, identityPolicy } from '../knowledge/identity-policy'
+import { readBindingLinks, identityPolicy } from '../knowledge/identity-policy'
 import { worldProcessor } from '../knowledge/desktop-processor'
-import { projectWorld } from '../knowledge/world-binding-snapshot'
+import { projectWorld, worldIssuerBatch } from '../knowledge/world-binding-snapshot'
 import { WorldBindingAdapter } from '../knowledge/world-binding-adapter'
-import { activeHints, aliasHints } from '../asset-cache/identity-hints'
-import { prepareIssuers } from '../asset-cache/issuers'
+import { activeHints } from '../asset-cache/identity-hints'
 import { onWorldCommit } from '../lens-wiki/service'
 import { requireThat } from '../contract'
 import { desktopReader, lensHost, type Access } from '../workspace-access'
@@ -17,7 +16,7 @@ import { binding } from '../processing/binding'
 import type { StorageClient } from '../storage/client'
 import type { hygiene } from './hygiene'
 import type { Maintenance } from './maintenance'
-import { curationPrompt, topicFor } from './topic'
+import { curationPrompt, selectSubject, topicFor } from './topic'
 import { curationPolicy, approved } from './policy'
 
 type Scan = ReturnType<typeof hygiene>
@@ -55,11 +54,9 @@ export async function maintain(
     )
   const priority = await storage.signals({ op: 'list', scope, manualOnly: true }, current, signal)
   const decisions = await identityPolicy(storage, scope, current, signal).read()
-  const hints = await activeHints(storage, data.watch, signal)
-  await prepareIssuers()
+  const publicAliases = await activeHints(storage, data.watch, signal)
+  const reviews = await readBindingLinks(storage, signal, decisions.identityReviews, publicAliases)
   check()
-  const publicAliases = aliasHints(hints)
-  const reviews = bindingLinks(decisions.identityReviews, publicAliases)
   const scan = await send({
     op: 'scan',
     cursor: slice.cursor,
@@ -67,6 +64,7 @@ export async function maintain(
     reviews
   })
   requireThat(isScan(scan), 'invalid')
+  const prevCursor = slice.cursor
   slice.cursor = scan.next
   const turn = slice.turn
   if (scan.next === 0) {
@@ -83,8 +81,7 @@ export async function maintain(
   const manual = priority.find((s) => !s.pageId && s.revisionId) ?? oldest
   const subject = manual
     ? undefined
-    : (subjects.find((c) => priority.some((s) => s.pageId === c.pageId)) ??
-      subjects[turn % Math.max(1, subjects.length)])
+    : selectSubject(subjects, [...issues, ...prior], priority, turn, prevCursor)
   const read = desktopReader(access, signal)
   let hits: WorldHit[] = []
   let worldReady = false
@@ -118,7 +115,7 @@ export async function maintain(
           chat: false,
           request: {
             mode: 'neighborhood',
-            limit: 32,
+            limit: subject ? 500 : 32,
             ...decisions,
             publicAliases,
             from,
@@ -134,7 +131,14 @@ export async function maintain(
       reviewed = manual
       hits = result.hits
       if (subject?.ref) {
-        const adapter = new WorldBindingAdapter(projectWorld(hits, false).subjects, [], reviews)
+        const lookup = await worldIssuerBatch(storage, signal, hits, false, subject.ref)
+        check()
+        const adapter = new WorldBindingAdapter(
+          projectWorld(hits, false, lookup).subjects,
+          [],
+          reviews,
+          lookup
+        )
         const match = adapter.resolveEntity(subject.ref)
         if (match.status !== 'bound') {
           if (!result.truncated || match.status === 'ambiguous') {
@@ -171,7 +175,8 @@ export async function maintain(
   }
   const drain = priority.filter((i) =>
     i.pageId
-      ? pages.includes(i.pageId)
+      ? subject?.pageId === i.pageId ||
+        (pages.includes(i.pageId) && !subjects.some((c) => c.pageId === i.pageId))
       : i === reviewed || hits.some((h) => h.revisionId === i.revisionId)
   )
   const refreshed = hits.map((h) => h.revisionId)
@@ -210,13 +215,13 @@ export async function maintain(
   if (!subject || subject.pending || scan.pending >= 5 || !worldReady) {
     return
   }
-  const topic = topicFor(subject, hits, issues)
+  const topic = topicFor(subject, hits, issues, decisions.claimReviews)
   if (!topic) {
     return
   }
   const policy = curationPolicy(storage, scope, current, signal)
   const grant = await policy.read()
-  if (!grant.revision) {
+  if (!grant.revision || !(await policy.canReserve(topic.pageId, Date.now()))) {
     return
   }
   const revision = grant.revision
@@ -227,9 +232,6 @@ export async function maintain(
     }
     const packet = await send({ op: 'prepare', topic })
     requireThat(typeof packet === 'string', 'invalid')
-    if (!(await policy.canReserve(topic.pageId, Date.now()))) {
-      return
-    }
     const confirm = async () => {
       check()
       requireThat(

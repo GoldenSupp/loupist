@@ -1,8 +1,6 @@
 // COMPAT(wsl-bridge): removed when WSL runs as an orcad host.
-import { Copy } from 'lucide-react'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { CopyTextButton } from '@/components/clipboard/CopyTextButton'
 import { OnboardingInlineCommandTerminal } from '@/components/onboarding/OnboardingInlineCommandTerminal'
 import {
   buildSkillCommandForRuntime,
@@ -25,26 +23,6 @@ export function CliSkillSetupTerminal(): React.JSX.Element {
     : activeSkillRuntime.agentRuntime
   const prepareCommandForShell = (command: string, effectiveShell: string | undefined): string =>
     buildSkillSetupTerminalCommand(command, effectiveShell, terminalRuntime)
-  const handleCopySkillCommand = async (): Promise<void> => {
-    try {
-      await window.api.ui.writeClipboardText(skillCommand)
-      toast.success(
-        t(
-          'auto.components.feature.tips.CliSkillSetupTerminal.b8ad063571',
-          'Copied the skill install command.'
-        )
-      )
-    } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : t(
-              'auto.components.feature.tips.CliSkillSetupTerminal.6ff813fc1d',
-              'Failed to copy skill command.'
-            )
-      )
-    }
-  }
 
   return (
     <div className="min-w-0">
@@ -52,25 +30,25 @@ export function CliSkillSetupTerminal(): React.JSX.Element {
         <code className="scrollbar-sleek min-w-0 flex-1 overflow-x-auto whitespace-nowrap font-mono text-xs text-muted-foreground">
           {skillCommand}
         </code>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="shrink-0"
-              onClick={() => void handleCopySkillCommand()}
-              aria-label={t(
-                'auto.components.feature.tips.CliSkillSetupTerminal.5eca672aac',
-                'Copy skill install command'
-              )}
-            >
-              <Copy className="size-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top" sideOffset={4}>
-            {t('auto.components.feature.tips.CliSkillSetupTerminal.5c3aee22c0', 'Copy command')}
-          </TooltipContent>
-        </Tooltip>
+        <CopyTextButton
+          text={skillCommand}
+          size="icon-sm"
+          className="shrink-0"
+          label={t(
+            'auto.components.feature.tips.CliSkillSetupTerminal.5eca672aac',
+            'Copy skill install command'
+          )}
+          onCopyError={(error) =>
+            toast.error(
+              error instanceof Error
+                ? error.message
+                : t(
+                    'auto.components.feature.tips.CliSkillSetupTerminal.6ff813fc1d',
+                    'Failed to copy skill command.'
+                  )
+            )
+          }
+        />
       </div>
       <OnboardingInlineCommandTerminal
         command={skillCommand}
@@ -78,11 +56,11 @@ export function CliSkillSetupTerminal(): React.JSX.Element {
         title={t('auto.components.feature.tips.CliSkillSetupTerminal.84e9576dac', 'Skill setup')}
         ariaLabel={t(
           'auto.components.feature.tips.CliSkillSetupTerminal.43b60ec5c3',
-          'Loupist CLI and orchestration skill install terminal'
+          'Orca CLI and orchestration skill install terminal'
         )}
         description={t(
           'auto.components.feature.tips.CliSkillSetupTerminal.1953e90447',
-          'Press Enter to install the Loupist CLI orchestration skill for your agents.'
+          'Press Enter to install the Orca CLI orchestration skill for your agents.'
         )}
         terminalHeightPx={280}
         terminalTopMarginPx={8}

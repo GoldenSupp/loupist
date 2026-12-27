@@ -8,6 +8,7 @@ import {
 } from '../rpc/runtime-rpc-envelope'
 import {
   parseRemoteRuntimeReplyText,
+  remoteRuntimeReadyError,
   unparsedRemoteRuntimeFrameError
 } from './remote-runtime-request-frames'
 import type { RuntimeStatus } from '../session-graph/runtime-session-contracts'
@@ -74,17 +75,11 @@ export class RemoteRuntimeRequestResponseRouter<TResult> {
   }
 
   private handleReadyFrame(frame: RemoteRuntimeSealedFrame): void {
-    const readyFrame = acceptSealedReady(this.options.handshake, frame)
-    if (readyFrame !== 'accepted') {
-      this.options.finishError(
-        new RemoteRuntimeClientError(
-          'invalid_runtime_response',
-          readyFrame === 'invalid'
-            ? 'Remote Loupist runtime returned an invalid E2EE handshake frame.'
-            : 'Remote Loupist runtime returned an unexpected E2EE handshake frame.',
-          { pairingStage: 'host-identity' }
-        )
-      )
+    const error = remoteRuntimeReadyError(acceptSealedReady(this.options.handshake, frame), {
+      pairingStage: 'host-identity'
+    })
+    if (error) {
+      this.options.finishError(error)
       return
     }
     this.state = 'awaiting_authenticated'
@@ -114,7 +109,7 @@ export class RemoteRuntimeRequestResponseRouter<TResult> {
       this.options.finishError(
         new RemoteRuntimeClientError(
           'invalid_runtime_response',
-          'Remote Loupist runtime returned an invalid E2EE auth frame.',
+          'Remote Orca runtime returned an invalid E2EE auth frame.',
           { pairingStage: 'host-identity' }
         )
       )
@@ -124,7 +119,7 @@ export class RemoteRuntimeRequestResponseRouter<TResult> {
       const code =
         authenticated.errorCode === 'unauthorized' ? 'unauthorized' : 'invalid_runtime_response'
       this.options.finishError(
-        new RemoteRuntimeClientError(code, 'Remote Loupist runtime rejected the pairing token.', {
+        new RemoteRuntimeClientError(code, 'Remote Orca runtime rejected the pairing token.', {
           pairingStage: code === 'unauthorized' ? 'access-grant' : 'host-identity'
         })
       )
@@ -154,11 +149,11 @@ export class RemoteRuntimeRequestResponseRouter<TResult> {
     }
     const parsed = RuntimeRpcEnvelopeSchema.safeParse(raw)
     if (!parsed.success || '_keepalive' in parsed.data) {
-      this.invalidResponse('Remote Loupist runtime returned an invalid response frame.')
+      this.invalidResponse('Remote Orca runtime returned an invalid response frame.')
       return
     }
     if (parsed.data.id !== this.awaitingRequestId) {
-      this.invalidResponse('Remote Loupist runtime returned a mismatched response id.')
+      this.invalidResponse('Remote Orca runtime returned a mismatched response id.')
       return
     }
     if (this.awaitingStatus && this.options.validateStatus) {

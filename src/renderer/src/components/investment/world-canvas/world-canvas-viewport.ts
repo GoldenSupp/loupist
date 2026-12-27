@@ -3,12 +3,12 @@ import type { WorldLayoutPositions } from './world-canvas-layout-protocol'
 
 export type WorldCamera = { x: number; y: number; zoom: number }
 export type WorldCardSize = { width: number; height: number; radius?: number }
-export type WorldLod = {
+type WorldLod = {
   showAllEdgeLabels: boolean
 }
 
 export const COMPACT_WORLD_ZOOM = 0.65
-export const MAX_WORLD_ZOOM = 2.5
+const MAX_WORLD_ZOOM = 2.5
 
 export function nodeOrbRadius(size: WorldCardSize): number {
   return size.radius ?? Math.min(size.width, size.height) / 2
@@ -30,7 +30,7 @@ export function measureWorldCard(
   return { width: radius * 2, height: radius * 2, radius }
 }
 
-export function screenToWorld(
+function screenToWorld(
   sx: number,
   sy: number,
   camera: WorldCamera,
@@ -205,6 +205,10 @@ export function clipLineToCardRect(
   return { x: cx + dx * t, y: cy + dy * t }
 }
 
+export function nodeHitRadius(size: WorldCardSize) {
+  return nodeOrbRadius(size) + 7
+}
+
 export function hitTestWorldNode(
   wx: number,
   wy: number,
@@ -219,8 +223,7 @@ export function hitTestWorldNode(
       continue
     }
     const size = sizes.get(node.id) ?? measureWorldCard(node)
-    const r = nodeOrbRadius(size)
-    if (Math.hypot(wx - pos.x, wy - pos.y) <= r + 7) {
+    if (Math.hypot(wx - pos.x, wy - pos.y) <= nodeHitRadius(size)) {
       return node
     }
   }

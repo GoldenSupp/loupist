@@ -1,8 +1,10 @@
+import { mergeLocaleCatalogs } from '../../../shared/i18n/catalog-merge'
 import { brandCatalog } from '../../../shared/i18n/product-copy'
 import type { TOptions } from 'i18next'
 import { initReactI18next } from 'react-i18next'
 
 import enRuntimeRequired from './en-runtime-required.json'
+import loupistEnRuntimeRequired from './loupist-en-runtime-required.json'
 import deCatalogUrl from './locales/de.json?url'
 import esCatalogUrl from './locales/es.json?url'
 import frCatalogUrl from './locales/fr.json?url'
@@ -13,6 +15,16 @@ import ruCatalogUrl from './locales/ru.json?url'
 import trCatalogUrl from './locales/tr.json?url'
 import zhCatalogUrl from './locales/zh.json?url'
 import zhHantCatalogUrl from './locales/zh-Hant.json?url'
+import loupistDeCatalogUrl from './loupist-locales/de.json?url'
+import loupistEsCatalogUrl from './loupist-locales/es.json?url'
+import loupistFrCatalogUrl from './loupist-locales/fr.json?url'
+import loupistJaCatalogUrl from './loupist-locales/ja.json?url'
+import loupistKoCatalogUrl from './loupist-locales/ko.json?url'
+import loupistPtCatalogUrl from './loupist-locales/pt.json?url'
+import loupistRuCatalogUrl from './loupist-locales/ru.json?url'
+import loupistTrCatalogUrl from './loupist-locales/tr.json?url'
+import loupistZhCatalogUrl from './loupist-locales/zh.json?url'
+import loupistZhHantCatalogUrl from './loupist-locales/zh-Hant.json?url'
 import {
   advanceTranslationResourceVersion,
   getTranslationResourceVersion
@@ -24,6 +36,7 @@ import type { PluginLanguagePackRegistration } from '../../../shared/plugins/art
 import { withTimeout } from '../../../shared/concurrency/promise-timeout-fallback'
 import { supportedIntlLocale } from './intl-locale-support'
 import { createOrcaI18n } from '../../../shared/i18n/orca-i18n-instance'
+import { createListenerSet } from '../../../shared/collections/listener-set'
 
 // Fetch catalogs as data: Chromium caches rejected module imports for the document's lifetime.
 const NON_DEFAULT_LOCALE_URLS: Record<Exclude<SupportedUiLocale, 'en'>, string> = {
@@ -40,6 +53,21 @@ const NON_DEFAULT_LOCALE_URLS: Record<Exclude<SupportedUiLocale, 'en'>, string> 
 }
 
 const LOCALE_CATALOG_URLS = new Map<string, string>(Object.entries(NON_DEFAULT_LOCALE_URLS))
+const NON_DEFAULT_LOUPIST_LOCALE_URLS: Record<Exclude<SupportedUiLocale, 'en'>, string> = {
+  de: loupistDeCatalogUrl,
+  es: loupistEsCatalogUrl,
+  fr: loupistFrCatalogUrl,
+  ja: loupistJaCatalogUrl,
+  ko: loupistKoCatalogUrl,
+  pt: loupistPtCatalogUrl,
+  ru: loupistRuCatalogUrl,
+  tr: loupistTrCatalogUrl,
+  zh: loupistZhCatalogUrl,
+  'zh-Hant': loupistZhHantCatalogUrl
+}
+const LOUPIST_LOCALE_CATALOG_URLS = new Map<string, string>(
+  Object.entries(NON_DEFAULT_LOUPIST_LOCALE_URLS)
+)
 
 // Built-in catalogs ship every CLDR plural form (sync:localization-catalog), so they load as-is.
 async function fetchLocaleCatalog(url: string): Promise<Record<string, unknown>> {
@@ -57,10 +85,17 @@ const catalogRequests = new Map<string, Promise<Record<string, unknown>>>()
 function loadLocaleCatalog(language: string): Promise<Record<string, unknown>> | undefined {
   const pending = catalogRequests.get(language)
   const url = LOCALE_CATALOG_URLS.get(language)
+  const overlayUrl = LOUPIST_LOCALE_CATALOG_URLS.get(language)
   if (pending || !url) {
     return pending
   }
-  const request = fetchLocaleCatalog(url).finally(() => {
+  const request = (
+    overlayUrl
+      ? Promise.all([fetchLocaleCatalog(url), fetchLocaleCatalog(overlayUrl)]).then(
+          ([base, overlay]) => mergeLocaleCatalogs(brandCatalog(base), overlay)
+        )
+      : fetchLocaleCatalog(url).then((base) => brandCatalog(base))
+  ).finally(() => {
     if (catalogRequests.get(language) === request) {
       catalogRequests.delete(language)
     }
@@ -72,7 +107,7 @@ function loadLocaleCatalog(language: string): Promise<Record<string, unknown>> |
 const orcaI18n = createOrcaI18n({
   loadCatalog: loadLocaleCatalog,
   // Inline defaults cover most English; sync:localization-runtime-catalog retains plural/dynamic/edited entries. en.json remains the translator source for lazy catalogs.
-  englishResources: enRuntimeRequired,
+  englishResources: mergeLocaleCatalogs(brandCatalog(enRuntimeRequired), loupistEnRuntimeRequired),
   modules: [initReactI18next],
   initOptions: { react: { useSuspense: false } }
 })
@@ -92,34 +127,24 @@ let plainTranslationCacheScope = ''
 // translate() reads only the active language and its fallbacks, so bundles added for other
 // languages (catalog prefetch, plugin packs) must not re-render every useTranslate() consumer.
 let activeResourceVersion = 0
-const translationScopeListeners = new Set<() => void>()
-const notifyTranslationScope = (): void => {
-  for (const listener of translationScopeListeners) {
-    listener()
-  }
-}
+const translationScopeListeners = createListenerSet()
 const onBundleChange = (language: string): void => {
   if (language === i18n.language || i18n.languages?.includes(language)) {
     activeResourceVersion += 1
-    notifyTranslationScope()
+    translationScopeListeners.notify()
   }
 }
 i18n.store.on('added', onBundleChange)
 i18n.store.on('removed', onBundleChange)
 // The language is part of the scope itself, so re-selecting the same one changes nothing.
-i18n.on('languageChanged', notifyTranslationScope)
+i18n.on('languageChanged', translationScopeListeners.notify)
 
 /** Changes exactly when translate() results can change: init, active language or its resources. */
 export function getTranslationScope(): string {
   return `${i18n.isInitialized}\0${i18n.language}\0${activeResourceVersion}`
 }
 
-export function subscribeTranslationScope(listener: () => void): () => void {
-  translationScopeListeners.add(listener)
-  return () => {
-    translationScopeListeners.delete(listener)
-  }
-}
+export const subscribeTranslationScope = translationScopeListeners.subscribe
 
 export function translate(key: string, fallback: string, options?: TOptions): string {
   if (options !== undefined) {
@@ -157,8 +182,8 @@ export async function loadRendererUiLanguage(language: UiLanguage): Promise<stri
   if (request) {
     const completion = request.then((catalog) => {
       if (!i18n.hasResourceBundle(locale, 'translation')) {
-        // Freshly parsed and never mutated, so skip i18next's defensive deep copy.
-        i18n.addResourceBundle(locale, 'translation', brandCatalog(catalog), false, false, {
+        // loadLocaleCatalog already branded the base catalog and merged the Loupist overlay.
+        i18n.addResourceBundle(locale, 'translation', catalog, false, false, {
           skipCopy: true
         })
       }
@@ -184,11 +209,16 @@ export async function setRendererUiLanguage(language: UiLanguage): Promise<void>
   }
 }
 
-/** Resolve an Intl-compatible BCP-47 tag: plugin pack resources use the pack’s declared tag, then the default locale. */
-export function getIntlLocale(): string {
+/** Active UI language as a BCP-47 tag: plugin pack resources map to the pack’s declared tag. */
+export function getUiLanguageTag(): string {
   const active = i18n.language
   const pack = orcaI18n.getPluginLanguagePacks().find((entry) => entry.resourceLanguage === active)
-  return supportedIntlLocale(pack?.locale ?? active, Intl.DateTimeFormat)
+  return pack?.locale ?? active
+}
+
+/** getUiLanguageTag() when Intl supports it, else the default locale. */
+export function getIntlLocale(): string {
+  return supportedIntlLocale(getUiLanguageTag(), Intl.DateTimeFormat)
 }
 
 /** getIntlLocale() for values inside `key`'s copy; English when that copy falls back to English. */

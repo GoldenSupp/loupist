@@ -1,5 +1,6 @@
 import type { NormalizedQuery, OpenFigiTransport } from './asset-cache/openfigi'
-import { searchIssuerCatalog } from './asset-cache/issuers'
+import { issuerBatch, catalogMatches } from './asset-cache/issuer-lookup'
+import { profileStorage } from './storage/client'
 import { listingQuery, lookupListingEvidence, openFigiPost } from './asset-cache/public-lookup'
 import { randomUUID } from 'node:crypto'
 import type * as z from 'zod'
@@ -15,7 +16,7 @@ import { choiceMatches, choiceForReuse, watchEntries, type Choice } from './asse
 import { AssetCache, type AssetCacheOptions, type AssetGrant } from './asset-cache'
 import { accessWatchlist, StaleRevision, type SavedAsset } from './asset-watchlist'
 
-export type AssetRoute = {
+type AssetRoute = {
   scope: string
   quotes?: (entries: WatchEntry[]) => QuoteSnapshot
   onAdded?: (requestId: string, rowId: string, ticker?: string) => void
@@ -108,7 +109,10 @@ export function createAssetProfile(
       }
       if (request.action === 'search') {
         const matches: AssetMatch[] = []
-        const issuers = await searchIssuerCatalog(request.query, request.limit)
+        const lookupRows = await issuerBatch(profileStorage(directory), route.signal, [
+          request.query
+        ])
+        const issuers = catalogMatches(request.query, request.limit, lookupRows)
         const query = listingQuery(request)
         if (!query || (request.limit ?? 1) < 1) {
           return { action: 'matches', grantId, matches, issuers, lookup: 'invalid' }
@@ -233,7 +237,8 @@ export function createAssetProfile(
       const quoteVersion = snapshot?.version
       if (request.action === 'reuse' && current()) {
         const choice = choiceForReuse(entries, request)
-        if (choice) {
+        const reference = book.rows.find((r) => r.id === request.id)?.reference
+        if (choice && reference) {
           return {
             action: 'list',
             ...receipt,
@@ -242,10 +247,7 @@ export function createAssetProfile(
             entries,
             reused: {
               id: request.id,
-              token: remember({
-                ...choice,
-                reference: book.rows.find((r) => r.id === request.id)!.reference!
-              })
+              token: remember({ ...choice, reference })
             }
           }
         }

@@ -47,13 +47,13 @@
 //     a thread's "new") are the owner's: a teammate's open or read never writes them, and none is read
 //     out to them as theirs (`ownsHostReadMarks`, checked inside each writer on the reader it is handed).
 import classes from '../../runtime/rpc/callers/teammate-method-classes.json'
+import { FORK_TEAMMATE_METHOD_CLASSES } from '../../loupist/seams/fork-teammate-method-classes'
 import { z } from 'zod'
 import { RUNTIME_NAVIGATION_TARGETS } from '../../../shared/remote-runtime/session-graph/runtime-navigation'
 import type { Bot } from '../../../shared/bot-types'
 import type { RpcCallerScope } from '../../runtime/rpc/callers/rpc-caller-scope'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
-import { parsePersonWorkspaceKey } from '../../../shared/workspace/identity/person-workspace-key'
 import { botShareUsable } from '../../../shared/bots/bot-team-shares'
 import { botHomeOfActsFor, type BotHomeOf } from '../../../shared/bots/bot-home-of'
 import type { BotRequestAsker } from '../../../shared/bots/bot-acts-for'
@@ -72,9 +72,13 @@ export const TEAMMATE_METHOD_CLASSES: readonly TeammateMethodClass[] = [
   'own',
   'refused'
 ]
+const MERGED_CLASSES = {
+  ...classes,
+  refused: [...classes.refused, ...FORK_TEAMMATE_METHOD_CLASSES.refused]
+}
 const CLASS_BY_METHOD: ReadonlyMap<string, TeammateMethodClass> = new Map(
   TEAMMATE_METHOD_CLASSES.flatMap((kind) =>
-    classes[kind].map((name: string) => [name, kind] as const)
+    MERGED_CLASSES[kind].map((name: string) => [name, kind] as const)
   )
 )
 
@@ -90,7 +94,7 @@ export const TEAMMATE_SHARED_AGENT_ONLY: ReadonlySet<string> = new Set(classes.s
 export const TEAMMATE_ACCOUNT_WIDE: ReadonlySet<string> = new Set(classes.accountWide)
 
 /** Every classified method, for the census test. */
-export const TEAMMATE_METHOD_CLASS_TABLE = classes
+export const TEAMMATE_METHOD_CLASS_TABLE = MERGED_CLASSES
 
 const VIEW_OWNER_OWN_FACTS = new Set<string>(classes.viewOwnerWindow.ownFacts)
 const VIEW_OWNER_QUIET_STREAMS = new Set<string>(classes.viewOwnerWindow.quietStreams)
@@ -115,7 +119,7 @@ export type HostWindowCondition = keyof typeof classes.hostWindow.conditional
 export type HostWindowCaller = {
   pairedDeviceId?: string
   pageDeviceOf: (browserPageId: string) => string | null | undefined
-  /** Whether a browser call lands in the caller's own list (`browserTabListOf`). */
+  /** Whether a browser call lands in the caller's own list (`CallerTabLists.browserListOf`). */
   inOwnList?: boolean
 }
 
@@ -180,7 +184,7 @@ const CONDITION_OF = new Map(
   )
 )
 
-/** The workspace a browser call names, whose list `inOwnList` is (`browserTabListOf`). */
+/** The workspace a browser call names, whose list `inOwnList` is (`CallerTabLists.browserListOf`). */
 export function browserTarget(rawParams: unknown): { worktree?: string } {
   const { worktree } = HostWindowParams.safeParse(rawParams).data ?? {}
   return worktree ? { worktree } : {}
@@ -219,13 +223,6 @@ export type TabOwner = 'owner' | 'shared' | TeammateTabListKey
 export type TabListRef = {
   readonly workspaceId: string
   readonly holder: TeammateTabListKey | undefined
-}
-
-/** Whose a list is: a teammate's own workspace (`person:`), or a surface a teammate holds in the
- *  Home, is that teammate's; the host's list is the owner's. */
-export function tabListPerson(list: TabListRef): TabPerson {
-  const own = parsePersonWorkspaceKey(list.workspaceId)
-  return own ? teammateTabListKey(own) : (list.holder ?? HOST_STATE_PERSON)
 }
 
 export function teammateTabListKey(teammate: TabTeammate): TeammateTabListKey {
@@ -283,11 +280,16 @@ export function selectsInList(
 /** Rule 3: a split focuses its new pane only in the caller's own list; in anyone else's (a teammate's
  *  in a worker workspace or a viewed list) it opens beside, focusing nothing. */
 export function splitFocuses(
-  runtime: { terminalHolderOfHandle(handle: string): TeammateTabListKey | undefined },
+  runtime: {
+    callerTabLists: { terminalHolderOf(handle: string): TeammateTabListKey | undefined }
+  },
   scope: RpcCallerScope | undefined,
   params: { terminal?: string }
 ): boolean {
-  return selectsInList(scope, runtime.terminalHolderOfHandle(params.terminal ?? '') ?? 'host')
+  return selectsInList(
+    scope,
+    runtime.callerTabLists.terminalHolderOf(params.terminal ?? '') ?? 'host'
+  )
 }
 
 export function callerTabPerson(scope: RpcCallerScope | undefined): TabPerson {

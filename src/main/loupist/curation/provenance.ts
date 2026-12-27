@@ -16,8 +16,15 @@ import { digest } from '../lens-wiki/files'
 import { pickDraft } from '../lens-wiki/page-input'
 import type { LensLibrary } from '../lens-wiki/store'
 import { requireThat } from '../contract'
+import {
+  integrateReview,
+  reviewPacket,
+  sourceWindows,
+  namesSubjects,
+  validSentence
+} from './packet'
 
-export const proposalKinds = [
+const proposalKinds = [
   'world_distillation',
   'contradiction_review',
   'stale_refresh',
@@ -27,11 +34,12 @@ export const proposalKinds = [
 export type ProposalKind = (typeof proposalKinds)[number]
 const answer = lazyZodSchema(() =>
   z.strictObject({
+    heading: z.string().trim().min(1).max(256).optional(),
     sentences: z
       .array(
         z.strictObject({
           handle: z.int().min(0).max(5),
-          quote: z.string().min(8).max(800),
+          quote: z.string().min(1).max(800),
           text: z.string().trim().min(1).max(480)
         })
       )
@@ -41,21 +49,41 @@ const answer = lazyZodSchema(() =>
 const structural = (kind: ProposalKind) => kind === 'duplicate_merge' || kind === 'split_proposal'
 export type Passage = Pick<
   WorldHit,
-  'revisionId' | 'url' | 'title' | 'excerpt' | 'historical' | 'contested' | 'recordedAt'
->
+  | 'revisionId'
+  | 'from'
+  | 'to'
+  | 'url'
+  | 'title'
+  | 'excerpt'
+  | 'historical'
+  | 'contested'
+  | 'recordedAt'
+> & {
+  metric?: string
+  supersedes?: { priorDate: string; effectiveDate: string }
+  prior?: { revisionId: string; excerpt: string }
+}
 export type Topic = {
   pageId: string
   revision: number
   kind: ProposalKind
   evidence: Passage[]
   related?: string
+  relatedRevision?: number
 }
 export function evidenceFingerprint(topic: Topic) {
   const { kind, pageId, evidence, related } = topic
   if (structural(kind)) {
     return digest(JSON.stringify([kind, [pageId, related ?? pageId].sort()]))
   }
-  const sources = evidence.map((s) => JSON.stringify([s.url, s.excerpt, s.contested]))
+  const sources = evidence.map((s) =>
+    JSON.stringify([
+      s.url,
+      s.excerpt,
+      s.contested,
+      ...(s.metric || s.supersedes ? [s.metric, s.supersedes] : [])
+    ])
+  )
   return digest(JSON.stringify([pageId, kind, [...new Set(sources)].sort()]))
 }
 function citation(page: LensPage, source: Passage, quote: string) {
@@ -63,13 +91,14 @@ function citation(page: LensPage, source: Passage, quote: string) {
     source.url &&
       isPublicSourceUrl(source.url) &&
       source.excerpt.includes(quote) &&
-      quote.trim().length >= 8,
+      (quote.trim().length >= 8 ||
+        (source.metric && quote === source.excerpt && /\p{N}/u.test(quote))),
     'invalid_citation'
   )
   return citationSnapshot.parse({
     id: digest(JSON.stringify([page.id, source.revisionId, quote])),
     pageIds: [page.id],
-    sourceType: 'article',
+    sourceType: source.metric ? 'dataset' : 'article',
     origin: 'external_source',
     capturedAt: source.recordedAt,
     title: source.title,
@@ -116,6 +145,18 @@ function subject(lib: LensLibrary, topic: Topic) {
       !page.id.startsWith('thesis/migrated-'),
     'stale'
   )
+  if (topic.kind === 'duplicate_merge') {
+    const other = lib.pages.find((p) => p.id === topic.related)
+    requireThat(
+      other &&
+        other !== page &&
+        other.revision === topic.relatedRevision &&
+        !other.archived &&
+        !other.restricted &&
+        other.updatedBy !== 'import',
+      'stale'
+    )
+  }
   const veto = evidenceFingerprint(topic)
   requireThat(
     lib.suggestions.length < 5 &&
@@ -136,17 +177,7 @@ export function preparePacket(lib: LensLibrary, topic: Topic) {
     citations.reference(source, source.excerpt)
   }
   guardEvidence(lib, draft, citations.pending(), false, true)
-  const input = {
-    task: topic.kind,
-    title: page.title,
-    body: draft.body.slice(0, 3000).toWellFormed(),
-    sources: topic.evidence.map(({ excerpt, contested }, handle) => ({
-      handle,
-      excerpt: excerpt.slice(0, 1200).toWellFormed(),
-      contested
-    }))
-  }
-  return JSON.stringify(input)
+  return reviewPacket(page.title, draft.body, topic)
 }
 
 export function verifyChanges(before: string, after: string) {
@@ -158,35 +189,55 @@ export function verifyChanges(before: string, after: string) {
   requireThat(omitUserSections(after) === after, 'user_owned_section_protected')
   restoreUserSections(before, after)
 }
-function validSentence(text: string, quote: string, excerpt: string) {
-  requireThat(!/[\p{Cc}\p{Cf}<>[\]`#]/u.test(text) && !/(?:https?:|www\.)/i.test(text), 'invalid')
-  // Preserve the full source line, including accounting signs, currency and scale in any language.
-  if (/\p{N}/u.test(quote)) {
-    requireThat(
-      excerpt.split(/\r?\n/).some((line) => line.trim() === quote.trim()),
-      'invalid'
-    )
+function groundedSentence(kind: ProposalKind, source: Passage, quote: string, text: string) {
+  requireThat(validSentence(text), 'invalid')
+  const exact = quote.trim()
+  if (source.metric) {
+    requireThat(quote === source.excerpt && text === exact, 'invalid')
   }
   if (/\p{N}/u.test(text)) {
-    requireThat(text === quote.trim(), 'invalid')
+    requireThat(text === exact, 'invalid')
   }
+  if (structural(kind)) {
+    requireThat(namesSubjects(kind, source, exact), 'invalid_citation')
+  }
+  // A shortened quote and paraphrase can both omit the same distinguishing suffix.
+  const lines = source.excerpt.split(/\r?\n/)
+  const numeric = lines.some((line) => line.includes(quote) && /\p{N}/u.test(line))
+  if (structural(kind) || numeric || /\p{N}/u.test(quote)) {
+    requireThat(
+      lines.some((line) => line.trim() === exact),
+      'invalid_citation'
+    )
+    requireThat(validSentence(exact), 'invalid')
+    return exact
+  }
+  return text
 }
+
 export function stageSuggestion(lib: LensLibrary, topic: Topic, raw: string) {
   requireThat(Buffer.byteLength(raw) <= 8192, 'invalid')
-  const { sentences } = answer.parse(JSON.parse(raw))
+  const { heading, sentences } = answer.parse(JSON.parse(raw))
   if (!sentences.length) {
     return false
   }
   const page = subject(lib, topic)
   const draft = pickDraft(page, false)
   requireThat(topic.kind === 'contradiction_review' || sentences.length <= 3, 'invalid')
+  if (structural(topic.kind)) {
+    requireThat(sentences.length === 1 && sentences[0].handle === 0, 'invalid')
+  }
   const citations = collectCitations(lib, page)
-  const lines = sentences.map(({ text, handle, quote }) => {
+  const lines = sentences.map((sentence) => {
+    const { handle, quote } = sentence
     const source = topic.evidence[handle]
-    requireThat(source && source.excerpt.slice(0, 1200).includes(quote), 'invalid_citation')
-    validSentence(text, quote, source.excerpt)
+    requireThat(
+      source && sourceWindows(source).some((window) => window.includes(quote)),
+      'invalid_citation'
+    )
+    sentence.text = groundedSentence(topic.kind, source, quote, sentence.text)
     const id = citations.reference(source, quote)
-    return `- ${text} [^${id}]`
+    return `- ${sentence.text} [^${id}]`
   })
   if (topic.kind === 'contradiction_review') {
     requireThat(
@@ -194,8 +245,18 @@ export function stageSuggestion(lib: LensLibrary, topic: Topic, raw: string) {
       'missing_citation'
     )
   }
-  const base = draft.body.trimEnd()
-  const body = base ? `${base}\n\n${lines.join('\n')}\n` : `${lines.join('\n')}\n`
+  if (topic.kind === 'stale_refresh' && topic.evidence.some((s) => s.supersedes)) {
+    requireThat(topic.evidence[sentences[0].handle].supersedes, 'missing_citation')
+  }
+  const prior = topic.evidence[sentences[0].handle].prior
+  const retired =
+    topic.kind === 'stale_refresh' && prior && !/[\r\n~]/u.test(prior.excerpt)
+      ? {
+          quote: prior.excerpt,
+          id: digest(JSON.stringify([page.id, prior.revisionId, prior.excerpt]))
+        }
+      : undefined
+  const body = integrateReview(draft.body, lines, heading, retired)
   verifyChanges(page.body, body)
   const next = pageDraft.parse({ ...draft, body })
   const incoming = citations.pending()

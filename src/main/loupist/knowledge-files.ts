@@ -10,8 +10,8 @@ import {
   findSecureDaclViolation
 } from '../../shared/secure-storage/windows-secure-dacl'
 import { requireThat } from './contract'
+import { sqliteSidecars } from './sqlite-format'
 
-const suffixes = ['-wal', '-shm', '-journal']
 type Lease = NonNullable<ReturnType<NonNullable<WindowsSecurity['addon']['pinPath']>>>
 
 export function pinWindowsDatabase(
@@ -27,15 +27,16 @@ export function pinWindowsDatabase(
   // Elevated Windows tokens create paths owned by the already-trusted Administrators group.
   const privateOwner = (owner: string) => owner === userSid || owner === BUILTIN_ADMINISTRATORS_SID
   requireThat(pinPath && /^[a-z]:\\/i.test(path) && !path.slice(2).includes(':'), 'unavailable')
+  const pin = pinPath
   const held: Lease[] = []
   function close() {
     while (held.length) {
-      held.pop()!.close()
+      held.pop()?.close()
     }
   }
   const parent = win32.dirname(path)
   function admit(name: string, directory: boolean, privatePath: boolean, required = true) {
-    const lease = pinPath!(name, directory, addon && !directory)
+    const lease = pin(name, directory, addon && !directory)
     requireThat(lease || !required, 'unavailable')
     if (lease) {
       held.push(lease)
@@ -65,8 +66,8 @@ export function pinWindowsDatabase(
       if (addon) {
         return
       }
-      for (const suffix of suffixes) {
-        const side = pinPath!(path + suffix, false, false)
+      for (const suffix of sqliteSidecars) {
+        const side = pin(path + suffix, false, false)
         if (side) {
           try {
             requireThat(
@@ -114,10 +115,11 @@ export function pinKnowledgeFile(path: string, addon = false, optional = false) 
       realpathSync(parent) === parent,
     'unavailable'
   )
+  const owner = BigInt(uid)
   const main = lstatSync(path, { bigint: true, throwIfNoEntry: false })
   requireThat(optional || main, 'unavailable')
   function check() {
-    for (const suffix of ['', ...suffixes]) {
+    for (const suffix of ['', ...sqliteSidecars]) {
       const file = lstatSync(path + suffix, { bigint: true, throwIfNoEntry: false })
       if (!suffix) {
         requireThat(file?.dev === main?.dev && file?.ino === main?.ino, 'unavailable')
@@ -127,7 +129,7 @@ export function pinKnowledgeFile(path: string, addon = false, optional = false) 
           main &&
             file.isFile() &&
             file.nlink === 1n &&
-            file.uid === BigInt(uid!) &&
+            file.uid === owner &&
             (file.mode & 0o7777n) === 0o600n,
           'unavailable'
         )
