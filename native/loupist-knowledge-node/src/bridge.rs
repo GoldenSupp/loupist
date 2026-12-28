@@ -5,6 +5,9 @@ use std::sync::atomic::AtomicI32;
 
 mod author;
 mod compatibility;
+#[cfg(windows)]
+mod publish;
+
 #[derive(Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Principal {
@@ -74,6 +77,10 @@ pub struct Message {
 #[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
 enum Command {
     Capabilities {},
+    #[cfg(windows)]
+    Publish {
+        path: String,
+    },
     Upgrade {
         path: String,
     },
@@ -87,7 +94,20 @@ enum Command {
     Open {
         path: String,
     },
+    Existing {
+        path: String,
+    },
+    Provision {
+        identity: Box<Identity>,
+        request: String,
+    },
     Author(Box<author::Request>),
+    Explain {
+        identity: Box<Identity>,
+    },
+    Lens {
+        proof: Box<loupist_knowledge::LensProof>,
+    },
     Close {},
 }
 
@@ -109,14 +129,26 @@ pub fn dispatch(
 ) -> Result<Value, Failure> {
     use Command::*;
     let Message { session, command } = msg;
-    if matches!(command, Author(_) | Adopt { .. }) != revoked.is_some() {
+    if matches!(
+        command,
+        Provision { .. } | Author(_) | Adopt { .. } | Explain { .. } | Lens { .. }
+    ) != revoked.is_some()
+    {
         return Err(Failure::Denied);
     }
     if let Capabilities {} = command {
         return Store::capabilities().map_err(Failure::from);
     }
+    #[cfg(windows)]
+    if let Publish { path } = command {
+        if owner.is_some() || !compatibility::session_id(&session) {
+            return Err(Failure::Denied);
+        }
+        return publish::install(&path, &session);
+    }
     let maintenance = matches!(command, Upgrade { .. });
-    if let Open { path } | Upgrade { path } = command {
+    let existing = matches!(command, Existing { .. });
+    if let Open { path } | Upgrade { path } | Existing { path } = command {
         if owner.is_some() || session.len() != 36 || !std::path::Path::new(&path).is_absolute() {
             return Err(Failure::Unavailable);
         }
@@ -127,6 +159,8 @@ pub fn dispatch(
             maintenance,
             store: if maintenance {
                 Store::upgrade_stage(path)?
+            } else if existing {
+                Store::open_existing(path)?
             } else {
                 Store::open(path)?
             },
@@ -150,7 +184,11 @@ pub fn dispatch(
     }
     let Session { store, .. } = active;
     match command {
-        Open { .. } | Close {} | Capabilities {} | Upgrade { .. } => Err(Failure::Unavailable),
+        #[cfg(windows)]
+        Publish { .. } => Err(Failure::Denied),
+        Existing { .. } | Open { .. } | Close {} | Capabilities {} | Upgrade { .. } => {
+            Err(Failure::Unavailable)
+        }
         Adopt {
             identity,
             destination,
@@ -173,6 +211,21 @@ pub fn dispatch(
                 },
                 live,
             )?)
+        }
+        Provision { identity, request } => {
+            let word = revoked.ok_or(Failure::Denied)?;
+            store.provision_project(&identity.context(), &request, || {
+                word.load(std::sync::atomic::Ordering::SeqCst) == 0
+            })?;
+            Ok(Value::Null)
+        }
+        Explain { identity } => encode(store.explain_denial(&identity.context())?),
+        Lens { proof } => {
+            let word = revoked.ok_or(Failure::Denied)?;
+            store.verify_lens(&proof, || {
+                word.load(std::sync::atomic::Ordering::SeqCst) == 0
+            })?;
+            Ok(json!(true))
         }
         Author(request) => request.run(store, revoked.ok_or(Failure::Denied)?),
     }
