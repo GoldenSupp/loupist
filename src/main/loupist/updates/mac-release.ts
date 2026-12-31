@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
-import { createReadStream } from 'node:fs'
-import { lstat, readdir, readFile } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { chmod, lstat, mkdir, open, readdir, readFile, realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { UpdateInfo } from 'electron-updater'
 import { gt, lt } from 'semver'
@@ -95,14 +95,32 @@ export async function verifyMacUpdateConfig(resources: string): Promise<void> {
   }).parse(parse(config, { maxAliasCount: 0 }))
 }
 
+function hasExpectedUid(uid: number): boolean {
+  return process.platform === 'win32' || uid === process.getuid?.()
+}
+
+function hasPrivateDirMode(mode: number): boolean {
+  return process.platform === 'win32' || (mode & 0o077) === 0
+}
+
 // electron-updater may empty its pending directory on a checksum failure.
 export async function verifyMacCache(cache: string): Promise<void> {
+  let cacheReal: string | undefined
   for (const dir of [cache, join(cache, 'pending')]) {
     try {
+      const info = await lstat(dir)
       if (
-        !(await lstat(dir)).isDirectory() ||
+        !info.isDirectory() ||
+        !hasExpectedUid(info.uid) ||
+        !hasPrivateDirMode(info.mode) ||
         (await readdir(dir, { withFileTypes: true })).some((entry) => entry.isSymbolicLink())
       ) {
+        throw new Error('Unsafe Loupist update cache')
+      }
+      const resolved = await realpath(dir)
+      if (dir === cache) {
+        cacheReal = resolved
+      } else if (cacheReal && resolved !== join(cacheReal, 'pending')) {
         throw new Error('Unsafe Loupist update cache')
       }
     } catch (error) {
@@ -114,22 +132,58 @@ export async function verifyMacCache(cache: string): Promise<void> {
   }
 }
 
+export async function ensurePrivateMacCacheDir(cache: string): Promise<void> {
+  for (const dir of [cache, join(cache, 'pending')]) {
+    await mkdir(dir, { recursive: true, mode: 0o700 })
+    const info = await lstat(dir)
+    if (!info.isDirectory() || !hasExpectedUid(info.uid)) {
+      throw new Error('Unsafe Loupist update cache')
+    }
+    if (!hasPrivateDirMode(info.mode)) {
+      await chmod(dir, 0o700)
+    }
+  }
+  await verifyMacCache(cache)
+}
+
 export async function verifyMacZip(
   path: string,
   assets: MacAssets,
   expectedSha512: string
 ): Promise<void> {
-  const file = await lstat(path)
-  if (!file.isFile() || file.size !== assets.size) {
-    throw new Error('Incomplete Loupist update')
-  }
-  const sha256 = createHash('sha256')
-  const sha512 = createHash('sha512')
-  for await (const chunk of createReadStream(path)) {
-    sha256.update(chunk)
-    sha512.update(chunk)
-  }
-  if (sha256.digest('hex') !== assets.sha256 || sha512.digest('base64') !== expectedSha512) {
-    throw new Error('Loupist update checksum mismatch')
+  const openFlags =
+    process.platform === 'win32' ? constants.O_RDONLY : constants.O_RDONLY | constants.O_NOFOLLOW
+  const handle = await open(path, openFlags)
+  try {
+    const file = await handle.stat()
+    if (!file.isFile() || !hasExpectedUid(file.uid) || file.size !== assets.size) {
+      throw new Error('Incomplete Loupist update')
+    }
+    const sha256 = createHash('sha256')
+    const sha512 = createHash('sha512')
+    const buffer = Buffer.allocUnsafe(64 * 1024)
+    let total = 0
+    while (true) {
+      const { bytesRead } = await handle.read(buffer, 0, buffer.length, null)
+      if (bytesRead === 0) {
+        break
+      }
+      total += bytesRead
+      if (total > assets.size) {
+        throw new Error('Incomplete Loupist update')
+      }
+      const slice = buffer.subarray(0, bytesRead)
+      sha256.update(slice)
+      sha512.update(slice)
+    }
+    if (
+      total !== assets.size ||
+      sha256.digest('hex') !== assets.sha256 ||
+      sha512.digest('base64') !== expectedSha512
+    ) {
+      throw new Error('Loupist update checksum mismatch')
+    }
+  } finally {
+    await handle.close().catch(() => undefined)
   }
 }
